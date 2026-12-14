@@ -3,7 +3,7 @@
  * shared accounts, contact media as blobs where the server takes them, and
  * contact search.
  */
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import type { ContactCard, AddressBook } from "./types";
 import { textFilter } from "./search-utils";
 import { PartialAccountsError } from "./partial-accounts";

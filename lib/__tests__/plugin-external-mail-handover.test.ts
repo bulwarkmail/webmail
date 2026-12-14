@@ -34,7 +34,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   forEachInstance: vi.fn(),
   SandboxInstance: class {},
 }));
-vi.mock('../plugin-sandbox/host-api', () => ({ cancelPluginDialogs: vi.fn() }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 
 import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor } from '../plugin-sandbox/loader';

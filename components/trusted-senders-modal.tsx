@@ -15,7 +15,7 @@ import { useContactStore, useTrustedSendersInBook } from "@/stores/contact-store
 import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
 import { UNDO_TOAST_DURATION } from "@/lib/email-action-toast";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { OrgLockedNote } from "@/components/settings/org-locked-note";
 
 interface TrustedSendersModalProps {

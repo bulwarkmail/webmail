@@ -1,7 +1,8 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useKeywordFormat } from '../use-keyword-format';
-import { useSettingsStore, KEYWORD_PALETTE, type KeywordDefinition } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { KEYWORD_PALETTE, type KeywordDefinition } from '@/stores/settings-keywords';
 import { suggestKeywordColor } from '@/lib/keyword-discovery';
 import { CVD_CLASSES } from '@/lib/cvd-palette';
 

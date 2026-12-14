@@ -56,6 +56,42 @@ interface EffectiveAttachmentsInput {
 }
 
 /**
+ * Whether a winmail.dat gave up its content: then it is no attachment of its
+ * own any more, its body and parts are shown in its place.
+ */
+export function tnefDecoded(tnefHtml: string | null, tnefText: string | null, tnefAttachments: TnefAttachment[]): boolean {
+  return !!(tnefHtml || tnefText || tnefAttachments.length > 0);
+}
+
+/**
+ * The parts decoded in the browser, as attachments: a winmail.dat's, and an
+ * attached message's (its inline cid: pictures left out). They have no
+ * blob: they open and save from their bytes.
+ */
+export function decodedAttachmentParts(tnefAttachments: TnefAttachment[], embeddedAttachments: PostalMimeAttachment[]): EffectiveAttachment[] {
+  // Append attachments extracted from TNEF
+  const tnefExtracted: EffectiveAttachment[] = tnefAttachments.map((att, index) => ({
+    id: `tnef-${index}-${att.name}`,
+    name: att.name,
+    type: att.mimeType,
+    size: att.data.byteLength,
+    tnefData: att.data,
+  }));
+
+  // Append attachments extracted from embedded message/rfc822
+  const embeddedExtracted: EffectiveAttachment[] = embeddedAttachments
+    .filter(att => !att.contentId) // Skip inline CID images
+    .map((att, index) => ({
+      id: `embedded-${index}-${att.filename || att.mimeType}`,
+      name: att.filename || null,
+      type: att.mimeType || 'application/octet-stream',
+      size: getDecodedAttachmentSize(att),
+      decryptedAttachment: att,
+    }));
+  return [...tnefExtracted, ...embeddedExtracted];
+}
+
+/**
  * The reader's attachment list: the message's parts without those the body
  * embeds, the invitation's calendar part or the report parts of a bounce;
  * plus the parts of a winmail.dat or an attached message, or a plugin's
@@ -108,7 +144,7 @@ export function useEffectiveAttachments({
     const bodyCids = collectReferencedCids(hideInlineImageAttachments && email && !plainView ? getRenderableHtmlBody(email) : null);
     const jmapAttachments = (email?.attachments ?? [])
       // Hide winmail.dat when we have successfully extracted TNEF content or attachments
-      .filter(att => !(tnefHtml || tnefText || tnefAttachments.length > 0) || !isTnefAttachment(att.name, att.type))
+      .filter(att => !tnefDecoded(tnefHtml, tnefText, tnefAttachments) || !isTnefAttachment(att.name, att.type))
       // Keep the message/rfc822 attachment itself visible in the attachment list even
       // when we've unwrapped it for inline preview - it's a real, downloadable
       // attachment (e.g. "Forward as attachment" sends), not just preview scaffolding.
@@ -130,27 +166,7 @@ export function useEffectiveAttachments({
         cid: attachment.cid,
       }));
 
-    // Append attachments extracted from TNEF
-    const tnefExtracted: EffectiveAttachment[] = tnefAttachments.map((att, index) => ({
-      id: `tnef-${index}-${att.name}`,
-      name: att.name,
-      type: att.mimeType,
-      size: att.data.byteLength,
-      tnefData: att.data,
-    }));
-
-    // Append attachments extracted from embedded message/rfc822
-    const embeddedExtracted: EffectiveAttachment[] = embeddedEmailAttachments
-      .filter(att => !att.contentId) // Skip inline CID images
-      .map((att, index) => ({
-        id: `embedded-${index}-${att.filename || att.mimeType}`,
-        name: att.filename || null,
-        type: att.mimeType || 'application/octet-stream',
-        size: getDecodedAttachmentSize(att),
-        decryptedAttachment: att,
-      }));
-
-    return [...jmapAttachments, ...tnefExtracted, ...embeddedExtracted];
+    return [...jmapAttachments, ...decodedAttachmentParts(tnefAttachments, embeddedEmailAttachments)];
     // The memo derives only from `email.attachments` (findCalendarAttachment
     // scans that array) and the body parts the cid scan reads; depending on
     // the whole `email` object would rebuild the attachment list — and its

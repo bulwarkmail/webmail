@@ -14,7 +14,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { ViewSourceDialog } from "./view-source-dialog";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 interface ConversationMessageMenuProps {
   email: Email;

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
@@ -44,11 +45,11 @@ describe('contact recent emails and the unified mailbox accounts', () => {
     search = vi.fn(async (_filter: unknown, accountId?: string) => ({
       emails: accountId === 'owner' ? [sharedMail] : [],
     }));
-    client = {
+    client = makeClientDouble({
       getAccountId: () => 'me',
       advancedSearchEmails: search,
       queryAllCalendarEvents: vi.fn(async () => []),
-    };
+    });
     useAuthStore.setState({ client: client as never });
   });
 

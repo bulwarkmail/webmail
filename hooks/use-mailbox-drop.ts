@@ -13,7 +13,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { dragDropHooks } from "@/lib/plugin-hooks";
 import { toast } from "@/stores/toast-store";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { useSettingsStore } from "@/stores/settings-store";
 

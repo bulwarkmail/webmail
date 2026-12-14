@@ -26,7 +26,6 @@ const SYNC_DEFAULTS: { [K in SyncKey]: () => ReturnType<IJMAPClient[K]> } = {
   getAuthHeader: () => 'Bearer test',
   updateAccessToken: () => undefined,
   upgradeToBearer: () => undefined,
-  enableTotpReauth: () => undefined,
   updateBasicAuth: () => undefined,
   getAccountId: () => 'me',
   getUsername: () => 'me@example.com',

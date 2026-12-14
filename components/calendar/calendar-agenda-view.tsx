@@ -9,7 +9,7 @@ import { addDays, format, parseISO, startOfDay } from "date-fns";
 import { MapPin, Users, CalendarEvent as CalendarEventIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { getEventColor } from "@/lib/calendar-event-color";
 import { getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { displayNow, isDisplayToday, isDisplayTomorrow } from "@/lib/timezone";

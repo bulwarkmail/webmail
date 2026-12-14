@@ -227,15 +227,22 @@ export function identityActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'sy
       }
     },
 
-    refreshIdentities: async () => {
+    refreshIdentities: async (options) => {
       const { client, username } = get();
-      if (!client || !username) return;
+      if (!client || !username) {
+        if (options?.throwOnError) throw new Error('no active session');
+        return;
+      }
       try {
         const rawIdentities = await client.getIdentities();
+        // Another account became active while the list loaded: these
+        // addresses are not its own.
+        if (get().client !== client) throw new Error('the account changed while the addresses loaded');
         const { identities, primaryIdentity } = loadIdentities(rawIdentities, username);
         set({ identities, primaryIdentity });
-      } catch {
-        // Silently fail - background sync should not surface errors to the user
+      } catch (error) {
+        // The background sync keeps quiet; a caller waiting for the list hears why it failed.
+        if (options?.throwOnError) throw error;
       }
     },
   };

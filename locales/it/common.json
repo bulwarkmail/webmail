@@ -157,13 +157,6 @@
     "drafts_not_saved": "Non è stato possibile salvare come bozze uno o più messaggi aperti.",
     "seconds_left": "{seconds, plural, one {Manca # secondo} other {Mancano # secondi}}"
   },
-  "totp_reauth": {
-    "title": "Sessione scaduta",
-    "description": "Il codice a due fattori è cambiato. Inserisci un nuovo codice dall'app di autenticazione per continuare.",
-    "oauth_hint": "Per non ricevere più questa richiesta, chiedi all'amministratore di attivare l'accesso con OAuth (l'OAuth integrato di Stalwart o un provider di identità esterno).",
-    "code_label": "Codice di autenticazione",
-    "verify": "Verifica"
-  },
   "ux_p3_words": {
     "appearance_description": "Cambia l'aspetto di {appName}.",
     "text_size_app": "Ridimensiona tutto il testo dell'app. 100% è la dimensione normale.",

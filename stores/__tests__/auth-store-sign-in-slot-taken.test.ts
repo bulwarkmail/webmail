@@ -36,6 +36,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { requireAccountSignIn } from '@/stores/auth/account-eviction';
+import { useIdentityStore } from '@/stores/identity-store';
 
 const SERVER = 'https://mail.example.com';
 const T = 't@example.com';
@@ -127,4 +128,39 @@ it('clears a slot that went to another account after the code was redeemed, and 
   await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/session?slot=0'));
   expect(requests).toContain('DELETE /api/auth/token?slot=0');
   expect(useAccountStore.getState().getAccountById(bId)?.awaitingSignIn).toBe(true);
+});
+
+it('signs out the account on screen whose slot this sign-in wrote to, shows the next one, and never shows the target\'s identities under its name', async () => {
+  const C = 'c@example.com';
+  expect(await useAuthStore.getState().login(SERVER, C, 'fake-password', undefined, true)).toBe(true);
+  expect(await useAuthStore.getState().login(SERVER, B, 'fake-password', undefined, true)).toBe(true);
+  const cId = useAccountStore.getState().accounts.find((account) => account.username === C)!.id;
+  const bId = useAuthStore.getState().activeAccountId!;
+  const tId = addAccount(T);
+  useAccountStore.getState().updateAccount(tId, { awaitingSignIn: true });
+  const tSlot = useAccountStore.getState().getAccountById(tId)!.cookieSlot;
+  // T's identities in the identity store while B is the account on screen.
+  let shownUnderB = false;
+  const stop = useIdentityStore.subscribe((state) => {
+    if (useAuthStore.getState().activeAccountId === bId && state.identities.some((identity) => identity.email === T)) shownUnderB = true;
+  });
+  // Meanwhile T goes and B is moved onto T's slot.
+  onContextRequest = () => {
+    useAccountStore.getState().removeAccount(tId);
+    useAccountStore.getState().updateAccount(bId, { cookieSlot: tSlot });
+  };
+
+  expect(await SIGN_IN_AGAIN.OAuth(tId)).toBe(false);
+  stop();
+
+  expect(shownUnderB).toBe(false);
+  await vi.waitFor(() => expect(requests).toContain(`DELETE /api/auth/session?slot=${tSlot}`));
+  expect(requests).toContain(`DELETE /api/auth/token?slot=${tSlot}`);
+  expect(useAccountStore.getState().getAccountById(bId)?.awaitingSignIn).toBe(true);
+  // C is up, as the sign-out left it.
+  const auth = useAuthStore.getState();
+  expect(auth.activeAccountId).toBe(cId);
+  expect(auth.isAuthenticated).toBe(true);
+  expect(auth.client).toBe(auth.getClientForAccount(cId));
+  expect(useIdentityStore.getState().identities.map((identity) => identity.email)).not.toContain(T);
 });

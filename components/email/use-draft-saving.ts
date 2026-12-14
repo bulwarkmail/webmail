@@ -13,7 +13,7 @@ import { emailHooks } from '@/lib/plugin-hooks';
 import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 import { appendPlainTextSignature } from '@/lib/signature-utils';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

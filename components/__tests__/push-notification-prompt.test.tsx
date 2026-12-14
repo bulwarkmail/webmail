@@ -78,9 +78,6 @@ vi.mock("@/stores/settings-store", () => ({
       selector(mocks.settingsState),
     { getState: () => mocks.settingsState, subscribe: () => () => {} },
   ),
-  // calendar-store (pulled in via email-store) registers its sync bridge at load.
-  registerCalendarSubscriptionSyncBridge: () => {},
-  onSettingsLoadSettled: () => () => {},
 }));
 
 vi.mock("@/stores/policy-store", () => ({

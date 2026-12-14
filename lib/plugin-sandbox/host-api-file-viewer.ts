@@ -12,7 +12,7 @@
 // same preview, in the app's window.
 
 import type { InstalledPlugin } from '../plugin-types';
-import { MAX_PLUGIN_FETCH_BYTES, isPlainRecord, readObject, readString, withinRate } from './host-api-input';
+import { MAX_PLUGIN_FETCH_BYTES, readObject, readString, withinRate } from './host-api-input';
 import { showPluginFile } from './file-viewer';
 
 /** At most this big, like a file a plugin fetches or reads (25 MiB). */
@@ -117,11 +117,6 @@ export async function doUiOpenFile(plugin: InstalledPlugin, input: unknown): Pro
     throw new Error(`${method}: there is no file preview in this window`);
   }
   return true;
-}
-
-/** Whether ui.print got a PDF ({ pdf }) rather than a page ({ html }). */
-export function isPdfPrintRequest(input: unknown): boolean {
-  return isPlainRecord(input) && 'pdf' in input;
 }
 
 /**

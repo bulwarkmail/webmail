@@ -9,32 +9,15 @@
 // that can't be read.
 
 import type { InstalledPlugin, Permission, VacationView } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import { useAuthStore } from '@/stores/auth-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { doVacationGet, doVacationSet } from '../host-api-settings';
 import { isPlainRecord, sessionClient } from '../host-api-input';
-import { NOT_MINE } from './not-mine';
 import { pluginHasPermission } from '../permissions';
 import { doFiltersCreate, doFiltersList, doFiltersUndo } from './c.filters';
 import { doEmailBatch, doEmailUndoBatch } from './c.batch';
 import type { AreaHostFeaturesC, VacationForwardField } from './c.types';
-
-/** Method → permission, joined into PERM_PER_METHOD. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {
-  'calendar.respond': 'calendar:respond',
-  'calendar.deleteEvent': 'calendar:write',
-  'calendar.undoDelete': 'calendar:write',
-  'filters.list': 'filters:read',
-  'filters.create': 'filters:write',
-  'filters.undo': 'filters:write',
-  'email.batch': 'email:write',
-  'email.undoBatch': 'email:write',
-  'vacation.get': 'vacation:read',
-  'vacation.set': 'vacation:write',
-  'app.describeSettings': 'settings:read',
-  'app.setSettings': 'settings:change',
-  'app.undoSettings': 'settings:change',
-};
 
 /**
  * Whether the out-of-office forwards mail while it is on: true, false, or
@@ -79,25 +62,22 @@ async function doVacationSetGuarded(input: unknown): Promise<VacationView | null
 const calendar = () => import('./c.calendar');
 const settings = () => import('./c.settings');
 
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'calendar.respond': return (await calendar()).doCalendarRespond(args[0], args[1]);
-    case 'calendar.deleteEvent': return (await calendar()).doCalendarDeleteWithUndo(plugin.id, args[0]);
-    case 'calendar.undoDelete': return (await calendar()).doCalendarUndoDelete(plugin.id, args[0]);
-    case 'filters.list': return doFiltersList();
-    case 'filters.create': return doFiltersCreate(plugin.id, args[0]);
-    case 'filters.undo': return doFiltersUndo(plugin.id, args[0]);
-    case 'email.batch': return doEmailBatch(plugin.id, args[0]);
-    case 'email.undoBatch': return doEmailUndoBatch(plugin.id, args[0]);
-    case 'vacation.get': return doVacationGetWithForward();
-    case 'vacation.set': return doVacationSetGuarded(args[0]);
-    case 'app.describeSettings': return (await settings()).doDescribeSettings(args[0]);
-    case 'app.setSettings': return (await settings()).doSetSettings(plugin.id, args[0]);
-    case 'app.undoSettings': return (await settings()).doUndoSettings(plugin.id, args[0]);
-    default: return NOT_MINE;
-  }
-}
+/** This area's methods, joined into the host's method list. */
+export const METHODS: ApiMethods = {
+  'calendar.respond': { permission: 'calendar:respond', run: async (_plugin, args) => (await calendar()).doCalendarRespond(args[0], args[1]) },
+  'calendar.deleteEvent': { permission: 'calendar:write', run: async (plugin, args) => (await calendar()).doCalendarDeleteWithUndo(plugin.id, args[0]) },
+  'calendar.undoDelete': { permission: 'calendar:write', run: async (plugin, args) => (await calendar()).doCalendarUndoDelete(plugin.id, args[0]) },
+  'filters.list': { permission: 'filters:read', run: () => doFiltersList() },
+  'filters.create': { permission: 'filters:write', run: (plugin, args) => doFiltersCreate(plugin.id, args[0]) },
+  'filters.undo': { permission: 'filters:write', run: (plugin, args) => doFiltersUndo(plugin.id, args[0]) },
+  'email.batch': { permission: 'email:write', run: (plugin, args) => doEmailBatch(plugin.id, args[0]) },
+  'email.undoBatch': { permission: 'email:write', run: (plugin, args) => doEmailUndoBatch(plugin.id, args[0]) },
+  'vacation.get': { permission: 'vacation:read', run: () => doVacationGetWithForward() },
+  'vacation.set': { permission: 'vacation:write', run: (_plugin, args) => doVacationSetGuarded(args[0]) },
+  'app.describeSettings': { permission: 'settings:read', run: async (_plugin, args) => (await settings()).doDescribeSettings(args[0]) },
+  'app.setSettings': { permission: 'settings:change', run: async (plugin, args) => (await settings()).doSetSettings(plugin.id, args[0]) },
+  'app.undoSettings': { permission: 'settings:change', run: async (plugin, args) => (await settings()).doUndoSettings(plugin.id, args[0]) },
+};
 
 /**
  * This area's flags in api.host.features, right now. For one plugin, the

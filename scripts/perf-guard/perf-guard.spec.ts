@@ -23,9 +23,11 @@ const RENDER_SLACK = 1.1;
 async function instrument(page: Page, requests: string[]) {
   await page.addInitScript(() => {
     // Never mark read: an Email/set per open is not the cost being measured.
+    // Version 7 is the oldest stored copy the app still converts (1.10.0);
+    // an older one starts over from the defaults and would lose this.
     try {
       const raw = localStorage.getItem("settings-storage");
-      const parsed = raw ? JSON.parse(raw) : { state: {}, version: 1 };
+      const parsed = raw ? JSON.parse(raw) : { state: {}, version: 7 };
       parsed.state = { ...(parsed.state ?? {}), markAsReadDelay: -1 };
       localStorage.setItem("settings-storage", JSON.stringify(parsed));
     } catch { /* checked after login */ }

@@ -142,7 +142,6 @@ export class DemoJMAPClient implements IJMAPClient {
   getAuthHeader(): string { return 'Bearer demo-token'; }
   updateAccessToken(): void { /* no-op */ }
   upgradeToBearer(): void { /* no-op */ }
-  enableTotpReauth(): void { /* no-op */ }
   updateBasicAuth(): void { /* no-op */ }
   getAccountId(): string { return this.data.accountId; }
   getUsername(): string { return this.data.username; }

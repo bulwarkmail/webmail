@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { ChevronDown, ChevronUp, FoldVertical, UnfoldVertical } from "@/components/icons";
 import { formatDisplayHour, type DisplayHours } from "@/lib/calendar-display-range";
 

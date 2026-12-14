@@ -18,5 +18,3 @@ export function useFilesPage(props: FilesAppProps) {
   const sharing = useFilesSharing(shell, links, uploads);
   return { shell, links, uploads, actions, nodeActions, sharing };
 }
-
-export type FilesPage = ReturnType<typeof useFilesPage>;

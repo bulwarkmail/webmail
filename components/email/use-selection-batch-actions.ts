@@ -4,7 +4,7 @@ import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { MoveFolders } from "@/stores/email/types";
 import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { useMemo } from "react";
 import { batchToastTitle } from "@/lib/selection-toast";
 import { useEmailStore } from "@/stores/email-store";

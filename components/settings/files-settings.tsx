@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Folder, FileText, FileCode, ImageIcon, FileAudio, File } from "@/components/icons";
 import { SettingsSection, SettingItem, ToggleSwitch, RadioGroup } from "./settings-section";
 import { useFilesSettings, type FilesSettings } from "@/components/files/files-settings";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { withBasePath } from "@/lib/browser-navigation";
 import { useConfig } from "@/hooks/use-config";
 

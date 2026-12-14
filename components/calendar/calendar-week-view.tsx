@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { format, isSameDay, eachDayOfInterval, startOfWeek } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { EventCard } from "./event-card";
 import { CalendarTaskChip } from "./task-chip";

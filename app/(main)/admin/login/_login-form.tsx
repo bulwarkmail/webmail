@@ -11,7 +11,7 @@ import { parkRedirectAfterLogin } from '@/lib/auth/parked-sign-in';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { safeAdminNext } from '@/lib/connector/admin-next';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   /** The admin password opens the dashboard. */

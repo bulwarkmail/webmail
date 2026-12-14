@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import type { MailboxNode } from '@/lib/utils';
+import type { MailboxNode } from '@/lib/mailbox-tree';
 import { buildMoveTargets, resolveMoveOwnerAccountId, OWN_ACCOUNT_MOVE_NODE_PREFIX } from '../move-targets';
 
 const writable = { mayAddItems: true } as Mailbox['myRights'];

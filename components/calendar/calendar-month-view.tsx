@@ -2,13 +2,14 @@
 
 import { useTranslations } from "next-intl";
 import { format, addDays, isSameDay, differenceInCalendarDays } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { EventCard } from "./event-card";
 import { CalendarTaskChip } from "./task-chip";
 import { buildWeekSegments, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { isDeclinedByUser } from "@/lib/calendar-participants";
 import type { CalendarEvent, Calendar, CalendarTask } from "@/lib/jmap/types";
-import { useSettingsStore, type MonthTimedEventStyle } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { MonthTimedEventStyle } from "@/stores/settings-state";
 import { FONT_SIZE_SCALE } from "@/lib/accessibility-settings";
 import type { PendingEventPreview } from "./event-modal";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";

@@ -9,7 +9,7 @@ import { TOUCH_HIT_AREA } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu, isContextMenuKey } from "@/hooks/use-context-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { isValidEmail } from "@/lib/validation";
 import { recipientDisplayName } from "@/lib/recipient-announcements";
 import {

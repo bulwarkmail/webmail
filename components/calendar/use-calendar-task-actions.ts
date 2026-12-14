@@ -7,6 +7,7 @@ import { dueFor, type TaskDueChoice } from "@/components/calendar/task-context-m
 import { useTaskStore } from "@/stores/task-store";
 import type { CalendarTask } from "@/lib/jmap/types";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
+import { asListedTask } from "@/lib/calendar-tasks";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 import type { useCalendarEditors, useCalendarOpenEditors } from "@/components/calendar/use-calendar-editors";
@@ -23,7 +24,7 @@ export function useCalendarTaskActions(
   useEffect(() => onOpenTask((taskId) => {
     const task = useTaskStore.getState().tasks.find((t) => t.id === taskId);
     if (!task) return false;
-    openEditTaskModal(task);
+    openEditTaskModal(asListedTask(task));
     return true;
   }), [openEditTaskModal]);
 
@@ -97,9 +98,14 @@ export function useCalendarTaskActions(
   ]);
 
   // Del and the list's right-click Delete (pim-p3-10): at once, with Undo instead of a
-  // question, as Mail does. Undo makes the task again from what it held.
+  // question, as Mail does. Recurring tasks ask for the scope first so Del does not
+  // silently wipe the whole series.
   const handleDeleteTaskWithUndo = useCallback(async (task: CalendarTask) => {
     if (!client) return;
+    if (isRecurringTask(task)) {
+      setPendingScopeAction({ type: "delete_task", task });
+      return;
+    }
     const raw = useTaskStore.getState().tasks.find((t) => t.id === task.id) ?? task;
     try {
       if (!(await taskStore.deleteTask(client, raw.id))) return;
@@ -118,7 +124,7 @@ export function useCalendarTaskActions(
         },
       },
     });
-  }, [client, taskStore, describeError, t]);
+  }, [client, taskStore, describeError, t, setPendingScopeAction]);
 
   const handleSetTaskDue = useCallback((task: CalendarTask, choice: TaskDueChoice) => {
     if (!client) return;

@@ -4,7 +4,7 @@ import { useMemo, useEffect, useState, memo } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { format } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { EventCard, eventFillClass, eventFillStyle } from "./event-card";
 import { QuickEventInput } from "./quick-event-input";

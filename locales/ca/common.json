@@ -157,13 +157,6 @@
     "drafts_not_saved": "Un o més missatges oberts no s'han pogut desar com a esborranys.",
     "seconds_left": "{seconds, plural, one {Queda # segon} other {Queden # segons}}"
   },
-  "totp_reauth": {
-    "title": "La sessió ha caducat",
-    "description": "El codi de doble factor ha canviat. Introduïu un codi nou de l'aplicació d'autenticació per continuar.",
-    "oauth_hint": "Perquè aquest avís no torni a aparèixer, demaneu a l'administrador que activi l'inici de sessió amb OAuth (l'OAuth integrat de Stalwart o un proveïdor d'identitat extern).",
-    "code_label": "Codi d'autenticació",
-    "verify": "Verifica"
-  },
   "ux_p3_words": {
     "appearance_description": "Canvieu l'aspecte de {appName}.",
     "text_size_app": "Escala tot el text de l'aplicació. El 100% és la mida normal.",

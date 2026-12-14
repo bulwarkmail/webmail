@@ -6,11 +6,11 @@ import { format } from 'date-fns';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import {
   noteCalendarViewChange,
-  onSettingsLoadSettled,
   registerCalendarSubscriptionSyncBridge,
   registerCalendarViewSyncBridge,
-  useSettingsStore,
-} from '@/stores/settings-store';
+} from '@/stores/settings-sync';
+import { onSettingsLoadSettled } from '@/stores/settings-owner';
+import { useSettingsStore } from '@/stores/settings-store';
 import type { CalendarViewMode, TaskCalendarKind, ICalSubscription, CalendarAccountClient, CalendarStore } from '@/stores/calendar/types';
 import { bindCalendarStore } from '@/stores/calendar/store-handle';
 import { withSyncedVisibility, migrateLocalVisibility, createVisibilitySlice } from '@/stores/calendar/slices/visibility';

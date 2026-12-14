@@ -157,13 +157,6 @@
     "drafts_not_saved": "有一封或多封開啟中的郵件無法儲存為草稿。",
     "seconds_left": "剩下 {seconds, plural, other {# 秒}}"
   },
-  "totp_reauth": {
-    "title": "工作階段已過期",
-    "description": "您的雙重驗證碼已變更。請輸入驗證器應用程式中的新驗證碼以繼續。",
-    "oauth_hint": "若不想再看到此提示，請請管理員啟用 OAuth 登入（Stalwart 內建的 OAuth 或外部身分提供者）。",
-    "code_label": "驗證碼",
-    "verify": "驗證"
-  },
   "ux_p3_words": {
     "appearance_description": "變更 {appName} 的外觀。",
     "text_size_app": "縮放應用程式中的所有文字。100% 為正常大小。",

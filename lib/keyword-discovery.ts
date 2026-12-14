@@ -17,8 +17,8 @@
  * Everything here is a proposal. The id is the one part that is not negotiable:
  * it is what the messages already say, so importing a tag must never reword it.
  */
-import type { KeywordDefinition } from "@/stores/settings-store";
-import { KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
+import { KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from "@/stores/settings-keywords";
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from "./thread-utils";
 import { KEYWORD_SEPARATOR, keywordLevels } from "./keyword-nesting";
 

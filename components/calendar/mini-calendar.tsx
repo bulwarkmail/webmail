@@ -7,7 +7,7 @@ import {
   addDays, addMonths, subMonths, addYears, subYears, setMonth, setYear,
   getISOWeek, getWeek,
 } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { forEachEventDay } from "@/lib/calendar-event-days";
 import { dayKey } from "@/lib/calendar-scroll-window";
 import { displayNow } from "@/lib/timezone";

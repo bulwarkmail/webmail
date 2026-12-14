@@ -18,13 +18,13 @@ Each area fills its own three files:
 - `<area>.types.ts` (pure, no imports from the app): `PERMISSIONS`, the
   permissions the area adds (they join `ALL_PERMISSIONS`), and
   `<Area>HostFeatures`, the flags it adds to `api.host.features`.
-- `<area>.ts` (host side): `PERMS` (method → permission, joins
-  `PERM_PER_METHOD`), `dispatch(plugin, method, args)` (returns `NOT_MINE`
-  for methods it doesn't own) and `features()` (its flags right now).
+- `<area>.ts` (host side): `METHODS` (method → its permission and handler,
+  joins the host's method list in host-api.ts) and `features()` (its flags
+  right now).
 - `<area>.runtime.ts` (inside the sandbox): `runtime(callApi)`, the methods
   it adds to the plugin's `api`, by namespace (`{ email: { getThread } }`).
 
 `index.ts`, `runtime.ts` and `types.ts` merge the areas; host-api.ts,
 host-features.ts, runtime.tsx and plugin-types.ts read only those. A new
-permission needs a check (a method in `PERMS`, a slot or a hook), its texts
+permission needs a check (a method in `METHODS`, a slot or a hook), its texts
 in every locale under `plugins.permissions.<key>`, and docs.

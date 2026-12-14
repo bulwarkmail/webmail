@@ -11,7 +11,7 @@ import type { ContactSuggestion } from "@/lib/search-suggestions";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";

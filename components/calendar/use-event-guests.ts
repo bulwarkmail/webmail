@@ -9,7 +9,8 @@ import { eventOrganizer, getUserParticipantId, getParticipantList, getStatusCoun
 import { canUserRsvp, getEventEditability } from "@/lib/calendar-editability";
 import { useAuthStore } from "@/stores/auth-store";
 import type { EditorAttendee } from "@/lib/recurrence-series-changes";
-import { generateUUID, formatFileSize } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
+import { formatFileSize } from "@/lib/file-size";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { eventAttachments } from "@/lib/calendar-attachments";
 import { attachmentAccount, useEventAttachmentDownload, type PendingAttachment } from "./event-attachments";

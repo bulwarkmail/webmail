@@ -143,5 +143,3 @@ export function useFilesNodeActions(shell: FilesShell, links: FilesLinks, upload
   // takes over a route stays silent.
   return { tFiles2, calendarSupported, calendarAllowed, contactsAllowed, calendarOn, contactsOn, importEml, setImportEml, appActionOf, runAppAction, appActionFor, handleRenameNode, handleDeleteNode, filesDownloadsOff, handleDownloadNode, handleRevealNode, handleOpenRecent };
 }
-
-export type FilesNodeActions = ReturnType<typeof useFilesNodeActions>;

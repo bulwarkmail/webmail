@@ -13,7 +13,8 @@ import { MassDeleteQuestion, useInlineMassDeleteQuestions } from "@/components/f
 import { activityMessage, rootName, syncTimeOptions } from "@/components/files-sync/files-sync-text";
 import { fileNodeKind } from "@/lib/jmap/filenode-kind";
 import { findTrashFolder, trashSubtreeIds } from "@/lib/files-trash";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import type { DesktopOsStatus, FilesDriveState, FilesError, FilesRoot } from "@/lib/desktop/types";
 import type { FilesSyncActivity, FilesSyncActivityKind } from "@/lib/files-sync/types";

@@ -53,8 +53,10 @@ function spamRestoreTarget(get: StoreGet, client: IJMAPClient, emailId: string, 
 
 /**
  * Reloads the list the user is looking at: the cross view, the unified folder
- * or `selectedMailbox`. Left while the account list loads, it skips the fetch
- * rather than re-enter the view.
+ * or `selectedMailbox`, the folder the action started in. Left while the
+ * account list loads, it skips the fetch rather than re-enter the view; a
+ * folder opened meanwhile is on screen with its own load, which the started
+ * folder's rows must not replace.
  */
 async function refreshShownList(get: StoreGet, client: IJMAPClient, selectedMailbox: string): Promise<void> {
   if (get().isUnifiedView && get().crossView) {
@@ -67,7 +69,7 @@ async function refreshShownList(get: StoreGet, client: IJMAPClient, selectedMail
     const role = get().unifiedRole!;
     const accounts = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (isSameView()) await get().fetchUnifiedEmails(accounts, role);
-  } else {
+  } else if (get().selectedMailbox === selectedMailbox) {
     await get().fetchEmails(client, selectedMailbox);
   }
 }

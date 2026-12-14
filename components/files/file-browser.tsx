@@ -19,7 +19,7 @@ import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { NewFileDialog } from "@/components/files/new-file-dialog";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";

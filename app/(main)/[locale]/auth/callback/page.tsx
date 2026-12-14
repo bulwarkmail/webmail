@@ -7,7 +7,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildSettingsPath } from "@/lib/deep-links";
 import { LITE_OAUTH_AVAILABLE, getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
-import { clearClientOAuthFlow, parkSignInTarget, readClientOAuthFlow, readClientOAuthState, readMobileHandoff, takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
+import { clearClientOAuthFlow, parkSignInTarget, readClientOAuthFlow, readClientOAuthState, readMobileHandoff, takePairReauthResume, takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
 import { IS_LITE } from "@/lib/lite";
 import { AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -83,14 +83,7 @@ function OAuthCallbackInner() {
     // Security settings, where the QR generation auto-resumes.
     // The flag holds the state the step-up started with; one left behind by an
     // abandoned round trip is dropped here instead of capturing this login.
-    let pairReauthResume = false;
-    try {
-      const resumeState = sessionStorage.getItem("pair_reauth_resume");
-      pairReauthResume = !!state && resumeState === state;
-      if (resumeState !== null && !pairReauthResume) sessionStorage.removeItem("pair_reauth_resume");
-    } catch { /* sessionStorage unavailable */ }
-    if (pairReauthResume && state) {
-      try { sessionStorage.removeItem("pair_reauth_resume"); } catch { /* ignore */ }
+    if (takePairReauthResume(state) && state) {
       void confirmPairReauth({ code, state, iss }).then((confirmed) => {
         if (!confirmed) {
           setError("token_exchange_failed");

@@ -7,6 +7,7 @@
 // host (which browsers upgrade to https) wasn't the app's origin
 // (security re-check, finding 1).
 import { describe, expect, it } from 'vitest';
+import { transform, transformStyleAttribute } from 'lightningcss';
 import { isAppOriginResourceUrl, withoutAppOriginResources } from '@/lib/email-external-resources';
 import { sanitizeEmailBodyForIframe } from '@/lib/email-sanitization';
 import { isHttpLinkHref, isOpenableLinkHref } from '@/lib/email-links';
@@ -109,5 +110,86 @@ describe('links', () => {
     expect(isOpenableLinkHref('h ttps://../../api/x')).toBe(false);
     expect(isOpenableLinkHref('t el:123')).toBe(false);
     expect(isHttpLinkHref('h\nttps://example.com')).toBe(true);
+  });
+});
+
+describe('a quoted address that holds an escaped quote and a bracket', () => {
+  // `url("\")/../../api/x")` is one string to the browser: `")/../../api/x`,
+  // a path on the app's own origin. Judged by a CSS parser that is not ours.
+  const loadsOfStyle = (style: string) => (
+    transformStyleAttribute({ code: Buffer.from(style), analyzeDependencies: true, errorRecovery: true }).dependencies ?? []
+  ).map((dependency) => ('url' in dependency ? dependency.url : dependency.type));
+  const loadsOfSheet = (css: string) => (
+    transform({ filename: 'mail.css', code: Buffer.from(css), analyzeDependencies: true, errorRecovery: true }).dependencies ?? []
+  ).map((dependency) => ('url' in dependency ? dependency.url : dependency.type));
+  const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const parsed = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    return div;
+  };
+  const MODES = [['blocked', true, null], ['allowed', false, null], ['proxied', false, `${ORIGIN}/api/remote-content/`]] as const;
+  const ADDRESSES = [
+    String.raw`url("\")/../../../api/x")`,
+    String.raw`url("\22 )/../../../api/x")`,
+    String.raw`url('\')/../../../api/x')`,
+    String.raw`url( "\")/../../../api/x" )`,
+    // No escape at all: the bracket inside the string comes first.
+    'url(")/../../../api/x")',
+    "url(')/../../../api/x')",
+    'url(" )/../../../api/x")',
+    'url(  ")/../../../api/x"  )',
+  ];
+
+  for (const address of ADDRESSES) {
+    it(`is taken out of a style attribute: ${address}`, () => {
+      expect(loadsOfStyle(`background:${address}`).join(' ')).toContain('api/x');
+      for (const [mode, block, proxy] of MODES) {
+        const { html } = sanitizeEmailBodyForIframe(`<div style="${attr(`color:red;background:${address}`)}">x</div>`, block, proxy);
+        const kept = parsed(html).querySelector('div')?.getAttribute('style') ?? '';
+        expect(loadsOfStyle(kept).join(' '), `${mode}: ${kept}`).not.toContain('api/x');
+      }
+    });
+
+    it(`is taken out of a style sheet: ${address}`, () => {
+      for (const [mode, block, proxy] of MODES) {
+        const { html } = sanitizeEmailBodyForIframe(`<style>.a{background:${address}} .b{color:red}</style><div class="a">x</div>`, block, proxy);
+        const sheet = parsed(html).querySelector('style')?.textContent ?? '';
+        expect(loadsOfSheet(sheet).join(' '), `${mode}: ${sheet}`).not.toContain('api/x');
+      }
+    });
+
+    it(`is taken out of the print copy: ${address}`, () => {
+      const html = withoutAppOriginResources(`<div style="${attr(`background:${address}`)}">x</div>`);
+      const kept = parsed(html).querySelector('div')?.getAttribute('style') ?? '';
+      expect(loadsOfStyle(kept).join(' '), kept).not.toContain('api/x');
+    });
+  }
+});
+
+describe('an @import of a sheet', () => {
+  const sheetOf = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    return div.querySelector('style')?.textContent ?? '';
+  };
+
+  it('is taken out when its quoted address starts with a bracket', () => {
+    for (const [mode, block, proxy] of [['blocked', true, null], ['allowed', false, null], ['proxied', false, `${ORIGIN}/api/remote-content/`]] as const) {
+      const { html } = sanitizeEmailBodyForIframe('<style>@import url(")/../api/x.css"); .b{color:red}</style><p class="b">x</p>', block, proxy);
+      const sheet = sheetOf(html);
+      const loads = (transform({ filename: 'mail.css', code: Buffer.from(sheet), analyzeDependencies: true, errorRecovery: true }).dependencies ?? [])
+        .map((dependency) => ('url' in dependency ? dependency.url : dependency.type));
+      expect(loads.join(' '), `${mode}: ${sheet}`).not.toContain('api/x');
+    }
+    expect(withoutAppOriginResources('<style>@import url(")/../api/x.css");</style><p>x</p>')).not.toContain('url(")');
+  });
+
+  it('counts as blocked remote content when white space before its address is written as an escape', () => {
+    for (const address of [String.raw`"\9 https://t.example/x.css"`, String.raw`"\20 https://t.example/x.css"`, String.raw`'\9 //t.example/x.css'`]) {
+      const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(`<style>@import ${address}; .b{color:red}</style><p class="b">x</p>`, true);
+      expect(sheetOf(html), address).not.toContain('t.example');
+      expect(blockedExternalContent, address).toBe(true);
+    }
   });
 });

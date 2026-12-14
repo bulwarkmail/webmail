@@ -16,7 +16,7 @@ import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { runAction } from "@/lib/plugin-sandbox/actions";
 import { QUOTE_TOGGLE_ATTR } from "@/lib/quote-collapse";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { AttachmentInfo } from "@/lib/plugin-types";
 
 // ─── attachment-menu ─────────────────────────────────────────

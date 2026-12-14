@@ -33,7 +33,7 @@ import { SchedulingTimeline } from "./scheduling-assistant";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { linkCallback } from "@/lib/plugin-sandbox/slot-callbacks";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { EventAttachmentList } from "./event-attachments";
 import { RecurrenceSelect } from "@/components/calendar/recurrence-field";
 import type { EventForm } from "@/components/calendar/event-modal";

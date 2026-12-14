@@ -188,8 +188,8 @@ async function conversationFrame(email: Email, allowExternal: boolean, expectInD
 // What each fixture is waited for: the async decode or cid fetch has landed.
 const LANDED: Record<string, { reader?: string; conversation?: string }> = {
   'hostile html with cid parts': { reader: 'blob:test/3', conversation: 'blob:test/3' },
-  'tnef attachment': { reader: 'From winmail.dat' },
-  'nested eml': { reader: 'Forwarded body' },
+  'tnef attachment': { reader: 'From winmail.dat', conversation: 'From winmail.dat' },
+  'nested eml': { reader: 'Forwarded body', conversation: 'Forwarded body' },
 };
 
 describe.each(['blocked', 'allowed'] as const)('remote content %s', (remote) => {

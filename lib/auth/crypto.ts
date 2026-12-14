@@ -112,34 +112,6 @@ export type PayloadPurpose =
   | 'plugin-wipe-proof'
   | 'web-app-handoff';
 
-/**
- * Whether a blob minted before purposes were bound may be re-admitted for
- * `purpose`, recognised by the plaintext markers that version wrote.
- *
- * Without this, upgrading would log every user out; with it, an editor token
- * still cannot pass as a session cookie, because the WOPI mint has always
- * stamped `t: 'wopi'` and the session context has never carried a marker at
- * all. Removable once the pre-upgrade cookies have expired.
- */
-const LEGACY_PAYLOAD_MARKERS: Record<PayloadPurpose, (payload: Record<string, unknown>) => boolean> = {
-  'session-context': (p) => p.t === undefined && p.purpose === undefined,
-  // `purpose: 'reauth'` distinguishes step-up from plain login within the SSO
-  // flow; it predates these envelope purposes and is unrelated to them.
-  'sso-pending': (p) => p.t === undefined && (p.purpose === undefined || p.purpose === 'reauth'),
-  'pair-reauth': (p) => p.purpose === 'pair',
-  'pair-refresh': () => false,
-  'wopi-token': (p) => p.t === 'wopi',
-  'impersonation-grant': () => false,
-  'impersonation-restore': () => false,
-  'plugin-secrets': () => false,
-  'session-age': () => false,
-  'pairing-store': () => false,
-  'handoff-store': () => false,
-  'custom-upstream': () => false,
-  'plugin-wipe-proof': () => false,
-  'web-app-handoff': () => false,
-};
-
 export function encryptPayload(payload: Record<string, unknown>, purpose: PayloadPurpose): string {
   const key = sessionKey();
   // `p` restates the bound purpose in the plaintext. The GCM tag is what
@@ -150,18 +122,20 @@ export function encryptPayload(payload: Record<string, unknown>, purpose: Payloa
   return sealEnvelope(key, json, Buffer.from(purpose, 'utf8')).toString('base64');
 }
 
-function openPayload(data: Buffer, aad: PayloadPurpose | null): Record<string, unknown> | null {
+function openPayload(data: Buffer, purpose: PayloadPurpose): Record<string, unknown> | null {
   if (data.length < ENVELOPE_MIN_LENGTH) return null;
 
   const key = sessionKey();
-  const parsed: unknown = JSON.parse(openEnvelope(key, data, aad === null ? undefined : Buffer.from(aad, 'utf8')));
+  const parsed: unknown = JSON.parse(openEnvelope(key, data, Buffer.from(purpose, 'utf8')));
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   return parsed as Record<string, unknown>;
 }
 
 /**
  * Decrypt a payload minted for `purpose`. A blob minted for any other purpose
- * returns null, even though it is authentic under the same key.
+ * returns null, even though it is authentic under the same key, and so does
+ * one minted before 1.10.0 bound purposes in: the caller sees no value and
+ * the user signs in again.
  */
 export function decryptPayload(token: string, purpose: PayloadPurpose): Record<string, unknown> | null {
   const data = Buffer.from(token, 'base64');
@@ -169,18 +143,8 @@ export function decryptPayload(token: string, purpose: PayloadPurpose): Record<s
   try {
     const bound = openPayload(data, purpose);
     if (bound) return bound.p === purpose ? bound : null;
-  } catch {
-    // Not a blob bound to this purpose: either it belongs to another purpose,
-    // it predates the binding, or it is forged. The legacy read below tells
-    // the second case apart from the other two.
-  }
-
-  try {
-    const legacy = openPayload(data, null);
-    if (legacy && legacy.p === undefined && LEGACY_PAYLOAD_MARKERS[purpose](legacy)) {
-      return legacy;
-    }
   } catch (error) {
+    // Minted for another purpose, before purposes were bound, or forged.
     logger.warn('Payload decryption failed', {
       purpose,
       error: error instanceof Error ? error.message : 'Unknown error',

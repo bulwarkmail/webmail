@@ -5,7 +5,7 @@ import { addDays, format, isSameDay, startOfWeek } from "date-fns";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { getEventDayBounds, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { isDisplayToday } from "@/lib/timezone";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { Calendar, CalendarEvent } from "@/lib/jmap/types";
 import { getEventColor } from "@/lib/calendar-event-color";
 import { useCvdColor } from "@/hooks/use-cvd-color";

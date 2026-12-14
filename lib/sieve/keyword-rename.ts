@@ -15,6 +15,7 @@
  */
 import type { FilterAction, FilterRule } from '@/lib/jmap/sieve-types';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { escapeRegExp } from '@/lib/escape-regexp';
 
 /** The result of following a rename through a set of rules. */
 export interface KeywordRenameResult {
@@ -27,10 +28,6 @@ export interface KeywordRenameResult {
 /** The keyword an `add_label` action writes, as it appears in a script. */
 function quotedKeyword(id: string): string {
   return `"${KEYWORD_PREFIX}${id}"`;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

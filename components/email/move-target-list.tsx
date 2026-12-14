@@ -17,7 +17,7 @@ import {
   type MoveMenuNode,
 } from "@/lib/move-menu";
 import { noteMoveTarget, readRecentMoveTargets } from "@/lib/move-recent";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** A folder's icon in a Move list, the sidebar's for the folders with a role. */
 export function moveMailboxIcon(role?: string | null): AppIcon {

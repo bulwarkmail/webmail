@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { Toast, ToastAction } from "@/components/ui/toast";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import { toastHooks } from "@/lib/plugin-hooks";
 import { recordNotification } from "@/stores/notification-center-store";
 import { announce } from "@/lib/announce";

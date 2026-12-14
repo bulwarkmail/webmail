@@ -10,7 +10,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListAfterAction } from '@/hooks/use-return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
 import { hasDesktopWindows } from '@/lib/popout/support';
-import type { MessageDoubleClick } from '@/stores/settings-store';
+import type { MessageDoubleClick } from '@/stores/settings-state';
 
 /**
  * The Reading page: the open message. Opening it, how its body is drawn,

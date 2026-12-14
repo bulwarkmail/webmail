@@ -16,7 +16,7 @@ import { AlertTriangle, ArrowRight, Loader2, Lock, SpellCheck } from "@/componen
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { ToggleSwitch } from "@/components/settings/settings-section";
 import { announce } from "@/lib/announce";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import type { Proofreading } from "./use-proofreading";

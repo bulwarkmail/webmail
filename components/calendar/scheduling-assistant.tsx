@@ -27,7 +27,7 @@ import {
   type BusySpan,
   type GridSpan,
 } from "@/lib/scheduling-assistant";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { loadAttendeeDirectory } from "./participant-availability";
 import { suggestTimes, visibleCalendarOwners, type NotCheckedReason, type SuggestionOutcome } from "./find-a-time";
 import { FreeBusyShareButton } from "./free-busy-share-button";

@@ -174,5 +174,3 @@ export function useFilesSharing(shell: FilesShell, links: FilesLinks, uploads: F
   // Until the session is restored: the page skeleton the server drew.
   return { isFocusedProTab, currentParentId, filesLinkPath, previewedName, shownName, previewNeighbours, previewedView, currentFilesAccountId, sharingEnabled, filesAccountId, handleShare, tUx, router, handleShared, accountFolders, isAccountPicker, currentAccountLabel, handleSelectAccount, dropRootRef, canTakeDrops, dropUploadRef };
 }
-
-export type FilesSharing = ReturnType<typeof useFilesSharing>;
