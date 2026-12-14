@@ -1390,7 +1390,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     ));
   }, [isEmbedded]);
 
-  replyHandlersRef.current = { reply: () => void handleReply(), replyAll: () => void handleReplyAll() };
+  replyHandlersRef.current = {
+    reply: () => void handleReply(),
+    replyAll: () => void handleReplyAll(),
+    editDraft: () => void handleEditDraft().catch(reportDraftOpenFailure),
+  };
 
   const {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
