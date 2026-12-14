@@ -161,7 +161,8 @@
       "oauth_issuer_mismatch": "Prijava pri tem ponudniku ni pravilno nastavljena. Skrbnik mora nastaviti naslov izdajatelja.",
       "token_exchange_failed": "Geslo in koda sta bila sprejeta, vendar poštni strežnik ni hotel začeti seje za to aplikacijo. Prosite skrbnika, naj preveri nastavitve odjemalca OAuth.",
       "login_refused": "Poštni strežnik je zavrnil to prijavo, še preden je preveril kodo. Prosite skrbnika, naj preveri nastavitve odjemalca OAuth.",
-      "primary_sign_in_required": "Najprej se prijavite v glavni račun. Ta strežnik je mogoče dodati samo kot dodatni račun."
+      "primary_sign_in_required": "Najprej se prijavite v glavni račun. Ta strežnik je mogoče dodati samo kot dodatni račun.",
+      "server_too_old": "Ta strežnik uporablja Stalwart 0.16. Bulwark potrebuje Stalwart 1.0.3 ali novejši. Posodobite Stalwart ali do takrat uporabljajte Bulwark 1.22."
     },
     "show_password": "Pokaži geslo",
     "hide_password": "Skrij geslo",

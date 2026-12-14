@@ -25,7 +25,7 @@ const SUBMISSION = 'urn:ietf:params:jmap:submission';
 const STALWART = 'urn:stalwart:jmap';
 const SESSION = {
   capabilities: { 'urn:ietf:params:jmap:core': { maxObjectsInGet: 500, maxObjectsInSet: 500 }, [MAIL]: {}, [SUBMISSION]: {}, [STALWART]: {} },
-  accounts: { [JMAP_ACCOUNT]: { name: 'a@example.org', isPersonal: true, accountCapabilities: { [MAIL]: {}, [SUBMISSION]: {}, [STALWART]: {} } } },
+  accounts: { [JMAP_ACCOUNT]: { name: 'a@example.org', isPersonal: true, accountCapabilities: { [MAIL]: {}, [SUBMISSION]: {}, [STALWART]: {}, 'urn:ietf:params:jmap:principals:owner': {} } } },
   primaryAccounts: { [MAIL]: JMAP_ACCOUNT },
   username: 'a@example.org',
   apiUrl: 'https://fake.test/api',

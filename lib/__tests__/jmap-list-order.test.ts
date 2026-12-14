@@ -114,8 +114,8 @@ describe('JMAPClient list ordering', () => {
     ]]);
   });
 
-  it('flips the keyword comparators for a server with inverted polarity (Stalwart 0.16.8)', async () => {
-    const client = await connectedClient(undefined, { 'urn:stalwart:jmap': {} });
+  it('flips the keyword comparators for a server with inverted polarity (Stalwart)', async () => {
+    const client = await connectedClient(undefined, { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} });
     const sent = recordRequests(replyFor('inverted'));
 
     const { emails } = await client.getEmails('inbox', undefined, 50, 0, undefined, true, undefined, UNREAD_FIRST);

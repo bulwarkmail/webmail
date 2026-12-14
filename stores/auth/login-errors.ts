@@ -1,6 +1,7 @@
 import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { apiFetch } from '@/lib/browser-navigation';
 import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
+import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
 import { IS_LITE } from '@/lib/lite';
 import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
 
@@ -12,6 +13,7 @@ const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
   { key: 'token_exchange_failed', matches: ['TOKEN_EXCHANGE_FAILED'] },
   { key: 'login_refused', matches: ['LOGIN_REFUSED'] },
   { key: 'primary_sign_in_required', matches: ['PRIMARY_SIGN_IN_REQUIRED'] },
+  { key: 'server_too_old', matches: [STALWART_TOO_OLD] },
   { key: 'invalid_credentials', matches: ['Invalid username or password', '401', 'Unauthorized'] },
   { key: 'connection_failed', matches: ['network', 'Failed to fetch', 'NetworkError', 'ECONNREFUSED', 'Load failed', 'cancelled'] },
   { key: 'server_error', matches: ['500', '502', '503', '504', 'Internal Server Error', 'Service Unavailable'] },
