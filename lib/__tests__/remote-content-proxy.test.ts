@@ -133,3 +133,17 @@ describe('emailIframeCsp with a proxy', () => {
     expect(directive(emailIframeCsp(false, [], "https://x/; script-src *"), 'img-src')).toBe('data: blob: http: https:');
   });
 });
+
+describe('addresses the proxy reads in a style', () => {
+  it('reads an escaped space at the end of an unquoted address as white space the URL parser trims', () => {
+    const style = (html: string) => body(html).doc.querySelector('p')?.getAttribute('style');
+    expect(style(String.raw`<p style="background:url(https://t.example/a\20 )">x</p>`)).toBe(`background:url("${via('https://t.example/a')}")`);
+  });
+
+  it('takes a string cut short by a bracket out whole, so its tail stays out of the sheet', () => {
+    const { doc } = body(`<style>.a{background:url("https://t.example/x');color:red}</style><p class="a">x</p>`);
+    const sheet = doc.querySelector('style')?.textContent ?? '';
+    expect(sheet).not.toContain('color:red');
+    expect(sheet).not.toContain('t.example');
+  });
+});
