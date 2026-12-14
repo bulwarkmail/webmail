@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDate } from '../utils';
+import { formatDate } from '../date-format';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // mail-p2-10: on Wednesday Nov 4 at 10:40, a mail from Wednesday Oct 28 at

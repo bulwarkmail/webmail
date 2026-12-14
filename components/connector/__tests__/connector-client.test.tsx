@@ -8,6 +8,10 @@ import { CONNECTOR_SURFACES } from '@/lib/boot-skeleton/surfaces';
 // language (keys in tests), not in English only.
 
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
+// Keys with their values, so a test can see what a sentence is given.
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
+}));
 vi.mock('@/lib/browser-navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/browser-navigation')>()),
   replaceWindowLocation: vi.fn(),
@@ -21,6 +25,20 @@ describe('connector link page', () => {
     expect(await screen.findByRole('heading', { name: /unknown_title/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /open_app/ })).toBeInTheDocument();
     expect(screen.queryByText(/newer than this/)).toBeNull();
+  });
+
+  it('names no version to whoever opens an unknown link', async () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_VERSION', '9.8.7');
+    try {
+      vi.resetModules();
+      const { ConnectorClient: Fresh } = await import('../connector-client');
+      const { container } = render(<Fresh target="no-such-target" />);
+      await screen.findByRole('heading', { name: /unknown_title/ });
+      expect(container.textContent).toContain('unknown_body {"name":"Bulwark"}');
+      expect(container.textContent).not.toContain('9.8.7');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('translates a link with a broken parameter', async () => {

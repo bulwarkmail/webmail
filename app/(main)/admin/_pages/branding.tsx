@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Loader2, ImageIcon, Upload, Trash2, Plus, X } from '@/components/icons';
+import { Loader2, ImageIcon, Upload, Plus, X } from '@/components/icons';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
@@ -24,7 +24,7 @@ import { sameConfigValue, withEdit } from '@/lib/admin/edits';
 import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass, RevertButton } from '@/components/admin/config-items';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
@@ -923,7 +923,7 @@ function ImageItem({ label, description, previewOn, accept, value, badge, placeh
               title="Remove uploaded file"
               aria-label="Remove uploaded file"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
           {overridden && !uploaded && <RevertButton onClick={onRevert} />}

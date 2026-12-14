@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useIdentityStore } from '@/stores/identity-store';
-import { jmapSetError } from '@/lib/jmap/jmap-error';
+import { jmapSetError } from '@/lib/jmap/core/errors';
 import type { Mailbox } from '@/lib/jmap/types';
 import * as webPush from '@/lib/web-push';
 

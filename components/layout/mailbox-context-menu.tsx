@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { canHideFolder } from "@/lib/folder-subscriptions";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -15,17 +15,12 @@ import {
 import {
   CheckCheck,
   ChevronRight,
-  MailOpen,
-  Mails,
   MoreHorizontal,
   Trash2,
   FolderPlus,
-  Pencil,
-  FolderX,
   RefreshCw,
   Upload,
   Download,
-  Users,
   EyeOff,
   Bell,
   BellOff,
@@ -33,7 +28,7 @@ import {
   ArrowUp,
   ArrowDown,
   Star,
-  StarOff,
+  StarOff, TrashX, CursorText, Share,
 } from "@/components/icons";
 import { FolderRulesSubMenu } from "@/components/email/rules-menu";
 import { openMailExport } from "@/stores/mail-transfer-store";
@@ -358,7 +353,7 @@ export function MailboxContextMenu({
         <ContextMenuHeader>{target.label}</ContextMenuHeader>
         {canEmpty && (
           <ContextMenuItem
-            icon={FolderX}
+            icon={TrashX}
             label={t("empty_folder_all_accounts")}
             onClick={() => handleAction(() => onEmptyUnifiedMailbox?.(target.role))}
             disabled={!onEmptyUnifiedMailbox || target.totalEmails === 0}
@@ -415,14 +410,14 @@ export function MailboxContextMenu({
       {offlineHeader}
 
       <ContextMenuItem
-        icon={MailOpen}
+        icon={CheckCheck}
         label={t("mark_folder_read")}
         onClick={() => handleAction(() => onMarkFolderRead?.(mailbox.id))}
         disabled={!onMarkFolderRead || !canSetSeen || !canChangeMail || nothingUnread}
       />
       {target.hasChildren && (
         <ContextMenuItem
-          icon={Mails}
+          icon={CheckCheck}
           label={t("mark_folder_tree_read")}
           onClick={() => handleAction(() => onMarkFolderTreeRead?.(mailbox.id))}
           disabled={!onMarkFolderTreeRead || !canSetSeen || !canChangeMail || nothingUnreadBelow}
@@ -431,7 +426,7 @@ export function MailboxContextMenu({
 
       <ContextMenuSeparator />
 
-{favoriteItems(mailbox.id, target.favorite)}
+      {favoriteItems(mailbox.id, target.favorite)}
 
       {/* Trash and Spam hold mail on its way out: no subfolders, no imports (mail-p3-12). */}
       {!isTrashOrJunk && (
@@ -446,7 +441,7 @@ export function MailboxContextMenu({
       {/* The server's own folders can't be renamed or deleted: not shown greyed out. */}
       {!isSystem && (
         <ContextMenuItem
-          icon={Pencil}
+          icon={CursorText}
           label={t("rename")}
           onClick={() => handleAction(() => onRenameFolder?.(mailbox.id))}
           disabled={!onRenameFolder || !canRename || offline}
@@ -455,7 +450,7 @@ export function MailboxContextMenu({
       )}
       {onShareFolder && (
         <ContextMenuItem
-          icon={Users}
+          icon={Share}
           label={t("share")}
           onClick={() => handleAction(() => onShareFolder(mailbox.id))}
           disabled={!canShare || offline}
@@ -530,7 +525,7 @@ export function MailboxContextMenu({
 
       {isTrashOrJunk && (
         <ContextMenuItem
-          icon={FolderX}
+          icon={TrashX}
           label={mailbox.role === "trash" ? tP2("empty_trash") : tP2("empty_spam")}
           onClick={() => handleAction(() => onEmptyFolder?.(mailbox.id))}
           disabled={!onEmptyFolder || mailbox.totalEmails === 0 || !canRemoveItems || offline}
@@ -540,7 +535,7 @@ export function MailboxContextMenu({
       )}
       {emptiesToTrash && (
         <ContextMenuItem
-          icon={FolderX}
+          icon={TrashX}
           label={tP2("empty_folder")}
           onClick={() => handleAction(() => onEmptyFolder?.(mailbox.id))}
           disabled={!onEmptyFolder || mailbox.totalEmails === 0 || !canRemoveItems || offline}

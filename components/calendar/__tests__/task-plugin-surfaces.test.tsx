@@ -70,15 +70,21 @@ describe('task-list-actions', () => {
   const toolbar = {
     filter: 'all' as const,
     onFilterChange: vi.fn(),
-    onCreateTask: vi.fn(),
   };
 
-  it('puts plugin buttons after the create button and sends the listed task ids', async () => {
+  // The sidebar's "+", the bar's create button or the phone's floating "+"
+  // makes a task; a third one here sat right above "Add a task…".
+  it('has no create button of its own', () => {
+    render(<TaskToolbar {...toolbar} taskIds={[]} />);
+    expect(screen.queryByText('tasks.create')).toBeNull();
+  });
+
+  it('puts plugin buttons after the filters and sends the listed task ids', async () => {
     act(() => setPluginActions('pm', 'Planner', 'task-list-actions', [{ id: 'plan', label: 'Plan my day' }]));
     render(<TaskToolbar {...toolbar} taskIds={['t2', 't1']} />);
 
     const button = screen.getByRole('button', { name: 'Plan my day' });
-    expect(screen.getByText('tasks.create').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('tasks.filter_overdue').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await act(async () => { fireEvent.click(button); });
     expect(dispatch).toHaveBeenCalledWith('pm', 'task-list-actions', 'plan', { taskIds: ['t2', 't1'] });

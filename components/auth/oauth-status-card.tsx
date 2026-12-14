@@ -7,7 +7,7 @@
 import { Button } from "@/components/ui/button";
 import { useConfig } from "@/hooks/use-config";
 import { withBasePath } from "@/lib/browser-navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useThemeStore } from "@/stores/theme-store";
 import type { AppIcon } from "@/components/icons";
 import { Loader2 } from "@/components/icons";
@@ -80,9 +80,9 @@ export function OAuthStatusCard({
               )}
             >
               {Icon ? (
-                <Icon className="w-7 h-7" />
+                <Icon className="w-8 h-8" />
               ) : (
-                <Loader2 className="w-7 h-7 animate-spin" />
+                <Loader2 className="w-8 h-8 animate-spin" />
               )}
             </div>
           </div>

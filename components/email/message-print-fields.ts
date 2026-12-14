@@ -1,8 +1,10 @@
 import type { Email } from "@/lib/jmap/types";
 import { sanitizeEmailHtml } from "@/lib/email-sanitization";
+import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { emailListDate } from "@/lib/email-date";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { formatDateTime, formatFileSize } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
+import { formatFileSize } from "@/lib/file-size";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import type { MessagePrintFields } from "./message-print";
 
@@ -20,6 +22,11 @@ export interface MessagePrintSource {
   unknownSender: string;
 }
 
+/** A printout has no iframe isolation. Drop style sheets and app-host resources. */
+export function messagePrintHtml(sanitizedBody: string): string {
+  return withoutAppOriginResources(sanitizeEmailHtml(sanitizedBody));
+}
+
 /**
  * What a printout of one message shows: the same for the reader's own
  * message and for any message of a conversation. Text fields are unescaped.
@@ -29,11 +36,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
   const sender = email.from?.[0];
   const formatRecipient = (r: { name?: string | null; email: string }) =>
     r.name ? `${r.name} <${r.email}>` : r.email;
-  // The body was sanitized with a config that permits <style>. A printout
-  // has no iframe isolation, so re-sanitize with the stricter config that
-  // forbids <style> before injecting into the DOM. A plain-text body is
-  // escaped text with its own newlines: it prints its trailing quote opened
-  // instead of behind the collapsed toggle.
+  // Plain text prints its trailing quote opened instead of behind the toggle.
   const plain = !source.isHtml;
   return {
     subject: email.subject || source.noSubject,
@@ -45,7 +48,7 @@ export function buildMessagePrintFields(source: MessagePrintSource): MessagePrin
     attachments: source.attachments
       .map((a) => `${getAttachmentDisplayName(a.name ?? undefined, a.type ?? undefined)} (${formatFileSize(a.size ?? 0)})`)
       .join(', '),
-    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : sanitizeEmailHtml(source.html),
+    bodyHtml: plain ? source.html.replace(/<details>/g, '<details open>') : messagePrintHtml(source.html),
     plain,
     invitation: source.invitation ?? null,
   };

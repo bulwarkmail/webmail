@@ -1,4 +1,5 @@
 import { appPath, buildSharedFilesPath } from "@/lib/deep-links";
+import { scopedId } from "@/lib/jmap/scoped-ids";
 
 /**
  * The link a person a file or folder was shared with opens it by. The node
@@ -10,6 +11,6 @@ export function sharedNodeLink(
   ownerAccountId: string,
   node: { id: string; name: string; isDirectory: boolean },
 ): string {
-  const shared = `${ownerAccountId}:${node.id}`;
+  const shared = scopedId(ownerAccountId, node.id);
   return `${origin}${appPath(buildSharedFilesPath(shared, node.isDirectory ? null : node.name))}`;
 }

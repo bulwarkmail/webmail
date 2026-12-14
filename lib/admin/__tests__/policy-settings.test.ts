@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch: vi.fn() }));
 
-import { adminPolicyPatch, useSettingsStore } from '@/stores/settings-store';
+import { adminPolicyPatch } from '@/stores/settings-policy';
+import { useSettingsStore } from '@/stores/settings-store';
 import { ACCESSIBILITY_ALLOWED, ACCESSIBILITY_KEYS, UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
 import { RESTRICTION_KEYS, restrictionKeysForPage } from '@/lib/admin/restriction-keys';
 import {
@@ -101,7 +102,7 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
 
   it('lists the values of the store\'s types', () => {
     // The store checks only the type of these, so the list has to match
-    // the unions in stores/settings-store.ts by hand.
+    // the unions in stores/settings-state.ts by hand.
     const expected: Record<string, string[]> = {
       density: ['extra-compact', 'compact', 'regular', 'regular-no-avatars', 'comfortable'],
       interfaceLayout: ['default', 'mountain-view'],

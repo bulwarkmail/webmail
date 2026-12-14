@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getStore } from '@/lib/store/client/api';
-import { offlineActive } from '@/lib/offline/offline-mode';
+import { offlineActive } from '@/lib/offline/availability';
 import { useOfflineStore } from '@/lib/offline/state';
 
 /** A row of the Files area's `files.kept`. */

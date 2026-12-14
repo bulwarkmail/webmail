@@ -46,12 +46,16 @@ const DARK_LINK = '#8ab4f8';
 export const DARK_PENDING_CLASS = 'bulwark-dark-pending';
 
 /**
- * Stylesheet for the srcdoc head in dark mode.
+ * Stylesheet for the srcdoc head in dark mode. Until the pass has run, neither
+ * the root nor the body paints a background: a body background (a mail's
+ * `body { background: #fff }`) would otherwise fill the whole frame, since the
+ * root has none, and flash white before the pass darkens it. The pass takes
+ * the class off before it reads the mail's colours.
  */
 export function emailDarkModeCss(): string {
   return `
       @keyframes bulwark-dark-reveal { to { visibility: visible; } }
-      html.${DARK_PENDING_CLASS} { background-color: transparent !important; }
+      html.${DARK_PENDING_CLASS}, html.${DARK_PENDING_CLASS} body { background: transparent !important; }
       html.${DARK_PENDING_CLASS} body { color: ${DARK_TEXT}; visibility: hidden; animation: bulwark-dark-reveal 0s 1.5s forwards; }
       html.${DARK_PENDING_CLASS} a { color: ${DARK_LINK}; }
     `;

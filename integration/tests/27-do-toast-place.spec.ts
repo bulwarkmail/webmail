@@ -28,7 +28,8 @@ test.use({ actionTimeout: 30_000 });
 
 const USER = 'dso-ux-mail@example.org';
 const PASSWORD = process.env.IT_DSO_PASSWORD ?? '';
-if (!PASSWORD) throw new Error('Set IT_DSO_PASSWORD, and check the account on the VM first: see the top of this file');
+// Skipped in the suite's own run, which has no test servers.
+test.skip(!PASSWORD, 'Set IT_DSO_PASSWORD, and check the account on the VM first: see the top of this file');
 const SHOTS = process.env.IT_TOAST_SHOTS ?? '';
 
 interface Box { top: number; bottom: number; left: number; right: number }

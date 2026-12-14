@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Regression coverage for #788: the Advanced Search folder filter used to be
 // bound straight to `selectedMailbox`, so a search started inside "Sent Items"
@@ -28,14 +29,14 @@ function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
 }
 
 function makeClient() {
-  return {
+  return makeClientDouble({
     searchEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
     advancedSearchEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
     getSomeEmails: vi.fn().mockResolvedValue([]),
     getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0, state: 'email-state' }),
     getThreads: vi.fn().mockResolvedValue([]),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 describe('search folder scope (#788)', () => {
@@ -298,7 +299,7 @@ describe('"Search in: the open folder" setting (#1485)', () => {
   it('scopes the inbox the app opens with once the folder list arrives', async () => {
     useEmailStore.setState({ mailboxes: [], selectedMailbox: '', searchMailboxId: '' });
     const folders = [makeMailbox({ id: 'inbox', role: 'inbox' }), makeMailbox({ id: 'sent', role: 'sent' })];
-    const listClient = { ...makeClient(), getAllMailboxes: vi.fn().mockResolvedValue(folders) } as unknown as IJMAPClient;
+    const listClient = makeClientDouble({ ...makeClient(), getAllMailboxes: vi.fn().mockResolvedValue(folders) }) as unknown as IJMAPClient;
 
     await useEmailStore.getState().fetchMailboxes(listClient);
 
@@ -310,7 +311,7 @@ describe('"Search in: the open folder" setting (#1485)', () => {
     useEmailStore.setState({ mailboxes: [], selectedMailbox: '', searchMailboxId: '' });
     useEmailStore.getState().selectMailbox('sent');
     const folders = [makeMailbox({ id: 'inbox', role: 'inbox' }), makeMailbox({ id: 'sent', role: 'sent' })];
-    const listClient = { ...makeClient(), getAllMailboxes: vi.fn().mockResolvedValue(folders) } as unknown as IJMAPClient;
+    const listClient = makeClientDouble({ ...makeClient(), getAllMailboxes: vi.fn().mockResolvedValue(folders) }) as unknown as IJMAPClient;
 
     await useEmailStore.getState().fetchMailboxes(listClient);
 

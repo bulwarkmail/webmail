@@ -38,7 +38,11 @@ vi.mock('@/components/email/email-composer', () => ({
   ),
 }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
-vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+// The rail, or the phone's tab bar, down to its Compose.
+vi.mock('@/components/layout/navigation-rail', () => ({
+  NavigationRail: ({ onCompose }: { onCompose?: () => void }) =>
+    onCompose ? <button type="button" onClick={onCompose}>sidebar.compose</button> : null,
+}));
 vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
 vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
 vi.mock('@/components/layout/mobile-header', () => ({

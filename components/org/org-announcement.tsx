@@ -15,7 +15,7 @@ import {
   nextAnnouncementChange,
 } from '@/lib/org-announcement';
 import { resolveExternalLink } from '@/lib/plugin-hook-result';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 

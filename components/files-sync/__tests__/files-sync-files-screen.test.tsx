@@ -166,17 +166,11 @@ describe('details panel', () => {
         folderName="My files"
         folderItems={[NOTES]}
         path="/notes.txt"
-        isStarred={false}
-        canShare={false}
-        canPreview={false}
-        canEdit={false}
         iconOptions={{ showIcons: true, coloredIcons: true, showThumbnails: false }}
         getImageUrl={async () => ''}
         onClose={vi.fn()}
-        onOpen={vi.fn()}
-        onEdit={vi.fn()}
-        onShare={vi.fn()}
-        onToggleStar={vi.fn()}
+        actions={{ primary: null, actions: [] }}
+        onClearSelection={vi.fn()}
       />,
     );
   }

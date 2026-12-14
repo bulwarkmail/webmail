@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 
 /**

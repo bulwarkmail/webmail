@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2 } from '@/components/icons';
+import { Plus, X } from '@/components/icons';
 import { Select } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/admin/badge';
@@ -10,8 +10,8 @@ import { EVERYONE } from '@/components/admin/org/use-org-policy-draft';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { TAGS_DEFAULT_KEY, defaultAt, withDefaultAt, type PolicyKeyword } from '@/lib/admin/policy-settings';
 import { chooseKeywordId } from '@/lib/keyword-nesting';
-import { DEFAULT_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '@/stores/settings-store';
-import { cn } from '@/lib/utils';
+import { DEFAULT_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '@/stores/settings-keywords';
+import { cn } from '@/lib/cn';
 
 type PolicyChange = (change: (policy: SettingsPolicy) => SettingsPolicy) => void;
 
@@ -264,7 +264,7 @@ export function TagDefaults({ policy, scopeId, onChange }: { policy: SettingsPol
                     onClick={() => update(rows.filter((r) => r.key !== row.key))}
                     className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 {error && <p id={errorId} className="mt-1 text-xs text-destructive">{error}</p>}

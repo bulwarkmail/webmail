@@ -13,7 +13,12 @@ vi.mock('../attachment-chips', async (importOriginal) => ({
 vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: {}, isDragging: false }) }));
 vi.mock('@/stores/auth-store', () => {
   const state = { identities: [], username: null };
-  return { useAuthStore: (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state) };
+  // The email store follows sign-outs through subscribe and getState.
+  const useAuthStore = Object.assign((selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state), {
+    getState: () => state,
+    subscribe: () => () => {},
+  });
+  return { useAuthStore };
 });
 
 const { ThreadListItem } = await import('../thread-list-item');

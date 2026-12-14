@@ -194,3 +194,45 @@ export function resizeSlotTo(
   const end = instantAt(day, minute, timeZone);
   return { start: slot.start, end: new Date(Math.max(minEnd, end.getTime())) };
 }
+
+/**
+ * The hours a narrow timeline shows: the working hours, widened to whole
+ * hours around the event when it lies outside them. A day off shows the
+ * default hours.
+ */
+export function visibleHours(working: GridSpan | null, slot: GridSpan | null, fallback: GridSpan): GridSpan {
+  const base = working ?? fallback;
+  let from = base.from;
+  let to = base.to;
+  if (slot && slot.to > slot.from) {
+    from = Math.min(from, Math.floor(slot.from / 60) * 60);
+    to = Math.max(to, Math.ceil(slot.to / 60) * 60);
+  }
+  return { from: Math.max(0, from), to: Math.min(DAY_MINUTES, Math.max(to, from + 60)) };
+}
+
+/**
+ * Start minutes inside `within` where `length` minutes fit between the busy
+ * spans, on a `step` grid, leaving out `skip` (the event's own start). At
+ * most `max` of them: those nearest to `skip` when given, else the earliest,
+ * in the order of the day.
+ */
+export function freeStartTimes(
+  busy: GridSpan[],
+  within: GridSpan,
+  length: number,
+  options: { step?: number; skip?: number; max?: number } = {},
+): number[] {
+  const step = options.step ?? 30;
+  const max = options.max ?? 3;
+  const all: number[] = [];
+  if (length <= 0) return all;
+  for (const free of freeSpans(busy, within)) {
+    for (let at = Math.ceil(free.from / step) * step; at + length <= free.to; at += step) {
+      if (at !== options.skip) all.push(at);
+    }
+  }
+  const skip = options.skip;
+  const picked = skip === undefined ? all.slice(0, max) : [...all].sort((a, b) => Math.abs(a - skip) - Math.abs(b - skip) || a - b).slice(0, max);
+  return picked.sort((a, b) => a - b);
+}

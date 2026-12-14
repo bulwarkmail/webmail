@@ -8,6 +8,7 @@ import { buildPayload } from './payload';
 import { fetchTelemetryTarget, resolveEndpointAllowed } from './endpoint-guard';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { DESKTOP_RETRY_MS, desktopCatchUpMs } from '@/lib/desktop/desktop-telemetry';
+import { delayUntilSlot, jitteredDelay, persistedScheduler } from '@/lib/server/persisted-scheduler';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JITTER_MS = 2 * 60 * 60 * 1000; // ± 2 hours
@@ -21,26 +22,12 @@ const SLOT_SLACK_MS = 60 * 1000;
  */
 const SCHEDULED_GAP_MS = 20 * 60 * 60 * 1000;
 
-// On globalThis: Next loads this module once per bundle (instrumentation,
-// each route), and a reschedule from a route must clear the timer the
-// instrumentation copy started, not a copy of its own.
-const TIMER_KEY = Symbol.for('bulwark.telemetry.timer');
-/**
- * `generation` goes up on every stop. A start or a tick captures it and
- * arms a timer only while it is unchanged, so a check or send still in
- * flight when the scheduler stops (this replica lost the lead) can't set a
- * new timer afterwards.
- */
-interface TimerState { current: NodeJS.Timeout | null; generation: number }
-function timer(): TimerState {
-  const g = globalThis as typeof globalThis & { [TIMER_KEY]?: TimerState };
-  return (g[TIMER_KEY] ??= { current: null, generation: 0 });
-}
-
-function jitteredDelay(base: number): number {
-  const j = (Math.random() * 2 - 1) * JITTER_MS;
-  return Math.max(60_000, base + j);
-}
+const scheduler = persistedScheduler({
+  timerKey: 'bulwark.telemetry.timer',
+  label: 'telemetry',
+  tick,
+  storeSlot: (at) => updateState((state) => { state.nextScheduledAt = at; }),
+});
 
 type Claim =
   | { claimed: true; previous: string | null; previousScheduled: string | null | undefined; at: string; shared: boolean }
@@ -147,23 +134,6 @@ export async function sendOnce(opts?: { reason?: string; slot?: string }): Promi
   }
 }
 
-async function scheduleNext(delayMs: number, generation: number): Promise<void> {
-  const t = timer();
-  if (t.generation !== generation) return; // stopped meanwhile
-  if (t.current) clearTimeout(t.current);
-  const at = new Date(Date.now() + delayMs).toISOString();
-  // The timer first: a state write that fails (store down) must not end
-  // the chain of heartbeats.
-  t.current = setTimeout(() => { void tick(at, generation); }, delayMs);
-  // Don't keep the process alive just for this.
-  t.current.unref?.();
-  try {
-    await updateState((state) => { state.nextScheduledAt = at; });
-  } catch (err) {
-    logger.warn('telemetry: could not store the schedule', { error: err instanceof Error ? err.message : String(err) });
-  }
-}
-
 async function tick(slot: string, generation: number): Promise<void> {
   let failed = false;
   try {
@@ -176,12 +146,12 @@ async function tick(slot: string, generation: number): Promise<void> {
     logger.warn('telemetry: heartbeat failed', { error: err instanceof Error ? err.message : String(err) });
   }
   // A laptop that woke up offline shouldn't lose the day.
-  await scheduleNext(IS_DESKTOP_BUILD && failed ? DESKTOP_RETRY_MS : jitteredDelay(DAY_MS), generation);
+  await scheduler.schedule(IS_DESKTOP_BUILD && failed ? DESKTOP_RETRY_MS : jitteredDelay(DAY_MS, JITTER_MS), generation);
 }
 
 // Run by the scheduler leader (lib/scheduler-leader.ts). Idempotent.
 export async function startScheduler(): Promise<void> {
-  const generation = timer().generation;
+  const generation = scheduler.generation();
   const { consent } = await effectiveConsent();
   if (consent !== 'on') {
     logger.info('telemetry: scheduler not started', { consent });
@@ -197,12 +167,8 @@ export async function startScheduler(): Promise<void> {
   // FIRST_DELAY_MS out. This means after a restart we don't fire immediately.
   // A desktop app isn't a server: quit within the hour on every start, and it would
   // never send. So what's due goes out soon after a start, at a random delay.
-  let delay = IS_DESKTOP_BUILD ? desktopCatchUpMs() : FIRST_DELAY_MS;
-  if (state.nextScheduledAt) {
-    const remaining = new Date(state.nextScheduledAt).getTime() - Date.now();
-    if (remaining > 0) delay = Math.min(remaining, DAY_MS + JITTER_MS);
-  }
-  await scheduleNext(delay, generation);
+  const delay = delayUntilSlot(state.nextScheduledAt, IS_DESKTOP_BUILD ? desktopCatchUpMs() : FIRST_DELAY_MS, DAY_MS + JITTER_MS);
+  await scheduler.schedule(delay, generation);
   logger.info('telemetry: scheduler started', {
     nextInMs: delay,
     endpoint,
@@ -210,10 +176,7 @@ export async function startScheduler(): Promise<void> {
 }
 
 export async function stopScheduler(): Promise<void> {
-  const t = timer();
-  t.generation++;
-  if (t.current) clearTimeout(t.current);
-  t.current = null;
+  scheduler.stop();
 }
 
 // Called when consent flips on/off or the collector URL changes via the UI.

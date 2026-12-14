@@ -12,7 +12,6 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // password), so the reload landed on the login page.
 
 vi.mock('@/lib/jmap/client', () => {
-  class RequestTimeoutError extends Error {}
   class JMAPClient {
     constructor(public serverUrl: string, public username: string, public password: string) {}
     static withBearer() { throw new Error('not used'); }
@@ -32,8 +31,7 @@ vi.mock('@/lib/jmap/client', () => {
     disconnect() {}
     getAccountId() { return 'acct'; }
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError, RequestTimeoutError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

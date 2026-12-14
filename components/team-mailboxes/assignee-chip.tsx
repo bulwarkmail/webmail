@@ -6,7 +6,7 @@ import { Check, User } from "@/components/icons";
 import { TAG_LOZENGE_CLASS } from "@/components/email/tag-badge";
 import { assigneesOf, isDone, type Keywords } from "@/lib/team-mailboxes/keywords";
 import { shortName, type TeamPeople } from "@/lib/team-mailboxes/names";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** What the chip needs of the team's people (hooks/use-team-people.ts). */
 export type ChipPeople = Pick<TeamPeople, "selfId" | "byId"> & { lookUp?: (ids: readonly string[]) => void };

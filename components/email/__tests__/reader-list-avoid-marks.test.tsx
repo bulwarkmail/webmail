@@ -22,7 +22,8 @@ vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: fal
 vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => () => false }));
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
-const { EmailViewer, MvConversationRun } = await import('../email-viewer');
+const { EmailViewer } = await import('../email-viewer');
+const { MvConversationRun } = await import('../mv-conversation');
 const { ThreadConversationView } = await import('../thread-conversation-view');
 const { usePolicyStore } = await import('@/stores/policy-store');
 

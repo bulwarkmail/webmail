@@ -1,5 +1,6 @@
 import type { Identity } from '@/lib/jmap/types';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
+import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 
 /** What a composer's From field stands for. */
 export interface ComposerFrom {
@@ -42,7 +43,7 @@ export function resolveComposerFrom(
   const { localAccountId, rawId } = stripCrossAccountIdentityPrefix(selectedId);
   if (!localAccountId) {
     // Chosen while one login was connected; the list names logins now.
-    const named = composerLogin ? identities.find((identity) => identity.id === `${composerLogin}::${selectedId}`) : undefined;
+    const named = composerLogin ? identities.find((identity) => identity.id === `${buildCrossAccountIdPrefix(composerLogin)}${selectedId}`) : undefined;
     return { identity: named ?? primary, unlisted: false };
   }
   if (localAccountId === composerLogin) {

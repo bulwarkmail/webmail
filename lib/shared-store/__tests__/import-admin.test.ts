@@ -25,9 +25,10 @@ let store: ReturnType<typeof separateFakeStore>;
 const calls = { append: 0, appendMany: 0, failAfter: Infinity };
 const config = (file: string) => path.join(dir, 'config', file);
 const state = (file: string) => path.join(dir, 'state', file);
-const LOCAL: Record<string, string> = {};
+let LOCAL: Record<string, string>;
 
 beforeEach(() => {
+  LOCAL = {};
   dir = mkdtempSync(path.join(tmpdir(), 'bw-import-admin-'));
   vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'config'));
   vi.stubEnv('ADMIN_STATE_DIR', path.join(dir, 'state'));
@@ -76,6 +77,23 @@ afterEach(() => {
 });
 
 describe('admin import', () => {
+  it('imports retention drafts and case documents once without replacing shared cases', async () => {
+    const name = 'case-' + 'a'.repeat(32) + '-11111111-2222-4333-8444-555555555555.json';
+    const existing = name.replace('11111111-', '22222222-');
+    const other = name.replace('11111111-', 'notes-');
+    for (const id of [name, existing, other, 'retention-preview.json']) {
+      writeFileSync(config(id), '{"source":"local"}');
+    }
+    const docs = adminConfigDocs();
+    await docs.put(existing, '{"source":"shared"}');
+    expect((await importLocalData(steps)).imported['admin-config']).toBe(6);
+    expect((await docs.get(name))?.data.toString()).toBe('{"source":"local"}');
+    expect((await docs.get('retention-preview.json'))?.data.toString()).toBe('{"source":"local"}');
+    expect(await docs.get(other)).toBeNull();
+    expect((await importLocalData(steps)).imported['admin-config']).toBe(0);
+    expect((await docs.get(existing))?.data.toString()).toBe('{"source":"shared"}');
+  });
+
   it('copies the admin files once and leaves them on disk', async () => {
     const mtimes = Object.keys(LOCAL).map((file) => statSync(file).mtimeMs);
 

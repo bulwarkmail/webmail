@@ -104,7 +104,7 @@ interface ThemeState {
 
 type PersistedThemeState = Pick<ThemeState, 'theme' | 'themeChosen' | 'activeThemeId' | 'themeChoiceMade' | 'awaitedThemeId' | 'installedThemes'>;
 
-/** The user's theme pick as the account's settings keep it (stores/settings-store.ts). */
+/** The user's theme pick as the account's settings keep it (stores/settings-blob.ts). */
 export interface SyncedThemePick {
   /** null is Default. Means nothing while `themeChoiceMade` is false. */
   activeThemeId: string | null;
@@ -325,43 +325,8 @@ export const useThemeStore = create<ThemeState>()(
           typography: manifest.typography,
         };
 
-        // Check for duplicate
-        if (installedThemes.some(t => t.id === manifest.id)) {
-          // Update existing
-          const sanitized = sanitizeThemeCSS(css);
-          const theme: InstalledTheme = {
-            id: manifest.id,
-            name: manifest.name,
-            version: manifest.version,
-            author: manifest.author,
-            description: manifest.description || '',
-            preview: preview || undefined,
-            css: sanitized.css,
-            skin: skin ?? undefined,
-            variants: manifest.variants,
-            enabled: true,
-            builtIn: false,
-            ...advancedFields,
-          };
-
-          await pluginStorage.saveThemeCSS(manifest.id, sanitized.css);
-          if (skin) {
-            await pluginStorage.saveThemeSkin(manifest.id, skin);
-          } else {
-            await pluginStorage.deleteThemeSkin(manifest.id);
-          }
-          if (preview) await pluginStorage.savePreview(manifest.id, preview);
-
-          set({
-            installedThemes: installedThemes.map(t =>
-              t.id === manifest.id ? theme : t
-            ),
-          });
-
-          return { success: true, warnings: [...result.warnings, ...sanitized.warnings] };
-        }
-
-        // Install new
+        // A package for an installed id updates that theme.
+        const updating = installedThemes.some(t => t.id === manifest.id);
         const sanitized = sanitizeThemeCSS(css);
         const theme: InstalledTheme = {
           id: manifest.id,
@@ -379,36 +344,32 @@ export const useThemeStore = create<ThemeState>()(
         };
 
         await pluginStorage.saveThemeCSS(manifest.id, sanitized.css);
-        if (skin) await pluginStorage.saveThemeSkin(manifest.id, skin);
+        if (skin) {
+          await pluginStorage.saveThemeSkin(manifest.id, skin);
+        } else if (updating) {
+          await pluginStorage.deleteThemeSkin(manifest.id);
+        }
         if (preview) await pluginStorage.savePreview(manifest.id, preview);
 
-        set({ installedThemes: [...installedThemes, theme] });
-        activateAwaitedTheme();
+        if (updating) {
+          set({
+            installedThemes: installedThemes.map(t =>
+              t.id === manifest.id ? theme : t
+            ),
+          });
+        } else {
+          set({ installedThemes: [...installedThemes, theme] });
+          activateAwaitedTheme();
+        }
         return { success: true, warnings: [...result.warnings, ...sanitized.warnings] };
       },
 
       uninstallTheme: (id: string) => {
-        const { installedThemes, activeThemeId } = get();
-        const theme = installedThemes.find(t => t.id === id);
+        const theme = get().installedThemes.find(t => t.id === id);
         if (!theme || theme.builtIn) return;
         const forceEnabledByPolicy = usePolicyStore.getState().isThemeForceEnabled(id);
         if (theme.forceEnabled || forceEnabledByPolicy) return;
-
-        // Deactivate if active
-        if (activeThemeId === id) {
-          removeThemeCSS();
-          removeThemeSkinCSS();
-          set({ activeThemeId: null });
-        }
-
-        // Clean up storage
-        pluginStorage.deleteThemeCSS(id);
-        pluginStorage.deleteThemeSkin(id);
-        pluginStorage.deletePreview(id);
-
-        set({
-          installedThemes: installedThemes.filter(t => t.id !== id),
-        });
+        forgetThemes(new Set([id]));
       },
 
       activateTheme: (id: string | null, opts) => {
@@ -799,23 +760,7 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
       ),
     }));
   }
-  if (stale.length > 0) {
-    const staleIds = new Set(stale.map(t => t.id));
-    const activeId = get().activeThemeId;
-    if (activeId && staleIds.has(activeId)) {
-      removeThemeCSS();
-      removeThemeSkinCSS();
-      set({ activeThemeId: null });
-    }
-    for (const id of staleIds) {
-      void pluginStorage.deleteThemeCSS(id);
-      void pluginStorage.deleteThemeSkin(id);
-      void pluginStorage.deletePreview(id);
-    }
-    set(state => ({
-      installedThemes: state.installedThemes.filter(t => !staleIds.has(t.id)),
-    }));
-  }
+  if (stale.length > 0) forgetThemes(new Set(stale.map(t => t.id)));
 
   set(state => ({
     installedThemes: dedupeInstalledThemes(state.installedThemes),
@@ -832,6 +777,27 @@ async function applyServerThemes(serverThemes: ServerThemeInfo[], complete: bool
     }
   }
   get().applyThemePolicyDefault();
+}
+
+/**
+ * Takes themes off this browser: off the page when one of them is active,
+ * out of storage and out of the list.
+ */
+function forgetThemes(ids: ReadonlySet<string>): void {
+  const activeId = useThemeStore.getState().activeThemeId;
+  if (activeId && ids.has(activeId)) {
+    removeThemeCSS();
+    removeThemeSkinCSS();
+    useThemeStore.setState({ activeThemeId: null });
+  }
+  for (const id of ids) {
+    void pluginStorage.deleteThemeCSS(id);
+    void pluginStorage.deleteThemeSkin(id);
+    void pluginStorage.deletePreview(id);
+  }
+  useThemeStore.setState(state => ({
+    installedThemes: state.installedThemes.filter(t => !ids.has(t.id)),
+  }));
 }
 
 // ─── Server Theme Sync Helpers ───────────────────────────────

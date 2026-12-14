@@ -4,7 +4,7 @@ import { AlertCircle, RefreshCw } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { getPathPrefix } from "@/lib/browser-navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { FallbackProps } from "./error-boundary";
 
 export interface ErrorStateProps {
