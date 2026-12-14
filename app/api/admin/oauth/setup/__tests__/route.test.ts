@@ -9,7 +9,7 @@ let saveError: Error | null = null;
 let signedIn = true;
 let mobileRefused = false;
 // Stalwart lists its own scopes in discovery (from 1.0.3 on).
-let stalwart103 = false;
+let stalwart103 = true;
 let superuser = true;
 let savedConfig: Record<string, unknown> | null = null;
 let storedConfig: Record<string, string> = {};
@@ -149,7 +149,7 @@ beforeEach(() => {
   saveError = null;
   signedIn = true;
   mobileRefused = false;
-  stalwart103 = false;
+  stalwart103 = true;
   superuser = true;
   savedConfig = null;
   storedConfig = {};
@@ -174,6 +174,16 @@ const freshAddress = () => `198.51.100.${nextAddress++}`;
 const setCalls = () => jmapCalls.filter(([name]) => name === 'x:OAuthClient/set').map(([, args]) => args);
 
 describe('POST /api/admin/oauth/setup', () => {
+  it('says the server is too old when its discovery lists no Stalwart scopes, and sets up nothing', async () => {
+    stalwart103 = false;
+    const res = await setup();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(
+      'This server runs a Stalwart older than 1.0.3. Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
+    );
+    expect(setCalls()).toEqual([]);
+  });
+
   it('creates the client on Stalwart when the config is writable', async () => {
     const res = await setup();
     expect(res.status).toBe(200);
