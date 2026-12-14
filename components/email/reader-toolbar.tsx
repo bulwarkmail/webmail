@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode, type RefObject } from "react";
 import type { useTranslations } from "next-intl";
+import type { TagScope } from "@/hooks/use-account-tags";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuSeparator } from "@/components/ui/context-menu";
@@ -409,7 +410,7 @@ export interface ReaderToolbarProps {
   tagMenuOpen: boolean;
   closeTagMenu: () => void;
   currentTagIds: string[];
-  tagScope: Parameters<typeof TagPicker>[0]['scope'];
+  tagScope: TagScope | null;
   onSetTag?: (emailId: string, tagId: string | null) => void;
   onMarkAsRead?: (emailId: string, read: boolean) => void;
   devices: { noPrint: boolean };

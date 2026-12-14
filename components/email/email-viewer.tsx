@@ -82,14 +82,11 @@ import {
   Forward,
   Trash2,
   Star,
-  ChevronLeft,
-  ChevronRight,
   Mail,
   Loader2,
   Printer,
   ExternalLink,
   FileText,
-  X,
   Keyboard,
   StickyNote,
   Sun,
@@ -186,8 +183,9 @@ import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { MessageDetailsPanel, MessageRecipientsLine, senderCheckText } from "./message-details";
 import { ContactSidebarPanel } from "./contact-sidebar-panel";
 import { conversationOpenPlan, replyScrollTop, ConversationDate, ignoreConversationHeaderClick, MvConversationCard, MvConversationRun, MvExpandedConversationCard } from "./mv-conversation";
-import { ReaderMorePanelBody } from "./reader-more-menu";
+
 import { readerBarActions } from "./reader-bar-actions";
+import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
 import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
 
 const NO_ACTION_KEYS: ReadonlySet<MessageActionKey> = new Set();
@@ -1935,97 +1933,13 @@ export function EmailViewer({
     {/* The message and the side panels, below the toolbar. Overlays anchor here. */}
     <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
     <>
-    {/* Mobile More menu sidebar overlay. Inside a Pro pane both pieces
-        anchor to the viewer's relative root with absolute positioning: the
-        viewport is desktop-sized there even though the pane is phone-sized,
-        so neither viewport-fixed positioning nor the viewport-based
-        `sm:hidden` guard can be trusted (they used to leave the More button
-        opening an invisible panel in a split pane). */}
-    {!isScheduled && isMobile && moreMenuOpen && (
-      <div
-        className={cn(
-          "bg-black/50 z-[60]",
-          isPaneScoped ? "absolute inset-0" : "fixed inset-0 sm:hidden",
-        )}
-        onClick={() => setMoreMenuOpen(false)}
-      />
-    )}
-    {!isScheduled && isMobile && (
-      <div
-        ref={mobileMoreRef}
-        onKeyDown={handleMobileMoreKeyDown}
-        id={moreMenuId}
-        role="menu"
-        /* A sub-view replaces the panel wholesale, so the panel takes its name
-           rather than pretending the top level is still on screen. */
-        aria-label={moreMenuSub === 'move' ? t('move_to') : moreMenuSub === 'tag' ? t('tag') : moreMenuSub === 'rules' ? tContextMenu('rules.title') : t('more_actions')}
-        /* The panel is only slid off-screen, so without `inert` every action in
-           it stays permanently exposed to screen readers - and lands near the
-           top of the reading order, far from the toolbar it belongs to (#720). */
-        inert={!moreMenuOpen}
-        className={cn(
-        "bg-background border-s border-border z-[70]",
-        isPaneScoped ? "absolute inset-y-0 end-0 w-72" : "fixed inset-y-0 end-0 w-72 sm:hidden",
-        "transform",
-        moreMenuSlideEnabled && "transition-transform duration-300 ease-in-out",
-        "flex flex-col",
-        moreMenuOpen ? "translate-x-0" : "translate-x-full rtl:-translate-x-full"
-      )}>
-        {/* The fixed panel spans the full viewport height, so in the iOS PWA
-            its header would sit under the status bar without the safe-area
-            inset (same treatment as the preview modals). (#936) */}
-        <div className={cn(
-          "flex items-center justify-between px-4 border-b border-border",
-          isPaneScoped ? "py-3" : "pb-3 pt-[calc(0.75rem+var(--app-top-inset))]"
-        )}>
-          {moreMenuSub ? (
-            <button
-              ref={mobileSubBackRef}
-              role="menuitem"
-              onClick={leaveMoreMenuSub}
-              className="flex items-center gap-1 -ms-2 px-2 py-1 rounded hover:bg-muted text-sm font-semibold text-foreground"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              {moreMenuSub === 'move' ? t('move_to') : moreMenuSub === 'rules' ? tContextMenu('rules.title') : t('tag')}
-            </button>
-          ) : (
-            <span className="text-sm font-semibold text-foreground">{t('more_actions')}</span>
-          )}
-          <IconButton
-            size="icon-lg"
-            role="menuitem"
-            label={tCommon('close')}
-            data-testid="more-panel-close"
-            onClick={() => { setMoreMenuOpen(false); setMoreMenuSub(null); }}
-            className="-me-2"
-          >
-            <X className="w-5 h-5" />
-          </IconButton>
-        </div>
-        <div ref={mobileSubListRef} className="flex-1 overflow-y-auto py-2">
-          {/* Mounted from the first open on, so it doesn't cost a message
-              open and the panel isn't empty while it slides out. */}
-          {moreMenuSlideEnabled && (
-            <ReaderMorePanelBody
-              options={readerActionOptions}
-              sub={moreMenuSub}
-              openSub={setMoreMenuSub}
-              close={closeMoreMenu}
-              entryRefs={moreEntryRefs}
-              moveModel={moveModel}
-              onMoveToMailbox={onMoveToMailbox}
-              currentTagIds={currentTagIds}
-              sortedTagIds={sortedTagIds}
-              tagScope={tagScope}
-              onToggleTag={(tagId) => onSetTag?.(email.id, tagId)}
-              rulesTarget={rulesAvailability === 'available' ? rulesTarget ?? null : null}
-              pluginContext={readerActionContext}
-              pluginTarget={readerActionTarget}
-            />
-          )}
-        </div>
-      </div>
-    )}
+    {renderReaderPhoneMorePanel({
+      t, tCommon, tContextMenu, email, isMobile, isPaneScoped, isScheduled, moreMenuOpen, setMoreMenuOpen,
+      moreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, leaveMoreMenuSub, closeMoreMenu, moreMenuId, mobileMoreRef,
+      handleMobileMoreKeyDown, mobileSubBackRef, mobileSubListRef, moreEntryRefs, readerActionOptions, moveModel,
+      onMoveToMailbox, currentTagIds, sortedTagIds, tagScope, onSetTag, rulesAvailability, rulesTarget,
+      readerActionContext, readerActionTarget,
+    })}
     {/* Main email content */}
     <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
       {/* === TOOLBAR (top position) === */}
@@ -2879,85 +2793,7 @@ export function EmailViewer({
       />}
     </div>
 
-    {/* Mobile bottom action bar - pane-scoped inside a Pro pane (the
-        viewport `sm:hidden` guard would otherwise hide it there, and
-        `fixed` would span the whole app instead of the pane). */}
-    {isMobile && !mvMobileViewer && (
-      <nav ref={bottomBarRef} data-plugin-list-avoid="" className={cn(
-        "z-50 bg-background border-t border-border overflow-hidden pb-[calc(env(safe-area-inset-bottom)/2)]",
-        isPaneScoped ? "absolute bottom-0 inset-x-0" : "fixed bottom-0 inset-x-0 sm:hidden",
-      )}>
-        <div className="flex items-center overflow-x-auto mobile-scroll-hidden">
-          <button
-            onClick={onNavigatePrev}
-            disabled={!onNavigatePrev}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 transition-colors duration-150",
-              onNavigatePrev ? "text-muted-foreground active:text-foreground" : "text-muted-foreground/30"
-            )}
-            aria-label={t('tooltips.previous')}
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('previous')}</span>
-          </button>
-          {isDraft && onEditDraft ? (
-            <button
-              onClick={() => onEditDraft()}
-              className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-primary active:text-primary/80 transition-colors duration-150"
-              aria-label={t('tooltips.edit_draft')}
-            >
-              <Pencil className="w-5 h-5" />
-              <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('edit_draft')}</span>
-            </button>
-          ) : (
-          <>
-          <button
-            onClick={() => onReply?.()}
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-          >
-            <Reply className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('reply')}</span>
-          </button>
-          <button
-            onClick={() => onReplyAll?.()}
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-          >
-            <ReplyAll className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('reply_all')}</span>
-          </button>
-          <button
-            onClick={() => onForward?.()}
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-          >
-            <Forward className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('forward')}</span>
-          </button>
-          {teamNoteAllowed && email && (
-            <button
-              onClick={() => requestNoteField(email.id)}
-              className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-              data-team-note-bar=""
-            >
-              <StickyNote className="w-5 h-5" />
-              <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{tTeam('note')}</span>
-            </button>
-          )}
-          </>)}
-          <button
-            onClick={onNavigateNext}
-            disabled={!onNavigateNext}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 transition-colors duration-150",
-              onNavigateNext ? "text-muted-foreground active:text-foreground" : "text-muted-foreground/30"
-            )}
-            aria-label={t('tooltips.next')}
-          >
-            <ChevronRight className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('next')}</span>
-          </button>
-        </div>
-      </nav>
-    )}
+    {isMobile && !mvMobileViewer && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
 
     <ReaderSelectionMenu menu={selectionMenu} />
     </>
