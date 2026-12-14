@@ -389,19 +389,20 @@ describe('what a refused plugin was signed as', () => {
 // is signed alone. "together" is exactly the reviewed set, so a permission moved either way fails here.
 describe('the permissions signed together', () => {
   const TOGETHER = [
-    'compose:open', 'app:lifecycle', 'ui:observe', 'ui:toolbar', 'ui:app-top-banner', 'ui:email-banner', 'ui:email-footer',
+    'app:lifecycle', 'ui:observe', 'ui:toolbar', 'ui:app-top-banner', 'ui:email-banner', 'ui:email-footer',
     'ui:contact-cryptokeys', 'ui:email-details', 'ui:download-file', 'ui:notices', 'ui:composer-toolbar', 'ui:composer-sidebar',
     'ui:sidebar-widget', 'ui:settings-section', 'ui:context-menu', 'ui:navigation-rail', 'ui:calendar-action', 'ui:message-list',
     'ui:contacts', 'ui:tasks', 'ui:files', 'ui:commands', 'ui:app-page', 'ui:side-panel',
   ];
-  // Beyond the *:read names: what else hands the plugin the user's data.
-  const DATA = ['email:blob-read', 'compose:read', 'compose:check', 'auth:observe', 'ui:notifications', 'ui:keyboard', 'ui:message-list-tabs'];
+  // Beyond the *:read names: what else hands the plugin the user's data, or writes into it
+  // (compose:open puts text into the open draft).
+  const DATA = ['email:blob-read', 'compose:read', 'compose:check', 'auth:observe', 'ui:notifications', 'ui:keyboard', 'ui:message-list-tabs', 'compose:open'];
 
   it.each(ALL_PERMISSIONS.filter((p) => p.endsWith(':read') || DATA.includes(p)))('signs a plugin with %s alone', async (permission) => {
     expect((await modules()).backfill.signsTogether(permission)).toBe(false);
   });
 
-  it('signs together exactly the permissions that only show something or open the composer', async () => {
+  it('signs together exactly the permissions that only show something', async () => {
     const { backfill } = await modules();
     expect(ALL_PERMISSIONS.filter((p) => backfill.signsTogether(p)).sort()).toEqual([...TOGETHER].sort());
     expect(backfill.signsTogether('email:teleport')).toBe(false);
@@ -413,7 +414,7 @@ describe('signing several plugins at once', () => {
   beforeEach(() => installedWithoutSignatures());
 
   it('takes default plugins that receive no user data, and reach nothing beyond the app', async () => {
-    writeRegistry([{ ...entry('alpha'), permissions: ['ui:toolbar', 'ui:sidebar-widget', 'ui:email-banner', 'compose:open', 'ui:observe'] } as never, entry('beta'), entry('gamma')]);
+    writeRegistry([{ ...entry('alpha'), permissions: ['ui:toolbar', 'ui:sidebar-widget', 'ui:email-banner', 'ui:observe'] } as never, entry('beta'), entry('gamma')]);
     const { backfill } = await modules();
     const { refused } = await backfill.pluginSigningStatus();
     expect(refused.map((p) => [p.id, p.details?.record, p.details?.bulk])).toEqual([

@@ -312,8 +312,8 @@ async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ re
 
 /**
  * Which permissions a plugin may hold and still be signed together with
- * others, for "Sign as installed". `together`: it shows something or opens
- * the composer for the user, and the permission hands it no user data: no
+ * others, for "Sign as installed". `together`: it shows something, and the
+ * permission hands it no user data and changes none: no
  * content, no count over the user's mail, no search. Every plugin still gets
  * what the implicit ui:observe and app:lifecycle carry (the page path with
  * message, contact and folder ids or names, the app's error messages), so
@@ -330,8 +330,7 @@ async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ re
  * table doesn't know counts as `alone`.
  */
 const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
-  // Shows something, or opens the composer for the user to send; receives no user data.
-  'compose:open': 'together',
+  // Shows something; receives no user data.
   'app:lifecycle': 'together',
   'ui:observe': 'together',
   'ui:toolbar': 'together',
@@ -392,6 +391,8 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'http:post': 'alone',
   'http:proxy': 'alone',
   // Writes, or changes the account or what the user sees.
+  // Puts text at the caret of the user's open draft (insertText), with no click needed.
+  'compose:open': 'alone',
   'email:write': 'alone',
   'email:render-takeover': 'alone',
   'compose:write': 'alone',
