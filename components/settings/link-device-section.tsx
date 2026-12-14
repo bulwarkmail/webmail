@@ -44,6 +44,7 @@ const PAIR_DEFAULT_EXPIRES_IN = 120;
 // password accounts confirm their password (and TOTP code) right here.
 export function LinkDeviceSection() {
   const t = useTranslations('settings.security');
+  const tLoginError = useTranslations('login.error');
   const params = useParams();
   const locale = params.locale as string;
   const otpEnabled = useAccountSecurityStore((s) => s.otpEnabled);
@@ -260,6 +261,9 @@ export function LinkDeviceSection() {
           case 'pairing_unavailable':
             backToIdle(t('link_device.error_pairing_unavailable'));
             return;
+          case 'server_too_old':
+            backToIdle(tLoginError('server_too_old'));
+            return;
           case 'insecure_server':
             backToIdle(t('link_device.error_insecure_server'));
             return;
@@ -307,7 +311,7 @@ export function LinkDeviceSection() {
         }
       }
     }
-  }, [t, locale, startReauth, clearCredentials]);
+  }, [t, tLoginError, locale, startReauth, clearCredentials]);
 
   // Auto-resume after returning from the IdP re-auth round-trip. Runs once on
   // mount; the ref keeps it off `create`'s identity. The flag stays until the

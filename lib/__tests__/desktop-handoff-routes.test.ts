@@ -259,6 +259,15 @@ describe('parking, after the yes', () => {
     expect(heldInMemory()).toBe('[]');
   });
 
+  it.each([undefined, '123456'])('names a server too old for Bulwark, code %s, and parks nothing', async (totp) => {
+    stalwartPasswordLogin.mockResolvedValue({ ok: false, error: 'server_too_old' });
+    const answer = await parkIt(totp ? { totp } : {});
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({ error: 'server_too_old' });
+    expect(verifyJmapAuth).not.toHaveBeenCalled();
+    expect(heldInMemory()).toBe('[]');
+  });
+
   it('a wrong two-factor code gets no fallback to a password', async () => {
     stalwartPasswordLogin.mockResolvedValue({ ok: false, error: 'login_rejected' });
     expect((await parkIt({ totp: '000000' })).status).toBe(502);

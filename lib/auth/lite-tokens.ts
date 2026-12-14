@@ -1,6 +1,7 @@
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '@/lib/oauth/pkce';
 import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
 import { withoutTrailingSlashes } from '@/lib/http-url';
+import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import {
   STALWART_LOOPBACK_REDIRECT_URI,
   readStalwartLoginResponse,
@@ -69,7 +70,9 @@ export type LiteLoginErrorCode =
   | 'invalid_credentials'
   | 'login_failed'
   | 'token_exchange_failed'
-  | 'refresh_rejected';
+  | 'refresh_rejected'
+  /** A Stalwart older than Bulwark supports (see discoveredStalwartFloor). */
+  | 'server_too_old';
 
 export class LiteLoginError extends Error {
   constructor(readonly code: LiteLoginErrorCode, readonly status?: number, detail?: string) {
@@ -960,6 +963,25 @@ async function requestLiteLoginCode(
 }
 
 /**
+ * Whether the server's own discovery document shows a Stalwart older than
+ * 1.0.3. Stalwart serves it to any origin.
+ */
+async function liteServerTooOld(base: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${base}/.well-known/oauth-authorization-server`, { method: 'GET' });
+    if (!response.ok) return false;
+    return discoveredStalwartFloor(await response.json()) === 'too_old';
+  } catch {
+    return false;
+  }
+}
+
+/** The login refused the request: a Stalwart too old for Bulwark says so. */
+async function refusedLogin(base: string, refusal: LiteLoginError): Promise<never> {
+  throw (await liteServerTooOld(base)) ? new LiteLoginError('server_too_old', 409) : refusal;
+}
+
+/**
  * Password (+ optional TOTP) login against Stalwart's structured endpoint.
  * Mirrors app/api/auth/totp-token-exchange/route.ts, minus the server hop:
  * like it, the login registers a client of its own at a Stalwart 1.0 that
@@ -982,14 +1004,17 @@ export async function liteTokenLogin(params: {
   const verifier = generateCodeVerifier();
   const challenge = await generateCodeChallenge(verifier);
 
-  let login = await requestLiteLoginCode(base, params, client, challenge);
+  const loginCode = (current: LiteLoginClient) => requestLiteLoginCode(base, params, current, challenge).catch((error: unknown) => (
+    error instanceof LiteLoginError && error.code === 'login_failed' ? refusedLogin(base, error) : Promise.reject(error)
+  ));
+  let login = await loginCode(client);
   // Stalwart 1.0 checks the client before the credentials, so the first
   // attempt costs no failed sign-in.
   if (login.kind === 'rejected' && login.error === 'invalid_client' && !explicitClientId && !registered) {
     const clientId = await registerLiteClient(base);
     if (clientId) {
       client = { clientId, redirectUri: STALWART_LOOPBACK_REDIRECT_URI };
-      login = await requestLiteLoginCode(base, params, client, challenge);
+      login = await loginCode(client);
     }
   }
   switch (login.kind) {
@@ -1000,7 +1025,7 @@ export async function liteTokenLogin(params: {
     case 'invalid_credentials':
       throw new LiteLoginError('invalid_credentials', 401);
     case 'rejected':
-      throw new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': '));
+      return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')));
   }
 
   const tokenResponse = await fetch(`${base}/auth/token`, {

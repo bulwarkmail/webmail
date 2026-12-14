@@ -111,6 +111,9 @@ export async function POST(request: NextRequest) {
     } else if (login.error === 'totp_required') {
       await refundLogin();
       return answer('totp_required', 401);
+    } else if (login.error === 'server_too_old') {
+      await refundLogin();
+      return answer('server_too_old', 409);
     } else if (totp) {
       await refundLogin();
       return answer('login_failed', 502);

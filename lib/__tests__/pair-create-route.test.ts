@@ -472,6 +472,17 @@ describe('pair/create password step-up', () => {
     expect((await create({ password: PASSWORD, totp: '000000' })).status).toBe(429);
   });
 
+  it('names a Stalwart older than 1.0.3, which refuses the login form, instead of trying further', async () => {
+    const base = mailServer({ apiAuth: () => json({ type: 'about:blank', status: 400, title: 'Invalid parameters' }, 400) });
+    handler = (call) => (call.url === `${SERVER}/.well-known/oauth-authorization-server`
+      ? json({ issuer: SERVER, token_endpoint: `${SERVER}/auth/token`, scopes_supported: ['openid', 'offline_access'] })
+      : base(call));
+    const res = await create({ password: PASSWORD, totp: '123456' });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'server_too_old' });
+    expect(calls.some((c) => c.url.endsWith('/jmap/session') || c.url.endsWith('/.well-known/jmap'))).toBe(false);
+  });
+
   it('reports an unreachable mail server as 502 without counting it', async () => {
     handler = () => { throw new TypeError('fetch failed'); };
     for (let i = 0; i < 6; i++) {

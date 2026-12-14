@@ -216,7 +216,19 @@ describe('liteTokenLogin', () => {
     fetchMock.mockResolvedValue(jsonResponse(answer));
     await expect(liteTokenLogin({ serverUrl: SERVER, username: 'a', password: 'p', redirectUri: 'https://x/cb' }))
       .rejects.toMatchObject({ name: 'LiteLoginError', code });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // A refusal also reads the discovery document (see the next test).
+    expect(fetchMock).toHaveBeenCalledTimes(code === 'login_failed' ? 2 : 1);
+  });
+
+  it.each([
+    [['openid', 'offline_access'], 'server_too_old'],
+    [['openid', 'urn:stalwart:oauth:scope:full'], 'login_failed'],
+  ])('names a Stalwart older than 1.0.3 that refuses the login form (its scopes %j) as %s', async (scopes, code) => {
+    fetchMock.mockImplementation(async (input: FetchInput) => (String(input).endsWith('/.well-known/oauth-authorization-server')
+      ? jsonResponse({ issuer: SERVER, token_endpoint: `${SERVER}/auth/token`, scopes_supported: scopes })
+      : jsonResponse({ type: 'about:blank', status: 400, title: 'Invalid parameters' }, 400)));
+    await expect(liteTokenLogin({ serverUrl: SERVER, username: 'a', password: 'p', totp: '123456', redirectUri: 'https://x/cb' }))
+      .rejects.toMatchObject({ name: 'LiteLoginError', code });
   });
 
   it('reports a server without the structured login as endpoint_missing', async () => {

@@ -25,7 +25,7 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
     const failed = (reason: string) => {
       useAuthStore.setState({
         isLoading: false,
-        error: reason === "invalid_credentials" || reason === "totp_required" ? reason : reason === "too_many_attempts" ? null : "server_error",
+        error: reason === "invalid_credentials" || reason === "totp_required" || reason === "server_too_old" ? reason : reason === "too_many_attempts" ? null : "server_error",
       });
       setDesktopNotice(reason === "too_many_attempts" ? tBrowser("too_many") : null);
     };

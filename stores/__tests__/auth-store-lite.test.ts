@@ -52,6 +52,8 @@ function stalwartFetch(options: {
   tokenAnswer?: () => Response;
   /** Advertise an RFC 7009 revocation endpoint in the metadata document. */
   revocation?: boolean;
+  /** Stalwart's own metadata document with these scopes (a Stalwart older than 1.0.3 lacks `full`). */
+  scopes?: string[];
 } = {}) {
   const calls: string[] = [];
   const revoked: string[] = [];
@@ -64,6 +66,7 @@ function stalwartFetch(options: {
     // a sign-out in one test's cleanup may still be looking when the next
     // test starts.
     if (url.startsWith(`${SERVER}/.well-known/`)) {
+      if (options.scopes) return jsonResponse({ issuer: SERVER, token_endpoint: `${SERVER}/auth/token`, scopes_supported: options.scopes });
       return options.revocation
         ? jsonResponse({ issuer: SERVER, revocation_endpoint: `${SERVER}/auth/revoke` })
         : new Response('not found', { status: 404 });
@@ -293,6 +296,15 @@ describe('auth-store in the static Lite build', () => {
 
     expect(ok).toBe(true);
     expect(useAuthStore.getState().client?.getAuthHeader()).toBe(`Basic ${btoa('alice:pw')}`);
+  });
+
+  it('names a Stalwart older than 1.0.3 at a sign-in with a code', async () => {
+    stalwartFetch({ loginStatus: 400, scopes: ['openid', 'offline_access'] });
+
+    const ok = await useAuthStore.getState().login(SERVER, 'alice', 'pw', '123456', true);
+
+    expect(ok).toBe(false);
+    expect(useAuthStore.getState().error).toBe('server_too_old');
   });
 
   it('keeps no password in web storage when token login exists but failed', async () => {

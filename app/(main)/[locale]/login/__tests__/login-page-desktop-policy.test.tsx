@@ -330,6 +330,14 @@ describe('the page the app opens in the browser', () => {
     expect(await screen.findByText(/totp_invalid/)).toBeInTheDocument();
   }, 30_000);
 
+  it('a server too old for Bulwark at the yes says so', async () => {
+    handoffPage(undefined, () => new Response(JSON.stringify({ error: 'server_too_old' }), { status: 409 }));
+    await submit('123456');
+    fireEvent.click(await screen.findByRole('button', { name: 'consent_confirm' }));
+    expect(await screen.findByText('error.server_too_old')).toBeInTheDocument();
+    expect(screen.queryByText('error.server_error')).toBeNull();
+  }, 30_000);
+
   it('is the ordinary page when the instance\'s admin turned it off', async () => {
     configOverrides.value = { oauthEnabled: false, oauthOnly: false, desktopBrowserSignIn: false };
     params.value = search({ mobile_redirect_uri: 'http://127.0.0.1:51234/bulwark-desktop/callback', mobile_state: 's', mobile_code_challenge: CHALLENGE });
