@@ -540,6 +540,8 @@ describe('email-sanitization', () => {
       for (const inner of [
         'if(media(all): "/api/x"; else: "/api/x")', 'if(supports(display:block): "/api/x")', 'if(style(--c:1): "/api/x")',
         '--f()', '--f("/api/x")', 'inherit(--s)', 'foo("/api/x")', '(a)', '[a]', 'unknownword', 'light-dark("/a", "/b")',
+        // Taken as an image function or a colour, these would let their string or url() through.
+        'if("/api/x")', 'light-dark(url(/a), url(/b))',
         'linear-gradient(var(--c), red)', 'type(--t())',
       ]) {
         expect(stripExternalCssUrls(`background-image:image-set(${inner} 1x)`), inner).toBe('background-image:none');
@@ -556,6 +558,9 @@ describe('email-sanitization', () => {
         'background-image:image-set("cid:a.avif" type("image/avif") 1x, "cid:a.jpg" type("image/jpeg") 1x)',
         'background-image:image(ltr "cid:a", oklch(0.7 0.1 200))',
         'background:-webkit-gradient(linear, left top, left bottom, from(#fff), to(#000), color-stop(0.5, red))',
+        // System colours, every predefined colour space, contrast-color() and light-dark() with colours.
+        'background-image:image-set(linear-gradient(Canvas, CanvasText, ButtonFace, AccentColor, -webkit-link) 1x)',
+        'background-image:image-set(linear-gradient(color(display-p3-linear 1 0 0), contrast-color(red), light-dark(white, black)) 1x)',
       ]) {
         expect(stripExternalCssUrls(style), style).toBe(style);
         expect(styleHasExternalUrl(style), style).toBe(false);
@@ -563,8 +568,10 @@ describe('email-sanitization', () => {
     });
 
     it('keeps a url() with known modifiers and takes out one with anything else after its string', () => {
-      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" crossorigin(anonymous) referrerpolicy(no-referrer))}'))
-        .toBe('.a{background:url("cid:a" crossorigin(anonymous) referrerpolicy(no-referrer))}');
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" crossorigin(anonymous) integrity("sha384-x"))}'))
+        .toBe('.a{background:url("cid:a" crossorigin(anonymous) integrity("sha384-x"))}');
+      // referrerpolicy(unsafe-url) would hand a remote host the page's address.
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" referrerpolicy(no-referrer))}')).toBe('.a{background:url()}');
       expect(stripExternalStyleSheetCss('.a{background:url("cid:a" var(--x))}')).toBe('.a{background:url()}');
       expect(stripExternalStyleSheetCss('.a{background:url("cid:a" "/api/x")}')).toBe('.a{background:url()}');
     });
@@ -575,10 +582,11 @@ describe('email-sanitization', () => {
       expect(stripExternalStyleSheetCss('.a{background:src("cid:a")}')).toBe('.a{background:src("cid:a")}');
     });
 
-    it('drops an @import whose prelude holds more than layer(), supports() and a media query', () => {
-      const kept = '@import "cid:a" layer(base.x) supports(display:grid) screen and (min-width: 600px), print;';
+    it('drops an @import whose prelude holds more than supports() and a media query', () => {
+      const kept = '@import "cid:a" supports(display:grid) screen and (min-width: 600px), print;';
       expect(stripExternalStyleSheetCss(kept)).toBe(kept);
-      for (const prelude of ['foo(x)', '"b"', '#x', 'url(cid:b)', '@x', 'layer(var(--l))', 'supports(a;b)']) {
+      // An import into a layer could put its rules into the frame's policy layer.
+      for (const prelude of ['foo(x)', '"b"', '#x', 'url(cid:b)', '@x', 'layer(bulwark-policy)', 'layer', 'LAYER(a.b)', 'supports(a;b)']) {
         expect(stripExternalStyleSheetCss(`@import "cid:a" ${prelude}; .a{color:red}`), prelude).toBe('  .a{color:red}');
       }
       // A block ends the at-rule.

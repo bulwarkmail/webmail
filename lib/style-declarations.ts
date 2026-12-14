@@ -494,7 +494,7 @@ export interface CssReference extends CssSpan {
    * rule's prelude could hand that rule what follows.
    */
   atStart?: boolean;
-  /** An import whose prelude holds something besides layer(), supports() and a media query: every pass drops it. */
+  /** An import whose prelude holds something besides supports() and a media query (a layer too): every pass drops it. */
   unknownPrelude?: boolean;
   /** Where an import's string or url() is written. */
   address?: CssSpan;
@@ -527,21 +527,26 @@ function nextSignificantToken(s: string, i: number): CssToken {
  * - `math`: calc(), min(), max(), clamp(): numbers and operators.
  * - `type`: type()'s string names a MIME type, not an address.
  * - `url`: after a url()'s or src()'s string, its modifiers (CSS Values 4:
- *   crossorigin(), integrity(), referrerpolicy()), which hold keywords and
- *   strings that are no addresses.
- * - `layer`: an @import's layer(): a dotted name.
+ *   crossorigin(), integrity()), which hold keywords and strings that are
+ *   no addresses.
  * - `query`: an @import's supports() and media query blocks: a condition,
- *   which loads nothing (a url() in it is judged as any other).
+ *   which loads nothing (a url() in it is judged as any other). An import
+ *   into a layer (`layer`, `layer()`) is dropped: it could put its rules
+ *   into the frame's policy layer, and no import loads in the frame anyway.
  */
-type Grammar = 'image' | 'paint' | 'math' | 'type' | 'url' | 'modifier' | 'layer' | 'query';
+type Grammar = 'image' | 'paint' | 'math' | 'type' | 'url' | 'modifier' | 'query';
 
 const GRADIENTS = new Set(['linear-gradient', 'radial-gradient', 'conic-gradient', 'repeating-linear-gradient', 'repeating-radial-gradient', 'repeating-conic-gradient']
   .flatMap((name) => [name, `-webkit-${name}`, `-moz-${name}`, `-o-${name}`]).concat(['-webkit-gradient']));
-const COLOURS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix']);
+// light-dark() takes images too in newer CSS; here its arguments are read as
+// colours, so a string or url() in it still makes the image function opaque.
+const COLOURS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix', 'contrast-color', 'light-dark']);
 const MATH = new Set(['calc', '-webkit-calc', '-moz-calc', 'min', 'max', 'clamp']);
 /** -webkit-gradient()'s colour stops. */
 const WEBKIT_STOPS = new Set(['from', 'to', 'color-stop']);
-const MODIFIERS = new Set(['crossorigin', 'integrity', 'referrerpolicy']);
+// Not referrerpolicy(): once a browser supports it, `unsafe-url` would send a
+// remote host the page's whole address.
+const MODIFIERS = new Set(['crossorigin', 'integrity']);
 
 /**
  * Keywords of those grammars: the named colours, gradient directions,
@@ -552,7 +557,7 @@ const MODIFIERS = new Set(['crossorigin', 'integrity', 'referrerpolicy']);
 const KEYWORDS = new Set([
   'transparent', 'currentcolor', 'none', 'to', 'at', 'left', 'right', 'top', 'bottom', 'center', 'circle', 'ellipse',
   'closest-side', 'closest-corner', 'farthest-side', 'farthest-corner', 'contain', 'cover', 'from', 'in', 'linear', 'radial',
-  'srgb', 'srgb-linear', 'display-p3', 'a98-rgb', 'prophoto-rgb', 'rec2020', 'lab', 'oklab', 'xyz', 'xyz-d50', 'xyz-d65',
+  'srgb', 'srgb-linear', 'display-p3', 'display-p3-linear', 'a98-rgb', 'prophoto-rgb', 'rec2020', 'lab', 'oklab', 'xyz', 'xyz-d50', 'xyz-d65',
   'hsl', 'hwb', 'lch', 'oklch', 'shorter', 'longer', 'increasing', 'decreasing', 'hue',
   'r', 'g', 'b', 'h', 's', 'l', 'w', 'a', 'c', 'x', 'y', 'z', 'alpha', 'ltr', 'rtl', 'e', 'pi', 'infinity', '-infinity', 'nan',
   'aliceblue', 'antiquewhite', 'aqua', 'aquamarine', 'azure', 'beige', 'bisque', 'black', 'blanchedalmond', 'blue', 'blueviolet',
@@ -571,6 +576,13 @@ const KEYWORDS = new Set([
   'rebeccapurple', 'red', 'rosybrown', 'royalblue', 'saddlebrown', 'salmon', 'sandybrown', 'seagreen', 'seashell', 'sienna',
   'silver', 'skyblue', 'slateblue', 'slategray', 'slategrey', 'snow', 'springgreen', 'steelblue', 'tan', 'teal', 'thistle',
   'tomato', 'turquoise', 'violet', 'wheat', 'white', 'whitesmoke', 'yellow', 'yellowgreen',
+  // System colours (CSS Color 4, with the deprecated ones browsers still map) and WebKit's.
+  'accentcolor', 'accentcolortext', 'activetext', 'buttonborder', 'buttonface', 'buttontext', 'canvas', 'canvastext', 'field',
+  'fieldtext', 'graytext', 'highlight', 'highlighttext', 'linktext', 'mark', 'marktext', 'selecteditem', 'selecteditemtext',
+  'visitedtext', 'activeborder', 'activecaption', 'appworkspace', 'background', 'buttonhighlight', 'buttonshadow', 'captiontext',
+  'inactiveborder', 'inactivecaption', 'inactivecaptiontext', 'infobackground', 'infotext', 'menu', 'menutext', 'scrollbar',
+  'threeddarkshadow', 'threedface', 'threedhighlight', 'threedlightshadow', 'threedshadow', 'window', 'windowframe', 'windowtext',
+  '-webkit-link', '-webkit-text', '-webkit-activelink', '-webkit-focus-ring-color',
 ]);
 
 /** The grammar of a function opened inside `parent`, or null when the reader doesn't know it there. */
@@ -611,8 +623,6 @@ function allows(grammar: Grammar, s: string, t: CssToken): boolean {
       return t.type === 'string';
     case 'modifier':
       return t.type === 'ident' || t.type === 'string';
-    case 'layer':
-      return t.type === 'ident' || delim === '.';
     case 'query':
       return t.type !== 'at-keyword' && t.type !== 'cdo' && t.type !== 'cdc' && !(delim === ';');
     default:
@@ -821,7 +831,7 @@ export function cssReferences(css: string): CssReference[] {
           break;
         }
         if (check) {
-          const grammar = atPrelude ? (lower === 'layer' ? 'layer' : lower === 'supports' ? 'query' : null) : childGrammar(check.grammar, lower);
+          const grammar = atPrelude ? (lower === 'supports' ? 'query' : null) : childGrammar(check.grammar, lower);
           if (!grammar) check.trip();
           open({ closer: 0x29, loader: null, ref: null, check: grammar ? { grammar, trip: check.trip } : null }, false);
           break;
@@ -887,7 +897,7 @@ export function cssReferences(css: string): CssReference[] {
         break;
       default:
         // An ident, a number or a hash.
-        if (check && !(atPrelude ? t.type !== 'hash' : allows(check.grammar, s, t))) check.trip();
+        if (check && !(atPrelude ? t.type !== 'hash' && !(t.type === 'ident' && t.value.toLowerCase() === 'layer') : allows(check.grammar, s, t))) check.trip();
         current().statementStart = false;
         break;
     }
