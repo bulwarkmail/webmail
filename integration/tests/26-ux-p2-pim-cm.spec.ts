@@ -5,7 +5,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability pass 2, pim-p2-11, p2-14 and p2-15, against a VM 106 Stalwart
- * (1.0 and 0.16). Every write is checked on the server.
+ *. Every write is checked on the server.
  *
  * - Contacts and Files name the account they show by its address, and switch from there.
  * - A CSV with the same address on two rows imports one card, and the import ends in a toast.

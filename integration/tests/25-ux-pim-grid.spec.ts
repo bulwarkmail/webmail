@@ -6,8 +6,8 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 
 /**
  * Usability fix pim-9: invitations the user hasn't answered look different
- * in the grid and can be answered from it, against a VM 106 Stalwart (1.0
- * and 0.16). Every answer is checked on the server: the user's own copy and,
+ * in the grid and can be answered from it, against a VM 106 Stalwart. Every
+ * answer is checked on the server: the user's own copy and,
  * where the server passes the reply on, the organiser's.
  *
  * Accounts: dso-ux-pim-b invites dso-ux-pim (both IT_DSO_PASSWORD). The spec

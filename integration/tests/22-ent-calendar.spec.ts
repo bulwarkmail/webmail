@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import {
-  ENT, ENT_SERVER, adminContext, getPolicy, jmapAs, putPolicy, rawMessage, requireEntEnv, shot, userPage, withPolicy,
+  ENT, adminContext, getPolicy, jmapAs, putPolicy, rawMessage, requireEntEnv, shot, userPage, withPolicy,
 } from './helpers/ent';
 import { calendarItem, expandSharedFolders, folderRow, openCalendar } from './helpers/app';
 
@@ -334,7 +334,7 @@ test('a delegate answers for the calendar\'s owner: the organiser gets a REPLY w
   }
 });
 
-test('with the delegate invited too: both answers on 1.0, the owner\'s refused on 0.16', async ({ browser }) => {
+test('with the delegate invited too: both answers', async ({ browser }) => {
   test.setTimeout(240_000);
   const alice = await jmapAs(ENT.alice);
   const bob = await jmapAs(ENT.bob);
@@ -347,24 +347,17 @@ test('with the delegate invited too: both answers on 1.0, the owner\'s refused o
   try {
     // The copy in alice's calendar; bob's own is listed too.
     await openEventInAgenda(page, title, ENT.alice);
-    if (ENT_SERVER === '0.16') {
-      await expect(page.getByTestId('answer-note-also_invited')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('answer-for-owner')).toHaveCount(0);
-    } else {
-      await expect(page.getByTestId('answer-for-owner')).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByTestId('answer-self')).toBeVisible();
-    }
+    await expect(page.getByTestId('answer-for-owner')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('answer-self')).toBeVisible();
     await shot(page, 'b-answer-both-invited');
-    if (ENT_SERVER !== '0.16') {
-      // Both answers: alice accepts through bob, bob declines for himself.
-      await page.getByTestId('answer-for-owner').getByRole('button', { name: 'Accept' }).click();
-      await expect.poll(async () => statusIn(invite.carol, invite.id, ENT.alice), { timeout: 60_000 }).toBe('accepted');
-      await openEventInAgenda(page, title, ENT.alice);
-      await page.getByTestId('answer-self').getByRole('button', { name: 'Decline' }).click();
-      // Carol's copy changed the right attendee each time.
-      await expect.poll(async () => statusIn(invite.carol, invite.id, ENT.bob), { timeout: 60_000 }).toBe('declined');
-      expect(await statusIn(invite.carol, invite.id, ENT.alice)).toBe('accepted');
-    }
+    // Both answers: alice accepts through bob, bob declines for himself.
+    await page.getByTestId('answer-for-owner').getByRole('button', { name: 'Accept' }).click();
+    await expect.poll(async () => statusIn(invite.carol, invite.id, ENT.alice), { timeout: 60_000 }).toBe('accepted');
+    await openEventInAgenda(page, title, ENT.alice);
+    await page.getByTestId('answer-self').getByRole('button', { name: 'Decline' }).click();
+    // Carol's copy changed the right attendee each time.
+    await expect.poll(async () => statusIn(invite.carol, invite.id, ENT.bob), { timeout: 60_000 }).toBe('declined');
+    expect(await statusIn(invite.carol, invite.id, ENT.alice)).toBe('accepted');
   } finally {
     await closePage(page);
     await share(alice, bob.accountId, null).catch(() => {});

@@ -7,7 +7,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 /**
  * Usability pass 2, calendar fixes pim-p2-5 (the event's time zone picker),
  * pim-p2-17 (Duplicate opens an unsaved copy) and pim-p2-8 (an invitation to
- * a series), against a VM 106 Stalwart (1.0 and 0.16). Every UI step is
+ * a series), against a VM 106 Stalwart. Every UI step is
  * checked on the server.
  *
  * Accounts: dso-ux-pim (A) and dso-ux-pim-b (B, the organiser of the series),
@@ -226,10 +226,9 @@ test.describe('An invitation to a series (pim-p2-8)', () => {
     const [pid] = mine!;
 
     // A declines the second week only: an override with the whole participants
-    // map, which both servers take (1.0 stores it as a patch). The series has
-    // no overrides yet, so the map is set whole. A pointer-only override is
-    // not what the calendar writes, and 0.16 turns it into a second organizer
-    // and then refuses every later change to the series.
+    // map, which Stalwart takes and stores as a patch. The series has no
+    // overrides yet, so the map is set whole. A pointer-only override is not
+    // what the calendar writes.
     const recurrenceId = `${second}T16:00:00`;
     const participants = structuredClone(copy.participants ?? {});
     participants[pid] = { ...participants[pid], participationStatus: 'declined' };

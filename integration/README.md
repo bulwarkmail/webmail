@@ -29,19 +29,18 @@ Provisioned mailboxes (domain `example.org`, shared password `test-pass-123`):
   `usePermissiveCors` (see `stalwart/plan-accounts.ndjson.tpl`) so the browser
   origin (`:3000`) may call the JMAP origin (`:8025`).
 - **Directory queries.** The sharing specs look up principals with
-  `Principal/query`, which Stalwart 1.0 refuses (`forbidden`) unless the
-  Sharing setting `allowDirectoryQueries` is on. The bootstrap turns it on
-  (0.16 has the same setting).
+  `Principal/query`, which Stalwart refuses (`forbidden`) unless the
+  Sharing setting `allowDirectoryQueries` is on. The bootstrap turns it on.
 - **Request limits.** Stalwart allows 1000 authenticated and 100 anonymous
   HTTP requests a minute by default. A spec that signs in many times in a row
   trips that, and the app then pauses every request for up to a minute. The
   bootstrap raises both to 100000 (`Http` in `stalwart/plan-accounts.ndjson.tpl`).
 
 The Stalwart release under test is the `STALWART_IMAGE` build argument
-(default `stalwartlabs/stalwart:v0.16`), e.g.
-`STALWART_IMAGE=<a 1.0 image> integration/run-tests.sh`. Remove the volumes
-(`docker compose down -v`) before switching releases: 1.0 cannot open a 0.16
-data directory.
+(default `stalwartlabs/stalwart:v1.0`, the 1.0.3 release Bulwark needs at
+least), e.g. `STALWART_IMAGE=stalwartlabs/stalwart:v1.2 integration/run-tests.sh`.
+Pin a release line, never `latest`. Remove the volumes (`docker compose down -v`)
+before switching releases.
 
 ## Running
 

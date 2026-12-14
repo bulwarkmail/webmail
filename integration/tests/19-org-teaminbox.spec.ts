@@ -129,7 +129,7 @@ test.beforeAll(async ({ browser }) => {
 const METADATA = 'urn:ietf:params:jmap:metadata';
 const NAMES_ENTRY = 'org.bulwarkmail.plugin.team-inbox';
 
-/** The plugin's names in the team Inbox's shared metadata (only v1.0.0 keeps them). */
+/** The plugin's names in the team Inbox's shared metadata. */
 async function sharedNames(): Promise<Record<string, unknown> | null> {
   const client = await JmapClient.connect(ORG.alice, ORG_PASSWORD);
   const accountId = client.accountIdByName(ORG.team);
@@ -147,7 +147,7 @@ test.afterAll(async ({ browser }) => {
   }
   // The names the plugin kept in the team Inbox go too (other features keep
   // their own entries there).
-  if (ORG_SERVER === '1.0.0') {
+  {
     const client = await JmapClient.connect(ORG.alice, ORG_PASSWORD);
     const accountId = client.accountIdByName(ORG.team);
     const inbox = await client.mailboxByRole('inbox', accountId);
@@ -209,14 +209,9 @@ test('alice assigns a team message to bob', async ({ browser }) => {
   await expect.poll(() => keywordsOf(FOR_BOB), { timeout: 20000 }).toContain(`$assigned:${bobId}`);
   const forBobBadge = emailItem(alice, FOR_BOB).first().locator('[data-plugin-row-badge="team-inbox-assignee"]');
   await expect(forBobBadge).toBeVisible({ timeout: 20000 });
-  // The badge names bob where the server shares names (metadata on v1.0.0,
-  // or a directory); without either it says the assignee isn't known.
-  if (ORG_SERVER === '1.0.0') {
-    await expect(forBobBadge).toHaveAttribute('title', `Assigned to Org Bob <${ORG.bob}>`);
-    await expect(forBobBadge).toHaveText('Org');
-  } else {
-    await expect(forBobBadge).toHaveAttribute('title', /Assigned to (Org Bob|a team member whose name Bulwark doesn't know)/);
-  }
+  // The badge names bob: the server shares names in the team Inbox's metadata.
+  await expect(forBobBadge).toHaveAttribute('title', `Assigned to Org Bob <${ORG.bob}>`);
+  await expect(forBobBadge).toHaveText('Org');
 
   // Alice's own mailbox gets no team actions and no filters.
   await folderRow(alice, { role: 'inbox', shared: false }).first().click();
@@ -228,8 +223,7 @@ test('alice assigns a team message to bob', async ({ browser }) => {
   await alice.context().close();
 });
 
-test('on Stalwart v1.0.0 the names are shared in the team Inbox\'s metadata', async () => {
-  test.skip(ORG_SERVER !== '1.0.0', 'only the v1.0.0 release keeps metadata (facts §2)');
+test('the names are shared in the team Inbox\'s metadata', async () => {
   const names = await sharedNames() as { people?: Record<string, { n: string; e: string }> } | null;
   const [aliceId, bobId] = [await principalId(ORG.alice), await principalId(ORG.bob)];
   expect(names?.people?.[aliceId]?.e).toBe(ORG.alice);

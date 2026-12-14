@@ -15,7 +15,7 @@ import { neutralizeDevOverlay, seedSettings } from './helpers/app';
  * - Week view: the event created is the range the selection showed, the
  *   selection is drawn over the events it covers, the new event takes a
  *   column beside an overlapping one, and Save works without a title.
- * Against a VM 106 Stalwart (1.0 and 0.16); every save is checked on the
+ * Against a VM 106 Stalwart; every save is checked on the
  * server and removed again.
  *
  * Account: dso-ux-pim, password IT_DSO_PASSWORD. Items are titled

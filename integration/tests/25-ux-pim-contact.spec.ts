@@ -6,8 +6,7 @@ import { accountSwitcher, neutralizeDevOverlay } from './helpers/app';
 /**
  * Usability fix pim-4: saving a contact never rewrites an address the user
  * didn't touch, and an edited address is saved in its country's order.
- * Against a VM 106 Stalwart (1.0 and 0.16, which converts cards through
- * vCard), every UI step is checked on the server.
+ * Against a VM 106 Stalwart, every UI step is checked on the server.
  *
  * Account: dso-ux-pim (password IT_DSO_PASSWORD). The spec makes its own
  * card, named "UXFIX-contact …", and removes it again.
@@ -104,7 +103,7 @@ test.describe('Saving a contact keeps its address (pim-4)', () => {
     }, '0']], [CORE, CONTACTS]);
     const id = created.methodResponses[0][1].created?.c?.id as string | undefined;
     expect(id, JSON.stringify(created.methodResponses[0][1].notCreated ?? {})).toBeTruthy();
-    // The address as this server keeps it (0.16 goes through vCard).
+    // The address as this server keeps it.
     const stored = (await getCard(a, id!)).addresses!;
     expect(Object.keys(stored)).toHaveLength(1);
 

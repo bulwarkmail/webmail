@@ -4,7 +4,6 @@ import { expandSharedFolders, emailItem, folderRow } from './helpers/app';
 import {
   ORG,
   ORG_PASSWORD,
-  ORG_SERVER,
   adminContext,
   getPolicy,
   putPolicy,
@@ -15,12 +14,10 @@ import {
 
 /**
  * Shared tags in group mailboxes (organisation feature 6), through the real
- * UI. On the v1.0.0 release (label 1.0.0) the definitions live in the
- * metadata of org-team's Inbox: org-alice defines "Urgent" in red and tags a
- * message, org-bob sees the same name and colour, and a group scope that
- * locks `sharedTags` makes the editor read-only. On servers without working
- * metadata (0.16, the 1.0 test build) there is no shared editor, the tags on
- * group messages still show, and the app stays online.
+ * UI. The definitions live in the metadata of org-team's Inbox: org-alice
+ * defines "Urgent" in red and tags a message, org-bob sees the same name and
+ * colour, and a group scope that locks `sharedTags` makes the editor
+ * read-only.
  *
  * Cleanup: the test message (and with it its tags) is destroyed, the
  * `org.bulwarkmail.tags` metadata entry is set back to null, the policy is
@@ -31,7 +28,6 @@ test.describe.configure({ mode: 'serial' });
 
 const SUBJECT = `Shared tags ${Date.now()}`;
 const OWN_SUBJECT = `Own tags ${Date.now()}`;
-const HAS_METADATA = ORG_SERVER === '1.0.0';
 
 // --- JMAP, as org-alice, straight to the server --------------------------
 
@@ -123,9 +119,8 @@ test.beforeAll(async ({ browser }) => {
   await putPolicy(admin, { ...original, restrictions: {}, scopes: [] });
   await admin.close();
 
-  // A message in org-team's Inbox; on servers without metadata it carries a
-  // tag set by another client, which must still show.
-  const keywords = HAS_METADATA ? {} : { '$label:from-another-client': true };
+  // A message in org-team's Inbox.
+  const keywords = {};
   const { team, inbox, own, ownInbox } = await ensureApi();
   const message = (mailbox: string, to: string, subject: string, kw: Record<string, boolean>) => ({
     mailboxIds: { [mailbox]: true },
@@ -138,17 +133,15 @@ test.beforeAll(async ({ browser }) => {
   });
   const res = await jmap([['Email/set', { accountId: team, create: { m: message(inbox, ORG.team, SUBJECT, keywords) } }, 'c']]);
   messageId = res[0][1].created.m.id;
-  if (HAS_METADATA) {
-    const mine = await jmap([['Email/set', { accountId: own, create: { m: message(ownInbox, ORG.alice, OWN_SUBJECT, { '$label:urgent': true }) } }, 'c']]);
-    ownMessageId = mine[0][1].created.m.id;
-  }
-  if (HAS_METADATA) await clearSharedTags();
+  const mine = await jmap([['Email/set', { accountId: own, create: { m: message(ownInbox, ORG.alice, OWN_SUBJECT, { '$label:urgent': true }) } }, 'c']]);
+  ownMessageId = mine[0][1].created.m.id;
+  await clearSharedTags();
 });
 
 test.afterAll(async ({ browser }) => {
   if (messageId) await jmap([['Email/set', { accountId: api!.team, destroy: [messageId] }, 'd']]);
   if (ownMessageId) await jmap([['Email/set', { accountId: api!.own, destroy: [ownMessageId] }, 'd']]);
-  if (HAS_METADATA && api) {
+  if (api) {
     await clearSharedTags();
     expect(await sharedTagsOnServer()).toBeNull();
   }
@@ -157,9 +150,7 @@ test.afterAll(async ({ browser }) => {
   await admin.close();
 });
 
-test.describe('on a server with metadata', () => {
-  test.skip(!HAS_METADATA, 'shared definitions need Stalwart v1.0.0 metadata');
-
+test.describe('shared tag definitions', () => {
   test('org-alice defines "Urgent" in red for org-team and tags a message with it', async ({ browser }) => {
     const alice = await userPage(browser, ORG.alice);
     const account = await openSharedTagSettings(alice);
@@ -331,40 +322,5 @@ test.describe('on a server with metadata', () => {
     await page.getByTestId('org-shared-tags-section').scrollIntoViewIfNeeded();
     await shot(page, 'tags-admin-phone');
     await admin.close();
-  });
-});
-
-test.describe('on a server without metadata', () => {
-  test.skip(HAS_METADATA, 'covered above');
-
-  test('no shared editor, the tags on group messages still show, and the app stays online', async ({ browser }) => {
-    const alice = await userPage(browser, ORG.alice);
-    const requests: string[] = [];
-    alice.on('request', (request) => {
-      const body = request.postData() ?? '';
-      if (body.includes('urn:ietf:params:jmap:metadata')) requests.push(body);
-    });
-    await openTeamInbox(alice);
-    await expect(emailItem(alice, SUBJECT).first().getByTitle('from-another-client')).toBeVisible();
-    await expect(alice.getByTestId('shared-account-tags')).toHaveCount(0);
-
-    const account = await openSharedTagSettings(alice);
-    // 0.16 has no metadata; the 1.0 test build has it but drops the request.
-    await expect(account.getByTestId(ORG_SERVER === '1.0' ? 'shared-tags-unavailable' : 'shared-tags-unsupported')).toBeVisible();
-    await expect(account.getByRole('button', { name: 'Add shared tag' })).toHaveCount(0);
-    await shot(alice, 'tags-settings-unsupported');
-
-    // The 1.0 test build drops the connection on Mailbox/get with metadata;
-    // that must not leave the app reconnecting. Had the failed read reported
-    // the login offline (onConnectionChange), the banner would stay until the
-    // next good keep-alive ping, 30 s later. 0.16 gets no such request.
-    await alice.goto('/');
-    await openTeamInbox(alice);
-    await alice.waitForTimeout(3000);
-    await expect(alice.getByText('Connection lost. Attempting to reconnect')).toHaveCount(0);
-    if (ORG_SERVER === '0.16') expect(requests).toEqual([]);
-    // The 1.0 test build advertises metadata, so it was asked (and dropped it).
-    if (ORG_SERVER === '1.0') expect(requests.length).toBeGreaterThan(0);
-    await alice.context().close();
   });
 });

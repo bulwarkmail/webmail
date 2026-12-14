@@ -12,8 +12,9 @@
 # avoids the base image's apt sources, which are unreachable in sandboxed CI.
 
 # The Stalwart release under test. docker-compose.yml passes STALWART_IMAGE
-# through (see run-tests.sh), e.g. a locally built 1.0 image.
-ARG STALWART_IMAGE=stalwartlabs/stalwart:v0.16
+# through (see run-tests.sh). The default is the 1.0 release line (1.0.3),
+# the oldest Stalwart Bulwark supports.
+ARG STALWART_IMAGE=stalwartlabs/stalwart:v1.0
 FROM ${STALWART_IMAGE}
 
 USER root

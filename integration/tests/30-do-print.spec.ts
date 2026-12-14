@@ -14,7 +14,7 @@
  * PDFs of each printout go to IT_PRINT_PDF_DIR when it is set.
  *
  *   BUILD=1 bash desktop-offline-rig/start-prod.sh <worktree> <port> <jmap-url> <rig>
- *   IT_PRINT_PDF_DIR=... bash desktop-offline-rig/run-spec.sh <worktree> <port> <jmap-url> <0.16|1.0> integration/tests/30-do-print.spec.ts
+ *   IT_PRINT_PDF_DIR=... bash desktop-offline-rig/run-spec.sh <worktree> <port> <jmap-url> <server label, e.g. 1.0> integration/tests/30-do-print.spec.ts
  */
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
