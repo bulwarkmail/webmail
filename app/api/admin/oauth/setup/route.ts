@@ -143,7 +143,7 @@ async function adminCredentialServer(session: StalwartCredentials | null): Promi
  * key ("API_...") is a bearer token; a password or app password goes with the
  * username as Basic auth. Stalwart limits neither to OAuth scopes, so they
  * reach the OAuthClient objects that a webmail session token, which carries
- * only the data scopes, can't since 1.0.3. Basic auth has no field for a
+ * only the data scopes, can't. Basic auth has no field for a
  * TOTP code: an account with two-step verification needs an app password or
  * an API key.
  */
@@ -203,7 +203,7 @@ interface SetupRequestBody {
   locales?: string[];
   oauthOnly?: boolean;
   /**
-   * Allow the clients Stalwart's `full` scope on 1.0.3 and later. Off by
+   * Allow the clients Stalwart's `full` scope. Off by
    * default: every user's webmail token could then do everything their
    * account can, the whole server for a superuser (#1611).
    */
@@ -223,8 +223,8 @@ interface SetError {
 }
 
 /**
- * Stalwart refused the set over `property`: 0.16 answers a field it doesn't
- * know (firstParty) with invalidPatch, 1.0.3 a scope the account may not
+ * Stalwart refused the set over `property`: a field it doesn't know
+ * (postLogoutRedirectUris) with invalidPatch, a scope the account may not
  * allow (full) with invalidProperties.
  */
 function refusedProperty(res: JmapMethodResponse, property: string): boolean {
@@ -243,15 +243,12 @@ function refusedProperty(res: JmapMethodResponse, property: string): boolean {
 /**
  * How the clients get at the account beyond mail, contacts, calendars and
  * files, and the Stalwart scopes the webmail then has to ask for.
- * - Stalwart 1.0.3 dropped firstParty (#1527): the clients get `security`
- *   and `settings` (Settings > Security works), and `full` (unrestricted,
- *   for the admin dashboard through SSO) only when the admin asks for it
- *   (#1611). Only a superuser may allow `full`, so an admin who isn't one
- *   gets the other two. The data scopes are allowed explicitly too: the
- *   webmail asks for them, and a scope the client doesn't allow fails the
- *   sign-in.
- * - Stalwart 1.0.0 to 1.0.2 give a first-party client everything.
- * - 0.16 has neither and gives every client everything.
+ * Stalwart dropped firstParty (#1527): the clients get `security` and
+ * `settings` (Settings > Security works), and `full` (unrestricted, for the
+ * admin dashboard through SSO) only when the admin asks for it (#1611).
+ * Only a superuser may allow `full`, so an admin who isn't one gets the
+ * other two. The data scopes are allowed explicitly too: the webmail asks
+ * for them, and a scope the client doesn't allow fails the sign-in.
  */
 interface ClientAccess {
   fields: Record<string, unknown>;
@@ -266,12 +263,11 @@ const ACCOUNT_SCOPES: ClientAccess = {
   fields: { scopes: { ...DATA_SCOPES, security: true, settings: true } },
   request: [STALWART_SCOPE_SECURITY, STALWART_SCOPE_SETTINGS],
 };
-const FIRST_PARTY: ClientAccess = { fields: { firstParty: true }, request: [] };
-const NO_EXTRA_ACCESS: ClientAccess = { fields: {}, request: [] };
 
 /**
- * Whether the server has Stalwart 1.0.3's scopes. Stalwart publishes no
- * version, but it lists the scopes in its discovery document from 1.0.3 on.
+ * Whether the server has Stalwart's scopes. Stalwart publishes no version,
+ * but it lists the scopes in its discovery document from 1.0.3 on: a server
+ * without them is older than Bulwark supports, or not Stalwart.
  */
 async function hasStalwartScopes(creds: ServerCreds): Promise<boolean> {
   try {
@@ -345,7 +341,7 @@ const NOT_SIGNED_IN =
   'Sign in to this webmail with a Stalwart admin account in this browser, or enter a Stalwart admin sign-in below, then retry. '
   + 'A login to the Stalwart web admin does not count.';
 
-// Stalwart 1.0.3 lets a token manage OAuth clients only with the full scope,
+// Stalwart lets a token manage OAuth clients only with the full scope,
 // which no webmail sign-in asks for until this setup has run.
 const SESSION_REFUSED =
   'Stalwart refused the token of your webmail session for managing OAuth clients. '
@@ -505,8 +501,8 @@ export async function POST(request: NextRequest) {
 
     const queryEntry = queryRes.methodResponses?.[0];
     if (!queryEntry || queryEntry[0] === 'error') {
-      // A session token on Stalwart 1.0.3 or later is refused even for a
-      // superuser (#1611); the admin's own sign-in is not limited that way.
+      // A session token is refused even for a superuser (#1611); the admin's
+      // own sign-in is not limited that way.
       const error = adminSecret
         ? 'Stalwart denied OAuthClient/query - this Stalwart account lacks admin permissions.'
         : await hasStalwartScopes(creds)
@@ -530,9 +526,8 @@ export async function POST(request: NextRequest) {
       : null;
 
     const action: 'created' | 'updated' = existingIds.length > 0 ? 'updated' : 'created';
-    // See ClientAccess. 0.16 refuses firstParty as an invalid patch, and a
-    // 1.0.3 admin who isn't a superuser the full scope, so the setup retries
-    // with less there.
+    // See ClientAccess. Stalwart refuses an admin who isn't a superuser the
+    // full scope, so the setup retries with less there.
     const buildSetArgs = (access: ClientAccess): Record<string, unknown> => {
       const extra = postLogoutRedirectUris ? { ...access.fields, postLogoutRedirectUris } : access.fields;
       return action === 'updated'
@@ -574,12 +569,12 @@ export async function POST(request: NextRequest) {
       return call();
     };
 
-    const [preferred, fallback, refusable]: [ClientAccess, ClientAccess | null, string] = await hasStalwartScopes(creds)
-      ? (fullAccess ? [FULL_SCOPES, ACCOUNT_SCOPES, 'scopes'] : [ACCOUNT_SCOPES, null, 'scopes'])
-      : [FIRST_PARTY, NO_EXTRA_ACCESS, 'firstParty'];
+    const [preferred, fallback]: [ClientAccess, ClientAccess | null] = fullAccess
+      ? [FULL_SCOPES, ACCOUNT_SCOPES]
+      : [ACCOUNT_SCOPES, null];
     let access = preferred;
     let setRes = await callSet(access);
-    if (fallback && refusedProperty(setRes, refusable)) {
+    if (fallback && refusedProperty(setRes, 'scopes')) {
       access = fallback;
       setRes = await callSet(access);
     }
@@ -661,12 +656,9 @@ export async function POST(request: NextRequest) {
       throw error;
     }
 
-    // Only Stalwart 1.0 restricts clients, so 0.16 needs no mobile client. The
-    // webmail is set up by now, so a refused mobile client is reported, not
-    // an error.
-    const mobileClient = access !== NO_EXTRA_ACCESS
-      ? await setUpMobileClient(creds, accountId, owner, access)
-      : 'skipped';
+    // The webmail is set up by now, so a refused mobile client is reported,
+    // not an error.
+    const mobileClient = await setUpMobileClient(creds, accountId, owner, access);
 
     await auditLog('admin.oauth_setup', {
       action,

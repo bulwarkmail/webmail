@@ -6,10 +6,9 @@ import { NextRequest } from 'next/server';
 
 let readOnly = false;
 let saveError: Error | null = null;
-let stalwart016 = false;
 let signedIn = true;
 let mobileRefused = false;
-// Stalwart 1.0.3: lists its own scopes in discovery and has no firstParty.
+// Stalwart lists its own scopes in discovery (from 1.0.3 on).
 let stalwart103 = false;
 let superuser = true;
 let savedConfig: Record<string, unknown> | null = null;
@@ -105,14 +104,9 @@ vi.mock('@/lib/stalwart/server-fetch', () => ({
     if (mobileRefused && JSON.stringify(args).includes('bulwark-mobile')) {
       return Response.json({ methodResponses: [[name, { notCreated: { mobile: { type: 'invalidProperties', properties: ['redirectUris'] } } }, '0']] });
     }
-    // Stalwart 0.16 has no firstParty and refuses it (answer seen in its source:
-    // PatchError "Invalid property" -> invalidPatch naming the path).
-    if (stalwart016 && JSON.stringify(args).includes('firstParty')) {
-      return Response.json({ methodResponses: [[name, { notCreated: { new: { type: 'invalidPatch', description: 'Invalid property', properties: ['firstParty'] } } }, '0']] });
-    }
-    // 1.0.3 lets only a superuser allow full access (validate_oauth_client:
+    // Stalwart lets only a superuser allow full access (validate_oauth_client:
     // invalidProperties naming scopes).
-    if (stalwart103 && !superuser && JSON.stringify(args).includes('"full":true')) {
+    if (!superuser && JSON.stringify(args).includes('"full":true')) {
       return Response.json({ methodResponses: [[name, { notCreated: { new: { type: 'invalidProperties', description: 'Only a superuser can register a client with full access.', properties: ['scopes'] } } }, '0']] });
     }
     return Response.json({ methodResponses: [[name, { created: { new: { id: 'h' } } }, '0']] });
@@ -153,7 +147,6 @@ const API_KEY = `API_${Buffer.alloc(28, 0xfb).toString('base64url')}`;
 beforeEach(() => {
   readOnly = false;
   saveError = null;
-  stalwart016 = false;
   signedIn = true;
   mobileRefused = false;
   stalwart103 = false;
@@ -188,14 +181,14 @@ describe('POST /api/admin/oauth/setup', () => {
     expect((setCalls()[0].create as Record<string, Record<string, unknown>>).new.clientId).toBe('bulwark-webmail');
   });
 
-  it('registers a public first-party client for Bulwark Mobile on Stalwart 1.0 (#1459)', async () => {
+  it('registers a public client for Bulwark Mobile with the webmail\'s access (#1459)', async () => {
     const res = await setup();
     expect(res.status).toBe(200);
     expect((await res.json()).mobileClient).toBe('created');
     const mobile = (setCalls()[1].create as Record<string, Record<string, unknown>>).mobile;
     expect(mobile).toMatchObject({
       clientId: 'bulwark-mobile',
-      firstParty: true,
+      scopes: { ...DATA_SCOPES, security: true, settings: true },
       redirectUris: { 'org.bulwarkmail.mobile:/auth/callback': true },
     });
     // The app has no secret to send; a client with one fails its token exchange.
@@ -207,7 +200,7 @@ describe('POST /api/admin/oauth/setup', () => {
     const res = await setup();
     expect((await res.json()).mobileClient).toBe('updated');
     const update = (setCalls()[1].update as Record<string, Record<string, unknown>>).m;
-    expect(update).toMatchObject({ secret: null, firstParty: true, redirectUris: { 'org.bulwarkmail.mobile:/auth/callback': true } });
+    expect(update).toMatchObject({ secret: null, scopes: { ...DATA_SCOPES, security: true, settings: true }, redirectUris: { 'org.bulwarkmail.mobile:/auth/callback': true } });
   });
 
   it('still sets up the webmail when Stalwart refuses the mobile client', async () => {
@@ -277,17 +270,12 @@ describe('POST /api/admin/oauth/setup', () => {
 
     it('sets up the client without it on a Stalwart that refuses the field', async () => {
       noPostLogout = true;
-      for (const old of [false, true]) {
-        stalwart016 = old;
-        jmapCalls.length = 0;
-        savedConfig = null;
-        const res = await setup();
-        expect(res.status).toBe(200);
-        const sets = setCalls().filter((args) => 'new' in ((args.create as object) ?? {}));
-        expect(sets.at(-1)!.create).not.toHaveProperty('new.postLogoutRedirectUris');
-        expect(savedConfig).not.toHaveProperty('oauthPostLogoutRedirectUri');
-        expect(await res.json()).not.toHaveProperty('postLogoutRedirectUri');
-      }
+      const res = await setup();
+      expect(res.status).toBe(200);
+      const sets = setCalls().filter((args) => 'new' in ((args.create as object) ?? {}));
+      expect(sets.at(-1)!.create).not.toHaveProperty('new.postLogoutRedirectUris');
+      expect(savedConfig).not.toHaveProperty('oauthPostLogoutRedirectUri');
+      expect(await res.json()).not.toHaveProperty('postLogoutRedirectUri');
     });
 
     it('gives the mobile client none: the app does not end the provider session', async () => {
@@ -296,32 +284,7 @@ describe('POST /api/admin/oauth/setup', () => {
     });
   });
 
-  it('registers a first-party client, which Stalwart 1.0 gives full access', async () => {
-    const res = await setup();
-    expect(res.status).toBe(200);
-    const create = (jmapCalls[1][1].create as Record<string, Record<string, unknown>>).new;
-    expect(create.firstParty).toBe(true);
-  });
-
-  it('registers the client without firstParty on Stalwart 0.16, which has no such field', async () => {
-    stalwart016 = true;
-    const res = await setup();
-    expect(res.status).toBe(200);
-    // No mobile client either: first-party clients are a 1.0 thing.
-    expect(jmapCalls.map(([name]) => name)).toEqual(['x:OAuthClient/query', 'x:OAuthClient/set', 'x:OAuthClient/set']);
-    const create = (jmapCalls[2][1].create as Record<string, Record<string, unknown>>).new;
-    expect(create.clientId).toBe('bulwark-webmail');
-    expect(create).not.toHaveProperty('firstParty');
-    expect((await res.json()).mobileClient).toBe('skipped');
-  });
-
-  it('leaves the requested scopes alone before Stalwart 1.0.3', async () => {
-    await setup();
-    expect(savedConfig).not.toHaveProperty('oauthExtraScopes');
-    expect(savedConfig).not.toHaveProperty('oauthScopes');
-  });
-
-  describe('on Stalwart 1.0.3, which dropped firstParty (#1527)', () => {
+  describe('with Stalwart\'s scopes (#1527)', () => {
     beforeEach(() => { stalwart103 = true; });
 
     const ACCOUNT_ACCESS = { ...DATA_SCOPES, security: true, settings: true };
@@ -429,7 +392,7 @@ describe('POST /api/admin/oauth/setup', () => {
       storedConfig = { jmapServerUrl: 'https://mail.example.org' };
     });
 
-    it('asks for an admin sign-in when Stalwart 1.0.3 refuses the session token', async () => {
+    it('asks for an admin sign-in when Stalwart refuses the session token', async () => {
       const res = await setup();
       expect(res.status).toBe(403);
       const body = await res.json();
