@@ -1,5 +1,5 @@
 import type { CalendarEvent, CalendarLink } from '@/lib/jmap/types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 
 /**
  * A file attached to a calendar event: a JSCalendar link the server stores

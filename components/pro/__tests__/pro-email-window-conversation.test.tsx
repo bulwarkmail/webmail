@@ -48,7 +48,6 @@ vi.mock('@/stores/auth-store', () => ({
   useAuthStore: selectorStore({ client: null, activeAccountId: 'dso', getClientForAccount: () => undefined }),
 }));
 vi.mock('@/stores/email-store', () => ({
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   useEmailStore: selectorStore({
     fetchEmailContent: async () => null,
     deleteEmail: async () => {},

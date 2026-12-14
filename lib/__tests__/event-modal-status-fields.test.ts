@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { savedStatusFields } from '@/components/calendar/event-modal';
+import { savedStatusFields } from '@/lib/calendar-event-form-values';
 import type { CalendarEvent } from '@/lib/jmap/types';
 
 // The editor has Show as and Visibility fields but none for the status.

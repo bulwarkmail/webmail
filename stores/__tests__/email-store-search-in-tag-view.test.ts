@@ -6,6 +6,7 @@ import { useMessageListTabsStore } from '../message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Selecting a tag does not clear an active search (`handleTagSelect` leaves
 // searchQuery/searchFilters alone, and `selectKeyword` leaves selectedMailbox),
@@ -58,14 +59,14 @@ function makeClient() {
       hasMore: position + limit < rows.length,
     };
   });
-  return {
+  return makeClientDouble({
     getEmails,
     searchEmails: vi.fn(async () => ({ emails: [], total: 0, hasMore: false })),
     advancedSearchEmails: vi.fn(async () => ({ emails: [], total: 0, hasMore: false })),
     getSomeEmails: vi.fn(async () => []),
     getThreads: vi.fn(async () => []),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient & { getEmails: typeof getEmails };
+  }) as unknown as IJMAPClient & { getEmails: typeof getEmails };
 }
 
 /** The `extraFilter` of every tag-view getEmails call. */

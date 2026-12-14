@@ -32,9 +32,21 @@ const lock = vi.hoisted(() => {
       held?.release();
     },
     listeners,
+    /** The controller's "a lock fell back to older encryption" notice, due once. */
+    classicalNotice: false,
+    noticeShown: 0,
+    toasts: [] as string[],
   };
   return state;
 });
+
+vi.mock("@/stores/toast-store", () => ({
+  toast: {
+    info: (message: string) => {
+      lock.toasts.push(message);
+    },
+  },
+}));
 
 vi.mock("@/lib/app-lock/controller", () => ({
   appLockHold: () => lock.hold?.promise ?? null,
@@ -47,6 +59,14 @@ vi.mock("@/lib/app-lock/controller", () => ({
     return () => lock.listeners.delete(listener);
   },
   takeDraftsSavedNotice: () => false,
+  takeClassicalSealNotice: () => {
+    const due = lock.classicalNotice;
+    lock.classicalNotice = false;
+    return due;
+  },
+  classicalSealNoticeShown: async () => {
+    lock.noticeShown += 1;
+  },
 }));
 vi.mock("../lock-screen", () => ({
   LockScreen: ({ phase }: { phase: string }) => <div data-testid="lock-screen">{phase}</div>,
@@ -117,6 +137,9 @@ beforeEach(() => {
   lock.phase = "open";
   lock.hold = null;
   lock.listeners.clear();
+  lock.classicalNotice = false;
+  lock.noticeShown = 0;
+  lock.toasts = [];
   effects = 0;
   recoverable = [];
 });
@@ -184,6 +207,21 @@ describe("while the lock holds", () => {
     expect(container.querySelector('[data-testid="app"]')).toBe(fromServer);
     expect(lockScreen()).toBeNull();
     expect(recoverable).toEqual([]);
+  });
+
+  it("an unlock after a lock that fell back to older encryption says so once, and only then is it forgotten", async () => {
+    const html = await serverHtml();
+    lock.phase = "locked";
+    lock.takeHold();
+    await hydrate(html);
+    lock.classicalNotice = true;
+    expect(lock.noticeShown).toBe(0);
+    await act(async () => lock.open());
+    expect(lock.toasts).toEqual(["classical_notice"]);
+    expect(lock.noticeShown).toBe(1);
+    await act(async () => lock.setPhase("locked"));
+    await act(async () => lock.setPhase("open"));
+    expect(lock.toasts).toEqual(["classical_notice"]);
   });
 
   it("a phase change shows on the lock screen and leaves the held app alone", async () => {

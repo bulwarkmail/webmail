@@ -28,8 +28,7 @@ vi.mock('@/lib/jmap/client', () => {
     disconnect() {}
     getAccountId() { return `acct-${this.username}`; }
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 

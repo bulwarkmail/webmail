@@ -13,7 +13,8 @@ import {
   type OrganisationPolicy,
 } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
-import { cn, generateUUID } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
@@ -123,6 +124,9 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
             <input id={`${id}-prefix`} data-testid="org-label-prefix" className={inputClass} value={label.subjectPrefix} maxLength={60} placeholder="[Confidential]" onChange={(e) => set({ subjectPrefix: e.target.value })} />
             <p className="mt-1 text-xs text-muted-foreground">Added in front of the subject when the mail goes out, once.</p>
           </div>
+          <SettingItem label="Require encryption" description="Only send this label from Bulwark with an S/MIME or OpenPGP encryption plugin. Other mail clients need a gateway policy.">
+            <ToggleSwitch checked={!!label.requireEncryption} onChange={(requireEncryption) => set({ requireEncryption })} testId="org-label-encryption" />
+          </SettingItem>
           {extraHeader && (
             <div>
               <label htmlFor={`${id}-extra`} className={labelClass}>{extraHeader} value</label>

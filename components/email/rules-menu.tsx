@@ -3,27 +3,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Email, Mailbox } from "@/lib/jmap/types";
+import { standardRoleIcon } from "@/components/icons/mailbox-role-icon";
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import {
-  Archive,
   Ban,
   ChevronLeft,
   ChevronRight,
   Folder,
   FolderInput,
   FolderPlus,
-  Inbox,
   List,
   MailOpen,
   Play,
   Plus,
-  Send,
   Settings,
   Tag,
-  Trash2, FilterCog, User, FilePen,
+  User, FilterCog,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
-import { buildMailboxTree, cn, generateUUID, type MailboxNode } from "@/lib/utils";
+import { buildMailboxTree, type MailboxNode } from "@/lib/mailbox-tree";
+import { cn } from "@/lib/cn";
+import { generateUUID } from "@/lib/uuid";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { sortFolderTree } from "@/lib/move-menu";
 import { useAuthStore } from "@/stores/auth-store";
@@ -129,16 +129,7 @@ function filterTree(nodes: MailboxNode[], targetIds: Set<string>): MailboxNode[]
   }, []);
 }
 
-const mailboxIcon = (role?: string) => {
-  switch (role) {
-    case "inbox": return Inbox;
-    case "sent": return Send;
-    case "drafts": return FilePen;
-    case "trash": return Trash2;
-    case "archive": return Archive;
-    default: return Folder;
-  }
-};
+const mailboxIcon = (role?: string) => standardRoleIcon(role) ?? Folder;
 
 function truncate(value: string, max = 36): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;

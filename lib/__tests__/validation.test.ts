@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isValidEmail,
+  looksLikeEmailAddress,
   validateEmailList,
   getEmailValidationError,
   isValidUnsubscribeUrl,
@@ -417,5 +418,15 @@ describe('parseUnsubscribeMailto', () => {
     const r = parseUnsubscribeMailto(`mailto:l@example.com?subject=a%0D%0Ab&body=${'x'.repeat(2000)}`);
     expect(r?.subject).toBe('a b');
     expect(r?.body).toHaveLength(500);
+  });
+});
+
+describe('looksLikeEmailAddress', () => {
+  it('takes something@domain.tld, also with non-ASCII letters, and nothing else', () => {
+    expect(looksLikeEmailAddress('anna@example.com')).toBe(true);
+    expect(looksLikeEmailAddress('jürgen@münchen.de')).toBe(true);
+    expect(looksLikeEmailAddress('anna@example')).toBe(false);
+    expect(looksLikeEmailAddress('anna example@x.de')).toBe(false);
+    expect(looksLikeEmailAddress('@example.com')).toBe(false);
   });
 });

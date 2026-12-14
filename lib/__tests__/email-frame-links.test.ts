@@ -2,8 +2,9 @@
 // and where the browser skips the gate's listener (WebKit, no allow-scripts)
 // the links go through the open-link page or get no href at all.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HELD_HREF_ATTR, frameListenersRun, holdFrameLinks, releaseFrameLinks } from '@/lib/email-frame-links';
+import { HELD_HREF_ATTR, frameListenersRun, holdFrameLinks, releaseFrameLinks, splitFrameWebAddress } from '@/lib/email-frame-links';
 import { gateMessageLink, resetLinkGateHolder } from '@/lib/link-gate-holder';
+import { clearAllHooks, uiHooks } from '@/lib/plugin-hooks';
 
 const BODY = [
   '<a id="web" href="https://site.example/a" target="_blank" rel="noopener noreferrer">web</a>',
@@ -34,6 +35,29 @@ afterEach(() => {
   resetLinkGateHolder();
 });
 
+describe('splitFrameWebAddress', () => {
+  const longHost = 'accounts.example.com.' + 'a'.repeat(60) + '.attacker.test';
+  it.each([
+    [`https://${longHost}/login`, `https://${longHost}`, '/login'],
+    ['https://accounts.example:pass@real.test/a@b', 'https://…@real.test', '/a@b'],
+    ['https://xn--bcher-kva.example/catalog', 'https://xn--bcher-kva.example', '/catalog'],
+    ['http://[2001:db8::1]:8080/a?b#c', 'http://[2001:db8::1]:8080', '/a?b#c'],
+    ['https://x.co/a', 'https://x.co', '/a'],
+  ])('keeps the authority separate for %s', (url, authority, rest) => {
+    const parts = splitFrameWebAddress(url);
+    expect(parts.authority).toBe(authority);
+    expect(parts.path + parts.tail).toBe(rest);
+  });
+
+  it('reserves the end of a long path without borrowing from the host', () => {
+    const path = '/' + 'x'.repeat(150) + '?last=123#anchor';
+    const parts = splitFrameWebAddress('https://x.co' + path);
+    expect(parts.authority).toBe('https://x.co');
+    expect(parts.path + parts.tail).toBe(path);
+    expect(parts.tail).toBe('?last=123#anchor');
+  });
+});
+
 describe('holdFrameLinks', () => {
   it('leaves no link with an href in the frame HTML', () => {
     const held = frameDoc(holdFrameLinks(BODY));
@@ -56,12 +80,39 @@ describe('frameListenersRun', () => {
 });
 
 describe('releaseFrameLinks', () => {
-  it('gives every link its href back where the click listener runs', () => {
+  // A middle click, "Open link in new tab" and a drag to the tab bar open
+  // whatever href a link carries, past the click listener: a link the gate
+  // would refuse must not get its address back (review O1).
+  it('gives back only the hrefs the gate lets open where the click listener runs', () => {
     const doc = frameDoc(holdFrameLinks(BODY));
     expect(releaseFrameLinks(doc, gateMessageLink('e1'))).toBe('listener');
-    const attrs = (d: Document) => Array.from(d.querySelectorAll('a, area'), (el) =>
-      Object.fromEntries(Array.from(el.attributes, (a) => [a.name, a.value])));
-    expect(attrs(doc)).toEqual(attrs(frameDoc(BODY)));
+    const href = (id: string) => doc.getElementById(id)!.getAttribute('href');
+    expect(href('web')).toBe('https://site.example/a');
+    expect(href('area')).toBe('https://map.example/');
+    expect(href('tel')).toBe('tel:+4930123');
+    expect(href('mail')).toBe('mailto:a@b.example');
+    expect(href('frag')).toBe('#top');
+    for (const id of ['web', 'area', 'tel', 'mail', 'frag']) expect(doc.getElementById(id)!.hasAttribute(HELD_HREF_ATTR)).toBe(false);
+    // The part, the app path and data: keep their address private, for the click listener.
+    for (const id of ['app', 'data', 'cid']) expect(href(id)).toBeNull();
+    expect(doc.getElementById('cid')!.getAttribute(HELD_HREF_ATTR)).toBe('blob:http://localhost:3000/9f1c');
+    expect(doc.getElementById('app')!.getAttribute(HELD_HREF_ATTR)).toBe('/settings/accounts');
+    // The keyboard still reaches the part.
+    expect(doc.getElementById('cid')!.getAttribute('tabindex')).toBe('0');
+    expect(doc.getElementById('cid')!.getAttribute('role')).toBe('link');
+  });
+
+  it('sends web links through the open-link page while a link check listens', () => {
+    uiHooks.onBeforeExternalLink.register('check', () => true);
+    try {
+      const doc = frameDoc(holdFrameLinks(BODY));
+      releaseFrameLinks(doc, gateMessageLink('e1'));
+      const web = doc.getElementById('web')!;
+      expect(web.getAttribute('href')).toMatch(/\/open-link#[0-9a-f]{32}$/);
+      expect(web.getAttribute(HELD_HREF_ATTR)).toBe('https://site.example/a');
+    } finally {
+      clearAllHooks();
+    }
   });
 
   it('routes web links through the open-link page and drops the rest where the listener is skipped', () => {

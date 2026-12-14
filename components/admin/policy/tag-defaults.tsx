@@ -10,8 +10,8 @@ import { EVERYONE } from '@/components/admin/org/use-org-policy-draft';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { TAGS_DEFAULT_KEY, defaultAt, withDefaultAt, type PolicyKeyword } from '@/lib/admin/policy-settings';
 import { chooseKeywordId } from '@/lib/keyword-nesting';
-import { DEFAULT_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '@/stores/settings-store';
-import { cn } from '@/lib/utils';
+import { DEFAULT_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS } from '@/stores/settings-keywords';
+import { cn } from '@/lib/cn';
 
 type PolicyChange = (change: (policy: SettingsPolicy) => SettingsPolicy) => void;
 

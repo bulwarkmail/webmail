@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { useEmailStore } from '@/stores/email-store';
+import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -22,8 +23,9 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { cn, buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/utils';
-import { jmapErrorType } from '@/lib/jmap/jmap-error';
+import { cn } from '@/lib/cn';
+import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import {
   flattenVisibleTree, removeSubtree, getProjection, getDropPlan,
   type FlatFolder,
@@ -87,27 +89,19 @@ const ICON_CHOICES: { name: string; icon: AppIcon }[] = [
   { name: 'FileText', icon: FileText },
 ];
 
-function IconPicker({ currentIcon, onSelect, onClose }: {
+/**
+ * The small menu of folder icons a folder row opens. Not the searchable
+ * IconPicker of the sidebar apps: folders keep their own short set of names.
+ */
+function FolderIconMenu({ currentIcon, onSelect, onClose }: {
   currentIcon: string;
   onSelect: (iconName: string) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [onClose]);
+  useOutsidePress(true, [ref], onClose);
+  useEscapeKey(true, onClose);
 
   return (
     <div
@@ -713,7 +707,7 @@ export function FolderSettings() {
                 </span>
               )}
               {folderIconsAllowed && iconPickerId === mb.id && (
-                <IconPicker
+                <FolderIconMenu
                   currentIcon={getIconName(mb)}
                   onSelect={(iconName) => {
                     setFolderIcon(mb.id, iconName);

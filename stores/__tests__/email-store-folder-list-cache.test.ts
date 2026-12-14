@@ -4,6 +4,7 @@ import { useSettingsStore } from '../settings-store';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 /**
  * Opening a folder paints the rows it showed last time and loads the fresh
@@ -49,11 +50,11 @@ type Page = { emails: Email[]; hasMore: boolean; total: number; state?: string; 
 function makeClient(pages: Record<string, () => Promise<Page>>) {
   const getEmails = vi.fn((mailboxId: string) => pages[mailboxId]());
   return {
-    client: {
+    client: makeClientDouble({
       getEmails,
       getAccountId: () => 'acc',
       getThreadEmails: vi.fn(async () => []),
-    } as unknown as IJMAPClient,
+    }) as unknown as IJMAPClient,
     getEmails,
   };
 }

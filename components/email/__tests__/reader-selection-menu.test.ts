@@ -90,6 +90,22 @@ describe('watchBodySelection', () => {
     expect(declined.defaultPrevented).toBe(false);
   });
 
+  it('places a keyboard menu under the focused link in a scaled frame without a selection', () => {
+    const { iframe, doc } = bodyFrame('<a href="/open-link#token" data-bulwark-href="https://site.example/a">web</a>');
+    const link = doc.querySelector('a')!;
+    iframe.getBoundingClientRect = () => new DOMRect(100, 50, 300, 400);
+    link.getBoundingClientRect = () => new DOMRect(80, 120, 100, 30);
+    Object.defineProperty(doc.documentElement, 'clientWidth', { value: 600, configurable: true });
+    const onContextMenu = vi.fn().mockReturnValue(true);
+    watchBodySelection(doc, iframe, { emailId: 'e1', onContextMenu });
+    link.focus();
+    doc.getSelection()!.removeAllRanges();
+    link.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true, bubbles: true }));
+    expect(onContextMenu).toHaveBeenCalledWith({ x: 140, y: 125 }, '', {
+      address: 'https://site.example/a', gated: '/open-link#token',
+    });
+  });
+
   it('scales the point when the body was shrunk to fit a narrow screen', () => {
     const { iframe, doc } = bodyFrame('<p>x</p>');
     iframe.getBoundingClientRect = () => ({ left: 0, top: 100, width: 300, height: 400, right: 300, bottom: 500, x: 0, y: 100, toJSON: () => ({}) });

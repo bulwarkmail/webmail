@@ -1,107 +1,39 @@
 "use client";
 
-import { useState, useMemo, useCallback, useRef, useEffect, useId } from "react";
+import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useLocale, useTranslations } from "next-intl";
-import { X, Plus, User, Building, Tag, Camera } from "@/components/icons";
+import { X, Plus, User, Building, Camera } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { findContactPhotoEntry, getContactPhotoRef, type ContactPhotoRef } from "@/stores/contact-store";
 import type { ContactSaveOptions } from "@/lib/contact-media";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { addressStyle, addressToParts, countryCodeFromName, partsToComponents, type AddressStyle } from "@/lib/address-format";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
-import type { ContactCard, ContactOnlineService, ContactAnniversary, ContactPersonalInfo, AddressBook, AnniversaryDate, PartialDate, ContactAddress, ContactMedia } from "@/lib/jmap/types";
+import type { ContactCard, ContactOnlineService, ContactAnniversary, ContactPersonalInfo, AddressBook, ContactAddress, ContactMedia } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { AccountGroupedOptions } from "@/components/calendar/calendar-select";
-import { matchOrganizationNames } from "@/lib/contacts/organization-names";
 import { blankContactKeywords, contactKeywordNames } from "@/lib/contacts/keywords";
-
-// Each row of a list field keeps the `key` of the card's entry it was read
-// from, so Save can send an entry the user didn't touch back unchanged.
-//
-// `context` is "work", "private", "" or a context the form has no option
-// for, as the card has it: a vCard TYPE such as "car" from an Android
-// phone (#1515). The select then offers it as stored.
-interface EmailEntry {
-  key?: string;
-  address: string;
-  context: string;
-}
-
-// `feature` is one of PHONE_FEATURES, "", PHONE_LABEL for a phone with its
-// own label (X-ABLabel on Android, "Custom…" in the select), or a feature the
-// form has no option for. `label` is the custom label's text.
-interface PhoneEntry {
-  key?: string;
-  number: string;
-  context: string;
-  feature: string;
-  label: string;
-}
+import { OrganizationInput } from "./organization-input";
+import {
+  PHONE_FEATURES, PHONE_LABEL, anniversaryDateToString, compact, contextOf, contextsToSave, entriesToSave,
+  firstEntryToSave, isUntouchedRow, mediaForPhotoEdit, phoneTypeOf, stringToPartialDate,
+  type AddressEntry, type AnniversaryEntry, type EmailEntry, type OnlineServiceEntry, type PersonalInfoEntry,
+  type PhoneEntry, type PhotoEdit,
+} from "./contact-form-model";
+import { processImageFile } from "./contact-photo-file";
+import { CategoryComboBox } from "./category-combo-box";
 
 const CONTEXTS = ["work", "private"];
 /** Fields the form adds with a link of their own under the essentials. */
 type Revealable = "address" | "birthday" | "note" | "nickname";
-/** The phone type select's value for a phone's own label. No feature starts with "#". */
-const PHONE_LABEL = "#label";
-/** The phone types the select offers. */
-const PHONE_FEATURES = ["voice", "mobile", "fax", "pager", "video", "text", PHONE_LABEL];
-
-/** The context a row shows: work or private, else the card's own as stored. */
-function contextOf(contexts: Record<string, boolean> | undefined): string {
-  if (contexts?.work) return "work";
-  if (contexts?.private) return "private";
-  return Object.keys(contexts ?? {}).find(k => contexts![k]) ?? "";
-}
-
-/** The type a phone row shows: its label when it has one, else its feature. */
-function phoneTypeOf(phone: NonNullable<ContactCard["phones"]>[string]): string {
-  if (phone.label?.trim()) return PHONE_LABEL;
-  const features = phone.features ?? {};
-  // RFC 9553 calls it "mobile"; cards saved by older versions of this form say "cell".
-  if (features.mobile || features.cell) return "mobile";
-  return ["fax", "pager", "video", "text", "voice"].find(k => features[k])
-    ?? Object.keys(features).find(k => features[k])
-    ?? "";
-}
-
 /** An option for a value the card had that the select doesn't offer, so it shows as stored. */
 function storedOption(value: string | undefined, offered: string[], text?: string) {
   if (!value || offered.includes(value)) return null;
   return <option value={value}>{text ?? value}</option>;
-}
-
-interface OnlineServiceEntry {
-  key?: string;
-  uri: string;
-  service: string;
-  label: string;
-}
-
-interface AnniversaryEntry {
-  key?: string;
-  date: string;
-  kind: "birth" | "death" | "wedding" | "other";
-}
-
-interface PersonalInfoEntry {
-  key?: string;
-  value: string;
-  kind: "expertise" | "hobby" | "interest" | "other";
-  level: "high" | "medium" | "low" | "";
-}
-
-interface AddressEntry {
-  key?: string;
-  street: string;
-  locality: string;
-  region: string;
-  postcode: string;
-  country: string;
-  context: string;
 }
 
 interface ContactFormProps {
@@ -124,155 +56,6 @@ interface ContactFormProps {
   loadCurrentMedia?: () => Promise<Pick<ContactCard, "media"> | null>;
   /** Reports whether the form holds changes not yet saved. */
   onDirtyChange?: (dirty: boolean) => void;
-}
-
-/** What the user did to the photo: nothing, picked a new one (a data: URI), or removed it. */
-type PhotoEdit =
-  | { kind: "unchanged" }
-  | { kind: "new"; uri: string; mediaType: string }
-  | { kind: "removed" };
-
-/** A `media` key for a new photo that no other entry uses. */
-function freeMediaKey(media: Record<string, ContactMedia>): string {
-  let key = "photo";
-  for (let n = 1; key in media; n++) key = `photo${n}`;
-  return key;
-}
-
-/**
- * The `media` map to send for a photo edit, built on `base`: the card's media
- * as the server has it now when it could be read, else the form's copy
- * (`known`). `shownKey` is the photo the form showed.
- *
- * - A new photo takes the shown one's key and place, with its `pref`,
- *   `label` and `contexts`, so on a card with several photos it is still the
- *   one shown (the lowest pref wins).
- * - Removing the photo removes every photo the form's copy had, not only the
- *   shown one: the next would otherwise take its place after the save, while
- *   the form showed none. Logos and sounds stay; so do photos added
- *   elsewhere since.
- */
-function mediaForPhotoEdit(
-  base: Record<string, ContactMedia>,
-  known: Record<string, ContactMedia>,
-  shownKey: string | undefined,
-  edit: Exclude<PhotoEdit, { kind: "unchanged" }>,
-): { media: Record<string, ContactMedia> | null; photoKey?: string } {
-  if (edit.kind === "removed") {
-    const others = Object.fromEntries(Object.entries(base).filter(
-      ([key, entry]) => !(entry?.kind === "photo" && known[key]?.kind === "photo"),
-    ));
-    return { media: Object.keys(others).length > 0 ? others : null };
-  }
-  const shown = shownKey ? (base[shownKey]?.kind === "photo" ? base[shownKey] : known[shownKey]) : undefined;
-  const photoKey = shownKey && (!base[shownKey] || base[shownKey]?.kind === "photo") ? shownKey : freeMediaKey(base);
-  const photo: ContactMedia = {
-    kind: "photo",
-    uri: edit.uri,
-    mediaType: edit.mediaType,
-    ...(shown?.pref !== undefined ? { pref: shown.pref } : {}),
-    ...(shown?.label !== undefined ? { label: shown.label } : {}),
-    ...(shown?.contexts !== undefined ? { contexts: shown.contexts } : {}),
-  };
-  const media: Record<string, ContactMedia> = {};
-  for (const [key, entry] of Object.entries(base)) media[key] = key === photoKey ? photo : entry;
-  media[photoKey] = photo;
-  return { media, photoKey };
-}
-
-/**
- * The map to save for a list field (emails, phones, addresses...). A row the
- * user didn't touch goes back exactly as the card had it, under its key. An
- * edited row is built on the card's entry (`previous`), so properties the
- * form doesn't show stay; a new row gets a key no other entry uses.
- */
-function entriesToSave<E extends { key?: string }, V>(
-  rows: E[],
-  initialRows: E[],
-  original: Record<string, V> | undefined,
-  prefix: string,
-  build: (row: E, previous: V | undefined, before: E | undefined) => V,
-): Record<string, V> {
-  const out: Record<string, V> = {};
-  const taken = new Set(rows.map(r => r.key).filter((k): k is string => !!k && !!original?.[k]));
-  let n = 0;
-  const freshKey = () => {
-    let key = `${prefix}${n++}`;
-    while (taken.has(key)) key = `${prefix}${n++}`;
-    taken.add(key);
-    return key;
-  };
-  for (const row of rows) {
-    const previous = row.key ? original?.[row.key] : undefined;
-    const before = previous !== undefined ? initialRows.find(r => r.key === row.key) : undefined;
-    if (previous !== undefined && before && JSON.stringify(before) === JSON.stringify(row)) {
-      out[row.key!] = previous;
-    } else {
-      out[previous !== undefined ? row.key! : freshKey()] = build(row, previous, before);
-    }
-  }
-  return out;
-}
-
-/** A row the card had and the user left as it was. */
-function isUntouchedRow<E extends { key?: string }>(row: E, initialRows: E[], original: Record<string, unknown> | undefined): boolean {
-  if (!row.key || original?.[row.key] === undefined) return false;
-  const before = initialRows.find(r => r.key === row.key);
-  return !!before && JSON.stringify(before) === JSON.stringify(row);
-}
-
-/** `contexts` for a row: the card's own when the select wasn't changed. */
-function contextsToSave(context: string, previous: Record<string, boolean> | undefined, before: { context: string } | undefined): Record<string, boolean> | undefined {
-  if (before && before.context === context) return previous;
-  return context ? { [context]: true } : undefined;
-}
-
-/** A card's first entry of a map with one field changed, the others kept; undefined when none is left. */
-function firstEntryToSave<V extends object>(original: Record<string, V> | undefined, fallbackKey: string, value: V | null): Record<string, V> | undefined {
-  const entries = Object.entries(original ?? {});
-  const [firstKey, first] = entries[0] ?? [fallbackKey, undefined];
-  const rest = entries.slice(1);
-  const out: Record<string, V> = {};
-  if (value) out[firstKey] = { ...(first ?? {}), ...value } as V;
-  for (const [k, v] of rest) out[k] = v;
-  return Object.keys(out).length > 0 ? out : undefined;
-}
-
-/** Drops keys whose value is undefined, so a built entry has no empty properties. */
-function compact<T extends object>(obj: T): T {
-  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
-}
-
-const MAX_PHOTO_DIM = 512;
-const PHOTO_QUALITY = 0.85;
-
-async function processImageFile(file: File): Promise<{ uri: string; mediaType: string }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const ratio = Math.min(1, MAX_PHOTO_DIM / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * ratio));
-        const h = Math.max(1, Math.round(img.height * ratio));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("canvas-unsupported"));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        const uri = canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
-        resolve({ uri, mediaType: "image/jpeg" });
-      };
-      img.onerror = () => reject(new Error("invalid-image"));
-      img.src = reader.result as string;
-    };
-    reader.onerror = () => reject(new Error("read-failed"));
-    reader.readAsDataURL(file);
-  });
 }
 
 function Select({ value, onChange, children, className, id, disabled, "aria-label": ariaLabel }: {
@@ -331,44 +114,6 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   // Accept JSContact-standard kinds (RFC 9553) and legacy vCard-style aliases.
   const findComponent = (...kinds: string[]) =>
     contact?.name?.components?.find(c => kinds.includes(c.kind))?.value || "";
-
-  // Convert RFC 9553 AnniversaryDate to ISO date string for HTML date input
-  function anniversaryDateToString(date: AnniversaryDate): string {
-    if (typeof date === 'string') return date;
-    if (date && typeof date === 'object') {
-      if ('@type' in date && date['@type'] === 'Timestamp' && 'utc' in date) {
-        return (date as { utc: string }).utc.split('T')[0];
-      }
-      const pd = date as PartialDate;
-      if (pd.year && pd.month && pd.day) {
-        return `${String(pd.year).padStart(4, '0')}-${String(pd.month).padStart(2, '0')}-${String(pd.day).padStart(2, '0')}`;
-      }
-      if (pd.month && pd.day) {
-        return `--${String(pd.month).padStart(2, '0')}-${String(pd.day).padStart(2, '0')}`;
-      }
-      if (pd.year && pd.month) {
-        return `${String(pd.year).padStart(4, '0')}-${String(pd.month).padStart(2, '0')}`;
-      }
-      if (pd.year) return String(pd.year);
-    }
-    return String(date);
-  }
-
-  // Convert ISO date string back to RFC 9553 PartialDate for the server
-  function stringToPartialDate(str: string): PartialDate {
-    if (str.startsWith('--')) {
-      const parts = str.substring(2).split('-');
-      const pd: PartialDate = { month: parseInt(parts[0], 10) };
-      if (parts[1]) pd.day = parseInt(parts[1], 10);
-      return pd;
-    }
-    const parts = str.split('-');
-    const pd: PartialDate = {};
-    if (parts[0]) pd.year = parseInt(parts[0], 10);
-    if (parts[1]) pd.month = parseInt(parts[1], 10);
-    if (parts[2]) pd.day = parseInt(parts[2], 10);
-    return pd;
-  }
 
   // The form's fields for an address: street name and house number in one
   // field, in the order of the address's country ("Hauptstraße 1").
@@ -1524,238 +1269,3 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
   );
 }
 
-/**
- * The Organization field, offering the organization names other cards use as
- * the user types (case-insensitive, anywhere in the name). Picking one takes
- * its spelling; any other name can still be typed. (#1697)
- */
-function OrganizationInput({
-  id,
-  value,
-  onChange,
-  names,
-  placeholder,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  names: readonly string[];
-  placeholder: string;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  const listId = useId();
-  const suggestions = useMemo(() => matchOrganizationNames(names, value), [names, value]);
-  const open = isOpen && suggestions.length > 0;
-  const activeIndex = active < suggestions.length ? active : -1;
-
-  const pick = (name: string) => {
-    onChange(name);
-    setIsOpen(false);
-    setActive(-1);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!open) {
-      if (e.key === "ArrowDown" && suggestions.length > 0) { e.preventDefault(); setIsOpen(true); setActive(0); }
-      return;
-    }
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setActive((activeIndex + 1) % suggestions.length);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setActive(activeIndex <= 0 ? suggestions.length - 1 : activeIndex - 1);
-    } else if (e.key === "Enter" && activeIndex >= 0) {
-      e.preventDefault();
-      pick(suggestions[activeIndex]);
-    } else if (e.key === "Escape") {
-      // Closes the list only, not the form around it.
-      e.stopPropagation();
-      setIsOpen(false);
-    }
-  };
-
-  return (
-    <div className="relative">
-      <Input
-        id={id}
-        value={value}
-        onChange={(e) => { onChange(e.target.value); setIsOpen(true); setActive(-1); }}
-        onFocus={() => setIsOpen(true)}
-        onBlur={() => setIsOpen(false)}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        autoComplete="off"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-      />
-      {open && (
-        <div
-          id={listId}
-          role="listbox"
-          className="absolute start-0 end-0 top-full mt-1 rounded-md border border-border bg-popover text-popover-foreground shadow-md z-50 max-h-48 overflow-y-auto py-1"
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {suggestions.map((name, index) => (
-            <div
-              key={name}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-              className={cn(
-                "w-full flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-accent pointer-coarse:min-h-11",
-                index === activeIndex && "bg-accent",
-              )}
-              onClick={() => pick(name)}
-            >
-              <Building className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-              <span className="min-w-0 truncate">{name}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CategoryComboBox({
-  keywordsStr,
-  onChange,
-  inputValue,
-  onInputChange: setInputValue,
-  allKeywords,
-  placeholder,
-  hint,
-  addLabel,
-}: {
-  keywordsStr: string;
-  onChange: (value: string) => void;
-  /** The text typed but not added yet; the form adds it on Save. */
-  inputValue: string;
-  onInputChange: (value: string) => void;
-  allKeywords: string[];
-  placeholder: string;
-  hint: string;
-  addLabel: string;
-}) {
-  const t = useTranslations("contacts.form");
-  const [isOpen, setIsOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const hintId = useId();
-
-  // Parse current keywords from comma-separated string
-  const currentKeywords = useMemo(() => {
-    return keywordsStr.split(",").map(k => k.trim()).filter(Boolean);
-  }, [keywordsStr]);
-
-  // Suggestions: existing keywords not already selected
-  const suggestions = useMemo(() => {
-    const lower = inputValue.toLowerCase();
-    return allKeywords.filter(kw =>
-      !currentKeywords.includes(kw) &&
-      (!lower || kw.toLowerCase().includes(lower))
-    );
-  }, [allKeywords, currentKeywords, inputValue]);
-
-  // Can add a new keyword if typed text is non-empty and not already in the list
-  const canAddNew = inputValue.trim() &&
-    !currentKeywords.includes(inputValue.trim()) &&
-    !allKeywords.some(kw => kw.toLowerCase() === inputValue.trim().toLowerCase());
-
-  const addKeyword = useCallback((keyword: string) => {
-    const trimmed = keyword.trim();
-    if (!trimmed || currentKeywords.includes(trimmed)) return;
-    const next = [...currentKeywords, trimmed].join(", ");
-    onChange(next);
-    setInputValue("");
-  }, [currentKeywords, onChange, setInputValue]);
-
-  const removeKeyword = useCallback((keyword: string) => {
-    const next = currentKeywords.filter(k => k !== keyword).join(", ");
-    onChange(next);
-  }, [currentKeywords, onChange]);
-
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      if (inputValue.trim()) {
-        addKeyword(inputValue);
-      }
-    } else if (e.key === "Escape") {
-      setIsOpen(false);
-    }
-  };
-
-  return (
-    <div className="relative">
-      {/* Keyword badges */}
-      {currentKeywords.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-2">
-          {currentKeywords.map(kw => (
-            <span
-              key={kw}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary border border-primary/20"
-            >
-              {kw}
-              <button
-                type="button"
-                onClick={() => removeKeyword(kw)}
-                aria-label={t("remove_category", { name: kw })}
-                title={t("remove_category", { name: kw })}
-                className="hover:text-destructive transition-colors"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Input with dropdown */}
-      <Input
-        ref={inputRef}
-        value={inputValue}
-        onChange={(e) => { setInputValue(e.target.value); setIsOpen(true); }}
-        onFocus={() => setIsOpen(true)}
-        onBlur={() => setIsOpen(false)}
-        onKeyDown={handleKeyDown}
-        placeholder={currentKeywords.length === 0 ? placeholder : ""}
-        aria-label={t("categories")}
-        aria-describedby={hintId}
-      />
-      <p id={hintId} className="text-xs text-muted-foreground mt-1.5">{hint}</p>
-
-      {/* Dropdown */}
-      {isOpen && (suggestions.length > 0 || canAddNew) && (
-        <div className="absolute left-0 right-0 top-[calc(100%-1.5rem)] mt-1 rounded-md border border-border bg-popover text-popover-foreground shadow-md z-50 max-h-48 overflow-y-auto py-1" onMouseDown={(e) => e.preventDefault()}>
-          {suggestions.map(kw => (
-            <button
-              key={kw}
-              type="button"
-              className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-accent transition-colors text-start"
-              onClick={() => { addKeyword(kw); inputRef.current?.focus(); }}
-            >
-              <Tag className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-              {kw}
-            </button>
-          ))}
-          {canAddNew && (
-            <button
-              type="button"
-              className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-accent transition-colors text-start text-primary"
-              onClick={() => { addKeyword(inputValue); inputRef.current?.focus(); }}
-            >
-              <Plus className="w-3.5 h-3.5 flex-shrink-0" />
-              {addLabel}: &quot;{inputValue.trim()}&quot;
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}

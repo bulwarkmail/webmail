@@ -207,7 +207,7 @@ async function openMessageFile(file: File): Promise<void> {
   };
   const auth = useAuthStore.getState();
   const client = auth.client;
-  if (isAppLocked() || !auth.isAuthenticated || !client || typeof client.parseEmailBlob !== 'function' || !getDesktopBridge()?.windows?.open) {
+  if (isAppLocked() || !auth.isAuthenticated || !client || !client.hasClientFeature('parseEmailBlob') || !getDesktopBridge()?.windows?.open) {
     fallback();
     return;
   }

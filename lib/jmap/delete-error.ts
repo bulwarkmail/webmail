@@ -1,4 +1,4 @@
-import type { JmapError, JmapErrorInfo } from './jmap-error';
+import type { JmapError, JmapErrorInfo } from './core/errors';
 
 /** A bulk destroy stopped before every requested message was confirmed deleted. */
 export class IncompleteDeleteError extends Error implements JmapError {

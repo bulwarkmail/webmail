@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useState, useRef, useLayoutEffect, useMemo } from 'react';
 import { popoverShift } from '@/lib/popover-shift';
+import { useOutsidePress } from '@/hooks/use-dismiss';
 import { useTranslations } from 'next-intl';
 import { Plus, Tag, X } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -66,20 +67,8 @@ export function SubAddressHelper({
   const preview = tag ? generateSubAddress(baseEmail, tag, subAddressDelimiter) : baseEmail;
 
   // Close popover when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
+  useOutsidePress(isOpen, [popoverRef], () => setIsOpen(false));
 
-    if (isOpen) {
-      // Its own document: in the desktop app a dialog has a window of its own.
-      const doc = popoverRef.current?.ownerDocument ?? document;
-      doc.addEventListener('mousedown', handleClickOutside);
-      return () => doc.removeEventListener('mousedown', handleClickOutside);
-    }
-  }, [isOpen]);
 
   // Anchored to its button, it would run off the left of a phone's screen.
   useLayoutEffect(() => {

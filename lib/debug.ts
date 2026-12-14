@@ -1,5 +1,5 @@
 import { useSettingsStore } from '@/stores/settings-store';
-import type { DebugCategory } from '@/stores/settings-store';
+import type { DebugCategory } from '@/stores/settings-state';
 
 /**
  * Check if debug logging is enabled, optionally for a specific category.

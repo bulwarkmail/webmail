@@ -4,7 +4,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { readAdminGroupsClaim } from '@/lib/admin/admin-groups';
 import { providerGroups } from '@/lib/admin/provider-groups';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
-import { logger } from '@/lib/logger';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/groups - the groups the identity provider reports for the
@@ -33,7 +33,6 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {
-    logger.error('Admin groups error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin groups error', error);
   }
 }

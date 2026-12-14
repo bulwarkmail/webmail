@@ -8,7 +8,7 @@
  * look up the outcome under the id they asked about.
  */
 
-import type { OfflineMethodCall, OfflineResponse } from './offline-hooks';
+import type { JmapMethodCall, JmapResponse } from './core/protocol';
 
 const STAND_IN_PREFIX = 'local-';
 
@@ -24,7 +24,7 @@ const SET_METHODS = new Set(['CalendarEvent/set', 'Email/set']);
 const GET_METHODS = new Set(['CalendarEvent/get', 'Email/get']);
 
 /** The stand-in ids a request names. */
-export function standInsIn(calls: readonly OfflineMethodCall[]): string[] {
+export function standInsIn(calls: readonly JmapMethodCall[]): string[] {
   const found = new Set<string>();
   for (const [name, args] of calls) {
     if (SET_METHODS.has(name)) {
@@ -42,7 +42,7 @@ function renamedKeys<T>(map: Record<string, T>, rename: (id: string) => string):
 }
 
 /** The request with every stand-in swapped for its real id. */
-export function withRealIds<T extends OfflineMethodCall>(calls: readonly T[], real: Readonly<Record<string, string>>): T[] {
+export function withRealIds<T extends JmapMethodCall>(calls: readonly T[], real: Readonly<Record<string, string>>): T[] {
   const rename = (id: string) => real[id] ?? id;
   return calls.map((call) => {
     const [name, args, callId] = call;
@@ -60,7 +60,7 @@ export function withRealIds<T extends OfflineMethodCall>(calls: readonly T[], re
 }
 
 /** The answer as if the caller's ids had gone out. The objects in a get's list keep their real id. */
-export function withStandInsBack<T extends OfflineResponse>(response: T, real: Readonly<Record<string, string>>): T {
+export function withStandInsBack<T extends JmapResponse>(response: T, real: Readonly<Record<string, string>>): T {
   const back = new Map(Object.entries(real).map(([standIn, id]) => [id, standIn]));
   const rename = (id: string) => back.get(id) ?? id;
   return {

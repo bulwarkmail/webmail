@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { JMAPClient, ScheduleTooLateError, parseHoldLimit } from '../jmap/client';
+import { JMAPClient, clientHostOf } from '../jmap/client';
+import { SubmissionSteps } from '../jmap/submission';
+import { ScheduleTooLateError, parseHoldLimit } from '../jmap/email-submission';
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60;
 const SEVEN_DAYS = 7 * 24 * 60 * 60;
@@ -32,13 +34,12 @@ describe('scheduled send limit', () => {
   });
 
   it('learns the limit from a rejected submission', () => {
-    const client = clientWith(THIRTY_DAYS, false);
-    const reject = () => (client as unknown as { throwIfHoldTooLong(e: { description?: string }): void })
-      .throwIfHoldTooLong({
+    const steps = new SubmissionSteps(clientHostOf(clientWith(THIRTY_DAYS, false)));
+    const reject = () => steps.throwIfHoldTooLong({
         description: 'Server rejected MAIL-FROM: 501 5.5.4 Requested hold time exceeds maximum of 172800 seconds.',
       });
     expect(reject).toThrow(ScheduleTooLateError);
-    expect(client.getMaxDelayedSend()).toBe(172800);
+    expect(steps.getMaxDelayedSend()).toBe(172800);
   });
 
   it('parses only hold-limit rejections', () => {

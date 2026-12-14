@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Tag, Id } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import type { Email, Identity } from '@/lib/jmap/types';
 import { parseSubAddress } from '@/lib/sub-addressing';
 import { isAuthenticationSpoofed } from '@/lib/email-headers';

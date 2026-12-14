@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, type CrossAccountMoveReceipt, type EmailRestoreBatch } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { type CrossAccountMoveReceipt, type EmailRestoreBatch } from '@/stores/email/types';
 import { useAuthStore } from '../auth-store';
 import type { Email } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

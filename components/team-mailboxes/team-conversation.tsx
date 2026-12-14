@@ -82,12 +82,6 @@ interface TeamNotesValue {
 
 const TeamNotesContext = createContext<TeamNotesValue | null>(null);
 
-/** Whether the message on screen is in a team mailbox with notes on, and opens its note field. */
-export function useTeamNotesAction(): { available: boolean; openField: (emailId?: string) => void } {
-  const value = useContext(TeamNotesContext);
-  return { available: !!value, openField: value?.openField ?? (() => {}) };
-}
-
 /** A note's assignee and similar ids → names, from the notes' authors until the names list is in. */
 function useNameOf(context: TeamContext | null, selfName: string | null): (id: string) => string | null {
   const people = useTeamPeople(context?.ref ?? null, context?.client ?? null);

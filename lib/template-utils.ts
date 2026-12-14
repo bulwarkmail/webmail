@@ -1,7 +1,8 @@
-import { escapeHtml, sanitizeEmailHtml } from './email-sanitization';
+import { sanitizeEmailHtml } from './email-sanitization';
+import { escapeHtml } from './html-escape';
 import type { EmailTemplate } from './template-types';
 import { BUILT_IN_PLACEHOLDERS } from './template-types';
-import { generateUUID } from './utils';
+import { generateUUID } from './uuid';
 
 // {{name}} or {{name:default}}. In a subject or a plain body the default is
 // text and may hold "<" and ">" ({{contact:Jane <jane@x.com>}}). In an HTML
@@ -259,13 +260,26 @@ export interface ImportResult {
 // below, synced templates keep their ids so the same template converges to a
 // single entry across devices instead of duplicating on every server load.
 
-// The merge itself lives in template-merge so the settings API route can use
-// it without pulling DOMPurify into the server bundle.
-export {
-  mergeSyncedTemplates,
-  TEMPLATE_TOMBSTONE_TTL_MS,
-  type SyncedTemplateState,
-} from './template-merge';
+/** A template's own fields from a synced blob or an import file, cleaned. */
+function templateContent(t: Record<string, unknown>): Omit<EmailTemplate, 'id' | 'createdAt' | 'updatedAt'> {
+  const recipients = t.defaultRecipients as Record<string, unknown> | undefined;
+  return {
+    name: sanitizeText(t.name),
+    subject: sanitizeText(t.subject),
+    body: t.isHTML ? sanitizeTemplateHtml(t.body) : sanitizeText(t.body),
+    isHTML: Boolean(t.isHTML),
+    category: sanitizeText(t.category),
+    defaultRecipients: recipients && typeof recipients === 'object'
+      ? {
+          to: Array.isArray(recipients.to) ? (recipients.to as string[]).map(String) : undefined,
+          cc: Array.isArray(recipients.cc) ? (recipients.cc as string[]).map(String) : undefined,
+          bcc: Array.isArray(recipients.bcc) ? (recipients.bcc as string[]).map(String) : undefined,
+        }
+      : undefined,
+    identityId: typeof t.identityId === 'string' ? t.identityId : undefined,
+    isFavorite: Boolean(t.isFavorite),
+  };
+}
 
 /** `createdAt` / `updatedAt` of a synced template that has none. */
 const UNKNOWN_TIME = new Date(0).toISOString();
@@ -288,27 +302,13 @@ export function parseSyncedTemplates(value: unknown): EmailTemplate[] | null {
     if (typeof t.name !== 'string' || !t.name.trim()) continue;
     seen.add(t.id);
 
-    const recipients = t.defaultRecipients as Record<string, unknown> | undefined;
     // A fixed time, not now: a copy without a date must never win a merge
     // by `updatedAt` against one that has a date.
     const now = UNKNOWN_TIME;
 
     templates.push({
       id: t.id,
-      name: sanitizeText(t.name),
-      subject: sanitizeText(t.subject),
-      body: t.isHTML ? sanitizeTemplateHtml(t.body) : sanitizeText(t.body),
-      isHTML: Boolean(t.isHTML),
-      category: sanitizeText(t.category),
-      defaultRecipients: recipients && typeof recipients === 'object'
-        ? {
-            to: Array.isArray(recipients.to) ? (recipients.to as string[]).map(String) : undefined,
-            cc: Array.isArray(recipients.cc) ? (recipients.cc as string[]).map(String) : undefined,
-            bcc: Array.isArray(recipients.bcc) ? (recipients.bcc as string[]).map(String) : undefined,
-          }
-        : undefined,
-      identityId: typeof t.identityId === 'string' ? t.identityId : undefined,
-      isFavorite: Boolean(t.isFavorite),
+      ...templateContent(t),
       createdAt: typeof t.createdAt === 'string' ? t.createdAt : now,
       updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : now,
     });
@@ -369,24 +369,9 @@ export function importTemplates(json: string): ImportResult {
       continue;
     }
 
-    const recipients = t.defaultRecipients as Record<string, unknown> | undefined;
-
     templates.push({
       id: generateUUID(),
-      name: sanitizeText(t.name),
-      subject: sanitizeText(t.subject),
-      body: t.isHTML ? sanitizeTemplateHtml(t.body) : sanitizeText(t.body),
-      isHTML: Boolean(t.isHTML),
-      category: sanitizeText(t.category),
-      defaultRecipients: recipients && typeof recipients === 'object'
-        ? {
-            to: Array.isArray(recipients.to) ? (recipients.to as string[]).map(String) : undefined,
-            cc: Array.isArray(recipients.cc) ? (recipients.cc as string[]).map(String) : undefined,
-            bcc: Array.isArray(recipients.bcc) ? (recipients.bcc as string[]).map(String) : undefined,
-          }
-        : undefined,
-      identityId: typeof t.identityId === 'string' ? t.identityId : undefined,
-      isFavorite: Boolean(t.isFavorite),
+      ...templateContent(t),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });

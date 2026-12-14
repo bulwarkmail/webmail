@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Share } from "@/components/icons";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { getEffectiveTimeZone } from "@/lib/timezone";
 import { getEffectiveLocale } from "@/i18n/detect-locale";
 import { useSettingsStore } from "@/stores/settings-store";

@@ -33,15 +33,9 @@ const MIN_SECRET_LENGTH = 32;
  */
 export const IMPERSONATION_REPLAY_WINDOW_SEC = MAX_TOKEN_LIFETIME_SEC + 2 * CLOCK_SKEW_SEC;
 
-function base64UrlDecode(input: string): Buffer {
-  const pad = input.length % 4 === 0 ? 0 : 4 - (input.length % 4);
-  const b64 = input.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(pad);
-  return Buffer.from(b64, 'base64');
-}
-
 function parseSegment(segment: string): unknown {
   try {
-    return JSON.parse(base64UrlDecode(segment).toString('utf8'));
+    return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
   } catch {
     throw new ImpersonationJwtError('malformed', 'Malformed JWT segment', 400);
   }
@@ -100,7 +94,7 @@ export function verifyImpersonationJwt(
 
   // Signature - constant-time compare.
   const expected = createHmac('sha256', secret).update(`${headerB64}.${payloadB64}`).digest();
-  const provided = base64UrlDecode(sigB64);
+  const provided = Buffer.from(sigB64, 'base64url');
   if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
     throw new ImpersonationJwtError('signature', 'Invalid signature');
   }

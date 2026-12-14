@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JMAPClient, RequestTimeoutError } from '../jmap/client';
-import { jmapErrorFailedIds, jmapErrorProperties, jmapErrorType } from '../jmap/jmap-error';
+import { JMAPClient } from '../jmap/client';
+import { RequestTimeoutError } from '../jmap/core/errors';
+import { jmapErrorFailedIds, jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 
 const refused = { type: 'invalidProperties', properties: ['id'], description: 'Synthetic refusal' };
 const response = (result: object) => new Response(JSON.stringify({ methodResponses: [['Email/set', result, '0']] }));

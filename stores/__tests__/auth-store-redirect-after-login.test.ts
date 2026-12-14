@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { saveRedirectAfterLogin } from '../auth-store';
+import { saveRedirectAfterLogin } from '../auth/login-redirect';
 
 // Where login sends the user back to. The app's home is where a login lands
 // anyway; saving it made the login page navigate a second time, to /en/en

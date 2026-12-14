@@ -12,7 +12,7 @@ import type { Email } from '@/lib/jmap/types';
 vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: {}, isDragging: false }) }));
 vi.mock('@/stores/auth-store', () => {
   const state = { identities: [], username: null, client: null, activeAccountId: null, getClientForAccount: () => undefined };
-  return { useAuthStore: Object.assign((selector?: (value: typeof state) => unknown) => selector ? selector(state) : state, { getState: () => state }) };
+  return { useAuthStore: Object.assign((selector?: (value: typeof state) => unknown) => selector ? selector(state) : state, { subscribe: () => () => {}, getState: () => state }) };
 });
 vi.mock('@/stores/account-store', () => {
   const account = { id: 'a', avatarColor: '#0d9488', email: 'a@example.invalid' };

@@ -1,0 +1,484 @@
+import { isDensity } from '@/lib/density';
+import { normalizeNotificationMutes } from '@/lib/notification-mutes';
+import { settingsHooks } from '@/lib/plugin-hooks';
+import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
+import { isEventLength } from '@/lib/calendar-event-length';
+import { normalizeFilesSettings } from '@/lib/files-settings';
+import { sanitizeSortLevels } from '@/lib/message-list-order';
+import { isSearchDefaultScope } from '@/lib/search-default-scope';
+import { isUnreadSectionSize } from '@/lib/unread-first';
+import { sanitizeSignatureDetails } from '@/lib/org-signature';
+import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
+import { ACCESSIBILITY_KEYS, isAllowedAccessibilityValue } from '@/lib/accessibility-settings';
+import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
+import { SETTINGS_STAMPS_FIELD, localChangeWins, readStamps } from '@/lib/settings-sync-stamps';
+import { PLUGIN_SYNC_FIELD } from '@/lib/plugin-sync';
+import { exportPluginSync, importPluginSync } from '@/lib/plugin-sandbox/synced-prefs';
+import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
+import { syncedThemePick, useThemeStore } from './theme-store';
+import { useLocaleStore } from './locale-store';
+import {
+  CROSS_ACCOUNT_VIEW_KEYS,
+  DEFAULT_SETTINGS,
+  DEVICE_LOCAL_SETTING_KEYS,
+  PER_ACCOUNT_MAP_KEYS,
+  booleanRecord,
+  hasOwn,
+  isPlainRecord,
+  isReplyQuoteDisplay,
+  isSendDelaySeconds,
+  isWritingLanguage,
+  type GetSettings,
+  type SetSettings,
+  type SettingsActionDeps,
+  type SettingsState,
+} from './settings-state';
+import { migrateImportedSettings } from './settings-migrations';
+import { legacyExplicitSettings } from './settings-policy';
+import { getLocalStamps, readThemePick, saveLocalStamps, syncBridges, syncedAccountId, withUnstampedWrites } from './settings-sync';
+
+type ImportOptions = Parameters<SettingsState['importSettings']>[1];
+type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSettings'>;
+
+// The settings blob: what an export file and a push to the server carry,
+// and how one is taken in.
+
+const SKIP = Symbol('skip');
+
+/**
+ * A blob's value for one setting as this build keeps it, or SKIP when it
+ * can't take it and the current value stays.
+ */
+function importedValue(key: string, value: unknown): unknown {
+  if (key === 'subAddressDelimiter' && !isValidSubAddressDelimiter(value as string)) return SKIP;
+  if (key === 'sendDelaySeconds' && !isSendDelaySeconds(value)) return 0;
+  // An enum the page doesn't know (an older or newer export, a
+  // hand-edited file) keeps the current value.
+  if (!isAllowedAccessibilityValue(key, value)) return SKIP;
+  if (key === 'defaultEventLength' && !isEventLength(value)) return SKIP;
+  if (key === 'density' && !isDensity(value)) return SKIP;
+  // Validity of the zone id itself is checked at use time
+  // (lib/timezone resolveTimeZone falls back to the browser zone),
+  // so only reject non-strings here.
+  if (key === 'timeZone' && typeof value !== 'string') return SKIP;
+  // Ignore a legacy global allMailFolderIds (string[] | null) or any
+  // non-record value - this build keys it per account.
+  if (key === 'allMailFolderIds' && !isPlainRecord(value)) return SKIP;
+  // Per-account map (accountId -> identityId); ignore any legacy
+  // global/non-record value rather than corrupting the map.
+  if (key === 'preferredIdentityIds' && !isPlainRecord(value)) return SKIP;
+  if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen') return booleanRecord(value);
+  if (key === 'writingLanguage' && !isWritingLanguage(value)) return SKIP;
+  if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isPlainRecord(value)) return SKIP;
+  if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeVisibilityChoices(value) : SKIP;
+  if (key === 'savedSearches') return sanitizeSavedSearches(value);
+  if (key === 'favoriteFolders') return isPlainRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
+  if (key === 'signatureDetails') return sanitizeSignatureDetails(value);
+  if (key === 'notificationMutes') return normalizeNotificationMutes(value);
+  if (key === 'filesSettings') return normalizeFilesSettings(value);
+  // The list order is sent to the server as a sort array, so an
+  // unknown criterion from a newer/older client must never get
+  // through (an unsupportedSort refusal empties the folder).
+  if (key === 'messageListOrder') return sanitizeSortLevels(value);
+  if (key === 'messageListOrderScope' && value !== 'inbox' && value !== 'all') return SKIP;
+  if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(value)) return SKIP;
+  if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return SKIP;
+  if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return SKIP;
+  // Anything but a real true must not turn on deleting junk for good.
+  if (key === 'permanentlyDeleteJunk' && typeof value !== 'boolean') return SKIP;
+  return value;
+}
+
+export function createSettingsBlobActions(set: SetSettings, get: GetSettings, deps: SettingsActionDeps): SettingsBlobActions {
+  const { applyAdminPolicyPatch, applyVisualSettings } = deps;
+
+  const buildExport = (opts?: { forSync?: boolean; subscriptionOwner?: string }): string => {
+    const state = get();
+    const { templateSyncBridge, calendarSubscriptionSyncBridge, calendarViewSyncBridge } = syncBridges();
+    const accountId = opts?.forSync ? syncedAccountId() : undefined;
+    const templateSync = templateSyncBridge?.getSyncedState({ accountId });
+    const subscriptionSync = calendarSubscriptionSyncBridge?.getSyncedState();
+    const settings = {
+      fontSize: state.fontSize,
+      density: state.density,
+      interfaceLayout: state.interfaceLayout,
+      mvInboxType: state.mvInboxType,
+      mvUnreadSectionSize: state.mvUnreadSectionSize,
+      messageListOrder: state.messageListOrder,
+      messageListOrderScope: state.messageListOrderScope,
+      dateFormat: state.dateFormat,
+      dateLocale: state.dateLocale,
+      timeFormat: state.timeFormat,
+      firstDayOfWeek: state.firstDayOfWeek,
+      timeZone: state.timeZone,
+      markAsReadDelay: state.markAsReadDelay,
+      markReadOnReply: state.markReadOnReply,
+      deleteAction: state.deleteAction,
+      returnToListAfterAction: state.returnToListAfterAction,
+      messageDoubleClick: state.messageDoubleClick,
+      confirmBulkDelete: state.confirmBulkDelete,
+      permanentlyDeleteJunk: state.permanentlyDeleteJunk,
+      clearSearchOnFolderChange: state.clearSearchOnFolderChange,
+      searchDefaultScope: state.searchDefaultScope,
+      showPreview: state.showPreview,
+      showVerificationCodes: state.showVerificationCodes,
+      showAttachmentChips: state.showAttachmentChips,
+      showTagChips: state.showTagChips,
+      groupListByDate: state.groupListByDate,
+      mailLayout: state.mailLayout,
+      listColumns: state.listColumns,
+      emailsPerPage: state.emailsPerPage,
+      externalContentPolicy: state.externalContentPolicy,
+      messageSpacing: state.messageSpacing,
+      plainTextFont: state.plainTextFont,
+      printTheme: state.printTheme,
+      mailAttachmentAction: state.mailAttachmentAction,
+      archiveMode: state.archiveMode,
+      hoverActions: state.hoverActions,
+      hoverActionsMode: state.hoverActionsMode,
+      hoverActionsCorner: state.hoverActionsCorner,
+      swipeRightAction: state.swipeRightAction,
+      swipeLeftAction: state.swipeLeftAction,
+      disableThreading: state.disableThreading,
+      trustedSenders: state.trustedSenders,
+      sendConfirmation: state.sendConfirmation,
+      quickReplyEnabled: state.quickReplyEnabled,
+      replyUnderMessage: state.replyUnderMessage,
+      defaultReplyMode: state.defaultReplyMode,
+      autoSelectReplyIdentity: state.autoSelectReplyIdentity,
+      replyIdentityMatch: state.replyIdentityMatch,
+      plainTextMode: state.plainTextMode,
+      proofreading: state.proofreading,
+      proofreadingPlugins: state.proofreadingPlugins,
+      proofreadingNoticeSeen: state.proofreadingNoticeSeen,
+      writingLanguage: state.writingLanguage,
+      rtlEditingSupport: state.rtlEditingSupport,
+      subAddressDelimiter: state.subAddressDelimiter,
+      sendDelaySeconds: state.sendDelaySeconds,
+      signaturePosition: state.signaturePosition,
+      replyQuoteDisplay: state.replyQuoteDisplay,
+      signatureNewMailEnabled: state.signatureNewMailEnabled,
+      signatureReplyForwardEnabled: state.signatureReplyForwardEnabled,
+      signatureSeparatorEnabled: state.signatureSeparatorEnabled,
+      signatureDetails: state.signatureDetails,
+      requestReadReceiptDefault: state.requestReadReceiptDefault,
+      requestDsnDefault: state.requestDsnDefault,
+      archiveAfterReply: state.archiveAfterReply,
+      readReceiptResponse: state.readReceiptResponse,
+      sessionTimeout: state.sessionTimeout,
+      emailNotificationsEnabled: state.emailNotificationsEnabled,
+      emailNotificationSound: state.emailNotificationSound,
+      notificationSoundChoice: state.notificationSoundChoice,
+      pushNotifyInboxOnly: state.pushNotifyInboxOnly,
+      notificationMutes: state.notificationMutes,
+      pushRelayUrl: state.pushRelayUrl,
+      protocolOpenMode: state.protocolOpenMode,
+      calendarNotificationsEnabled: state.calendarNotificationsEnabled,
+      calendarNotificationSound: state.calendarNotificationSound,
+      calendarInvitationParsingEnabled: state.calendarInvitationParsingEnabled,
+      enableCalendarTasks: state.enableCalendarTasks,
+      showTasksOnCalendar: state.showTasksOnCalendar,
+      showTasksApp: state.showTasksApp,
+      showBirthdayCalendar: state.showBirthdayCalendar,
+      hideUnsubscribedCalendars: state.hideUnsubscribedCalendars,
+      birthdayCalendarColor: state.birthdayCalendarColor,
+      sharedCalendarColors: state.sharedCalendarColors,
+      calendarVisibility: state.calendarVisibility,
+      groupContactsByLetter: state.groupContactsByLetter,
+      sortContactsByLastName: state.sortContactsByLastName,
+      showContactsDirectory: state.showContactsDirectory,
+      filesSettings: state.filesSettings,
+      showTimeInMonthView: state.showTimeInMonthView,
+      calendarTintedEvents: state.calendarTintedEvents,
+      calendarMonthTimedEvents: state.calendarMonthTimedEvents,
+      showWeekNumbers: state.showWeekNumbers,
+      calendarFreeScroll: state.calendarFreeScroll,
+      calendarHoverPreview: state.calendarHoverPreview,
+      defaultEventLength: state.defaultEventLength,
+      calendarLimitHours: state.calendarLimitHours,
+      calendarDayStartHour: state.calendarDayStartHour,
+      calendarDayEndHour: state.calendarDayEndHour,
+      calendarHideNonWorkingDays: state.calendarHideNonWorkingDays,
+      calendarNarrowWeekAllDays: state.calendarNarrowWeekAllDays,
+      calendarWorkingDays: state.calendarWorkingDays,
+      vacationBlockCalendar: state.vacationBlockCalendar,
+      vacationCalendarBlocks: state.vacationCalendarBlocks,
+      hiddenCompanyCalendars: state.hiddenCompanyCalendars,
+      toolbarPosition: state.toolbarPosition,
+      hideAccountSwitcher: state.hideAccountSwitcher,
+      sidebarAccountSwitcher: state.sidebarAccountSwitcher,
+      showRailAccountList: state.showRailAccountList,
+      showAdvancedSettings: state.showAdvancedSettings,
+      // proInterface is intentionally omitted - it's a per-device choice
+      // (see DEVICE_LOCAL_SETTING_KEYS) and must not be synced.
+      enableUnifiedMailbox: state.enableUnifiedMailbox,
+      includeGroupInUnified: state.includeGroupInUnified,
+      unifiedCrossAccount: state.unifiedCrossAccount,
+      allMailFolderIds: state.allMailFolderIds,
+      preferredIdentityIds: state.preferredIdentityIds,
+      signatureSources: state.signatureSources,
+      replyOnlyIdentities: state.replyOnlyIdentities,
+      enableCrossUnreadView: state.enableCrossUnreadView,
+      enableCrossStarredView: state.enableCrossStarredView,
+      enableCrossAllView: state.enableCrossAllView,
+      senderFavicons: state.senderFavicons,
+      showAvatarsInJunk: state.showAvatarsInJunk,
+      faviconUnreadBadge: state.faviconUnreadBadge,
+      unreadBadgeAllAccounts: state.unreadBadgeAllAccounts,
+      colorfulSidebarIcons: state.colorfulSidebarIcons,
+      tintListRowsByTag: state.tintListRowsByTag,
+      tintListRowsByAccount: state.tintListRowsByAccount,
+      showAccountDot: state.showAccountDot,
+      showFolderTotalCount: state.showFolderTotalCount,
+      hideUnsubscribedFolders: state.hideUnsubscribedFolders,
+      showSharedMailAccounts: state.showSharedMailAccounts,
+      compactSharedMailboxes: state.compactSharedMailboxes,
+      hiddenSharedMailAccounts: state.hiddenSharedMailAccounts,
+      sharedMailAccountOrder: state.sharedMailAccountOrder,
+      unifiedExcludedSharedAccounts: state.unifiedExcludedSharedAccounts,
+      folderIcons: state.folderIcons,
+      folderCountModes: state.folderCountModes,
+      // Search text can be private. Only the sync target's entry goes to its server.
+      savedSearches: accountId
+        ? { [accountId]: state.savedSearches[accountId] ?? [] }
+        : state.savedSearches,
+      favoriteFolders: state.favoriteFolders,
+      emailKeywords: state.emailKeywords,
+      nestedTags: state.nestedTags,
+      emailKeywordsChoiceTracked: state.emailKeywordsChoiceTracked,
+      attachmentReminderEnabled: state.attachmentReminderEnabled,
+      attachmentReminderKeywords: state.attachmentReminderKeywords,
+      emptySubjectWarningEnabled: state.emptySubjectWarningEnabled,
+      placeholderWarningEnabled: state.placeholderWarningEnabled,
+      recipientMentionsEnabled: state.recipientMentionsEnabled,
+      mentionAddsRecipientTo: state.mentionAddsRecipientTo,
+      sharedSentRecipientSuggestions: state.sharedSentRecipientSuggestions,
+      hideInlineImageAttachments: state.hideInlineImageAttachments,
+      alwaysCollapseQuotes: state.alwaysCollapseQuotes,
+      showConversationInReader: state.showConversationInReader,
+      attachmentImagePreviewsEnabled: state.attachmentImagePreviewsEnabled,
+      sidebarApps: state.sidebarApps,
+      keepAppsLoaded: state.keepAppsLoaded,
+      onboardingCompleted: state.onboardingCompleted,
+      tourCompleted: state.tourCompleted,
+      showOnboardingOnNewDevices: state.showOnboardingOnNewDevices,
+      debugMode: state.debugMode,
+      debugCategories: state.debugCategories,
+      settingsSyncDisabled: state.settingsSyncDisabled,
+      explicitSettings: state.explicitSettings,
+      // When each setting last changed, so the server keeps whichever
+      // device changed it last (lib/settings-sync-stamps).
+      ...(opts?.forSync ? { [SETTINGS_STAMPS_FIELD]: { ...getLocalStamps().stamps } } : {}),
+      emailAlwaysLightMode: state.emailAlwaysLightMode,
+      showToolbarLabels: state.showToolbarLabels,
+      ...Object.fromEntries(ACCESSIBILITY_KEYS.map((key) => [key, state[key]])),
+      // Cross-store settings
+      theme: useThemeStore.getState().theme,
+      themeChosen: useThemeStore.getState().themeChosen,
+      // The picked theme: activeThemeId and themeChoiceMade.
+      ...syncedThemePick(),
+      locale: useLocaleStore.getState().locale,
+      ...(calendarViewSyncBridge ? { calendarView: calendarViewSyncBridge.get() } : {}),
+      // Omitted entirely (rather than emitted empty) if the bridge has
+      // not registered, so an importing device leaves its templates alone.
+      // Templates the account keeps itself are left out of a sync push;
+      // the flag has the stored blob drop its old copy (mergeStoredTemplates).
+      // Only in a push: a settings file is for this browser's own settings.
+      // Plugins' on/off, settings and synced storage, per account (#1327).
+      ...(accountId ? { [PLUGIN_SYNC_FIELD]: exportPluginSync(accountId) } : {}),
+      ...(templateSync && opts?.forSync && templateSync.storedInAccount
+        ? { templatesInMetadata: true }
+        : templateSync
+          ? {
+              templates: templateSync.templates,
+              deletedTemplateIds: templateSync.deletedTemplateIds,
+            }
+          : {}),
+      // Omitted entirely if the bridge has not registered, so an importing
+      // device leaves its calendar subscriptions alone.
+      ...(subscriptionSync
+        ? {
+            // A server blob carries only its own login's subscriptions:
+            // feed URLs are secrets, and another login's (or an unowned
+            // one's) would reappear there after that login signs out.
+            icalSubscriptions: opts?.subscriptionOwner
+              ? subscriptionSync.icalSubscriptions.filter(
+                  (sub) => sub.owner === opts.subscriptionOwner,
+                )
+              : subscriptionSync.icalSubscriptions,
+            deletedSubscriptionIds: subscriptionSync.deletedSubscriptionIds,
+          }
+        : {}),
+    };
+    return JSON.stringify(settings, null, 2);
+  };
+
+  const importBlob = (json: string, opts?: ImportOptions): boolean => {
+    const { templateSyncBridge, calendarSubscriptionSyncBridge, calendarViewSyncBridge } = syncBridges();
+    const fromServer = Boolean(opts?.serverAccountId);
+    try {
+      const settings = JSON.parse(json);
+
+      // Validate settings
+      if (typeof settings !== 'object' || settings === null) {
+        return false;
+      }
+
+      migrateImportedSettings(settings);
+
+      // A server copy doesn't replace a setting changed here after that
+      // copy was written, whose push never got through (a reload inside
+      // the debounce, a closed window, no connection). A later change on
+      // another device still wins for that setting.
+      const serverStamps = fromServer ? readStamps(settings[SETTINGS_STAMPS_FIELD]) : null;
+      const local = serverStamps ? getLocalStamps() : null;
+      const keepsLocal = (key: string) => serverStamps !== null && local !== null && localChangeWins(local, serverStamps, key);
+      const takeOverStamp = (key: string) => {
+        if (!serverStamps || !local) return;
+        if (serverStamps[key]) local.stamps[key] = serverStamps[key];
+        else delete local.stamps[key];
+        delete local.dirty[key];
+      };
+
+      // Apply settings, noting which keys were taken over for the
+      // onSettingsImport hook.
+      const imported: string[] = [];
+      const put = (key: string, patch: Record<string, unknown>) => {
+        set(patch as Partial<SettingsState>);
+        imported.push(key);
+      };
+      Object.keys(settings).forEach((key) => {
+        // explicitSettings is merged below, once it is known which settings were taken over.
+        if (!hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
+        const perAccountMap = fromServer && PER_ACCOUNT_MAP_KEYS.has(key);
+        if (keepsLocal(key) && !perAccountMap) return;
+        const value = importedValue(key, settings[key]);
+        if (value === SKIP) return;
+        if (DEVICE_LOCAL_SETTING_KEYS.has(key)) return;
+        if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) return;
+        // Per-account maps (accountId -> value) live in every account's
+        // synced settings blob, so a per-account server load must NOT
+        // replace the whole map - each account's server is authoritative
+        // only for its OWN entry. Merging preserves the other accounts'
+        // local values; without this the last account to load clobbers
+        // the map and the composer picks another account's default sender
+        // (login-order dependent). File imports (no serverAccountId)
+        // still replace wholesale.
+        if (perAccountMap && opts?.serverAccountId) {
+          const existing = (get() as unknown as Record<string, unknown>)[key];
+          const merged: Record<string, unknown> = isPlainRecord(existing) ? { ...existing } : {};
+          const incoming = value as Record<string, unknown>;
+          // A map changed here that the server never got keeps this
+          // device's entry, and only fills one it lacks.
+          const localWins = keepsLocal(key);
+          if (Object.prototype.hasOwnProperty.call(incoming, opts.serverAccountId) &&
+              !(localWins && Object.prototype.hasOwnProperty.call(merged, opts.serverAccountId))) {
+            merged[opts.serverAccountId] = incoming[opts.serverAccountId];
+          }
+          if (localWins) set({ [key]: merged } as Partial<SettingsState>);
+          else put(key, { [key]: merged });
+          return;
+        }
+        put(key, { [key]: value });
+      });
+
+      // Which settings the user chose (#1248): for every setting taken
+      // over from the blob, what the blob says; for the rest, what this
+      // device knew. A blob from before explicitSettings existed counts a
+      // value that differs from the build default as chosen.
+      const takenOver = new Set(imported);
+      for (const key of takenOver) takeOverStamp(key);
+      const blobExplicit: string[] = Array.isArray(settings.explicitSettings)
+        ? settings.explicitSettings.filter((key: unknown): key is string => typeof key === 'string')
+        : legacyExplicitSettings(settings);
+      set({
+        explicitSettings: [
+          ...new Set([
+            ...get().explicitSettings.filter((key) => !takenOver.has(key)),
+            ...blobExplicit.filter((key) => takenOver.has(key)),
+          ]),
+        ],
+      });
+      // A blob carries whatever defaults applied when it was written, so
+      // the operator's current ones go over the settings nobody chose.
+      applyAdminPolicyPatch();
+
+      applyVisualSettings();
+
+      // Apply cross-store settings
+      if (settings.theme && !keepsLocal('theme')) {
+        // A mode the user never chose leaves room for the operator's
+        // default (#1280). Blobs from before themeChosen count any mode
+        // but the built-in default as chosen.
+        const themeChosen = typeof settings.themeChosen === 'boolean' ? settings.themeChosen : settings.theme !== 'system';
+        useThemeStore.getState().setTheme(settings.theme, { chosen: themeChosen });
+        takeOverStamp('theme');
+        takeOverStamp('themeChosen');
+      }
+      // The picked theme. A blob from before it was kept there has no
+      // themeChoiceMade and leaves the theme of this browser as it is.
+      const themePick = readThemePick(settings);
+      if (themePick && !keepsLocal('activeThemeId')) {
+        useThemeStore.getState().applySyncedThemePick(themePick);
+        takeOverStamp('activeThemeId');
+        takeOverStamp('themeChoiceMade');
+      }
+      if (settings.locale && !keepsLocal('locale')) {
+        useLocaleStore.getState().setLocale(settings.locale);
+        takeOverStamp('locale');
+      }
+      if (settings.calendarView !== undefined && calendarViewSyncBridge && !keepsLocal('calendarView')) {
+        calendarViewSyncBridge.apply(settings.calendarView);
+        takeOverStamp('calendarView');
+      }
+      if (local) saveLocalStamps(local);
+      // Templates live in their own store but ride along in the synced
+      // settings blob (#825). Server loads merge, because every account's
+      // blob carries the full (account-agnostic) template list and a stale
+      // blob must not clobber it; file imports replace wholesale like the
+      // rest of the settings. Blobs from builds that predate template sync
+      // have no `templates` key and leave the local store untouched.
+      templateSyncBridge?.applySyncedState(
+        settings.templates,
+        settings.deletedTemplateIds,
+        { merge: Boolean(opts?.serverAccountId), accountId: opts?.serverAccountId }
+      );
+      if (opts?.serverAccountId) importPluginSync(opts.serverAccountId, settings[PLUGIN_SYNC_FIELD]);
+      calendarSubscriptionSyncBridge?.applySyncedState(
+        settings.icalSubscriptions,
+        settings.deletedSubscriptionIds,
+        { merge: Boolean(opts?.serverAccountId), owner: opts?.subscriptionOwner }
+      );
+
+      // A load from the server reports itself as a sync (loadFromServer);
+      // only a file import the user picked is an import.
+      if (!opts?.serverAccountId) {
+        if (settings.theme) imported.push('theme');
+        if (themePick) imported.push('activeThemeId');
+        if (settings.locale) imported.push('locale');
+        if (settings.templates !== undefined) imported.push('templates');
+        void settingsHooks.onSettingsImport.emit({ keys: imported });
+      }
+
+      return true;
+    } catch (error) {
+      console.error('Failed to import settings:', error);
+      return false;
+    }
+  };
+
+  return {
+    exportSettings: (opts) => {
+      const json = buildExport(opts);
+      if (!opts?.forSync) {
+        void settingsHooks.onSettingsExport.emit({ keys: Object.keys(JSON.parse(json)) });
+      }
+      return json;
+    },
+
+    importSettings: (json, opts) => {
+      // A server copy is not a change made here: it gets no change stamp.
+      return opts?.serverAccountId ? withUnstampedWrites(() => importBlob(json, opts)) : importBlob(json, opts);
+    },
+  };
+}

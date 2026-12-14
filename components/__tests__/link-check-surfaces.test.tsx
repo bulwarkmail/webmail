@@ -5,7 +5,8 @@
 // ui.openExternalUrl. A link check that warned in the reader was no check.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { clearAllHooks, pluginErrorTracker, uiHooks } from '@/lib/plugin-hooks';
+import { clearAllHooks, uiHooks } from '@/lib/plugin-hooks';
+import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import { gateLinkClick, linkText, openExternalLink, resolveExternalLink } from '@/lib/plugin-hook-result';
 import { LinkifiedText } from '@/components/ui/linkified-text';
 import { ReaderViewDialog } from '@/components/email/reader-view-dialog';

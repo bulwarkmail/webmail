@@ -3,7 +3,7 @@
 // newest message (your own reply as well) open at the bottom.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { formatDate } from '@/lib/utils';
+import { formatDate } from '@/lib/date-format';
 
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
 vi.mock('@/hooks/use-own-domain-address', () => ({ useOwnDomainAddress: () => () => false }));

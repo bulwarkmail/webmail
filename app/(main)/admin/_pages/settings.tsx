@@ -1,103 +1,24 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/browser-navigation';
-
+import { useConfigEditor } from './use-config-editor';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { SettingsSection, SectionNav } from '@/components/settings/settings-section';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { AdminBodySkeleton } from '@/components/boot-skeleton/admin-skeleton';
 import { AdminSaveBar } from '@/components/admin/save-bar';
-import { withEdit } from '@/lib/admin/edits';
-import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigTextItem, ConfigToggleItem, ConfigSelectItem, ConfigNote } from '@/components/admin/config-items';
 import { JmapServersSection } from './_jmap-servers-section';
 import { Term } from '@/components/ui/term';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
-interface ConfigEntry {
-  value?: unknown;
-  source: 'admin' | 'env' | 'default';
-  hasValue?: boolean;
-}
-
-
 export function SettingsPage() {
   const nav = useAdminNavText();
-  const [config, setConfig] = useState<Record<string, ConfigEntry>>({});
-  const [edits, setEdits] = useState<Record<string, unknown>>({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const setMessage = useAdminFeedback();
+  const { config, setEdits, loading, saving, hasEdits, handleChange, currentValue, handleSave, handleRevert } = useConfigEditor({
+    savedText: 'Settings saved. Changes take effect on next page load.',
+    revertedText: (key) => `${key} reverted to default`,
+  });
 
-  useEffect(() => {
-    fetchConfig();
-  }, []);
-
-  // Only the first load shows the skeleton: swapping the page out after a
-  // save would throw away the scroll position.
-  async function fetchConfig() {
-    try {
-      const res = await apiFetch('/api/admin/config');
-      if (!res.ok) throw new Error();
-      setConfig(await res.json());
-    } catch {
-      setMessage({ type: 'error', text: 'Could not load the settings' });
-    }
-    setLoading(false);
-  }
-
-  function handleChange(key: string, value: unknown) {
-    setEdits(prev => withEdit(prev, key, value, config[key]?.value));
-    setMessage(null);
-  }
-
-  function currentValue(key: string): unknown {
-    if (key in edits) return edits[key];
-    return config[key]?.value;
-  }
-
-  async function handleSave() {
-    if (Object.keys(edits).length === 0) return;
-    setSaving(true);
-    setMessage(null);
-
-    const res = await apiFetch('/api/admin/config', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(edits),
-    });
-
-    if (res.ok) {
-      setMessage({ type: 'success', text: 'Settings saved. Changes take effect on next page load.' });
-      setEdits({});
-      await fetchConfig();
-    } else {
-      const data = await res.json();
-      setMessage({ type: 'error', text: data.error || 'Failed to save' });
-    }
-    setSaving(false);
-  }
-
-  async function handleRevert(key: string) {
-    const res = await apiFetch('/api/admin/config', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    if (res.ok) {
-      setEdits(prev => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-      await fetchConfig();
-      setMessage({ type: 'success', text: `${key} reverted to default` });
-    }
-  }
-
-  const hasEdits = Object.keys(edits).length > 0;
 
   useAdminUnsavedChanges('settings', hasEdits);
 

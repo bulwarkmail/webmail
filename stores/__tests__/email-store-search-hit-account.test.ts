@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveUnstampedEmailAccountId } from '../email-store';
+import { resolveUnstampedEmailAccountId } from '@/stores/email/routing';
 import type { Mailbox } from '@/lib/jmap/types';
 import { SEARCH_SCOPE_ALL_FOLDERS } from '@/lib/search-scope-folders';
 

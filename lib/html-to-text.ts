@@ -1,4 +1,4 @@
-import { parseHtmlSafely } from '@/lib/email-sanitization';
+import { parseHtmlSafely } from '@/lib/email-text';
 
 // Block-level tags whose boundaries become line breaks in the plain-text
 // rendering. Without this, the DOM's textContent would run every block
