@@ -60,3 +60,26 @@ describe('a NUL in a mail\'s CSS', () => {
     expect(scanDeclarations(`a:b${NUL}c;d:e`).map((d) => d.text)).toEqual([`a:b${NUL}c`, 'd:e']);
   });
 });
+
+describe('an at-rule in a style attribute', () => {
+  // The browser ends an at-rule at its `{}` block and starts the next
+  // declaration right after it; anything else that isn't a name runs to `;`.
+  const split = (style: string) => scanDeclarations(style).map((d) => [d.text, d.property]);
+
+  it('ends at its block, and the declaration after it is one of its own', () => {
+    expect(split('@x{}-webkit-user-drag:auto!important')).toEqual([['@x{}', ''], ['-webkit-user-drag:auto!important', '-webkit-user-drag']]);
+    expect(split('@x{}@y{a:b}color:red')).toEqual([['@x{}', ''], ['@y{a:b}', ''], ['color:red', 'color']]);
+    expect(split('@x{{}}color:red')).toEqual([['@x{{}}', ''], ['color:red', 'color']]);
+    expect(split('@x (a{}) {}color:red')).toEqual([['@x (a{}) {}', ''], ['color:red', 'color']]);
+  });
+
+  it('ends at `;` without a block, and an unclosed block runs to the end', () => {
+    expect(split('@x;color:red')).toEqual([['@x', ''], ['color:red', 'color']]);
+    expect(split('@x{color:red')).toEqual([['@x{color:red', '']]);
+  });
+
+  it('is no at-rule when it doesn\'t start the declaration, and a rule without one runs to `;`', () => {
+    expect(split('x{}color:red;a:b')).toEqual([['x{}color:red', 'x'], ['a:b', 'a']]);
+    expect(split('color:red}x:y')).toEqual([['color:red}x:y', 'color']]);
+  });
+});

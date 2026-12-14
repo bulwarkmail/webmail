@@ -304,7 +304,14 @@ function preprocessed(css: string): string {
   return css.includes('\u0000') ? css.split('\u0000').join('�') : css;
 }
 
-/** The declarations of a style attribute, split where the browser splits them. */
+/**
+ * The declarations of a style attribute, split where the browser splits
+ * them (CSS Syntax 3, consume a list of declarations): at a `;` outside
+ * brackets, and after an at-rule's `{}` block, which ends the at-rule so
+ * that the next declaration starts right after it. Anything else that
+ * doesn't start with a name runs to the next `;`, as the browser throws it
+ * away up to there.
+ */
 export function scanDeclarations(style: string): DeclarationScan[] {
   const s = preprocessed(style);
   const out: DeclarationScan[] = [];
@@ -316,6 +323,8 @@ export function scanDeclarations(style: string): DeclarationScan[] {
   // The first name of a declaration, its property once a `:` follows it.
   let firstName: string | null = null;
   let sawToken = false;
+  // The declaration starts with an at-keyword: an at-rule, which a block ends.
+  let atRuleStart = false;
   let plain = '';
 
   const finish = (end: number) => {
@@ -329,6 +338,7 @@ export function scanDeclarations(style: string): DeclarationScan[] {
     urlDepth = 0;
     firstName = null;
     sawToken = false;
+    atRuleStart = false;
     plain = '';
   };
 
@@ -382,6 +392,7 @@ export function scanDeclarations(style: string): DeclarationScan[] {
         plain += t.value;
         break;
       case 'at-keyword':
+        if (!sawToken) atRuleStart = true;
         scan.atRule = true;
         plain += `@${t.value}`;
         break;
@@ -398,6 +409,12 @@ export function scanDeclarations(style: string): DeclarationScan[] {
           stack.pop();
           if (IMAGE_FUNCTIONS.has(frame.name)) imageDepth--;
           if (frame.name === 'url' || frame.name === 'src') urlDepth--;
+          if (atRuleStart && frame.closer === 0x7d && stack.length === 0) {
+            plain += s[t.start];
+            finish(t.end);
+            start = t.end;
+            continue;
+          }
         }
         plain += s[t.start];
         break;

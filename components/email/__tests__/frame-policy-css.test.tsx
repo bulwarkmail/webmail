@@ -144,3 +144,18 @@ describe('a sheet with @layer', () => {
     expect(sheetOf(html)).toBe(css);
   });
 });
+
+// An at-rule in a style attribute ends at its block, and the browser applies
+// the declaration after it (review 12, finding 1).
+describe('a policy property after an at-rule in an inline style', () => {
+  it.each([
+    '@x{}-webkit-user-drag:auto!important',
+    '@x{}@y{}-webkit-touch-callout:default!important',
+    '@x{{}}user-drag:element',
+    '@x;-webkit-user-drag:auto',
+  ])('is taken out: %s', (style) => {
+    const { html } = sanitizeEmailBodyForIframe(`<img id="pic" src="cid:p@x" style="${style}">`, false);
+    const pic = /<img id="pic"[^>]*>/.exec(html)![0];
+    expect(pic).not.toMatch(/user-drag|touch-callout/i);
+  });
+});
