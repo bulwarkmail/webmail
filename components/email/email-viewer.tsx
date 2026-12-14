@@ -23,7 +23,7 @@ import { ReaderAttachments, type AttachmentDragProps } from "./reader-attachment
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
 import { ReaderViewDialog } from "./reader-view-dialog";
 import { MessagePrint, type MessagePrintFields } from "./message-print";
-import { ConversationMessageMenu } from "./conversation-message-menu";
+
 import { conversationPrintSource, focusedConversationMessageId, printLabels } from "./conversation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { printMessageInWindow } from "./message-print-window";
@@ -39,7 +39,6 @@ import { withBasePath } from "@/lib/browser-navigation";
 import { buildContactsPath } from "@/lib/deep-links";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Avatar } from "@/components/ui/avatar";
 
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useQuietState } from "@/hooks/use-quiet-state";
@@ -57,7 +56,7 @@ import { QuickReplyBox } from "./quick-reply-box";
 import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime } from "@/lib/date-format";
+import { formatDateTime } from "@/lib/date-format";
 
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { emailListDate } from "@/lib/email-date";
@@ -134,22 +133,18 @@ import { trashRestoreTarget } from "@/lib/trash-restore-target";
 import { useListSelection } from "@/lib/plugin-sandbox/assistant/b.list-selection";
 import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { useThemeStore } from "@/stores/theme-store";
-import { EmailIdentityBadge } from "./email-identity-badge";
-import { ExternalSenderChip } from "./external-sender-chip";
+
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { requestNoteField, useTeamOf, useTeamState } from "@/components/team-mailboxes/use-team";
 import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/team-actions";
-import { ReceivedLabelChip } from "./received-label-chip";
-import { ImportanceChip } from "./importance-chip";
-import { UnsubscribeBanner } from "./unsubscribe-banner";
+
 import { CalendarInvitationBanner } from "./calendar-invitation-banner";
 import { ReadReceiptBanner } from "./read-receipt-banner";
 import { useTour } from "@/components/tour/tour-provider";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { findCalendarAttachment } from "@/lib/calendar-invitation";
-import { RecipientPopover, RecipientCardPopover, type CardAnchor } from "./recipient-popover";
-import { SenderNameLine } from "./sender-name-line";
-import { AddressText } from "./address-context-menu";
+import { RecipientCardPopover, type CardAnchor } from "./recipient-popover";
+
 import { inertBlobType, isFilePreviewable } from "@/lib/file-preview";
 import { downloadAllowed } from "@/lib/download-guard";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -179,13 +174,14 @@ import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { useRemoteContentBlockedByOrg, useRemoteContentHeldBack } from "@/hooks/use-third-party-mode";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
-import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
-import { MessageDetailsPanel, MessageRecipientsLine, senderCheckText } from "./message-details";
+
+import { MessageDetailsPanel, senderCheckText } from "./message-details";
 import { ContactSidebarPanel } from "./contact-sidebar-panel";
-import { conversationOpenPlan, replyScrollTop, ConversationDate, ignoreConversationHeaderClick, MvConversationCard, MvConversationRun, MvExpandedConversationCard } from "./mv-conversation";
+import { conversationOpenPlan, replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConversationCard } from "./mv-conversation";
 
 import { readerBarActions } from "./reader-bar-actions";
 import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
+import { renderReaderSenderHeaders } from "./reader-sender-header";
 import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
 
 const NO_ACTION_KEYS: ReadonlySet<MessageActionKey> = new Set();
@@ -2143,290 +2139,13 @@ export function EmailViewer({
           </div>
         </div>
       ) : (<>
-      {/* === SENDER INFO (Desktop) === */}
-      <div
-        className={cn("hidden desk:block bg-background px-6", !mvViewer && "border-b border-border", (mvViewer || conversationPane) && mvBefore.length > 0 && "border-t border-border", mvOpenIndex >= 0 && "cursor-pointer")}
-        style={mvViewer ? { paddingBlock: '0.75rem 0.5rem' } : { paddingBlock: 'var(--density-header-py)' }}
-        data-mv-open-header={mvOpenIndex >= 0 ? "" : undefined}
-        data-plugin-list-avoid=""
-        onClick={mvOpenIndex >= 0 ? (e) => {
-          // In a conversation, a click on the sender line folds the open
-          // message, as Gmail does; its buttons and links keep their own job.
-          if (ignoreConversationHeaderClick(e.target, e.currentTarget)) return;
-          if (window.getSelection()?.toString()) return;
-          setMvOpenFolded(true);
-        } : undefined}
-      >
-          <div className="flex items-start" style={{ gap: mvViewer ? '16px' : 'var(--density-item-gap)' }}>
-            <button
-              onClick={() => sender?.email && viewContact?.(null, sender.email)}
-              className="cursor-pointer group flex-shrink-0"
-              title={shownSenderTitle}
-            >
-              <Avatar
-                name={sender?.name}
-                email={sender?.email}
-                size="lg"
-                className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
-                senderWarning={senderVerification ? senderVerificationLabel : undefined}
-                brandDomain={brandDomain}
-              />
-            </button>
-
-            <div className="flex-1 min-w-0 flex gap-4">
-              <div className="flex-1 min-w-0">
-              {/* Row 1: Sender name + badges */}
-              <div>
-                <div className="min-w-0">
-                  {/* In a conversation one line, as the other messages'
-                      headers: the address shows only when it fits whole
-                      (mail-p3-13), and the date and actions stay at its end. */}
-                  <div className={cn("flex items-center gap-2", mvViewer || inConversation ? "min-w-0 [&>*:not([data-sender-line])]:shrink-0" : "flex-wrap")}>
-                    {sender?.email && (mvViewer || inConversation) ? (
-                      <SenderNameLine
-                        name={sender.name || sender.email}
-                        address={sender.name ? sender.email : null}
-                        nameNode={(
-                          <RecipientPopover
-                            name={sender.name}
-                            email={sender.email}
-                            onViewContact={viewContact}
-                            className="font-semibold text-start block max-w-full truncate"
-                          />
-                        )}
-                        addressNode={inConversation && sender.name
-                          ? <AddressText name={sender.name} email={sender.email} onViewContact={viewContact} />
-                          : undefined}
-                        badge={<BrandVerifiedBadge domain={brandDomain} />}
-                      />
-                    ) : sender?.email ? (
-                      <>
-                        <RecipientPopover
-                          name={sender?.name}
-                          email={sender.email}
-                          onViewContact={viewContact}
-                          className="font-semibold text-start"
-                        />
-                        <BrandVerifiedBadge domain={brandDomain} />
-                      </>
-                    ) : (
-                      <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
-                    )}
-                    <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
-                    <ReceivedLabelChip email={email} />
-                    <ImportanceChip email={email} />
-                    <EmailIdentityBadge email={email} identities={identities} />
-                    {shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
-                      <UnsubscribeBanner
-                        listUnsubscribe={listHeaders.listUnsubscribe}
-                        senderEmail={email?.from?.[0]?.email || ''}
-                        onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
-                        onDismiss={dismissUnsubBanner}
-                      />
-                    )}
-                    {(mvViewer || inConversation) && (
-                      <span className="ms-auto ps-2 flex items-center gap-1 -my-2 -me-2" data-mv-sender-actions="">
-                        <span className="me-1" data-mv-sender-date="">
-                          <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={mvViewer ? 'mv' : 'short'} className="" />
-                        </span>
-                        {mvViewer && !savedFile && (<button
-                          type="button"
-                          onClick={onToggleStar}
-                          className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                          title={isStarred ? t('tooltips.unstar') : t('tooltips.star')}
-                          aria-label={isStarred ? t('unstar') : t('star')}
-                          aria-pressed={!!isStarred}
-                        >
-                          <Star className={cn("w-5 h-5", isStarred && "fill-amber-400 text-amber-400")} />
-                        </button>)}
-                        {!isDraft && !isScheduled && (
-                          <button
-                            type="button"
-                            onClick={() => onReply?.()}
-                            className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                            title={withShortcut(t('reply'), 'reply')}
-                            aria-label={t('reply')}
-                          >
-                            <Reply className="w-5 h-5" />
-                          </button>
-                        )}
-                        {!isDraft && !isScheduled && onReplyAll && (
-                          <button
-                            type="button"
-                            onClick={() => onReplyAll?.()}
-                            className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                            title={withShortcut(t('reply_all'), 'reply_all')}
-                            aria-label={t('reply_all')}
-                          >
-                            <ReplyAll className="w-5 h-5" />
-                          </button>
-                        )}
-                        {inConversation && !isDraft && !isScheduled && onForward && (
-                          <button
-                            type="button"
-                            onClick={() => onForward()}
-                            className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                            title={withShortcut(t('forward'), 'forward')}
-                            aria-label={t('forward')}
-                          >
-                            <Forward className="w-5 h-5" />
-                          </button>
-                        )}
-                        {/* This message's own ⋮, as each message of the conversation has. */}
-                        {mvBefore.length + mvAfter.length > 0 && (
-                          <ConversationMessageMenu
-                            email={email}
-                            blobSource={blobSource}
-                            onPrint={devices.noPrint ? undefined : () => handlePrint()}
-                          />
-                        )}
-                      </span>
-                    )}
-                  </div>
-                  {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
-                  {!mvViewer && !inConversation && sender?.email && sender?.name && (
-                    <div className="text-sm text-muted-foreground mt-0.5 truncate"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
-                  )}
-                </div>
-              </div>
-
-              {/* Row 2: Recipients + Show details */}
-              <MessageRecipientsLine
-                email={email}
-                currentUserEmail={currentUserEmail}
-                onViewContact={viewContact}
-                expanded={showFullHeaders}
-                onToggle={() => setShowFullHeaders(!showFullHeaders)}
-              />
-
-              </div>
-            </div>
-          </div>
-      </div>
-
-        {/* Mobile/Tablet Sender Info - scrolls with content */}
-        <div
-          className={cn("desk:hidden bg-background border-b border-border px-4", mvOpenIndex >= 0 && "cursor-pointer", mvOpenIndex >= 0 && mvBefore.length > 0 && "border-t")}
-          style={{ paddingBlock: 'var(--density-header-py)' }}
-          data-mv-open-header-mobile={mvOpenIndex >= 0 ? "" : undefined}
-          data-mobile-sender-header=""
-          data-plugin-list-avoid=""
-          onClick={mvOpenIndex >= 0 ? (e) => {
-            if (ignoreConversationHeaderClick(e.target, e.currentTarget)) return;
-            if (window.getSelection()?.toString()) return;
-            setMvOpenFolded(true);
-          } : undefined}
-        >
-          <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
-            <button
-              onClick={() => sender?.email && viewContact?.(null, sender.email)}
-              className="cursor-pointer group flex-shrink-0"
-              title={shownSenderTitle}
-            >
-              <Avatar
-                name={sender?.name}
-                email={sender?.email}
-                size="lg"
-                className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
-                senderWarning={senderVerification ? senderVerificationLabel : undefined}
-                brandDomain={brandDomain}
-              />
-            </button>
-            <div className="flex-1 min-w-0">
-              {/* Row 1: Sender name + badges, the date at the end. The date
-                  sits inside this column so the recipient lines below get
-                  the full width. */}
-              <div className="flex items-start gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
-                  {sender?.email ? (
-                    <RecipientPopover
-                      name={sender?.name}
-                      email={sender.email}
-                      onViewContact={viewContact}
-                      className="text-sm font-semibold text-start"
-                    />
-                  ) : (
-                    <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
-                  )}
-                  <BrandVerifiedBadge domain={brandDomain} />
-                  <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
-                  <ReceivedLabelChip email={email} />
-                  <ImportanceChip email={email} />
-                  <EmailIdentityBadge email={email} identities={identities} />
-                </div>
-                {/* The time today, the weekday this week, the date before:
-                    short enough to share the top row with the name. The
-                    full date is on hover. From sm up the subject row
-                    shows the date. */}
-                <time
-                  dateTime={emailListDate(email)}
-                  title={formatDateTime(emailListDate(email), timeFormat, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', second: '2-digit', timeZoneName: 'short' })}
-                  className="sm:hidden flex-shrink-0 text-xs text-muted-foreground whitespace-nowrap"
-                  data-mobile-sender-date=""
-                >
-                  {formatDate(emailListDate(email))}
-                </time>
-                {/* Mountain View phone: reply from the top of the message,
-                    not only from the row under a long body (#1475). It
-                    shares the name row, so the recipient lines keep the
-                    full width. */}
-                {mvMobileViewer && !isDraft && !isScheduled && (
-                  <span className="flex items-center -my-2 -me-2 flex-shrink-0" data-mv-mobile-sender-actions="">
-                    <button
-                      type="button"
-                      onClick={() => onReply?.()}
-                      className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                      title={withShortcut(t('reply'), 'reply')}
-                      aria-label={t('reply')}
-                    >
-                      <Reply className="w-5 h-5" />
-                    </button>
-                    {onReplyAll && (
-                      <button
-                        type="button"
-                        onClick={() => onReplyAll?.()}
-                        className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                        title={withShortcut(t('reply_all'), 'reply_all')}
-                        aria-label={t('reply_all')}
-                      >
-                        <ReplyAll className="w-5 h-5" />
-                      </button>
-                    )}
-                  </span>
-                )}
-              </div>
-              {/* The address under the name, so a familiar name on a stranger's
-                  address stands out; Mountain View keeps it in the details. */}
-              {!mvMobileViewer && sender?.email && sender?.name && (
-                <div className="text-xs text-muted-foreground mt-0.5 truncate" data-mobile-sender-address="">{sender.email}</div>
-              )}
-              {/* To and CC: a line each, never wrapped, with the full list
-                  behind the chevron. */}
-              <MessageRecipientsLine
-                email={email}
-                currentUserEmail={currentUserEmail}
-                onViewContact={viewContact}
-                expanded={showFullHeaders}
-                onToggle={() => setShowFullHeaders(!showFullHeaders)}
-                phone
-                className="mt-1"
-              />
-              {/* The unsubscribe offer sits on its own quiet line, where it
-                  can't push the sender's name or the date around. */}
-              {shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
-                <div className="mt-1 text-xs text-muted-foreground" data-mobile-unsubscribe="">
-                  <UnsubscribeBanner
-                    phone
-                    listUnsubscribe={listHeaders.listUnsubscribe}
-                    senderEmail={email?.from?.[0]?.email || ''}
-                    onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
-                    onDismiss={dismissUnsubBanner}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      {renderReaderSenderHeaders({
+        t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+        currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
+        savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
+        showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
+        dismissUnsubBanner, blobSource, devices, handlePrint,
+      })}
 
         <PluginSlot name="reader-below-subject" className="w-full bg-background" extraProps={pluginEmailProps} />
 
