@@ -1,7 +1,22 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import type { Email } from '@/lib/jmap/types';
+
+// Dates in the markup are formatted in the machine's zone and, for "today"
+// or "this week", against the clock: both pinned to what the snapshots were
+// recorded with, so they hold on every machine (CI runs in UTC).
+const savedZone = vi.hoisted(() => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Europe/Berlin';
+  return zone;
+});
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T10:00:00Z') }); });
+afterAll(() => {
+  vi.useRealTimers();
+  if (savedZone === undefined) delete process.env.TZ;
+  else process.env.TZ = savedZone;
+});
 
 // The invitation banner's markup in the states it draws: asked to answer,
 // answered and in the calendar, a reply, a proposal to an organizer, a

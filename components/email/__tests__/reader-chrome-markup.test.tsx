@@ -1,8 +1,23 @@
 import { act, fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import type { EmailViewerProps } from '../email-viewer';
+
+// Dates in the markup are formatted in the machine's zone and, for "today"
+// or "this week", against the clock: both pinned to what the snapshots were
+// recorded with, so they hold on every machine (CI runs in UTC).
+const savedZone = vi.hoisted(() => {
+  const zone = process.env.TZ;
+  process.env.TZ = 'Europe/Berlin';
+  return zone;
+});
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-14T10:00:00Z') }); });
+afterAll(() => {
+  vi.useRealTimers();
+  if (savedZone === undefined) delete process.env.TZ;
+  else process.env.TZ = savedZone;
+});
 
 // The reader's chrome as markup: the toolbar in both positions, the phone's
 // action bar and More panel, the ⋮ menu, and the sender header for desktops
