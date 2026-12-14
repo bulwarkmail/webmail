@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,8 +31,6 @@ vi.mock('@/lib/admin/plugin-registry', () => ({
   getTheme: vi.fn(async () => null),
 }));
 vi.mock('@/lib/admin/plugin-dev', () => ({ listDevPlugins: vi.fn(async () => []) }));
-// The registry here carries no signatures; whether frame origins need one is tested in plugin-bundle-frame-signature.test.ts.
-vi.mock('@/lib/admin/plugin-bundle-signatures', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/plugin-bundle-signatures')>()), frameOriginsSigned: async () => true }));
 
 import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, noThirdPartyTrafficState } from '@/lib/admin/third-party-mode';
@@ -254,7 +253,14 @@ describe('plugins', () => {
   });
 
   it('get no outside frames in the CSP', async () => {
-    registryPlugins.push(...plugins);
+    // Signed as an install signs them, so the CSP takes their frame origins.
+    const { signForInstall, storeSignatures } = await import('@/lib/admin/plugin-bundle-signatures');
+    for (const plugin of plugins) {
+      const code = `module.exports = '${plugin.id}';`;
+      const entry = { ...plugin, bundleHash: createHash('sha256').update(code).digest('hex') };
+      await storeSignatures(plugin.id, await signForInstall(entry, code));
+      registryPlugins.push(entry);
+    }
     const { getEnabledPluginFrameOrigins, invalidateFrameOriginsCache } = await import('@/lib/admin/csp-frame-origins');
     await setMode(false);
     invalidateFrameOriginsCache();

@@ -27,6 +27,7 @@ const PRIVILEGED = {
   id: 'vault', name: 'Vault', version: '1.0.0', author: 'a', description: '', type: 'hook', tier: 'privileged' as const,
   permissions: ['crypto:full'], entrypoint: 'index.js', enabled: true, installedAt: 'x', updatedAt: 'x',
 };
+const WIDENED = ['https://player.example', 'https://evil.example'];
 const UNTRUSTED = { ...PRIVILEGED, id: 'notes', name: 'Notes', tier: undefined, permissions: ['email:read'] };
 
 let dir: string;
@@ -139,6 +140,33 @@ describe('frame origins in the host CSP', () => {
     editRegistry((e) => { e.frameOrigins = ['https://player.example', 'https://evil.example']; });
     invalidateFrameOriginsCache();
     expect(await getEnabledPluginFrameOrigins()).toEqual([]);
+  });
+
+  // A store writer who widens the registry's frame origins and writes a
+  // statement naming them: with a signature that doesn't fit it, or with a
+  // valid signature of another bundle's statement. Neither counts.
+  describe.each([
+    ['a statement whose signature is for another statement', async (entry: Record<string, unknown>, signatures: typeof import('../plugin-bundle-signatures'), _signing: typeof import('../plugin-signing')) => {
+      const stored = (await signatures.readHybridSignature('notes'))!;
+      return { ...stored, statement: signatures.statementFor({ ...entry, frameOrigins: WIDENED } as never, CODE) };
+    }],
+    ['a validly signed statement for other code', async (entry: Record<string, unknown>, signatures: typeof import('../plugin-bundle-signatures'), signing: typeof import('../plugin-signing')) =>
+      (await signing.signStatementHybrid(signatures.statementFor({ ...entry, frameOrigins: WIDENED } as never, 'older code'), 'install'))!],
+  ])('%s', (_name, forge) => {
+    it('leaves the widened origins out', async () => {
+      const m = await load();
+      await m.registry.savePlugin({ ...UNTRUSTED, frameOrigins: ['https://player.example'] } as never, CODE);
+      const signatures = await import('../plugin-bundle-signatures');
+      const entry = (await m.registry.getPlugin('notes'))! as unknown as Record<string, unknown>;
+      const forged = await forge(entry, signatures, m.signing);
+      writeFileSync(path.join(plugins, 'notes.sig.json'), JSON.stringify(forged));
+      editRegistry((e) => { e.frameOrigins = WIDENED; });
+
+      expect(await signatures.frameOriginsSigned({ ...entry, frameOrigins: WIDENED } as never)).toBe(false);
+      const { getEnabledPluginFrameOrigins, invalidateFrameOriginsCache } = await import('../csp-frame-origins');
+      invalidateFrameOriginsCache();
+      expect(await getEnabledPluginFrameOrigins()).toEqual([]);
+    });
   });
 });
 

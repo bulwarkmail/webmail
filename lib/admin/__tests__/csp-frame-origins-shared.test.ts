@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,12 +43,28 @@ const PLUGIN = {
 let dir: string;
 let store: ReturnType<typeof separateFakeStore>;
 
-const registryWith = (frameOrigins: string[]) => JSON.stringify({ plugins: [{ ...PLUGIN, frameOrigins }] });
+/**
+ * What an install on a replica writes to the store: the bundle, its
+ * signatures made with the deployment's keys (in the store), and the
+ * registry entry. The CSP takes the frame origins only from a verified
+ * statement (frameOriginsSigned), and the proxy's module copy runs that check.
+ */
+async function installOnReplica(frameOrigins: string[]) {
+  const { signForInstall, storeSignatures } = await import('../plugin-bundle-signatures');
+  const code = `module.exports = ${JSON.stringify(frameOrigins)};`;
+  const entry = { ...PLUGIN, frameOrigins, bundleHash: createHash('sha256').update(code).digest('hex') };
+  await pluginDocs().put(`${PLUGIN.id}.js`, code);
+  await storeSignatures(PLUGIN.id, await signForInstall(entry, code));
+  await pluginDocs().put('registry.json', JSON.stringify({ plugins: [entry] }));
+}
 
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-csp-shared-'));
   vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'config'));
   vi.stubEnv('ADMIN_STATE_DIR', path.join(dir, 'state'));
+  vi.stubEnv('PLUGIN_SIGNING_KEY_FILE', '');
+  vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', '');
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.admin.pluginSigning')];
   resetLocalStoreForTests();
   resetChangesForTests();
   delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.admin.cspFrameOrigins')];
@@ -56,7 +73,7 @@ beforeEach(async () => {
   await store.epochs.bump(INIT_EPOCH);
   await adminConfigDocs().put('config.json', JSON.stringify({ setupComplete: true }));
   await adminConfigDocs().put('policy.json', JSON.stringify({ features: { pluginsEnabled: true } }));
-  await pluginDocs().put('registry.json', registryWith(['https://first.example.com']));
+  await installOnReplica(['https://first.example.com']);
   await markEpochsSeen();
   await configManager.load();
   setBootState('ready');
@@ -82,7 +99,7 @@ describe('plugin frame origins with a shared store', () => {
     expect(await frameSrc()).toContain('https://first.example.com');
 
     // Another replica installs: the store changes and the epoch moves.
-    await pluginDocs().put('registry.json', registryWith(['https://second.example.com']));
+    await installOnReplica(['https://second.example.com']);
     await store.epochs.bump('plugins');
     await pollChanges();
 
