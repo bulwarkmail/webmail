@@ -7,7 +7,8 @@ import { CONVERSATION_MESSAGE_ATTR, printConversationMessage, printLabels } from
 import { Avatar } from "@/components/ui/avatar";
 import { type MessageActionKey } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
-import { cn, formatDate, formatDateTime, formatRelativeAgo } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime, formatRelativeAgo } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
@@ -32,7 +33,8 @@ import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
 import { SenderNameLine } from "./sender-name-line";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
-import { ConversationEmailBody, type ConversationAttachmentHandler, useConversationExternalContent } from "./thread-conversation-view";
+import { ConversationEmailBody, type ConversationAttachmentHandler } from "./thread-conversation-view";
+import { useConversationExternalContent } from "./use-conversation-external-content";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
@@ -375,6 +377,7 @@ export function MvExpandedConversationCard({
         <ConversationEmailBody
           email={email}
           allowExternal={externalContent.isAllowed(email)}
+          allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
           onAllowExternal={() => externalContent.allow(email.id)}
           onTrustSender={externalContent.trustSender(email)}
           onDownloadAttachment={onDownloadAttachment}

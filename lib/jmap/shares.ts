@@ -3,6 +3,8 @@
  * calendar or address book is shared with, the share targets the sharing
  * dialog lists, and applying a batch of share changes across types.
  */
+import { invoke, sendBatch, call, type Call, type SetMethod } from "./core/batch";
+import { confirmDismissal } from "./core";
 import type { MailboxRights, ShareNotification, AddressBookRights, CalendarRights, FileNodeRights } from "./types";
 import { batched } from "./core/request-limits";
 import { jmapError, type JmapErrorInfo } from "./core/errors";
@@ -10,7 +12,7 @@ import { buildShareSetCalls, failAll, parseShareTargets, readShareSetResults, SE
 import type { ShareKind } from "./share-rights";
 import type { ClientHost } from "./client-host";
 import * as contacts from "./core/contacts";
-import { MAIL_SHARE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, usingCapabilities, type JmapMethodCall } from "./core/protocol";
+import { MAIL_SHARE_CAPABILITY, MAIL_CAPABILITY, PRINCIPALS_CAPABILITY, usingCapabilities } from "./core/protocol";
 import { answerAt, methodErrorOf } from "./core/calls";
 import { toLegacyRights } from "./filenode-wire";
 
@@ -31,30 +33,31 @@ export class ShareSteps {
   async getShareNotifications(): Promise<ShareNotification[]> {
     if (!this.supportsShareNotifications()) return [];
     const accountId = this.c.accountId;
-    const response = await this.c.transport.request([
-      ["ShareNotification/query", {
+    const response = await sendBatch(this.c.transport, [
+      call("ShareNotification/query", {
         accountId,
         sort: [{ property: "created", isAscending: true }],
-      }, "0"],
-      ["ShareNotification/get", {
+      }),
+      call("ShareNotification/get", {
         accountId,
         "#ids": { resultOf: "0", name: "ShareNotification/query", path: "/ids" },
-      }, "1"],
+      }, "1"),
     ], usingCapabilities(PRINCIPALS_CAPABILITY));
     const getResp = response.methodResponses?.find((r) => r[0] === "ShareNotification/get");
     if (!getResp) {
       const error = response.methodResponses?.find((r) => r[0] === "error")?.[1] as { description?: string } | undefined;
       throw new Error(error?.description || "Failed to load share notifications");
     }
-    return ((getResp[1] as { list?: ShareNotification[] }).list ?? []);
+    return getResp[1].list ?? [];
   }
   /** Acknowledges (destroys) share notifications that have been shown. */
   async destroyShareNotifications(ids: string[]): Promise<void> {
     if (ids.length === 0 || !this.supportsShareNotifications()) return;
     for (const batch of batched(ids, this.c.api.getMaxObjectsInSet())) {
-      await this.c.transport.request([
-        ["ShareNotification/set", { accountId: this.c.accountId, destroy: batch }, "0"],
+      const response = await sendBatch(this.c.transport, [
+        call("ShareNotification/set", { accountId: this.c.accountId, destroy: batch }),
       ], usingCapabilities(PRINCIPALS_CAPABILITY));
+      confirmDismissal(response, "ShareNotification", "Failed to dismiss share notifications", batch);
     }
   }
   /**
@@ -76,7 +79,7 @@ export class ShareSteps {
    * the server confirms it.
    */
   async setShareWith(
-    method: string,
+    method: SetMethod,
     accountId: string,
     id: string,
     principalId: string,
@@ -84,11 +87,11 @@ export class ShareSteps {
     using: string[],
     failure: string,
   ): Promise<void> {
-    const response = await this.c.transport.request([
-      [method, {
+    const response = await sendBatch(this.c.transport, [
+      call(method, {
         accountId,
         update: { [id]: { [`shareWith/${principalId}`]: rights } },
-      }, "0"],
+      }),
     ], using);
 
     const refused = methodErrorOf(answerAt(response));
@@ -127,17 +130,14 @@ export class ShareSteps {
    */
   async getMailboxShareWith(mailboxId: string, accountId?: string): Promise<Record<string, MailboxRights> | null> {
     const targetAccountId = accountId || this.c.accountId;
-    const response = await this.c.transport.request([
-      ["Mailbox/get", {
+    const result = await invoke(this.c.transport,
+      call("Mailbox/get", {
         accountId: targetAccountId,
         ids: [mailboxId],
         properties: ["id", "shareWith"],
-      }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY]);
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/get") {
-      throw new Error((result as { description?: string })?.description || "Failed to load folder sharing");
-    }
+      }),
+      { onError: 'throw', message: "Failed to load folder sharing", serverReason: 'description' }, ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY],
+    );
     const mailbox = ((result as { list?: Array<{ id: string; shareWith?: Record<string, MailboxRights> | null }> }).list ?? [])
       .find((mb) => mb.id === mailboxId);
     if (!mailbox) {
@@ -163,11 +163,10 @@ export class ShareSteps {
   }
   /** Replaces a folder's whole `shareWith`. */
   async setMailboxShareWith(mailboxId: string, shareWith: Record<string, MailboxRights>, accountId?: string): Promise<void> {
-    const response = await this.c.transport.request([
-      ["Mailbox/set", { accountId: accountId || this.c.accountId, update: { [mailboxId]: { shareWith } } }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY], { networkOnly: true });
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") throw jmapError("Failed to update folder share", result as JmapErrorInfo);
+    const result = await invoke(this.c.transport,
+      call("Mailbox/set", { accountId: accountId || this.c.accountId, update: { [mailboxId]: { shareWith } } }),
+      { onError: 'throw', message: "Failed to update folder share", jmap: true }, ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY], { networkOnly: true },
+    );
     const set = result as { notUpdated?: Record<string, JmapErrorInfo> };
     if (set.notUpdated?.[mailboxId]) throw jmapError("Failed to update folder share", set.notUpdated[mailboxId]);
   }
@@ -191,31 +190,31 @@ export class ShareSteps {
   async getShareTargets(
     include: { calendars?: boolean; contacts?: boolean; files?: boolean } = {},
   ): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> {
-    const calls: JmapMethodCall[] = [];
+    const calls: Call[] = [];
     const using = new Set<string>(["urn:ietf:params:jmap:core"]);
     const accounts: { mailbox?: string; calendar?: string; addressBook?: string } = {};
     if (this.supportsMailboxSharing()) {
       accounts.mailbox = this.c.accountId;
-      calls.push(["Mailbox/get", { accountId: this.c.accountId, ids: null, properties: ["id", "name", "role", "parentId", "shareWith"] }, "m"]);
+      calls.push(call("Mailbox/get", { accountId: this.c.accountId, ids: null, properties: ["id", "name", "role", "parentId", "shareWith"] }, "m"));
       for (const u of ["urn:ietf:params:jmap:mail", MAIL_SHARE_CAPABILITY]) using.add(u);
     }
     const calendarsAccountId = this.c.api.getCalendarsAccountId();
     if (include.calendars !== false && this.c.api.supportsCalendars(calendarsAccountId)) {
       accounts.calendar = calendarsAccountId;
-      calls.push(["Calendar/get", { accountId: calendarsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "c"]);
+      calls.push(call("Calendar/get", { accountId: calendarsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "c"));
       for (const u of this.c.calendarUsing()) using.add(u);
     }
     const contactsAccountId = this.c.api.getContactsAccountId();
     if (include.contacts !== false && this.c.api.supportsContacts(contactsAccountId)) {
       accounts.addressBook = contactsAccountId;
-      calls.push(["AddressBook/get", { accountId: contactsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "a"]);
+      calls.push(call("AddressBook/get", { accountId: contactsAccountId, ids: null, properties: ["id", "name", "isDefault", "shareWith"] }, "a"));
       for (const u of contacts.contactsUsing(this.c.transport)) using.add(u);
     }
 
     const readCollections = async (): Promise<{ targets: ShareTarget[]; failed: ShareKind[] }> => {
       if (calls.length === 0) return { targets: [], failed: [] };
       try {
-        const response = await this.c.transport.request(calls, [...using]);
+        const response = await sendBatch(this.c.transport, calls, [...using]);
         return parseShareTargets(response.methodResponses, accounts);
       } catch (error) {
         console.error("Failed to read sharing:", error);
@@ -264,7 +263,7 @@ export class ShareSteps {
     for (const group of batched(calls, this.c.api.getMaxCallsInRequest())) {
       const using = [...new Set(group.flatMap(([method]) => usingFor[method] ?? []))];
       try {
-        const response = await this.c.transport.request(group, using);
+        const response = await sendBatch(this.c.transport, group, using);
         results.push(...readShareSetResults(group, changesByCall, response.methodResponses));
       } catch (error) {
         results.push(...failAll(group, changesByCall, error));

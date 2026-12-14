@@ -405,6 +405,64 @@ describe('MvListToolbar delete toast', () => {
   });
 });
 
+// Archive and Move say what the list's bar says too: the conversations it
+// counted, and the folder they went to (mail-18).
+describe('MvListToolbar archive and move toasts', () => {
+  const batchArchive = vi.fn().mockResolvedValue(true);
+  const batchMoveToMailbox = vi.fn().mockResolvedValue(true);
+
+  beforeEach(() => {
+    batchArchive.mockClear();
+    batchMoveToMailbox.mockClear();
+    useAuthStore.setState({ client: {} as never } as never);
+    useToastStore.setState({ toasts: [] });
+    useSettingsStore.setState({ confirmArchive: false, disableThreading: false } as never);
+    // a and b are one conversation.
+    useEmailStore.setState({
+      emails: [{ ...message('a'), threadId: 't1' }, { ...message('b'), threadId: 't1' }],
+      mailboxes: [mailbox('inbox', 'Inbox', 'inbox'), mailbox('archive', 'Archive', 'archive'), mailbox('receipts', 'Receipts')],
+      selectedMailbox: 'inbox',
+      selectedEmailKeys: new Set(['a', 'b']),
+      isUnifiedView: false,
+      unifiedRole: null,
+      batchArchive,
+      batchMoveToMailbox,
+    } as never);
+  });
+  const titles = () => useToastStore.getState().toasts.map((t) => t.title);
+
+  it('counts the conversation of two ticked messages when it archives them', async () => {
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    fireEvent.click(screen.getByLabelText('archive'));
+    await waitFor(() => expect(batchArchive).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(titles()).toContain('mail_p2_list.conversations_archived'));
+  });
+
+  it('counts the conversation of two ticked messages, and names the folder, when it moves them', async () => {
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    fireEvent.click(screen.getByLabelText('move_to'));
+    fireEvent.click(screen.getByText('Receipts'));
+    await waitFor(() => expect(batchMoveToMailbox).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(titles()).toContain('mail_p2_list.conversations_moved_to'));
+  });
+
+  it.each([
+    ['conversations', false, 'mail_list_extra.selected_conversations'],
+    ['messages with conversations off', true, 'selected_messages'],
+  ])("names the selection in %s, as the list's bar does", (_what, disableThreading, label) => {
+    useSettingsStore.setState({ disableThreading } as never);
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it('counts messages with conversations off', async () => {
+    useSettingsStore.setState({ disableThreading: true } as never);
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    fireEvent.click(screen.getByLabelText('archive'));
+    await waitFor(() => expect(titles()).toContain('notifications.emails_archived'));
+  });
+});
+
 // Settings > Accessibility: "Confirm before deleting" and "Confirm before
 // archiving" ask before the selection goes, also when the bulk-delete prompt
 // is off (WCAG 3.3.4).

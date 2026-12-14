@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_RELAY_BASE_URL, resolveActiveRelayUrl, resolveDefaultRelayUrl, resolvePushRelayOptions } from '@/lib/push-relays';
 import { resyncWebPush, revokePushDevice, type PushDevice } from '@/lib/web-push';
-import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api';
+import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api-crypto';
 import { applyLiteConfig } from '@/lib/lite-config';
 import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';
@@ -84,6 +84,19 @@ describe('push registrations made before the mode', () => {
       delete (navigator as unknown as Record<string, unknown>).serviceWorker;
       localStorage.clear();
     }
+  });
+});
+
+describe('WKD key lookup', () => {
+  it('asks the recipient\'s domain, through the server, only with the mode off', async () => {
+    setNoThirdPartyTraffic(true);
+    expect(await doGetPublicKeyFromWKD('joe@vendor.example')).toMatchObject({ status: 'ERROR' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    setNoThirdPartyTraffic(false);
+    fetchSpy.mockImplementation(async () => new Response('', { status: 404 }));
+    await doGetPublicKeyFromWKD('joe@vendor.example');
+    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/\/api\/wkd-lookup$/);
   });
 });
 

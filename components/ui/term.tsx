@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Info } from '@/components/icons';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * Technical terms with a short explanation in `glossary.terms.<id>` (CO-14).

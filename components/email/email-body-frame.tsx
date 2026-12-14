@@ -426,16 +426,20 @@ export function EmailBodyFrame({
   // height, links and dark-mode is ready long before images resolve. Poll the
   // fresh document's readyState because a sandbox without allow-scripts can't
   // postMessage a DOMContentLoaded signal out, and the onLoad handler is
-  // idempotent per document so it stays a harmless backstop.
+  // idempotent per document so it stays a harmless backstop. Checked every
+  // frame: the body stays hidden until it is wired (dark mode), so a coarser
+  // poll showed an empty pane for a few frames on every open.
   useEffect(() => {
     if (!frameRef.current) return;
-    const readyPoll = window.setInterval(() => {
+    let readyPoll = 0;
+    const check = () => {
       wire(false);
-      if (initializedDocRef.current) window.clearInterval(readyPoll);
-    }, 50);
+      if (!initializedDocRef.current) readyPoll = window.requestAnimationFrame(check);
+    };
+    readyPoll = window.requestAnimationFrame(check);
     // Safety stop: the 'load' backstop covers anything the poll somehow misses.
-    const stop = window.setTimeout(() => window.clearInterval(readyPoll), 15000);
-    return () => { window.clearInterval(readyPoll); window.clearTimeout(stop); };
+    const stop = window.setTimeout(() => window.cancelAnimationFrame(readyPoll), 15000);
+    return () => { window.cancelAnimationFrame(readyPoll); window.clearTimeout(stop); };
   }, [srcDoc, wire, frameRef]);
 
   return (

@@ -26,7 +26,7 @@ import {
 import { presettableSetting } from './policy-settings';
 import { summarizePolicyChange } from './policy-diff';
 import { UNLOCKABLE_SETTING_KEYS } from '@/lib/accessibility-settings';
-import { adminPolicyPatch } from '@/stores/settings-store';
+import { adminPolicyPatch } from '@/stores/settings-policy';
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const ADDRESS_RE = /^[^\s@]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
@@ -310,7 +310,7 @@ function side(ctx: SideContext, path: string): SimulationSide {
     const lock = lockFor(ctx, key);
     locked = !!lock;
     if (lock && UNLOCKABLE_SETTING_KEYS.has(key)) {
-      // stores/settings-store.ts: a lock on a reading aid yields to the user's own choice.
+      // stores/settings-policy.ts: a lock on a reading aid yields to the user's own choice.
       locked = false;
       if (area === 'restrictions') notes.push({ kind: 'unlockable' });
     } else if (lock && area === 'defaults' && hasOwn(lock, 'value') && !sameJson(lock.value, value)) {

@@ -1,3 +1,4 @@
+import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import type { HeldSendCounts } from "@/lib/held-send";
 import { useAuthStore } from "@/stores/auth-store";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
@@ -57,6 +58,7 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         if (outbox && error instanceof Error && error.name === 'SendNotStartedError' && outbox.shouldQueue(client)) {
           return outbox.queueEmail(client, queueArgs());
         }
+        if (error instanceof SendUnconfirmedError) throw error;
         set({
           error: error instanceof Error ? error.message : "Failed to send email",
         });
@@ -85,6 +87,7 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         });
         return result;
       } catch (error) {
+        if (error instanceof SendUnconfirmedError) throw error;
         set({
           error: error instanceof Error ? error.message : "Failed to send email",
         });

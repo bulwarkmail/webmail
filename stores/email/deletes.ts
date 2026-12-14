@@ -108,7 +108,7 @@ function groupForDelete(rows: Email[], view: DeleteView): DeleteGroup[] {
     const login = stamped ? email.sourceClientAccountId : view.viewingLogin;
     const client = stamped ? (login ? view.clientFor(login) : undefined) : view.viewClient;
     const accountId = stamped ? email.sourceAccountId : view.viewOwner;
-    const owner = accountId ?? client?.getAccountId?.();
+    const owner = accountId ?? client?.getAccountId();
     const group = groups.find(g => g.client === client && g.owner === owner && (client !== undefined || g.login === login));
     if (group) {
       if (!group.messages.some(e => e.id === email.id)) group.messages.push(email);
@@ -180,12 +180,12 @@ function withoutDestroyedRows(state: EmailStore, wasDeleted: (email: Email) => b
 async function refreshDeletedOwners(groups: DeleteGroup[], epoch: number, failures: BatchFailure[]): Promise<void> {
   await Promise.all(groups.filter(g => g.confirmed.size > 0).map(async group => {
     try {
-      if (!group.client?.getMailboxes) return;
+      if (!group.client) return;
       const fresh = await group.client.getMailboxes(group.accountId);
       if (currentStoreEpoch() !== epoch || fresh.length === 0) return;
       if (group.login && useAuthStore.getState().getClientForAccount(group.login) !== group.client) return;
       const owner = group.owner ?? fresh[0]?.accountId;
-      const primary = group.client.getAccountId?.() ? owner === group.client.getAccountId() : !fresh[0]?.isShared;
+      const primary = group.client.getAccountId() ? owner === group.client.getAccountId() : !fresh[0]?.isShared;
       const normalized = fresh.filter(m => !owner || m.accountId === owner || (primary && !m.accountId && !m.isShared))
         .map(m => m.isShared ? namespacedFolder(m) : m);
       const merge = (folders: Mailbox[]) => [...folders.filter(m => primary ? m.isShared : m.accountId !== owner), ...normalized];
@@ -240,7 +240,7 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
   const wasDeleted = (email: Email) => {
     const stamped = !!email.sourceAccountId;
     const client = stamped ? (email.sourceClientAccountId ? clientFor(email.sourceClientAccountId) : undefined) : viewClient;
-    const owner = stamped ? email.sourceAccountId : viewOwner ?? viewClient?.getAccountId?.();
+    const owner = stamped ? email.sourceAccountId : viewOwner ?? viewClient?.getAccountId();
     return groups.some(g => g.client === client && g.owner === owner && g.confirmed.has(email.id));
   };
   const reconcileList = (updateCounts: boolean) => {

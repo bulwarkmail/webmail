@@ -9,7 +9,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { getEffectiveTimeZone, listTimeZones } from "@/lib/timezone";
 import { loadAttendeeDirectory } from "./participant-availability";
-import { instant, pollEvent } from "./meeting-polls";
+import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
 
 const field = "block w-full min-w-0 rounded border border-border bg-background p-2 text-sm";
 interface Props {
@@ -86,7 +86,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
         const zone = String(fields.get("zone"));
         void run("publish",{
           title:fields.get("title"),location:fields.get("location"),zone,
-          starts:fields.getAll("start").map(v => instant(String(v),zone)),
+          starts:fields.getAll("start").map(v => wallTimeInstant(String(v),zone)),
           minutes:Number(fields.get("minutes")),buffer:Number(fields.get("buffer")),
           advance:Number(fields.get("advance")),notice:Number(fields.get("notice")),
         });
@@ -141,7 +141,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
               {row.start <= Date.now() ? <span>Past appointment</span> : row.status === "pending" ? <Button onClick={() => approve(page,row)}>{confirm === row.id ? "Confirm approval" : "Check and approve"}</Button> :
                 <Button onClick={() => {
                   onClose();
-                  schedule({...pollEvent({...page, guests:[row]},row.start), locations:page.location ? {
+                  schedule({...meetingEvent({...page, guests:[row]},row.start), locations:page.location ? {
                     place:{"@type":"Location",name:page.location,description:null,locationTypes:null,coordinates:null,timeZone:null,links:null,relativeTo:null},
                   } : null});
                 }}>Create invitation</Button>}

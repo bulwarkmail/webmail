@@ -12,19 +12,6 @@ export function parseHtmlSafely(html: string): Document {
 }
 
 /**
- * Detect if HTML content has rich formatting
- * Safe alternative to innerHTML parsing
- */
-export function hasRichFormatting(html: string): boolean {
-  const doc = parseHtmlSafely(html);
-  return !!doc.querySelector(
-    'table, img, style, b, strong, i, em, u, font, ' +
-    'div[style], span[style], p[style], ' +
-    'h1, h2, h3, h4, h5, h6, ul, ol, blockquote'
-  );
-}
-
-/**
  * Render a plain-text email body as HTML, HTML-escaping all content and
  * linkifying http(s) URLs. URLs terminate at whitespace or any character that
  * would break an attribute (`"`, `'`, `<`, `>`), so attribute-escaping is

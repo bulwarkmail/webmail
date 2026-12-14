@@ -11,7 +11,7 @@ import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { useEmailStore } from "@/stores/email-store";
 import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { iconForName } from "@/components/icons";
 import { TAG_GROUP_CLASS, TAG_LOZENGE_CLASS } from "./tag-badge";
 

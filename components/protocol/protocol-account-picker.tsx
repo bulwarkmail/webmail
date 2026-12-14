@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ParsedMailto } from "@/lib/protocol-handlers/mailto";
 import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
 import type { AccountEntry } from "@/stores/account-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { accountRowText } from "@/lib/account-utils";
 import { Avatar } from "@/components/ui/avatar";
 import { useId } from "react";

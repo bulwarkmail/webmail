@@ -4,7 +4,8 @@ import de from "@/locales/de/common.json";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import PollPage from "@/app/(main)/poll/page";
-import { MeetingPolls, pollEvent } from "../meeting-polls";
+import { MeetingPolls } from "../meeting-polls";
+import { meetingEvent } from "@/lib/calendar/meeting-event";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { MeetingPoll } from "@/lib/calendar/meeting-polls";
 
@@ -98,7 +99,7 @@ it("opens a closed poll as an event with the chosen time and attendees", async (
   fireEvent.click(await screen.findByText(/Budget discussion/));
   expect(fetcher.mock.calls[0][1].headers["X-JMAP-Cookie-Slot"]).toBe("2");
   fireEvent.click(screen.getAllByText("Create event")[0]);
-  expect(schedule).toHaveBeenCalledWith(pollEvent(poll,poll.starts[0]));
+  expect(schedule).toHaveBeenCalledWith(meetingEvent(poll,poll.starts[0]));
   const draft = schedule.mock.calls[0][0];
   expect(draft).toMatchObject({start:"2035-03-25T01:45:00",duration:"PT45M",utcEnd:"2035-03-25T01:30:00.000Z",
     participants:{guest0:{calendarAddress:"mailto:pat@example.org"}}});

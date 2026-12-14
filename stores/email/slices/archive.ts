@@ -51,7 +51,7 @@ function groupForArchive(selected: Email[], client: IJMAPClient, clientForSource
     }
     const context = resolveEmailActionContext(email, client);
     // Merge stamped and unstamped rows of the same primary account too.
-    context.accountId ??= context.client.getAccountId?.()
+    context.accountId ??= context.client.getAccountId()
       || context.mailboxes.find(m => !m.isShared)?.accountId;
     const group = groups.find(g => g.client === context.client && g.accountId === context.accountId);
     if (group) {
@@ -72,7 +72,7 @@ function groupForArchive(selected: Email[], client: IJMAPClient, clientForSource
  * owner.
  */
 function ownerFolders(group: ArchiveGroup, folders: Mailbox[]): Mailbox[] {
-  const primaryOwner = !group.accountId || group.accountId === group.client.getAccountId?.();
+  const primaryOwner = !group.accountId || group.accountId === group.client.getAccountId();
   return folders
     .filter(m => group.accountId
       ? m.accountId === group.accountId || (primaryOwner && !m.accountId && !m.isShared)
@@ -185,7 +185,7 @@ async function refreshArchivedOwners(groups: ArchiveGroup[], epoch: number, run:
       const fresh = await group.client.getMailboxes(group.accountId);
       if (currentStoreEpoch() !== epoch || fresh.length === 0) return;
       const owner = group.accountId ?? fresh[0]?.accountId;
-      const primary = group.client.getAccountId?.()
+      const primary = group.client.getAccountId()
         ? group.client.getAccountId() === owner
         : !fresh[0]?.isShared;
       const normalized = fresh.filter(m => !owner || !m.accountId || m.accountId === owner).map(m => m.isShared ? namespacedFolder(m) : m);
@@ -265,7 +265,7 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
   const isCurrentView = captureEmailListView();
   const epoch = currentStoreEpoch();
   const unstampedContext = resolveEmailActionContext({}, client);
-  const unstampedOwner = unstampedContext.accountId ?? unstampedContext.client.getAccountId?.()
+  const unstampedOwner = unstampedContext.accountId ?? unstampedContext.client.getAccountId()
     ?? unstampedContext.mailboxes.find(m => !m.isShared)?.accountId;
   // Match the actual authenticated client and owner, including an unstamped
   // list row whose open viewer carries source stamps for that same account.

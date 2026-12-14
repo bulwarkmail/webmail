@@ -2,6 +2,7 @@
  * Team notes in the Bulwark layer: notes on a message of a team mailbox,
  * kept as messages in a hidden notes folder of that mailbox.
  */
+import { invoke, sendBatch, call } from "./core/batch";
 import type { MailboxRights } from "./types";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -22,14 +23,14 @@ export class TeamNoteSteps {
     filter: Record<string, unknown>,
     options: { limit: number; position?: number; properties: readonly string[] },
   ): Promise<{ ids: string[]; list: Array<Record<string, unknown>>; total?: number; state?: string }> {
-    const response = await this.c.transport.request([
-      ["Email/query", {
+    const response = await sendBatch(this.c.transport, [
+      call("Email/query", {
         accountId, filter, sort: [{ property: "receivedAt", isAscending: false }],
         position: options.position ?? 0, limit: options.limit, calculateTotal: true,
-      }, "q"],
-      ["Email/get", {
+      }, "q"),
+      call("Email/get", {
         accountId, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: [...options.properties],
-      }, "g"],
+      }, "g"),
     ], undefined, { networkOnly: true });
     const [qName, query] = answerAt(response) ?? [];
     const [gName, get] = answerAt(response, 1) ?? [];
@@ -52,19 +53,17 @@ export class TeamNoteSteps {
     // No ids still asks once: the answer's state is a baseline for Email/changes.
     const batches = ids.length > 0 ? batched([...ids], this.c.api.getMaxObjectsInGet()) : [[]];
     for (const batch of batches) {
-      const response = await this.c.transport.request([
-        ["Email/get", {
+      const result = await invoke(this.c.transport,
+        call("Email/get", {
           accountId, ids: batch,
           properties: [...properties, ...(options.text ? ["textBody", "bodyValues"] : [])],
           ...(options.text ? { fetchTextBodyValues: true, maxBodyValueBytes: 65536 } : {}),
-        }, "g"],
-      ], undefined, { networkOnly: true });
-      const [name, result] = answerAt(response) ?? [];
-      if (name !== "Email/get") throw jmapError("Failed to load notes", result as JmapErrorInfo);
-      const r = result as { list?: Array<Record<string, unknown>>; state?: string; notFound?: string[] };
-      list.push(...(r.list ?? []));
-      notFound.push(...(r.notFound ?? []));
-      state = r.state ?? state;
+        }, "g"),
+        { onError: 'throw', message: "Failed to load notes", jmap: true }, undefined, { networkOnly: true },
+      );
+      list.push(...(result.list ?? []));
+      notFound.push(...(result.notFound ?? []));
+      state = result.state ?? state;
     }
     return { list, state, notFound };
   }
@@ -73,25 +72,21 @@ export class TeamNoteSteps {
    * Throws a JmapError whose type says why (forbidden, overQuota, ...).
    */
   async createTeamNote(accountId: string, email: Record<string, unknown>): Promise<{ id: string; threadId?: string }> {
-    const response = await this.c.transport.request([
-      ["Email/set", { accountId, create: { note: email } }, "0"],
-    ], undefined, { networkOnly: true });
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Email/set") throw jmapError("Failed to save the note", result as JmapErrorInfo);
-    const set = result as { created?: Record<string, { id: string; threadId?: string }>; notCreated?: Record<string, JmapErrorInfo> };
-    const created = set.created?.note;
-    if (!created) throw jmapError("Failed to save the note", set.notCreated?.note ?? null);
+    const result = await invoke(this.c.transport,
+      call("Email/set", { accountId, create: { note: email } }),
+      { onError: 'throw', message: "Failed to save the note", jmap: true }, undefined, { networkOnly: true },
+    );
+    const created = result.created?.note;
+    if (!created) throw jmapError("Failed to save the note", result.notCreated?.note ?? null);
     return { id: created.id, threadId: created.threadId };
   }
   /** Destroys one note for good (never to Trash). */
   async destroyTeamNote(accountId: string, id: string): Promise<void> {
-    const response = await this.c.transport.request([
-      ["Email/set", { accountId, destroy: [id] }, "0"],
-    ], undefined, { networkOnly: true });
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Email/set") throw jmapError("Failed to delete the note", result as JmapErrorInfo);
-    const set = result as { destroyed?: string[]; notDestroyed?: Record<string, JmapErrorInfo> };
-    if (!set.destroyed?.includes(id)) throw jmapError("Failed to delete the note", set.notDestroyed?.[id] ?? null);
+    const result = await invoke(this.c.transport,
+      call("Email/set", { accountId, destroy: [id] }),
+      { onError: 'throw', message: "Failed to delete the note", jmap: true }, undefined, { networkOnly: true },
+    );
+    if (!result.destroyed?.includes(id)) throw jmapError("Failed to delete the note", result.notDestroyed?.[id] ?? null);
   }
   /**
    * Creates the "Team notes" folder at the root of a group account,
@@ -101,14 +96,12 @@ export class TeamNoteSteps {
    * undo the folder.
    */
   async createTeamNotesFolder(accountId: string, name: string, shareWith: Record<string, MailboxRights> | null): Promise<string> {
-    const response = await this.c.transport.request([
-      ["Mailbox/set", { accountId, create: { notes: { name, isSubscribed: false } } }, "0"],
-    ], undefined, { networkOnly: true });
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") throw jmapError("Failed to create the notes folder", result as JmapErrorInfo);
-    const set = result as { created?: Record<string, { id: string }>; notCreated?: Record<string, JmapErrorInfo> };
-    const id = set.created?.notes?.id;
-    if (!id) throw jmapError("Failed to create the notes folder", set.notCreated?.notes ?? null);
+    const result = await invoke(this.c.transport,
+      call("Mailbox/set", { accountId, create: { notes: { name, isSubscribed: false } } }),
+      { onError: 'throw', message: "Failed to create the notes folder", jmap: true }, undefined, { networkOnly: true },
+    );
+    const id = result.created?.notes?.id;
+    if (!id) throw jmapError("Failed to create the notes folder", result.notCreated?.notes ?? null);
     this.c.hideFolders(accountId, [id]);
     if (shareWith && Object.keys(shareWith).length > 0) {
       await this.c.api.setMailboxShareWith(id, shareWith, accountId).catch((error) => {

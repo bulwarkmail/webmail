@@ -2,7 +2,7 @@ import { sanitizeEmailHtml } from "@/lib/email-sanitization";
 import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { textToHtmlLines } from "@/lib/html-escape";
 import { htmlToPlainText } from "@/lib/html-to-text";
-import { rewriteCidImagesForEditor } from "@/lib/email-composer-utils";
+import { extractUserAuthoredText, rewriteCidImagesForEditor } from "@/lib/email-composer-utils";
 import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
 import type { QuoteHeader } from "@/lib/plugin-types";
@@ -124,6 +124,27 @@ export function buildInitialBody({
 }
 
 /**
+ * Whether the text has the signature's lines, one after the other, without
+ * the markers that make it the composer's: a draft another program saved
+ * keeps the closing as plain text. A second copy under it would go out
+ * with the message; Signature in the bar can still put the marked one in.
+ * Only in what the user wrote: the mail quoted or forwarded below is often
+ * their own and ends with the same closing.
+ */
+function hasSignatureLines(
+  provided: string, identity: SignatureIdentityLike, plainTextMode: boolean, forwardedSeparator: string | undefined,
+): boolean {
+  const lines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean);
+  const signature = lines(getPlainTextSignature(identity));
+  if (!signature.length) return false;
+  const body = lines(extractUserAuthoredText(provided, { plainTextMode, forwardedSeparator }));
+  for (let start = 0; start + signature.length <= body.length; start++) {
+    if (signature.every((line, i) => body[start + i] === line)) return true;
+  }
+  return false;
+}
+
+/**
  * A body handed in through `initialData` - a re-opened draft, a mailto:
  * link, a restored composer stash - with the signature a new message
  * carries. Such a body is mounted in `compose` mode like a new mail, but
@@ -138,14 +159,20 @@ export function buildInitialBody({
  */
 export function withSignatureEmbedded(
   provided: string,
-  { plainTextMode, identity, separator, inNewMail }: Omit<InitialSignature, 'aboveQuote'> & { plainTextMode: boolean },
+  { plainTextMode, identity, separator, inNewMail, forwardedSeparator }: Omit<InitialSignature, 'aboveQuote'> & {
+    plainTextMode: boolean;
+    /** The line that starts a forwarded message, in the user's language. */
+    forwardedSeparator?: string;
+  },
 ): string {
   if (!inNewMail) return provided;
   if (plainTextMode) {
     if (plainTextBodyHasSignature(provided, identity)) return provided;
+    if (hasSignatureLines(provided, identity, true, forwardedSeparator)) return provided;
     return appendPlainTextSignature(provided, identity, { separator });
   }
   if (containsEmbeddedSignature(provided)) return provided;
+  if (hasSignatureLines(provided, identity, false, forwardedSeparator)) return provided;
   const embedded = buildEmbeddedSignatureHtml(identity, { embed: true, separator });
   return `${provided || '<p></p>'}${embedded}`;
 }

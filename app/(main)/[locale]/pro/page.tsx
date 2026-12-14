@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useState, type ComponentType, type DragEvent } from "react";
 import { shortcutKey } from "@/lib/keyboard";
 import { useTranslations } from "next-intl";
-import { NavigationRail, type RailItemId } from "@/components/layout/navigation-rail";
+import { NavigationRail } from "@/components/layout/navigation-rail";
+import { type RailItemId } from "@/components/layout/navigation-rail/rail-items";
 import { KeyboardShortcutsModal } from "@/components/keyboard-shortcuts-modal";
 import { SidebarAppsModal } from "@/components/layout/sidebar-apps-modal";
 import { InlineAppView } from "@/components/layout/inline-app-view";
 import { useSidebarApps } from "@/hooks/use-sidebar-apps";
-import { useAuthStore, redirectToLogin } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { redirectToLogin } from "@/stores/auth/login-redirect";
 import { useAuthGate } from "@/hooks/use-auth-gate";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -38,7 +40,7 @@ import {
 } from "@/components/pro/pro-shell-drop";
 import { handOffComposeTab, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
 import { useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { onOpenEmail, proEmailTabOpener } from "@/lib/plugin-sandbox/open-email";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";
@@ -301,8 +303,7 @@ export default function ProHome() {
         const login = tabLogin(data.accountId);
         if (!login) return appPath('/pro');
         const list = login === activeAccountId ? mailboxes : accountMailboxes[login] ?? [];
-        const path = appPath(buildMailPath({ mailboxId: data.mailboxId, emailId: null, threadId: null }, list));
-        return `${path}?account=${encodeURIComponent(login)}`;
+        return appPath(buildMailPath({ mailboxId: data.mailboxId, emailId: null, threadId: null, loginId: login }, list));
       }
       case 'compose':
       case 'search':

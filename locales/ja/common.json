@@ -157,13 +157,6 @@
     "drafts_not_saved": "開いているメッセージの一部を下書きとして保存できませんでした。",
     "seconds_left": "残り{seconds, plural, other {#秒}}"
   },
-  "totp_reauth": {
-    "title": "セッションの有効期限が切れました",
-    "description": "2 段階認証コードが変わりました。続けるには、認証アプリの新しいコードを入力してください。",
-    "oauth_hint": "この確認を繰り返さないようにするには、OAuth によるサインイン（Stalwart の組み込み OAuth または外部の ID プロバイダー）を有効にするよう管理者に依頼してください。",
-    "code_label": "認証コード",
-    "verify": "確認"
-  },
   "ux_p3_words": {
     "appearance_description": "{appName} の見た目を変更します。",
     "text_size_app": "アプリのすべての文字の大きさを変えます。100% が標準の大きさです。",
@@ -1235,6 +1228,7 @@
     "attachment_too_large": "「{name}」はサーバーの上限を超えています（1 ファイルあたり {max}）",
     "attachments_total_too_large": "添付ファイルがサーバーの上限（1 通あたり {max}）を超えます",
     "send_failed": "メールの送信に失敗しました",
+    "send_changed_while_sending": "送信中にメッセージが変更されました。内容を確認して、もう一度送信してください。",
     "smime_sign_on": "S/MIME 署名を有効化しました",
     "smime_sign_off": "S/MIME 署名を無効化しました",
     "smime_encrypt_on": "S/MIME 暗号化を有効化しました",

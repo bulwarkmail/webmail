@@ -3,10 +3,10 @@
 import { useCallback } from "react";
 import { emailListDate } from "@/lib/email-date";
 import { useTranslations } from "next-intl";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { Email } from "@/lib/jmap/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandDomain } from "@/hooks/use-brand-domain";

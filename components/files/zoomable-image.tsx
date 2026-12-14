@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ZoomIn, ZoomOut, RotateCw, Maximize2 } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 const MAX_SCALE = 10;
 const BUTTON_STEP = 1.5;

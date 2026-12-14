@@ -59,7 +59,8 @@ vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async ()
 import { openPopoutChannel, type PopoutChannel } from '@/lib/popout/channel';
 import { credentialFingerprint, sealFor } from '@/lib/popout/sealed';
 import { useAccountStore } from '@/stores/account-store';
-import { SHARED_SESSION_ENDED_EVENT, useAuthStore } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { SHARED_SESSION_ENDED_EVENT } from '@/stores/auth/token-refresh';
 import { SIGNED_OUT_KEY } from '@/lib/sign-out-cleanup';
 
 const account = (id: string, slot: number, over: Record<string, unknown> = {}) => ({

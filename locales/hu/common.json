@@ -157,13 +157,6 @@
     "drafts_not_saved": "Egy vagy több megnyitott üzenetet nem sikerült piszkozatként menteni.",
     "seconds_left": "Még {seconds, plural, one {# másodperc} other {# másodperc}}"
   },
-  "totp_reauth": {
-    "title": "A munkamenet lejárt",
-    "description": "A kétlépcsős kód megváltozott. A folytatáshoz adjon meg egy új kódot a hitelesítő alkalmazásból.",
-    "oauth_hint": "Hogy ez a kérés ne jelenjen meg újra, kérje meg a rendszergazdát, hogy kapcsolja be az OAuth-bejelentkezést (a Stalwart beépített OAuth-ját vagy egy külső identitásszolgáltatót).",
-    "code_label": "Hitelesítő kód",
-    "verify": "Ellenőrzés"
-  },
   "ux_p3_words": {
     "appearance_description": "A(z) {appName} megjelenésének módosítása.",
     "text_size_app": "Az alkalmazás összes szövegét méretezi. A 100% a normál méret.",
@@ -1240,6 +1233,7 @@
     "drop_files": "Fájlok ejtése a csatoláshoz",
     "show_less": "Kevesebb mutatása",
     "send_failed": "Nem sikerült elküldeni az e-mailt",
+    "send_changed_while_sending": "Az üzenet küldés közben megváltozott. Ellenőrizze, és küldje el újra.",
     "send_timeout": "A kiszolgáló nem válaszol többé. Újraküldés előtt ellenőrizze az Elküldött mappát – az üzenet lehet, hogy már kiment.",
     "submission_quota": "A kiszolgáló túl sok elküldött üzenetről szóló bejegyzést tárol ehhez a fiókhoz. A Bulwark eltávolította, amit tudott; ha ez továbbra is előfordul, kérje meg a rendszergazdát, hogy emelje meg az e-mail-küldési korlátot.",
     "submission_limit": "A kiszolgáló elutasította az üzenet küldését, mert elért egy korlátot: {reason}",

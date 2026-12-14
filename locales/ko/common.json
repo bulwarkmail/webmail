@@ -157,13 +157,6 @@
     "drafts_not_saved": "열려 있던 메시지 중 일부를 임시보관함에 저장하지 못했어요.",
     "seconds_left": "{seconds, plural, other {#초}} 남음"
   },
-  "totp_reauth": {
-    "title": "세션이 만료되었습니다",
-    "description": "2단계 인증 코드가 바뀌었습니다. 계속하려면 인증 앱의 새 코드를 입력하세요.",
-    "oauth_hint": "이 요청이 다시 나타나지 않게 하려면 관리자에게 OAuth 로그인(Stalwart 내장 OAuth 또는 외부 ID 공급자)을 켜 달라고 요청하세요.",
-    "code_label": "인증 코드",
-    "verify": "확인"
-  },
   "ux_p3_words": {
     "appearance_description": "{appName}의 모양을 바꿔요.",
     "text_size_app": "앱의 모든 글자 크기를 조절해요. 100%가 기본 크기예요.",
@@ -1237,6 +1230,7 @@
     "drop_files": "첨부할 파일을 여기에 놓아주세요",
     "show_less": "간략히 보기",
     "send_failed": "메일 전송에 실패했어요",
+    "send_changed_while_sending": "보내는 동안 메시지가 변경되었습니다. 확인한 후 다시 보내세요.",
     "send_timeout": "서버가 응답을 멈췄습니다. 다시 보내기 전에 보낸 편지함을 확인하세요. 메시지가 이미 발송되었을 수 있습니다.",
     "submission_quota": "서버에 이 계정의 보낸 메시지 기록이 너무 많습니다. Bulwark가 삭제할 수 있는 기록은 삭제했습니다. 이 문제가 계속되면 관리자에게 메일 발송 한도를 늘려 달라고 요청하세요.",
     "submission_limit": "한도에 도달하여 서버가 메시지 전송을 거부했습니다: {reason}",

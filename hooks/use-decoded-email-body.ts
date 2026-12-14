@@ -42,7 +42,13 @@ function isHtmlBodyEffectivelyEmpty(html: string): boolean {
  * under an empty outer body. Each takes the place of the message's own body
  * in the reader (useEmailBodyHtml) and adds its parts to the attachments.
  */
-export function useDecodedEmailBody(email: Email | null | undefined, blobClient: IJMAPClient | null | undefined, blobAccountId: string | undefined) {
+export function useDecodedEmailBody(
+  email: Email | null | undefined,
+  blobClient: IJMAPClient | null | undefined,
+  blobAccountId: string | undefined,
+  /** False until the message's body is shown (a conversation message off screen). */
+  enabled = true,
+) {
   // TNEF (winmail.dat) support
   const [tnefHtml, setTnefHtml] = useQuietState<string | null>(null);
   const [tnefText, setTnefText] = useQuietState<string | null>(null);
@@ -52,6 +58,26 @@ export function useDecodedEmailBody(email: Email | null | undefined, blobClient:
   const [embeddedEmailHtml, setEmbeddedEmailHtml] = useQuietState<string | null>(null);
   const [embeddedEmailText, setEmbeddedEmailText] = useQuietState<string | null>(null);
   const [embeddedEmailAttachments, setEmbeddedEmailAttachments] = useState<PostalMimeAttachment[]>(NO_POSTAL_ATTACHMENTS);
+
+  // What the decoding reads, as plain values: a keyword change (marking the
+  // message read) replaces the email object, and must not fetch and parse
+  // the same part again. Nothing is decoded before the message's own body
+  // has loaded, which decides whether the part stands in for it.
+  const emailId = email?.id;
+  const bodyLoaded = !!email?.bodyValues;
+  const tnefPart = email?.attachments?.find(att => isTnefAttachment(att.name, att.type));
+  const tnefBlobId = tnefPart?.blobId;
+  const tnefName = tnefPart?.name;
+  const tnefType = tnefPart?.type;
+  const tnefSize = tnefPart?.size;
+  const rfc822Part = email?.attachments?.find(att => att.type === 'message/rfc822' && att.blobId);
+  const rfc822BlobId = rfc822Part?.blobId;
+  const rfc822Name = rfc822Part?.name;
+  const rfc822Size = rfc822Part?.size;
+  const htmlPartId = email?.htmlBody?.[0]?.partId;
+  const outerHtml = htmlPartId ? email?.bodyValues?.[htmlPartId]?.value?.trim() ?? '' : '';
+  const textPartId = email?.textBody?.[0]?.partId;
+  const outerText = textPartId ? email?.bodyValues?.[textPartId]?.value?.trim() ?? '' : '';
 
   // Another message starts empty.
   useEffect(() => {
@@ -65,13 +91,13 @@ export function useDecodedEmailBody(email: Email | null | undefined, blobClient:
 
   // TNEF (winmail.dat) detection and processing
   useEffect(() => {
-    if (!email?.attachments || !blobClient) return;
+    if (!enabled || !bodyLoaded || !blobClient) return;
 
-    const tnefAtt = email.attachments.find(att => isTnefAttachment(att.name, att.type));
-    if (!tnefAtt?.blobId) {
-      debug.log('email', 'TNEF: No winmail.dat attachment found in email', email?.id);
+    if (!tnefBlobId) {
+      debug.log('email', 'TNEF: No winmail.dat attachment found in email', emailId);
       return;
     }
+    const tnefAtt = { blobId: tnefBlobId, name: tnefName, type: tnefType, size: tnefSize };
 
     debug.group('TNEF Processing', 'email');
     debug.log('email', 'Found TNEF attachment:', tnefAtt.name, 'type:', tnefAtt.type, 'blobId:', tnefAtt.blobId, 'size:', tnefAtt.size);
@@ -79,8 +105,7 @@ export function useDecodedEmailBody(email: Email | null | undefined, blobClient:
     // Check if the email already has a usable HTML body with real content
     // Outlook often forwards TNEF emails with an HTML body that's just Word
     // boilerplate (CSS + &nbsp;) - treat these as effectively empty.
-    const htmlPartId = email.htmlBody?.[0]?.partId;
-    const htmlValue = htmlPartId ? email.bodyValues?.[htmlPartId]?.value?.trim() : '';
+    const htmlValue = outerHtml;
     let hasRealHtmlBody = !!htmlValue;
     if (hasRealHtmlBody && htmlValue && isHtmlBodyEffectivelyEmpty(htmlValue)) {
       hasRealHtmlBody = false;
@@ -147,7 +172,7 @@ export function useDecodedEmailBody(email: Email | null | undefined, blobClient:
 
         debug.groupEnd();
       } catch (err) {
-        debug.error('TNEF processing failed for email', email?.id, err);
+        debug.error('TNEF processing failed for email', emailId, err);
         debug.groupEnd();
       }
     }
@@ -155,27 +180,23 @@ export function useDecodedEmailBody(email: Email | null | undefined, blobClient:
     processTnef();
 
     return () => { cancelled = true; };
-  }, [email, blobClient, blobAccountId, setTnefHtml, setTnefText]);
+  }, [enabled, bodyLoaded, emailId, tnefBlobId, tnefName, tnefType, tnefSize, outerHtml, blobClient, blobAccountId, setTnefHtml, setTnefText]);
 
   // Embedded message/rfc822 unwrapping
   // When Outlook forwards an email as an attachment, the outer email body is
   // often empty Word boilerplate and the real content is inside a message/rfc822
   // attachment. Detect this pattern and unwrap the embedded email.
   useEffect(() => {
-    if (!email?.attachments || !blobClient) return;
+    if (!enabled || !bodyLoaded || !blobClient) return;
 
     // Find message/rfc822 attachment
-    const rfc822Att = email.attachments.find(
-      att => att.type === 'message/rfc822' && att.blobId
-    );
-    if (!rfc822Att?.blobId) return;
+    if (!rfc822BlobId) return;
+    const rfc822Att = { blobId: rfc822BlobId, name: rfc822Name, size: rfc822Size };
     if ((rfc822Att.size ?? 0) > MAX_INLINE_PARSE_BYTES) return;
 
     // Only unwrap if the outer body is effectively empty
-    const htmlPartId = email.htmlBody?.[0]?.partId;
-    const htmlValue = htmlPartId ? email.bodyValues?.[htmlPartId]?.value?.trim() : '';
-    const textPartId = email.textBody?.[0]?.partId;
-    const textValue = textPartId ? email.bodyValues?.[textPartId]?.value?.trim() : '';
+    const htmlValue = outerHtml;
+    const textValue = outerText;
 
     const hasRealHtml = !!htmlValue && !isHtmlBodyEffectivelyEmpty(htmlValue);
     const hasRealText = !!textValue;
@@ -232,7 +253,7 @@ export function useDecodedEmailBody(email: Email | null | undefined, blobClient:
     unwrapEmbedded();
 
     return () => { cancelled = true; };
-  }, [email, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText]);
+  }, [enabled, bodyLoaded, rfc822BlobId, rfc822Name, rfc822Size, outerHtml, outerText, blobClient, blobAccountId, setEmbeddedEmailHtml, setEmbeddedEmailText]);
 
   return {
     tnefHtml,

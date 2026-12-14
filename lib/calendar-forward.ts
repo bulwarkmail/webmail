@@ -12,9 +12,11 @@ import type { CalendarEvent } from '@/lib/jmap/types';
 import type { ParsedMailto } from '@/lib/protocol-handlers/mailto';
 import { eventToICS } from '@/lib/calendar-ics-export';
 import {
-  findParticipantByEmails, formatEventSummary, formatInvitationSchedule, getInvitationActorSummary,
-  type InvitationFormatOptions, type InvitationMethod,
+  findParticipantByEmails,
+  getInvitationActorSummary,
+  type InvitationMethod,
 } from '@/lib/calendar-invitation';
+import { formatEventSummary, formatInvitationSchedule, type InvitationFormatOptions } from '@/lib/calendar-invitation-schedule';
 import { isOrganizer } from '@/lib/calendar-participants';
 
 export const FORWARD_ICS_NAME = 'invite.ics';

@@ -12,12 +12,12 @@ import { useManagedAccountStore } from '@/stores/managed-account-store';
 import type { VacationForward } from '@/lib/jmap/sieve-types';
 import { isPeriodBoundary } from '@/lib/sieve/period';
 import { ownDomains } from '@/lib/sieve/vacation-audience';
-import { sanitizeEmailHtml } from '@/lib/email-sanitization';
+import { sanitizeEmailHtml, sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { isValidEmail } from '@/lib/validation';
 import { Loader2, AlertTriangle, Eye, EyeOff, Check } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { VacationCalendarBlock, VacationFilterWarning } from './vacation-calendar-block';
 import { VacationTemplatePicker } from './vacation-template-picker';
 import type { FilledVacationTemplate } from '@/lib/vacation-templates';
@@ -698,7 +698,9 @@ export function VacationSettings() {
                         window.open(anchor.href, '_blank', 'noopener,noreferrer');
                       }
                     }}
-                    dangerouslySetInnerHTML={{ __html: payload.sanitizedHtml ?? '' }}
+                    // The reply nobody edited here is the server's as it is:
+                    // sanitized for this page, sent unchanged.
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtmlForPreview(payload.sanitizedHtml ?? '') }}
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground whitespace-pre-wrap">{payload.textBody}</p>

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -51,7 +52,7 @@ let server: Map<string, Email>;
 let removal: ReturnType<typeof deferred<void>>;
 let read: ReturnType<typeof deferred<void>>;
 function makeClient(owner = 'owner') {
-  return {
+  return makeClientDouble({
     getAccountId: () => owner, getSieveAccountId: () => null, getUsername: () => 'reader@example.invalid',
     getEmails: vi.fn(async () => ({ emails: clone([...server.values()]), total: server.size, hasMore: false })),
     getEmail: vi.fn(async (id: string) => clone(server.get(id)!)),
@@ -63,7 +64,7 @@ function makeClient(owner = 'owner') {
       await removal.promise; server.get(id)!.mailboxIds = { [destination]: true };
     }),
     restoreEmails: vi.fn(async (_points: unknown, _account?: string) => {}),
-  };
+  });
 }
 let client: ReturnType<typeof makeClient>;
 const spyOnErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});

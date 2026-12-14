@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/utils';
+import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
 import type { Mailbox } from '@/lib/jmap/types';
 
 const makeMailbox = (overrides: Partial<Mailbox> = {}): Mailbox => ({

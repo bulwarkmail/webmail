@@ -3,7 +3,8 @@ import { sanitizeEmailHtml } from "@/lib/email-sanitization";
 import { withoutAppOriginResources } from "@/lib/email-external-resources";
 import { emailListDate } from "@/lib/email-date";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
-import { formatDateTime, formatFileSize } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
+import { formatFileSize } from "@/lib/file-size";
 import type { InvitationPrint } from "@/lib/print/invitation-print";
 import type { MessagePrintFields } from "./message-print";
 

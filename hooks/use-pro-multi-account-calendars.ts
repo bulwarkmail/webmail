@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useCalendarStore, type CalendarAccountClient } from "@/stores/calendar-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import type { CalendarAccountClient } from "@/stores/calendar/types";
 import { useTaskStore } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";

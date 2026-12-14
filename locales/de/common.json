@@ -157,13 +157,6 @@
     "drafts_not_saved": "Mindestens eine geöffnete Nachricht konnte nicht als Entwurf gespeichert werden.",
     "seconds_left": "Noch {seconds, plural, one {# Sekunde} other {# Sekunden}}"
   },
-  "totp_reauth": {
-    "title": "Sitzung abgelaufen",
-    "description": "Ihr Zwei-Faktor-Code hat sich geändert. Geben Sie einen neuen Code aus Ihrer Authenticator-App ein, um fortzufahren.",
-    "oauth_hint": "Damit diese Abfrage nicht wiederkommt, bitten Sie Ihre Administration, die Anmeldung über OAuth einzuschalten (das integrierte OAuth von Stalwart oder einen externen Identitätsanbieter).",
-    "code_label": "Authentifizierungscode",
-    "verify": "Bestätigen"
-  },
   "ux_p3_words": {
     "appearance_description": "Ändern Sie, wie {appName} aussieht.",
     "text_size_app": "Skaliert den gesamten Text der App. 100 % ist die normale Größe.",
@@ -1235,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" ist größer, als der Server erlaubt ({max} pro Datei)",
     "attachments_total_too_large": "Die Anhänge würden das Limit des Servers von {max} pro Nachricht überschreiten",
     "send_failed": "E-Mail konnte nicht gesendet werden",
+    "send_changed_while_sending": "Die Nachricht wurde während des Sendens geändert. Prüfen Sie sie und senden Sie sie erneut.",
     "smime_sign_on": "S/MIME-Signatur aktiviert",
     "smime_sign_off": "S/MIME-Signatur deaktiviert",
     "smime_encrypt_on": "S/MIME-Verschlüsselung aktiviert",

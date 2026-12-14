@@ -93,7 +93,7 @@ export function compareMoveNodes(collator: Intl.Collator) {
   return (a: Sortable, b: Sortable): number => {
     const byRole = rolePosition(a.role) - rolePosition(b.role);
     if (byRole !== 0) return byRole;
-    // The user's own folders as the sidebar lists them (lib/utils.ts
+    // The user's own folders as the sidebar lists them (lib/mailbox-tree.ts
     // buildMailboxTree): a set order first, then years newest first.
     if (!a.role && !b.role) {
       const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);

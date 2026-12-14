@@ -11,6 +11,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Exercise the standard sidebar and prompt through MailApp and the real store.
 // Only unrelated surfaces and services are mocked. Account transitions below
@@ -102,11 +103,11 @@ async function renderMail() {
   await waitFor(() => expect(row()).toBeTruthy());
 }
 function fixtureClient() {
-  return {
+  return makeClientDouble({
     getAccountId: () => 'jmap-a', getServerUrl: () => 'https://a.example.test', getUsername: () => 'a@example.test',
     getCapabilities: () => ({}), getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     updateMailbox: vi.fn<IJMAPClient['updateMailbox']>(() => service.promise), getAllMailboxes: vi.fn().mockResolvedValue(initialBoxes()),
-  };
+  });
 }
 beforeEach(() => {
   clearAllHooks(); evictAll();

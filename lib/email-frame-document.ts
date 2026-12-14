@@ -1,4 +1,4 @@
-import type { MessageSpacing } from '@/stores/settings-store';
+import type { MessageSpacing } from '@/stores/settings-state';
 import { DARK_PENDING_CLASS, emailColorScheme, emailDarkModeCss, resolveColorSchemeMedia } from './email-dark-mode';
 import { HELD_LINK_CSS, holdFrameLinks } from './email-frame-links';
 import { NO_SAVE_MEDIA_CSS, restrictMediaControls } from './device-frame';

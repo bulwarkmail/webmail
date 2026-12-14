@@ -37,3 +37,14 @@ describe('destroyCalendarEventNotifications', () => {
     await expect(client.destroyCalendarEventNotifications(['n1'])).resolves.toBeUndefined();
   });
 });
+
+describe('destroyShareNotifications', () => {
+  it.each(['error', 'seterror', 'missing', 'notset', 'notsetnodesc'] as const)('rejects a dismissal the server did not accept (%s)', async (mode) => {
+    server.mode = mode;
+    await expect(client.destroyShareNotifications(['n1'])).rejects.toThrow('Failed to dismiss share notifications');
+  });
+
+  it('resolves when the notifications are gone', async () => {
+    await expect(client.destroyShareNotifications(['n1'])).resolves.toBeUndefined();
+  });
+});

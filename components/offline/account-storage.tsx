@@ -7,7 +7,7 @@ import { SettingItem, Select, ToggleSwitch } from '@/components/settings/setting
 import { OrgLockedNote } from '@/components/settings/org-locked-note';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { formatFileSize } from '@/lib/utils';
+import { formatFileSize } from '@/lib/file-size';
 import { chooseScope, clearAccount, disableOffline, dismissStoreReset, enableOffline, scopeForAccount, unsentCount } from '@/lib/offline/offline-mode';
 import { attachmentCapOptions, maxAttachmentMb, totalCapOptions, windowOptions } from '@/lib/offline/scope';
 import { isDesktopApp } from '@/lib/desktop/bridge';

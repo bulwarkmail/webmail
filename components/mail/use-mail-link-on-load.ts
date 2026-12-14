@@ -1,0 +1,92 @@
+"use client";
+
+import { useRef, useEffect } from "react";
+import { initialLinkSearch } from "@/hooks/use-lite-link-segments";
+import { consumePendingDeepLinkEntry } from "@/lib/deep-link-handoff";
+import { parseMailPath, type MailDeepLink } from "@/lib/deep-links";
+import { type IJMAPClient } from "@/lib/jmap/client-interface";
+import { type Email, type Mailbox } from "@/lib/jmap/types";
+
+export interface MailLinkOnLoadInput {
+  applyMailDeepLinkRef: React.RefObject<(link: MailDeepLink, opts?: { onLoad?: boolean | undefined; replyText?: string | undefined; fromAddress?: boolean | undefined; } | undefined) => Promise<void>>;
+  client: IJMAPClient | null;
+  deepLinkHandledRef: React.RefObject<boolean>;
+  emails: Email[];
+  initialMailLoadDone: boolean;
+  isAuthenticated: boolean;
+  linkSegments: string[] | undefined;
+  mailboxes: Mailbox[];
+  proTakingOver: boolean;
+  selectEmail: (email: Email | null) => void;
+  setDeepLinkPane: React.Dispatch<React.SetStateAction<"message" | "thread" | null>>;
+}
+
+/**
+ * The link the page was opened with, applied once the session and the folders
+ * are up, and the newest unread a generic new-mail notification asks for.
+ */
+export function useMailLinkOnLoad({
+  applyMailDeepLinkRef, client, deepLinkHandledRef, emails, initialMailLoadDone, isAuthenticated, linkSegments,
+  mailboxes, proTakingOver, selectEmail, setDeepLinkPane,
+}: MailLinkOnLoadInput) {
+  // The URL keeper below (useBrowserNavigation) rewrites the address bar as
+  // soon as the view initializes - long before the deep-link effect gets to
+  // run (it waits for the session and mailbox list) - which strips one-shot
+  // entry params like `?view=fullscreen`. Capture the query the page was
+  // actually opened with on first client render.
+  const initialSearchRef = useRef<string | null>(null);
+  if (initialSearchRef.current === null && typeof window !== "undefined") {
+    initialSearchRef.current = initialLinkSearch('mail');
+  }
+
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return;
+    // The standard page that renders while the Pro shell takes over leaves
+    // the address to the shell's own mail surface, which gets it through the
+    // handoff: opened here it would be read through the active login, opened
+    // in the reader and marked read before the shell decides about it.
+    if (proTakingOver) return;
+    if (!isAuthenticated || !client) return;
+    if (mailboxes.length === 0) {
+      // The account has no folders to open the link in: stop holding the reader open for it.
+      if (initialMailLoadDone) setDeepLinkPane(null);
+      return;
+    }
+    if (!initialMailLoadDone) return;
+
+    // Inside the Pro shell the route is /pro, so the link arrives through the
+    // handoff the redirect parked it in rather than as route params. Its query
+    // comes with it: the address bar may have none left by the first render.
+    const parked = linkSegments ? null : consumePendingDeepLinkEntry('mail');
+    if (parked?.search) initialSearchRef.current = parked.search;
+    const params = new URLSearchParams(initialSearchRef.current ?? window.location.search);
+    const segments = linkSegments ?? parked?.segments ?? [];
+    const link = parseMailPath(segments, params);
+    const openLatestUnread = params.get('openLatestUnread') === '1';
+
+    if (!link && !openLatestUnread) {
+      deepLinkHandledRef.current = true;
+      setDeepLinkPane(null);
+      return;
+    }
+
+    // The generic "New mail" toast (the preview API failed, so the worker
+    // couldn't name a message) needs the inbox loaded before it can pick the
+    // newest unread. Bail and let the effect re-run once `emails` arrives.
+    if (!link && openLatestUnread && emails.length === 0) return;
+
+    deepLinkHandledRef.current = true;
+
+    if (link) {
+      void applyMailDeepLinkRef.current(link, { onLoad: true, fromAddress: true }).finally(() => setDeepLinkPane(null));
+      return;
+    }
+
+    // emails are sorted receivedAt-desc, so the first unread is the newest.
+    const newestUnread = emails.find(e => !e.keywords?.$seen);
+    if (newestUnread) {
+      selectEmail(newestUnread);
+    }
+  }, [isAuthenticated, client, mailboxes.length, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver, applyMailDeepLinkRef, deepLinkHandledRef, setDeepLinkPane]);
+  return {  };
+}

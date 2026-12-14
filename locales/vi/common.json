@@ -157,13 +157,6 @@
     "drafts_not_saved": "Không thể lưu một hoặc nhiều thư đang mở dưới dạng thư nháp.",
     "seconds_left": "{seconds, plural, one {# giây} other {# giây}} còn lại"
   },
-  "totp_reauth": {
-    "title": "Phiên đã hết hạn",
-    "description": "Mã hai yếu tố của bạn đã thay đổi. Nhập mã mới từ ứng dụng xác thực của bạn để tiếp tục.",
-    "oauth_hint": "Để ngăn lời nhắc này quay lại, hãy yêu cầu quản trị viên của bạn bật đăng nhập OAuth (OAuth tích hợp của Stalwart hoặc nhà cung cấp danh tính bên ngoài).",
-    "code_label": "Mã xác thực",
-    "verify": "Xác minh"
-  },
   "ux_p3_words": {
     "appearance_description": "Thay đổi giao diện của {appName}.",
     "text_size_app": "Thay đổi cỡ toàn bộ chữ trong ứng dụng. 100% là cỡ bình thường.",
@@ -1241,6 +1234,7 @@
     "drop_files": "Thả tệp vào đây để đính kèm",
     "show_less": "Thu gọn",
     "send_failed": "Gửi email thất bại",
+    "send_changed_while_sending": "Thư đã thay đổi trong khi đang gửi. Hãy kiểm tra và gửi lại.",
     "send_offline": "Có vẻ như bạn đang ngoại tuyến. Thư vẫn ở đây; hãy gửi lại khi bạn kết nối mạng.",
     "archive_after_reply_queued": "Thư của bạn sẽ được gửi khi bạn trực tuyến trở lại. Thư gốc vẫn ở trong Hộp thư đến.",
     "send_timeout": "Máy chủ ngừng phản hồi. Hãy kiểm tra thư mục Đã gửi trước khi gửi lại — thư có thể đã được gửi đi.",

@@ -7,6 +7,7 @@
 
 import type { Email, Mailbox } from "./jmap/types";
 import { resolveMoveOwnerAccountId } from "./move-targets";
+import { readStoredRecord } from "./stored-record";
 
 const KEY = "bulwark.trashOrigin.v1";
 const KEPT = 2000;
@@ -14,18 +15,7 @@ const KEPT = 2000;
 type Store = Record<string, string>;
 
 function read(): Store {
-  try {
-    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    const out: Store = {};
-    for (const [id, mailboxId] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof mailboxId === "string") out[id] = mailboxId;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readStoredRecord(KEY, (mailboxId) => (typeof mailboxId === "string" ? mailboxId : undefined));
 }
 
 /** Notes the folder each message is in, as it goes to Trash. */

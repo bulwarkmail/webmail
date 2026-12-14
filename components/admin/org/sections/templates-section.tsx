@@ -7,7 +7,8 @@ import { TemplateBodyPreview } from '@/components/templates/template-body-previe
 import { Button } from '@/components/ui/button';
 import type { OrgTemplate } from '@/lib/admin/organisation-policy';
 import { restrictionKeysForPage } from '@/lib/admin/restriction-keys';
-import { cn, generateUUID } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { generateUUID } from '@/lib/uuid';
 import { RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Search, X } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Input } from "@/components/ui/input";
 import { IconButton, type IconButtonProps } from "@/components/ui/icon-button";

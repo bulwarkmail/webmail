@@ -4,6 +4,8 @@
  * from the browser lets through what the browser then fetches.
  */
 
+import { trimEndOf } from './trim-end';
+
 /**
  * An attribute's URL as the URL parser takes it: C0 controls and spaces
  * trimmed at both ends, tab, LF and CR removed anywhere. Nothing else goes:
@@ -12,8 +14,13 @@
  * relative to the document.
  */
 export function browserUrlInput(value: string): string {
-  // eslint-disable-next-line no-control-regex
-  return value.replace(/^[\u0000- ]+|[\u0000- ]+$/g, '').replace(/[\t\n\r]/g, '');
+  // Index loops, not a `[\u0000- ]+$` pattern: that one rescans every run of
+  // spaces inside the value and takes time quadratic in its length.
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) <= 0x20) start++;
+  while (end > start && value.charCodeAt(end - 1) <= 0x20) end--;
+  return value.slice(start, end).replace(/[\t\n\r]/g, '');
 }
 
 /** The URL the browser loads for `value` in a document based at `base`; null when it doesn't parse. */
@@ -63,7 +70,7 @@ export function parseSrcset(value: string): SrcsetCandidate[] {
     let url = value.slice(start, i);
     let descriptor = '';
     if (url.endsWith(',')) {
-      url = url.replace(/,+$/, '');
+      url = trimEndOf(url, ',');
     } else {
       const from = i;
       let depth = 0;

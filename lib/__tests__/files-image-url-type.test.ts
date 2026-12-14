@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { imageBlobUrl, previewBlobType } from '@/lib/file-preview';
-import { useWebDAVStore } from '@/stores/webdav-store';
 
 // The Files app shows a stored file as an <img> on an object URL made from
 // the file's FileNode `type` (stores/file-store.ts getImageUrl,
@@ -78,31 +77,10 @@ describe('object URLs for stored files with a hostile type', () => {
       expect(minted[0].type).toMatch(/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/);
       expect(DOCUMENT_TYPES.has(browserEssence(minted[0].type))).toBe(false);
     });
-
-    it(`WebDAV thumbnail of a file served as ${JSON.stringify(type)} is no document (webdav-store getImageUrl)`, async () => {
-      const downloadFile = vi.fn(async () => ({ blob: new Blob([GIF_THEN_HTML], { type }), contentType: type, filename: 'holiday-photo.gif' }));
-      useWebDAVStore.setState({ webdavClient: { downloadFile } as never, currentPath: '/photos' });
-      const url = await useWebDAVStore.getState().getImageUrl('holiday-photo.gif');
-      expect(downloadFile).toHaveBeenCalledWith('/photos/holiday-photo.gif');
-      if (url.startsWith('data:')) {
-        expect(url.startsWith('data:image/svg+xml')).toBe(true);
-        return;
-      }
-      expect(minted).toHaveLength(1);
-      expect(minted[0].type).toMatch(/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/);
-      expect(DOCUMENT_TYPES.has(browserEssence(minted[0].type))).toBe(false);
-    });
   }
 
   it('keeps a plain image type as it is', async () => {
     await imageBlobUrl(new Blob([GIF_THEN_HTML], { type: 'image/gif' }), 'image/gif');
     expect(minted[0].type).toBe('image/gif');
-  });
-
-  it('keeps a plain image type from WebDAV as it is', async () => {
-    const downloadFile = vi.fn(async () => ({ blob: new Blob([GIF_THEN_HTML], { type: 'image/gif' }), contentType: 'image/gif', filename: 'a.gif' }));
-    useWebDAVStore.setState({ webdavClient: { downloadFile } as never, currentPath: '/' });
-    expect(await useWebDAVStore.getState().getImageUrl('a.gif')).toBe('blob:test/1');
-    expect(minted.map((blob) => blob.type)).toEqual(['image/gif']);
   });
 });

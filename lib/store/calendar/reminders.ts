@@ -11,7 +11,8 @@
 import { format, parseISO } from 'date-fns';
 import { buildAlertKey, computeFireTime, computeTaskFireTime, getEffectiveAlerts, parseAlertOffset } from '@/lib/calendar-alerts';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
-import { normalizeCalendarEventLike, parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import { findJoinLink, type EventPlaces } from '@/lib/event-links';
 import type { Calendar, CalendarEvent, CalendarEventAlert, CalendarTask } from '@/lib/jmap/types';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';

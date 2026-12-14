@@ -3,14 +3,15 @@ import { isSharedOut } from '@/lib/mailbox-shared-out';
 import { ArchiveEmailsError } from "@/lib/jmap/archive-error";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { useSettingsStore, type ArchiveMode } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { ArchiveMode } from "@/stores/settings-state";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { allowEmailMove, createMailboxWithHooks, emitEmailMove } from "@/lib/plugin-mail-hooks";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { moveSourceMailboxId } from "@/stores/email/moves";
-import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isClientOnScreen, loginClient, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch } from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
@@ -77,7 +78,7 @@ export async function ensureArchiveMailbox(opts: {
 
   const viewMailbox = opts.mailboxes.find(m => m.id === opts.selectedMailboxId);
   const scopeId = opts.accountId ?? (viewMailbox?.isShared ? viewMailbox.accountId : undefined);
-  const mailCapability = opts.client.getAccountCapability?.('urn:ietf:params:jmap:mail', scopeId) as
+  const mailCapability = opts.client.getAccountCapability('urn:ietf:params:jmap:mail', scopeId) as
     { mayCreateTopLevelMailbox?: boolean } | undefined;
   // Only an explicit account-level denial prevents creating the root Archive.
   // Existing Archives (and their year/month child folders) are unaffected.
@@ -301,7 +302,9 @@ export async function refreshMailboxesForViewingAccount(fallbackClient: IJMAPCli
     const client = resolveActionClient(fallbackClient);
     const mailboxes = await client.getMailboxes();
     if (viewingId) {
-      // Kept per login, so it is written under that login also after an account switch.
+      // Kept per login, so it is written under that login also after an
+      // account switch, as long as that login is still signed in.
+      if (loginClient(viewingId) !== client) return;
       setEmailState((state) => ({
         accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
       }));

@@ -1,7 +1,8 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LinkDeviceSection, AccountSecuritySettings } from '../account-security-settings';
+import { AccountSecuritySettings } from '../account-security-settings';
+import { LinkDeviceSection } from '../link-device-section';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import { useAuthStore } from '@/stores/auth-store';

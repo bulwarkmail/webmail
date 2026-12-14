@@ -18,7 +18,7 @@ import { AdminSaveBar } from '@/components/admin/save-bar';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { DelegationEditor } from './delegation-editor';
 import { ConfigTextItem, ConfigToggleItem, ConfigSelectItem, inputClass } from '@/components/admin/config-items';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
 import { AdminAccountsSection, type AdminAccountServerOption } from './_admin-accounts-section';

@@ -1,7 +1,8 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useSidebarApps } from '@/hooks/use-sidebar-apps';
-import { useSettingsStore, type SidebarApp } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { SidebarApp } from '@/stores/settings-state';
 import { APP_FRAME_ORIGINS_COOKIE, parseAppFrameOrigins } from '@/lib/security/app-frame-origins';
 
 function cookieOrigins(): string[] {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { isReplaySafeRequest } from '../jmap/core/client';
+import { isReplaySafeRequest } from '../jmap/core/session';
 import { RequestTimeoutError } from '../jmap/core/errors';
 
 /**

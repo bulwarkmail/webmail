@@ -6,7 +6,7 @@ import {
   parseSubscriptionTombstones,
   SUBSCRIPTION_TOMBSTONE_TTL_MS,
 } from '../calendar-subscription-sync';
-import type { ICalSubscription } from '@/stores/calendar-store';
+import type { ICalSubscription } from '@/stores/calendar/types';
 
 function makeSubscription(overrides: Partial<ICalSubscription> = {}): ICalSubscription {
   return {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Pencil, Trash2, Star, Copy, CopyPlus, Eye, LayoutTemplate } from '@/components/icons';
 import { SearchField } from '@/components/ui/search-field';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Dialog } from '@/components/ui/dialog';

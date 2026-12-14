@@ -2,13 +2,15 @@
 
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { useCalendarStore, CalendarViewMode } from '@/stores/calendar-store';
-import { useSettingsStore, type MonthTimedEventStyle } from '@/stores/settings-store';
+import { useCalendarStore } from '@/stores/calendar-store';
+import type { CalendarViewMode } from '@/stores/calendar/types';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { MonthTimedEventStyle } from '@/stores/settings-state';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { formatDisplayHour } from '@/lib/calendar-display-range';
 import { FreeBusyShareSetting } from './free-busy-share-setting';
 import { EVENT_LENGTHS, type EventLength } from '@/lib/calendar-event-length';

@@ -11,10 +11,11 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
   createSlotInstance: (...args: unknown[]) => createSlotInstance(...args),
 }));
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
+let locale = 'en';
 vi.mock('next-intl', () => ({
   useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key),
   useMessages: () => ({}),
-  useLocale: () => 'en',
+  useLocale: () => locale,
   useFormatter: () => ({ dateTime: String, relativeTime: String, number: String }),
 }));
 vi.mock('@/hooks/use-media-query', () => ({
@@ -36,11 +37,11 @@ const { useAuthStore } = await import('@/stores/auth-store');
 const { usePluginStore } = await import('@/stores/plugin-store');
 const { useThemeStore } = await import('@/stores/theme-store');
 
-function activate(id: string, name: string, slots: string[]) {
+function activate(id: string, name: string, slots: string[], locales?: InstalledPlugin['locales']) {
   const plugin: InstalledPlugin = {
     id, name, version: '1.0.0', author: '', description: '', type: 'ui-extension',
     permissions: ['ui:settings-section'], grantedPermissions: ['ui:settings-section'], entrypoint: 'index.js',
-    enabled: true, status: 'running', settings: {},
+    enabled: true, status: 'running', settings: {}, ...(locales ? { locales } : {}),
   };
   registry.register({
     plugin, code: '', tier: 'untrusted',
@@ -63,6 +64,7 @@ beforeEach(() => {
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) } as never);
 });
 afterEach(() => {
+  locale = 'en';
   for (const p of registry.all()) registry.deregister(p.plugin.id);
   vi.unstubAllGlobals();
 });
@@ -120,6 +122,28 @@ describe('Settings plugin pages', () => {
     const { container } = render(<SettingsApp linkSegments={['plugin:showcase']} />);
 
     await waitFor(() => expect(container.querySelector('[data-plugin-slot="settings-page"]')).not.toBeNull());
+  });
+
+  it('names the entry in the language of the app when the plugin translates its name', () => {
+    const locales = { de: { 'Custom domains': 'Eigene Domains' }, 'pt-BR': { 'Custom domains': 'Domínios próprios' } };
+    activate('domains', 'Custom domains', ['settings-page'], locales);
+    activate('smime', 'S/MIME', ['settings-section'], { de: { 'S/MIME': 'S/MIME-Zertifikate' } });
+
+    locale = 'de';
+    const { unmount } = render(<SettingsApp linkSegments={[]} />);
+    expect(screen.getByTestId('settings-tab-plugin-page:domains').textContent).toContain('Eigene Domains');
+    expect(screen.getByTestId('settings-tab-plugin:smime').textContent).toContain('S/MIME-Zertifikate');
+    unmount();
+
+    locale = 'pt-BR';
+    const second = render(<SettingsApp linkSegments={[]} />);
+    expect(screen.getByTestId('settings-tab-plugin-page:domains').textContent).toContain('Domínios próprios');
+    second.unmount();
+
+    locale = 'fr';
+    render(<SettingsApp linkSegments={[]} />);
+    expect(screen.getByTestId('settings-tab-plugin-page:domains').textContent).toContain('Custom domains');
+    expect(screen.getByTestId('settings-tab-plugin:smime').textContent).toContain('S/MIME');
   });
 
   it('opens the page from a /settings/plugin-page:<id> link', async () => {

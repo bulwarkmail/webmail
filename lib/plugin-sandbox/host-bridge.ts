@@ -10,6 +10,7 @@
 import type { HostFeaturesView, InstalledPlugin, SlotName, PluginTier } from '../plugin-types';
 import { dispatchApiCall } from './host-api';
 import { closeEventStreamsOf } from './event-streams';
+import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
 export type { RegionalSnapshot };
@@ -20,12 +21,13 @@ import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
 import { effectiveSettings } from '../plugin-settings';
 import { clampSlotHeight, clampSlotWidth, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
-import { resolveDateLocale } from '../utils';
+import { resolveDateLocale } from '../date-format';
 import { tablesFor } from './plugin-i18n';
 import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
-import { useSettingsStore, type DateLocale } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { DateLocale } from '@/stores/settings-state';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
@@ -544,7 +546,9 @@ export class SandboxInstance {
             const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe });
             this.send({ type: 'api-response', id, ok: true, result });
           } catch (err) {
-            this.send({ type: 'api-response', id, ok: false, error: (err as Error).message ?? String(err) });
+            // The sandbox recreates an Error from this. Outcomes a plugin
+            // handles itself keep their name and code (api-errors.ts).
+            this.send({ type: 'api-response', id, ok: false, ...apiErrorFields(err) });
           }
         })();
         return;

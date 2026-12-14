@@ -4,36 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
-import { fromWallClock, getEffectiveTimeZone, listTimeZones, parseLocalDateTime, toLocalDateTime } from "@/lib/timezone";
+import { getEffectiveTimeZone, listTimeZones, toLocalDateTime } from "@/lib/timezone";
+import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
 import type { MeetingPoll } from "@/lib/calendar/meeting-polls";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useSettingsStore } from "@/stores/settings-store";
 import { suggestTimes, visibleCalendarOwners } from "./find-a-time";
-import type { Calendar, CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
-
-export function instant(value: string, zone: string) {
-  const wall = parseLocalDateTime(value);
-  if (!wall) return null;
-  const time = fromWallClock(wall, zone);
-  return toLocalDateTime(time.toISOString(), zone).slice(0, 16) === value ? time.getTime() : null;
-}
-
-export function pollEvent(poll: Pick<MeetingPoll, "title" | "zone" | "minutes"> & { guests: {email: string}[] }, start: number): Partial<CalendarEvent> {
-  const utcStart = new Date(start).toISOString();
-  return {
-    id: "", calendarIds: {}, title: poll.title, timeZone: poll.zone, utcStart,
-    utcEnd: new Date(start + poll.minutes * 60000).toISOString(),
-    start: toLocalDateTime(utcStart, poll.zone), duration: "PT" + poll.minutes + "M",
-    participants: Object.fromEntries(poll.guests.map(({email}, i) => ["guest" + i, {
-      "@type": "Participant", email, name: email, roles: { attendee: true }, calendarAddress: "mailto:" + email,
-      kind: "individual", participationStatus: "needs-action", expectReply: true,
-      description: null, sendTo: null, participationComment: null, scheduleAgent: "server",
-      scheduleForceSend: false, scheduleId: null, scheduleSequence: 0, scheduleStatus: null,
-      scheduleUpdated: null, invitedBy: null, delegatedTo: null, delegatedFrom: null,
-      memberOf: null, locationId: null, language: null, links: null,
-    } satisfies CalendarParticipant])),
-  };
-}
+import type { Calendar, CalendarEvent } from "@/lib/jmap/types";
 
 interface Props { client?: IJMAPClient | null; calendars?: Calendar[]; slot: number; onClose: () => void; schedule: (event: Partial<CalendarEvent>) => void }
 const field = "block w-full min-w-0 rounded border border-border bg-background p-2 text-sm";
@@ -46,7 +23,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
     if (!client) return;
     const fields = new FormData(form);
     const zone = String(fields.get("zone"));
-    const deadline = instant(String(fields.get("deadline")), zone);
+    const deadline = wallTimeInstant(String(fields.get("deadline")), zone);
     const minutes = Number(fields.get("minutes"));
     const emails = String(fields.get("emails")).split(/[\s,;]+/).filter(Boolean);
     if (!deadline || deadline <= Date.now() || deadline > Date.now() + 365 * 86400000 ||
@@ -107,7 +84,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
         const form = new FormData(e.currentTarget);
         const zone = String(form.get("zone"));
         void run({ action:"create", title:form.get("title"), zone, minutes:Number(form.get("minutes")),
-          starts:form.getAll("start").map(v => instant(String(v),zone)), deadline:instant(String(form.get("deadline")),zone),
+          starts:form.getAll("start").map(v => wallTimeInstant(String(v),zone)), deadline:wallTimeInstant(String(form.get("deadline")),zone),
           emails:String(form.get("emails")).split(/[\s,;]+/).filter(Boolean) });
       }}>
         <fieldset className="space-y-3" disabled={busy}>
@@ -157,7 +134,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
             <p>{poll.minutes} minutes, {poll.zone}. Deadline {format(poll.deadline)}. {poll.guests.filter(g=>g.votes.length).length} of {poll.guests.length} voted.</p>
             {poll.starts.map((time,i) => <div key={time} className="flex flex-wrap justify-between gap-2">
               <span>{format(time)}<br/>{poll.guests.filter(g=>["yes","prefer"].includes(g.votes[i])).length} available, {poll.guests.filter(g=>g.votes[i]==="prefer").length} preferred</span>
-              {poll.status === "closed" && time > Date.now() && <Button aria-label={"Create event for " + format(time)} variant="outline" onClick={() => {onClose(); schedule(pollEvent(poll,time));}}>Create event</Button>}
+              {poll.status === "closed" && time > Date.now() && <Button aria-label={"Create event for " + format(time)} variant="outline" onClick={() => {onClose(); schedule(meetingEvent(poll,time));}}>Create event</Button>}
             </div>)}
             {open && <p>Send each link only to its guest. Anyone with it can vote for them.</p>}
             {open && poll.guests.map(guest => <label key={guest.email} className="block break-words">{guest.email}
