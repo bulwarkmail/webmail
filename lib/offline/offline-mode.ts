@@ -54,15 +54,12 @@ import { setOutboxHooks, type OutboxHooks } from './outbox-hooks';
 import {
   heldFile,
   holdFile,
-  isLocalBlobId,
   queueSend,
   readLocalDrafts,
   readQueue,
   type OutboxEntry,
-  type OutboxError,
-  type OutboxSummary,
-  type PolicyFingerprint,
 } from './queue';
+import { isLocalBlobId, type OutboxError, type OutboxSummary, type PolicyFingerprint } from '@/lib/store/outbox/items';
 import { clearHandoffs } from '@/lib/launch-handoff';
 import {
   clearEvicted,
@@ -97,7 +94,8 @@ import { isStandaloneDisplayMode } from '@/lib/standalone-display';
 import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
 import { flushQueue, LOOKUP_WAIT_MS, SENDING_STALE_MS, settleStaleSends } from './flush';
-import { LEGACY_DB_NAME, moveLegacyOutbox, strandedLegacyMessages } from './migrate-legacy';
+import { moveLegacyOutbox, strandedLegacyMessages } from './migrate-legacy';
+import { LEGACY_DB_NAME } from './legacy-db-name';
 import { deleteShellCaches, tellServiceWorker } from './shell';
 import { rememberLost } from './lost';
 import { forgetEvictedSecrets } from './evicted-secrets';

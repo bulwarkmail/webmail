@@ -8,7 +8,8 @@
 
 import { create } from 'zustand';
 import { DEFAULT_SCOPE, NO_TOTAL_LIMIT, type StoreScope, type StoreUsage } from '@/lib/store/area';
-import type { ConflictEntry, LocalDraftRow, OutboxEntry, OutboxError } from './queue';
+import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
+import type { OutboxError } from '@/lib/store/outbox/items';
 import type { PersistState } from './storage-health';
 import type { SyncProgress } from './sync-progress';
 
