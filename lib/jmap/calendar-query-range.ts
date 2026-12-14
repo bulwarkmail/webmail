@@ -7,9 +7,10 @@ import type { CalendarEventFilter } from './types';
 
 /**
  * Whether an expanded CalendarEvent/query failed on the server's cap on
- * occurrences per query: `cannotCalculateOccurrences` on Stalwart 1.0,
- * `invalidArguments` ("The number of expanded recurrences exceeds the server
- * limit") on 0.16.
+ * occurrences per query: `cannotCalculateOccurrences` on Stalwart. The
+ * `invalidArguments` form that names the limit ("The number of expanded
+ * recurrences exceeds the server limit", as Stalwart 0.16 said it) counts
+ * too.
  */
 export function isOccurrenceLimitError(error: unknown): boolean {
   const type = jmapErrorType(error);
@@ -19,8 +20,8 @@ export function isOccurrenceLimitError(error: unknown): boolean {
 
 /**
  * Whether a CalendarEvent get or query failed on its `timeZone` argument:
- * Stalwart 1.0 answers a zone its time zone database lacks with
- * `invalidArguments` "Invalid timeZone \"X\"" (0.16 reads it as UTC).
+ * Stalwart answers a zone its time zone database lacks with
+ * `invalidArguments` "Invalid timeZone \"X\".
  */
 export function isTimeZoneRefusal(type: string | undefined, description: string | undefined): boolean {
   return type === 'invalidArguments' && /invalid timeZone/i.test(description ?? '');

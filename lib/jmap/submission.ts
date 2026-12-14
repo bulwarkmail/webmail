@@ -66,8 +66,8 @@ export class SubmissionSteps {
   private submissionPrunedAt = new Map<string, number>();
   /**
    * Shared accounts that advertise EmailSubmission but refused this login's
-   * calls with `forbidden` - on 0.16, an account that only shared an address
-   * book or a calendar. Left out of getSubmissionAccountIds for the session.
+   * calls with `forbidden` (Stalwart 0.16 did so for an account that only
+   * shared an address book or a calendar). Left out of getSubmissionAccountIds for the session.
    */
   private refusedSubmissionAccounts = new Set<string>();
   /** Accounts where making room found nothing to free, until when (epoch ms). */
@@ -721,8 +721,7 @@ export class SubmissionSteps {
     // submissions once an account holds `maxSubmissions` records, so drop it
     // now. Stalwart's destroy only removes the record, never the queued
     // message; other servers are left to the prune. Decided by the request,
-    // not the created undoStatus, which 0.16.10-0.16.16 report as final even
-    // for a held send.
+    // not the created undoStatus (see prunableSubmissionIds).
     const submissionToDestroy = !delayedUntil &&
       this.c.api.hasAccountCapability('urn:stalwart:jmap', submissionAccountId)
       ? emailSubmissionId
@@ -1111,10 +1110,10 @@ export class SubmissionSteps {
     );
     const keywords = srcResp?.list?.[0]?.keywords ?? {};
 
-    // No onSuccessDestroyOriginal: Stalwart before 0.16.15 destroys the wrong
-    // id with it (support.stalw.art #1150), and from 0.16.15 it destroys the
-    // source even when the copy failed (over quota, not found), so a failed
-    // move lost the message. Destroy the source only once the copy exists.
+    // No onSuccessDestroyOriginal: Stalwart destroyed the source with it even
+    // when the copy failed (over quota, not found; seen on 0.16, not probed
+    // on 1.x), so a failed move lost the message. Destroy the source only
+    // once the copy exists.
     const response = await sendBatch(this.c.transport, [
       call("Email/copy", {
         fromAccountId,
@@ -1956,10 +1955,11 @@ export class SubmissionSteps {
       if (prunable.length === 0) return 0;
       return (await this.destroyEmailSubmissions(prunable, accountId)).length;
     } catch (error) {
-      // Stalwart 0.16 lists an account that shared only an address book or a
-      // calendar with the submission capability, then refuses its records
-      // ("You are not an owner of account ..."). Nothing of this login's is
-      // there, so the account is left alone for the rest of the session.
+      // An account that lists the submission capability may still refuse its
+      // records ("You are not an owner of account ...", Stalwart 0.16 for an
+      // account that shared only an address book or a calendar). Nothing of
+      // this login's is there, so the account is left alone for the rest of
+      // the session.
       if (jmapErrorType(error) === 'forbidden' && accountId !== this.getSubmissionAccountId()) {
         this.refusedSubmissionAccounts.add(accountId);
         debug.log('email', `[EmailSubmission] ${accountId} refuses this login's submissions; not asking again`);

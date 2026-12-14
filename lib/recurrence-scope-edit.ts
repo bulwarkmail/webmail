@@ -60,23 +60,17 @@ const ANNOUNCED_KEYS = [
  * `series`, a change to the series `master` its attendees are told of, with
  * the SEQUENCE of the series and of each of its changed occurrences one up.
  *
- * 0.16 (0.16.6 to 0.16.23) sends the change of one occurrence with that
- * occurrence's SEQUENCE raised, but does not keep the raise itself (in
- * organizer.rs the list of components to raise is shadowed for such
- * changes). A later change of every occurrence that does not raise the
- * number again - a new title - then carried a lower SEQUENCE for that
- * occurrence than the attendee's copy has, and the attendee's server
- * refused the whole change as out of sequence: the mail arrived, the copy
- * stayed as it was (live on 0.16.23). One up from what the organizer's
- * copy holds is at least what the attendees got. 1.0 raises every
- * occurrence's SEQUENCE the same way itself for a change it announces, and
- * keeps a number it would have given (live: the same result with and
- * without).
+ * Stalwart raises every occurrence's SEQUENCE the same way itself for a
+ * change it announces, and keeps a number it would have given (live: the
+ * same result with and without). An organizer's copy stored by 0.16 may hold
+ * a lower SEQUENCE for an occurrence than its attendees got (0.16 sent the
+ * raise without keeping it); one up from what the copy holds is at least
+ * what the attendees got.
  *
  * `master` is the series as the server holds it right before the write
  * (EventUpdateOptions.fromCurrent): a copy read earlier - a series opened
  * from a link while another client changed it - gave a lower number than
- * the attendees had, which 0.16 took and they refused, and a pointer into an
+ * the attendees had, which their servers refused, and a pointer into an
  * override removed meanwhile failed the whole save. An override `series`
  * rewrites, built on that copy, goes at least one above the series.
  */
@@ -199,7 +193,7 @@ function isFirstOccurrence(event: CalendarEvent, master: CalendarEvent): boolean
  * kept every occurrence before). The overrides from `occurrence` on go as
  * well: a rule that ends does not end them, and each kept its occurrence -
  * a changed one showed on in the old series, next to the new one (live on
- * 1.0 and 0.16.23). Resolves to what puts the series back, for a rollback -
+ * 1.0). Resolves to what puts the series back, for a rollback -
  * its rules as they were and those overrides - whether the attendees were
  * told, and the overrides, for the new series; null when a plugin stopped
  * the truncation.

@@ -192,8 +192,7 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
         // A bare `keep;` delivers to the "default place", which on Stalwart is
         // Junk for a message its spam filter has already classified, so an
         // allow-list rule made with "Keep" would change nothing. An explicit
-        // `fileinto "INBOX"` is honored over the spam verdict (#1027), but
-        // only from Stalwart 0.16.22; older versions still move it to Junk.
+        // `fileinto "INBOX"` is honored over the spam verdict (#1027).
         return 'fileinto "INBOX";';
       case 'stop':
         return 'stop;';
@@ -201,8 +200,8 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
   });
 }
 
-// Stalwart maps its spam verdict to 100 % (0.16.0) or to a graded value where
-// 50 % is the spam threshold (0.16.19+), so ">= 50" matches "is spam" on both.
+// Stalwart maps its spam verdict to a graded value where 50 % is the spam
+// threshold, so ">= 50" matches "is spam".
 const SPAM_GUARD = 'not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50"';
 const SPAM_GUARD_REQUIRES = ['spamtestplus', 'relational', 'comparator-i;ascii-numeric'];
 
