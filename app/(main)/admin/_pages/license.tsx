@@ -17,7 +17,9 @@ import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { docsLinkClass } from '@/components/admin/docs-link';
+import { nextRun, timeAgo } from './time-text';
 
 // System > Licence. A licence is a support subscription: Bulwark is free
 // software and every feature works without one, so nothing on this page
@@ -38,7 +40,12 @@ const ENTITLEMENT_LABELS: Record<string, string> = {
   listing: 'Listing as a supporter',
 };
 
-const linkClass = 'inline-flex items-center gap-1 underline';
+const linkClass = `inline-flex items-center gap-1 ${docsLinkClass}`;
+
+/** The time stands alone in its row here, so it starts with a capital ("Never", "Just now"). */
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 export function normaliseActivationCode(raw: string | null | undefined): string | null {
   const code = (raw ?? '').trim().toUpperCase();
@@ -60,25 +67,6 @@ function formatDay(iso: string, utc = false): string {
   return new Date(iso).toLocaleDateString(undefined, {
     year: 'numeric', month: 'long', day: 'numeric', ...(utc ? { timeZone: 'UTC' } : {}),
   });
-}
-
-function timeAgo(iso: string | null): string {
-  if (!iso) return 'Never';
-  const d = Date.now() - new Date(iso).getTime();
-  if (d < 0) return new Date(iso).toLocaleString();
-  const m = Math.floor(d / 60000);
-  if (m < 1) return 'Just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h} hours ago`;
-  return `${Math.floor(h / 24)} days ago`;
-}
-
-/** When the next sync goes out; a time already past means it is due. */
-function nextRun(iso: string | null): string {
-  if (!iso) return '-';
-  const at = new Date(iso);
-  return at.getTime() <= Date.now() ? 'Due now' : at.toLocaleString();
 }
 
 function isHttpUrl(url: string): boolean {
@@ -564,7 +552,7 @@ export function LicensePage() {
               description={sync.lastSyncOk === false && sync.lastSyncError ? `Failed: ${sync.lastSyncError}` : undefined}
             >
               <div className="flex flex-wrap items-center gap-1.5" data-testid="license-last-sync">
-                <span className="text-sm text-foreground">{timeAgo(sync.lastSyncAt)}</span>
+                <span className="text-sm text-foreground">{capitalized(timeAgo(sync.lastSyncAt))}</span>
                 {sync.lastSyncOk === true && <Badge tone="success">OK</Badge>}
                 {sync.lastSyncOk === false && <Badge tone="danger">Failed</Badge>}
               </div>
@@ -595,9 +583,16 @@ export function LicensePage() {
               Sync now
             </Button>
           </div>
-          <pre data-testid="license-report-preview" className="text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
-            {JSON.stringify(data.reportPreview, null, 2)}
-          </pre>
+          {/* One click away instead of a page-long block of JSON. */}
+          <details className="group">
+            <summary className="cursor-pointer text-sm font-medium text-primary hover:underline">
+              <span className="group-open:hidden">Show the report</span>
+              <span className="hidden group-open:inline">Hide the report</span>
+            </summary>
+            <pre data-testid="license-report-preview" className="mt-2 text-xs bg-muted/50 rounded-md p-3 overflow-x-auto max-h-96">
+              {JSON.stringify(data.reportPreview, null, 2)}
+            </pre>
+          </details>
         </SettingsSection>
 
         {notices.length > 0 && (

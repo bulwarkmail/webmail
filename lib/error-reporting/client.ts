@@ -114,10 +114,6 @@ export function configureErrorReporting(settings: ClientSettings | null): void {
   if (on) for (const report of queued) deliver(report);
 }
 
-export function isErrorReportingOn(): boolean {
-  return !!state().settings;
-}
-
 /** A route change or a JMAP call, kept for the next report. */
 export function addBreadcrumb(category: Breadcrumb['category'], message: string): void {
   const s = state();

@@ -122,9 +122,9 @@ describe('version-check across an upgrade (#913)', () => {
     });
   });
 
-  describe('selectBanner', () => {
-    it('does not show a banner for a status cached by the previous version', async () => {
-      const { selectBanner, selectHasUpdate } = await import('@/stores/update-store');
+  describe('selectHasUpdate', () => {
+    it('reports no update for a status cached by the previous version', async () => {
+      const { selectHasUpdate } = await import('@/stores/update-store');
       const state = {
         status: statusFor('1.7.8', '1.9.0', true),
         loading: false,
@@ -133,12 +133,11 @@ describe('version-check across an upgrade (#913)', () => {
         startPolling: () => {},
         stopPolling: () => {},
       };
-      expect(selectBanner(state)).toBeNull();
       expect(selectHasUpdate(state)).toBe(false);
     });
 
-    it('still shows a banner for a status from the running version', async () => {
-      const { selectBanner, selectHasUpdate } = await import('@/stores/update-store');
+    it('still reports an update for a status from the running version', async () => {
+      const { selectHasUpdate } = await import('@/stores/update-store');
       const state = {
         status: statusFor('1.9.0', '1.9.1', true),
         loading: false,
@@ -147,7 +146,6 @@ describe('version-check across an upgrade (#913)', () => {
         startPolling: () => {},
         stopPolling: () => {},
       };
-      expect(selectBanner(state)?.severity).toBe('normal');
       expect(selectHasUpdate(state)).toBe(true);
     });
   });

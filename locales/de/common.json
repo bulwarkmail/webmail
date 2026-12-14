@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Betroffene Konten schätzen",
+    "description": "Geben Sie pro Zeile eine Kontoadresse und danach die Gruppenadressen ein. Trennen Sie Adressen mit Leerzeichen oder Kommas. Bis zu 5.000 Zeilen und 512 KiB Text. Bulwark prüft nur diese Stichprobe im Browser. Beim Schließen wird die Eingabe gelöscht.",
+    "sample": "Konto- und Gruppenadressen",
+    "estimate": "Auswirkungen schätzen",
+    "clear": "Eingabe löschen",
+    "cancel": "Abbrechen",
+    "failed": "Die Auswirkungen konnten nicht berechnet werden. Prüfen Sie die Eingabe und versuchen Sie es erneut.",
+    "limit": "Geben Sie höchstens 5.000 Zeilen und 512 KiB Text ein.",
+    "duplicate": "Doppeltes Konto in Zeile {line}. Fassen Sie die Gruppen in einer Zeile zusammen.",
+    "invalid": "Prüfen Sie die Adressen in Zeile {line}. Jede Zeile benötigt eine Kontoadresse und darf bis zu 4.096 Zeichen enthalten.",
+    "empty": "Geben Sie mindestens ein Konto ein.",
+    "result": "Bei {affected} von {total} Konten in dieser Stichprobe würden sich die wirksamen Einstellungen ändern."
+  },
+  "guest_schedule": {
+    "loading": "Wird geladen…",
+    "duration": "{minutes} Minuten. Zeitzone {zone}.",
+    "poll": "Terminumfrage",
+    "closed": "Die Abstimmung ist beendet.",
+    "unavailable": "Umfrage nicht verfügbar. Prüfen Sie die Einladung oder versuchen Sie es später erneut.",
+    "deadline": "Abstimmung bis {date}",
+    "saved": "Stimme gespeichert. Sie können Ihre Auswahl bis zum Ende der Abstimmung ändern.",
+    "failed": "Die Stimme konnte nicht gespeichert werden. Prüfen Sie, ob die Umfrage noch läuft.",
+    "yes": "Verfügbar",
+    "prefer": "Bevorzugt",
+    "no": "Nicht verfügbar",
+    "save": "Stimme speichern",
+    "booking": "Terminanfrage",
+    "inactive": "Diese Anfrage ist nicht mehr aktiv. Verwenden Sie den ursprünglichen Link oder wenden Sie sich an die einladende Person.",
+    "limit": "Zu viele Anfragen. Versuchen Sie es später erneut.",
+    "conflict": "Der Termin oder die Anfrage hat sich geändert. Aktualisieren Sie die Seite, um die aktuellen Zeiten zu sehen.",
+    "invalid": "Prüfen Sie Ihre E-Mail-Adresse und die Uhrzeit.",
+    "paused": "Seite oder Anfrage nicht verfügbar. Bewahren Sie diesen Link auf und bitten Sie die einladende Person, ihre Buchungsseiten zu aktualisieren.",
+    "withdrawn": "Anfrage zurückgezogen.",
+    "offline": "Anfrage konnte nicht geladen werden. Prüfen Sie den Link und versuchen Sie es erneut.",
+    "approved": "Termin genehmigt",
+    "pending": "Genehmigung ausstehend",
+    "receipt": "Speichern Sie diesen privaten Link, um Ihre Anfrage zu prüfen. Wer den Link hat, kann eine offene Anfrage verwalten.",
+    "wait": "Warten Sie auf die Kalendereinladung. Antworten Sie darauf, um den Termin zu ändern oder abzusagen.",
+    "another": "Anderen Termin wählen",
+    "choose": "Termin auswählen",
+    "email": "E-Mail-Adresse für die Einladung",
+    "approval": "Vor dem Versand einer Einladung muss die einladende Person Ihre Anfrage genehmigen.",
+    "change": "Anfrage ändern",
+    "request": "Termin anfragen",
+    "empty": "Keine weiteren Termine verfügbar.",
+    "confirm": "Zurückziehen bestätigen",
+    "withdraw": "Anfrage zurückziehen",
+    "refresh": "Aktualisieren"
+  },
   "meta_description": "Selbst gehostete Webmail für E-Mail, Kalender, Kontakte und Dateien, basierend auf JMAP",
   "login": {
     "title": "Webmail",
@@ -50,19 +100,7 @@
     "or": "oder",
     "sign_in_sso": "Mit SSO anmelden",
     "add_account_title": "Konto hinzufügen",
-    "add_account_subtitle": "Mit einem anderen Konto anmelden",
     "subtitle": "Melden Sie sich bei Ihrem Konto an",
-    "version": {
-      "details": "Versionsdetails",
-      "version_line": "Version: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Neueste: {value}",
-      "copy": "Versionsinfo kopieren",
-      "security_update": "Sicherheitsupdate verfügbar",
-      "unsupported": "Version wird nicht mehr unterstützt",
-      "new_version": "Neue Version verfügbar",
-      "release_notes": "Versionshinweise"
-    },
     "cancel": "Abbrechen",
     "website": "Webseite",
     "imprint": "Impressum",
@@ -118,13 +156,6 @@
     "reason_max": "Sie wurden abgemeldet, weil Ihre Sitzung die Höchstdauer von {hours, plural, one {# Stunde} other {# Stunden}} erreicht hat.",
     "drafts_not_saved": "Mindestens eine geöffnete Nachricht konnte nicht als Entwurf gespeichert werden.",
     "seconds_left": "Noch {seconds, plural, one {# Sekunde} other {# Sekunden}}"
-  },
-  "totp_reauth": {
-    "title": "Sitzung abgelaufen",
-    "description": "Ihr Zwei-Faktor-Code hat sich geändert. Geben Sie einen neuen Code aus Ihrer Authenticator-App ein, um fortzufahren.",
-    "oauth_hint": "Damit diese Abfrage nicht wiederkommt, bitten Sie Ihre Administration, die Anmeldung über OAuth einzuschalten (das integrierte OAuth von Stalwart oder einen externen Identitätsanbieter).",
-    "code_label": "Authentifizierungscode",
-    "verify": "Bestätigen"
   },
   "ux_p3_words": {
     "appearance_description": "Ändern Sie, wie {appName} aussieht.",
@@ -357,8 +388,6 @@
     "show_popular": "Beliebt",
     "show_all": "Alle",
     "no_icons_found": "Keine Symbole gefunden",
-    "inline_badge": "Eingebettet",
-    "tab_badge": "Tab",
     "show_on_mobile": "Auf Mobilgerät anzeigen"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} Unterhaltungen",
     "no_conversations": "Keine Unterhaltungen",
     "loading_more": "Weitere E-Mails werden geladen...",
-    "no_more_emails": "Keine weiteren E-Mails zum Laden",
     "batch_actions": {
       "select": "E-Mails auswählen",
       "select_row": "{sender} auswählen: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Noch nicht gespeichert. Bulwark versucht es erneut, sobald der Server antwortet."
   },
   "email_viewer": {
+    "copy_link_address": "Link-Adresse kopieren",
     "read_receipt": {
       "prompt": "Der Absender bittet um eine Lesebestätigung:",
       "send": "Bestätigung senden",
@@ -1082,6 +1111,7 @@
     "pick_required": "Einstufung wählen",
     "required_hint": "Ihre Organisation verlangt eine Einstufung.",
     "required_toast": "Wählen Sie vor dem Senden eine Einstufung.",
+    "encryption_required": "Diese Einstufung erfordert Verschlüsselung. Aktiviere beim Verfassen S/MIME oder OpenPGP.",
     "quick_reply_needs_label": "Diese Antwort braucht eine Einstufung. Wählen Sie sie hier aus und senden Sie dann.",
     "forward_needs_label": "Eine Einstufung ist vorgeschrieben. Leiten Sie die Nachricht im Editor weiter.",
     "received_hint": "Vom E-Mail-Programm des Absenders gesetzt. Jeder kann eine Einstufung setzen, sie beweist also nichts."
@@ -1163,6 +1193,8 @@
     "attach_from_device": "Von diesem Gerät hochladen",
     "templates_menu": "Vorlagen",
     "insert_template": "Vorlage einfügen…",
+    "signature": "Signatur",
+    "insert_signature": "Signatur einfügen",
     "options": "Optionen",
     "tags": "Tags",
     "option_plain_text": "Nur Text",
@@ -1196,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" ist größer, als der Server erlaubt ({max} pro Datei)",
     "attachments_total_too_large": "Die Anhänge würden das Limit des Servers von {max} pro Nachricht überschreiten",
     "send_failed": "E-Mail konnte nicht gesendet werden",
+    "send_changed_while_sending": "Die Nachricht wurde während des Sendens geändert. Prüfen Sie sie und senden Sie sie erneut.",
     "smime_sign_on": "S/MIME-Signatur aktiviert",
     "smime_sign_off": "S/MIME-Signatur deaktiviert",
     "smime_encrypt_on": "S/MIME-Verschlüsselung aktiviert",
@@ -1408,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "Öffnen",
     "reply_type": "Antwortart: {kind}",
-    "resize_reply": "Größe der Antwort ändern",
     "fields_menu": "Weitere Felder"
   },
   "confirm_dialog": {
@@ -1483,15 +1515,6 @@
     "email_tagged": "E-Mail markiert",
     "emails_tagged": "{count} E-Mails markiert",
     "tag_failed": "Markierung fehlgeschlagen",
-    "identity_created": "Identität erstellt",
-    "identity_updated": "Identität aktualisiert",
-    "identity_deleted": "Identität gelöscht",
-    "identity_set_primary": "Primäre Identität aktualisiert",
-    "identity_create_failed": "Identität erstellen fehlgeschlagen: {error}",
-    "identity_update_failed": "Identität aktualisieren fehlgeschlagen: {error}",
-    "identity_delete_failed": "Identität löschen fehlgeschlagen: {error}",
-    "identity_unauthorized": "Sie sind nicht autorisiert, von dieser E-Mail-Adresse zu senden",
-    "identity_not_found": "Identität nicht gefunden",
     "vacation_saved": "Abwesenheits-Einstellungen gespeichert",
     "vacation_save_failed": "Fehler beim Speichern der Abwesenheits-Einstellungen",
     "filters_saved": "Filter gespeichert",
@@ -1813,16 +1836,8 @@
         "description": "Den Kontowähler oben in der Ordner-Seitenleiste ausblenden. Sie können weiterhin über die untere Navigationsleiste zwischen Konten wechseln."
       },
       "sidebar_account_switcher": {
-        "label": "Kontoumschalter oben in der Seitenleiste",
-        "description": "Zeigt den Kontoumschalter über den Ordnern und die runde Schaltfläche „Verfassen“ über der Nachrichtenliste. Ausgeschaltet steht „Verfassen“ stattdessen über den Ordnern."
-      },
-      "compose_placement": {
-        "label": "Schaltfläche „Verfassen“",
-        "description": "Wo „Verfassen“ auf einem Computer steht. Auf dem Smartphone liegt sie immer über der Nachrichtenliste.",
-        "floating": "Über der Nachrichtenliste",
-        "sidebar": "Oben in der Ordnerleiste",
-        "rail": "Oben in der Navigationsleiste"
-      },
+        "label": "Kontoumschalter oben in der Seitenleiste"
+      },
       "show_rail_account_list": {
         "label": "Konto-Avatare in der Navigationsleiste anzeigen",
         "description": "Individuelle Kontokreise am unteren Rand der Navigationsleiste für schnelles Umschalten anzeigen, mit einer Abmelde-Schaltfläche darunter."
@@ -2231,7 +2246,7 @@
       },
       "reply_under_message": {
         "label": "Antworten unter der Nachricht",
-        "description": "Eine Antwort oder Weiterleitung öffnet sich unter ihrer Nachricht, die darüber lesbar bleibt. Ausgeschaltet nimmt sie wie eine neue Nachricht den ganzen Lesebereich ein."
+        "description": "Eine Antwort oder Weiterleitung öffnet sich unter ihrer Nachricht, die darüber zu einer Zeile zusammenklappt. Ausgeschaltet nimmt sie wie eine neue Nachricht den ganzen Lesebereich ein."
       },
       "quick_reply": {
         "label": "Schnellantwort",
@@ -2299,6 +2314,10 @@
       "always_collapse_quotes": {
         "label": "Zitierten Text immer einklappen",
         "description": "Verbirgt zitierten Text hinter •••, auch wenn danach eine Antwort oder Signatur folgt. Ist die Option aus, wird nur ein Zitat am Ende einer Nachricht eingeklappt."
+      },
+      "show_conversation": {
+        "label": "Ganze Unterhaltung anzeigen",
+        "description": "Öffnet eine Nachricht zusammen mit den anderen Nachrichten ihrer Unterhaltung. Wenn aus, wird nur die geöffnete Nachricht angezeigt."
       },
       "external_content": {
         "label": "Externe Inhalte",
@@ -2541,9 +2560,6 @@
         "title": "Mit mir geteilt",
         "description": "Gruppen- und freigegebene Konten, die Sie verwalten können. Wählen Sie eines aus, um dessen Filter, Abwesenheitsnotiz, Kalender und Kontakte zu bearbeiten.",
         "shared_label": "Freigegebenes Konto"
-      },
-      "sections": {
-        "addresses": "E-Mail-Adressen"
       }
     },
     "security": {
@@ -2772,19 +2788,9 @@
       }
     },
     "identities": {
-      "description": "Verwalten Sie E-Mail-Adressen, von denen Sie senden können",
-      "identities_count": {
-        "label": "Ihre Identitäten",
-        "description": "Für das Senden konfigurierte E-Mail-Adressen",
-        "count_zero": "Keine Identitäten",
-        "count_one": "1 Identität",
-        "count_other": "{count} Identitäten"
-      },
-      "manage": "Identitäten verwalten",
       "sub_addressing": {
         "label": "Sub-Adressierung",
-        "description": "Verwenden Sie Tags wie benutzer+tag@domain.de, um eingehende E-Mails zu organisieren",
-        "learn_more": "Mehr erfahren"
+        "description": "Verwenden Sie Tags wie benutzer+tag@domain.de, um eingehende E-Mails zu organisieren"
       }
     },
     "vacation": {
@@ -3191,7 +3197,6 @@
         "stop": "Spätere Regeln nicht anwenden"
       },
       "move_to_folder": "Ordner auswählen",
-      "copy_to_folder": "Ordner auswählen",
       "forward_to": "An E-Mail-Adresse weiterleiten",
       "forward_placeholder": "email@beispiel.de",
       "forward_keep_copy": "Kopie behalten",
@@ -3199,23 +3204,15 @@
       "forward_unavailable": "Dieser Server erlaubt keine Weiterleitungen. Weiterleitungsaktionen in Filterregeln haben keine Wirkung.",
       "reject_message": "Ablehnungsnachricht",
       "reject_placeholder": "Ihre E-Mail wurde abgelehnt",
-      "label_name": "Label-Name",
       "label_placeholder": "Label auswählen",
       "header_name": "Header-Name",
       "condition_value": "Wert der Bedingung",
       "header_placeholder": "z.B. X-Mailing-List",
       "size_bytes": "Größe in Bytes",
-      "system_managed": "Systemverwaltete Regel",
       "opaque_warning": "Dieses Skript wurde außerhalb des visuellen Builders bearbeitet. Nur die Sieve-Skriptbearbeitung ist verfügbar.",
       "open_sieve_editor": "Sieve-Skript-Editor öffnen",
       "fetch_error": "Filter konnten nicht geladen werden",
-      "expanded_view": "Erweiterte Ansicht",
-      "show_rule_details": "Bedingungen und Aktionen jeder Regel anzeigen",
-      "expanded_view_description": "Filterregeln mit detaillierten Bedingungs- und Aktionsblöcken anzeigen",
-      "if": "Wenn",
       "then": "Dann",
-      "match_all_conditions": "alle zutreffen",
-      "match_any_condition": "eine zutrifft",
       "and": "und",
       "or": "oder",
       "cancel": "Abbrechen",
@@ -3235,11 +3232,6 @@
       "validation_action_reject": "Geben Sie die Ablehnungsnachricht ein",
       "validation_header_name": "Header-Namen dürfen nur die Buchstaben A-Z, Ziffern, Bindestriche und Unterstriche enthalten",
       "validation_regex": "Dieser reguläre Ausdruck ist ungültig",
-      "templates_section": "Von Vorlage starten",
-      "template_newsletters": "Newsletter in Ordner verschieben",
-      "template_receipts": "Quittungen automatisch archivieren",
-      "template_important": "Wichtige E-Mails markieren",
-      "template_notifications": "Benachrichtigungen filtern",
       "sieve_editor": {
         "title": "Sieve-Skript-Editor",
         "warning": "Das Bearbeiten des Sieve-Skripts kann die visuelle Regelbearbeitung beeinträchtigen. Änderungen hier überschreiben den visuellen Builder.",
@@ -3254,11 +3246,11 @@
         "overwrite_message": "Dieses Skript enthält die im visuellen Editor erstellten Regeln nicht mehr. Wenn Sie es speichern, ersetzt es diese Regeln. Das lässt sich nicht rückgängig machen.",
         "validation_failed": "Validierungsanfrage fehlgeschlagen"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# Bedingung} other {# Bedingungen}}",
-        "actions_count": "{count, plural, one {# Aktion} other {# Aktionen}}"
-      },
-      "origin_external": "Extern",
+      "and_more": "und {count} weitere",
+      "script_rule": "Als Skript geschrieben",
+      "made_elsewhere": "In einer anderen App erstellt",
+      "show_script": "Skript anzeigen",
+      "script_mode_title": "Ihre Filter sind ein Skript",
       "managed_by_tooltip": "Verwaltet von {source}. Bearbeiten Sie sie in dieser App oder verwenden Sie den rohen Sieve-Editor.",
       "server_rules": "Serverregeln",
       "server_rules_description": "Ihr Mailanbieter hat sie angelegt. Sie laufen vor Ihren Filtern und lassen sich hier nicht ändern.",
@@ -3279,7 +3271,6 @@
       "suggest_cc": "Cc {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Zeitraum",
       "period_start": "Startdatum",
       "period_end": "Enddatum",
       "validation_period_order": "Das Enddatum muss nach dem Startdatum liegen",
@@ -3325,7 +3316,28 @@
         "trash_confirm": "{count, plural, one {Damit wird # vorhandene Nachricht in den Papierkorb verschoben.} other {Damit werden # vorhandene Nachrichten in den Papierkorb verschoben.}}",
         "trash_confirm_partial": "{count, plural, =0 {Damit wird jede vorhandene Nachricht, auf die die Regel passt, in den Papierkorb verschoben.} other {Damit werden #+ vorhandene Nachrichten in den Papierkorb verschoben.}}",
         "trash_button": "Speichern und in den Papierkorb verschieben",
-        "delivered_to_new_only": "Diese Regel wirkt nur auf neue Nachrichten. Zugestellte Nachrichten behalten die Adresse nicht, an die sie zugestellt wurden."
+        "delivered_to_new_only": "Diese Regel wirkt nur auf neue Nachrichten. Zugestellte Nachrichten behalten die Adresse nicht, an die sie zugestellt wurden.",
+        "pick_question": "Was soll mit einem Teil Ihrer neuen E-Mails geschehen?",
+        "intent_move": "E-Mails in einen Ordner verschieben",
+        "intent_move_hint": "Etwa Newsletter in den Ordner Newsletter",
+        "intent_tag": "E-Mails zu einem Thema markieren",
+        "intent_tag_hint": "Nach Wörtern im Betreff",
+        "intent_star": "E-Mails von wichtigen Personen mit Stern versehen",
+        "intent_star_hint": "Damit sie in der Liste auffallen",
+        "intent_read": "E-Mails als gelesen markieren",
+        "intent_read_hint": "Sie kommen an, ohne als neu zu zählen",
+        "intent_forward": "E-Mails an eine andere Adresse weiterleiten",
+        "intent_forward_hint": "Mit oder ohne Kopie",
+        "intent_delete": "E-Mails eines Absenders löschen",
+        "intent_delete_hint": "Sie landen im Papierkorb, nicht im Posteingang",
+        "intent_other": "Etwas anderes",
+        "intent_other_hint": "Eigene Bedingungen und Aktionen kombinieren",
+        "what_happens": "Was passiert",
+        "which_mail": "Welche E-Mails",
+        "add_action": "Aktion hinzufügen",
+        "remove_action": "{action} entfernen",
+        "more_options": "Weitere Optionen",
+        "back": "Zurück"
       }
     },
     "templates": {
@@ -3421,7 +3433,7 @@
       "managing": "Verwaltung: {name}"
     },
     "advanced_switch": {
-      "label": "Erweiterte Einstellungen anzeigen",
+      "label": "Erweiterte Einstellungen",
       "show": "Erweiterte Einstellungen anzeigen",
       "badge": "Erweitert",
       "hidden_count": "{count, plural, one {1 erweiterte Einstellung ist auf dieser Seite ausgeblendet.} other {# erweiterte Einstellungen sind auf dieser Seite ausgeblendet.}}"
@@ -3889,7 +3901,6 @@
   },
   "setup": {
     "title": "Einrichtung von Bulwark Webmail",
-    "subtitle": "Richten Sie Ihre Webmail-Instanz im Browser ein.",
     "loading": "Wird geladen…",
     "back": "Zurück",
     "next": "Weiter",
@@ -3897,18 +3908,24 @@
     "show": "Anzeigen",
     "hide": "Ausblenden",
     "remove": "Entfernen",
-    "on": "An",
-    "off": "Aus",
     "dismiss": "Schließen",
     "unknown_error": "Unbekannter Fehler",
     "steps": {
-      "welcome": "Willkommen",
-      "server": "Server",
+      "server": "Mailserver",
       "auth": "Anmeldung",
-      "security": "Sicherheit",
-      "logging": "Protokoll",
-      "branding": "Branding",
-      "review": "Prüfen"
+      "password": "Admin-Passwort"
+    },
+    "more": {
+      "title": "Weitere Einstellungen",
+      "secret_own": "Eigenes Sitzungsgeheimnis",
+      "logs": "Logs als {format} ab {level}",
+      "branding_default": "Bulwark-Branding",
+      "branding_custom": "eigenes Branding",
+      "sync_off": "Einstellungen-Sync aus",
+      "telemetry_on": "Nutzungsstatistik an",
+      "locked": "Konfiguration gesperrt",
+      "save_failed": "{section} konnte nicht gespeichert werden: {reason}",
+      "secret_too_short": "Das Sitzungsgeheimnis braucht mindestens {count} Zeichen. Erzeugen Sie es neu oder fügen Sie ein längeres ein."
     },
     "read_only": {
       "title": "Die Konfiguration ist schreibgeschützt",
@@ -3918,8 +3935,8 @@
       "title": "Alles bereit",
       "body": "{appName} ist eingerichtet und einsatzbereit.",
       "admin_sign_in": "Im Admin-Dashboard anmelden",
-      "webmail_login": "Webmail-Anmeldung öffnen",
-      "redirecting": "Sie werden zum Admin-Dashboard weitergeleitet…"
+      "open_admin": "Admin-Dashboard öffnen",
+      "webmail_login": "Webmail-Anmeldung öffnen"
     },
     "already": {
       "title": "Die Einrichtung ist bereits abgeschlossen",
@@ -3932,7 +3949,7 @@
       "continue_http": "Über HTTP fortfahren"
     },
     "errors": {
-      "token_expired": "Dieses Einrichtungstoken ist nicht mehr gültig. Starten Sie den Container neu, um ein neues aus den Logs zu erhalten.",
+      "token_expired": "Dieses Token passt nicht. Kopieren Sie es erneut aus den Container-Logs, aus der Zeile, die mit „Token:“ beginnt. Ein Token gilt eine Stunde; danach starten Sie den Container neu, um ein neues zu erhalten.",
       "session_expired": "Ihre Einrichtungssitzung ist abgelaufen. Fügen Sie das Einrichtungstoken erneut ein, um fortzufahren.",
       "token_required": "Fügen Sie das Einrichtungstoken aus den Container-Logs ein, um fortzufahren.",
       "already_finished": "Die Einrichtung ist bereits abgeschlossen. Laden Sie die Seite neu, um sich anzumelden.",
@@ -3950,7 +3967,6 @@
       "continue": "Fortfahren"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Wo Ihre E-Mails liegen.",
       "app_name": "Name der Anwendung",
       "url_label": "JMAP-Server-URL",
@@ -3961,6 +3977,13 @@
       "probe_not_jmap": "Der Server ist erreichbar, scheint aber kein JMAP-Endpunkt zu sein.",
       "probe_invalid": "Diese URL ist ungültig. Sie muss mit http:// oder https:// beginnen.",
       "probe_unreachable": "Keine Verbindung zu dieser Adresse. Prüfen Sie die URL und ob der Server erreichbar ist.",
+      "unreachable_dns": "{host} wurde nicht gefunden. Prüfen Sie die Schreibweise und ob der DNS-Eintrag existiert.",
+      "unreachable_refused": "{host} hat die Verbindung abgelehnt. Prüfen Sie den Port und ob der Mailserver läuft.",
+      "unreachable_refused_local": "Unter {host} antwortet nichts. In Docker ist localhost der Bulwark-Container selbst: Verwenden Sie den Hostnamen oder Dienstnamen des Mailservers.",
+      "unreachable_timeout": "{host} hat nicht innerhalb von 5 Sekunden geantwortet. Prüfen Sie die Adresse und ob eine Firewall diesen Server blockiert.",
+      "unreachable_tls": "Dem TLS-Zertifikat von {host} wird nicht vertraut. Verwenden Sie ein Zertifikat einer öffentlichen CA oder hinterlegen Sie Ihre eigene CA mit NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} ist ein Port für ein anderes Protokoll, etwa IMAP oder SMTP. JMAP läuft über HTTPS, meist auf Port 443.",
+      "unreachable_redirect": "{host} leitet auf einen anderen Host weiter. Geben Sie die Adresse ein, auf die weitergeleitet wird.",
       "not_jmap_hint": "Das kann vorkommen, wenn ein Reverse Proxy JMAP auf derselben Domain gesondert weiterleitet. Sonst ist die URL meist falsch.",
       "not_jmap_confirm": "Ich bin sicher, dass die URL stimmt, trotzdem fortfahren.",
       "http_title": "Diese URL verwendet unverschlüsseltes HTTP.",
@@ -3991,7 +4014,6 @@
       "stalwart_hint": "Fügt die Seite Sicherheit (Passwort, Zwei-Faktor-Anmeldung und App-Passwörter) und das Wiederherstellen gelöschter Elemente hinzu. Kann auch bei anderen Servern bedenkenlos aktiviert werden."
     },
     "auth": {
-      "title": "Anmeldung",
       "subtitle": "Anmeldung mit Passwort ist immer möglich. OAuth/OIDC ist optional.",
       "oauth": "OAuth2 / OpenID Connect aktivieren",
       "oauth_only": "Nur OAuth (Passwortformular ausblenden)",
@@ -4000,7 +4022,14 @@
       "client_secret_hint": "Für öffentliche Clients, die nur PKCE nutzen, leer lassen.",
       "client_secret_placeholder": "Secret einfügen",
       "issuer": "OAuth-Issuer-URL",
-      "issuer_hint": "Für externe Identitätsanbieter (Keycloak, Authentik, Entra ID usw.)."
+      "issuer_hint": "Für externe Identitätsanbieter (Keycloak, Authentik, Entra ID usw.).",
+      "redirect_uris": "Weiterleitungs-URIs",
+      "redirect_uris_hint": "Trage sie beim Identitätsanbieter ein. Die Anmeldung nutzt die für die Sprache des Nutzers.",
+      "redirect_uris_show_all": "Alle {count} anzeigen",
+      "copy": "Kopieren",
+      "copy_uri": "{uri} kopieren",
+      "copied": "Kopiert",
+      "copy_failed": "Der Browser erlaubt hier kein Kopieren. Die Adresse ist markiert: drücke Strg+C."
     },
     "security": {
       "title": "Sicherheit und Sitzungen",
@@ -4051,39 +4080,6 @@
       "url_placeholder": "https://… oder /branding/datei.svg"
     },
     "review": {
-      "title": "Fast geschafft",
-      "subtitle": "Prüfen Sie Ihre Einstellungen, wählen Sie ein Admin-Passwort und übernehmen Sie.",
-      "server": "Server",
-      "app_name": "Name der App",
-      "jmap_server": "JMAP-Server",
-      "additional": "Weitere Server",
-      "additional_count": "{count} eingerichtet",
-      "additional_auto_pick": "{count} eingerichtet · Auswahl nach Domain",
-      "stalwart": "Stalwart-Funktionen",
-      "auth": "Anmeldung",
-      "method": "Methode",
-      "oauth_only": "Nur OAuth",
-      "password_oauth": "Passwort + OAuth",
-      "password_only": "Nur Passwort",
-      "client_id": "OAuth-Client-ID",
-      "security": "Sicherheit",
-      "secret": "Sitzungsgeheimnis",
-      "configured": "Eingerichtet",
-      "not_set": "Nicht gesetzt",
-      "remember_me": "Angemeldet bleiben",
-      "available": "Verfügbar",
-      "disabled": "Deaktiviert",
-      "sync": "Synchronisierung der Einstellungen",
-      "needs_secret": "Benötigt ein Sitzungsgeheimnis",
-      "telemetry": "Anonyme Telemetrie",
-      "logging": "Protokoll",
-      "format": "Format",
-      "level": "Stufe",
-      "branding": "Branding",
-      "customizations": "Anpassungen",
-      "custom_assets": "Eigene Dateien eingerichtet",
-      "defaults": "Standardwerte",
-      "company": "Name des Unternehmens",
       "password_title": "Admin-Passwort wählen",
       "password_hint": "Damit melden Sie sich unter <code>{path}</code> an. Mindestens 8 Zeichen.",
       "new_password": "Neues Passwort",
@@ -4383,45 +4379,13 @@
     "back_to_reply": "Zurück zur Antwort"
   },
   "identities": {
-    "modal_title": "Sendeidentitäten verwalten",
-    "create_new": "Neue Identität erstellen",
-    "edit_identity": "Identität bearbeiten",
-    "delete_confirm": "Diese Identität löschen? Dies kann nicht rückgängig gemacht werden.",
-    "cannot_delete": "Diese Identität kann nicht gelöscht werden",
-    "primary_identity": "Primär",
-    "set_as_primary": "Als primär festlegen",
-    "no_identities": "Keine Identitäten gefunden",
-    "display": {
-      "reply_to": "Antwort an:",
-      "bcc": "BCC:",
-      "signature": "Signatur:",
-      "preview": "Vorschau:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ungültige E-Mails: {emails}",
-      "unknown_error": "Unbekannter Fehler"
+      "invalid_emails": "Ungültige E-Mails: {emails}"
     },
     "form": {
-      "name_label": "Anzeigename",
-      "name_placeholder": "z.B. Geschäftliche E-Mail, Privat",
-      "name_required": "Name ist erforderlich",
       "email_label": "E-Mail-Adresse",
       "email_placeholder": "ihre.email@beispiel.de",
-      "email_required": "E-Mail ist erforderlich",
-      "email_invalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
-      "email_immutable": "E-Mail-Adresse kann nach der Erstellung nicht geändert werden",
-      "reply_to_label": "Antwort an (optional)",
-      "reply_to_placeholder": "andere@email.de",
-      "bcc_label": "Automatisches BCC (optional)",
-      "bcc_placeholder": "archiv@email.de",
-      "text_signature_label": "Text-Signatur",
-      "html_signature_label": "HTML-Signatur",
-      "signature_byte_counter": "{bytes} / {max} Bytes",
-      "signature_byte_limit_reached": "Serverlimit erreicht",
-      "save": "Identität speichern",
-      "cancel": "Abbrechen",
-      "creating": "Wird erstellt...",
-      "updating": "Wird aktualisiert..."
+      "cancel": "Abbrechen"
     },
     "sub_address": {
       "button_tooltip": "Sub-Adresse verwenden",
@@ -4446,9 +4410,7 @@
       "identity_name": "Gesendet mit Identität: {name}",
       "identity_short": "über {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Löschen",
-    "delete_confirm_title": "Identität löschen"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Wird beim Senden angefügt",
@@ -4776,13 +4738,10 @@
     "form": {
       "create_title": "Neuer Kontakt",
       "edit_title": "Kontakt bearbeiten",
-      "section_address_book": "Adressbuch",
       "select_address_book": "Adressbuch",
-      "section_identity": "Name & Identität",
       "contact_type": "Kontakttyp",
       "type_person": "Person",
       "type_organization": "Organisation",
-      "section_work": "Beruf & Organisation",
       "prefix": "Anrede",
       "prefix_placeholder": "Dr., Herr, Frau",
       "given_name": "Vorname",
@@ -4814,8 +4773,9 @@
       "job_title_placeholder": "z. B. Softwareentwickler",
       "role": "Rolle",
       "role_placeholder": "z. B. Teamleiter",
-      "addresses": "Adressen",
       "add_address": "Adresse hinzufügen",
+      "address": "Adresse",
+      "save_to": "Speichern in",
       "street": "Straße",
       "city": "Stadt",
       "region": "Bundesland / Region",
@@ -4848,7 +4808,6 @@
       "category_add": "Hinzufügen",
       "note": "Notizen",
       "note_placeholder": "Notiz hinzufügen…",
-      "gender": "Geschlecht",
       "gender_sex": "Geschlecht",
       "gender_male": "Männlich",
       "gender_female": "Weiblich",
@@ -4857,7 +4816,6 @@
       "gender_unknown": "Unbekannt",
       "gender_identity": "Geschlechtsidentität",
       "gender_identity_placeholder": "Geschlechtsidentität...",
-      "calendar": "Kalender",
       "calendar_uri": "Kalender-URL",
       "scheduling_uri": "Terminplanungs-URL",
       "freebusy_uri": "Frei/Belegt-URL",
@@ -4883,7 +4841,6 @@
       "delete": "Löschen",
       "upload_photo": "Foto hochladen",
       "remove_photo": "Foto entfernen",
-      "photo_hint": "JPG oder PNG, bis zu 10 MB. Wird verkleinert.",
       "photo_too_large": "Bild ist zu groß (max. 10 MB)",
       "photo_invalid": "Ungültige Bilddatei",
       "change_photo": "Ändern",
@@ -4941,7 +4898,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 ausgewählt} other {# ausgewählt}}",
       "select_all": "Alle auswählen",
-      "delete": "Löschen",
       "delete_confirm": "{count, plural, one {1 Kontakt} other {# Kontakte}} löschen?",
       "deleted": "{count, plural, one {1 Kontakt gelöscht} other {# Kontakte gelöscht}}",
       "add_to_group": "Zur Gruppe hinzufügen",
@@ -4950,7 +4906,6 @@
       "adding_contacts": "{count, plural, one {1 Kontakt} other {# Kontakte}} hinzufügen",
       "moving_contacts": "{count, plural, one {1 Kontakt} other {# Kontakte}} verschieben",
       "added_to_group": "Kontakte zur Gruppe hinzugefügt",
-      "export": "Exportieren",
       "clear": "Auswahl aufheben"
     },
     "toast": {
@@ -5123,11 +5078,12 @@
       "description": "Beschreibung",
       "location": "Ort",
       "meeting_link": "Meeting-Link",
+      "title_example": "Team-Mittagessen",
+      "location_example": "Hauptbüro, Raum 2",
       "start_date": "Startdatum",
       "end_date": "Enddatum",
       "start_time": "Startzeit",
       "end_time": "Endzeit",
-      "all_day_event": "Ganztägiger Termin",
       "calendar_select": "Kalender",
       "show_as": "Anzeigen als",
       "show_as_busy": "Beschäftigt",
@@ -5153,11 +5109,12 @@
       "cancel": "Abbrechen",
       "color": "Farbe",
       "expand": "Vergrößern",
-      "restore_size": "Ursprüngliche Größe"
+      "restore_size": "Ursprüngliche Größe",
+      "find_a_time": "Zeit finden",
+      "description_example": "Tagesordnung, Links, Notizen"
     },
     "participants": {
       "availability": {
-        "title": "Verfügbarkeit",
         "free": "Verfügbar",
         "busy": "Beschäftigt",
         "tentative": "Vorläufig",
@@ -5165,7 +5122,9 @@
         "unknown": "Kein Benutzer auf diesem Server",
         "error": "Konnte nicht geprüft werden",
         "checking": "Wird geprüft…",
-        "unavailable_on_server": "Frei/Belegt-Informationen sind auf diesem Server nicht verfügbar"
+        "unavailable_on_server": "Frei/Belegt-Informationen sind auf diesem Server nicht verfügbar",
+        "busy_at": "Beschäftigt {time}",
+        "tentative_at": "Vorläufig {time}"
       },
       "title": "Teilnehmer",
       "add": "Teilnehmer hinzufügen",
@@ -5181,11 +5140,10 @@
       "needs_action": "Antwort ausstehend",
       "remove": "Entfernen",
       "edit": "Bearbeiten",
-      "email_placeholder": "E-Mail-Adresse hinzufügen oder Kontakte durchsuchen",
+      "email_placeholder": "Name oder E-Mail-Adresse",
       "send_invitations": "Einladungen an Teilnehmer senden",
       "status_summary": "{accepted} zugesagt, {pending} ausstehend",
       "invited_by": "Einladung von {name}",
-      "respond_below": "Antworten Sie mit den Schaltflächen unten",
       "rsvp_label": "Ihre Antwort",
       "cancel_notification": "Die Teilnehmer werden über die Absage benachrichtigt",
       "you_organizer": "Sie sind der Organisator",
@@ -5436,6 +5394,11 @@
       "aria_label": "Schnellerstellung eines Termins",
       "add_title": "Titel hinzufügen",
       "more_options": "Weitere Optionen"
+    },
+    "resources": {
+      "title": "Räume und Ressourcen",
+      "capacity": "Kapazität",
+      "note": "Sende die Einladung. Die Buchung ist erst bestätigt, wenn die Ressource zusagt."
     },
     "nav_prev": "Zurück",
     "nav_next": "Weiter",
@@ -5707,7 +5670,7 @@
     "caldav_title": "Adresse für andere Apps (CalDAV)",
     "caldav_hint": "Tragen Sie diese Adresse in Thunderbird, Apple Kalender oder DAVx⁵ ein, um Ihre Kalender abzugleichen.",
     "caldav_shared_by": "Freigegeben von {name}:",
-    "freebusy_description": "Wer die Freigabe erhält, sieht, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeiten vorschlagen“ nutzt das."
+    "freebusy_description": "Wer die Freigabe erhält, sieht, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeit finden“ nutzt das."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -6002,6 +5965,7 @@
     "migration_title": "Ihre Dateien werden aktualisiert…",
     "migration_description": "Ordner und Dateien werden in die richtige Struktur gebracht. Dies geschieht nur einmal.",
     "new": "Neu",
+    "upload": "Hochladen",
     "my_files": "Meine Dateien",
     "folders": "Ordner",
     "files_heading": "Dateien",
@@ -6013,7 +5977,6 @@
     "sidebar_hint": "Favorisierte Ordner und geöffnete Dateien erscheinen hier.",
     "breadcrumbs": "Ordnerpfad",
     "show_path": "Ausgeblendete Ordner im Pfad anzeigen",
-    "selection_actions": "Aktionen für ausgewählte Elemente",
     "selected_count": "{count, plural, one {1 ausgewählt} other {# ausgewählt}}",
     "clear_selection": "Auswahl aufheben",
     "select_all": "Alle auswählen",
@@ -6479,7 +6442,7 @@
     "error": "Ihre Frei/Gebucht-Zeiten konnten nicht freigegeben werden. Versuchen Sie es erneut.",
     "group_label": "Gruppe",
     "title": "Frei/Gebucht",
-    "description": "Kolleginnen und Kollegen in der Gruppe sehen, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeiten vorschlagen“ nutzt das."
+    "description": "Kolleginnen und Kollegen in der Gruppe sehen, wann Sie belegt sind, aber nicht, welche Termine Sie haben. „Zeit finden“ nutzt das."
   },
   "ux_pim_cimport": {
     "file_hint": "Klicken Sie, um eine vCard- oder CSV-Datei auszuwählen",
@@ -6564,42 +6527,33 @@
     "undo_failed": "Das Zusammenführen konnte nicht ganz rückgängig gemacht werden."
   },
   "find_time": {
-    "suggest": "Zeiten vorschlagen",
     "searching": "Freie Zeiten werden gesucht",
-    "slots_title": "Frei für alle, die Bulwark prüfen konnte",
     "slot": "{day}, {start} bis {end}",
     "none": "In den nächsten 10 Arbeitstagen ist keine Zeit frei.",
-    "picked": "Termin verschoben auf {slot}",
     "rate_limited": "Zu viele Abfragen in der letzten Minute. Versuchen Sie es in einer Minute erneut.",
     "unavailable": "Frei/Gebucht ist auf diesem Server nicht verfügbar, daher kann Bulwark keine Zeiten vorschlagen.",
-    "not_checked": "Nicht geprüft:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "außerhalb Ihrer Organisation",
     "reason_unknown": "belegte Zeiten unbekannt",
     "reason_not_found": "auf diesem Server nicht gefunden",
     "reason_error": "konnte nicht geprüft werden",
     "unknown_note": "Bulwark sieht belegte Zeiten nur in Kalendern, die für Sie freigegeben sind. Bei diesen Personen kann es „frei“ nicht von „nicht freigegeben“ unterscheiden.",
     "directory_off": "Bulwark kann auf diesem Server keine Personen nachschlagen. Ihre Administration kann Verzeichnisabfragen in Stalwart einschalten.",
-    "not_looked_up": "Adresse nicht gefunden",
-    "found": "Freie Zeiten gefunden: {count}",
-    "optional_ignored": "Belegte Zeiten optionaler Teilnehmer zählen nicht."
+    "not_looked_up": "Adresse nicht gefunden"
   },
   "scheduling_assistant": {
-    "open": "Verfügbarkeit…",
     "title": "Verfügbarkeit",
-    "description": "Klicken Sie in das Raster oder ziehen Sie den Termin, um ihn zu verschieben. Ziehen Sie sein Ende, um die Dauer zu ändern.",
-    "previous_day": "Vorheriger Tag",
-    "next_day": "Nächster Tag",
     "you": "Sie",
-    "everyone": "Alle Teilnehmer",
-    "optional": "Optional",
     "event": "Termin: {time}",
     "keyboard_hint": "Die Pfeiltasten verschieben den Termin um 15 Minuten. Mit Umschalt ändern sie die Dauer.",
-    "use_time": "Diese Zeit übernehmen",
     "loading": "Belegte Zeiten werden geladen…",
-    "outside_hours": "Außerhalb der Arbeitszeit",
-    "everyone_free": "Alle frei",
-    "not_checked": "Unbekannt"
+    "you_busy": "Sie sind {time} beschäftigt.",
+    "you_maybe": "Sie sind {time} vielleicht beschäftigt.",
+    "person_busy": "{name} ist {time} beschäftigt.",
+    "person_maybe": "{name} ist {time} vielleicht beschäftigt.",
+    "all_free": "Zu dieser Zeit sind alle frei.",
+    "free_at": "Alle sind frei um <times></times>.",
+    "none_free": "An diesem Tag ist keine Zeit für alle frei.",
+    "find_next": "Nächste freie Zeit finden"
   },
   "share_notifications": {
     "someone": "Jemand",
@@ -7014,7 +6968,7 @@
   "connector_link": {
     "opening": "Wird geöffnet…",
     "unknown_title": "Dieser Link ist neuer als dieses {name}",
-    "unknown_body": "Er öffnet etwas, das Version {version} nicht kennt. Nach einem Update von {name} sollte es funktionieren.",
+    "unknown_body": "Er öffnet etwas, das diese Version nicht kennt. Nach einem Update von {name} sollte es funktionieren.",
     "malformed_title": "Dieser Link stimmt nicht ganz",
     "malformed_body": "Er verlangt {label}, aber sein Parameter {param} fehlt oder ist ungültig. Es wurde nichts geöffnet.",
     "open_app": "{name} öffnen"
@@ -7551,6 +7505,9 @@
     "title": "Befehlspalette",
     "open": "Befehlspalette öffnen",
     "placeholder": "Befehl eingeben",
+    "placeholder_folders": "Befehl oder Ordner eingeben",
+    "group_general": "Allgemein",
+    "in_place": "in {name}",
     "no_results": "Keine passenden Befehle",
     "go_to": "Zu {name} wechseln",
     "go_to_settings_page": "Zu den Einstellungen für {name} wechseln",
@@ -8076,6 +8033,11 @@
     "failed": "Windows Hello hat die App nicht entsperrt. Geben Sie Ihre PIN ein.",
     "gone": "Windows Hello entsperrt die App auf diesem Computer nicht mehr. Geben Sie Ihre PIN ein."
   },
+  "appLockSealing": {
+    "classical_notice": "Einige Elemente wurden mit älterer Verschlüsselung gesperrt, weil ein Teil der App nicht geladen werden konnte. Sie sind jetzt wieder geöffnet.",
+    "pin_change_code_missing": "Die PIN wurde nicht geändert, weil ein Teil der App nicht geladen werden konnte. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "vault_busy": "Ein anderes Fenster verwendet gerade die App-Sperre. Versuchen Sie es gleich noch einmal."
+  },
   "uxs_general": {
     "time_zone_common": "Häufige Zeitzonen",
     "time_zone_all": "Alle Zeitzonen",
@@ -8100,33 +8062,39 @@
     },
     "addresses": {
       "description": "Die Adressen, von denen Sie senden können, jede mit eigenem Namen und eigener Signatur.",
-      "label": "Ihre Adressen",
-      "count": "{count, plural, =0 {Noch keine Adressen} one {# Adresse} other {# Adressen}}",
-      "manage": "Adressen bearbeiten…",
-      "modal_title": "Ihre E-Mail-Adressen",
+      "title": "Adressen und Signaturen",
+      "offer_label": "Für neue E-Mails verwenden",
+      "offer_hint": "Aus: nur für Antworten auf E-Mails an diese Adresse.",
+      "reply_to": "Antwortadresse",
+      "reply_to_placeholder": "Wie Absender",
+      "bcc": "Immer Bcc an",
+      "bcc_placeholder": "Niemand",
+      "default_label": "Standardadresse",
+      "default_is": "Das ist Ihre Standardadresse",
+      "default_set": "Als Standard festlegen",
+      "delete": "Adresse löschen",
+      "delete_message": "Sie können dann nicht mehr von {address} senden.",
+      "cannot_delete": "Der Server verwaltet diese Adresse. Sie kann nicht gelöscht werden.",
+      "delete_failed": "Die Adresse konnte nicht gelöscht werden. Versuchen Sie es noch einmal.",
+      "add_failed": "Die Adresse konnte nicht hinzugefügt werden. {reason}",
+      "save_failed": "Die Änderung konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
+      "filter": "Adressen filtern",
+      "none": "Es gibt noch keine Adresse zum Senden.",
       "add": "Adresse hinzufügen",
-      "edit": "Adresse bearbeiten",
       "added": "Adresse hinzugefügt.",
       "saved": "Adresse gespeichert.",
       "deleted": "Adresse gelöscht.",
-      "delete_title": "Diese Adresse löschen?",
-      "offer_new_mail": "Für neue E-Mails anbieten. Aus: nur für Antworten auf E-Mails an diese Adresse.",
-      "offer_new_mail_named": "{address} für neue E-Mails anbieten"
+      "delete_title": "Diese Adresse löschen?"
     },
     "signatures": {
       "title": "Signaturen",
-      "description": "Steht am Ende der Nachrichten, die Sie schreiben. Jede Adresse hat ihre eigene oder nutzt die Signatur einer anderen Adresse.",
+      "link_description": "Jede Adresse hat ihre eigene Signatur, auf der Seite Konto.",
       "saved": "Signatur gespeichert.",
       "error": "Die Signatur konnte nicht gespeichert werden. Versuchen Sie es noch einmal.",
-      "no_addresses": "Es gibt noch keine Adresse zum Senden.",
       "use_label": "Signatur",
       "own": "Eigene Signatur",
       "same_as": "Wie {address}",
-      "shared_note": "Nutzt die Signatur von {address}. Bearbeiten Sie sie dort.",
-      "edit": "Bearbeiten",
-      "done": "Fertig",
-      "filter": "Adressen filtern",
-      "empty": "Keine Signatur"
+      "shared_note": "Nutzt die Signatur von {address}. Bearbeiten Sie sie dort."
     },
     "search": {
       "addresses": "Identität Identitäten Alias Aliasse Absender Absenderadresse Von-Adresse Absendername identity alias sender",
@@ -8784,6 +8752,15 @@
     "help": "Superuser dieses Servers melden sich ohne das Admin-Passwort im Admin-Dashboard an, wie die des Haupt-JMAP-Servers. Schalten Sie dies nur für einen Server ein, den Sie selbst betreiben."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegierter Zugriff",
+      "title": "Administratorsitzungen",
+      "scope": "Nur die ausgewählten Sitzungen im Bulwark-Dashboard werden beendet. Die Anmeldung beim Mailserver und beim Identitätsanbieter bleibt bestehen.",
+      "retry": "Aktualisieren Sie die Liste, um offene Sitzungen zu prüfen.",
+      "ended": "Abgemeldet",
+      "current": "Diese Sitzung",
+      "active": "Zuletzt aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Benutzer",
@@ -8791,7 +8768,6 @@
         "system": "System"
       },
       "labels": {
-        "dashboard": "Übersicht",
         "settings": "Server",
         "auth": "Anmeldung",
         "branding": "Branding",
@@ -8817,7 +8793,6 @@
         "logs": "Protokoll"
       },
       "descriptions": {
-        "dashboard": "Was dieses Bulwark ausführt und was Aufmerksamkeit braucht",
         "settings": "Wie sich dieses Bulwark verbindet und was die Anmeldeseite anbietet",
         "auth": "OAuth, Single Sign-on, Admin-Zugang und Sitzungssicherheit",
         "branding": "Logos, Farben und Firmenangaben, bei Bedarf je Domain",
@@ -8871,7 +8846,8 @@
           "push-relays": "Push-Relays",
           "recipient-directory": "Empfängerverzeichnis",
           "sidebar-apps": "Standard-Apps in der Seitenleiste",
-          "restrictions": "Gesperrte Einstellungen"
+          "restrictions": "Gesperrte Einstellungen",
+          "simulation": "Richtliniensimulation"
         },
         "organisation": {
           "scopes": "Domains und Gruppen",
@@ -8910,6 +8886,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmenkalender",
+          "resources": "Räume und Ressourcen",
           "free-busy": "Frei/Gebucht-Freigabe",
           "out-of-office": "Abwesenheit"
         },
@@ -8967,7 +8944,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY ist gesetzt. Sie können die Einstellungen hier ansehen, aber keine Änderungen speichern. Ändern Sie sie stattdessen in den eingebundenen Konfigurationsdateien oder in der Umgebung.",
       "pending_approvals": "{count, plural, one {# Plugin wartet auf Freigabe} other {# Plugins warten auf Freigabe}}",
       "loading_panel": "Administration wird geladen…",
-      "auth_failed": "Anmeldung an der Administration fehlgeschlagen"
+      "auth_failed": "Anmeldung an der Administration fehlgeschlagen",
+      "state_not_set": "Nicht gesetzt",
+      "state_password": "Passwort",
+      "state_none": "Keine",
+      "state_servers": "{count, plural, one {# Server} other {# Server}}",
+      "state_waiting": "{count} warten",
+      "state_expired": "Abgelaufen",
+      "state_days_left": "{count, plural, one {noch # Tag} other {noch # Tage}}",
+      "state_invalid": "Ungültig",
+      "attention_jmap_title": "Noch kann sich niemand anmelden",
+      "attention_jmap_body": "Geben Sie unten die JMAP-Server-URL ein. Das ist die Adresse Ihres Stalwart- oder anderen JMAP-Servers.",
+      "state_up_to_date": "Aktuell",
+      "state_update": "v{version} verfügbar",
+      "attention_session_secret": "SESSION_SECRET ist nicht gesetzt oder hat einen Standardwert. Sitzungen sind unsicher.",
+      "attention_admin_password": "ADMIN_PASSWORD ist noch in den Umgebungsvariablen gesetzt. Entfernen Sie es, der Hash ist inzwischen sicher gespeichert.",
+      "licence_attention": "Lizenz: {parts}. Es wird nichts abgeschaltet.",
+      "licence_expired": "abgelaufen",
+      "licence_ends_in": "{count, plural, one {endet in # Tag} other {endet in # Tagen}}",
+      "licence_over": "{count, plural, one {# Benutzer mehr als lizenziert} other {# Benutzer mehr als lizenziert}}",
+      "licence_sync_failed": "die letzte Synchronisierung ist fehlgeschlagen"
     },
     "common": {
       "revert": "Auf Standard zurücksetzen",
@@ -8978,42 +8974,6 @@
       "unsaved_changes": "Ungespeicherte Änderungen",
       "discard": "Verwerfen",
       "save_changes": "Änderungen speichern"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET ist nicht gesetzt oder hat einen Standardwert. Sitzungen sind unsicher.",
-      "warning_admin_password": "ADMIN_PASSWORD ist noch in den Umgebungsvariablen gesetzt. Entfernen Sie es, der Hash ist inzwischen sicher gespeichert.",
-      "accounts": "Konten",
-      "active_this_week": "{count} diese Woche aktiv",
-      "plugins": "Plugins",
-      "awaiting_approval": "{count} warten auf Freigabe",
-      "themes": "Designs",
-      "version": "Version",
-      "up_to_date": "Aktuell",
-      "update_available": "v{version} verfügbar",
-      "server": "Server",
-      "application": "Anwendung",
-      "storage": "Speicher",
-      "storage_local": "Lokale Dateien auf diesem Server",
-      "storage_unreachable": "Gemeinsamer Speicher, nicht erreichbar",
-      "storage_shared": "{count, plural, one {Gemeinsamer Speicher, # Instanz hat sich in der letzten Minute gemeldet} other {Gemeinsamer Speicher, # Instanzen haben sich in der letzten Minute gemeldet}}",
-      "jmap_server": "JMAP-Server",
-      "last_login": "Letzte Admin-Anmeldung",
-      "never": "Nie",
-      "settings_sync": "Einstellungen synchronisieren",
-      "settings_sync_description": "Benutzereinstellungen geräteübergreifend synchronisieren",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth-Anbieter für die Anmeldung",
-      "stalwart": "Stalwart-Anbindung",
-      "stalwart_description": "Funktionen des Stalwart-Mailservers",
-      "recent_activity": "Letzte Aktivität",
-      "no_activity": "Noch keine Aktivität aufgezeichnet",
-      "all_entries": "Alle Einträge",
-      "licence_attention": "Lizenz: {parts}. Es wird nichts abgeschaltet.",
-      "licence_expired": "abgelaufen",
-      "licence_ends_in": "{count, plural, one {endet in # Tag} other {endet in # Tagen}}",
-      "licence_over": "{count, plural, one {# Benutzer mehr als lizenziert} other {# Benutzer mehr als lizenziert}}",
-      "licence_sync_failed": "die letzte Synchronisierung ist fehlgeschlagen",
-      "open_licence": "Lizenz öffnen"
     },
     "org": {
       "applies_to": "Gilt für",

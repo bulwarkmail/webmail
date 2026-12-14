@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_RELAY_BASE_URL, resolveActiveRelayUrl, resolveDefaultRelayUrl, resolvePushRelayOptions } from '@/lib/push-relays';
 import { resyncWebPush, revokePushDevice, type PushDevice } from '@/lib/web-push';
-import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api';
+import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api-crypto';
 import { applyLiteConfig } from '@/lib/lite-config';
 import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';

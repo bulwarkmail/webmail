@@ -3,11 +3,11 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay } from '@/lib/email-sanitization';
+import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
 import { useSettingsStore } from '@/stores/settings-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 const utf8Encoder = new TextEncoder();
 const utf8ByteLength = (value: string) => utf8Encoder.encode(value).length;
@@ -49,7 +49,7 @@ export interface SignatureChange {
  * settings on) swaps in the HTML source. Someone who writes plain text only
  * (Composing) gets a plain text box, which leaves a stored HTML version alone.
  */
-export function SignatureEditor({ html, text, plainOnly, disabled, onChange, note, refusedBytes }: {
+export function SignatureEditor({ html, text, plainOnly, disabled, onChange, note, refusedBytes, labelAction }: {
   html: string;
   text: string;
   plainOnly: boolean;
@@ -59,6 +59,8 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
   onChange: (change: SignatureChange) => void;
   /** A line under the field (the organisation's default signature). */
   note?: ReactNode;
+  /** Beside the label at its end (the address's choice of signature). */
+  labelAction?: ReactNode;
 }) {
   const t = useTranslations('uxs_vacation');
   const showAdvanced = useSettingsStore((s) => s.showAdvancedSettings);
@@ -82,17 +84,20 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
         <span id={labelId} className="block text-sm font-medium">
           {plainOnly ? t('signature_plain_label') : t('signature_label')}
         </span>
-        {!plainOnly && (showAdvanced || source) && (
-          <button
-            type="button"
-            className="text-xs text-primary hover:underline"
-            onClick={() => setSource((on) => !on)}
-            aria-pressed={source}
-            disabled={disabled}
-          >
-            {source ? t('edit_formatted') : t('edit_as_html')}
-          </button>
-        )}
+        <div className="flex min-w-0 items-center gap-3">
+          {!plainOnly && (showAdvanced || source) && (
+            <button
+              type="button"
+              className="text-xs text-primary hover:underline"
+              onClick={() => setSource((on) => !on)}
+              aria-pressed={source}
+              disabled={disabled}
+            >
+              {source ? t('edit_formatted') : t('edit_as_html')}
+            </button>
+          )}
+          {labelAction}
+        </div>
       </div>
 
       {plainOnly ? (
@@ -132,7 +137,7 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
             <div
               className="mt-2 p-2 border rounded bg-muted text-sm break-words min-w-0"
               data-testid="signature-source-preview"
-              dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtmlForDisplay(html) }}
+              dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtmlForPreview(html) }}
             />
           )}
         </>

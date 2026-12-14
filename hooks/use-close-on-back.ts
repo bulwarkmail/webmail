@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 
 const STATE_KEY = "__closeOnBack";
 

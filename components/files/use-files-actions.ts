@@ -1,0 +1,324 @@
+"use client";
+
+import { useCallback } from "react";
+import { toast } from "@/stores/toast-store";
+import { useFileStore, deletesToTrash, type FileResource } from "@/stores/file-store";
+import { isTrashLocation } from "@/lib/files-trash";
+import { departing, namesOfNode } from "@/lib/file-list-motion";
+import { type FolderHandle, pickFolder, isPickerCancelled } from "@/lib/attachments/save-to-folder";
+import { fileExtension } from "@/hooks/use-wopi-status";
+import { apiFetch } from "@/lib/browser-navigation";
+import { useEditAttachment } from "@/hooks/use-edit-attachment";
+import type { FilesShell } from "./use-files-shell";
+import type { FilesUploads } from "./use-files-uploads";
+
+/** Undo, delete, trash, rename, download, new files, moving, pasting, previews and opening in a desktop app. */
+export function useFilesActions(shell: FilesShell, uploads: FilesUploads) {
+  const { activeAccountId, addRecentFile, confirmDialog, createFile, deleteResource, deleteResources, downloadResource, downloadResources, downloadToFolder, downloadZip, duplicateResource, emptyTrash, getFileContent, isOfficeEditable, lastAction, moveNode, moveToFolderId, pasteResources, purgeResources, renameResource, resources, restoreResources, setEditFile, setInfoFile, setPreviewFile, setPreviewImage, t, tPc, trashResources, undoLastAction, wopiStatus } = shell;
+  const { failureReason } = uploads;
+  const handleUndo = useCallback(async () => {
+    try {
+      await undoLastAction();
+      toast.success(t("undo_success"));
+    } catch (err) {
+      console.error("Failed to undo:", err);
+      toast.error(t("undo_error"), failureReason(err));
+    }
+  }, [undoLastAction, t, failureReason]);
+
+  // Delete (R3): in the own drive items go to the trash, with Undo and no
+  // question; in the trash and in a drive someone shared they are gone for
+  // good, so that asks first.
+  const currentParentIdForDelete = useFileStore((s) => s.currentParentId);
+  const handleDeleteNames = useCallback(async (names: string[]) => {
+    if (names.length === 0) return;
+    if (isTrashLocation(currentParentIdForDelete)) {
+      const confirmed = await confirmDialog({
+        title: t("delete_forever_title", { count: names.length }),
+        message: names.length === 1
+          ? t("delete_forever_message", { name: names[0] })
+          : t("delete_forever_message_count", { count: names.length }),
+        confirmText: t("delete_forever"),
+        variant: "destructive",
+      });
+      if (!confirmed) return;
+      try {
+        const count = await departing(names, () => purgeResources(names));
+        if (count > 0) toast.success(t("deleted_forever", { count }));
+      } catch (err) {
+        console.error("Failed to delete:", err);
+        toast.error(t("delete_error"), failureReason(err));
+      }
+      return;
+    }
+    if (deletesToTrash(currentParentIdForDelete)) {
+      try {
+        const count = await departing(names, () => trashResources(names));
+        if (count > 0) {
+          toast.success(t("moved_to_trash", { count }), {
+            action: { label: t("undo"), onClick: handleUndo },
+          });
+        }
+      } catch (err) {
+        console.error("Failed to delete:", err);
+        toast.error(t("delete_error"), failureReason(err));
+      }
+      return;
+    }
+    const confirmed = await confirmDialog({
+      title: t("delete_forever_title", { count: names.length }),
+      message: names.length === 1
+        ? t("delete_forever_message", { name: names[0] })
+        : t("delete_forever_message_count", { count: names.length }),
+      confirmText: t("delete_forever"),
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    try {
+      if (!await departing(names, () => names.length === 1 ? deleteResource(names[0]) : deleteResources(names))) return;
+      toast.success(t("deleted_forever", { count: names.length }));
+    } catch (err) {
+      console.error("Failed to delete:", err);
+      toast.error(t("delete_error"), failureReason(err));
+    }
+  }, [currentParentIdForDelete, confirmDialog, t, purgeResources, trashResources, deleteResource, deleteResources, handleUndo, failureReason]);
+  const handleDelete = useCallback((name: string) => handleDeleteNames([name]), [handleDeleteNames]);
+  const handleBatchDelete = handleDeleteNames;
+
+  const handleRestore = useCallback(async (names: string[]) => {
+    try {
+      const count = await departing(names, () => restoreResources(names));
+      if (count > 0) toast.success(t("restored", { count }));
+    } catch (err) {
+      console.error("Failed to restore:", err);
+      toast.error(t("restore_error"), failureReason(err));
+    }
+  }, [restoreResources, t, failureReason]);
+
+  const trashCount = useFileStore((s) => s.trashCount);
+  const handleEmptyTrash = useCallback(async () => {
+    const confirmed = await confirmDialog({
+      title: t("empty_trash_title"),
+      message: t("empty_trash_message", { count: trashCount }),
+      confirmText: t("empty_trash"),
+      variant: "destructive",
+    });
+    if (!confirmed) return;
+    try {
+      await emptyTrash();
+      toast.success(t("trash_emptied"));
+    } catch (err) {
+      console.error("Failed to empty the trash:", err);
+      toast.error(t("empty_trash_error"), failureReason(err));
+    }
+  }, [confirmDialog, t, trashCount, emptyTrash, failureReason]);
+
+  const handleRename = useCallback(async (oldName: string, newName: string) => {
+    try {
+      if (!await renameResource(oldName, newName)) return;
+      toast.success(t("rename_success"), {
+        action: { label: t("undo"), onClick: handleUndo },
+      });
+    } catch (err) {
+      console.error("Failed to rename:", err);
+      toast.error(t("rename_error"), failureReason(err));
+    }
+  }, [renameResource, t, handleUndo, failureReason]);
+
+  const findResourceId = useCallback((name: string) => {
+    const r = resources.find(res => res.name === name);
+    return r?.id || name;
+  }, [resources]);
+
+  const handleDownload = useCallback(async (name: string) => {
+    try {
+      await downloadResource(name);
+      addRecentFile(name, findResourceId(name));
+    } catch (err) {
+      console.error("Failed to download:", err);
+      toast.error(t("download_error"));
+    }
+  }, [downloadResource, addRecentFile, findResourceId, t]);
+
+  const handleBatchDownload = useCallback(async (names: string[]) => {
+    try {
+      await downloadResources(names);
+    } catch (err) {
+      console.error("Failed to batch download:", err);
+      toast.error(t("download_error"));
+    }
+  }, [downloadResources, t]);
+
+  // A folder (or a selection with folders) comes as a zip built here; a
+  // progress toast shows how far it is and can cancel it.
+  const handleDownloadZip = useCallback(async (ids: string[], zipName: string) => {
+    const controller = new AbortController();
+    const toastId = toast.progress(t("zipping", { name: zipName }), {
+      progress: 0,
+      action: { label: t("cancel"), onClick: () => controller.abort() },
+    });
+    try {
+      await downloadZip(ids, zipName, {
+        signal: controller.signal,
+        onProgress: ({ progress, current }) => toast.update(toastId, { progress, message: current }),
+      });
+      toast.dismiss(toastId);
+    } catch (err) {
+      toast.dismiss(toastId);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        toast.info(tPc("download_cancelled"));
+        return;
+      }
+      console.error("Failed to download the zip:", err);
+      toast.error(t("zip_error", { name: zipName }), failureReason(err));
+    }
+  }, [downloadZip, t, tPc, failureReason]);
+
+  // #1810: a folder saved into a folder on this computer, a file at a time,
+  // where the browser can ask for one: no zip to build first, which took
+  // long and held everything in memory. Same progress toast as the zip.
+  const handleDownloadToFolder = useCallback(async (ids: string[]) => {
+    let target: FolderHandle;
+    try {
+      // First, before any await: the browser asks only from the click.
+      target = await pickFolder();
+    } catch (err) {
+      if (!isPickerCancelled(err)) toast.error(t("download_error"), failureReason(err));
+      return;
+    }
+    const controller = new AbortController();
+    const toastId = toast.progress(t("downloading_to_folder", { folder: target.name }), {
+      progress: 0,
+      action: { label: t("cancel"), onClick: () => controller.abort() },
+    });
+    try {
+      const result = await downloadToFolder(ids, target, {
+        signal: controller.signal,
+        onProgress: ({ progress, current }) => toast.update(toastId, { progress, message: current }),
+      });
+      toast.dismiss(toastId);
+      // Downloads off: the policy said so itself.
+      if (!result) return;
+      if (result.saved === result.total) {
+        toast.success(t("downloaded_to_folder", { count: result.saved, folder: result.folder }));
+      } else if (result.saved > 0) {
+        toast.warning(t("downloaded_to_folder_partial", { saved: result.saved, total: result.total, folder: result.folder }));
+      } else if (result.stopped !== "policy") {
+        toast.error(t("download_to_folder_failed", { folder: result.folder }));
+      }
+    } catch (err) {
+      toast.dismiss(toastId);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        toast.info(tPc("download_cancelled"));
+        return;
+      }
+      console.error("Failed to download to a folder:", err);
+      toast.error(t("download_to_folder_failed", { folder: target.name }), failureReason(err));
+    }
+  }, [downloadToFolder, t, tPc, failureReason]);
+
+  // A document format the editor can create starts from a blank template
+  // and opens in the editor (#1393); any other name is an empty text file.
+  const handleCreateFile = useCallback(async (name: string) => {
+    try {
+      const ext = fileExtension(name);
+      let template: Blob | undefined;
+      if (wopiStatus?.newExtensions.includes(ext)) {
+        const res = await apiFetch(`/api/wopi/template?ext=${encodeURIComponent(ext)}`);
+        if (!res.ok) throw new Error(`Template for .${ext} unavailable (${res.status})`);
+        template = await res.blob();
+      }
+      const created = await createFile(name, template);
+      toast.success(t("create_file_success"));
+      if (template && created && isOfficeEditable(created)) setEditFile(created);
+    } catch (err) {
+      console.error("Failed to create file:", err);
+      toast.error(t("create_file_error"), failureReason(err));
+    }
+  }, [createFile, wopiStatus, isOfficeEditable, t, failureReason, setEditFile]);
+
+  const handleDuplicate = useCallback(async (name: string) => {
+    try {
+      await duplicateResource(name);
+      toast.success(t("duplicate_success"));
+    } catch (err) {
+      console.error("Failed to duplicate:", err);
+      toast.error(t("duplicate_error"), failureReason(err));
+    }
+  }, [duplicateResource, t, failureReason]);
+
+  const handleMoveTo = useCallback(async (names: string[], targetId: string | null) => {
+    try {
+      if (!await departing(names, () => moveToFolderId(names, targetId))) return;
+      toast.success(t("move_success", { count: names.length }), {
+        action: { label: t("undo"), onClick: handleUndo },
+      });
+    } catch (err) {
+      console.error("Failed to move:", err);
+      toast.error(t("move_error"), failureReason(err));
+    }
+  }, [moveToFolderId, t, handleUndo, failureReason]);
+
+  const handleMoveNode = useCallback(async (id: string, targetId: string | null) => {
+    try {
+      if (!await departing(namesOfNode(id), () => moveNode(id, targetId))) return;
+      toast.success(t("move_success", { count: 1 }), {
+        action: { label: t("undo"), onClick: handleUndo },
+      });
+    } catch (err) {
+      console.error("Failed to move:", err);
+      toast.error(t("move_error"), failureReason(err));
+    }
+  }, [moveNode, t, handleUndo, failureReason]);
+
+  const handlePaste = useCallback(async () => {
+    try {
+      if (!await pasteResources()) return;
+      toast.success(t("paste_success"), {
+        action: lastAction ? { label: t("undo"), onClick: handleUndo } : undefined,
+      });
+    } catch (err) {
+      console.error("Failed to paste:", err);
+      toast.error(t("paste_error"), failureReason(err));
+    }
+  }, [pasteResources, t, lastAction, handleUndo, failureReason]);
+
+  const handlePreviewImage = useCallback((name: string) => {
+    setPreviewImage(name);
+    addRecentFile(name, findResourceId(name));
+  }, [addRecentFile, findResourceId, setPreviewImage]);
+
+  const handlePreviewFile = useCallback((name: string) => {
+    setPreviewFile(name);
+    addRecentFile(name, findResourceId(name));
+  }, [addRecentFile, findResourceId, setPreviewFile]);
+
+  const handleShowFileInfo = useCallback((name: string) => {
+    setInfoFile(name);
+    addRecentFile(name, findResourceId(name));
+  }, [addRecentFile, findResourceId, setInfoFile]);
+
+  // The desktop app opens a file in the program the computer uses for it,
+  // the way Edit opens an attachment (pim-16). Nothing in a browser.
+  const filesLocalAccount = useFileStore((s) => s.currentAccountId) ?? activeAccountId ?? "";
+  const { canEdit: canOpenNameInApp, edit: openInDesktopApp } = useEditAttachment(filesLocalAccount);
+  const canOpenInApp = useCallback((r: FileResource) => !r.isDirectory && !r.isSymlink && canOpenNameInApp(r.name), [canOpenNameInApp]);
+  const handleOpenInApp = useCallback((r: FileResource) => {
+    void openInDesktopApp({
+      key: `files:${filesLocalAccount}:${r.id}`,
+      name: r.name,
+      type: r.contentType || "application/octet-stream",
+      account: filesLocalAccount,
+      // Saved in its program, it goes back into this node (pim-p2-1).
+      source: { kind: "node", nodeId: r.id, blobId: r.blobId ?? null, parentId: r.parentId ?? null, size: r.contentLength, modified: r.lastModified },
+      load: async () => (await getFileContent(r.name)).blob,
+    });
+    // The program has it now: the pane has nothing more to offer (pim-p2-18).
+    setInfoFile((open) => (open === r.name ? null : open));
+  }, [openInDesktopApp, filesLocalAccount, getFileContent, setInfoFile]);
+
+  // What the app itself does with a file kept here (pim-p2-7).
+  return { handleUndo, currentParentIdForDelete, handleDeleteNames, handleDelete, handleBatchDelete, handleRestore, trashCount, handleEmptyTrash, handleRename, findResourceId, handleDownload, handleBatchDownload, handleDownloadZip, handleDownloadToFolder, handleCreateFile, handleDuplicate, handleMoveTo, handleMoveNode, handlePaste, handlePreviewImage, handlePreviewFile, handleShowFileInfo, filesLocalAccount, canOpenNameInApp, openInDesktopApp, canOpenInApp, handleOpenInApp };
+}
+
+export type FilesActions = ReturnType<typeof useFilesActions>;

@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Estimați numărul de conturi afectate",
+    "description": "Introduceți câte un cont pe fiecare rând, urmat de adresele grupurilor din care face parte. Separați adresele prin spații sau virgule. Puteți introduce cel mult 5.000 de rânduri și 512 KiB de text. Bulwark verifică doar acest eșantion în browser. Eșantionul se șterge când închideți secțiunea.",
+    "sample": "Adresele conturilor și ale grupurilor",
+    "estimate": "Estimează impactul",
+    "clear": "Șterge eșantionul",
+    "cancel": "Anulează",
+    "failed": "Nu s-a putut calcula impactul. Verificați eșantionul și încercați din nou.",
+    "limit": "Folosiți cel mult 5.000 de rânduri și 512 KiB de text.",
+    "duplicate": "Contul de pe rândul {line} apare de mai multe ori. Treceți toate grupurile sale pe un singur rând.",
+    "invalid": "Verificați adresele de pe rândul {line}. Fiecare rând trebuie să conțină adresa unui cont și poate avea cel mult 4.096 de caractere.",
+    "empty": "Introduceți cel puțin un cont.",
+    "result": "Setările aplicate s-ar schimba pentru {affected} din totalul de {total} conturi din acest eșantion."
+  },
+  "guest_schedule": {
+    "loading": "Se încarcă…",
+    "duration": "Durată: {minutes} min. Orele sunt afișate în fusul orar {zone}.",
+    "poll": "Sondaj pentru stabilirea orei întâlnirii",
+    "closed": "Votarea s-a încheiat.",
+    "unavailable": "Sondajul nu este disponibil. Verificați invitația sau încercați din nou mai târziu.",
+    "deadline": "Termen de votare: {date}",
+    "saved": "Votul a fost salvat. Îl puteți modifica până la încheierea votării.",
+    "failed": "Votul nu a putut fi salvat. Verificați dacă sondajul mai este deschis.",
+    "yes": "Pot participa",
+    "prefer": "Prefer această oră",
+    "no": "Nu pot participa",
+    "save": "Salvează votul",
+    "booking": "Cerere de programare",
+    "inactive": "Această cerere nu mai este activă. Folosiți linkul inițial sau contactați organizatorul.",
+    "limit": "S-a atins limita de cereri. Încercați din nou mai târziu.",
+    "conflict": "Ora sau cererea s-a schimbat. Reîncărcați pagina pentru a vedea opțiunile actuale.",
+    "invalid": "Verificați adresa de e-mail și ora.",
+    "paused": "Pagina sau cererea nu este disponibilă. Păstrați acest link și rugați organizatorul să reîncarce paginile de programări.",
+    "withdrawn": "Cererea a fost retrasă.",
+    "offline": "Nu s-a putut încărca cererea. Verificați linkul și încercați din nou.",
+    "approved": "Aprobată de organizator",
+    "pending": "În așteptarea aprobării",
+    "receipt": "Salvați adresa acestei pagini private pentru a verifica starea cererii. Oricine are linkul poate gestiona o cerere în așteptarea aprobării.",
+    "wait": "Așteptați invitația din calendar. Pentru a modifica sau anula programarea, răspundeți la invitație.",
+    "another": "Alege altă oră",
+    "choose": "Alegeți ora dorită pentru programare",
+    "email": "Adresa de e-mail pentru invitație",
+    "approval": "Organizatorul trebuie să aprobe cererea înainte de a trimite invitația.",
+    "change": "Modifică cererea",
+    "request": "Solicită o programare",
+    "empty": "Nu sunt disponibile alte ore.",
+    "confirm": "Confirmă retragerea",
+    "withdraw": "Retrage cererea",
+    "refresh": "Reîncarcă"
+  },
   "meta_description": "Webmail auto-găzduit pentru e-mail, calendar, contacte și fișiere, construit pe JMAP",
   "login": {
     "title": "Webmail",
@@ -50,19 +100,7 @@
     "or": "sau",
     "sign_in_sso": "Conectați-vă cu SSO",
     "add_account_title": "Adăugare cont",
-    "add_account_subtitle": "Conectați-vă cu un alt cont",
     "subtitle": "Conectați-vă la contul dvs.",
-    "version": {
-      "details": "Detalii despre versiune",
-      "version_line": "Versiune: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Cea mai nouă: {value}",
-      "copy": "Copiază informațiile despre versiune",
-      "security_update": "Actualizare de securitate disponibilă",
-      "unsupported": "Versiunea nu mai este acceptată",
-      "new_version": "Versiune nouă disponibilă",
-      "release_notes": "Note de lansare"
-    },
     "cancel": "Anulează",
     "website": "Site web",
     "imprint": "Mențiuni legale",
@@ -118,13 +156,6 @@
     "reason_max": "Ați fost deconectat deoarece sesiunea a atins durata maximă de {hours, plural, one {# oră} few {# ore} other {# de ore}}.",
     "drafts_not_saved": "Unul sau mai multe mesaje deschise nu au putut fi salvate ca ciorne.",
     "seconds_left": "{seconds, plural, one {A mai rămas # secundă} few {Au mai rămas # secunde} other {Au mai rămas # de secunde}}"
-  },
-  "totp_reauth": {
-    "title": "Sesiunea a expirat",
-    "description": "Codul de autentificare în doi pași s-a schimbat. Introduceți un cod nou din aplicația de autentificare pentru a continua.",
-    "oauth_hint": "Ca această solicitare să nu mai apară, cereți administratorului să activeze conectarea prin OAuth (OAuth-ul integrat în Stalwart sau un furnizor de identitate extern).",
-    "code_label": "Cod de autentificare",
-    "verify": "Verifică"
   },
   "ux_p3_words": {
     "appearance_description": "Schimbați aspectul {appName}.",
@@ -357,8 +388,6 @@
     "show_popular": "Popular",
     "show_all": "Toate",
     "no_icons_found": "Nu s-au găsit pictograme",
-    "inline_badge": "În text",
-    "tab_badge": "Tab",
     "show_on_mobile": "Afișare pe mobil"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} conversații",
     "no_conversations": "Fără conversații",
     "loading_more": "Se încarcă mai multe e-mailuri...",
-    "no_more_emails": "Nu mai sunt e-mailuri de încărcat",
     "batch_actions": {
       "select": "Selectați e-mailurile",
       "select_row": "Selectează {sender}: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Încă nesalvat. Bulwark va încerca din nou când serverul răspunde."
   },
   "email_viewer": {
+    "copy_link_address": "Copiază adresa linkului",
     "read_receipt": {
       "prompt": "Expeditorul a solicitat o confirmare de citire:",
       "send": "Trimite confirmare de primire",
@@ -1082,6 +1111,7 @@
     "pick_required": "Alegeți o clasificare",
     "required_hint": "Organizația dvs. cere o clasificare.",
     "required_toast": "Alegeți o clasificare înainte de trimitere.",
+    "encryption_required": "Această etichetă necesită criptare. Activează criptarea S/MIME sau OpenPGP la redactarea mesajului.",
     "quick_reply_needs_label": "Acest răspuns are nevoie de o clasificare. Alegeți una aici, apoi trimiteți.",
     "forward_needs_label": "Este necesară o clasificare. Redirecționați mesajul din fereastra de redactare.",
     "received_hint": "Setată de programul de e-mail al expeditorului. Oricine poate seta o clasificare, deci nu dovedește nimic."
@@ -1166,6 +1196,8 @@
     "attach_from_device": "Încarcă de pe acest dispozitiv",
     "templates_menu": "Șabloane",
     "insert_template": "Inserează șablon…",
+    "signature": "Semnătură",
+    "insert_signature": "Inserează semnătura",
     "options": "Opțiuni",
     "tags": "Etichete",
     "option_plain_text": "Text simplu",
@@ -1201,6 +1233,7 @@
     "drop_files": "Trageți fișierele pentru a le atașa",
     "show_less": "Afișați mai puțin",
     "send_failed": "Nu s-a putut trimite e-mailul",
+    "send_changed_while_sending": "Mesajul s-a schimbat în timp ce era trimis. Verificați-l și trimiteți-l din nou.",
     "send_timeout": "Serverul a încetat să răspundă. Verificați folderul Trimise înainte de a trimite din nou — mesajul poate să fi plecat deja.",
     "submission_quota": "Serverul păstrează prea multe înregistrări de mesaje trimise pentru acest cont. Bulwark le-a eliminat pe cele pe care a putut; dacă problema persistă, cereți administratorului să mărească limita de trimiteri de e-mail.",
     "submission_limit": "Serverul a refuzat să trimită mesajul deoarece s-a atins o limită: {reason}",
@@ -1408,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "Deschide",
     "reply_type": "Tipul răspunsului: {kind}",
-    "resize_reply": "Redimensionează răspunsul",
     "fields_menu": "Mai multe câmpuri"
   },
   "confirm_dialog": {
@@ -1483,15 +1515,6 @@
     "email_tagged": "E-mail etichetat",
     "emails_tagged": "{count} e-mailuri etichetate",
     "tag_failed": "Etichetarea a eșuat",
-    "identity_created": "Identitatea a fost creată",
-    "identity_updated": "Identitatea a fost actualizată",
-    "identity_deleted": "Identitate ștearsă",
-    "identity_set_primary": "Identitate principală actualizată",
-    "identity_create_failed": "Nu s-a putut crea identitatea: {error}",
-    "identity_update_failed": "Nu s-a putut actualiza identitatea: {error}",
-    "identity_delete_failed": "Nu s-a putut șterge identitatea: {error}",
-    "identity_unauthorized": "Nu aveți autorizație să trimiteți mesaje de la această adresă de e-mail",
-    "identity_not_found": "Identitate neidentificată",
     "vacation_saved": "Setările de absență au fost salvate",
     "vacation_save_failed": "Nu s-au putut salva setările de absență",
     "filters_saved": "Filtrele au fost salvate",
@@ -1816,16 +1839,8 @@
         "description": "Ascundeți selectorul de conturi din partea de sus a barei laterale a folderelor. Puteți comuta între conturi în continuare din bara de navigare din partea de jos."
       },
       "sidebar_account_switcher": {
-        "label": "Comutator de conturi în partea de sus a barei laterale",
-        "description": "Afișează comutatorul de conturi deasupra folderelor și butonul rotund Compune peste lista de mesaje. Dezactivați pentru a pune Compune deasupra folderelor."
-      },
-      "compose_placement": {
-        "label": "Butonul Compune",
-        "description": "Unde stă butonul Compune pe un computer. Pe telefon este mereu deasupra listei de mesaje.",
-        "floating": "Deasupra listei de mesaje",
-        "sidebar": "Sus în bara de dosare",
-        "rail": "Sus în bara de navigare"
-      },
+        "label": "Comutator de conturi în partea de sus a barei laterale"
+      },
       "show_rail_account_list": {
         "label": "Afișați avatarurile conturilor în bara de navigare",
         "description": "Afișați cercurile conturilor individuale în partea de jos a barei de navigare pentru comutarea rapidă, cu un buton de deconectare sub acestea."
@@ -2234,7 +2249,7 @@
       },
       "reply_under_message": {
         "label": "Răspunsuri sub mesaj",
-        "description": "Un răspuns sau o redirecționare se deschide sub mesajul său, care rămâne lizibil deasupra. Când este dezactivat, ocupă tot panoul de citire, ca un mesaj nou."
+        "description": "Un răspuns sau o redirecționare se deschide sub mesajul său, care se pliază într-un rând deasupra. Când este dezactivat, ocupă tot panoul de citire, ca un mesaj nou."
       },
       "quick_reply": {
         "label": "Răspuns rapid",
@@ -2302,6 +2317,10 @@
       "always_collapse_quotes": {
         "label": "Restrângeți întotdeauna textul citat",
         "description": "Ascunde textul citat în spatele •••, chiar și atunci când este urmat de un răspuns sau de o semnătură. Când este dezactivat, se restrânge doar un citat de la sfârșitul mesajului."
+      },
+      "show_conversation": {
+        "label": "Afișează toată conversația",
+        "description": "Deschide un mesaj împreună cu celelalte mesaje din conversație. Când este dezactivat, se afișează doar mesajul pe care îl deschizi."
       },
       "external_content": {
         "label": "Conținut extern",
@@ -2544,9 +2563,6 @@
         "title": "Partajat cu mine",
         "description": "Conturi de grup și conturi partajate pe care le puteți gestiona. Selectați unul pentru a-i edita filtrele, răspunsul automat de vacanță, calendarele și contactele.",
         "shared_label": "Cont partajat"
-      },
-      "sections": {
-        "addresses": "Adrese de e-mail"
       }
     },
     "scoped": {
@@ -2779,19 +2795,9 @@
       }
     },
     "identities": {
-      "description": "Gestionați adresele de e-mail de la care puteți trimite mesaje",
-      "identities_count": {
-        "label": "Identitățile tale",
-        "description": "Adrese de e-mail configurate pentru trimitere",
-        "count_zero": "Fără identități",
-        "count_one": "1 identitate",
-        "count_other": "{count} identități"
-      },
-      "manage": "Gestionarea identităților",
       "sub_addressing": {
         "label": "Subadresare",
-        "description": "Folosiți etichete precum user+tag@domain.com pentru a organiza e-mailurile primite",
-        "learn_more": "Aflați mai multe"
+        "description": "Folosiți etichete precum user+tag@domain.com pentru a organiza e-mailurile primite"
       }
     },
     "vacation": {
@@ -3198,7 +3204,6 @@
         "stop": "Nu aplicați regulile următoare"
       },
       "move_to_folder": "Selectează folderul",
-      "copy_to_folder": "Selectează folderul",
       "forward_to": "Redirecționează către adresa de e-mail",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Păstrează o copie",
@@ -3206,23 +3211,15 @@
       "forward_unavailable": "Acest server nu permite redirecționarea. Acțiunile de redirecționare din regulile de filtrare nu au niciun efect.",
       "reject_message": "Mesaj de respingere",
       "reject_placeholder": "E-mailul dvs. a fost respins",
-      "label_name": "Numele etichetei",
       "label_placeholder": "Selectați eticheta",
       "header_name": "Numele antetului",
       "condition_value": "Valoarea condiției",
       "header_placeholder": "de ex., X-Mailing-List",
       "size_bytes": "Dimensiune în octeți",
-      "system_managed": "Regulă gestionată de sistem",
       "opaque_warning": "Acest script a fost editat în afara editorului vizual. Este disponibilă doar editarea directă a fișierului „Sieve”.",
       "open_sieve_editor": "Deschideți editorul de fișiere Sieve în format brut",
       "fetch_error": "Nu s-au putut încărca filtrele",
-      "expanded_view": "Vizualizare extinsă",
-      "show_rule_details": "Afișați condițiile și acțiunile fiecărei reguli",
-      "expanded_view_description": "Afișați regulile de filtrare cu blocuri detaliate de condiții și acțiuni",
-      "if": "Dacă",
       "then": "Apoi",
-      "match_all_conditions": "toate se potrivesc",
-      "match_any_condition": "orice potriviri",
       "and": "și",
       "or": "sau",
       "cancel": "Anulează",
@@ -3242,11 +3239,6 @@
       "validation_action_reject": "Introduceți mesajul de respingere",
       "validation_header_name": "Numele antetelor pot conține doar literele A-Z, cifre, cratime și liniuțe de subliniere",
       "validation_regex": "Această expresie regulată nu este validă",
-      "templates_section": "Începeți de la șablon",
-      "template_newsletters": "Mutați buletinele informative în dosar",
-      "template_receipts": "Arhivarea automată a confirmărilor de primire",
-      "template_important": "Marcați e-mailurile importante",
-      "template_notifications": "Filtrează notificările",
       "sieve_editor": {
         "title": "Sieve Editor de scripturi",
         "warning": "Editarea scriptului brut Sieve poate afecta funcționalitatea editorului vizual de reguli. Modificările efectuate aici au prioritate față de cele din editorul vizual.",
@@ -3261,11 +3253,11 @@
         "overwrite_message": "Acest script nu mai conține regulile create în editorul vizual. Salvarea lui le înlocuiește și nu poate fi anulată.",
         "validation_failed": "Solicitarea de validare a eșuat"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# condiție} few {# condiții} other {# de condiții}}",
-        "actions_count": "{count, plural, one {# acțiune} few {# acțiuni} other {# de acțiuni}}"
-      },
-      "origin_external": "Extern",
+      "and_more": "și încă {count}",
+      "script_rule": "Scrisă ca script",
+      "made_elsewhere": "Creată în altă aplicație",
+      "show_script": "Afișează scriptul",
+      "script_mode_title": "Filtrele dvs. sunt un script",
       "managed_by_tooltip": "Gestionat de {source}. Editați-l în acea aplicație sau utilizați editorul brut Sieve.",
       "server_rules": "Reguli ale serverului",
       "server_rules_description": "Le-a adăugat furnizorul dvs. de e-mail. Rulează înaintea filtrelor dvs. și nu pot fi modificate aici.",
@@ -3286,7 +3278,6 @@
       "suggest_cc": "Cc {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Interval de date",
       "period_start": "Data de începere",
       "period_end": "Data de încheiere",
       "validation_period_order": "Data de încheiere trebuie să fie ulterioară datei de începere",
@@ -3332,7 +3323,28 @@
         "trash_confirm": "{count, plural, one {Astfel, # mesaj existent este mutat în Coșul de gunoi.} few {Astfel, # mesaje existente sunt mutate în Coșul de gunoi.} other {Astfel, # de mesaje existente sunt mutate în Coșul de gunoi.}}",
         "trash_confirm_partial": "{count, plural, =0 {Astfel, fiecare mesaj existent care se potrivește regulii este mutat în Coșul de gunoi.} other {Astfel, #+ mesaje existente sunt mutate în Coșul de gunoi.}}",
         "trash_button": "Salvați și mutați în Coșul de gunoi",
-        "delivered_to_new_only": "Această regulă funcționează doar pentru corespondența nouă. Corespondența livrată nu păstrează adresa la care a fost livrată."
+        "delivered_to_new_only": "Această regulă funcționează doar pentru corespondența nouă. Corespondența livrată nu păstrează adresa la care a fost livrată.",
+        "pick_question": "Ce trebuie să se întâmple cu o parte din e-mailurile noi?",
+        "intent_move": "Mută e-mailurile într-un dosar",
+        "intent_move_hint": "De exemplu newsletterele în Newslettere",
+        "intent_tag": "Etichetează e-mailurile despre un subiect",
+        "intent_tag_hint": "După cuvinte din subiect",
+        "intent_star": "Marchează cu stea e-mailurile de la cineva important",
+        "intent_star_hint": "Ca să iasă în evidență în listă",
+        "intent_read": "Marchează e-mailurile ca citite",
+        "intent_read_hint": "Sosesc fără să conteze ca noi",
+        "intent_forward": "Redirecționează e-mailurile la altă adresă",
+        "intent_forward_hint": "Cu sau fără a păstra o copie",
+        "intent_delete": "Șterge e-mailurile unui expeditor",
+        "intent_delete_hint": "Ajung în coșul de gunoi, nu în inbox",
+        "intent_other": "Altceva",
+        "intent_other_hint": "Combinați propriile condiții și acțiuni",
+        "what_happens": "Ce se întâmplă",
+        "which_mail": "Ce e-mailuri",
+        "add_action": "Adăugați o acțiune",
+        "remove_action": "Eliminați: {action}",
+        "more_options": "Mai multe opțiuni",
+        "back": "Înapoi"
       }
     },
     "templates": {
@@ -3889,7 +3901,6 @@
   },
   "setup": {
     "title": "Configurarea Bulwark Webmail",
-    "subtitle": "Configurați instanța de webmail din browser.",
     "loading": "Se încarcă…",
     "back": "Înapoi",
     "next": "Înainte",
@@ -3897,18 +3908,24 @@
     "show": "Afișează",
     "hide": "Ascunde",
     "remove": "Elimină",
-    "on": "Activat",
-    "off": "Dezactivat",
     "dismiss": "Închide",
     "unknown_error": "Eroare necunoscută",
     "steps": {
-      "welcome": "Bun venit",
-      "server": "Server",
-      "auth": "Autentificare",
-      "security": "Securitate",
-      "logging": "Jurnale",
-      "branding": "Identitate vizuală",
-      "review": "Verificare"
+      "server": "Server de e-mail",
+      "auth": "Conectare",
+      "password": "Parolă de administrator"
+    },
+    "more": {
+      "title": "Mai multe setări",
+      "secret_own": "Secret de sesiune propriu",
+      "logs": "jurnale ca {format} de la nivelul {level}",
+      "branding_default": "identitate Bulwark",
+      "branding_custom": "identitate proprie",
+      "sync_off": "sincronizarea setărilor oprită",
+      "telemetry_on": "statistici de utilizare pornite",
+      "locked": "configurație blocată",
+      "save_failed": "Nu s-a putut salva {section}: {reason}",
+      "secret_too_short": "Secretul de sesiune trebuie să aibă cel puțin {count} caractere. Generați-l din nou sau lipiți unul mai lung."
     },
     "read_only": {
       "title": "Configurația este doar în citire",
@@ -3918,8 +3935,8 @@
       "title": "Totul este gata",
       "body": "{appName} este configurat și gata de utilizare.",
       "admin_sign_in": "Conectați-vă la panoul de administrare",
-      "webmail_login": "Deschideți autentificarea în webmail",
-      "redirecting": "Vă ducem la panoul de administrare…"
+      "open_admin": "Deschideți panoul de administrare",
+      "webmail_login": "Deschideți autentificarea în webmail"
     },
     "already": {
       "title": "Configurarea este deja finalizată",
@@ -3932,7 +3949,7 @@
       "continue_http": "Continuați prin HTTP"
     },
     "errors": {
-      "token_expired": "Tokenul de configurare nu mai este valid. Reporniți containerul pentru a obține unul nou din jurnale.",
+      "token_expired": "Acest token nu se potrivește. Copiați-l din nou din jurnalele containerului, din linia care începe cu \"Token:\". Un token este valabil o oră; după aceea, reporniți containerul pentru unul nou.",
       "session_expired": "Sesiunea de configurare a expirat. Lipiți din nou tokenul de configurare pentru a continua.",
       "token_required": "Lipiți tokenul de configurare afișat în jurnalele containerului pentru a continua.",
       "already_finished": "Configurarea s-a încheiat deja. Reîncărcați pentru a vă conecta.",
@@ -3950,7 +3967,6 @@
       "continue": "Continuați"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Unde se află e-mailul dvs.",
       "app_name": "Numele aplicației",
       "url_label": "URL-ul serverului JMAP",
@@ -3961,6 +3977,13 @@
       "probe_not_jmap": "Serverul răspunde, dar nu pare un punct de acces JMAP.",
       "probe_invalid": "URL-ul nu este valid. Trebuie să înceapă cu http:// sau https://.",
       "probe_unreachable": "Nu s-a putut face conexiunea la această adresă. Verificați URL-ul și dacă serverul este online.",
+      "unreachable_dns": "{host} nu a fost găsit. Verificați ortografia și dacă înregistrarea DNS există.",
+      "unreachable_refused": "{host} a refuzat conexiunea. Verificați portul și dacă serverul de e-mail rulează.",
+      "unreachable_refused_local": "Nimic nu răspunde la {host}. În Docker, localhost este chiar containerul Bulwark: folosiți numele de gazdă sau de serviciu al serverului de e-mail.",
+      "unreachable_timeout": "{host} nu a răspuns în 5 secunde. Verificați adresa și dacă un firewall blochează acest server.",
+      "unreachable_tls": "Certificatul TLS al {host} nu este de încredere. Folosiți un certificat de la o autoritate publică sau adăugați propria autoritate cu NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} este un port al altui protocol, de exemplu IMAP sau SMTP. JMAP rulează prin HTTPS, de obicei pe portul 443.",
+      "unreachable_redirect": "{host} redirecționează către alt host. Introduceți adresa către care redirecționează.",
       "not_jmap_hint": "Se poate întâmpla când un proxy invers direcționează separat JMAP pe același domeniu. Altfel, de obicei URL-ul este greșit.",
       "not_jmap_confirm": "Sunt sigur că URL-ul este corect, continuă oricum.",
       "http_title": "Acest URL folosește HTTP necriptat.",
@@ -3991,7 +4014,6 @@
       "stalwart_hint": "Adaugă pagina Securitate (parolă, autentificare în doi pași și parole pentru aplicații) și recuperarea elementelor șterse. Poate fi activat fără risc și pe alte servere."
     },
     "auth": {
-      "title": "Autentificare",
       "subtitle": "Autentificarea cu parolă este mereu disponibilă. OAuth/OIDC este opțional.",
       "oauth": "Activați OAuth2 / OpenID Connect",
       "oauth_only": "Doar OAuth (ascunde formularul de parolă)",
@@ -4000,7 +4022,14 @@
       "client_secret_hint": "Lăsați gol pentru clienții publici care folosesc doar PKCE.",
       "client_secret_placeholder": "Lipiți secretul",
       "issuer": "URL-ul emitentului OAuth",
-      "issuer_hint": "Pentru furnizori de identitate externi (Keycloak, Authentik, Entra ID etc.)."
+      "issuer_hint": "Pentru furnizori de identitate externi (Keycloak, Authentik, Entra ID etc.).",
+      "redirect_uris": "URI-uri de redirecționare",
+      "redirect_uris_hint": "Înregistrați-le la furnizorul de identitate. Autentificarea folosește URI-ul limbii utilizatorului.",
+      "redirect_uris_show_all": "Afișați toate cele {count}",
+      "copy": "Copiați",
+      "copy_uri": "Copiați {uri}",
+      "copied": "Copiat",
+      "copy_failed": "Browserul nu permite copierea aici. Adresa este selectată: apăsați Ctrl+C."
     },
     "security": {
       "title": "Securitate și sesiuni",
@@ -4051,39 +4080,6 @@
       "url_placeholder": "https://… sau /branding/fisier.svg"
     },
     "review": {
-      "title": "Aproape gata",
-      "subtitle": "Verificați setările, alegeți o parolă de administrator și aplicați.",
-      "server": "Server",
-      "app_name": "Numele aplicației",
-      "jmap_server": "Server JMAP",
-      "additional": "Servere suplimentare",
-      "additional_count": "{count} configurate",
-      "additional_auto_pick": "{count} configurate · alese după domeniu",
-      "stalwart": "Funcții Stalwart",
-      "auth": "Autentificare",
-      "method": "Metodă",
-      "oauth_only": "Doar OAuth",
-      "password_oauth": "Parolă + OAuth",
-      "password_only": "Doar parolă",
-      "client_id": "ID client OAuth",
-      "security": "Securitate",
-      "secret": "Secret de sesiune",
-      "configured": "Configurat",
-      "not_set": "Nesetat",
-      "remember_me": "Ține-mă minte",
-      "available": "Disponibil",
-      "disabled": "Dezactivat",
-      "sync": "Sincronizarea setărilor",
-      "needs_secret": "Necesită un secret de sesiune",
-      "telemetry": "Telemetrie anonimă",
-      "logging": "Jurnale",
-      "format": "Format",
-      "level": "Nivel",
-      "branding": "Identitate vizuală",
-      "customizations": "Personalizări",
-      "custom_assets": "Fișiere proprii configurate",
-      "defaults": "Valori implicite",
-      "company": "Numele companiei",
       "password_title": "Alegeți o parolă de administrator",
       "password_hint": "O veți folosi pentru a vă conecta la <code>{path}</code>. Minimum 8 caractere.",
       "new_password": "Parolă nouă",
@@ -4383,45 +4379,13 @@
     "back_to_reply": "Înapoi la răspuns"
   },
   "identities": {
-    "modal_title": "Gestionarea identităților de expediere",
-    "create_new": "Creați o identitate nouă",
-    "edit_identity": "Editați identitatea",
-    "delete_confirm": "Doriți să ștergeți această identitate? Această acțiune nu poate fi anulată.",
-    "cannot_delete": "Această identitate nu poate fi ștearsă",
-    "primary_identity": "Primar",
-    "set_as_primary": "Setați ca principal",
-    "no_identities": "Nu s-au găsit identități",
-    "display": {
-      "reply_to": "Răspunde la:",
-      "bcc": "BCC:",
-      "signature": "Semnătură:",
-      "preview": "Previzualizare:"
-    },
     "validation_errors": {
-      "invalid_emails": "Adrese de e-mail nevalide: {emails}",
-      "unknown_error": "Eroare necunoscută"
+      "invalid_emails": "Adrese de e-mail nevalide: {emails}"
     },
     "form": {
-      "name_label": "Nume afișat",
-      "name_placeholder": "de exemplu, E-mail de serviciu, Personal",
-      "name_required": "Numele este obligatoriu",
       "email_label": "Adresă de e-mail",
       "email_placeholder": "your.email@example.com",
-      "email_required": "Adresa de e-mail este obligatorie",
-      "email_invalid": "Vă rugăm să introduceți o adresă de e-mail validă",
-      "email_immutable": "Adresa de e-mail nu poate fi modificată după creare",
-      "reply_to_label": "Răspunde la (opțional)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "BCC automat (opțional)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Semnătură text",
-      "html_signature_label": "HTML Semnătură",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Limita serverului a fost atinsă",
-      "save": "Salvați identitatea",
-      "cancel": "Anulează",
-      "creating": "Se creează...",
-      "updating": "Se actualizează..."
+      "cancel": "Anulează"
     },
     "sub_address": {
       "button_tooltip": "Utilizați subadrese",
@@ -4446,9 +4410,7 @@
       "identity_name": "Trimis folosind identitatea: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Șterge",
-    "delete_confirm_title": "Ștergeți identitatea"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Se adaugă la trimitere",
@@ -4778,13 +4740,10 @@
     "form": {
       "create_title": "Contact nou",
       "edit_title": "Editează contactul",
-      "section_address_book": "Agendă",
       "select_address_book": "Agendă",
-      "section_identity": "Nume și identitate",
       "contact_type": "Tip de contact",
       "type_person": "Persoană",
       "type_organization": "Organizare",
-      "section_work": "Muncă și organizare",
       "prefix": "Prefix",
       "prefix_placeholder": "Dr., Dl., Dna.",
       "given_name": "Prenume",
@@ -4816,8 +4775,9 @@
       "job_title_placeholder": "de ex., inginer software",
       "role": "Rol",
       "role_placeholder": "de ex., șef de echipă",
-      "addresses": "Adrese",
       "add_address": "Adăugați adresa",
+      "address": "Adresă",
+      "save_to": "Salvează în",
       "street": "Stradă",
       "city": "Oraș",
       "region": "Stat / Regiune",
@@ -4850,7 +4810,6 @@
       "category_add": "Adăugați",
       "note": "Note",
       "note_placeholder": "Adăugați o notă...",
-      "gender": "Gen",
       "gender_sex": "Sex",
       "gender_male": "Bărbat",
       "gender_female": "Femeie",
@@ -4859,7 +4818,6 @@
       "gender_unknown": "Necunoscut",
       "gender_identity": "Identitatea de gen",
       "gender_identity_placeholder": "Identitatea de gen...",
-      "calendar": "Calendar",
       "calendar_uri": "URL de calendar",
       "scheduling_uri": "Programare URL",
       "freebusy_uri": "URL „Liber/Ocupat”",
@@ -4885,7 +4843,6 @@
       "delete": "Șterge",
       "upload_photo": "Încărcați o fotografie",
       "remove_photo": "Elimină fotografia",
-      "photo_hint": "JPG sau PNG, până la 10 MB. Dimensiunea imaginii va fi redimensionată.",
       "photo_too_large": "Imaginea este prea mare (max. 10 MB)",
       "photo_invalid": "Fișier imagine nevalid",
       "change_photo": "Modificare",
@@ -4943,7 +4900,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 selectat} few {# selectat} other {# de selectat}}",
       "select_all": "Selectează tot",
-      "delete": "Șterge",
       "delete_confirm": "Șterge {count, plural, one {1 contact} few {# contacte} other {# de contacte}}?",
       "deleted": "{count, plural, one {1 contact șters} few {# contacte șterse} other {# de contacte șterse}}",
       "add_to_group": "Adaugă la grup",
@@ -4952,7 +4908,6 @@
       "adding_contacts": "Adăugare {count, plural, one {1 contact} few {# contacte} other {# de contacte}}",
       "moving_contacts": "Mutare {count, plural, one {1 contact} few {# contacte} other {# de contacte}}",
       "added_to_group": "Contacte adăugate la grup",
-      "export": "Export",
       "clear": "Șterge selecția"
     },
     "toast": {
@@ -5123,11 +5078,12 @@
       "description": "Descriere",
       "location": "Locație",
       "meeting_link": "Link către întâlnire",
+      "title_example": "Prânz cu echipa",
+      "location_example": "Sediul central, sala 2",
       "start_date": "Data de începere",
       "end_date": "Data de încheiere",
       "start_time": "Ora de începere",
       "end_time": "Ora de încheiere",
-      "all_day_event": "Eveniment pe toată durata zilei",
       "calendar_select": "Calendar",
       "show_as": "Afișează ca",
       "show_as_busy": "Ocupat",
@@ -5153,11 +5109,12 @@
       "cancel": "Anulează",
       "color": "Culoare",
       "expand": "Extinde",
-      "restore_size": "Restabilește dimensiunea"
+      "restore_size": "Restabilește dimensiunea",
+      "find_a_time": "Găsește o oră",
+      "description_example": "Ordinea de zi, linkuri, notițe"
     },
     "participants": {
       "availability": {
-        "title": "Disponibilitate",
         "free": "Disponibil",
         "busy": "Ocupat",
         "tentative": "Provizoriu",
@@ -5165,7 +5122,9 @@
         "unknown": "Nu este un utilizator al acestui server",
         "error": "Nu s-a putut verifica",
         "checking": "Se verifică…",
-        "unavailable_on_server": "Informațiile liber/ocupat nu sunt disponibile pe acest server"
+        "unavailable_on_server": "Informațiile liber/ocupat nu sunt disponibile pe acest server",
+        "busy_at": "Ocupat {time}",
+        "tentative_at": "Provizoriu {time}"
       },
       "title": "Participanți",
       "add": "Adăugați un participant",
@@ -5181,11 +5140,10 @@
       "needs_action": "Necesită acțiune",
       "remove": "Eliminați",
       "edit": "Editare",
-      "email_placeholder": "Adăugați o adresă de e-mail sau căutați contacte",
+      "email_placeholder": "Nume sau adresă de e-mail",
       "send_invitations": "Trimiteți invitații participanților",
       "status_summary": "{accepted} acceptat, {pending} în așteptare",
       "invited_by": "Invitație de la {name}",
-      "respond_below": "Răspundeți folosind butoanele de mai jos",
       "rsvp_label": "Răspunsul dvs.",
       "cancel_notification": "Participanții vor fi informați cu privire la anulare",
       "you_organizer": "Tu ești organizatorul",
@@ -5463,6 +5421,11 @@
       "add_title": "Adaugă titlu",
       "more_options": "Mai multe opțiuni"
     },
+    "resources": {
+      "title": "Săli și resurse",
+      "capacity": "Capacitate",
+      "note": "Trimite o invitație. Rezervarea se confirmă când resursa acceptă."
+    },
     "nav_prev": "Anterior",
     "nav_next": "Următorul",
     "nav_open_menu": "Deschide meniul",
@@ -5707,7 +5670,7 @@
     "caldav_title": "Adresă pentru alte aplicații (CalDAV)",
     "caldav_hint": "Adăugați această adresă în Thunderbird, Calendarul Apple sau DAVx⁵ pentru a sincroniza calendarele.",
     "caldav_shared_by": "Partajat de {name}:",
-    "freebusy_description": "Cei cu care partajați văd când sunteți ocupat, nu ce evenimente aveți. „Sugerează ore” folosește asta."
+    "freebusy_description": "Cei cu care partajați văd când sunteți ocupat, nu ce evenimente aveți. „Găsește o oră” folosește asta."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Listă",
@@ -5821,7 +5784,7 @@
     "error": "Disponibilitatea nu a putut fi partajată. Încercați din nou.",
     "group_label": "Grup",
     "title": "Disponibilitate",
-    "description": "Colegii din grup văd când sunteți ocupat, nu ce evenimente aveți. „Sugerează ore” folosește asta."
+    "description": "Colegii din grup văd când sunteți ocupat, nu ce evenimente aveți. „Găsește o oră” folosește asta."
   },
   "ux_pim_cimport": {
     "file_hint": "Faceți clic pentru a selecta un fișier vCard sau CSV",
@@ -5906,42 +5869,33 @@
     "undo_failed": "Îmbinarea nu a putut fi anulată complet."
   },
   "find_time": {
-    "suggest": "Sugerează ore",
     "searching": "Se caută ore libere",
-    "slots_title": "Liber pentru toți cei pe care Bulwark i-a putut verifica",
     "slot": "{day}, de la {start} la {end}",
     "none": "Nu există timp liber în următoarele 10 zile lucrătoare.",
-    "picked": "Eveniment mutat la {slot}",
     "rate_limited": "Prea multe interogări în ultimul minut. Încercați din nou peste un minut.",
     "unavailable": "Disponibilitatea nu este accesibilă pe acest server, așa că Bulwark nu poate sugera ore.",
-    "not_checked": "Neverificați:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "din afara organizației dvs.",
     "reason_unknown": "ore ocupate necunoscute",
     "reason_not_found": "negăsit pe acest server",
     "reason_error": "nu a putut fi verificat",
     "unknown_note": "Bulwark vede orele ocupate doar în calendarele partajate cu dvs. Pentru aceste persoane nu poate deosebi liber de nepartajat.",
     "directory_off": "Bulwark nu poate căuta persoane pe acest server. Administratorul poate activa interogările de director în Stalwart.",
-    "not_looked_up": "Adresa nu a putut fi căutată",
-    "found": "Ore libere găsite: {count}",
-    "optional_ignored": "Orele ocupate ale participanților opționali nu contează."
+    "not_looked_up": "Adresa nu a putut fi căutată"
   },
   "scheduling_assistant": {
-    "open": "Disponibilitate…",
     "title": "Disponibilitate",
-    "description": "Dați clic pe grilă sau trageți evenimentul pentru a-l muta. Trageți de sfârșitul lui pentru a schimba durata.",
-    "previous_day": "Ziua anterioară",
-    "next_day": "Ziua următoare",
     "you": "Dvs.",
-    "everyone": "Toți participanții",
-    "optional": "Opțional",
     "event": "Eveniment: {time}",
     "keyboard_hint": "Săgețile mută evenimentul cu 15 minute. Cu Shift schimbă durata.",
-    "use_time": "Folosește această oră",
     "loading": "Se încarcă orele ocupate…",
-    "outside_hours": "În afara programului de lucru",
-    "everyone_free": "Toți liberi",
-    "not_checked": "Necunoscut"
+    "you_busy": "Sunteți ocupat {time}.",
+    "you_maybe": "S-ar putea să fiți ocupat {time}.",
+    "person_busy": "{name} este ocupat {time}.",
+    "person_maybe": "S-ar putea ca {name} să fie ocupat {time}.",
+    "all_free": "Toți sunt liberi la această oră.",
+    "free_at": "Toți sunt liberi la <times></times>.",
+    "none_free": "În această zi nu există nicio oră liberă pentru toți.",
+    "find_next": "Găsește următoarea oră liberă"
   },
   "share_notifications": {
     "someone": "Cineva",
@@ -6322,6 +6276,7 @@
     "migration_title": "Se actualizează fișierele...",
     "migration_description": "Organizarea dosarelor și a fișierelor în structura corespunzătoare. Această operațiune se efectuează o singură dată.",
     "new": "Nou",
+    "upload": "Încarcă",
     "my_files": "Fișierele mele",
     "folders": "Foldere",
     "files_heading": "Fișiere",
@@ -6333,7 +6288,6 @@
     "sidebar_hint": "Marchează folderele cu stea și deschide fișiere pentru a le găsi aici.",
     "breadcrumbs": "Calea folderului",
     "show_path": "Afișează folderele ascunse din cale",
-    "selection_actions": "Acțiuni pentru elementele selectate",
     "selected_count": "{count, plural, one {1 selectat} few {# selectate} other {# selectate}}",
     "clear_selection": "Golește selecția",
     "select_all": "Selectează tot",
@@ -7014,7 +6968,7 @@
   "connector_link": {
     "opening": "Se deschide…",
     "unknown_title": "Acest link este mai nou decât acest {name}",
-    "unknown_body": "Deschide ceva ce versiunea {version} nu cunoaște. Actualizarea {name} ar trebui să rezolve asta.",
+    "unknown_body": "Deschide ceva ce această versiune nu cunoaște. Actualizarea {name} ar trebui să rezolve asta.",
     "malformed_title": "Acest link nu este chiar corect",
     "malformed_body": "Cere {label}, dar parametrul {param} lipsește sau este greșit. Nu s-a deschis nimic.",
     "open_app": "Deschide {name}"
@@ -7551,6 +7505,9 @@
     "title": "Paleta de comenzi",
     "open": "Deschide paleta de comenzi",
     "placeholder": "Tastați o comandă",
+    "placeholder_folders": "Tastați o comandă sau un dosar",
+    "group_general": "General",
+    "in_place": "în {name}",
     "no_results": "Nicio comandă potrivită",
     "go_to": "Mergi la {name}",
     "go_to_settings_page": "Mergi la setări: {name}",
@@ -8076,6 +8033,11 @@
     "failed": "Windows Hello nu a deblocat aplicația. Introduceți PIN-ul.",
     "gone": "Windows Hello nu mai deblochează aplicația pe acest computer. Introduceți PIN-ul."
   },
+  "appLockSealing": {
+    "classical_notice": "Unele elemente au fost blocate cu o criptare mai veche, deoarece o parte a aplicației nu s-a putut încărca. Acum sunt din nou deschise.",
+    "pin_change_code_missing": "PIN-ul nu a fost schimbat, deoarece o parte a aplicației nu s-a putut încărca. Verificați conexiunea și încercați din nou.",
+    "vault_busy": "O altă fereastră folosește blocarea aplicației. Încercați din nou peste câteva momente."
+  },
   "uxs_general": {
     "time_zone_common": "Fusuri orare uzuale",
     "time_zone_all": "Toate fusurile orare",
@@ -8100,33 +8062,39 @@
     },
     "addresses": {
       "description": "Adresele de pe care puteți trimite, fiecare cu numele și semnătura ei.",
-      "label": "Adresele dvs.",
-      "count": "{count, plural, =0 {Încă nicio adresă} one {# adresă} few {# adrese} other {# de adrese}}",
-      "manage": "Editați adresele…",
-      "modal_title": "Adresele dvs. de e-mail",
+      "title": "Adrese și semnături",
+      "offer_label": "Folosește pentru e-mailuri noi",
+      "offer_hint": "Dezactivat: doar pentru răspunsuri la e-mailurile trimise la această adresă.",
+      "reply_to": "Adresă de răspuns",
+      "reply_to_placeholder": "La fel ca expeditorul",
+      "bcc": "Mereu în Bcc către",
+      "bcc_placeholder": "Nimeni",
+      "default_label": "Adresă implicită",
+      "default_is": "Aceasta este adresa dvs. implicită",
+      "default_set": "Setează ca implicită",
+      "delete": "Ștergeți adresa",
+      "delete_message": "Nu veți mai putea trimite de la {address}.",
+      "cannot_delete": "Serverul gestionează această adresă. Nu poate fi ștearsă.",
+      "delete_failed": "Adresa nu a putut fi ștearsă. Încercați din nou.",
+      "add_failed": "Adresa nu a putut fi adăugată. {reason}",
+      "save_failed": "Modificarea nu a putut fi salvată. Încercați din nou.",
+      "filter": "Filtrează adresele",
+      "none": "Nu există încă nicio adresă de pe care să trimiteți.",
       "add": "Adăugați o adresă",
-      "edit": "Editați adresa",
       "added": "Adresa a fost adăugată.",
       "saved": "Adresa a fost salvată.",
       "deleted": "Adresa a fost ștearsă.",
-      "delete_title": "Ștergeți această adresă?",
-      "offer_new_mail": "Propune pentru e-mailuri noi. Dezactivat: doar pentru răspunsuri la e-mailurile trimise la această adresă.",
-      "offer_new_mail_named": "Propune {address} pentru e-mailuri noi"
+      "delete_title": "Ștergeți această adresă?"
     },
     "signatures": {
       "title": "Semnături",
-      "description": "Se adaugă la sfârșitul mesajelor pe care le scrieți. Fiecare adresă are semnătura ei sau folosește semnătura altei adrese.",
+      "link_description": "Fiecare adresă are propria semnătură, pe pagina Cont.",
       "saved": "Semnătura a fost salvată.",
       "error": "Semnătura nu a putut fi salvată. Încercați din nou.",
-      "no_addresses": "Nu există încă nicio adresă de pe care să trimiteți.",
       "use_label": "Semnătură",
       "own": "Semnătura proprie",
       "same_as": "La fel ca {address}",
-      "shared_note": "Folosește semnătura adresei {address}. Editați-o acolo.",
-      "edit": "Editează",
-      "done": "Gata",
-      "filter": "Filtrează adresele",
-      "empty": "Fără semnătură"
+      "shared_note": "Folosește semnătura adresei {address}. Editați-o acolo."
     },
     "search": {
       "addresses": "identitate identități alias expeditor adresa expeditorului adresa de la identity sender",
@@ -8784,6 +8752,15 @@
     "help": "Superutilizatorii acestui server se conectează la panoul de administrare fără parola de administrator, la fel ca cei ai serverului JMAP principal. Activați această opțiune doar pentru un server pe care îl administrați dumneavoastră."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Acces delegat",
+      "title": "Sesiuni de administrare",
+      "scope": "Se închid doar sesiunile selectate din panoul Bulwark. Sesiunile de e-mail și ale furnizorului de identitate rămân deschise.",
+      "retry": "Actualizați lista pentru a verifica sesiunile deschise.",
+      "ended": "Sesiuni închise",
+      "current": "Această sesiune",
+      "active": "Ultima activitate"
+    },
     "nav": {
       "groups": {
         "organisation": "Utilizatori",
@@ -8791,7 +8768,6 @@
         "system": "Sistem"
       },
       "labels": {
-        "dashboard": "Prezentare generală",
         "settings": "Server",
         "auth": "Autentificare",
         "branding": "Identitate vizuală",
@@ -8817,7 +8793,6 @@
         "logs": "Jurnal de audit"
       },
       "descriptions": {
-        "dashboard": "Ce rulează acest Bulwark și ce necesită atenție",
         "settings": "Cum se conectează acest Bulwark și ce oferă pagina de conectare",
         "auth": "OAuth, autentificare unică, acces de administrator și securitatea sesiunii",
         "branding": "Logouri, culori și datele companiei, pe domeniu dacă e nevoie",
@@ -8871,7 +8846,8 @@
           "push-relays": "Relee push",
           "recipient-directory": "Director de destinatari",
           "sidebar-apps": "Aplicații implicite în bara laterală",
-          "restrictions": "Setări blocate"
+          "restrictions": "Setări blocate",
+          "simulation": "Simularea politicii"
         },
         "organisation": {
           "scopes": "Domenii și grupuri",
@@ -8910,6 +8886,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendarele companiei",
+          "resources": "Săli și resurse",
           "free-busy": "Partajarea disponibilității",
           "out-of-office": "Absență"
         },
@@ -8967,7 +8944,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY este setat, așa că puteți vedea setările aici, dar nu puteți salva modificări. Modificați-le în schimb în fișierele de configurare montate sau în mediu.",
       "pending_approvals": "{count, plural, one {# plugin așteaptă aprobarea} few {# pluginuri așteaptă aprobarea} other {# de pluginuri așteaptă aprobarea}}",
       "loading_panel": "Se încarcă panoul de administrare…",
-      "auth_failed": "Autentificarea de administrator a eșuat"
+      "auth_failed": "Autentificarea de administrator a eșuat",
+      "state_not_set": "Nesetat",
+      "state_password": "Parolă",
+      "state_none": "Niciunul",
+      "state_servers": "{count, plural, one {# server} few {# servere} other {# de servere}}",
+      "state_waiting": "{count} în așteptare",
+      "state_expired": "Expirată",
+      "state_days_left": "{count, plural, one {a mai rămas # zi} few {au mai rămas # zile} other {au mai rămas # de zile}}",
+      "state_invalid": "Nevalidă",
+      "attention_jmap_title": "Încă nu se poate conecta nimeni",
+      "attention_jmap_body": "Introduceți mai jos URL-ul serverului JMAP. Este adresa serverului Stalwart sau a altui server JMAP.",
+      "state_up_to_date": "La zi",
+      "state_update": "v{version} disponibilă",
+      "attention_session_secret": "SESSION_SECRET nu este setat sau folosește o valoare implicită. Sesiunile nu sunt sigure.",
+      "attention_admin_password": "ADMIN_PASSWORD este încă setat în variabilele de mediu. Eliminați-l acum, deoarece hash-ul este stocat în siguranță.",
+      "licence_attention": "Licență: {parts}. Nu se dezactivează nimic.",
+      "licence_expired": "expirată",
+      "licence_ends_in": "{count, plural, one {se încheie în # zi} few {se încheie în # zile} other {se încheie în # de zile}}",
+      "licence_over": "{count, plural, one {# utilizator peste licență} few {# utilizatori peste licență} other {# de utilizatori peste licență}}",
+      "licence_sync_failed": "ultima sincronizare a eșuat"
     },
     "common": {
       "revert": "Resetare la valoarea implicită",
@@ -8978,42 +8974,6 @@
       "unsaved_changes": "Modificări nesalvate",
       "discard": "Renunță",
       "save_changes": "Salvează modificările"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET nu este setat sau folosește o valoare implicită. Sesiunile nu sunt sigure.",
-      "warning_admin_password": "ADMIN_PASSWORD este încă setat în variabilele de mediu. Eliminați-l acum, deoarece hash-ul este stocat în siguranță.",
-      "accounts": "Conturi",
-      "active_this_week": "Active săptămâna aceasta: {count}",
-      "plugins": "Pluginuri",
-      "awaiting_approval": "În așteptarea aprobării: {count}",
-      "themes": "Teme",
-      "version": "Versiune",
-      "up_to_date": "La zi",
-      "update_available": "v{version} disponibilă",
-      "server": "Server",
-      "application": "Aplicație",
-      "storage": "Stocare",
-      "storage_local": "Fișiere locale pe acest server",
-      "storage_unreachable": "Stocare partajată, inaccesibilă",
-      "storage_shared": "{count, plural, one {Stocare partajată, # instanță s-a raportat în ultimul minut} few {Stocare partajată, # instanțe s-au raportat în ultimul minut} other {Stocare partajată, # de instanțe s-au raportat în ultimul minut}}",
-      "jmap_server": "Server JMAP",
-      "last_login": "Ultima conectare a administratorului",
-      "never": "Niciodată",
-      "settings_sync": "Sincronizarea setărilor",
-      "settings_sync_description": "Sincronizați setările utilizatorilor între dispozitive",
-      "oauth": "OAuth",
-      "oauth_description": "Furnizor de autentificare OAuth",
-      "stalwart": "Integrare Stalwart",
-      "stalwart_description": "Funcțiile serverului de e-mail Stalwart",
-      "recent_activity": "Activitate recentă",
-      "no_activity": "Nicio activitate înregistrată încă",
-      "all_entries": "Toate intrările",
-      "licence_attention": "Licență: {parts}. Nu se dezactivează nimic.",
-      "licence_expired": "expirată",
-      "licence_ends_in": "{count, plural, one {se încheie în # zi} few {se încheie în # zile} other {se încheie în # de zile}}",
-      "licence_over": "{count, plural, one {# utilizator peste licență} few {# utilizatori peste licență} other {# de utilizatori peste licență}}",
-      "licence_sync_failed": "ultima sincronizare a eșuat",
-      "open_licence": "Deschide licența"
     },
     "org": {
       "applies_to": "Se aplică la",

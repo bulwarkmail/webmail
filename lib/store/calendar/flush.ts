@@ -13,7 +13,7 @@
  * 401, 429 or 5xx.
  */
 
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/recurrence-instances';
 import type { SyncContext } from '../area';

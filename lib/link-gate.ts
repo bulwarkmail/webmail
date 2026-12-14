@@ -1,4 +1,4 @@
-import { isOpenableLinkHref } from '@/lib/email-sanitization';
+import { isOpenableLinkHref } from '@/lib/email-links';
 
 /**
  * The open-link page: where a message link goes in a browser that skips the

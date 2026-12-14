@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminPolicyPatch, migrateSettings, useSettingsStore } from '../settings-store';
+import { adminPolicyPatch } from '../settings-policy';
+import { migrateSettings } from '../settings-migrations';
+import { useSettingsStore } from '../settings-store';
 import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '../contact-store';
 import type { ContactCard } from '@/lib/jmap/types';
 

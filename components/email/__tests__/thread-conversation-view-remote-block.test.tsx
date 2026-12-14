@@ -51,6 +51,23 @@ describe('conversation view honours the remote-content block', () => {
     expect(live).toEqual([]);
     expect(csp).not.toMatch(/img-src[^;]*https?:/);
   }, 30_000);
+
+  // The reader's frame turns DNS prefetching off; the conversation's did
+  // not, so the browser could look up the hosts of the message's links and
+  // tell the sender's name server that the mail was opened.
+  it('turns DNS prefetching off in the frame, as the reader does', async () => {
+    const { ConversationEmailBody } = await import('@/components/email/thread-conversation-view');
+    const email = {
+      id: 'e4', threadId: 't4', mailboxIds: { a: true }, keywords: { $seen: true },
+      from: [{ name: 'Sender', email: 'sender@t.example' }], to: [{ email: 'me@example.org' }],
+      subject: 's', receivedAt: '2026-09-26T10:00:00Z', size: 1, preview: 'hi', hasAttachment: false,
+      htmlBody: [{ partId: '1', type: 'text/html' }], textBody: [], attachments: [],
+      bodyValues: { '1': { value: '<a href="https://unique-host.t.example/">link</a>' } },
+    };
+    const { container } = render(<ConversationEmailBody email={email as never} allowExternal onAllowExternal={() => {}} />);
+    const head = /<head>([\s\S]*?)<\/head>/.exec(container.querySelector('iframe')!.getAttribute('srcdoc') ?? '')?.[1] ?? '';
+    expect(head).toContain('<meta http-equiv="x-dns-prefetch-control" content="off">');
+  }, 30_000);
 });
 
 // The conversation view's frame gave every <td>/<th> 0.5rem of padding. That

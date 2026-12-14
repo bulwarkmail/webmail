@@ -5,6 +5,7 @@ import type { Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -75,12 +76,12 @@ beforeEach(() => {
   useToastStore.setState({ toasts: [] });
   clearAllHooks();
   clearPendingDeepLinks();
-  const client = {
+  const client = makeClientDouble({
     getAccountId: () => 'cf', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(folders), getEmail: vi.fn().mockResolvedValue(null),
     getSharedAccounts: () => ['cf', 'ce'].map((id) => ({ id, name: id, isPrimary: id === 'cf', capabilities: { mail: true } })),
-  };
+  });
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
     getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,

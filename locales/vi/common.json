@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Ước tính số tài khoản bị ảnh hưởng",
+    "description": "Nhập mỗi tài khoản trên một dòng, theo sau là địa chỉ của các nhóm mà tài khoản đó tham gia. Phân tách các địa chỉ bằng dấu cách hoặc dấu phẩy. Văn bản được phép dài tối đa 5.000 dòng và có dung lượng tối đa 512 KiB. Bulwark chỉ kiểm tra mẫu này trong trình duyệt của bạn. Mẫu sẽ bị xóa khi bạn đóng phần này.",
+    "sample": "Địa chỉ tài khoản và nhóm",
+    "estimate": "Ước tính tác động",
+    "clear": "Xóa mẫu",
+    "cancel": "Hủy",
+    "failed": "Không thể tính mức độ ảnh hưởng. Hãy kiểm tra mẫu rồi thử lại.",
+    "limit": "Nhập tối đa 5.000 dòng và 512 KiB văn bản.",
+    "duplicate": "Tài khoản ở dòng {line} bị trùng. Hãy gộp các nhóm của tài khoản đó vào một dòng.",
+    "invalid": "Kiểm tra các địa chỉ ở dòng {line}. Mỗi dòng phải có địa chỉ tài khoản và không được vượt quá 4.096 ký tự.",
+    "empty": "Nhập ít nhất một tài khoản.",
+    "result": "Các chế độ cài đặt đang áp dụng sẽ thay đổi đối với {affected} trong tổng số {total} tài khoản của mẫu này."
+  },
+  "guest_schedule": {
+    "loading": "Đang tải…",
+    "duration": "Thời lượng: {minutes} phút. Thời gian hiển thị theo múi giờ {zone}.",
+    "poll": "Bình chọn thời gian họp",
+    "closed": "Đã kết thúc bình chọn.",
+    "unavailable": "Không thể truy cập cuộc bình chọn. Hãy kiểm tra lời mời hoặc thử lại sau.",
+    "deadline": "Hạn bình chọn: {date}",
+    "saved": "Đã lưu phiếu bình chọn. Bạn có thể thay đổi lựa chọn trước khi hết hạn bình chọn.",
+    "failed": "Không thể lưu phiếu bình chọn. Hãy kiểm tra xem cuộc bình chọn còn mở không.",
+    "yes": "Có thể tham gia",
+    "prefer": "Ưu tiên",
+    "no": "Không thể tham gia",
+    "save": "Lưu phiếu bình chọn",
+    "booking": "Yêu cầu đặt lịch hẹn",
+    "inactive": "Yêu cầu này không còn hiệu lực. Hãy dùng liên kết ban đầu hoặc liên hệ với người tổ chức.",
+    "limit": "Đã đạt giới hạn số yêu cầu. Vui lòng thử lại sau.",
+    "conflict": "Khung giờ hoặc yêu cầu này đã thay đổi. Hãy làm mới trang để xem các lựa chọn mới nhất.",
+    "invalid": "Kiểm tra địa chỉ email và thời gian của bạn.",
+    "paused": "Không thể truy cập trang hoặc yêu cầu. Hãy giữ lại liên kết này và nhờ người tổ chức làm mới các trang đặt lịch của họ.",
+    "withdrawn": "Đã rút yêu cầu.",
+    "offline": "Không thể tải yêu cầu của bạn. Hãy kiểm tra liên kết rồi thử lại.",
+    "approved": "Người tổ chức đã phê duyệt",
+    "pending": "Đang chờ phê duyệt",
+    "receipt": "Lưu địa chỉ của trang riêng tư này để kiểm tra yêu cầu của bạn. Bất kỳ ai có liên kết đều có thể quản lý yêu cầu đang chờ phê duyệt.",
+    "wait": "Hãy chờ lời mời từ lịch. Để thay đổi hoặc hủy cuộc hẹn, hãy trả lời lời mời.",
+    "another": "Chọn thời gian khác",
+    "choose": "Chọn khung giờ bạn muốn đặt",
+    "email": "Địa chỉ email nhận lời mời",
+    "approval": "Người tổ chức phải phê duyệt yêu cầu của bạn trước khi gửi lời mời.",
+    "change": "Thay đổi yêu cầu",
+    "request": "Yêu cầu đặt lịch hẹn",
+    "empty": "Không còn khung giờ nào khác.",
+    "confirm": "Xác nhận rút yêu cầu",
+    "withdraw": "Rút yêu cầu",
+    "refresh": "Làm mới"
+  },
   "meta_description": "Webmail tự lưu trữ cho thư, lịch, danh bạ và tệp, xây dựng trên JMAP",
   "login": {
     "title": "Thư điện tử trên web",
@@ -50,19 +100,7 @@
     "or": "Hoặc",
     "sign_in_sso": "Đăng nhập bằng SSO",
     "add_account_title": "Thêm tài khoản",
-    "add_account_subtitle": "Đăng nhập bằng tài khoản khác",
     "subtitle": "Đăng nhập vào tài khoản của bạn",
-    "version": {
-      "details": "Chi tiết phiên bản",
-      "version_line": "Phiên bản: {value}",
-      "build_line": "Bản dựng: {value}",
-      "latest_line": "Mới nhất: {value}",
-      "copy": "Sao chép thông tin phiên bản",
-      "security_update": "Đã có bản cập nhật bảo mật",
-      "unsupported": "Phiên bản không còn được hỗ trợ",
-      "new_version": "Đã có phiên bản mới",
-      "release_notes": "Ghi chú phát hành"
-    },
     "cancel": "Hủy",
     "website": "Trang web",
     "imprint": "Thông tin pháp lý",
@@ -118,13 +156,6 @@
     "reason_max": "Bạn đã đăng xuất vì phiên của bạn đã đạt đến thời lượng tối đa {hours, plural, one {# giờ} other {# giờ}}.",
     "drafts_not_saved": "Không thể lưu một hoặc nhiều thư đang mở dưới dạng thư nháp.",
     "seconds_left": "{seconds, plural, one {# giây} other {# giây}} còn lại"
-  },
-  "totp_reauth": {
-    "title": "Phiên đã hết hạn",
-    "description": "Mã hai yếu tố của bạn đã thay đổi. Nhập mã mới từ ứng dụng xác thực của bạn để tiếp tục.",
-    "oauth_hint": "Để ngăn lời nhắc này quay lại, hãy yêu cầu quản trị viên của bạn bật đăng nhập OAuth (OAuth tích hợp của Stalwart hoặc nhà cung cấp danh tính bên ngoài).",
-    "code_label": "Mã xác thực",
-    "verify": "Xác minh"
   },
   "ux_p3_words": {
     "appearance_description": "Thay đổi giao diện của {appName}.",
@@ -357,8 +388,6 @@
     "show_popular": "Phổ biến",
     "show_all": "Tất cả",
     "no_icons_found": "Không tìm thấy biểu tượng nào",
-    "inline_badge": "Trong ứng dụng",
-    "tab_badge": "Tab",
     "show_on_mobile": "Hiển thị trên thiết bị di động"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} cuộc trò chuyện",
     "no_conversations": "Không có cuộc trò chuyện nào",
     "loading_more": "Đang tải thêm email...",
-    "no_more_emails": "Không còn email để tải",
     "batch_actions": {
       "select": "Chọn email",
       "select_row": "Chọn {sender}: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Chưa được lưu. Bulwark thử lại khi máy chủ trả lời."
   },
   "email_viewer": {
+    "copy_link_address": "Sao chép địa chỉ liên kết",
     "read_receipt": {
       "prompt": "Người gửi yêu cầu được thông báo khi bạn mở thư này.",
       "send": "Gửi xác nhận",
@@ -1082,6 +1111,7 @@
     "pick_required": "Chọn phân loại",
     "required_hint": "Tổ chức của bạn yêu cầu chọn phân loại bảo mật.",
     "required_toast": "Hãy chọn phân loại bảo mật trước khi gửi.",
+    "encryption_required": "Nhãn này yêu cầu mã hóa. Hãy bật mã hóa S/MIME hoặc OpenPGP khi soạn thư.",
     "quick_reply_needs_label": "Thư trả lời này cần phân loại bảo mật. Hãy chọn ở đây rồi gửi.",
     "forward_needs_label": "Cần có phân loại bảo mật. Hãy chuyển tiếp thư từ khung soạn thư.",
     "received_hint": "Do chương trình thư của người gửi đặt. Ai cũng có thể đặt phân loại, nên nó không chứng minh được gì."
@@ -1167,6 +1197,8 @@
     "attach_from_device": "Tải lên từ thiết bị này",
     "templates_menu": "Mẫu",
     "insert_template": "Chèn mẫu…",
+    "signature": "Chữ ký",
+    "insert_signature": "Chèn chữ ký",
     "options": "Tùy chọn",
     "tags": "Thẻ",
     "option_plain_text": "Văn bản thuần",
@@ -1202,6 +1234,7 @@
     "drop_files": "Thả tệp vào đây để đính kèm",
     "show_less": "Thu gọn",
     "send_failed": "Gửi email thất bại",
+    "send_changed_while_sending": "Thư đã thay đổi trong khi đang gửi. Hãy kiểm tra và gửi lại.",
     "send_offline": "Có vẻ như bạn đang ngoại tuyến. Thư vẫn ở đây; hãy gửi lại khi bạn kết nối mạng.",
     "archive_after_reply_queued": "Thư của bạn sẽ được gửi khi bạn trực tuyến trở lại. Thư gốc vẫn ở trong Hộp thư đến.",
     "send_timeout": "Máy chủ ngừng phản hồi. Hãy kiểm tra thư mục Đã gửi trước khi gửi lại — thư có thể đã được gửi đi.",
@@ -1420,7 +1453,6 @@
   "compose_dock": {
     "open_draft": "Mở",
     "reply_type": "Kiểu trả lời: {kind}",
-    "resize_reply": "Đổi kích thước thư trả lời",
     "fields_menu": "Thêm trường"
   },
   "confirm_dialog": {
@@ -1495,15 +1527,6 @@
     "email_tagged": "Email được gắn thẻ",
     "emails_tagged": "{count} email được gắn thẻ",
     "tag_failed": "Gắn thẻ không thành công",
-    "identity_created": "Đã tạo danh tính",
-    "identity_updated": "Đã cập nhật danh tính",
-    "identity_deleted": "Đã xóa danh tính",
-    "identity_set_primary": "Đã cập nhật danh tính chính",
-    "identity_create_failed": "Không tạo được danh tính: {error}",
-    "identity_update_failed": "Không cập nhật được danh tính: {error}",
-    "identity_delete_failed": "Không xóa được danh tính: {error}",
-    "identity_unauthorized": "Bạn không được phép gửi từ địa chỉ email này",
-    "identity_not_found": "Không tìm thấy danh tính",
     "vacation_saved": "Đã lưu cài đặt vắng mặt",
     "vacation_save_failed": "Không lưu được cài đặt vắng mặt",
     "filters_saved": "Đã lưu bộ lọc",
@@ -1828,15 +1851,7 @@
         "description": "Ẩn bộ chọn tài khoản ở đầu thanh bên thư mục. Bạn vẫn có thể chuyển tài khoản từ thanh điều hướng phía dưới."
       },
       "sidebar_account_switcher": {
-        "label": "Bộ chuyển tài khoản ở đầu thanh bên",
-        "description": "Hiện bộ chuyển tài khoản phía trên các thư mục và nút Soạn thư hình tròn trên danh sách thư. Tắt tùy chọn này để đặt Soạn thư phía trên các thư mục."
-      },
-      "compose_placement": {
-        "label": "Nút Soạn thư",
-        "description": "Vị trí nút Soạn thư trên máy tính. Trên điện thoại, nút luôn nằm trên danh sách thư.",
-        "floating": "Trên danh sách thư",
-        "sidebar": "Đầu thanh thư mục",
-        "rail": "Đầu thanh điều hướng"
+        "label": "Bộ chuyển tài khoản ở đầu thanh bên"
       },
       "show_rail_account_list": {
         "label": "Hiển thị ảnh đại diện tài khoản trên thanh điều hướng",
@@ -2246,7 +2261,7 @@
       },
       "reply_under_message": {
         "label": "Mở thư trả lời bên dưới thư",
-        "description": "Thư trả lời hoặc chuyển tiếp mở bên dưới thư gốc, thư gốc vẫn đọc được ở phía trên. Khi tắt, nó chiếm toàn bộ ngăn đọc, giống như thư mới."
+        "description": "Thư trả lời hoặc chuyển tiếp mở bên dưới thư gốc, thư gốc thu gọn thành một dòng ở phía trên. Khi tắt, nó chiếm toàn bộ ngăn đọc, giống như thư mới."
       },
       "quick_reply": {
         "label": "Trả lời nhanh",
@@ -2314,6 +2329,10 @@
       "always_collapse_quotes": {
         "label": "Luôn thu gọn văn bản trích dẫn",
         "description": "Ẩn văn bản trích dẫn sau ••• ngay cả khi có câu trả lời hoặc chữ ký ở phía sau. Khi tắt, chỉ phần trích dẫn ở cuối thư được thu gọn."
+      },
+      "show_conversation": {
+        "label": "Hiển thị toàn bộ cuộc trò chuyện",
+        "description": "Mở thư cùng với các thư khác trong cuộc trò chuyện. Khi tắt, chỉ thư bạn mở được hiển thị."
       },
       "external_content": {
         "label": "Nội dung bên ngoài",
@@ -2556,9 +2575,6 @@
         "title": "Đã chia sẻ với tôi",
         "description": "Các tài khoản nhóm và tài khoản dùng chung mà bạn có thể quản lý. Chọn một tài khoản để chỉnh sửa bộ lọc, trả lời tự động khi vắng mặt, lịch và danh bạ.",
         "shared_label": "Tài khoản được chia sẻ"
-      },
-      "sections": {
-        "addresses": "Địa chỉ email"
       }
     },
     "scoped": {
@@ -2791,19 +2807,9 @@
       }
     },
     "identities": {
-      "description": "Quản lý địa chỉ email bạn có thể gửi từ",
-      "identities_count": {
-        "label": "Danh tính của bạn",
-        "description": "Địa chỉ email được định cấu hình để gửi",
-        "count_zero": "Không có danh tính",
-        "count_one": "1 danh tính",
-        "count_other": "{count} danh tính"
-      },
-      "manage": "Quản lý danh tính",
       "sub_addressing": {
         "label": "Địa chỉ phụ",
-        "description": "Sử dụng các thẻ như user+tag@domain.com để sắp xếp thư đến",
-        "learn_more": "Tìm hiểu thêm"
+        "description": "Sử dụng các thẻ như user+tag@domain.com để sắp xếp thư đến"
       }
     },
     "vacation": {
@@ -3210,7 +3216,6 @@
         "stop": "Không áp dụng các quy tắc sau"
       },
       "move_to_folder": "Chọn thư mục",
-      "copy_to_folder": "Chọn thư mục",
       "forward_to": "Chuyển tiếp đến địa chỉ email",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Giữ một bản sao",
@@ -3218,23 +3223,15 @@
       "forward_unavailable": "Máy chủ này không cho phép chuyển tiếp. Hành động chuyển tiếp trong quy tắc lọc không có hiệu lực.",
       "reject_message": "Thư từ chối",
       "reject_placeholder": "Email của bạn đã bị từ chối",
-      "label_name": "Tên thẻ",
       "label_placeholder": "Chọn thẻ",
       "header_name": "Tên tiêu đề",
       "condition_value": "Giá trị điều kiện",
       "header_placeholder": "Ví dụ: X-Mailing-List",
       "size_bytes": "Kích thước tính bằng byte",
-      "system_managed": "Quy tắc do hệ thống quản lý",
       "opaque_warning": "Tập lệnh này đã được chỉnh sửa bên ngoài trình tạo quy tắc trực quan. Chỉ có thể chỉnh sửa trực tiếp mã Sieve.",
       "open_sieve_editor": "Mở trình chỉnh sửa mã Sieve",
       "fetch_error": "Không thể tải bộ lọc",
-      "expanded_view": "Chế độ xem mở rộng",
-      "show_rule_details": "Hiện điều kiện và hành động của từng quy tắc",
-      "expanded_view_description": "Hiển thị quy tắc lọc với các khối hành động và điều kiện chi tiết",
-      "if": "Nếu",
       "then": "Sau đó",
-      "match_all_conditions": "Tất cả đều phù hợp",
-      "match_any_condition": "Khớp bất kỳ điều kiện nào",
       "and": "Và",
       "or": "Hoặc",
       "cancel": "Hủy",
@@ -3254,11 +3251,6 @@
       "validation_action_reject": "Nhập thư từ chối",
       "validation_header_name": "Tên tiêu đề chỉ có thể chứa các chữ cái A-Z, chữ số, dấu gạch ngang và dấu gạch dưới",
       "validation_regex": "Biểu thức chính quy này không hợp lệ",
-      "templates_section": "Bắt đầu từ mẫu",
-      "template_newsletters": "Di chuyển bản tin vào thư mục",
-      "template_receipts": "Tự động lưu trữ biên lai",
-      "template_important": "Gắn cờ các email quan trọng",
-      "template_notifications": "Lọc thông báo",
       "sieve_editor": {
         "title": "Trình chỉnh sửa tập lệnh Sieve",
         "warning": "Chỉnh sửa trực tiếp tập lệnh Sieve có thể khiến bạn không còn chỉnh sửa được quy tắc bằng giao diện trực quan. Các thay đổi tại đây sẽ ghi đè nội dung trong trình tạo quy tắc trực quan.",
@@ -3273,11 +3265,11 @@
         "overwrite_message": "Tập lệnh này không còn giữ các quy tắc bạn đã tạo bằng giao diện trực quan. Lưu tập lệnh sẽ thay thế các quy tắc đó và không thể hoàn tác.",
         "validation_failed": "Yêu cầu xác thực không thành công"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# điều kiện} other {# điều kiện}}",
-        "actions_count": "{count, plural, one {# hành động} other {# hành động}}"
-      },
-      "origin_external": "Bên ngoài",
+      "and_more": "và {count} mục khác",
+      "script_rule": "Viết dưới dạng script",
+      "made_elsewhere": "Tạo trong ứng dụng khác",
+      "show_script": "Hiện script",
+      "script_mode_title": "Bộ lọc của bạn là một script",
       "managed_by_tooltip": "Do {source} quản lý. Hãy chỉnh sửa trong ứng dụng đó hoặc dùng trình chỉnh sửa mã Sieve.",
       "server_rules": "Quy tắc máy chủ",
       "server_rules_description": "Nhà cung cấp thư của bạn đã thêm các quy tắc này. Chúng chạy trước bộ lọc của bạn và không thể thay đổi ở đây.",
@@ -3298,7 +3290,6 @@
       "suggest_cc": "Cc {address}",
       "suggest_list": "Id danh sách",
       "suggest_domain": "@{domain}",
-      "period_title": "Phạm vi ngày",
       "period_start": "Ngày bắt đầu",
       "period_end": "Ngày kết thúc",
       "validation_period_order": "Ngày kết thúc phải sau ngày bắt đầu",
@@ -3344,7 +3335,28 @@
         "trash_confirm": "{count, plural, other {Thao tác này chuyển # thư hiện có vào Thùng rác.}}",
         "trash_confirm_partial": "{count, plural, =0 {Thao tác này chuyển mọi thư hiện có khớp với quy tắc vào Thùng rác.} other {Thao tác này chuyển #+ thư hiện có vào Thùng rác.}}",
         "trash_button": "Lưu và chuyển vào Thùng rác",
-        "delivered_to_new_only": "Quy tắc này chỉ áp dụng cho thư mới. Thư đã gửi tới không giữ lại địa chỉ mà nó được gửi tới."
+        "delivered_to_new_only": "Quy tắc này chỉ áp dụng cho thư mới. Thư đã gửi tới không giữ lại địa chỉ mà nó được gửi tới.",
+        "pick_question": "Bạn muốn làm gì với một phần thư mới?",
+        "intent_move": "Chuyển thư vào thư mục",
+        "intent_move_hint": "Như bản tin vào thư mục Bản tin",
+        "intent_tag": "Gắn thẻ thư theo chủ đề",
+        "intent_tag_hint": "Theo từ trong tiêu đề",
+        "intent_star": "Gắn sao thư từ người quan trọng",
+        "intent_star_hint": "Để nổi bật trong danh sách",
+        "intent_read": "Đánh dấu thư là đã đọc",
+        "intent_read_hint": "Thư đến mà không tính là mới",
+        "intent_forward": "Chuyển tiếp thư đến địa chỉ khác",
+        "intent_forward_hint": "Có hoặc không giữ bản sao",
+        "intent_delete": "Xóa thư từ một người gửi",
+        "intent_delete_hint": "Thư vào Thùng rác, không vào Hộp thư đến",
+        "intent_other": "Việc khác",
+        "intent_other_hint": "Kết hợp điều kiện và thao tác của riêng bạn",
+        "what_happens": "Điều gì xảy ra",
+        "which_mail": "Thư nào",
+        "add_action": "Thêm thao tác",
+        "remove_action": "Bỏ {action}",
+        "more_options": "Tùy chọn khác",
+        "back": "Quay lại"
       }
     },
     "templates": {
@@ -3901,7 +3913,6 @@
   },
   "setup": {
     "title": "Thiết lập webmail Bulwark",
-    "subtitle": "Định cấu hình phiên bản webmail của bạn từ trình duyệt.",
     "loading": "Đang tải…",
     "back": "Quay lại",
     "next": "Tiếp theo",
@@ -3909,18 +3920,24 @@
     "show": "Hiển thị",
     "hide": "Ẩn",
     "remove": "Xóa",
-    "on": "Bật",
-    "off": "Tắt",
     "dismiss": "Đóng",
     "unknown_error": "Lỗi không xác định",
     "steps": {
-      "welcome": "Chào mừng",
-      "server": "Máy chủ",
-      "auth": "Xác thực",
-      "security": "Bảo mật",
-      "logging": "Ghi nhật ký",
-      "branding": "Xây dựng thương hiệu",
-      "review": "Xem lại"
+      "server": "Máy chủ thư",
+      "auth": "Đăng nhập",
+      "password": "Mật khẩu quản trị"
+    },
+    "more": {
+      "title": "Cài đặt khác",
+      "secret_own": "Khóa bí mật phiên tự đặt",
+      "logs": "nhật ký dạng {format} từ mức {level}",
+      "branding_default": "thương hiệu Bulwark",
+      "branding_custom": "thương hiệu riêng",
+      "sync_off": "tắt đồng bộ cài đặt",
+      "telemetry_on": "bật thống kê sử dụng",
+      "locked": "đã khóa cấu hình",
+      "save_failed": "Không lưu được {section}: {reason}",
+      "secret_too_short": "Khóa bí mật phiên cần ít nhất {count} ký tự. Hãy tạo lại hoặc dán khóa dài hơn."
     },
     "read_only": {
       "title": "Cấu hình chỉ đọc",
@@ -3930,8 +3947,8 @@
       "title": "Bạn đã sẵn sàng",
       "body": "{appName} đã được định cấu hình và sẵn sàng sử dụng.",
       "admin_sign_in": "Đăng nhập vào bảng điều khiển quản trị",
-      "webmail_login": "Mở đăng nhập webmail",
-      "redirecting": "Đưa bạn đến bảng điều khiển quản trị…"
+      "open_admin": "Mở bảng điều khiển quản trị",
+      "webmail_login": "Mở đăng nhập webmail"
     },
     "already": {
       "title": "Thiết lập đã hoàn tất",
@@ -3944,7 +3961,7 @@
       "continue_http": "Tiếp tục qua HTTP"
     },
     "errors": {
-      "token_expired": "Mã thiết lập đó không còn hợp lệ. Hãy khởi động lại vùng chứa để lấy mã mới từ nhật ký.",
+      "token_expired": "Mã thông báo này không khớp. Hãy sao chép lại từ nhật ký container, từ dòng bắt đầu bằng \"Token:\". Mã có hiệu lực một giờ; sau đó hãy khởi động lại container để nhận mã mới.",
       "session_expired": "Phiên hướng dẫn của bạn đã hết hạn. Dán lại mã thông báo thiết lập để tiếp tục.",
       "token_required": "Dán mã thông báo thiết lập được in trong nhật ký vùng chứa để tiếp tục.",
       "already_finished": "Quá trình thiết lập đã hoàn tất. Tải lại để đăng nhập.",
@@ -3962,7 +3979,6 @@
       "continue": "Tiếp tục"
     },
     "server": {
-      "title": "Máy chủ",
       "subtitle": "Nơi lưu trữ thư của bạn.",
       "app_name": "Tên ứng dụng",
       "url_label": "URL máy chủ JMAP",
@@ -3973,6 +3989,13 @@
       "probe_not_jmap": "Chúng tôi đã đến được máy chủ nhưng có vẻ như nó không phải là điểm cuối JMAP.",
       "probe_invalid": "URL đó không hợp lệ. Đảm bảo nó bắt đầu bằng http:// hoặc https://.",
       "probe_unreachable": "Không thể kết nối với địa chỉ đó. Kiểm tra URL và máy chủ đang trực tuyến.",
+      "unreachable_dns": "Không tìm thấy {host}. Kiểm tra chính tả và bản ghi DNS có tồn tại không.",
+      "unreachable_refused": "{host} đã từ chối kết nối. Kiểm tra cổng và máy chủ thư có đang chạy không.",
+      "unreachable_refused_local": "Không có gì phản hồi tại {host}. Trong Docker, localhost là chính container Bulwark: hãy dùng tên máy chủ hoặc tên dịch vụ của máy chủ thư.",
+      "unreachable_timeout": "{host} không phản hồi trong 5 giây. Kiểm tra địa chỉ và đảm bảo không có tường lửa chặn máy chủ này.",
+      "unreachable_tls": "Chứng chỉ TLS của {host} không được tin cậy. Dùng chứng chỉ từ CA công khai hoặc thêm CA của bạn bằng NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} là cổng của giao thức khác, như IMAP hoặc SMTP. JMAP chạy qua HTTPS, thường ở cổng 443.",
+      "unreachable_redirect": "{host} chuyển hướng sang máy chủ khác. Nhập địa chỉ mà nó chuyển hướng tới.",
       "not_jmap_hint": "Điều này có thể xảy ra khi proxy ngược định tuyến JMAP riêng biệt trên cùng một miền. Nếu không, điều đó thường có nghĩa là URL sai.",
       "not_jmap_confirm": "Tôi chắc chắn đây là URL đúng, vẫn tiếp tục.",
       "http_title": "URL này sử dụng HTTP không mã hóa.",
@@ -4003,7 +4026,6 @@
       "stalwart_hint": "Bổ sung trang Bảo mật (mật khẩu, xác thực hai yếu tố và mật khẩu ứng dụng) cùng tính năng khôi phục mục đã xóa. Có thể bật an toàn trên các máy chủ khác."
     },
     "auth": {
-      "title": "Xác thực",
       "subtitle": "Xác thực cơ bản luôn có sẵn. OAuth/OIDC là tùy chọn.",
       "oauth": "Bật OAuth2 / OpenID Connect",
       "oauth_only": "Chế độ chỉ OAuth (ẩn biểu mẫu mật khẩu)",
@@ -4012,7 +4034,14 @@
       "client_secret_hint": "Để trống đối với ứng dụng khách công khai chỉ sử dụng PKCE.",
       "client_secret_placeholder": "Dán bí mật",
       "issuer": "URL nhà phát hành OAuth",
-      "issuer_hint": "Dành cho các nhà cung cấp danh tính bên ngoài (Keycloak, Authentik, Entra ID, v.v.)."
+      "issuer_hint": "Dành cho các nhà cung cấp danh tính bên ngoài (Keycloak, Authentik, Entra ID, v.v.).",
+      "redirect_uris": "URI chuyển hướng",
+      "redirect_uris_hint": "Đăng ký các URI này tại nhà cung cấp danh tính. Đăng nhập dùng URI theo ngôn ngữ của người dùng.",
+      "redirect_uris_show_all": "Hiện tất cả ({count})",
+      "copy": "Sao chép",
+      "copy_uri": "Sao chép {uri}",
+      "copied": "Đã sao chép",
+      "copy_failed": "Trình duyệt không cho sao chép ở đây. Địa chỉ đã được chọn: nhấn Ctrl+C."
     },
     "security": {
       "title": "Bảo mật & phiên",
@@ -4063,39 +4092,6 @@
       "url_placeholder": "https://… hoặc /branding/file.svg"
     },
     "review": {
-      "title": "Gần xong rồi",
-      "subtitle": "Xem lại cài đặt của bạn, chọn mật khẩu quản trị viên và áp dụng.",
-      "server": "Máy chủ",
-      "app_name": "Tên ứng dụng",
-      "jmap_server": "Máy chủ JMAP",
-      "additional": "Máy chủ bổ sung",
-      "additional_count": "{count} đã được định cấu hình",
-      "additional_auto_pick": "{count} đã định cấu hình · được chọn theo miền",
-      "stalwart": "Tính năng Stalwart",
-      "auth": "Xác thực",
-      "method": "Phương pháp",
-      "oauth_only": "Chỉ OAuth",
-      "password_oauth": "Mật khẩu + OAuth",
-      "password_only": "Chỉ mật khẩu",
-      "client_id": "ID ứng dụng khách OAuth",
-      "security": "Bảo mật",
-      "secret": "Khóa bí mật của phiên",
-      "configured": "Đã định cấu hình",
-      "not_set": "Chưa đặt",
-      "remember_me": "Ghi nhớ đăng nhập",
-      "available": "Có sẵn",
-      "disabled": "Đã tắt",
-      "sync": "Đồng bộ hóa cài đặt",
-      "needs_secret": "Cần một khóa bí mật của phiên",
-      "telemetry": "Đo từ xa ẩn danh",
-      "logging": "Ghi nhật ký",
-      "format": "Định dạng",
-      "level": "Cấp độ",
-      "branding": "Xây dựng thương hiệu",
-      "customizations": "Tùy chỉnh",
-      "custom_assets": "Đã định cấu hình nội dung tùy chỉnh",
-      "defaults": "Sử dụng mặc định",
-      "company": "Tên công ty",
       "password_title": "Chọn mật khẩu quản trị viên",
       "password_hint": "Bạn sẽ sử dụng thông tin này để đăng nhập tại <code>{path}</code>. Tối thiểu 8 ký tự.",
       "new_password": "Mật khẩu mới",
@@ -4395,45 +4391,13 @@
     "back_to_reply": "Quay lại thư trả lời"
   },
   "identities": {
-    "modal_title": "Quản lý danh tính gửi thư",
-    "create_new": "Danh tính mới",
-    "edit_identity": "Chỉnh sửa danh tính",
-    "delete_confirm": "Xóa danh tính này? Điều này không thể hoàn tác được.",
-    "cannot_delete": "Danh tính này không thể bị xóa",
-    "primary_identity": "Chính",
-    "set_as_primary": "Đặt làm chính",
-    "no_identities": "Không tìm thấy danh tính",
-    "display": {
-      "reply_to": "Reply-To:",
-      "bcc": "BCC:",
-      "signature": "Chữ ký:",
-      "preview": "Xem trước:"
-    },
     "validation_errors": {
-      "invalid_emails": "Email không hợp lệ: {emails}",
-      "unknown_error": "Lỗi không xác định"
+      "invalid_emails": "Email không hợp lệ: {emails}"
     },
     "form": {
-      "name_label": "Tên hiển thị",
-      "name_placeholder": "Ví dụ: Email công việc, cá nhân",
-      "name_required": "Tên là bắt buộc",
       "email_label": "Địa chỉ email",
       "email_placeholder": "your.email@example.com",
-      "email_required": "Email là bắt buộc",
-      "email_invalid": "Vui lòng nhập địa chỉ email hợp lệ",
-      "email_immutable": "Địa chỉ email không thể thay đổi sau khi tạo",
-      "reply_to_label": "Địa chỉ trả lời (tùy chọn)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "BCC tự động (tùy chọn)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Chữ ký văn bản",
-      "html_signature_label": "Chữ ký HTML",
-      "signature_byte_counter": "{bytes} / {max} byte",
-      "signature_byte_limit_reached": "Đã đạt đến giới hạn máy chủ",
-      "save": "Lưu",
-      "cancel": "Hủy",
-      "creating": "Đang tạo...",
-      "updating": "Đang cập nhật..."
+      "cancel": "Hủy"
     },
     "sub_address": {
       "button_tooltip": "Sử dụng địa chỉ phụ",
@@ -4458,9 +4422,7 @@
       "identity_name": "Đã gửi bằng danh tính: {name}",
       "identity_short": "Qua {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Xóa",
-    "delete_confirm_title": "Xóa danh tính?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Đã thêm khi bạn gửi",
@@ -4790,13 +4752,10 @@
     "form": {
       "create_title": "Liên hệ mới",
       "edit_title": "Chỉnh sửa liên hệ",
-      "section_address_book": "Sổ địa chỉ",
       "select_address_book": "Chọn sổ địa chỉ…",
-      "section_identity": "Tên và danh tính",
       "contact_type": "Loại liên hệ",
       "type_person": "Cá nhân",
       "type_organization": "Tổ chức",
-      "section_work": "Công việc và tổ chức",
       "prefix": "Tiền tố",
       "prefix_placeholder": "Tiến sĩ, ông, bà.",
       "given_name": "Tên",
@@ -4828,8 +4787,9 @@
       "job_title_placeholder": "Ví dụ: Kỹ sư phần mềm",
       "role": "Vai trò",
       "role_placeholder": "Ví dụ: Trưởng nhóm",
-      "addresses": "Địa chỉ",
       "add_address": "Thêm địa chỉ",
+      "address": "Địa chỉ",
+      "save_to": "Lưu vào",
       "street": "Đường phố",
       "city": "Thành phố",
       "region": "Tiểu bang/Khu vực",
@@ -4862,7 +4822,6 @@
       "category_add": "Thêm",
       "note": "Ghi chú",
       "note_placeholder": "Thêm ghi chú...",
-      "gender": "Giới tính",
       "gender_sex": "Giới tính sinh học",
       "gender_male": "Nam",
       "gender_female": "Nữ",
@@ -4871,7 +4830,6 @@
       "gender_unknown": "Không xác định",
       "gender_identity": "Bản sắc giới tính",
       "gender_identity_placeholder": "Bản dạng giới...",
-      "calendar": "Lịch",
       "calendar_uri": "URL lịch",
       "scheduling_uri": "URL lập lịch",
       "freebusy_uri": "URL rảnh/bận",
@@ -4897,7 +4855,6 @@
       "delete": "Xóa",
       "upload_photo": "Tải ảnh lên",
       "remove_photo": "Xóa ảnh",
-      "photo_hint": "JPG hoặc PNG, tối đa 10 MB. Sẽ được thay đổi kích thước.",
       "photo_too_large": "Hình ảnh quá lớn (tối đa 10 MB)",
       "photo_invalid": "Tệp hình ảnh không hợp lệ",
       "change_photo": "Thay đổi",
@@ -4955,7 +4912,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 đã chọn} other {# đã chọn}}",
       "select_all": "Chọn tất cả",
-      "delete": "Xóa",
       "delete_confirm": "Xóa {count, plural, one {1 liên hệ} other {# liên hệ}}?",
       "deleted": "{count, plural, one {1 liên hệ đã bị xóa} other {# liên hệ đã bị xóa}}",
       "add_to_group": "Thêm vào nhóm",
@@ -4964,7 +4920,6 @@
       "adding_contacts": "Đang thêm {count, plural, one {1 liên hệ} other {# liên hệ}}",
       "moving_contacts": "Đang di chuyển {count, plural, one {1 liên hệ} other {# liên hệ}}",
       "added_to_group": "Đã thêm liên hệ vào nhóm",
-      "export": "Xuất",
       "clear": "Xóa lựa chọn"
     },
     "toast": {
@@ -5135,11 +5090,12 @@
       "description": "Mô tả",
       "location": "Địa điểm",
       "meeting_link": "Liên kết cuộc họp",
+      "title_example": "Ăn trưa cùng nhóm",
+      "location_example": "Văn phòng chính, phòng 2",
       "start_date": "Ngày bắt đầu",
       "end_date": "Ngày kết thúc",
       "start_time": "Thời gian bắt đầu",
       "end_time": "Thời gian kết thúc",
-      "all_day_event": "Sự kiện cả ngày",
       "calendar_select": "Lịch",
       "show_as": "Hiển thị là",
       "show_as_busy": "Bận",
@@ -5165,11 +5121,12 @@
       "cancel": "Hủy",
       "color": "Màu sắc",
       "expand": "Mở rộng",
-      "restore_size": "Khôi phục kích thước"
+      "restore_size": "Khôi phục kích thước",
+      "find_a_time": "Tìm thời gian",
+      "description_example": "Chương trình, liên kết, ghi chú"
     },
     "participants": {
       "availability": {
-        "title": "Tình trạng rảnh/bận",
         "free": "Có sẵn",
         "busy": "Bận",
         "tentative": "Tạm thời",
@@ -5177,7 +5134,9 @@
         "unknown": "Không phải là người dùng trên máy chủ này",
         "error": "Không thể kiểm tra",
         "checking": "Đang kiểm tra…",
-        "unavailable_on_server": "Rảnh/bận không có sẵn trên máy chủ này"
+        "unavailable_on_server": "Rảnh/bận không có sẵn trên máy chủ này",
+        "busy_at": "Bận {time}",
+        "tentative_at": "Tạm thời {time}"
       },
       "title": "Người tham gia",
       "add": "Thêm người tham gia",
@@ -5193,11 +5152,10 @@
       "needs_action": "Cần hành động",
       "remove": "Xóa",
       "edit": "Chỉnh sửa",
-      "email_placeholder": "Thêm địa chỉ email hoặc tìm kiếm liên hệ",
+      "email_placeholder": "Tên hoặc địa chỉ email",
       "send_invitations": "Gửi lời mời tới người tham gia",
       "status_summary": "{accepted} đã được chấp nhận, {pending} đang chờ xử lý",
       "invited_by": "Lời mời từ {name}",
-      "respond_below": "Trả lời bằng các nút bên dưới",
       "rsvp_label": "Phản hồi của bạn",
       "cancel_notification": "Người tham gia sẽ được thông báo về việc hủy bỏ",
       "you_organizer": "Bạn là người tổ chức",
@@ -5475,6 +5433,11 @@
       "add_title": "Thêm tiêu đề",
       "more_options": "Nhiều lựa chọn hơn"
     },
+    "resources": {
+      "title": "Phòng và tài nguyên",
+      "capacity": "Sức chứa",
+      "note": "Gửi lời mời. Đặt chỗ được xác nhận khi tài nguyên chấp nhận."
+    },
     "nav_prev": "Trước",
     "nav_next": "Tiếp theo",
     "nav_open_menu": "Mở trình đơn",
@@ -5719,7 +5682,7 @@
     "caldav_title": "Địa chỉ cho ứng dụng khác (CalDAV)",
     "caldav_hint": "Thêm địa chỉ này vào Thunderbird, Lịch Apple hoặc DAVx⁵ để đồng bộ lịch của bạn.",
     "caldav_shared_by": "Được chia sẻ bởi {name}:",
-    "freebusy_description": "Người được chia sẻ thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng gợi ý thời gian dùng thông tin này."
+    "freebusy_description": "Người được chia sẻ thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng tìm thời gian dùng thông tin này."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Danh sách",
@@ -5833,7 +5796,7 @@
     "error": "Không chia sẻ được lịch rảnh/bận. Hãy thử lại.",
     "group_label": "Nhóm",
     "title": "Rảnh/bận",
-    "description": "Đồng nghiệp trong nhóm thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng gợi ý thời gian dùng thông tin này."
+    "description": "Đồng nghiệp trong nhóm thấy khi nào bạn bận, không thấy nội dung sự kiện. Tính năng tìm thời gian dùng thông tin này."
   },
   "ux_pim_cimport": {
     "file_hint": "Bấm để chọn tệp vCard hoặc CSV",
@@ -5918,42 +5881,33 @@
     "undo_failed": "Không thể hoàn tác hết việc gộp."
   },
   "find_time": {
-    "suggest": "Gợi ý thời gian",
     "searching": "Đang tìm thời gian trống",
-    "slots_title": "Trống với mọi người mà Bulwark kiểm tra được",
     "slot": "{day}, {start} đến {end}",
     "none": "Không có thời gian trống trong 10 ngày làm việc tới.",
-    "picked": "Đã dời sự kiện sang {slot}",
     "rate_limited": "Quá nhiều lượt tra cứu trong phút vừa qua. Hãy thử lại sau một phút.",
     "unavailable": "Máy chủ này không có thông tin rảnh/bận, nên Bulwark không thể gợi ý thời gian.",
-    "not_checked": "Chưa kiểm tra:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "ngoài tổ chức của bạn",
     "reason_unknown": "không rõ giờ bận",
     "reason_not_found": "không tìm thấy trên máy chủ này",
     "reason_error": "không kiểm tra được",
     "unknown_note": "Bulwark chỉ thấy giờ bận trong các lịch được chia sẻ với bạn. Với những người này, nó không phân biệt được rảnh hay chưa chia sẻ.",
     "directory_off": "Bulwark không thể tra cứu người trên máy chủ này. Quản trị viên có thể bật truy vấn thư mục trong Stalwart.",
-    "not_looked_up": "Không tra cứu được địa chỉ này",
-    "found": "Số khung giờ trống tìm thấy: {count}",
-    "optional_ignored": "Giờ bận của người tham dự không bắt buộc không được tính."
+    "not_looked_up": "Không tra cứu được địa chỉ này"
   },
   "scheduling_assistant": {
-    "open": "Lịch rảnh…",
     "title": "Lịch rảnh",
-    "description": "Bấm vào lưới hoặc kéo sự kiện để di chuyển. Kéo phần cuối để đổi thời lượng.",
-    "previous_day": "Ngày trước",
-    "next_day": "Ngày sau",
     "you": "Bạn",
-    "everyone": "Tất cả người tham dự",
-    "optional": "Không bắt buộc",
     "event": "Sự kiện: {time}",
     "keyboard_hint": "Phím mũi tên dời sự kiện 15 phút. Kèm Shift thì đổi thời lượng.",
-    "use_time": "Dùng giờ này",
     "loading": "Đang tải giờ bận…",
-    "outside_hours": "Ngoài giờ làm việc",
-    "everyone_free": "Mọi người đều rảnh",
-    "not_checked": "Không rõ"
+    "you_busy": "Bạn bận {time}.",
+    "you_maybe": "Bạn có thể bận {time}.",
+    "person_busy": "{name} bận {time}.",
+    "person_maybe": "{name} có thể bận {time}.",
+    "all_free": "Mọi người đều rảnh vào lúc này.",
+    "free_at": "Mọi người đều rảnh lúc <times></times>.",
+    "none_free": "Ngày này không có lúc nào mọi người đều rảnh.",
+    "find_next": "Tìm thời gian rảnh tiếp theo"
   },
   "share_notifications": {
     "someone": "Ai đó",
@@ -6334,6 +6288,7 @@
     "migration_title": "Đang cập nhật tệp của bạn…",
     "migration_description": "Sắp xếp các thư mục và tệp vào cấu trúc thích hợp của chúng. Điều này chỉ xảy ra một lần.",
     "new": "Mới",
+    "upload": "Tải lên",
     "my_files": "Tệp của tôi",
     "folders": "Thư mục",
     "files_heading": "Tệp",
@@ -6345,7 +6300,6 @@
     "sidebar_hint": "Gắn dấu sao cho thư mục và mở tệp để tìm chúng tại đây.",
     "breadcrumbs": "Đường dẫn thư mục",
     "show_path": "Hiển thị các thư mục ẩn trong đường dẫn",
-    "selection_actions": "Hành động cho các mục đã chọn",
     "selected_count": "{count, plural, one {1 đã chọn} other {# đã chọn}}",
     "clear_selection": "Xóa lựa chọn",
     "select_all": "Chọn tất cả",
@@ -7026,7 +6980,7 @@
   "connector_link": {
     "opening": "Đang mở…",
     "unknown_title": "Liên kết này được tạo bởi phiên bản mới hơn của {name}",
-    "unknown_body": "Liên kết mở một loại nội dung mà phiên bản {version} chưa hỗ trợ. Hãy cập nhật {name} để mở nội dung này.",
+    "unknown_body": "Liên kết mở một loại nội dung mà phiên bản này chưa hỗ trợ. Hãy cập nhật {name} để mở nội dung này.",
     "malformed_title": "Link đó không đúng lắm",
     "malformed_body": "Nó yêu cầu {label}, nhưng {param} của nó bị thiếu hoặc không đúng định dạng. Không có gì được mở ra.",
     "open_app": "Mở {name}"
@@ -7563,6 +7517,9 @@
     "title": "Bảng lệnh",
     "open": "Mở bảng lệnh",
     "placeholder": "Nhập lệnh",
+    "placeholder_folders": "Nhập lệnh hoặc thư mục",
+    "group_general": "Chung",
+    "in_place": "trong {name}",
     "no_results": "Không có lệnh phù hợp",
     "go_to": "Đi đến {name}",
     "go_to_settings_page": "Đi tới cài đặt {name}",
@@ -8088,6 +8045,11 @@
     "failed": "Windows Hello không mở khóa được ứng dụng. Hãy nhập mã PIN.",
     "gone": "Windows Hello không còn mở khóa ứng dụng trên máy tính này. Hãy nhập mã PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Một số mục đã được khóa bằng cách mã hóa cũ hơn vì một phần của ứng dụng không tải được. Giờ chúng đã mở lại.",
+    "pin_change_code_missing": "Mã PIN chưa được thay đổi vì một phần của ứng dụng không tải được. Hãy kiểm tra kết nối và thử lại.",
+    "vault_busy": "Một cửa sổ khác đang dùng khóa ứng dụng. Hãy thử lại sau giây lát."
+  },
   "uxs_general": {
     "time_zone_common": "Múi giờ phổ biến",
     "time_zone_all": "Tất cả múi giờ",
@@ -8112,33 +8074,39 @@
     },
     "addresses": {
       "description": "Các địa chỉ bạn có thể gửi thư, mỗi địa chỉ có tên và chữ ký riêng.",
-      "label": "Địa chỉ của bạn",
-      "count": "{count, plural, =0 {Chưa có địa chỉ nào} other {# địa chỉ}}",
-      "manage": "Sửa địa chỉ…",
-      "modal_title": "Địa chỉ email của bạn",
+      "title": "Địa chỉ và chữ ký",
+      "offer_label": "Dùng cho thư mới",
+      "offer_hint": "Tắt: chỉ dùng để trả lời thư gửi đến địa chỉ này.",
+      "reply_to": "Địa chỉ trả lời",
+      "reply_to_placeholder": "Giống người gửi",
+      "bcc": "Luôn Bcc tới",
+      "bcc_placeholder": "Không ai",
+      "default_label": "Địa chỉ mặc định",
+      "default_is": "Đây là địa chỉ mặc định của bạn",
+      "default_set": "Đặt làm mặc định",
+      "delete": "Xóa địa chỉ",
+      "delete_message": "Bạn sẽ không thể gửi từ {address} nữa.",
+      "cannot_delete": "Máy chủ quản lý địa chỉ này nên không thể xóa.",
+      "delete_failed": "Không xóa được địa chỉ. Hãy thử lại.",
+      "add_failed": "Không thêm được địa chỉ. {reason}",
+      "save_failed": "Không lưu được thay đổi. Hãy thử lại.",
+      "filter": "Lọc địa chỉ",
+      "none": "Chưa có địa chỉ nào để gửi.",
       "add": "Thêm địa chỉ",
-      "edit": "Sửa địa chỉ",
       "added": "Đã thêm địa chỉ.",
       "saved": "Đã lưu địa chỉ.",
       "deleted": "Đã xóa địa chỉ.",
-      "delete_title": "Xóa địa chỉ này?",
-      "offer_new_mail": "Đề xuất cho thư mới. Tắt: chỉ dùng để trả lời thư gửi đến địa chỉ này.",
-      "offer_new_mail_named": "Đề xuất {address} cho thư mới"
+      "delete_title": "Xóa địa chỉ này?"
     },
     "signatures": {
       "title": "Chữ ký",
-      "description": "Được thêm vào cuối thư bạn viết. Mỗi địa chỉ có chữ ký riêng hoặc dùng chữ ký của địa chỉ khác.",
+      "link_description": "Mỗi địa chỉ có chữ ký riêng, trên trang Tài khoản.",
       "saved": "Đã lưu chữ ký.",
       "error": "Không lưu được chữ ký. Hãy thử lại.",
-      "no_addresses": "Chưa có địa chỉ nào để gửi.",
       "use_label": "Chữ ký",
       "own": "Chữ ký riêng",
       "same_as": "Giống {address}",
-      "shared_note": "Dùng chữ ký của {address}. Hãy sửa ở đó.",
-      "edit": "Sửa",
-      "done": "Xong",
-      "filter": "Lọc địa chỉ",
-      "empty": "Không có chữ ký"
+      "shared_note": "Dùng chữ ký của {address}. Hãy sửa ở đó."
     },
     "search": {
       "addresses": "danh tính bí danh người gửi địa chỉ người gửi địa chỉ gửi từ identity alias sender",
@@ -8796,6 +8764,15 @@
     "help": "Siêu người dùng của máy chủ này đăng nhập vào bảng điều khiển quản trị mà không cần mật khẩu quản trị, giống như siêu người dùng của máy chủ JMAP chính. Chỉ bật cho máy chủ do chính bạn vận hành."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Quyền truy cập được ủy quyền",
+      "title": "Phiên quản trị",
+      "scope": "Chỉ kết thúc các phiên đã chọn trên bảng quản trị Bulwark. Các phiên thư và nhà cung cấp danh tính vẫn mở.",
+      "retry": "Làm mới để kiểm tra các phiên đang mở.",
+      "ended": "Đã đăng xuất",
+      "current": "Phiên này",
+      "active": "Hoạt động gần nhất"
+    },
     "nav": {
       "groups": {
         "organisation": "Người dùng",
@@ -8803,7 +8780,6 @@
         "system": "Hệ thống"
       },
       "labels": {
-        "dashboard": "Tổng quan",
         "settings": "Máy chủ",
         "auth": "Xác thực",
         "branding": "Thương hiệu",
@@ -8829,7 +8805,6 @@
         "logs": "Nhật ký kiểm tra"
       },
       "descriptions": {
-        "dashboard": "Bulwark này đang chạy những gì và điều gì cần chú ý",
         "settings": "Cách Bulwark này kết nối và trang đăng nhập cung cấp những gì",
         "auth": "OAuth, đăng nhập một lần, quyền truy cập quản trị và bảo mật phiên",
         "branding": "Logo, màu sắc và thông tin công ty, theo từng tên miền nếu cần",
@@ -8883,7 +8858,8 @@
           "push-relays": "Máy chủ chuyển tiếp push",
           "recipient-directory": "Danh bạ người nhận",
           "sidebar-apps": "Ứng dụng mặc định ở thanh bên",
-          "restrictions": "Cài đặt bị khóa"
+          "restrictions": "Cài đặt bị khóa",
+          "simulation": "Mô phỏng chính sách"
         },
         "organisation": {
           "scopes": "Tên miền và nhóm",
@@ -8922,6 +8898,7 @@
         },
         "org-calendars": {
           "company-calendars": "Lịch công ty",
+          "resources": "Phòng và tài nguyên",
           "free-busy": "Chia sẻ rảnh/bận",
           "out-of-office": "Ngoài văn phòng"
         },
@@ -8979,7 +8956,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY đã được đặt, vì vậy bạn có thể xem cài đặt ở đây nhưng không thể lưu thay đổi. Hãy thay đổi chúng trong các tệp cấu hình được gắn kết hoặc trong môi trường.",
       "pending_approvals": "{count, plural, other {# plugin đang chờ phê duyệt}}",
       "loading_panel": "Đang tải bảng quản trị…",
-      "auth_failed": "Xác thực quản trị thất bại"
+      "auth_failed": "Xác thực quản trị thất bại",
+      "state_not_set": "Chưa đặt",
+      "state_password": "Mật khẩu",
+      "state_none": "Không có",
+      "state_servers": "{count, plural, other {# máy chủ}}",
+      "state_waiting": "{count} đang chờ",
+      "state_expired": "Đã hết hạn",
+      "state_days_left": "{count, plural, other {còn # ngày}}",
+      "state_invalid": "Không hợp lệ",
+      "attention_jmap_title": "Chưa ai đăng nhập được",
+      "attention_jmap_body": "Nhập URL máy chủ JMAP bên dưới. Đây là địa chỉ máy chủ Stalwart hoặc máy chủ JMAP khác của bạn.",
+      "state_up_to_date": "Đã cập nhật",
+      "state_update": "Đã có v{version}",
+      "attention_session_secret": "SESSION_SECRET chưa được đặt hoặc đang dùng giá trị mặc định. Các phiên không an toàn.",
+      "attention_admin_password": "ADMIN_PASSWORD vẫn được đặt trong biến môi trường. Hãy xóa nó vì mã băm đã được lưu trữ an toàn.",
+      "licence_attention": "Giấy phép: {parts}. Không có gì bị tắt.",
+      "licence_expired": "đã hết hạn",
+      "licence_ends_in": "{count, plural, other {kết thúc sau # ngày}}",
+      "licence_over": "{count, plural, other {vượt quá giấy phép # người dùng}}",
+      "licence_sync_failed": "lần đồng bộ gần nhất thất bại"
     },
     "common": {
       "revert": "Khôi phục mặc định",
@@ -8990,42 +8986,6 @@
       "unsaved_changes": "Thay đổi chưa lưu",
       "discard": "Loại bỏ",
       "save_changes": "Lưu thay đổi"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET chưa được đặt hoặc đang dùng giá trị mặc định. Các phiên không an toàn.",
-      "warning_admin_password": "ADMIN_PASSWORD vẫn được đặt trong biến môi trường. Hãy xóa nó vì mã băm đã được lưu trữ an toàn.",
-      "accounts": "Tài khoản",
-      "active_this_week": "{count} hoạt động trong tuần này",
-      "plugins": "Plugin",
-      "awaiting_approval": "{count} đang chờ phê duyệt",
-      "themes": "Chủ đề",
-      "version": "Phiên bản",
-      "up_to_date": "Đã cập nhật",
-      "update_available": "Đã có v{version}",
-      "server": "Máy chủ",
-      "application": "Ứng dụng",
-      "storage": "Lưu trữ",
-      "storage_local": "Tệp cục bộ trên máy chủ này",
-      "storage_unreachable": "Kho dùng chung, không truy cập được",
-      "storage_shared": "{count, plural, other {Kho dùng chung, # instance đã báo hiệu trong phút vừa qua}}",
-      "jmap_server": "Máy chủ JMAP",
-      "last_login": "Lần đăng nhập quản trị gần nhất",
-      "never": "Chưa bao giờ",
-      "settings_sync": "Đồng bộ hóa cài đặt",
-      "settings_sync_description": "Đồng bộ hóa cài đặt người dùng giữa các thiết bị",
-      "oauth": "OAuth",
-      "oauth_description": "Nhà cung cấp xác thực OAuth",
-      "stalwart": "Tích hợp Stalwart",
-      "stalwart_description": "Tính năng của máy chủ thư Stalwart",
-      "recent_activity": "Hoạt động gần đây",
-      "no_activity": "Chưa ghi nhận hoạt động nào",
-      "all_entries": "Tất cả mục",
-      "licence_attention": "Giấy phép: {parts}. Không có gì bị tắt.",
-      "licence_expired": "đã hết hạn",
-      "licence_ends_in": "{count, plural, other {kết thúc sau # ngày}}",
-      "licence_over": "{count, plural, other {vượt quá giấy phép # người dùng}}",
-      "licence_sync_failed": "lần đồng bộ gần nhất thất bại",
-      "open_licence": "Mở giấy phép"
     },
     "org": {
       "applies_to": "Áp dụng cho",

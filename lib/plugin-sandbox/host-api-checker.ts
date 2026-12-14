@@ -14,6 +14,7 @@
 //   composer.setAnnotations(composerId, checkerId, revision, annotations)
 
 import type { InstalledPlugin } from '../plugin-types';
+import type { ApiMethods } from './api-method';
 import {
   checkCheckerData, checkCheckerPatch, checkTarget, getChecker, recheckPluginChecker,
   removePluginChecker, setPluginChecker, updatePluginChecker, type CheckerSpec,
@@ -99,3 +100,17 @@ export function doSetAnnotations(plugin: InstalledPlugin, composerId: unknown, c
   rate(method, plugin);
   return target.setAnnotations(spec, rev, annotations);
 }
+
+/**
+ * Text checkers (checkers.ts): compose:check for one the host sends text
+ * to while the user types, compose:read for one that checks when asked.
+ * The handlers check which, by the checker's mode.
+ */
+export const CHECKER_METHODS: ApiMethods = {
+  'composer.registerChecker': { permission: null, run: (plugin, args, context) => doRegisterChecker(plugin, args[0], context?.frame) },
+  'composer.updateChecker': { permission: null, run: (plugin, args) => doUpdateChecker(plugin, args[0], args[1]) },
+  'composer.recheck': { permission: null, run: (plugin, args) => doRecheck(plugin, args[0]) },
+  'composer.unregisterChecker': { permission: null, run: (plugin, args) => doUnregisterChecker(plugin, args[0]) },
+  'composer.getCheckText': { permission: null, run: (plugin, args) => doGetCheckText(plugin, args[0], args[1]) },
+  'composer.setAnnotations': { permission: null, run: (plugin, args) => doSetAnnotations(plugin, args[0], args[1], args[2], args[3]) },
+};

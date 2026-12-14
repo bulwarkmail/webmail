@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime } from '@/lib/date-format';
 import { useSettingsStore } from '@/stores/settings-store';
 import { buildMessagePrintFields } from '../message-print-fields';
 

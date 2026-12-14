@@ -5,6 +5,8 @@
 import type { InstalledPlugin, OutgoingEmail } from '../plugin-types';
 import { cleanOutgoingKeywords } from '../outgoing/outgoing-keywords';
 import { pluginHasPermission } from './permissions';
+import { isPlainRecord } from './host-api-input';
+import { originInHttpOrigins } from './http-origins';
 
 /** onBeforeEmailSend without the text of attachments, for a plugin that may not read files. */
 function withoutTextExcerpts(email: OutgoingEmail): OutgoingEmail {
@@ -24,36 +26,6 @@ export function hookArgsFor(plugin: InstalledPlugin, hookName: string, args: unk
     return [withoutTextExcerpts(args[0] as OutgoingEmail), ...args.slice(1)];
   }
   return args;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Whether `url` is on an origin of the plugin's httpOrigins, by the rules
- * api.http.fetch uses (host-api.ts): https only, the same port, and
- * `https://*.example.org` for exactly one more label.
- */
-function originInHttpOrigins(url: URL, httpOrigins: readonly string[]): boolean {
-  if (url.protocol !== 'https:') return false;
-  for (const entry of httpOrigins) {
-    let parsed: URL;
-    try { parsed = new URL(entry.replace('*.', '')); } catch { continue; }
-    if (parsed.protocol !== 'https:') continue;
-    if ((url.port || '') !== (parsed.port || '')) continue;
-    if (entry.includes('*.')) {
-      const suffix = '.' + parsed.hostname.toLowerCase();
-      const host = url.hostname.toLowerCase();
-      if (host.endsWith(suffix)) {
-        const prefix = host.slice(0, host.length - suffix.length);
-        if (prefix.length > 0 && !prefix.includes('.')) return true;
-      }
-    } else if (url.hostname.toLowerCase() === parsed.hostname.toLowerCase()) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -87,7 +59,7 @@ function avatarAnswerFor(plugin: InstalledPlugin, result: unknown): unknown {
  */
 export function hookResultFor(plugin: InstalledPlugin, hookName: string, args: unknown[], result: unknown): unknown {
   if (hookName === 'onAvatarResolve') return avatarAnswerFor(plugin, result);
-  if (hookName !== 'onTransformOutgoingEmail' || !isRecord(result) || !isRecord(args[0])) return result;
+  if (hookName !== 'onTransformOutgoingEmail' || !isPlainRecord(result) || !isPlainRecord(args[0])) return result;
   const before = args[0] as unknown as OutgoingEmail;
   const next: Record<string, unknown> = { ...result };
   if (before.composerId === undefined) delete next.composerId;

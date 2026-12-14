@@ -30,7 +30,8 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => {
   };
 });
 
-import { captureViewToken, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { captureViewToken } from '@/stores/email/list-requests';
 import { useSettingsStore } from '../settings-store';
 import type { Email } from '@/lib/jmap/types';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';

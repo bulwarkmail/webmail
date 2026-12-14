@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AccountUnavailableError, JMAPClient } from '../client';
+import { JMAPClient } from '../client';
+import { AccountUnavailableError } from '../core/errors';
 
 // Stalwart answers every request of an account deleted while signed in with a
 // 403 problem document. A burst of them got the user's address banned by

@@ -12,7 +12,7 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { DisallowedUrlError } from '@/lib/security/url-guard';
 import type { StalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { readPushAuthContext } from '@/lib/stalwart/push-auth-context';
-import { rebaseApiUrl } from '@/lib/stalwart/jmap-api';
+import { rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
 import type { SettingsPolicy } from '@/lib/admin/types';
 import { fetchJmapServer, isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 
@@ -45,7 +45,6 @@ interface JmapMailbox {
   myRights?: { mayAddItems?: boolean };
 }
 
-type MethodResponse = [string, Record<string, unknown>, string];
 
 const fail = (status: number, error: string) =>
   NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -220,17 +219,17 @@ export async function POST(request: NextRequest) {
     if (!policy || (limits?.maxHours ?? 0) > 0 || (limits?.idleMinutes ?? 0) > 0) return fail(401, 'Not authenticated');
     if (body.action === 'archive' && policy.features?.archiveActionEnabled === false) return fail(403, 'Archive is turned off');
 
-    const jmap = async (methodCalls: unknown[]): Promise<MethodResponse[] | null> => {
+    const jmap = async (methodCalls: unknown[]): Promise<JmapInvocation[] | null> => {
       const res = await fetchJmapServer(apiUrl, {
         method: 'POST',
         headers: { Authorization: ctx.authHeader, 'Content-Type': 'application/json', ...forwarded },
         body: JSON.stringify({ using: USING, methodCalls }),
       }, trusted);
       if (!res.ok) return null;
-      const data = (await readJsonCapped(res, UPSTREAM_JSON_MAX_BYTES)) as { methodResponses?: MethodResponse[] };
+      const data = (await readJsonCapped(res, UPSTREAM_JSON_MAX_BYTES)) as { methodResponses?: JmapInvocation[] };
       return Array.isArray(data.methodResponses) ? data.methodResponses : null;
     };
-    const result = (responses: MethodResponse[], name: string, id: string) =>
+    const result = (responses: JmapInvocation[], name: string, id: string) =>
       responses.find(([method, , callId]) => method === name && callId === id)?.[1];
 
     const readFolders = async (): Promise<JmapMailbox[] | null> => {

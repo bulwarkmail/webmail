@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { useSettingsStore } from "@/stores/settings-store";
 import {
-  useSettingsStore,
   KEYWORD_PALETTE,
   FALLBACK_KEYWORD_COLOR,
   type KeywordColor,
-} from "@/stores/settings-store";
+} from "@/stores/settings-keywords";
 import { formatKeyword, formatKeywordLabels, keywordRenderings } from "@/lib/keyword-format";
 import { suggestKeywordColor } from "@/lib/keyword-discovery";
 import { useAccountTags, type TagScope } from "@/hooks/use-account-tags";

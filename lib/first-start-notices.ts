@@ -61,11 +61,6 @@ export function closeFirstStartNotice(id: string): void {
   }
 }
 
-/** Takes a waiting notice away without marking it closed, e.g. when what it asks no longer applies. */
-export function withdrawFirstStartNotice(id: string): void {
-  useNotices.setState((state) => ({ queue: state.queue.filter((waiting) => waiting.id !== id) }));
-}
-
 /** The one notice to show now, if any. */
 export function useCurrentFirstStartNotice(): FirstStartNotice | null {
   return useNotices((state) => state.queue[0] ?? null);

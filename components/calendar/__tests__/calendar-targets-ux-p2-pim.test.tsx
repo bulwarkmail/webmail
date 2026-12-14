@@ -19,7 +19,6 @@ import { AddressBookPickerDialog } from '@/components/contacts/address-book-pick
 // display name, offered A's task-only "To-do" for events, and preselected
 // A's calendar while B was on screen.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -210,7 +209,7 @@ describe('address book choosers (pim-p2-3)', () => {
 
   it('groups the contact form\'s address books by account address', () => {
     render(<ContactForm addressBooks={books} onSave={vi.fn()} onCancel={vi.fn()} />);
-    expect(groupsOf(screen.getByLabelText('section_address_book')).map((g) => g.label)).toEqual(['pim-b@example.org', 'pim@example.org']);
+    expect(groupsOf(screen.getByLabelText('save_to')).map((g) => g.label)).toEqual(['pim-b@example.org', 'pim@example.org']);
   });
 
   it('heads the Move to picker with each account address', () => {

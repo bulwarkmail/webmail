@@ -1,5 +1,5 @@
 import type { FilesRoot } from "@/lib/desktop/types";
-import type { FilesSyncActivity, FilesSyncActivityKind, FilesSyncItemStatus, FilesSyncRootState, FilesSyncRootStatus } from "@/lib/files-sync/types";
+import type { FilesSyncActivity, FilesSyncRootState, FilesSyncRootStatus } from "@/lib/files-sync/types";
 
 /** The engine's message keys, under `files_sync.errors.`. */
 export const FILES_SYNC_ERROR_KEYS = [
@@ -15,13 +15,6 @@ export function filesSyncErrorKey(key: string | undefined | null): string {
   const last = (key ?? "").split(".").pop() ?? "";
   return `errors.${(FILES_SYNC_ERROR_KEYS as readonly string[]).includes(last) ? last : "failed"}`;
 }
-
-export const FILES_SYNC_ACTIVITY_KINDS: readonly FilesSyncActivityKind[] = [
-  "uploaded", "downloaded", "folder-created", "renamed", "moved", "deleted", "trashed",
-  "conflict", "renamed-for-disk", "too-large", "waiting", "mass-delete", "error",
-];
-
-export const FILES_SYNC_ITEM_STATES: readonly FilesSyncItemStatus[] = ["synced", "syncing", "pending", "error", "online-only"];
 
 /** "Show in Explorer", "Show in Finder", "Show in file manager". */
 export function showInKey(platform: string | undefined | null): string {

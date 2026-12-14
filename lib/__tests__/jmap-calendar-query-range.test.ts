@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { JMAPClient } from '../jmap/client';
-import { jmapErrorType } from '../jmap/jmap-error';
+import { JMAPClient, clientHostOf } from '../jmap/client';
+import { CalendarSteps } from '../jmap/calendars';
+import { jmapErrorType } from '../jmap/core/errors';
 import { AUTO_TIME_ZONE, toLocalDateTime } from '../timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
@@ -22,7 +23,9 @@ function clientAnswering(answer: (args: Record<string, unknown>) => [string, Rec
   const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');
   Object.assign(client, { accountId: 'a1', capabilities: {}, session: { accounts: {}, primaryAccounts: {} } });
   const queries: Record<string, unknown>[] = [];
-  vi.spyOn(client as unknown as { supportsSyntheticCalendarIds: () => Promise<boolean> }, 'supportsSyntheticCalendarIds')
+  // The calendar module's own step, stubbed on a module over this client.
+  const calendars = new CalendarSteps(clientHostOf(client));
+  vi.spyOn(calendars, 'supportsSyntheticCalendarIds')
     .mockResolvedValue(true);
   vi.spyOn(client as unknown as { request: (c: Call[]) => Promise<unknown> }, 'request')
     .mockImplementation(async (calls: Call[]) => ({
@@ -37,7 +40,7 @@ function clientAnswering(answer: (args: Record<string, unknown>) => [string, Rec
         }, id];
       }),
     }));
-  return { client, queries };
+  return { client: calendars, queries };
 }
 
 describe('toLocalDateTime', () => {

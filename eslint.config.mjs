@@ -98,6 +98,50 @@ export default [
     },
   },
   {
+    // lib/jmap/core is the JMAP client without the app around it, kept so it
+    // can be published on its own: it imports only from itself and npm
+    // packages, and whatever it needs from the app comes in as a hook
+    // (JmapCoreHooks). Tests of the core may use the app.
+    files: ["lib/jmap/core/**/*.ts"],
+    ignores: ["lib/jmap/core/**/__tests__/**", "lib/jmap/core/**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [
+          { group: ["@/*"], message: "lib/jmap/core imports nothing from the app: take what it needs as a hook." },
+          { group: ["../*"], message: "lib/jmap/core imports only from lib/jmap/core: take what it needs as a hook." },
+          { group: ["next", "next/*", "react", "react-dom", "react/*"], message: "lib/jmap/core runs outside Next and React." },
+        ],
+      }],
+      "no-restricted-syntax": ["error",
+        {
+          selector: "ImportExpression[source.value=/^(@|\.\.|next|react)/]",
+          message: "lib/jmap/core imports nothing from the app, dynamically either: take what it needs as a hook.",
+        },
+        {
+          // A path the linter can't read could be anything.
+          selector: "ImportExpression[source.type!='Literal']",
+          message: "lib/jmap/core imports only modules named by a literal path.",
+        },
+        {
+          selector: "CallExpression[callee.name='require']",
+          message: "lib/jmap/core loads modules with import, not require.",
+        },
+        {
+          selector: "TSImportType",
+          message: "lib/jmap/core names no types of other modules: import them from lib/jmap/core.",
+        },
+      ],
+      // globalThis and self are banned whole: an alias or a cast of either
+      // reaches every global, so naming the forbidden ones isn't enough.
+      "no-restricted-globals": ["error",
+        ...["window", "document", "localStorage", "sessionStorage", "process", "console", "globalThis", "self"].map((name) => ({
+          name,
+          message: "lib/jmap/core runs outside the browser and the app: take what it needs as a hook (JmapCoreHooks).",
+        })),
+      ],
+    },
+  },
+  {
     ignores: [
       ".next/**",
       "node_modules/**",

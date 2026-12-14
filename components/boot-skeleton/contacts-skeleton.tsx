@@ -1,7 +1,7 @@
-import { ArrowLeft, Book, BookUser, ChevronDown, Filter, Menu, Plus, Printer, Square, X } from "@/components/icons";
+import { ArrowLeft, Book, Users, ChevronDown, Filter, Menu, Plus, Printer, X } from "@/components/icons";
 import { densityShowsAvatar, type Density } from "@/lib/density";
 import { cn } from "@/lib/cn";
-import { Bar, Block, Circle, repeat, textWidth } from "./kit";
+import { Bar, Block, Circle, SELECT_BOX, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, type RailLabels } from "./shell";
 import { PhoneActionsSkeleton, SearchFieldSkeleton, ToolIcon } from "./toolbar-skeleton";
 
@@ -27,7 +27,7 @@ const CONTACT_ROW_STYLE = {
 
 /**
  * Contact rows as ContactListItem draws them (components/contacts/
- * contact-list-item.tsx): the density's padding and gap, a 32px avatar, a
+ * contact-list-item.tsx): the density's padding and gap, the checkbox's place, a 32px avatar, a
  * name line and an email line; extra compact drops the avatar and the email.
  * Shared by the page skeleton and the list's own loading state, so the one
  * hands over to the other without a jump.
@@ -58,6 +58,8 @@ export function ContactRowsSkeleton({
       ) : null}
       {repeat(count, (i) => (
         <div className="w-full flex items-center border-b border-border" style={CONTACT_ROW_STYLE}>
+          {/* The row's checkbox keeps its place, unseen until hover; a phone has none. */}
+          <span className="block w-4 h-4 shrink-0 max-md:pointer-coarse:hidden" />
           <Circle className={cn("w-8 h-8", avatarHide)} />
           <div className="flex-1 min-w-0">
             <div className="flex items-center h-5">
@@ -89,7 +91,7 @@ function ContactsSidebarSkeleton() {
           className="w-full flex items-center gap-2 px-3 text-sm min-h-8 pointer-coarse:min-h-11 bg-accent text-accent-foreground"
           style={SIDEBAR_ROW_PY}
         >
-          <BookUser className="w-4 h-4 flex-shrink-0" />
+          <Users className="w-4 h-4 flex-shrink-0" />
           <span className="flex items-center h-5 flex-1 min-w-0">
             <Bar className="h-3" w="2.5rem" />
           </span>
@@ -119,7 +121,9 @@ function ContactListToolbarSkeleton({ embedded }: { embedded: boolean }) {
       <div className="px-3 h-14 flex items-center">
         <div className="flex items-center gap-1 w-full">
           <ToolIcon icon={Menu} className={embedded ? "hidden" : "lg:hidden"} />
-          <ToolIcon icon={Square} />
+          <span className="flex w-6 shrink-0 justify-center">
+            <span className={SELECT_BOX} />
+          </span>
           <SearchFieldSkeleton trailing={Filter} className="flex-1 min-w-0" />
           <ToolIcon icon={Printer} className={embedded ? undefined : "hidden md:grid"} />
           {embedded ? null : <PhoneActionsSkeleton className="flex desk:hidden" />}
@@ -133,7 +137,7 @@ function ContactListToolbarSkeleton({ embedded }: { embedded: boolean }) {
 function EmptyDetailSkeleton() {
   return (
     <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-      <BookUser className="w-16 h-16 mb-4 opacity-20" />
+      <Users className="w-16 h-16 mb-4 opacity-20" />
       <span className="flex items-center h-5">
         <Bar className="h-3.5" w="12rem" />
       </span>

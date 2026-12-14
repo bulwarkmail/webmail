@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, LogOut, Mails, Star, ChevronDown, AlertCircle, GripVertical, X, Settings, Cloud } from "@/components/icons";
+import { Check, Plus, LogOut, Inbox, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
+import { useAnchoredPosition } from "@/hooks/use-anchored-position";
+import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -14,14 +16,16 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { HelpMenuItems } from "@/components/layout/help-links";
 import { getMaxAccounts, sortDefaultFirst, reorderNonDefaultIds, accountRowText, accountAvatarName, accountSharesAddress } from "@/lib/account-utils";
 import { inboxUnread, totalInboxUnread } from "@/lib/account-inbox-unread";
-import { isDocumentRTL } from "@/i18n/direction";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { useRouter } from "@/i18n/navigation";
 import { onRefusedLoginsChanged, siblingWaits, waitDate } from "@/lib/devices/wipe-state";
 import { Avatar } from "@/components/ui/avatar";
+import { BreakableAddress } from "@/components/ui/breakable-address";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
+import { isAllAccountsMailbox, useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 
 interface AccountSwitcherProps {
   /** "rail" = small avatar only (NavigationRail), "expanded" = avatar + name + email (Sidebar) */
@@ -55,6 +59,30 @@ function AccountAvatar({ account, accounts, size = "sm" }: { account: AccountEnt
   );
 }
 
+/** "All accounts": the first two accounts' avatars, one over the other's corner. */
+function AllAccountsAvatar({ accounts, size = "sm" }: { accounts: AccountEntry[]; size?: "sm" | "md" }) {
+  const shown = accounts.filter((account) => account.isConnected).slice(0, 2);
+  return (
+    <span data-testid="all-accounts-avatar" className={cn("relative block flex-shrink-0", size === "md" ? "w-9 h-9" : "w-8 h-8")}>
+      {shown.map((account, index) => (
+        <Avatar
+          key={account.id}
+          name={accountAvatarName(account, accounts)}
+          email={account.email || account.username}
+          size="sm"
+          className={cn(
+            "absolute",
+            size === "md" ? "!w-6 !h-6 !text-[0.625rem]" : "!w-[22px] !h-[22px] !text-[0.5625rem]",
+            index === 0 ? "top-0 start-0" : "bottom-0 end-0 ring-2 ring-background",
+          )}
+          disableFavicon
+          fallbackColor={account.avatarColor}
+        />
+      ))}
+    </span>
+  );
+}
+
 /** The popover's unread badge: a count, capped, or nothing at all when there is none. */
 function UnreadBadge({ count }: { count: number | undefined }) {
   if (!count) return null;
@@ -79,7 +107,6 @@ export function AccountSwitcher({
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
   // The popover is portalled to <body>, so it lands at the very end of the
   // reading order. Without this the menu is unreachable for screen reader and
   // keyboard users even though it is on screen.
@@ -121,86 +148,40 @@ export function AccountSwitcher({
   const [, noteWaitsChanged] = useState(0);
   useEffect(() => onRefusedLoginsChanged(() => noteWaitsChanged((count) => count + 1)), []);
   const waiting = siblingWaits(activeAccountId);
+  // "All accounts", the folders of every account as one, is the first choice
+  // of the default layout's menu when they can be merged. Picking an account
+  // goes back to its own folders, the open one included.
+  const allAccountsReachable = useAllAccountsReachable() && !mvPopover;
+  const allAccountsShown = useEmailStore((s) => isAllAccountsMailbox(s.selectedMailbox) && !s.selectedKeyword);
+  const allAccountsOn = allAccountsReachable && allAccountsShown;
+  const runMailCommand = useMailCommand();
 
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const rtl = isDocumentRTL();
-    if (variant === "header") {
-      // Anchored at the inline-end edge of the top bar, so the menu drops
-      // down and is pinned by its own trailing edge — anchoring by the
-      // leading edge (as "expanded" does) runs it off-screen, which is
-      // exactly what happened in RTL where that edge is the left one.
-      setPopoverStyle({
-        position: "fixed",
-        top: rect.bottom + 4,
-        maxWidth: "calc(100vw - 16px)",
-        ...(rtl
-          ? { left: Math.max(8, rect.left) }
-          : { right: Math.max(8, window.innerWidth - rect.right) }),
-      });
-    } else if (variant === "rail") {
-      setPopoverStyle(
-        rtl
-          ? {
-              position: "fixed",
-              right: window.innerWidth - rect.left + 8,
-              bottom: Math.max(8, window.innerHeight - rect.bottom),
-            }
-          : {
-              position: "fixed",
-              left: rect.right + 8,
-              bottom: Math.max(8, window.innerHeight - rect.bottom),
-            }
-      );
-    } else {
-      setPopoverStyle(
-        rtl
-          ? {
-              position: "fixed",
-              right: window.innerWidth - rect.right,
-              top: rect.bottom + 4,
-            }
-          : {
-              position: "fixed",
-              left: rect.left,
-              top: rect.bottom + 4,
-            }
-      );
-    }
-  }, [variant]);
+  // The header's menu drops down pinned by its trailing edge: anchoring by
+  // the leading edge (as "expanded" does) ran it off-screen, in RTL above all.
+  const { style: anchoredStyle } = useAnchoredPosition(
+    open,
+    buttonRef,
+    variant === "header" ? "below-end" : variant === "rail" ? "beside" : "below-start",
+  );
+  const popoverStyle = variant === "header" ? { ...anchoredStyle, maxWidth: "calc(100vw - 16px)" } : anchoredStyle;
 
-  // Position before the first paint - the portalled popover would otherwise
-  // render one frame as an unpositioned block at the end of <body>, shifting
-  // the page layout for a split second.
-  useLayoutEffect(() => {
-    if (open) updatePosition();
-  }, [open, updatePosition]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        buttonRef.current?.contains(e.target as Node) ||
-        popoverRef.current?.contains(e.target as Node)
-      ) return;
-      setOpen(false);
-    };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [open, popoverRef]);
+  useOutsidePress(open, [buttonRef, popoverRef], () => setOpen(false));
+  useEscapeKey(open, () => setOpen(false));
 
   const handleSwitch = async (accountId: string) => {
-    if (accountId === activeAccountId) return;
+    if (accountId === activeAccountId) {
+      if (!allAccountsOn) return;
+      setOpen(false);
+      runMailCommand("account-inbox");
+      return;
+    }
     setOpen(false);
     await switchAccount(accountId);
+  };
+
+  const handleAllAccounts = () => {
+    setOpen(false);
+    runMailCommand("all-inboxes");
   };
 
   const handleAddAccount = () => {
@@ -277,8 +258,8 @@ export function AccountSwitcher({
   // its address under it, so its name stays put when another account is
   // added (settings-14).
   const activeText = activeAccount ? accountRowText(activeAccount, [activeAccount]) : null;
-  const displayName = toUnicodeEmail(activeText?.title || "");
-  const displaySubtitle = toUnicodeEmail(activeText?.subtitle || "");
+  const displayName = allAccountsOn ? t("all_accounts") : toUnicodeEmail(activeText?.title || "");
+  const displaySubtitle = allAccountsOn ? "" : toUnicodeEmail(activeText?.subtitle || "");
   const displayEmail = toUnicodeEmail(activeAccount?.email || activeAccount?.username || "");
 
   // Mountain View leads its popover with the account you are already in - large avatar,
@@ -300,9 +281,14 @@ export function AccountSwitcher({
   const sharesAddress = (account: AccountEntry) => accountSharesAddress(account, accounts);
   const connectedIds = accounts.filter((account) => account.isConnected).map((account) => account.id);
   const allInboxesUnread = totalInboxUnread(connectedIds, unreadByAccount);
+  // The row opens the merged Inbox, so it shows that Inbox's number: it also
+  // counts shared inboxes that are part of the merge. Until the merged counts
+  // are loaded, the accounts' own inboxes stand in.
+  const mergedInboxUnread = useEmailStore((s) => s.unifiedCounts.find((count) => count.role === "inbox")?.unreadEmails);
   // What waits in the accounts not on screen: a dot on the avatar says so.
   const othersUnread = totalInboxUnread(connectedIds.filter((id) => id !== activeAccountId), unreadByAccount);
-  const othersUnreadText = othersUnread > 0 ? tUnread("others", { count: othersUnread }) : null;
+  // With every account on screen there are no others to point at.
+  const othersUnreadText = othersUnread > 0 && !allAccountsOn ? tUnread("others", { count: othersUnread }) : null;
 
   return (
     <>
@@ -330,7 +316,11 @@ export function AccountSwitcher({
         {activeAccount ? (
           <>
             <span className="relative flex-shrink-0">
-              <AccountAvatar account={activeAccount} accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              {allAccountsOn ? (
+                <AllAccountsAvatar accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              ) : (
+                <AccountAvatar account={activeAccount} accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              )}
               {othersUnreadText && (
                 <span
                   aria-hidden="true"
@@ -368,7 +358,7 @@ export function AccountSwitcher({
             // Width and radius come from the layout's own tokens, keyed on the
             // attribute below. Under Mountain View it is Gmail's tinted card
             // holding a white one, with a close button in the corner.
-            mvPopover ? "shadow-xl bg-[var(--mv-search-bg)] p-3 max-h-[calc(100dvh-5rem)] overflow-y-auto" : "w-72 rounded-lg border border-border bg-background"
+            mvPopover ? "shadow-xl bg-[var(--mv-search-bg)] p-3 max-h-[calc(100dvh-5rem)] overflow-y-auto" : "w-80 rounded-lg border border-border bg-background"
           )}
           data-mv-account-popover={mvPopover ? "" : undefined}
           role="menu"
@@ -415,7 +405,7 @@ export function AccountSwitcher({
                   allInboxesSelected ? "bg-accent/50 font-medium" : "hover:bg-muted"
                 )}
               >
-                <Mails className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+                <Inbox className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
                 <span className="truncate">{t("unified_inbox")}</span>
                 <UnreadBadge count={allInboxesUnread} />
               </button>
@@ -431,8 +421,35 @@ export function AccountSwitcher({
               mvPopover && listedAccounts.length === 0 && "hidden"
             )}
           >
+            {allAccountsReachable && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleAllAccounts}
+                data-testid="all-accounts"
+                className={cn(
+                  "w-full flex items-center gap-3 px-3 py-2.5 text-start transition-colors",
+                  allAccountsOn ? "bg-accent/50" : "hover:bg-muted"
+                )}
+                disabled={allAccountsOn}
+              >
+                <div className="relative flex-shrink-0">
+                  <AllAccountsAvatar accounts={accounts} size="md" />
+                  {allAccountsOn && (
+                    <div className="absolute -bottom-0.5 -end-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
+                      <Check className="w-3 h-3 text-primary-foreground" />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 flex items-center gap-1">
+                  <span className="text-sm font-medium truncate">{t("all_accounts")}</span>
+                  <UnreadBadge count={mergedInboxUnread ?? allInboxesUnread} />
+                </div>
+              </button>
+            )}
             {listedAccounts.map((account) => {
-              const isActive = account.id === activeAccountId;
+              // Drawn as the open one only while its own folders are shown.
+              const isActive = account.id === activeAccountId && !allAccountsOn;
               const isDraggable = !account.isDefault && accounts.length > 2;
               const text = accountRowText(account, accounts);
               return (
@@ -457,7 +474,7 @@ export function AccountSwitcher({
                   data-account-id={account.id}
                   data-account-email={account.email || account.username}
                   className={cn(
-                    "w-full flex items-start gap-3 px-3 py-2.5 text-start transition-colors",
+                    "w-full flex items-center gap-3 px-3 py-2.5 text-start transition-colors",
                     isActive ? "bg-accent/50" : "hover:bg-muted",
                     isDraggable && "pe-7"
                   )}
@@ -468,25 +485,25 @@ export function AccountSwitcher({
                     <AccountAvatar account={account} accounts={accounts} size="md" />
                     {isActive && (
                       <div className="absolute -bottom-0.5 -end-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5 text-primary-foreground" />
+                        <Check className="w-3 h-3 text-primary-foreground" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
                       <span className="text-sm font-medium wrap-anywhere" title={toUnicodeEmail(text.title)}>
-                        {toUnicodeEmail(text.title)}
+                        <BreakableAddress text={toUnicodeEmail(text.title)} />
                       </span>
                       {account.isDefault && accounts.length > 1 && (
                         <span title={tAccounts("default_badge")} className="flex-shrink-0 inline-flex">
-                          <Star className="w-3 h-3 text-amber-500 fill-amber-500" aria-label={tAccounts("default_badge")} />
+                          <Star className="w-3 h-3 fill-current text-muted-foreground" aria-label={tAccounts("default_badge")} />
                         </span>
                       )}
                       <UnreadBadge count={unreadFor(account)} />
                     </div>
                     {text.subtitle && (
                       <p className="text-xs text-muted-foreground wrap-anywhere" title={toUnicodeEmail(text.subtitle)}>
-                        {toUnicodeEmail(text.subtitle)}
+                        <BreakableAddress text={toUnicodeEmail(text.subtitle)} />
                       </p>
                     )}
                     {account.awaitingSignIn && <p className="text-xs text-primary">{t("sign_in_again")}</p>}
@@ -494,7 +511,7 @@ export function AccountSwitcher({
                         when two accounts have the same address. */}
                     {(account.hasError || sharesAddress(account)) && (
                       <div className="flex items-center gap-1 mt-0.5" data-testid="account-server">
-                        {account.hasError && <AlertCircle className="w-3 h-3 text-destructive" />}
+                        {account.hasError && <AlertTriangle className="w-3 h-3 text-destructive" />}
                         <span className="text-xs text-muted-foreground truncate">
                           {(() => { try { return toUnicodeDomain(new URL(account.serverUrl).hostname); } catch { return account.serverUrl; } })()}
                         </span>
@@ -525,7 +542,7 @@ export function AccountSwitcher({
                   router.push(`/login?mode=add-account&username=${encodeURIComponent(wait.username)}` as never);
                 }}
               >
-                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
+                <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-destructive" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium truncate">{toUnicodeEmail(wait.label)}</span>
                   <span className="block text-xs text-foreground">{tWipe("needs_sign_in")}</span>
