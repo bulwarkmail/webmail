@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import { iconForName, Puzzle } from '@/components/icons';
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { TOOLBAR_ACTIVE } from '@/components/ui/toolbar';
+import { SelectionPaneRow } from '@/components/ui/selection-pane';
 import {
   actionApplies,
   actionsFor,
@@ -20,7 +21,8 @@ import { mailAccountKind, useConfirmedGroups, type MailAccountKind } from '@/lib
 import type { Email } from '@/lib/jmap/types';
 import type { EmailListBadge } from '@/lib/plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { usePolicyStore } from '@/stores/policy-store';
 import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
 
@@ -114,8 +116,8 @@ interface PluginActionsProps {
   surface: string;
   /** What the click is about (ids of the message, files, ...). Filtered per plugin before it is sent. */
   context: Record<string, unknown>;
-  /** Buttons in a toolbar row, or entries in a menu. */
-  variant?: 'buttons' | 'menu';
+  /** Buttons in a toolbar row, entries in a menu, or rows of a selection pane. */
+  variant?: 'buttons' | 'menu' | 'rows';
   mailboxRole?: string | null;
   mimeType?: string | null;
   className?: string;
@@ -191,6 +193,27 @@ export function PluginActions({ surface, context, variant = 'buttons', mailboxRo
             onClick={() => { void run(action); }}
           />
         ))}
+      </>
+    );
+  }
+
+  if (variant === 'rows') {
+    return (
+      <>
+        {actions.map((action) => {
+          const key = `${action.pluginId}:${action.id}`;
+          return (
+            <SelectionPaneRow
+              key={key}
+              icon={iconForName(action.icon) ?? Puzzle}
+              label={action.badge ? `${action.label} (${badgeText(action.badge)})` : action.label}
+              title={action.pluginName}
+              destructive={action.danger}
+              busy={busy === key}
+              onClick={() => { void run(action); }}
+            />
+          );
+        })}
       </>
     );
   }

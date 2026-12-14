@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Clock3, CornerDownLeft, Loader2, Search } from "@/components/icons";
+import { CornerDownLeft, Loader2, Search, History, AlertCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useGlobalSearch } from "@/hooks/use-global-search";
@@ -14,7 +14,7 @@ import { useProTabStore } from "@/stores/pro-tab-store";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { PaletteResultRow } from "@/components/global-search/palette-result-row";
 import { SearchScopeChips } from "@/components/global-search/search-scope-chips";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export const PALETTE_LOCAL_LIMIT = 10;
 export const PALETTE_REMOTE_LIMIT = 25;
@@ -229,7 +229,7 @@ export function GlobalSearchPalette({ proShell = true }: { proShell?: boolean })
                       index === activeIndex && "bg-muted",
                     )}
                   >
-                    <Clock3 className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <History className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="truncate">{term}</span>
                   </button>
                 ))}
@@ -239,7 +239,7 @@ export function GlobalSearchPalette({ proShell = true }: { proShell?: boolean })
           </div>
           {errors.map((error) => (
             <div key={error.localAccountId} className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-500" aria-hidden="true" />
               {t('account_error', { account: error.accountLabel })}
             </div>
           ))}

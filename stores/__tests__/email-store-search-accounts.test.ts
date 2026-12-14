@@ -8,6 +8,7 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { SEARCH_SCOPE_ALL_FOLDERS } from '@/lib/search-scope-folders';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Issue #1082: in the standard interface the search scoped to "All folders"
 // (searchMailboxId "") issued a single Email/query against the login's own
@@ -67,14 +68,14 @@ function makeClient() {
     const text = JSON.stringify(filter).match(/"text":"([^"*]+)/)?.[1] ?? '';
     return page(matching(accountId, text), limit, position);
   });
-  const client = {
+  const client = makeClientDouble({
     searchEmails,
     advancedSearchEmails,
     getSomeEmails: vi.fn(async () => []),
     getThreads: vi.fn(async () => []),
     batchMarkAsRead: vi.fn(async () => undefined),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient & {
+  }) as unknown as IJMAPClient & {
     searchEmails: typeof searchEmails;
     advancedSearchEmails: typeof advancedSearchEmails;
     batchMarkAsRead: ReturnType<typeof vi.fn>;

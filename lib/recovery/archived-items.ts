@@ -49,7 +49,7 @@
  *   and does no harm.
  */
 
-import { jmapErrorType } from '@/lib/jmap/jmap-error';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 
 export const STALWART_CAPABILITY = 'urn:stalwart:jmap';
 export const ARCHIVED_ITEM_USING = ['urn:ietf:params:jmap:core', STALWART_CAPABILITY];

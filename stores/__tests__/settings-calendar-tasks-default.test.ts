@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import { useSettingsStore, migrateSettings, migrateCalendarTasksDefault } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { migrateSettings, migrateCalendarTasksDefault } from '../settings-migrations';
 
 // pim-8: tasks were off by default and hard to find. They are on where the
 // server has calendars; a user who switched them off keeps them off.

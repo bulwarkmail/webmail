@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile } from 'node:fs/promises';
-import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal, SETUP_COOKIE } from '@/lib/setup/session';
+import { SETUP_COOKIE } from '@/lib/setup/session';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { setInitialAdminPassword } from '@/lib/admin/password';
 import { clearSetupToken } from '@/lib/setup/token';
 import { ensureConfigDir, getConfigPath } from '@/lib/admin/paths';
 import { auditLog } from '@/lib/admin/audit';
+import { signInAdmin } from '@/lib/admin/sign-in';
+import { getClientIP } from '@/lib/admin/session';
 import { logger } from '@/lib/logger';
 import { isSharedMode } from '@/lib/shared-store';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
+import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
+import { readJsonBody } from '@/lib/api/json-body';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,23 +23,17 @@ export const dynamic = 'force-dynamic';
  * Final wizard step. Validates that required config is in place, hashes the
  * admin password, marks setup complete, deletes the setup token (which
  * invalidates the wizard cookie), and optionally drops a `.config-locked`
- * marker so the operator remembers they intended to mount :ro.
+ * marker so the operator remembers they intended to mount :ro. Then signs
+ * the admin in with the new password (`signedIn` in the answer).
  *
  * Body: { adminPassword: string, lockConfig?: boolean }
  */
 export async function POST(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
-  let body: { adminPassword?: unknown; lockConfig?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+  const body: { adminPassword?: unknown; lockConfig?: unknown } = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
   const adminPassword =
     typeof body?.adminPassword === 'string' ? body.adminPassword : '';
@@ -99,9 +96,25 @@ export async function POST(request: NextRequest) {
       'setup.finish',
       { lockConfig, jmapServerUrl: jmapUrl },
       request.headers.get('x-forwarded-for') ?? 'unknown',
+      // The setup wizard's own token, before any admin session exists.
+      null,
     );
 
-    const response = NextResponse.json({ ok: true, lockConfig });
+    // 5. Sign the admin in with the password this request just set, the
+    //    way the admin login does, so the dashboard opens without typing it
+    //    again. Setup is finished either way: if this fails, the admin signs
+    //    in on the login page instead.
+    let signedIn = false;
+    try {
+      await signInAdmin(request, getClientIP(request), { method: 'setup' });
+      signedIn = true;
+    } catch (error) {
+      logger.warn('Could not sign the admin in after setup', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+
+    const response = NextResponse.json({ ok: true, lockConfig, signedIn });
     response.cookies.delete(SETUP_COOKIE);
     return response;
   } catch (error) {

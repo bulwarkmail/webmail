@@ -1,0 +1,286 @@
+"use client";
+
+import { memo, useState, useMemo, Fragment } from "react";
+import { useTranslations } from "next-intl";
+import {
+  ChevronDown,
+  User,
+} from "@/components/icons";
+import { MailboxNode } from "@/lib/mailbox-tree";
+import { localizeMailboxName } from "@/lib/mailbox-label";
+import {
+} from "@/lib/keyword-nesting";
+import { useDragDropContext } from "@/contexts/drag-drop-context";
+import { useMailboxDrop } from "@/hooks/use-mailbox-drop";
+import { useDragHoverOpen } from "@/hooks/use-drag-hover-open";
+import { MAILBOX_DRAG_MIME } from "@/components/pro/pro-shell-drop";
+import { useAuthStore } from "@/stores/auth-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
+import { toast } from "@/stores/toast-store";
+import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import {
+  isMailboxMuted,
+} from "@/lib/notification-mutes";
+import { batchToastTitle } from "@/lib/selection-toast";
+import { FolderInitial, SidebarRow, getIconClass, getIconForMailbox } from "@/components/layout/sidebar/sidebar-row";
+import { subtreeUnread } from "@/components/layout/sidebar/section-header";
+
+/** Whether new mail in this folder of the active login stays silent (#1169). */
+function useMutedMailbox(node: MailboxNode | null): boolean {
+  const client = useAuthStore((s) => s.client);
+  return useSettingsStore((s) => {
+    if (!node || !client) return false;
+    return isMailboxMuted(s.notificationMutes, node.accountId || client.getAccountId(), node.originalId || node.id);
+  });
+}
+
+/** The selected folder when it is this node or below it, else ''. */
+function selectionWithin(node: MailboxNode, selected: string): string {
+  if (!selected) return '';
+  if (node.id === selected) return selected;
+  return node.children.some((child) => selectionWithin(child, selected) !== '') ? selected : '';
+}
+
+/**
+ * A folder row draws again only when something it shows changed. The
+ * selected folder matters to a row only when it is the row or one of the
+ * folders under it: every folder click drew the whole folder list again.
+ */
+export function sameTreeItemProps(a: MailboxTreeItemProps, b: MailboxTreeItemProps): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof MailboxTreeItemProps>;
+  for (const key of keys) {
+    if (key === 'selectedMailbox') {
+      if (selectionWithin(a.node, a.selectedMailbox) !== selectionWithin(b.node, b.selectedMailbox)) return false;
+    } else if (!Object.is(a[key], b[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+interface MailboxTreeItemProps {
+  node: MailboxNode;
+  selectedMailbox: string;
+  expandedFolders: Set<string>;
+  onMailboxSelect?: (id: string) => void;
+  onToggleExpand: (id: string) => void;
+  isCollapsed: boolean;
+  colorful: boolean;
+  onContextMenu?: (e: React.MouseEvent, node: MailboxNode) => void;
+  /** Connected-account id this folder is listed under; null = active account.
+   *  Travels in the folder-drag payload so a folder tab fetches through the
+   *  right client, and tells a message drop which login the folder is in. */
+  dragAccountId?: string | null;
+  /** Listed for opening only: no drag, no message drop, no mute state. For
+   *  another login's shared mailboxes, which the active login can't reach. */
+  pickOnly?: boolean;
+  /** Set when this node is a shared account's inbox standing for the whole
+   *  account (compact shared mailboxes, #1342): the row is named after the
+   *  account and carries its icon. */
+  sharedAccountName?: string;
+  /** Rendered after each direct child's subtree, e.g. the Scheduled row after
+   *  Drafts. Not passed further down. */
+  renderAfterChild?: (child: MailboxNode) => React.ReactNode;
+  /** Folded: several folders of one's own are listed, so each carries its
+   *  first letter. One alone is a plain folder. */
+  initials?: boolean;
+  /** Makes this row (not its subfolders) a drag source for reordering the
+   *  shared account it stands for, next to the folder-to-tab drag. */
+  onRowDragStart?: (e: React.DragEvent) => void;
+  onRowDragEnd?: () => void;
+}
+
+const MAILBOX_ROW_BATCH = 250;
+export const MAX_AUTO_EXPANDED_MAILBOXES = 1000;
+
+/** Render a bounded number of visible folders, keeping each subtree together
+ * in traversal order. Paging siblings alone still mounts thousands of rows
+ * when several expanded folders each have many children. */
+export function MailboxTreeRows({
+  nodes,
+  renderAfterNode,
+  renderAfterChild,
+  ...props
+}: Omit<MailboxTreeItemProps, 'node'> & {
+  nodes: MailboxNode[];
+  renderAfterNode?: (node: MailboxNode) => React.ReactNode;
+}) {
+  const t = useTranslations('sidebar');
+  const [limit, setLimit] = useState(MAILBOX_ROW_BATCH);
+  const rows = useMemo(() => {
+    const result: { node: MailboxNode; root: boolean; after: React.ReactNode[] }[] = [];
+    const walk = (items: MailboxNode[], depth: number) => {
+      for (const node of items) {
+        result.push({ node, root: depth === 0, after: [] });
+        if (!props.isCollapsed && props.expandedFolders.has(node.id)) walk(node.children, depth + 1);
+        // Scheduled belongs after Drafts and its descendants, even when a
+        // batch ends inside that subtree. Compact shared accounts attach it
+        // to a direct child; ordinary sections attach it to a root folder.
+        const after = depth === 0 ? renderAfterNode?.(node) : depth === 1 ? renderAfterChild?.(node) : null;
+        if (after) result[result.length - 1].after.push(after);
+      }
+    };
+    walk(nodes, 0);
+    return result;
+  }, [nodes, props.isCollapsed, props.expandedFolders, renderAfterNode, renderAfterChild]);
+  // Keep a folder opened from search or a keyboard shortcut visible, along
+  // with its preceding parents, without resetting paging on unread updates.
+  const selectedIndex = rows.findIndex(({ node }) => node.id === props.selectedMailbox);
+  const visibleCount = Math.max(limit, selectedIndex + 1);
+  return <>
+    {rows.slice(0, visibleCount).map(({ node, root, after }) => (
+      <Fragment key={node.id}>
+        <MailboxTreeItem
+          {...props}
+          node={node}
+          sharedAccountName={root ? props.sharedAccountName : undefined}
+          initials={root ? props.initials : false}
+          onRowDragStart={root ? props.onRowDragStart : undefined}
+          onRowDragEnd={root ? props.onRowDragEnd : undefined}
+        />
+        {after.map((item, index) => <Fragment key={index}>{item}</Fragment>)}
+      </Fragment>
+    ))}
+    {visibleCount < rows.length && (
+      <SidebarRow
+        icon={<ChevronDown className="w-4 h-4 text-muted-foreground" />}
+        label={t('show_more')}
+        depth={0}
+        isSelected={false}
+        isCollapsed={props.isCollapsed}
+        onClick={() => setLimit(visibleCount + MAILBOX_ROW_BATCH)}
+      />
+    )}
+  </>;
+}
+
+export const MailboxTreeItem = memo(MailboxTreeItemRow, sameTreeItemProps);
+
+/** What a folder row says when mail dropped on it moved, or didn't. */
+export function useFolderMoveToasts() {
+  const tNotifications = useTranslations('notifications');
+  const tListExtra = useTranslations('mail_list_extra');
+  const tRoot = useTranslations();
+  return {
+    onSuccess: (count: number, mailboxName: string, restore: EmailRestoreBatch[] | null, receipts: CrossAccountMoveReceipt[]) => {
+      // One line: "Moved to Family", not "Email moved. Moved to Family." (mail-18)
+      toastWithUndo(
+        count === 1
+          ? tListExtra('moved_to', { mailbox: mailboxName })
+          : batchToastTitle(tRoot, 'move', count, useSettingsStore.getState().disableThreading, mailboxName),
+        undoMoveAction(useAuthStore.getState().client, restore, undoLabels(tNotifications), receipts),
+      );
+    },
+    onError: () => {
+      toast.error(tNotifications('move_failed'), tNotifications('move_error'));
+    },
+  };
+}
+
+function MailboxTreeItemRow({
+  node,
+  selectedMailbox,
+  expandedFolders,
+  onMailboxSelect,
+  onToggleExpand,
+  isCollapsed,
+  colorful,
+  onContextMenu,
+  dragAccountId = null,
+  pickOnly = false,
+  sharedAccountName,
+  initials = false,
+  onRowDragStart,
+  onRowDragEnd,
+}: MailboxTreeItemProps) {
+  const tSidebar = useTranslations('sidebar');
+  const moveToasts = useFolderMoveToasts();
+  const hasChildren = node.children.length > 0;
+  const isExpanded = expandedFolders.has(node.id);
+  // Folded, no subfolders show, so no folder is drawn open.
+  const Icon = sharedAccountName ? User : getIconForMailbox(node.role, hasChildren, isExpanded && !isCollapsed, node.id);
+  const isVirtualNode = node.id.startsWith('shared-');
+  const isSelected = selectedMailbox === node.id;
+  const label = sharedAccountName ?? localizeMailboxName(node.role, node.name, (k) => tSidebar(`mailboxes.${k}`));
+  // Folded to icons, eight folders of one's own were eight identical folder
+  // icons (p2-9): each carries its first letter inside the folder glyph.
+  const letterIcon = isCollapsed && initials && !node.role && !sharedAccountName && !isVirtualNode;
+  // Only for the active login's folders: its client tells a missing
+  // accountId (own mailbox) apart.
+  const muted = useMutedMailbox(isVirtualNode || dragAccountId || pickOnly ? null : node);
+
+  const isEmbedded = useIsEmbedded();
+  // Pro shell only: folder rows are drag sources so a folder can be dropped
+  // onto a tab strip / pane and open as its own tab. Native HTML5 DnD - the
+  // Pro shell's drop targets live outside any dnd-kit context.
+  const tabDrag = isEmbedded && !isVirtualNode && !pickOnly;
+  const folderDragHandlers: Record<string, unknown> | undefined =
+    tabDrag || onRowDragStart
+      ? {
+          draggable: true,
+          onDragStart: (e: React.DragEvent) => {
+            if (tabDrag) {
+              e.dataTransfer.setData(
+                MAILBOX_DRAG_MIME,
+                JSON.stringify({ mailboxId: node.id, name: label, accountId: dragAccountId }),
+              );
+              e.dataTransfer.effectAllowed = 'copy';
+            }
+            onRowDragStart?.(e);
+          },
+          ...(onRowDragEnd ? { onDragEnd: onRowDragEnd } : {}),
+        }
+      : undefined;
+
+  const { isDragging: globalDragging } = useDragDropContext();
+  const { dropHandlers, isValidDropTarget, isDropTarget } = useMailboxDrop({
+    mailbox: node,
+    accountId: dragAccountId ?? undefined,
+    ...moveToasts,
+  });
+  // Dragged mail resting on a closed folder opens it, so a subfolder can
+  // take the drop (#1952). It stays open afterwards.
+  useDragHoverOpen(
+    !!isDropTarget && globalDragging && !pickOnly && hasChildren && !isExpanded && !isCollapsed,
+    () => onToggleExpand(node.id),
+  );
+
+  return (
+    <>
+      <SidebarRow
+        icon={letterIcon
+          ? <FolderInitial name={label} className={getIconClass(isSelected, false, false)} />
+          : <Icon className={getIconClass(isSelected, isVirtualNode, colorful, sharedAccountName ? undefined : node.role)} />}
+        label={label}
+        testRole={node.role}
+        testName={node.name}
+        testMailboxId={node.id}
+        testShared={node.isShared}
+        depth={node.depth}
+        isSelected={isSelected}
+        isVirtual={isVirtualNode}
+        unread={node.unreadEmails}
+        total={node.totalEmails}
+        onClick={() => onMailboxSelect?.(node.id)}
+        hasChildren={hasChildren}
+        isExpanded={isExpanded}
+        onExpandToggle={() => onToggleExpand(node.id)}
+        isCollapsed={isCollapsed}
+        dropHandlers={
+          folderDragHandlers || (globalDragging && !pickOnly)
+            ? {
+                ...(folderDragHandlers ?? {}),
+                ...(globalDragging && !pickOnly ? (dropHandlers as Record<string, unknown>) : {}),
+              }
+            : undefined
+        }
+        isValidDropTarget={isValidDropTarget && !pickOnly}
+        onContextMenu={onContextMenu && !isVirtualNode ? (e) => onContextMenu(e, node) : undefined}
+        muted={muted}
+        subfolderUnread={hasChildren && (isCollapsed || !isExpanded) ? subtreeUnread(node) : 0}
+      />
+    </>
+  );
+}

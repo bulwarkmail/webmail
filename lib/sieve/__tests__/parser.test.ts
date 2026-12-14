@@ -302,3 +302,20 @@ describe('parseScript', () => {
     });
   });
 });
+
+describe('header names that are also object keys', () => {
+  const read = (test: string) =>
+    parseScript(`if ${test} {\n    discard;\n}\n`).rules[0];
+
+  it('reads a header named like an Object method as that header', () => {
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(read(`header :contains "${name}" "x"`).conditions[0])
+        .toEqual({ field: 'header', comparator: 'contains', value: 'x', headerName: name });
+    }
+  });
+
+  it('leaves an address test on such a header to the raw block', () => {
+    const rule = read('address :is "constructor" "a@example.com"');
+    expect(rule.origin).toBe('opaque');
+  });
+});

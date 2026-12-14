@@ -149,7 +149,8 @@ export function brandPaletteCss(palette: BrandPalette | undefined): string {
   return decls.length > 0 ? `:root{${decls.join(';')}}` : '';
 }
 
-function normalizeHost(host: string): string {
+/** A hostname as entries are keyed: trimmed, lower-cased, without a trailing dot. */
+export function normalizeHost(host: string): string {
   return host.trim().toLowerCase().replace(/\.+$/, '');
 }
 

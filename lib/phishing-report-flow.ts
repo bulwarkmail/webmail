@@ -8,13 +8,15 @@
  * own report address applies to its own mail.
  */
 
+import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
 import { subjectForAccount } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailActionContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailActionContext } from '@/stores/email/routing';
 import { usePolicyStore } from '@/stores/policy-store';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { emailHooks } from '@/lib/plugin-hooks';
@@ -41,6 +43,7 @@ interface MovedReport {
 }
 
 export interface PhishingReportOutcome {
+  unconfirmed: Email[];
   /** Every address the reports went to (accounts with different policies differ). */
   addresses: string[];
   /** Reports that went out. */
@@ -72,7 +75,7 @@ function firstMailboxId(email: Email): string | null {
 export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingReportOutcome> {
   const active = useAuthStore.getState().client;
   if (!active) throw new Error('Not signed in');
-  const outcome: PhishingReportOutcome = { addresses: [], reported: [], failed: [], notMoved: [], moved: [] };
+  const outcome: PhishingReportOutcome = { addresses: [], reported: [], unconfirmed: [], failed: [], notMoved: [], moved: [] };
   let buildArf: ((input: ArfInput) => Promise<Blob>) | undefined;
 
   for (const email of emails) {
@@ -98,8 +101,11 @@ export async function reportEmailsAsPhishing(emails: Email[]): Promise<PhishingR
       if (setup.format === 'arf' && !buildArf) buildArf = await loadArfBuilder();
       await sendPhishingReport(email, { client, sourceAccountId: accountId ?? client.getAccountId(), setup, buildArf });
     } catch (error) {
-      debug.error('Phishing report failed:', error);
-      outcome.failed.push(email);
+      if (error instanceof SendUnconfirmedError) outcome.unconfirmed.push(email);
+      else {
+        debug.error('Phishing report failed:', error);
+        outcome.failed.push(email);
+      }
       continue;
     }
     outcome.reported.push(email);

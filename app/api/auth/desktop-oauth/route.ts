@@ -8,6 +8,8 @@ import { discoveryBase, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { resolveCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /** The client id on a server that won't register one: 0.16 accepts any id. */
 const FALLBACK_CLIENT_ID = 'bulwark-desktop';
@@ -80,7 +82,9 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
-    const { serverUrl, redirectUri } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { serverUrl, redirectUri } = json;
     if (!isLoopbackRedirect(redirectUri)) {
       return NextResponse.json({ error: 'invalid_redirect' }, { status: 400 });
     }

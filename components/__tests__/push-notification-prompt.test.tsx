@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PUSH_NOTIFICATION_PROMPT_DELAY_MS, PushNotificationPrompt } from "../push-notification-prompt";
 import { PWA_INSTALL_PROMPT_VISIBILITY_EVENT } from "../pwa-install-prompt";
-import { jmapSetError } from "@/lib/jmap/jmap-error";
+import { jmapSetError } from "@/lib/jmap/core/errors";
 import { useUIStore } from "@/stores/ui-store";
 
 const mocks = vi.hoisted(() => ({
@@ -75,9 +75,6 @@ vi.mock("@/stores/settings-store", () => ({
       selector(mocks.settingsState),
     { getState: () => mocks.settingsState, subscribe: () => () => {} },
   ),
-  // calendar-store (pulled in via email-store) registers its sync bridge at load.
-  registerCalendarSubscriptionSyncBridge: () => {},
-  onSettingsLoadSettled: () => () => {},
 }));
 
 vi.mock("@/stores/policy-store", () => ({

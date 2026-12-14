@@ -1,4 +1,4 @@
-import { escapeHtml } from '@/lib/email-sanitization';
+import { escapeHtml } from '@/lib/html-escape';
 
 /**
  * Plain text as the formatting editor takes it: a paragraph per block of

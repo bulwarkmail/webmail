@@ -4,6 +4,7 @@ import { Extension } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { dotsSvg } from '@/components/icons/markup';
 
 export const REPLY_QUOTE_START_ATTRIBUTE = 'data-reply-quote-start';
 /**
@@ -255,8 +256,8 @@ export const ReplyQuoteCollapse = Extension.create<{ show: string; hide: string;
             decorations.push(Decoration.widget(range.from, (view) => {
               const button = document.createElement('button');
               button.type = 'button';
-              button.textContent = '•••';
-              button.className = 'my-1 inline-block cursor-pointer rounded-full bg-foreground/10 px-3 py-[3px] text-[0.6875rem] leading-none tracking-[2px] text-muted-foreground hover:bg-foreground/20 hover:text-foreground';
+              button.innerHTML = dotsSvg(16);
+              button.className = 'my-1 inline-flex items-center cursor-pointer rounded-full bg-foreground/10 px-2.5 py-px text-muted-foreground hover:bg-foreground/20 hover:text-foreground';
               button.title = open ? labels.hide : labels.show;
               button.setAttribute('aria-label', button.title);
               button.setAttribute('aria-expanded', String(open));

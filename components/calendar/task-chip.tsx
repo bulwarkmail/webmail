@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Check } from "@/components/icons";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCvdColor } from "@/hooks/use-cvd-color";

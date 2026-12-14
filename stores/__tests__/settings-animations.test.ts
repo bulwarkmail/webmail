@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { useSettingsStore, migrateSettings } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { migrateSettings } from '../settings-migrations';
 
 describe('reduce motion setting (#1215)', () => {
   it('marks the page so the stylesheet can stop every animation, and unmarks it again', () => {

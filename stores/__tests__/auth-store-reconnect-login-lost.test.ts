@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setClientForTests, useAuthStore } from '../auth-store';
+import { useAuthStore } from '../auth-store';
+import { setClientForTests } from '../auth/connected-clients';
 import { useAccountStore } from '../account-store';
 import { useEmailStore } from '../email-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';

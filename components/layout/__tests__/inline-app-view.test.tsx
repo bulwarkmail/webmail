@@ -3,7 +3,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { InlineAppView } from '../inline-app-view';
 import { SidebarAppFramesHost } from '../sidebar-app-frames-host';
 import { usePolicyStore } from '@/stores/policy-store';
-import { useSettingsStore, type SidebarApp } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { SidebarApp } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { MAX_LIVE_APP_FRAMES, useSidebarAppFramesStore } from '@/stores/sidebar-app-frames-store';
 

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import type { TaskViewFilter } from '@/stores/task-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 
 // The `calendar-task-view` slot: a plugin drawing the calendar's task view

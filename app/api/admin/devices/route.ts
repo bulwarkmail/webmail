@@ -13,7 +13,8 @@ import {
   requestUserWipe,
 } from '@/lib/devices/registry';
 import { AUDIT_DEVICE_FORGET, AUDIT_DEVICE_WIPE_CANCEL, AUDIT_DEVICE_WIPE_REQUEST, type DeviceView } from '@/lib/devices/types';
-import { logger } from '@/lib/logger';
+import { readJsonBody } from '@/lib/api/json-body';
+import { internalServerError } from '@/lib/api/responses';
 
 const MAX_PAGE = 200;
 
@@ -47,8 +48,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;
-    logger.error('admin devices GET', { error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('admin devices GET', error);
   }
 }
 
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     const by = 'admin';
     const ip = getClientIP(request);
 
-    const body = await request.json().catch(() => null) as { action?: unknown; id?: unknown; userKey?: unknown } | null;
+    const body = (await readJsonBody(request)) as { action?: unknown; id?: unknown; userKey?: unknown } | null;
     const action = body?.action;
 
     if (action === 'wipe-user') {
@@ -108,7 +108,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;
-    logger.error('admin devices POST', { error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('admin devices POST', error);
   }
 }

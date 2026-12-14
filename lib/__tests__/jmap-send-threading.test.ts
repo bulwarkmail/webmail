@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient, RescheduleRestoredError } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { RescheduleRestoredError } from '../jmap/reschedule-error';
 
 function createClient(): JMAPClient {
   const client = new JMAPClient('https://jmap.example.com', 'user@example.com', 'pass');

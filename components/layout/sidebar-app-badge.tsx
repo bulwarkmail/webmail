@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { ExternalLink } from '@/components/icons';
 import type { UnreadCountStyle } from '@/lib/accessibility-settings';
 import { useSettingsStore } from '@/stores/settings-store';

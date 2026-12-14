@@ -94,7 +94,9 @@ describe('phone conversation messages', () => {
     expect(replyAll.parentElement?.className).toContain('flex-wrap');
     for (const name of ['email_viewer.reply', 'email_viewer.reply_all', 'email_viewer.forward']) {
       const button = screen.getByRole('button', { name });
-      expect(button.className).not.toContain('min-w-0');
+      // Shrinking is only allowed where the name may wrap inside the button.
+      expect(button.className).not.toMatch(/(^|\s)min-w-0/);
+      expect(button.className).toContain('@max-md/actions:whitespace-normal');
       expect(button.querySelector('.truncate')).toBeNull();
     }
   });

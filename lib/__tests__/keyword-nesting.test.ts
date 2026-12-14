@@ -15,7 +15,7 @@ import {
   keywordLevels,
   normalizeKeywordLevel,
 } from "@/lib/keyword-nesting";
-import type { KeywordDefinition } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 
 const kw = (id: string, label: string): KeywordDefinition => ({ id, label, color: "blue" });
 

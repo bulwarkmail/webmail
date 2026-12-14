@@ -10,13 +10,13 @@ import { ZoomableImage } from "@/components/files/zoomable-image";
 import { getFilePreviewKind, imageBlobUrl, imageDataUrl, isInlineSafeBlob, previewBlobType, toInertBlob } from "@/lib/file-preview";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
-import { EmlPreview, emlPrintFields, type EmlAttachment, type ParsedEml } from "@/components/files/eml-preview";
+import { EmlPreview, emlPrintFields, usePreviewRemoteContentBlocked, type EmlAttachment, type ParsedEml } from "@/components/files/eml-preview";
 import { FilePreviewPluginSection } from "@/components/files/file-preview-plugin-section";
 import { canOpenUrlInNewWindow } from "@/lib/standalone-display";
 import { saveBlobAs } from "@/lib/download-guard";
 import { emailExportFilename } from "@/lib/download-filename";
 import type { Email } from "@/lib/jmap/types";
-import { noMediaSavingProps } from "@/lib/device-frame";
+import { noMediaSavingProps, restrictMediaControls } from "@/lib/device-frame";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { stripBidiControls } from "@/lib/bidi";
@@ -25,8 +25,6 @@ import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
 import type { FileResourceView } from "@/lib/plugin-types";
-import { useRemoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
-import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
 import { printPdfUrl } from "@/lib/print-pdf";
 import { printFile } from "@/lib/print-file";
 import { printMessageInWindow } from "@/components/email/message-print-window";
@@ -214,6 +212,11 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const strictestDevices = useStrictestDevices();
   const devices = policyAccount === undefined ? strictestDevices : ownDevices;
   const downloadsOff = devices.noDownloads;
+  const mediaControls = downloadsOff ? {
+    controlsList: "nodownload",
+    disableRemotePlayback: true,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+  } : {};
   const watermark = useWatermarkText(policyAccount ?? undefined, { strictest: policyAccount === undefined });
   const tPhishing = useTranslations("phishing_report");
   const linksOffText = useMemo<LinksOffText | undefined>(
@@ -244,15 +247,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const [imageBlob, setImageBlob] = useState<Blob | null>(null);
   // The rendered Markdown, which Print takes as it stands.
   const markdownRef = useRef<HTMLDivElement>(null);
-  // Always blocked with no third-party traffic (#903), while an
-  // organisation locks "block" in any signed-in account (the attachment's
-  // account isn't known here), and until the policy is known.
-  const remoteBlockedByOrg = useRemoteContentHeldBackAnywhere();
-  // The fully locked frame has no origin of its own, so it can't load
-  // through this server: with remote content proxied (#1021) it stays off
-  // here rather than coming from the sender.
-  const remoteProxied = useRemoteContentProxyBase() !== null;
-  const blockRemote = useSettingsStore((state) => state.externalContentPolicy) !== "allow" || remoteBlockedByOrg || remoteProxied;
+  const blockRemote = usePreviewRemoteContentBlocked();
   // An attachment of the previewed .eml, shown in a preview of its own in
   // place of this one. It holds a Back entry of its own, so Escape and Back
   // close it first and come back here.
@@ -444,7 +439,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   const printPreviewed = async () => {
     if (fileType === "eml" && emlContent) {
       printMessageInWindow(
-        emlPrintFields(emlContent, { fallbackSubject: emlSubject ?? name, unknownSender: tViewer("unknown_sender"), timeFormat, linksOff: linksOffText }),
+        emlPrintFields(emlContent, { blockRemote, fallbackSubject: emlSubject ?? name, unknownSender: tViewer("unknown_sender"), timeFormat, linksOff: linksOffText }),
         { externalBlocked: blockRemote, watermark, labels: printLabels(tViewer) },
       );
     } else if (fileType === "image" && imageBlob) {
@@ -537,7 +532,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && fileType === "html" && htmlBody !== null && (
           <iframe
-            srcDoc={htmlAttachmentFrameDocument(htmlBody, blockRemote)}
+            srcDoc={htmlAttachmentFrameDocument(restrictMediaControls(htmlBody, downloadsOff), blockRemote)}
             sandbox=""
             className="w-full max-w-5xl h-full rounded-lg bg-white"
             title={name}
@@ -573,16 +568,15 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         {!loading && !error && fileType === "audio" && objectUrl && (
           <div className="bg-background rounded-lg p-8 max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-medium mb-4 text-center">{name}</p>
-            <audio controls className="w-full" src={objectUrl} controlsList={downloadsOff ? "nodownload" : undefined} onContextMenu={downloadsOff ? (e) => e.preventDefault() : undefined} />
+            <audio controls className="w-full" src={objectUrl} {...mediaControls} />
           </div>
         )}
 
         {!loading && !error && fileType === "video" && objectUrl && (
           <video
             controls
-            controlsList={downloadsOff ? "nodownload" : undefined}
+            {...mediaControls}
             disablePictureInPicture={downloadsOff || undefined}
-            onContextMenu={downloadsOff ? (e) => e.preventDefault() : undefined}
             className="max-w-4xl max-h-full rounded-lg"
             src={objectUrl}
             onClick={(e) => e.stopPropagation()}

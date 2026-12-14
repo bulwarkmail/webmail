@@ -1,5 +1,6 @@
 import { configManager } from '@/lib/admin/config-manager';
 import { readFileEnv } from "@/lib/read-file-env";
+import { configuredJmapServerUrl } from '@/lib/stalwart/upstream';
 
 export interface ImpersonationConfig {
   jwtSecret: string;
@@ -57,10 +58,5 @@ export function readImpersonationConfig(): ImpersonationConfig | null {
  */
 export async function resolveImpersonationServerUrl(): Promise<string | null> {
   await configManager.ensureLoaded();
-  const url =
-    configManager.get<string>('jmapServerUrl', '') ||
-    process.env.JMAP_SERVER_URL ||
-    process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-    '';
-  return url || null;
+  return configuredJmapServerUrl() || null;
 }

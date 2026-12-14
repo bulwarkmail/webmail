@@ -99,4 +99,19 @@ describe('categories in Settings', () => {
     (toast.success.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick();
     await waitFor(() => expect(keywords()).toEqual({ a: { friends: true }, b: { work: true, friends: true }, c: { work: true } }));
   });
+
+  it('says a category rename failed when some contacts kept the old name', async () => {
+    toast.error.mockClear();
+    const renameKeyword = vi.fn(async () => ({ renamed: ['a'], notRenamed: ['b'] }));
+    useContactStore.setState({ renameKeyword } as never);
+    render(<AddressBookManagementSettings />);
+    fireEvent.click(screen.getAllByTitle('rename_category')[0]); // "friends" sorts first
+    const field = screen.getByDisplayValue('friends');
+    fireEvent.change(field, { target: { value: 'pals' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('category_rename_failed'));
+    expect(renameKeyword).toHaveBeenCalledWith(expect.anything(), 'friends', 'pals');
+    expect(toast.success).not.toHaveBeenCalledWith('category_renamed');
+  });
 });

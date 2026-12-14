@@ -1,4 +1,4 @@
-import type { MailboxNode } from '@/lib/utils';
+import type { MailboxNode } from '@/lib/mailbox-tree';
 
 /**
  * Helpers for drag & drop of the folder tree in Settings → Folders.

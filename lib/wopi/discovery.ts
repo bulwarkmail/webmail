@@ -1,6 +1,7 @@
 import { configManager } from '@/lib/admin/config-manager';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { logger } from '@/lib/logger';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * WOPI client discovery (#425).
@@ -148,12 +149,7 @@ async function fetchWopiActions(discoveryUrl: string): Promise<WopiActions | nul
 }
 
 function httpOrigin(url: string): string {
-  try {
-    const parsed = new URL(url.replace(/<[^>]*>/g, ''));
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : '';
-  } catch {
-    return '';
-  }
+  return parseHttpUrl(url.replace(/<[^>]*>/g, ''))?.origin ?? '';
 }
 
 /**

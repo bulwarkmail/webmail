@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions } from '@/lib/wopi/discovery';
 import { getBlankTemplate, getNewFileFormats } from '@/lib/wopi/new-file';
+import { notAuthenticated } from '@/lib/api/responses';
 
 /**
  * GET /api/wopi/template?ext=docx
@@ -12,9 +13,7 @@ import { getBlankTemplate, getNewFileFormats } from '@/lib/wopi/new-file';
  */
 export async function GET(request: NextRequest) {
   const creds = await getStalwartCredentials(request);
-  if (!creds) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  if (!creds) return notAuthenticated();
 
   const ext = (request.nextUrl.searchParams.get('ext') ?? '').toLowerCase();
   const actions = await getWopiActions();

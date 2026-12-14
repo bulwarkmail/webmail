@@ -8,6 +8,7 @@ import { isStoreUnavailable } from './admin-store';
 import { cacheBundle, getCachedBundle } from './bundle-cache';
 import { pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -387,7 +388,6 @@ export async function getPlugin(id: string): Promise<ServerPlugin | null> {
   return registry.plugins.find(p => p.id === id) || null;
 }
 
-const SAFE_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 
 export async function savePlugin(plugin: ServerPlugin, code: string): Promise<void> {
   await withRegistryLock('plugins', (lease) => savePluginNow(plugin, code, lease));
@@ -400,7 +400,7 @@ async function savePluginNow(
   lease: RegistryLease,
 ): Promise<void> {
   assertWritable('install plugin');
-  if (!SAFE_ID_RE.test(plugin.id)) {
+  if (!EXTENSION_ID_RE.test(plugin.id)) {
     throw new Error('Invalid plugin id');
   }
 
@@ -492,7 +492,7 @@ async function deletePluginNow(id: string): Promise<boolean> {
   if (!found) return false;
 
   // Remove bundle and signature (the registry no longer points at them)
-  if (SAFE_ID_RE.test(id)) {
+  if (EXTENSION_ID_RE.test(id)) {
     for (const file of [`${id}.js`, `${id}.sig`]) await removeDoc('plugins', file);
   }
   await purgeHistory('plugin', id);
@@ -529,7 +529,7 @@ async function storeSignature(id: string, signature: string | null): Promise<voi
  * install belongs to other bytes.
  */
 export async function getPluginSignature(id: string, code: string, bundleHash?: string): Promise<string | null> {
-  if (!SAFE_ID_RE.test(id)) return null;
+  if (!EXTENSION_ID_RE.test(id)) return null;
   const cached = bundleHash && isSharedMode() ? getCachedBundle(bundleHash) : undefined;
   if (cached && cached.code === code && cached.signature !== undefined) return cached.signature;
   let stored: string | null;
@@ -582,7 +582,7 @@ async function signatureVerifies(code: string, signature: string): Promise<boole
  * (BundleMismatchError).
  */
 export async function getPluginBundle(id: string, bundleHash?: string): Promise<string | null> {
-  if (!SAFE_ID_RE.test(id)) return null;
+  if (!EXTENSION_ID_RE.test(id)) return null;
   const useCache = !!bundleHash && isSharedMode();
   if (useCache) {
     const cached = getCachedBundle(bundleHash!);
@@ -630,7 +630,7 @@ async function saveThemeNow(
   lease: RegistryLease,
 ): Promise<void> {
   assertWritable('install theme');
-  if (!SAFE_ID_RE.test(theme.id)) {
+  if (!EXTENSION_ID_RE.test(theme.id)) {
     throw new Error('Invalid theme id');
   }
 
@@ -711,7 +711,7 @@ async function deleteThemeNow(id: string): Promise<boolean> {
   if (!found) return false;
 
   // Remove CSS and skin
-  if (SAFE_ID_RE.test(id)) {
+  if (EXTENSION_ID_RE.test(id)) {
     for (const file of [`${id}.css`, `${id}.skin.css`]) await removeDoc('themes', file);
   }
   await purgeHistory('theme', id);
@@ -720,7 +720,7 @@ async function deleteThemeNow(id: string): Promise<boolean> {
 }
 
 export async function getThemeSkin(id: string): Promise<string | null> {
-  if (!SAFE_ID_RE.test(id)) return null;
+  if (!EXTENSION_ID_RE.test(id)) return null;
   return readThemeAsset(`${id}.skin.css`);
 }
 
@@ -749,13 +749,6 @@ export async function themeCSSResolver(): Promise<(id: string) => string | null>
 }
 
 export async function getThemeCSS(id: string): Promise<string | null> {
-  if (!SAFE_ID_RE.test(id)) return null;
+  if (!EXTENSION_ID_RE.test(id)) return null;
   return readThemeAsset(`${id}.css`);
-}
-
-/** Forget the registries this replica keeps for an outage (tests). */
-export function resetRegistryCacheForTests(): void {
-  const g = registryGlobals();
-  g.lastGood.clear();
-  g.queues.clear();
 }

@@ -14,9 +14,7 @@ vi.mock('@/lib/jmap/client', () => {
     getRateLimitRemainingMs() { return 0; }
     disconnect() {}
   }
-  class RateLimitError extends Error {}
-  class RequestTimeoutError extends Error {}
-  return { JMAPClient, RateLimitError, RequestTimeoutError };
+  return { JMAPClient };
 });
 
 import * as nav from '@/lib/browser-navigation';

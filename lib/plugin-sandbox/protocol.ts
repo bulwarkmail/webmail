@@ -263,6 +263,9 @@ export interface ApiResponseMsg {
   ok: boolean;
   result?: unknown;
   error?: string;
+  /** For an error a plugin tells apart: its name and code (api-errors.ts). */
+  errorName?: string;
+  errorCode?: string;
 }
 
 export interface HookInvokeMsg {

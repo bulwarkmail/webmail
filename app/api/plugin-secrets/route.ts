@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { configManager } from '@/lib/admin/config-manager';
 import { IMPERSONATION_GRANT_COOKIE, openImpersonationGrant } from '@/lib/impersonation/grant-cookie';
 import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import { CREDENTIAL_ID_RE, checkInject, credentialOrigin, type UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
@@ -22,8 +23,10 @@ import {
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { clearWipeProof, hasWipeProof, setWipeProof } from '@/lib/plugin-secrets/wipe-proof';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
-const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 const MAX_SECRET_LENGTH = 4096;
 const NO_STORE = { 'cache-control': 'no-store' };
 
@@ -38,7 +41,7 @@ async function currentUser(request: NextRequest): Promise<CurrentUser | NextResp
     return NextResponse.json({ error: 'Plugins are turned off' }, { status: 403 });
   }
   const creds = await getStalwartCredentials(request);
-  if (!creds) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!creds) return notAuthenticated();
   return { user: { username: creds.accountName, serverUrl: creds.serverUrl }, creds };
 }
 
@@ -52,7 +55,7 @@ export async function GET(request: NextRequest) {
   if (current instanceof NextResponse) return current;
   const { user } = current;
   const pluginId = request.nextUrl.searchParams.get('plugin') ?? undefined;
-  if (pluginId !== undefined && !PLUGIN_ID_RE.test(pluginId)) {
+  if (pluginId !== undefined && !EXTENSION_ID_RE.test(pluginId)) {
     return NextResponse.json({ error: 'Invalid plugin id' }, { status: 400 });
   }
   let credentials;
@@ -95,14 +98,10 @@ export async function POST(request: NextRequest) {
   if (current instanceof NextResponse) return current;
   const { user } = current;
 
-  let body: Record<string, unknown>;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-  }
+  const body: Record<string, unknown> = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   const { pluginId, credentialId, label, username, secret } = body;
-  if (typeof pluginId !== 'string' || !PLUGIN_ID_RE.test(pluginId)) return bad('Invalid plugin id');
+  if (typeof pluginId !== 'string' || !EXTENSION_ID_RE.test(pluginId)) return bad('Invalid plugin id');
   if (typeof credentialId !== 'string' || !CREDENTIAL_ID_RE.test(credentialId)) return bad('Invalid credential id');
   if (typeof label !== 'string' || !label.trim() || label.length > 80) return bad('Invalid label');
   if (body.appPassword !== undefined) {
@@ -193,7 +192,8 @@ async function connectAppPassword(current: CurrentUser, pluginId: string, creden
   try {
     made = await makePluginAppPassword(creds, appPasswordDescription(plugin.name), listed.permissions);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    // A parser's message would quote the mail server's answer.
+    const message = loggableError(error);
     logger.warn('Plugin app password was not created', { error: message });
     return NextResponse.json({ error: `The mail server made no app password: ${message}` }, { status: 502 });
   }
@@ -258,7 +258,7 @@ export async function DELETE(request: NextRequest) {
   }
   const pluginId = request.nextUrl.searchParams.get('plugin') ?? '';
   const credentialId = request.nextUrl.searchParams.get('credential') ?? undefined;
-  if (!PLUGIN_ID_RE.test(pluginId)) return bad('Invalid plugin id');
+  if (!EXTENSION_ID_RE.test(pluginId)) return bad('Invalid plugin id');
   if (credentialId !== undefined && !CREDENTIAL_ID_RE.test(credentialId)) return bad('Invalid credential id');
   let removed;
   try {

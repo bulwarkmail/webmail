@@ -3,13 +3,14 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from '@/components/calendar/calendar-kind-picker';
 import type { Calendar, CalendarComponentType } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, Copy, Link, Upload, Globe, RefreshCw, Eraser, Users, Bell, ArrowUp, ArrowDown, GripVertical, MoreVertical, Eye, EyeOff } from '@/components/icons';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, Copy, Link, Upload, RefreshCw, Bell, ArrowUp, ArrowDown, GripVertical, MoreVertical, Eye, EyeOff, TrashX, Rss, Share } from '@/components/icons';
 import { usePolicyStore } from '@/stores/policy-store';
 import { IconButton } from '@/components/ui/icon-button';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
@@ -18,7 +19,9 @@ import { AlertListEditor } from '@/components/calendar/alert-list-editor';
 import { alertsToRows, rowsToAlerts, type AlertRow } from '@/lib/calendar-alerts';
 import { ShareCollectionDialog } from './share-collection-dialog';
 import type { CalendarRights } from '@/lib/jmap/types';
-import { cn, formatDateTime, redactUrlCredentials } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { formatDateTime } from '@/lib/date-format';
+import { redactUrlCredentials } from '@/lib/redact-url';
 import { collectionDisplayName } from '@/lib/default-collection-name';
 import { ICalImportModal } from '@/components/calendar/ical-import-modal';
 import { ICalSubscriptionModal } from '@/components/calendar/ical-subscription-modal';
@@ -488,23 +491,8 @@ export function CalendarManagementSettings() {
   };
 
   // Close color picker on click outside
-  useEffect(() => {
-    if (!colorPickerId) return;
-    const handleClick = (e: MouseEvent) => {
-      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
-        setColorPickerId(null);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setColorPickerId(null);
-    };
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [colorPickerId]);
+  useOutsidePress(!!colorPickerId, [colorPickerRef], () => setColorPickerId(null));
+  useEscapeKey(!!colorPickerId, () => setColorPickerId(null));
 
   const handleCreate = async (data: { name: string; color: string; components?: CalendarComponentType[] }) => {
     if (!client) return;
@@ -682,7 +670,7 @@ export function CalendarManagementSettings() {
   const canShareCalendar = (cal: Calendar) => cal.myRights?.mayShare === true && !isSubscriptionCalendar(cal.id);
   const calendarActions = (cal: Calendar) => {
     const actions: Array<{ id: string; label: string; icon: typeof Pencil; run: () => void; destructive?: boolean }> = [
-      { id: 'clear', label: tUx('clear_all_events'), icon: Eraser, run: () => setClearingId(cal.id), destructive: true },
+      { id: 'clear', label: tUx('clear_all_events'), icon: TrashX, run: () => setClearingId(cal.id), destructive: true },
     ];
     if (!cal.isDefault) {
       actions.push({ id: 'delete', label: tUx('delete_calendar'), icon: Trash2, run: () => setDeletingId(cal.id), destructive: true });
@@ -783,7 +771,7 @@ export function CalendarManagementSettings() {
                         onClick={() => setSharingId(cal.id)}
                         className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-md border border-border hover:bg-muted"
                       >
-                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Share className="w-3.5 h-3.5" aria-hidden="true" />
                         {tUx('share_open')}
                       </button>
                     )}
@@ -895,7 +883,7 @@ export function CalendarManagementSettings() {
                     title={label}
                     data-testid="calendar-shared-indicator"
                   >
-                    <Users className="w-3 h-3" aria-hidden="true" />
+                    <Share className="w-3 h-3" aria-hidden="true" />
                     <span aria-hidden="true">{shareCount}</span>
                     <span className="sr-only">{label}</span>
                   </span>
@@ -978,7 +966,7 @@ export function CalendarManagementSettings() {
                 onClick={() => setShowSubscriptionModal(true)}
                 className="flex items-center gap-2 py-2.5 px-3 text-sm text-muted-foreground hover:text-foreground hover:bg-muted rounded-md border border-dashed border-border transition-colors whitespace-nowrap"
               >
-                <Globe className="w-4 h-4" />
+                <Rss className="w-4 h-4" />
                 {tSub('title')}
               </button>
             )}
@@ -1025,7 +1013,7 @@ export function CalendarManagementSettings() {
         <div className="mt-6 space-y-2">
           <div className="flex items-center gap-2">
             <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
-              <Globe className="w-4 h-4 text-muted-foreground" />
+              <Rss className="w-4 h-4 text-muted-foreground" />
               {tSub('section_title')}
             </h4>
             <TermInfo id="icalendar" />
@@ -1040,7 +1028,7 @@ export function CalendarManagementSettings() {
                   className="w-5 h-5 rounded-full shrink-0"
                   style={{ backgroundColor: sub.color }}
                 />
-                <Globe className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                <Rss className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                 <div className="flex-1 min-w-0">
                   <span className="text-sm font-medium truncate block">{sub.name}</span>
                   {(() => {

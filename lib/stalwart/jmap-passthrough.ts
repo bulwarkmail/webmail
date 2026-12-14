@@ -2,9 +2,7 @@ import { apiFetch } from '@/lib/browser-navigation';
 import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 import { IS_LITE } from '@/lib/lite';
 import type { ManagementCapability } from '@/lib/stalwart/management-capability';
-
-export type JmapMethodCall = [string, Record<string, unknown>, string];
-export type JmapMethodResponse = [string, Record<string, unknown>, string];
+import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 
 export const STALWART_JMAP_USING = ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'];
 
@@ -38,9 +36,9 @@ export interface StalwartJmapOptions {
  * stay in an httpOnly cookie.
  */
 export async function stalwartJmap(
-  methodCalls: JmapMethodCall[],
+  methodCalls: JmapInvocation[],
   options: StalwartJmapOptions = {},
-): Promise<JmapMethodResponse[]> {
+): Promise<JmapInvocation[]> {
   if (IS_LITE) {
     // The static build has no server to hold the credentials; behave exactly
     // like a deployment with the passthrough switched off (#904).
@@ -76,7 +74,7 @@ export async function stalwartJmap(
   }
 
   const data = await response.json();
-  const responses = (data.methodResponses ?? []) as JmapMethodResponse[];
+  const responses = (data.methodResponses ?? []) as JmapInvocation[];
 
   const first = responses[0];
   if (first && first[0] === 'error') {
@@ -91,7 +89,7 @@ export async function stalwartJmap(
 }
 
 export function requireResult<T = Record<string, unknown>>(
-  responses: JmapMethodResponse[],
+  responses: JmapInvocation[],
   expectedMethod: string,
 ): T {
   const match = responses.find(r => r[0] === expectedMethod);

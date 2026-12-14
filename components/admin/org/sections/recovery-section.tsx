@@ -5,6 +5,8 @@ import { RESTRICTION_KEYS } from '@/lib/admin/restriction-keys';
 import { InheritNote, RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const RECOVERY = RESTRICTION_KEYS.find((def) => def.key === 'deletedItemsRecovery')!;
 const MAX_DAYS = 3650;
@@ -24,10 +26,10 @@ export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
       title={nav.section('org-sharing', 'recovery')}
       description="Users can bring back mail they deleted for good (an emptied Trash, for example) under Settings > Recover deleted items, and from a link in Trash."
     >
-      <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-recovery-requirements">
+      <div className={noteClass} data-testid="org-recovery-requirements">
         This needs a Stalwart Enterprise license and archiving turned on in Stalwart (Data Retention &gt; Archiving, the
         archiveDeletedItemsFor setting). Without both, Bulwark asks the server, gets a refusal, and shows users nothing.{' '}
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           How to set it up
         </a>
       </div>
@@ -54,9 +56,9 @@ export function RecoverySection({ draft }: { draft: OrgPolicyDraft }) {
                 if (!Number.isFinite(parsed)) return;
                 draft.setOrgValue('recovery', 'days', Math.min(MAX_DAYS, Math.max(0, parsed)));
               }}
-              className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden"
+              className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring"
             />
-            <span className="text-sm text-muted-foreground">days</span>
+            <span className="w-16 text-sm text-muted-foreground">days</span>
           </div>
           <p className="text-xs text-muted-foreground">Empty shows everything the server keeps.</p>
           <InheritNote draft={draft} own={own} everyone={describeDays(everyone)} onReset={() => draft.clearOrgValue('recovery', 'days')} />

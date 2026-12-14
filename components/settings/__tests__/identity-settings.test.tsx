@@ -1,38 +1,33 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import en from '@/locales/en/common.json';
 import { EmailAddressesSection } from '../identity-settings';
 
-// SET-19: "Learn more" next to Sub-Addressing opened the identity manager,
-// which says nothing about sub-addressing. The row keeps its description;
-// only "Manage" opens the identity manager.
+// The Account page's "Addresses and signatures": the addresses with their
+// signatures in place (addresses-section.test.tsx), no dialog behind a
+// button, and sub-addressing explained in the same section.
 
-vi.mock('@/components/identity/identity-manager-modal', () => ({
-  IdentityManagerModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog">identities</div> : null),
+vi.mock('../addresses-section', () => ({
+  AddressesSection: ({ children }: { children?: React.ReactNode }) => (
+    <div data-settings-section="addresses" data-testid="addresses">{children}</div>
+  ),
 }));
 
-describe('Email addresses section', () => {
-  it('explains sub-addressing without a button that opens the identity manager', () => {
+describe('Addresses and signatures section', () => {
+  it('explains sub-addressing in the section, with no button that opens a dialog', () => {
     render(<EmailAddressesSection />);
-    const row = screen.getByText('sub_addressing.label').closest('[data-search-label]') as HTMLElement;
+    const section = screen.getByTestId('addresses');
+    const row = within(section).getByText('sub_addressing.label').closest('[data-search-label]') as HTMLElement;
     expect(within(row).getByText('sub_addressing.description')).toBeTruthy();
     // Only the glossary info button that explains the term.
     expect(within(row).queryAllByRole('button').map((b) => b.getAttribute('data-glossary-term'))).toEqual(['sub_addressing']);
-
-    fireEvent.click(screen.getByRole('button', { name: 'manage' }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  // settings-p2-18: "Email addresses: The email addresses you can send from"
-  // over "Your sender addresses: Addresses you can send mail from". The
-  // section says it once; the row only counts them, without "identity".
-  it('says what the addresses are once, and counts them as addresses', () => {
-    render(<EmailAddressesSection />);
-    const row = screen.getByText('label').closest('[data-search-label]') as HTMLElement;
-    expect(row.querySelector('p')).toBeNull();
-    expect(within(row).getByText('count')).toBeTruthy();
-    expect(screen.queryByText('identities_count.description')).toBeNull();
-    expect(en.uxs2_ident.addresses.count).not.toMatch(/identit/i);
-    expect(en.uxs2_ident.addresses.manage).toBe('Edit addresses…');
+  // settings-02: one place for an address and its signature, named so.
+  it('is called addresses and signatures, without "identity"', () => {
+    expect(en.uxs2_ident.addresses.title).toBe('Addresses and signatures');
+    expect(JSON.stringify(en.uxs2_ident.addresses)).not.toMatch(/identit/i);
+    expect(en.uxs2_ident.addresses).not.toHaveProperty('manage');
   });
 });

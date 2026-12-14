@@ -1,0 +1,124 @@
+import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
+import { apiFetch } from '@/lib/browser-navigation';
+import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
+import { IS_LITE } from '@/lib/lite';
+import type { ForcedSignOutKind } from '@/lib/offline/credentials-rejected';
+
+/** What a failed sign-in or restore means: which message the login page shows, and whether it was an outage. */
+
+const ERROR_PATTERNS: Array<{ key: string; matches: string[] }> = [
+  { key: 'cors_blocked', matches: ['CORS_ERROR'] },
+  { key: 'totp_required', matches: ['TOTP_REQUIRED'] },
+  { key: 'token_exchange_failed', matches: ['TOKEN_EXCHANGE_FAILED'] },
+  { key: 'login_refused', matches: ['LOGIN_REFUSED'] },
+  { key: 'primary_sign_in_required', matches: ['PRIMARY_SIGN_IN_REQUIRED'] },
+  { key: 'invalid_credentials', matches: ['Invalid username or password', '401', 'Unauthorized'] },
+  { key: 'connection_failed', matches: ['network', 'Failed to fetch', 'NetworkError', 'ECONNREFUSED', 'Load failed', 'cancelled'] },
+  { key: 'server_error', matches: ['500', '502', '503', '504', 'Internal Server Error', 'Service Unavailable'] },
+];
+
+/** The server's answer to a password + code token login, which ends the sign-in (no Basic fallback). */
+export class TokenLoginAnswer extends Error {}
+
+export function classifyLoginError(error: unknown): string {
+  if (!(error instanceof Error)) return 'generic';
+  const msg = error.message;
+  for (const { key, matches } of ERROR_PATTERNS) {
+    if (matches.some((pattern) => msg.includes(pattern))) return key;
+  }
+  return 'generic';
+}
+
+export function isRateLimitError(error: unknown): error is RateLimitError {
+  return error instanceof RateLimitError;
+}
+
+/**
+ * Ask our own backend to try the credentials before the browser does (#969):
+ * a password, or the access token of a token login. A wrong password answered
+ * straight from the JMAP server arrives as
+ * 401 + `WWW-Authenticate: Basic`, which makes the browser open its native
+ * login dialog on top of our form when the JMAP server shares our origin
+ * (reverse-proxied under the same host). Rejecting wrong credentials via a
+ * JSON reply from our origin sidesteps that. Only a definitive
+ * `unauthorized` short-circuits; anything else (route missing, backend can't
+ * reach the JMAP server, TOTP challenge, ...) falls through to the regular
+ * browser-side connect so no deployment loses the ability to log in.
+ */
+export async function precheckCredentials(
+  serverUrl: string,
+  credentials: { username: string; password: string } | { token: string },
+): Promise<boolean> {
+  // App-relative servers (the dev mock) never send a Basic challenge, and the
+  // static Lite build has no backend to ask.
+  if (IS_LITE || serverUrl.startsWith('/')) return false;
+  let needsPrimary = false;
+  try {
+    const res = await apiFetch('/api/auth/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serverUrl, ...credentials }),
+    });
+    if (res.status === 403) {
+      // A server that is only an extra account, with no other sign-in here (#1687).
+      const refusal = await res.json().catch(() => null);
+      needsPrimary = refusal?.error === 'primary_sign_in_required';
+    }
+    if (!needsPrimary) {
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => null);
+      return body?.result === 'unauthorized';
+    }
+  } catch {
+    return false;
+  }
+  throw new Error('PRIMARY_SIGN_IN_REQUIRED');
+}
+
+// An auth/session endpoint answered with a server-side error (5xx) - an
+// outage, not a rejection of our credentials.
+export class TransientAuthError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(`${message}: ${status}`);
+  }
+}
+
+// True when a restore/refresh attempt failed because the server could not be
+// reached (network error) or answered 5xx (restart, maintenance, proxy
+// hiccup). Such failures must keep the account and its cookies - "stay signed
+// in" has to survive downtime and offline spells. Only a definitive rejection
+// (401/400) may evict. Mirrors the rate-limit carve-out (#104).
+export function isTransientAuthError(error: unknown): boolean {
+  if (error instanceof TransientAuthError) return true;
+  // fetch() rejects with TypeError when the network is unreachable.
+  if (error instanceof TypeError) return true;
+  // A request that timed out, or a fetch that failed while the no-cors probe
+  // got through (connect() reports that as CORS_ERROR, which is also what a
+  // load balancer switching origins produces), is an outage too. (#1167)
+  if (error instanceof RequestTimeoutError) return true;
+  if (error instanceof Error && error.message === 'CORS_ERROR') return true;
+  // JMAPClient.connect()/refreshSession() embed the HTTP status in the
+  // message - a 5xx there is the server being down, not an auth failure.
+  if (error instanceof Error) {
+    const m = error.message.match(/(?:Failed to get session|Session refresh failed): (\d{3})/);
+    if (m) return m[1].startsWith('5');
+  }
+  return false;
+}
+
+/**
+ * What a refused renewal says about the login: the server refused it
+ * (invalid_grant), or the organisation's session limit was reached, which says
+ * nothing about the password. Both sign out and hide the data (noteRefusedLogin).
+ * Anything else keeps it the same way with no word to anyone, including a body
+ * we can't read.
+ */
+export async function forcedSignOutOf(res: Response): Promise<ForcedSignOutKind | null> {
+  try {
+    const { error } = await res.clone().json() as { error?: unknown };
+    if (error === 'invalid_grant') return 'refused';
+    return error === SESSION_TOO_OLD ? 'session' : null;
+  } catch {
+    return null;
+  }
+}

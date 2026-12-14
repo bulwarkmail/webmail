@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // The boot snapshot of the mailbox list was not tied to an account: it was
 // restored for whichever account the last session had active.
@@ -144,6 +145,26 @@ describe('email boot snapshot folder', { timeout: 30_000 }, () => {
     expect(state.emails).toHaveLength(1);
   });
 
+  // The snapshot is shared by every tab: another tab left Trash in it, and
+  // reloading the inbox here showed Trash's mail until the link swapped back.
+  it('opens the folder a reloaded link names, not the one another tab left in the snapshot', async () => {
+    const state = await boot('/de/mail/folder/inbox', { mailboxes: FOLDERS, selectedMailbox: 'm-trash', emails: TRASH_ROWS, totalEmails: 1 });
+    expect(state.selectedMailbox).toBe('m-inbox');
+    expect(state.emails).toHaveLength(0);
+  });
+
+  it('opens a linked folder by its id', async () => {
+    const state = await boot('/mail/folder/shared-inbox', { mailboxes: FOLDERS, selectedMailbox: 'm-trash', emails: TRASH_ROWS });
+    expect(state.selectedMailbox).toBe('shared-inbox');
+    expect(state.emails).toHaveLength(0);
+  });
+
+  it('starts in the own inbox when the linked folder is not in the snapshot', async () => {
+    const state = await boot('/mail/folder/gone', { mailboxes: FOLDERS, selectedMailbox: 'm-trash', emails: TRASH_ROWS });
+    expect(state.selectedMailbox).toBe('m-inbox');
+    expect(state.emails).toHaveLength(0);
+  });
+
   // Without the order the cached "unread first" page was drawn by date and
   // jumped when the live fetch re-sorted it.
   it('restores the order and sync state the cached rows were fetched with', async () => {
@@ -167,12 +188,13 @@ describe('email boot snapshot folder', { timeout: 30_000 }, () => {
     const { useEmailStore } = await import('@/stores/email-store');
     const { useSettingsStore } = await import('@/stores/settings-store');
     useSettingsStore.setState({ emailsPerPage: 2 });
-    const client = {
+    const client = makeClientDouble({
       getAccountId: () => 'acc',
+      hasClientFeature: (feature: string) => feature === 'emailChanges',
       getEmailChanges: vi.fn(async () => ({ oldState: 's1', newState: 's1', hasMoreChanges: false, created: [], updated: [], destroyed: [], updatedProperties: null })),
       getEmails: vi.fn(async () => ({ emails: rows, hasMore: true, total: 10853, state: 's1' })),
       getThreadEmailCounts: vi.fn(async () => ({})),
-    };
+    });
     await useEmailStore.getState().fetchEmails(client as never, 'm-inbox', { background: true });
     expect(client.getEmails).toHaveBeenCalled();
     expect(useEmailStore.getState().totalEmails).toBe(10853);

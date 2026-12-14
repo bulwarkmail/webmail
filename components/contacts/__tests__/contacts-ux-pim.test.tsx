@@ -47,9 +47,16 @@ describe('pim-19: standard words read as people say them', () => {
     expect(screen.queryByText('contacts.form.context_private')).toBeNull();
   });
 
-  it('labels a voice phone "Phone" and a private one "Home" on the contact page', () => {
+  it('labels a private voice phone "Home" on the contact page, the phone icon saying the rest', () => {
     render(<ContactDetail contact={anna} onEdit={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText('ux_pim_contact.context_private · ux_pim_contact.phone_voice')).toBeInTheDocument();
+    // The home email and the home phone.
+    expect(screen.getAllByText('ux_pim_contact.context_private')).toHaveLength(2);
+    expect(screen.queryByText(/ux_pim_contact\.phone_voice/)).toBeNull();
+  });
+
+  it('labels a voice phone with no context "Phone"', () => {
+    render(<ContactDetail contact={{ ...anna, emails: {}, phones: { p0: { number: '+4930123', features: { voice: true } } } }} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByText('contacts.detail.phone_default_label')).toBeInTheDocument();
   });
 });
 
