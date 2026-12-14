@@ -64,6 +64,9 @@ describe('ui.downloadFile', () => {
     'fix.reg', 'invoice.url', 'share.scf', 'disk.iso', 'disk.img', 'disk.vhd', 'disk.vhdx', 'panel.cpl', 'app.msix', 'app.appx',
     'app.appinstaller', 'report.docm', 'sheet.XLSM', 'deck.pptm', 'shortcut.lnk', 'tool.jar', 'page.hta', 'console.msc',
     'folder.library-ms', 'settings.settingcontent-ms', 'old.pif', 'module.psm1', 'run.wsh', 'launch.jnlp', 'setup.msi',
+    'connect.rdp', 'notes.one', 'notes.onepkg', 'box.wsb', 'update.cab', 'update.msu', 'dark.theme', 'dark.themepack',
+    'dark.deskthemepack', 'feed.iqy', 'data.slk', 'book.xlsb', 'macro.xlm', 'db.mdb', 'db.accdb', 'db.accde', 'db.ade',
+    'db.adp', 'addin.vsto', 'ext.vsix', 'shell.msh', 'shell.mshxml',
   ])('refuses %s', async (filename) => {
     await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType: 'application/octet-stream' }]))
       .rejects.toThrow(/can't be downloaded/);

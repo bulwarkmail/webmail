@@ -42,10 +42,12 @@ import { doNotificationsShow } from './host-api-notify';
 // browser opens as an active page.
 export const BLOCKED_DOWNLOAD_EXTENSIONS: ReadonlySet<string> = new Set([
   // Windows programs, installers and system files
-  'exe', 'msi', 'msp', 'mst', 'com', 'scr', 'pif', 'cpl', 'msc', 'dll', 'sys', 'drv', 'ocx', 'gadget', 'inf', 'reg',
-  'msix', 'msixbundle', 'appx', 'appxbundle', 'appinstaller', 'application', 'appref-ms', 'xbap', 'diagcab', 'chm', 'hlp',
+  'exe', 'msi', 'msp', 'mst', 'msu', 'cab', 'com', 'scr', 'pif', 'cpl', 'msc', 'dll', 'sys', 'drv', 'ocx', 'gadget', 'inf', 'reg',
+  'msix', 'msixbundle', 'appx', 'appxbundle', 'appinstaller', 'application', 'appref-ms', 'xbap', 'diagcab', 'diagpkg', 'chm', 'hlp',
+  'vsto', 'vsix', 'wsb', 'rdp', 'theme', 'themepack', 'deskthemepack', 'grp', 'cnt', 'jse',
   // Scripts
-  'bat', 'cmd', 'ps1', 'ps1xml', 'ps2', 'ps2xml', 'psc1', 'psc2', 'psd1', 'psm1', 'vb', 'vbs', 'vbe', 'js', 'jse', 'mjs',
+  'bat', 'cmd', 'ps1', 'ps1xml', 'ps2', 'ps2xml', 'psc1', 'psc2', 'psd1', 'psm1', 'msh', 'msh1', 'msh2', 'mshxml', 'msh1xml', 'msh2xml',
+  'vb', 'vbs', 'vbe', 'js', 'mjs',
   'wsf', 'wsc', 'wsh', 'ws', 'hta', 'sct', 'jar', 'jnlp', 'sh', 'bash', 'zsh', 'csh', 'ksh', 'command', 'tool', 'py', 'pyw', 'pl', 'rb',
   // Shortcuts and shell locations
   'lnk', 'url', 'scf', 'shb', 'shs', 'website', 'library-ms', 'searchconnector-ms', 'settingcontent-ms', 'desktop', 'webloc', 'inetloc', 'fileloc',
@@ -53,8 +55,9 @@ export const BLOCKED_DOWNLOAD_EXTENSIONS: ReadonlySet<string> = new Set([
   'iso', 'img', 'vhd', 'vhdx', 'udf', 'dmg', 'sparseimage', 'sparsebundle',
   // Other systems' installers and packages
   'app', 'pkg', 'mpkg', 'mobileconfig', 'terminal', 'workflow', 'scpt', 'deb', 'rpm', 'apk', 'appimage', 'run', 'xpi', 'crx',
-  // Office files with macros, and Office add-ins
-  'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xll', 'pptm', 'potm', 'ppam', 'ppsm', 'sldm',
+  // Office files with macros or code, Office add-ins, web queries, OneNote packages and databases
+  'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xll', 'xlsb', 'xlm', 'slk', 'iqy', 'pptm', 'potm', 'ppam', 'ppsm', 'sldm',
+  'one', 'onepkg', 'mdb', 'mde', 'accdb', 'accde', 'accdr', 'accdt', 'ade', 'adp', 'mda', 'mdw', 'mdt',
   // Active pages
   'html', 'htm', 'xhtml', 'shtml', 'svg', 'svgz', 'mhtml', 'mht', 'xml', 'xsl',
 ]);
