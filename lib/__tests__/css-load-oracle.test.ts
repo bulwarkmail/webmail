@@ -89,6 +89,9 @@ const SHEETS = [
   `@${B}69mport ;@import @import "https://t.example/y.css";"}`,
   '@import @import "https://t.example/y.css"; "X";',
   `@${B}69mport @${B}69mport URL(background:image-set("X" 1x);"-webkit-image-set(`,
+  // A `<` the output writer escaped ran on into the escape after it.
+  `.q{background:url(/../../../api/q)} .z{x:<${B}75rl(https://t.example/a"b)} .x{content:")} .a{background:url(X)} .y{content:"}`,
+  `.q{background:url(/../../../api/q)} .z{x:<${B}75rl(a"b)} .x{content:")} .a{background:url(X)} .y{content:"}`,
   // An at-rule with a block ends at the block.
   '@import "/api/y.css" {color:red} .a{background:url(X)}',
 ];

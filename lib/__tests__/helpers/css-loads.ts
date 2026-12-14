@@ -6,6 +6,19 @@
  * url"), so the visitor records each url() and hands lightningcss a
  * placeholder in its place; the loads are what the visitor recorded and
  * every other dependency.
+ *
+ * Where it misses (scripts/perf-guard/css-chrome.spec.ts judges these
+ * shapes in Chromium):
+ * - It doesn't substitute var(), env() or attr(), so an image-set() fed by
+ *   a custom property loads nothing here and does in Chrome.
+ * - It follows CSS Syntax 3 on where an at-rule ends; Chrome ends @import,
+ *   @layer and @charset at the first `;` even inside an open bracket.
+ * - It drops a declaration Chrome keeps or ignores whole for a part it
+ *   doesn't know (`url("x" crossorigin(anonymous))` gives no load).
+ * - The other way round, it reports a url token inside a value Chrome
+ *   drops (a url token inside a url() function, a broken @font-face src).
+ *   That errs on the safe side, but a minimised case can name a load Chrome
+ *   wouldn't make.
  */
 import { transform, transformStyleAttribute } from 'lightningcss';
 

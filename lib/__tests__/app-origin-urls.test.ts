@@ -102,6 +102,19 @@ describe('the sanitizing pass', () => {
     expect(html).not.toContain('api/print');
     expect(html).toContain('<p>x</p>');
   });
+
+  it('keeps the type() of an image-set option, which names no picture', () => {
+    const style = 'background-image:image-set("https://cdn.example.com/a.avif" type("image/avif") 1x, "https://cdn.example.com/a.jpg" type("image/jpeg") 1x)';
+    const html = withoutAppOriginResources(`<p style='${style}'>x</p>`, ORIGIN);
+    const kept = new DOMParser().parseFromString(html, 'text/html').querySelector('p')!.getAttribute('style');
+    expect(kept).toBe(style);
+  });
+
+  it('takes out an image-set() fed by var(), also when the string comes from a parent', () => {
+    const html = withoutAppOriginResources(`<div style='--s:"/api/x"'><p style='background-image:image-set(var(--s) 1x)'>x</p></div>`, ORIGIN);
+    expect(html).toContain('background-image:none');
+    expect(html).not.toContain('image-set');
+  });
 });
 
 describe('links', () => {

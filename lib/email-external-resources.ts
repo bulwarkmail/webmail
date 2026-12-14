@@ -81,13 +81,28 @@ export function decodeCssEscapes(value: string): string {
 }
 
 /**
- * CSS as a <style> element's text after decodeCssEscapes: every `<` is
- * written as its escape again. A style element's text is serialized as it
- * is, so a decoded `</style>` would end the element and what follows would
- * reach the frame as markup the sanitizer never saw.
+ * CSS as a <style> element's text, safe to serialize. The text is
+ * serialized as it is, and the HTML parser reads a style element's text as
+ * raw text, where only an end tag (`</` and the element's name) means
+ * anything: `<!--` and other tags are text. So every `</` is written with
+ * its `<` as the escape `\3c `, which reads as the same character; a raw
+ * `<` elsewhere stays as it is, since an escape in its place could run on
+ * into an escape after it (`<\75rl(` would become one name). The escape
+ * stands before `/`, which no name or escape takes in. An escaped `\<`
+ * becomes the escape for the same character.
  */
 export function styleElementText(css: string): string {
-  return css.replace(/</g, '\\3c ');
+  let out = '';
+  let from = 0;
+  for (let at = css.indexOf('</'); at >= 0; at = css.indexOf('</', at + 2)) {
+    // An odd run of backslashes before `<` escapes it: that backslash goes too.
+    let k = at;
+    while (k > from && css.charCodeAt(k - 1) === 0x5c) k--;
+    const escaped = (at - k) % 2 === 1;
+    out += css.slice(from, escaped ? at - 1 : at) + '\\3c /';
+    from = at + 2;
+  }
+  return out + css.slice(from);
 }
 
 /** A span of CSS text to write as `text` instead. */
@@ -104,10 +119,9 @@ function continuesName(code: number): boolean {
 /**
  * Whether `a` followed by `b` would read as one token where the two were
  * apart before: a name, number, `#name`, `@name` or escape running on, a
- * name turning into a function, `/` and `*` opening a comment.
+ * name turning into a function.
  */
 function joins(a: number, b: number): boolean {
-  if (a === 0x2f && b === 0x2a) return true;
   const runsOn = continuesName(a) || a === 0x23 || a === 0x40 || a === 0x5c || a === 0x2e || a === 0x2b || a === 0x3c || a === 0x21;
   return runsOn && (continuesName(b) || b === 0x28 || b === 0x5c);
 }
@@ -115,9 +129,8 @@ function joins(a: number, b: number): boolean {
 /**
  * `css` with each edit's span replaced by its text; an edit inside the span
  * of an earlier one is part of what that one replaced. A replacement never
- * joins with what stands next to it into a token that wasn't there (`/` and
- * `*` into a comment, `none` and a name into one name): a space keeps them
- * apart, and an empty replacement is a space.
+ * joins with what stands next to it into a token that wasn't there (`none`
+ * and a name into one name): a space keeps them apart.
  */
 function applyCssEdits(css: string, edits: CssEdit[]): string {
   edits.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -125,7 +138,7 @@ function applyCssEdits(css: string, edits: CssEdit[]): string {
   let from = 0;
   for (const edit of edits) {
     if (edit.start < from) continue;
-    let text = edit.text || ' ';
+    let text = edit.text;
     if (joins(css.charCodeAt(edit.start - 1), text.charCodeAt(0))) text = ` ${text}`;
     if (joins(text.charCodeAt(text.length - 1), css.charCodeAt(edit.end))) text += ' ';
     out += css.slice(from, edit.start) + text;
@@ -156,7 +169,23 @@ function editCss(css: string, edit: (ref: CssReference) => CssEdit | null): stri
  * resolves to an external resource, escapes read as the browser reads them.
  */
 export function styleHasExternalUrl(style: string): boolean {
-  return cssReferences(style).some((ref) => ref.kind !== 'import' && isExternalResourceUrl(ref.value));
+  return cssReferences(style).some((ref) => ref.kind === 'opaque' || (ref.kind !== 'import' && isExternalResourceUrl(ref.value)));
+}
+
+/**
+ * The edit that takes an @import out: where a statement starts, the whole
+ * statement; elsewhere only its address, emptied, so no rule around it
+ * gets an address from what is left.
+ */
+function dropImport(ref: CssReference): CssEdit {
+  if (ref.atStart) return { start: ref.start, end: ref.end, text: ' ' };
+  const address = ref.address ?? ref;
+  return { start: address.start, end: address.end, text: ref.form === 'string' ? `${ref.quote}${ref.quote}` : 'url()' };
+}
+
+/** The edit that takes out an image function or src() whose address is put together when the style is applied. */
+function dropOpaque(ref: CssReference): CssEdit {
+  return { start: ref.start, end: ref.end, text: ref.replacement ?? 'none' };
 }
 
 /**
@@ -166,6 +195,7 @@ export function styleHasExternalUrl(style: string): boolean {
  */
 export function stripExternalCssUrls(style: string): string {
   return editCss(style, (ref) => {
+    if (ref.kind === 'opaque') return dropOpaque(ref);
     if (ref.kind === 'import' || !isExternalResourceUrl(ref.value)) return null;
     if (ref.imageFunction) return { ...ref.imageFunction, text: 'none' };
     return { start: ref.start, end: ref.end, text: 'url()' };
@@ -188,10 +218,11 @@ export function stripExternalCssUrls(style: string): string {
 export function stripExternalStyleSheetCss(css: string): string {
   if (!css) return css;
   return editCss(css, (ref) => {
+    if (ref.kind === 'opaque') return dropOpaque(ref);
     if (!isExternalResourceUrl(ref.value)) return null;
     // A remote sheet named by a string goes; one named by a url() keeps an
     // empty url().
-    if (ref.kind === 'import') return ref.form === 'string' ? { start: ref.start, end: ref.end, text: '' } : null;
+    if (ref.kind === 'import') return ref.form === 'string' ? dropImport(ref) : null;
     if (ref.kind === 'image') return { ...ref.imageFunction!, text: 'none' };
     return { start: ref.start, end: ref.end, text: 'url()' };
   });
@@ -310,7 +341,8 @@ export function blockExternalResourcesOnNode(node: Element): boolean {
 function proxyCssUrls(css: string, proxyBase: string, dropImports = false): string {
   return editCss(css, (ref) => {
     const span = { start: ref.start, end: ref.end };
-    if (ref.kind === 'import') return dropImports ? { ...span, text: '' } : null;
+    if (ref.kind === 'opaque') return dropOpaque(ref);
+    if (ref.kind === 'import') return dropImports ? dropImport(ref) : null;
     if (!isExternalResourceUrl(ref.value) || ref.value.startsWith(proxyBase)) return null;
     const url = proxiedResourceUrl(ref.value, proxyBase);
     if (ref.kind === 'image') return { ...span, text: `${ref.quote}${url ?? ''}${ref.quote}` };
@@ -475,10 +507,9 @@ export function isAppOriginResourceUrl(value: string | null | undefined, origin:
   // Read as the browser reads it (lib/browser-url.ts): `h ttps://../api`
   // and `c id:/../api` are relative paths on the app's origin.
   const input = browserUrlInput(value);
-  // White space alone (`url(\20)`) is no empty address: it resolves to the
-  // page itself.
-  if (!input) return true;
   if (input.startsWith('#')) return false;
+  // White space alone (`url(\20)`) is no empty address: it resolves to the
+  // page itself, on the app's origin.
   const url = resolveLikeBrowser(input, `${origin}/`);
   // What doesn't parse can't be told apart: taken out.
   if (!url) return true;
@@ -491,7 +522,8 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
     const span = { start: ref.start, end: ref.end };
     // A sheet named by a string stays only when it is remote: the other
     // passes judge it there. One on the app's origin goes, in every mode.
-    if (ref.kind === 'import') return ref.form === 'string' && !isExternalResourceUrl(ref.value) ? { ...span, text: '' } : null;
+    if (ref.kind === 'opaque') return dropOpaque(ref);
+    if (ref.kind === 'import') return ref.form === 'string' && !isExternalResourceUrl(ref.value) ? dropImport(ref) : null;
     if (!isAppOriginResourceUrl(ref.value, origin)) return null;
     return { ...span, text: ref.kind === 'image' ? `${ref.quote}${ref.quote}` : 'url()' };
   });

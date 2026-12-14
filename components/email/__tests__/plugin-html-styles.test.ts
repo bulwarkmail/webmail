@@ -204,7 +204,8 @@ describe('a function after a number, a hash or any other character', () => {
         }
       }
     }
-  });
+    // About 2.6 s alone; in a batch under load it ran past the default 5 s.
+  }, 60_000);
 
   it('drops a function the page would define itself', () => {
     expect(sanitizePluginBodyHtml('<p style="color:red;background:--pick(1)">x</p>')).toBe('<p style="color:red">x</p>');

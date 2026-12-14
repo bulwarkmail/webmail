@@ -1525,7 +1525,7 @@ exports[`sanitizer corpus > input 44 1`] = `
   "sanitizeSignatureHtml": "",
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<style>@import 'https://evil.example/y.css';</style>",
-  "stripExternalStyleSheetCss": "<style>@import 'https://evil.example/y.css';</style>",
+  "stripExternalStyleSheetCss": "<style>@import '';</style>",
   "withoutAppOriginResources": "<style>@import 'https://evil.example/y.css';</style>",
 }
 `;

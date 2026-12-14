@@ -24,6 +24,7 @@ import {
   styleHasExternalUrl,
   stripExternalCssUrls,
   stripExternalStyleSheetCss,
+  styleElementText,
   blockExternalResourcesOnNode,
   TRANSPARENT_BLOCKED_PIXEL,
   isAppOriginResourceUrl,
@@ -502,14 +503,14 @@ describe('email-sanitization', () => {
       expect(stripExternalStyleSheetCss("@import '//tracker.example/s.css';")).toBe(' ');
     });
 
-    it('takes out an @import only where a statement starts', () => {
-      // In another rule's prelude it names nothing, and cutting it out would
-      // join `/` and `*` into a comment opener.
-      const css = '.z{} /@import "https://t.example/y.css";* "*/ .a{color:red} "';
-      expect(stripExternalStyleSheetCss(css)).toBe(css);
-      // Nor in another at-rule's prelude, which would then take the string after it.
-      const nested = '@import @import "https://t.example/y.css"; "/api/x.css";';
-      expect(stripExternalStyleSheetCss(nested)).toBe(nested);
+    it('cuts out an @import only where a statement starts, and elsewhere empties its address', () => {
+      // Cutting it out of another rule's prelude would join `/` and `*`
+      // into a comment opener.
+      expect(stripExternalStyleSheetCss('.z{} /@import "https://t.example/y.css";* "*/ .a{color:red} "'))
+        .toBe('.z{} /@import "";* "*/ .a{color:red} "');
+      // Cut out of another at-rule's prelude, it would hand that one the string after it.
+      expect(stripExternalStyleSheetCss('@import @import "https://t.example/y.css"; "/api/x.css";'))
+        .toBe('@import @import ""; "/api/x.css";');
       expect(stripExternalStyleSheetCss('.a{} @import "https://t.example/y.css"; .b{}')).toBe('.a{}   .b{}');
     });
 
@@ -519,6 +520,34 @@ describe('email-sanitization', () => {
         .toBe('background:none x');
       expect(stripExternalCssUrls('background:image-set("https://t.example/a.png" 1x)(a)'))
         .toBe('background:none (a)');
+    });
+
+    it('writes only a `</` of a sheet as an escape, which reads as the same character', () => {
+      expect(styleElementText('a<b </style><!-- \\</x \\\\</y')).toBe('a<b \\3c /style><!-- \\3c /x \\\\\\3c /y');
+      // A `<` before an escape stays a delimiter: `\3c ` would run on into it.
+      expect(styleElementText('x:<\\75rl(a"b)')).toBe('x:<\\75rl(a"b)');
+    });
+
+    it('ends an @import statement with the block that follows it', () => {
+      expect(stripExternalStyleSheetCss('@import "https://t.example/a.css" {color:red} .a{color:blue}'))
+        .toBe('  .a{color:blue}');
+    });
+
+    it('empties the address of an @import that stands inside another statement', () => {
+      // The browser ends @layer and @charset at the first `;`, open bracket or not.
+      expect(stripExternalStyleSheetCss('@layer x(; @import "https://t.example/a.css";'))
+        .toBe('@layer x(; @import "";');
+      expect(stripExternalStyleSheetCss('@charset "x" ( ]; @import url(https://t.example/a.css);'))
+        .toBe('@charset "x" ( ]; @import url();');
+    });
+
+    it('takes out an image function whose address is put together when the style is applied', () => {
+      expect(stripExternalCssUrls('--s:"https://t.example/a.png";background-image:image-set(var(--s) 1x)'))
+        .toBe('--s:"https://t.example/a.png";background-image:none');
+      expect(stripExternalCssUrls('background-image:-webkit-image-set(env(--s))')).toBe('background-image:none');
+      expect(stripExternalStyleSheetCss('.a{background:image(attr(data-x))} .b{src:src(var(--s))}'))
+        .toBe('.a{background:none} .b{src:url()}');
+      expect(styleHasExternalUrl('background-image:image-set(var(--s) 1x)')).toBe(true);
     });
 
     it('neutralises a remote @import url() form', () => {

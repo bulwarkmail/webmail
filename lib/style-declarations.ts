@@ -441,22 +441,37 @@ export interface CssSpan {
  * Something in CSS that makes the browser load an address:
  * - `url`: a url token, or the url() or src() function with a string; the
  *   span is the whole function.
- * - `import`: an @import; the span is the whole statement from `@` through
- *   its `;`.
- * - `image`: a string inside an image function (image-set(), image(),
- *   cross-fade() and their -webkit- forms), which the browser may load like
- *   a url(); the span is the string with its quotes.
+ * - `import`: an @import with a string or a url(); the span is the whole
+ *   statement from `@` through its `;`, `address` the string or url().
+ * - `image`: a string that is an argument of an image function
+ *   (image-set(), image(), cross-fade() and their -webkit- forms), which
+ *   the browser may load like a url(); the span is the string with its
+ *   quotes.
+ * - `opaque`: an image function or a src() that holds var(), env() or
+ *   attr(): the browser puts its address together when it applies the
+ *   style, so no pass can judge it where it is written. The span is the
+ *   outermost such function, `replacement` what takes its place.
  */
 export interface CssReference extends CssSpan {
-  kind: 'url' | 'import' | 'image';
+  kind: 'url' | 'import' | 'image' | 'opaque';
   /** The quote the address was written in, or '' for an unquoted url(). */
   quote: string;
   /** The address as the browser reads it: escapes decoded, CSS white space around an unquoted one taken off. */
   value: string;
   /** An import names its sheet with a string or a url(). */
   form?: 'string' | 'url';
+  /**
+   * An import stands where a statement starts, so the whole statement can
+   * go. Elsewhere only its address is emptied: cutting text out of another
+   * rule's prelude could hand that rule what follows.
+   */
+  atStart?: boolean;
+  /** Where an import's string or url() is written. */
+  address?: CssSpan;
   /** The outermost image function the reference is written in, if any. */
   imageFunction?: CssSpan;
+  /** What an opaque reference's function is replaced by: `none` for an image, `url()` for src(). */
+  replacement?: string;
 }
 
 /** The first token from `i` that isn't white space or a comment. */
@@ -466,17 +481,30 @@ function nextSignificantToken(s: string, i: number): CssToken {
   return t;
 }
 
+/** Functions that put a value together when the style is applied. */
+const SUBSTITUTIONS = new Set(['var', 'env', 'attr']);
+
+/** The outermost open image function or src(), and its opaque reference once one is found. */
+interface Loader {
+  span: CssSpan;
+  replacement: string;
+  opaque: CssReference | null;
+}
+
 /** An open block or function, as cssReferences reads it. */
 interface RefFrame {
   closer: number;
+  /** The image function or src() this frame opens, when it is the outermost one. */
+  loader: Loader | null;
   /** The image function this frame opens, when it is the outermost one. */
-  image: CssSpan | null;
+  outerImage: CssSpan | null;
+  /** Whether this frame is an image function, whose own strings are addresses. */
+  image: boolean;
   /** The url() or src() reference this frame is the function of. */
   ref: CssReference | null;
   /**
    * Whether the next token inside starts a statement: in a `{}` block after
-   * its `{`, a `;` or an inner block; never inside a function or `()`/`[]`,
-   * where an @import is no statement.
+   * its `{`, a `;` or an inner block; never inside a function or `()`/`[]`.
    */
   statementStart: boolean;
 }
@@ -485,15 +513,15 @@ interface RefFrame {
 const startsStatements = (frame: RefFrame) => frame.closer === 0 || frame.closer === 0x7d;
 
 /**
- * Every url(), @import and image function string in a style attribute or a
- * sheet, read token by token as CSS Syntax 3 reads it (nextToken), in one
- * pass. A `url(` inside a comment, a string or a url token, or one that
- * continues a name (`myurl(`, `#url(`, `1url(`), is no url(); one inside a
- * url() function is read as any other. An @import is one where a statement
- * starts (an @import in another rule's prelude names nothing), and its
- * statement ends at the next `;` outside brackets, at the end of a block
- * that follows it, at the end of the block it is in, or at the end of the
- * text, where the browser ends the at-rule.
+ * Every url(), @import, image function string and opaque image function in
+ * a style attribute or a sheet, read token by token as CSS Syntax 3 reads it
+ * (nextToken), in one pass. A `url(` inside a comment, a string or a url
+ * token, or one that continues a name (`myurl(`, `#url(`, `1url(`), is no
+ * url(); one inside a url() function is read as any other. Every @import
+ * with an address is reported, with whether it stands where a statement
+ * starts; such a statement ends at the next `;` outside brackets, at the
+ * end of a block that follows it, at the end of the block it is in, or at
+ * the end of the text, where the browser ends the at-rule.
  */
 export function cssReferences(css: string): CssReference[] {
   const s = css;
@@ -505,10 +533,12 @@ export function cssReferences(css: string): CssReference[] {
   // The import written with url() that waits for its url() to be read.
   let awaitingUrl: CssReference | null = null;
   // The text itself is a statement context; each open bracket or function is a frame.
-  const top: RefFrame = { closer: 0, image: null, ref: null, statementStart: true };
+  const top: RefFrame = { closer: 0, loader: null, outerImage: null, image: false, ref: null, statementStart: true };
   const frames: RefFrame[] = [];
   const current = () => frames[frames.length - 1] ?? top;
+  // The outermost image function, and the outermost image function or src(), that are open.
   let image: CssSpan | null = null;
+  let loader: Loader | null = null;
   const settle = (end: number, atDepth: number) => {
     while (pending.length > 0 && pending[pending.length - 1].depth >= atDepth) pending.pop()!.ref.end = end;
   };
@@ -517,6 +547,7 @@ export function cssReferences(css: string): CssReference[] {
     out.push(ref);
     if (ref.kind === 'url' && awaitingUrl) {
       awaitingUrl.value = ref.value;
+      awaitingUrl.address = ref;
       awaitingUrl = null;
     }
   };
@@ -539,18 +570,21 @@ export function cssReferences(css: string): CssReference[] {
       case 'at-keyword': {
         const atStart = current().statementStart;
         current().statementStart = false;
-        if (!atStart || t.value.toLowerCase() !== 'import') break;
+        if (t.value.toLowerCase() !== 'import') break;
         // The address: white space and comments may come first.
         const address = nextSignificantToken(s, t.end);
         if (address.type === 'string') {
-          const ref: CssReference = { kind: 'import', form: 'string', start: t.start, end: s.length, quote: s[address.start], value: address.value };
+          const ref: CssReference = {
+            kind: 'import', form: 'string', atStart, start: t.start, end: address.end,
+            quote: s[address.start], value: address.value, address: { start: address.start, end: address.end },
+          };
           report(ref);
-          pending.push({ ref, depth: frames.length });
+          if (atStart) pending.push({ ref, depth: frames.length });
           i = address.end;
         } else if (address.type === 'url' || (address.type === 'function' && address.value.toLowerCase() === 'url')) {
-          const ref: CssReference = { kind: 'import', form: 'url', start: t.start, end: s.length, quote: '', value: '' };
+          const ref: CssReference = { kind: 'import', form: 'url', atStart, start: t.start, end: s.length, quote: '', value: '' };
           report(ref);
-          pending.push({ ref, depth: frames.length });
+          if (atStart) pending.push({ ref, depth: frames.length });
           awaitingUrl = ref;
           // The url() itself is read on as any other.
           i = address.start;
@@ -583,13 +617,23 @@ export function cssReferences(css: string): CssReference[] {
             i = arg.end;
           }
         }
-        let span: CssSpan | null = null;
-        if (!image && IMAGE_FUNCTIONS.has(lower)) span = image = { start: t.start, end: s.length };
-        open({ closer: 0x29, image: span, ref }, false);
+        if (SUBSTITUTIONS.has(lower) && loader && !loader.opaque) {
+          // It ends where the function closes, or at the end of the text.
+          loader.opaque = { kind: 'opaque', start: loader.span.start, end: s.length, quote: '', value: '', replacement: loader.replacement };
+          out.push(loader.opaque);
+        }
+        const isImage = IMAGE_FUNCTIONS.has(lower);
+        let opened: Loader | null = null;
+        if (!loader && (isImage || (lower === 'src' && !ref))) {
+          opened = loader = { span: { start: t.start, end: s.length }, replacement: isImage ? 'none' : 'url()', opaque: null };
+        }
+        let outerImage: CssSpan | null = null;
+        if (!image && isImage) outerImage = image = opened ? opened.span : { start: t.start, end: s.length };
+        open({ closer: 0x29, loader: opened, outerImage, image: isImage, ref }, false);
         break;
       }
       case 'open':
-        open({ closer: closerOf(s, t), image: null, ref: null }, s.charCodeAt(t.start) === 0x7b);
+        open({ closer: closerOf(s, t), loader: null, outerImage: null, image: false, ref: null }, s.charCodeAt(t.start) === 0x7b);
         break;
       case 'close': {
         // Only the matching bracket closes a block or function; another is a
@@ -603,8 +647,13 @@ export function cssReferences(css: string): CssReference[] {
         settle(t.start, frames.length);
         frames.pop();
         if (frame.ref) frame.ref.end = t.end;
-        if (frame.image) {
-          frame.image.end = t.end;
+        if (frame.loader) {
+          frame.loader.span.end = t.end;
+          if (frame.loader.opaque) frame.loader.opaque.end = t.end;
+          loader = null;
+        }
+        if (frame.outerImage) {
+          frame.outerImage.end = t.end;
           image = null;
         }
         if (frame.closer === 0x7d) {
@@ -616,7 +665,9 @@ export function cssReferences(css: string): CssReference[] {
       }
       case 'string':
         current().statementStart = false;
-        if (image) report({ kind: 'image', start: t.start, end: t.end, quote: s[t.start], value: t.value });
+        // Only the image function's own arguments: a string in type() or
+        // another function inside it names no picture.
+        if (current().image) report({ kind: 'image', start: t.start, end: t.end, quote: s[t.start], value: t.value });
         break;
       case 'delim':
         if (s.charCodeAt(t.start) === 0x3b) {
