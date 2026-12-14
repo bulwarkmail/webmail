@@ -3,24 +3,16 @@
  * Kept on this device only; the Move lists show the few that still exist.
  */
 
+import { readStoredRecord } from "./stored-record";
+
 const KEY = "bulwark.moveRecent.v1";
 const KEPT = 8;
 
 type Store = Record<string, string[]>;
 
 function read(): Store {
-  try {
-    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    const out: Store = {};
-    for (const [account, ids] of Object.entries(parsed as Record<string, unknown>)) {
-      if (Array.isArray(ids)) out[account] = ids.filter((id): id is string => typeof id === "string").slice(0, KEPT);
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readStoredRecord(KEY, (ids) =>
+    Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string").slice(0, KEPT) : undefined);
 }
 
 export function readRecentMoveTargets(accountId: string | undefined): string[] {
