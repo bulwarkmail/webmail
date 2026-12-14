@@ -11,8 +11,9 @@ import {
   keyboardHooks, appLifecycleHooks, accountSecurityHooks,
   sidebarAppHooks, avatarHooks, renderHooks, routerHooks,
   messageListTabHooks,
-  removeAllPluginHooks, pluginErrorTracker, setHookDialogGate,
+  removeAllPluginHooks,
 } from '../plugin-hooks';
+import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
 import { emailToReadView } from '../plugin-projection';
@@ -23,8 +24,7 @@ import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
 import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
-import { cancelPluginDialogs } from './host-api';
-import { hasDialogFor, whenNoDialogFor } from './host-dialog';
+import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { isFillableSlot } from './slot-layout';
@@ -538,18 +538,13 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   closePluginEventStreams(pluginId);
   cancelConnectFor(pluginId);
   try { entry.background.destroy(); } catch { /* ignore */ }
-  cancelPluginDialogs(pluginId);
+  cancelForPlugin(pluginId);
   pluginErrorTracker.reset(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
 }
 
 // ─── Bulk ─────────────────────────────────────────────────────
-
-export async function activateAllSandboxed(plugins: InstalledPlugin[]): Promise<void> {
-  const enabled = plugins.filter(p => p.enabled && p.status !== 'error');
-  for (const p of enabled) await loadSandboxedPlugin(p);
-}
 
 export function deactivateAllSandboxed(): void {
   // all() returns a fresh array copy, so iterating while unload -> deregister

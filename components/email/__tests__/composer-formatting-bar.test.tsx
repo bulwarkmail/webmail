@@ -174,13 +174,13 @@ vi.mock('@/lib/plugin-hooks', () => ({
 vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtml: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
 }));
 
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', () => ({
+vi.mock('@/lib/signature-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
   appendPlainTextSignature: (body: string) => body,
   getPlainTextSignature: () => '',
 }));
@@ -242,6 +242,15 @@ describe('the formatting toolbar', () => {
 
     render(<EmailComposer initialData={DATA} />);
     expect(screen.getByTestId('rich-text-editor')).toHaveAttribute('data-toolbar', 'hidden');
+  });
+
+  it('is kept as "1" under its key while open, and nothing once folded again', () => {
+    render(<EmailComposer initialData={DATA} />);
+    const toggle = screen.getByRole('button', { name: 'formatting' });
+    fireEvent.click(toggle);
+    expect(localStorage.getItem('composer-formatting-bar')).toBe('1');
+    fireEvent.click(toggle);
+    expect(localStorage.getItem('composer-formatting-bar')).toBeNull();
   });
 
   it('opens from the keyboard (Alt+F10 in the text)', () => {

@@ -39,7 +39,7 @@ import { isSingleKeyHint, isSingleKeyShortcutOff } from "@/lib/single-key-shortc
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { IconButton } from "@/components/ui/icon-button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 // "Search everything" draws nothing until it opens; its code comes with the first open.
 const GlobalSearchPalette = lazyComponent(() => import("@/components/global-search/global-search-palette").then((m) => m.GlobalSearchPalette));

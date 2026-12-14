@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { X, FolderOpen } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { SelectionPane, type SelectionAction } from "@/components/ui/selection-pane";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { FileResource } from "@/stores/file-store";
 import type { FileResourceView } from "@/lib/plugin-types";
 import { PluginSlot } from "@/components/plugins/plugin-slot";

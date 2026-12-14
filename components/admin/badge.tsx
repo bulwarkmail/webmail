@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'muted' | 'accent';
 

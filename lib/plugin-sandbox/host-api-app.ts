@@ -1,5 +1,6 @@
-// What a plugin may learn about the app itself: where a setting is (the same
-// index the settings page searches, in the user's language) and the user's
+// What a plugin may learn about the app itself: its name and version, the
+// time zone it shows times in, where a setting is (the same index the
+// settings page searches, in the user's language) and the user's
 // preferences. Used by the AI assistant to answer "how do I ...?" and "why
 // does the app ...?" with the app's own names and the user's own values.
 
@@ -20,7 +21,8 @@ import {
   getByPath, settingsSubResults, settingsTabLabelKey, tabKeywords, tabSearchEntries, type SettingsSearchTab,
 } from '@/lib/settings-search';
 import { currentSessionLimits } from '@/lib/session-policy/limits';
-import type { AppSettingsView, SettingsSearchResult } from '../plugin-types';
+import type { AppInfoView, AppSettingsView, SettingsSearchResult } from '../plugin-types';
+import type { ApiMethods } from './api-method';
 
 type Messages = Record<string, unknown>;
 
@@ -195,3 +197,35 @@ export function doAppGetSettings(): AppSettingsView {
   if (typeof calendarView === 'string') out.calendarView = calendarView;
   return out;
 }
+
+/** The app a plugin runs in: product, the administrator's name for it, version, edition. */
+async function doAppGetInfo(): Promise<AppInfoView> {
+  let config: Awaited<ReturnType<typeof fetchConfig>> | null = null;
+  try { config = await fetchConfig(); } catch { config = null; }
+  return {
+    product: 'Bulwark Mail',
+    name: config?.appName || 'Webmail',
+    version: process.env.NEXT_PUBLIC_APP_VERSION || '',
+    edition: IS_LITE ? 'lite' : 'full',
+    stalwartFeatures: config?.stalwartFeaturesEnabled ?? true,
+    demoMode: config?.demoMode ?? false,
+  };
+}
+
+/** The zone the app shows times in: the user's choice, else the browser's. */
+function userTimeZone(): string {
+  const setting = useSettingsStore.getState().timeZone;
+  if (typeof setting === 'string' && setting && setting !== 'auto') return setting;
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
+export const APP_METHODS: ApiMethods = {
+  // The IANA zone the app shows times in (Settings or the browser's).
+  'user.getTimeZone': { permission: null, run: () => userTimeZone() },
+  // The app's name and version: nothing about the user.
+  'app.getInfo': { permission: null, run: () => doAppGetInfo() },
+  // Where a setting is: the app's own texts, nothing about the user.
+  'app.searchSettings': { permission: null, run: (_plugin, args) => doAppSearchSettings(args[0], args[1]) },
+  // The user's preferences (layout, formats, reading and sending behaviour).
+  'app.getSettings': { permission: 'settings:read', run: () => doAppGetSettings() },
+};

@@ -28,7 +28,7 @@ import type {
   TransportBooking,
   TransportLeg,
 } from "@/lib/structured-mail/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import {
   ACTION_CHIP_CLASS,
   BookingStatusPill,

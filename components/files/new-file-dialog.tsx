@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { nameSelectionRange } from "@/components/ui/prompt-dialog";
 import { getFileIconByName } from "@/components/files/file-icons";
 import { fileExtension } from "@/hooks/use-wopi-status";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 const DEFAULT_BASE_NAME = "new-file";
 

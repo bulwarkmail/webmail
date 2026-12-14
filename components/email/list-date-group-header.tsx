@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** The list's row height for a date header; estimateSize in EmailList returns it. */
 export const LIST_DATE_GROUP_HEADER_HEIGHT = 36;

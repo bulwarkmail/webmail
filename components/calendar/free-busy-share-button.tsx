@@ -8,7 +8,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { toast } from "@/stores/toast-store";
 import { ensureFreeBusyShare, freeBusyShareGroups, freeBusyShareState } from "@/lib/free-busy-share";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /**
  * "Share my free/busy with <group>": shares the user's default calendar's

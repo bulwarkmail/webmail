@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountTemplatesStore } from '@/stores/account-templates-store';
 import { refreshAccountTemplates, scheduleAccountSync } from '@/lib/templates/personal-templates';
 import { useTemplateStore } from '@/stores/template-store';
-import { onSettingsLoadSettled } from '@/stores/settings-store';
+import { onSettingsLoadSettled } from '@/stores/settings-owner';
 import { refreshTeamTemplates } from '@/lib/templates/team-templates';
 
 /**

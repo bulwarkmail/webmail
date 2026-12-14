@@ -18,7 +18,7 @@
  * Method calls outside the gated collections are never delayed.
  */
 
-type MethodCall = [string, Record<string, unknown>, string];
+import type { JmapMethodCall } from './core/protocol';
 
 export type GatedCollection = 'calendar' | 'contacts';
 
@@ -41,7 +41,7 @@ function collectionOf(method: string): GatedCollection | null {
  * The `collection:accountId` keys a request touches. Calls without a string
  * accountId are skipped - they'd be rejected by the server anyway.
  */
-export function gateKeysFor(methodCalls: ReadonlyArray<MethodCall>): string[] {
+export function gateKeysFor(methodCalls: ReadonlyArray<JmapMethodCall>): string[] {
   const keys = new Set<string>();
   for (const call of methodCalls) {
     const collection = collectionOf(call[0]);
@@ -62,7 +62,7 @@ export class FirstTouchGate {
    * first to touch one of the collections it uses. Resolves/rejects with
    * whatever `send` does.
    */
-  async run<T>(methodCalls: ReadonlyArray<MethodCall>, send: () => Promise<T>): Promise<T> {
+  async run<T>(methodCalls: ReadonlyArray<JmapMethodCall>, send: () => Promise<T>): Promise<T> {
     const pending = gateKeysFor(methodCalls).filter((key) => !this.settled.has(key));
     if (pending.length === 0) return send();
 

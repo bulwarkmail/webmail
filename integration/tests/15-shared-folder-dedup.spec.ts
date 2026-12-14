@@ -6,6 +6,7 @@ import {
   login,
   addAccount,
   seedSettings,
+  openAllAccounts,
   folderRow,
   openFolder,
   expectFolderCountsSynced,
@@ -82,6 +83,7 @@ test.describe('Shared folder reachable via two logged-in accounts', () => {
     await login(page, alice);
     await addAccount(page, carol);
 
+    await openAllAccounts(page);
     await expect(folderRow(page, { name: ALL_MAIL }).first()).toBeVisible();
     await expectSingleInView(page, ALL_MAIL, s);
     await expectSingleInView(page, UNREAD, s);
@@ -100,6 +102,7 @@ test.describe('Shared folder reachable via two logged-in accounts', () => {
     await login(page, bob);
     await addAccount(page, carol);
 
+    await openAllAccounts(page);
     await expect(folderRow(page, { name: ALL_MAIL }).first()).toBeVisible();
     await expectSingleInView(page, ALL_MAIL, s);
     await expectSingleInView(page, UNREAD, s);

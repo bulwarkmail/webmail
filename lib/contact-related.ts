@@ -11,7 +11,7 @@ function bareUid(value: string): string {
  * account as `contact` first, since a uid is only unique within an account.
  *
  * Undefined when no card has that uid. Importers also keep other values
- * there (a name from an Android custom relation, a URL, see lib/vcard.ts);
+ * there (a name from an Android custom relation, a URL, see lib/vcard/parse.ts);
  * those are shown as stored.
  */
 export function findRelatedContact(

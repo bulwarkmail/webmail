@@ -65,12 +65,6 @@ export async function printPrintWindow(win: Window, title: string): Promise<Desk
   return null;
 }
 
-/** This page as it prints, in the shell's preview. Null without one. */
-export function previewDesktopPage(title?: string): Promise<DesktopPrintPreviewOutcome> | null {
-  const bridge = printBridge();
-  return bridge ? preview(bridge, { source: 'page', title: title ?? document.title }) : null;
-}
-
 /**
  * A PDF in the shell's preview: its Blob, or a blob: URL of this page. Null without one.
  * Pass the Blob where there is one: the CSP's connect-src keeps a blob: URL from being

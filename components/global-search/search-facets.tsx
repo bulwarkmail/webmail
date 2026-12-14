@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { SearchScope } from "@/lib/global-search/query-parser";
 import { SEARCH_KINDS, type SearchKind } from "@/lib/global-search/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export interface SearchFacetsProps {
   scope: SearchScope;

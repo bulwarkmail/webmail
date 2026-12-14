@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { FishHook } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /** "You reported this message as phishing. Its links are turned off." above a message with $phishing. */
 export function PhishingMarkBanner({ className }: { className?: string }) {

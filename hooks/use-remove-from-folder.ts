@@ -3,7 +3,9 @@
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore, removalFolder, restoreBatchesFor } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { removalFolder } from "@/stores/email/moves";
+import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { runBatchEmailAction, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { Email } from "@/lib/jmap/types";

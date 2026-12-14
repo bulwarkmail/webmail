@@ -4,7 +4,7 @@ import { TrashRecoveryLink } from '../trash-recovery-link';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useRecoveryStore } from '@/stores/recovery-store';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import type { Mailbox } from '@/lib/jmap/types';
 import { LICENSE_REFUSAL } from '@/lib/recovery/__tests__/fixtures';

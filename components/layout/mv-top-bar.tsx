@@ -12,6 +12,7 @@ import {
   iconForName, Calendar, ListCheck, Users, Filter, Folder,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
@@ -26,7 +27,7 @@ import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { interceptLeave } from "@/lib/leave-guard";
 import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -152,18 +153,7 @@ export function MvTopBar({
     triggerRef: appsButtonRef,
   });
 
-  useEffect(() => {
-    if (!appsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        appsButtonRef.current?.contains(e.target as Node) ||
-        appsMenuRef.current?.contains(e.target as Node)
-      ) return;
-      setAppsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [appsOpen, appsMenuRef]);
+  useOutsidePress(appsOpen, [appsButtonRef, appsMenuRef], () => setAppsOpen(false));
 
   const apps: Array<{ id: string; icon: AppIconType; label: string; href: string }> = [
     { id: "mail", icon: Mail, label: t("mail"), href: "/" },

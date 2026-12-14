@@ -10,6 +10,24 @@
  * a clean name/address pair.
  */
 
+/** An address as two addresses compare: trimmed and lowercased. */
+export function comparableAddress(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * comparableAddress without a `+tag` sub-address in the local part, so
+ * info+news@ compares equal to info@ whatever delimiter the user set.
+ */
+export function comparableBaseAddress(email: string): string {
+  const normalized = comparableAddress(email);
+  const at = normalized.indexOf('@');
+  if (at <= 0) return normalized;
+  const local = normalized.slice(0, at);
+  const plus = local.indexOf('+');
+  return `${plus >= 0 ? local.slice(0, plus) : local}@${normalized.slice(at + 1)}`;
+}
+
 /** Strips a surrounding quoted-string (and its escapes) from a display name. */
 export function unquoteDisplayName(name: string): string {
   const trimmed = name.trim();

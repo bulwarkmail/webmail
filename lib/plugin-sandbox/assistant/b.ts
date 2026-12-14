@@ -2,27 +2,18 @@
 // context for the assistant. The text of an attachment, an image
 // attachment shrunk to what a model needs, and a whole conversation.
 
-import type { EmailReadView, InstalledPlugin, Permission } from '../../plugin-types';
+import type { EmailReadView, InstalledPlugin } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { Attachment, Email } from '../../jmap/types';
-import { NOT_MINE } from './not-mine';
 import type { AreaHostFeaturesB, AttachmentImageView, AttachmentTextView } from './b.types';
 import { attachmentExtras, cidAltTexts } from './b.projection';
 import { readNamedEmail, sourceAccount } from '../host-api-mail';
-import { readBoolean, readId, readInteger, readObject, sessionClient, withinRate } from '../host-api-input';
+import { readId, readInteger, readObject, sessionClient, withinRate } from '../host-api-input';
 // The readers (pdf.js, the Office reader) load only when an attachment is read.
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
-import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage, toBase64 } from '@/lib/image-shrink';
-import { readPhotoExif } from '@/lib/exif';
+import { imageView, readImageOptions } from './b.image';
 import { emailToReadView } from '@/lib/plugin-projection';
-
-/** Method → permission, joined into PERM_PER_METHOD. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {
-  'email.getAttachmentText': 'email:blob-read',
-  'email.getAttachmentImage': 'email:blob-read',
-  'email.getThread': 'email:read',
-  'email.getThreadCount': 'email:read',
-};
 
 /** Attachment reads (text) a plugin may make per minute. */
 export const MAX_ATTACHMENT_TEXT_PER_MINUTE = 30;
@@ -90,15 +81,6 @@ export async function doEmailGetAttachmentText(
   return { ...base, size: data.byteLength, ...result };
 }
 
-const IMAGE_NAME = /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif|tiff?)$/i;
-
-/** Raster images by type or name. SVG is left out: it can load remote content. */
-function isRasterImage(name: string, type: string): boolean {
-  const mediaType = type.split(';')[0].trim().toLowerCase();
-  if (mediaType === 'image/svg+xml' || /\.svgz?$/i.test(name)) return false;
-  return mediaType.startsWith('image/') || IMAGE_NAME.test(name);
-}
-
 /**
  * An image attachment (or an inline image) of one message, shrunk in the
  * app to `maxSide` on its long edge and at most 1.5 MB, as base64. Only
@@ -115,33 +97,16 @@ export async function doEmailGetAttachmentImage(
   readId(emailIdArg, method, 'emailId');
   readId(blobIdArg, method, 'blobId');
   const opts = readObject(optionsArg, method, 'options', ['maxSide', 'exif', 'accountId'], true);
-  const maxSide = opts.maxSide === undefined ? DEFAULT_IMAGE_SIDE : readInteger(opts.maxSide, method, 'maxSide', MIN_IMAGE_SIDE, MAX_IMAGE_SIDE);
-  const wantExif = opts.exif === undefined ? false : readBoolean(opts.exif, method, 'exif');
+  const image = readImageOptions(method, opts);
   if (!withinRate(method, plugin.id, MAX_ATTACHMENT_IMAGE_PER_MINUTE)) throw new Error(`${method}: too many reads, try again in a minute`);
   const found = await findAttachment(method, emailIdArg, blobIdArg, opts.accountId);
   const { part, email } = found;
-  const name = part.name || 'image';
-  const sourceType = part.type || 'application/octet-stream';
   const { alt } = attachmentExtras(part, cidAltTexts(email));
-  const answer = (status: AttachmentImageView['status'], width = 0, height = 0): AttachmentImageView => ({
-    name, type: sourceType, width, height, data: '', status, ...(alt ? { alt } : {}),
-  });
-  if (!isRasterImage(name, sourceType)) return answer('unsupported');
-  if ((part.size || 0) > MAX_TEXT_SOURCE_BYTES) return answer('too_big');
-  const data = await fetchPart(found);
-  const shrunk = await shrinkImage(new Blob([data], { type: sourceType }), { maxSide });
-  if (shrunk.status !== 'ok' || !shrunk.bytes || !shrunk.type) return answer(shrunk.status === 'ok' ? 'failed' : shrunk.status, shrunk.width, shrunk.height);
-  const exif = wantExif ? readPhotoExif(data) : null;
-  return {
-    name,
-    type: shrunk.type,
-    width: shrunk.width ?? 0,
-    height: shrunk.height ?? 0,
-    data: toBase64(shrunk.bytes),
-    status: 'ok',
-    ...(alt ? { alt } : {}),
-    ...(exif && Object.keys(exif).length ? { exif } : {}),
-  };
+  return imageView(
+    { name: part.name || 'image', type: part.type || 'application/octet-stream', size: part.size || 0, alt },
+    image,
+    () => fetchPart(found),
+  );
 }
 
 /**
@@ -191,16 +156,13 @@ export async function doEmailGetThreadCount(plugin: InstalledPlugin, emailIdArg:
   return Math.max(1, thread?.emailIds?.length ?? 1);
 }
 
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'email.getAttachmentText': return doEmailGetAttachmentText(plugin, args[0], args[1], args[2]);
-    case 'email.getAttachmentImage': return doEmailGetAttachmentImage(plugin, args[0], args[1], args[2]);
-    case 'email.getThread': return doEmailGetThread(plugin, args[0], args[1]);
-    case 'email.getThreadCount': return doEmailGetThreadCount(plugin, args[0], args[1]);
-    default: return NOT_MINE;
-  }
-}
+/** This area's methods, joined into the host's method list. */
+export const METHODS: ApiMethods = {
+  'email.getAttachmentText': { permission: 'email:blob-read', run: (plugin, args) => doEmailGetAttachmentText(plugin, args[0], args[1], args[2]) },
+  'email.getAttachmentImage': { permission: 'email:blob-read', run: (plugin, args) => doEmailGetAttachmentImage(plugin, args[0], args[1], args[2]) },
+  'email.getThread': { permission: 'email:read', run: (plugin, args) => doEmailGetThread(plugin, args[0], args[1]) },
+  'email.getThreadCount': { permission: 'email:read', run: (plugin, args) => doEmailGetThreadCount(plugin, args[0], args[1]) },
+};
 
 /** This area's flags in api.host.features, right now. */
 export function features(): AreaHostFeaturesB {

@@ -8,7 +8,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { Check, ChevronDown, iconForName, Puzzle, type AppIcon } from "@/components/icons";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
 import { runAction } from "@/lib/plugin-sandbox/actions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useComposerBarLabels } from "./composer-bar-labels";
 import type { ToolbarExtraAction } from "./rich-text-editor";
 

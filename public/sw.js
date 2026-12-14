@@ -65,7 +65,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(Promise.all([self.clients.claim(), deleteStaleShellCaches(), sweepHandoffsOnActivate(), queueAppLockStep(assumeAppLockOnAtTakeover)]));
+  event.waitUntil(Promise.all([self.clients.claim(), deleteStaleShellCaches(), deleteStaleKeptCode(), sweepHandoffsOnActivate(), queueAppLockStep(assumeAppLockOnAtTakeover)]));
 });
 
 // ---- Offline mode (#523): the app shell ----
@@ -152,6 +152,154 @@ function staticKey(url) {
   return url.origin + path + url.search;
 }
 
+// ---- Kept code: chunks a page asks to keep, offline mode or not ----
+//
+// App lock seals with code that loads on demand (lib/app-lock/sealing-code.ts).
+// A page that starts offline, or on a network that hangs, would lock without
+// it and fall back to older encryption. So once a page has loaded that code
+// it names the chunks the import loaded, with its build, and they're kept in
+// that build's own cache and answered from it first: they are content-hashed
+// and never change. A build's cache goes once neither this worker nor an open
+// tab runs that build.
+//
+// Only the app's own pages can post here (a worker hears only same-origin
+// clients; plugin frames run on an opaque origin), and all they can do is
+// name files: the worker fetches each itself, from this origin's
+// /_next/static/, and keeps only a JavaScript answer that came straight from
+// there.
+
+const KEPT_CODE_PREFIX = "bulwark-kept-code-";
+// Per message. The page names the sealing code's chunks first; the rest is margin.
+const KEPT_CODE_MAX = 64;
+// Kept key -> the cache it is in. null until read from the caches.
+let keptCode = null;
+let keptCodeRead = null;
+
+function validBuild(buildId) {
+  return typeof buildId === "string" && /^[\w.-]{1,80}$/.test(buildId) ? buildId : null;
+}
+
+function readKeptCode() {
+  if (keptCode) return Promise.resolve(keptCode);
+  if (!keptCodeRead) {
+    keptCodeRead = (async () => {
+      const found = new Map();
+      try {
+        for (const name of await caches.keys()) {
+          if (!name.startsWith(KEPT_CODE_PREFIX)) continue;
+          for (const request of await (await caches.open(name)).keys()) found.set(request.url, name);
+        }
+      } catch (_) {
+        // No Cache API: nothing kept.
+      }
+      keptCode = found;
+      return found;
+    })();
+  }
+  return keptCodeRead;
+}
+
+function isJavaScript(response) {
+  return /\b(?:java|ecma)script\b/i.test(response.headers.get("content-type") || "");
+}
+
+async function keepCode(urls, buildId, clientId) {
+  const build = validBuild(buildId) || BUILD_ID;
+  if (clientId) await recordClientBuild(clientId, build);
+  const kept = await readKeptCode();
+  const name = KEPT_CODE_PREFIX + build;
+  const cache = await caches.open(name);
+  const wanted = [];
+  for (const raw of urls) {
+    let url;
+    try {
+      url = new URL(String(raw), self.location.origin);
+    } catch (_) {
+      continue;
+    }
+    if (!staticPath(url) || !url.pathname.endsWith(".js")) continue;
+    wanted.push(staticKey(url));
+    if (wanted.length === KEPT_CODE_MAX) break;
+  }
+  for (const key of wanted) {
+    if (kept.get(key) === name) continue;
+    try {
+      // Kept already, by another worker of this origin (the one before a deploy, say).
+      if (await cache.match(key)) {
+        kept.set(key, name);
+        continue;
+      }
+      const response = await fetch(key);
+      if (response.ok && response.type === "basic" && !response.redirected && isJavaScript(response)) {
+        await cache.put(key, response);
+        kept.set(key, name);
+      }
+    } catch (_) {
+      // Asked again the next time the page loads the code.
+    }
+  }
+  await deleteStaleKeptCode();
+}
+
+/** Drops the kept code of builds neither this worker nor an open tab runs. */
+async function deleteStaleKeptCode() {
+  if (typeof caches === "undefined" || typeof caches.keys !== "function") return;
+  try {
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const openIds = new Set(open.map((c) => c.id));
+    const map = await readClientBuilds();
+    const inUse = new Set([BUILD_ID]);
+    for (const [id, build] of Object.entries(map)) if (openIds.has(id)) inUse.add(build);
+    const kept = await readKeptCode();
+    for (const name of await caches.keys()) {
+      if (!name.startsWith(KEPT_CODE_PREFIX) || inUse.has(name.slice(KEPT_CODE_PREFIX.length))) continue;
+      await caches.delete(name);
+      for (const [key, where] of kept) if (where === name) kept.delete(key);
+    }
+  } catch (_) {
+    // Tried again at the next activation or keep.
+  }
+}
+
+function keptCodeKey(request) {
+  if (!keptCode || keptCode.size === 0 || request.method !== "GET") return null;
+  const url = new URL(request.url);
+  if (!staticPath(url)) return null;
+  const key = staticKey(url);
+  return keptCode.has(key) ? key : null;
+}
+
+/** A chunk request while the kept keys are still being read (the worker just started). */
+function mayBeKeptCode(request) {
+  if (keptCode || request.method !== "GET") return false;
+  const url = new URL(request.url);
+  return staticPath(url) && url.pathname.endsWith(".js");
+}
+
+async function respondWithKeptCode(request, key) {
+  try {
+    const name = keptCode && keptCode.get(key);
+    const hit = name && (await caches.has(name)) ? await (await caches.open(name)).match(key) : null;
+    if (hit) return hit;
+  } catch (_) {
+    // The cache went: the network.
+  }
+  return fetch(request);
+}
+
+/** Waits for the kept keys, then answers as the fetch handler would have. */
+async function respondOnceKeptCodeRead(request) {
+  await readKeptCode();
+  const key = keptCodeKey(request);
+  if (key) return respondWithKeptCode(request, key);
+  const route = (await readOfflineShell()) ? offlineRoute(request) : null;
+  return route ? route(request) : fetch(request);
+}
+
+if (typeof caches !== "undefined" && caches && typeof caches.open === "function") {
+  readKeptCode();
+}
+
 /** Where a page of the app is kept: its address without the query. */
 function documentKey(url) {
   return url.origin + url.pathname.replace(/\/+$/, "");
@@ -215,7 +363,9 @@ async function respondWithStatic(request) {
   const hit = await caches.match(key);
   if (hit) return hit;
   const response = await fetch(request);
-  if (response.ok && response.type === "basic") {
+  // Not a redirect, and not a page in place of a file (a proxy's error page with a 200).
+  const type = response.headers.get("content-type") || "";
+  if (response.ok && response.type === "basic" && !response.redirected && !type.includes("text/html")) {
     const copy = response.clone();
     caches.open(shellCacheFor(response)).then((cache) => cache.put(key, copy)).catch(() => {});
   }
@@ -547,6 +697,15 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(receiveShare(event.request));
     return;
   }
+  const kept = keptCodeKey(event.request);
+  if (kept) {
+    event.respondWith(respondWithKeptCode(event.request, kept));
+    return;
+  }
+  if (mayBeKeptCode(event.request)) {
+    event.respondWith(respondOnceKeptCodeRead(event.request));
+    return;
+  }
   // Offline mode off (known): the network, untouched, as without a worker.
   if (offlineShellOn === false) return;
   const route = offlineRoute(event.request);
@@ -593,6 +752,10 @@ self.addEventListener("message", (event) => {
   if (data.type === "app-lock") {
     const clientId = event.source && event.source.id;
     event.waitUntil(queueAppLockStep(() => writeAppLockState(data.state, clientId, data.at)));
+    return;
+  }
+  if (data.type === "keep-code") {
+    event.waitUntil(keepCode(Array.isArray(data.urls) ? data.urls : [], data.buildId, event.source && event.source.id).catch(() => {}));
     return;
   }
   if (data.type === "offline-shell") {

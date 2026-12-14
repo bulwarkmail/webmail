@@ -9,6 +9,7 @@ import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { JMAPClient } from '@/lib/jmap/client';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Exercise the real stores and plugin buses. Only read responses are deferred;
 // no authenticated client or mail mutation is used.
@@ -49,12 +50,12 @@ function client(account: string): JMAPClient {
     reads.push({ method, account, args, reply });
     return reply.promise;
   });
-  return {
+  return makeClientDouble({
     getAccountId: () => account,
     getEmails: request('getEmails'), searchEmails: request('searchEmails'),
     advancedSearchEmails: request('advancedSearchEmails'),
     getSomeEmails: vi.fn().mockResolvedValue([]), getThreadEmailCounts: vi.fn().mockResolvedValue({}),
-  } as unknown as JMAPClient;
+  }) as unknown as JMAPClient;
 }
 let a: JMAPClient, b: JMAPClient;
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));

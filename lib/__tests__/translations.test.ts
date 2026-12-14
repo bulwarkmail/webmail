@@ -219,6 +219,13 @@ describe('labels in narrow places', () => {
 });
 
 describe('mail menu labels', () => {
+  it('uses the same imperative for Copy and Copy link address in Hebrew', () => {
+    const he = loadLocale('he');
+    const copy = resolveKey(he, 'email_viewer.copy');
+    const link = resolveKey(he, 'email_viewer.copy_link_address') as string;
+    expect(link.split(' ')[0]).toBe(copy);
+  });
+
   // An item that opens a dialog ends in one "…" character; one that opens a
   // submenu or acts at once has none, and no "(?)" key hint. English follows
   // the rule; translations had "...", "…" on submenus, or nothing (#67).

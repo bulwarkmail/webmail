@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { SettingsSection } from './settings-section';
 import { Button } from '@/components/ui/button';
+import { downloadBlob } from '@/lib/download-blob';
 import { TemplateManagerModal } from '@/components/templates/template-manager-modal';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { useTemplateSources } from '@/hooks/use-template-sources';
@@ -29,13 +30,7 @@ export function TemplateSettings() {
 
   const handleExport = () => {
     const json = personalTemplatesFor().exportAll();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'email-templates.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(new Blob([json], { type: 'application/json' }), 'email-templates.json');
     toast.success(tNotif('templates_exported'));
   };
 

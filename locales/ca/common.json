@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Estima quants comptes es veurien afectats",
+    "description": "Escriviu un compte per línia, seguit de les adreces dels seus grups. Separeu les adreces amb espais o comes. S’admeten fins a 5.000 línies i 512 KiB de text. Bulwark només analitza aquesta mostra al navegador. En tancar aquesta secció, s’esborra la mostra.",
+    "sample": "Adreces de comptes i grups",
+    "estimate": "Estima l’impacte",
+    "clear": "Esborra la mostra",
+    "cancel": "Cancel·la",
+    "failed": "No s’ha pogut calcular l’impacte. Reviseu la mostra i torneu-ho a provar.",
+    "limit": "Feu servir com a màxim 5.000 línies i 512 KiB de text.",
+    "duplicate": "Compte duplicat a la línia {line}. Escriviu tots els seus grups en una sola línia.",
+    "invalid": "Reviseu les adreces de la línia {line}. Cada línia ha d’incloure l’adreça d’un compte i pot contenir fins a 4.096 caràcters.",
+    "empty": "Introduïu almenys un compte.",
+    "result": "La configuració efectiva canviaria per a {affected} dels {total} comptes d’aquesta mostra."
+  },
+  "guest_schedule": {
+    "loading": "S’està carregant…",
+    "duration": "{minutes} min. Els horaris es mostren en el fus horari {zone}.",
+    "poll": "Enquesta per triar l’hora de la reunió",
+    "closed": "La votació s’ha tancat.",
+    "unavailable": "L’enquesta no està disponible. Reviseu la invitació o torneu-ho a provar més tard.",
+    "deadline": "Termini per votar: {date}",
+    "saved": "S’ha desat el vot. Podeu canviar-lo fins que es tanqui la votació.",
+    "failed": "No s’ha pogut desar el vot. Comproveu si l’enquesta encara és oberta.",
+    "yes": "Disponible",
+    "prefer": "Preferit",
+    "no": "No disponible",
+    "save": "Desa el vot",
+    "booking": "Sol·licitud de cita",
+    "inactive": "Aquesta sol·licitud ja no és activa. Feu servir l’enllaç original o contacteu amb l’organitzador.",
+    "limit": "S’ha arribat al límit de sol·licituds. Torneu-ho a provar més tard.",
+    "conflict": "L’hora o la sol·licitud ha canviat. Actualitzeu la pàgina per veure les opcions actuals.",
+    "invalid": "Reviseu l’adreça electrònica i l’hora.",
+    "paused": "La pàgina o la sol·licitud no està disponible. Conserveu aquest enllaç i demaneu a l’organitzador que actualitzi les pàgines de reserves.",
+    "withdrawn": "S’ha retirat la sol·licitud.",
+    "offline": "No s’ha pogut carregar la sol·licitud. Comproveu l’enllaç i torneu-ho a provar.",
+    "approved": "Aprovada per l’organitzador",
+    "pending": "Pendent d’aprovació",
+    "receipt": "Deseu l’adreça d’aquesta pàgina privada per consultar la sol·licitud. Qualsevol persona amb l’enllaç pot gestionar una sol·licitud pendent.",
+    "wait": "Espereu la invitació del calendari. Per canviar o cancel·lar la cita, responeu a la invitació.",
+    "another": "Tria una altra hora",
+    "choose": "Trieu l’hora que voleu sol·licitar",
+    "email": "Adreça electrònica per rebre la invitació",
+    "approval": "L’organitzador ha d’aprovar la sol·licitud abans d’enviar-vos la invitació.",
+    "change": "Modifica la sol·licitud",
+    "request": "Sol·licita una cita",
+    "empty": "No hi ha altres hores disponibles.",
+    "confirm": "Confirma la retirada",
+    "withdraw": "Retira la sol·licitud",
+    "refresh": "Actualitza"
+  },
   "meta_description": "Correu web autoallotjat per a correu, calendari, contactes i fitxers, basat en JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +156,6 @@
     "reason_max": "S'ha tancat la vostra sessió perquè ha arribat a la durada màxima de {hours, plural, one {# hora} other {# hores}}.",
     "drafts_not_saved": "Un o més missatges oberts no s'han pogut desar com a esborranys.",
     "seconds_left": "{seconds, plural, one {Queda # segon} other {Queden # segons}}"
-  },
-  "totp_reauth": {
-    "title": "La sessió ha caducat",
-    "description": "El codi de doble factor ha canviat. Introduïu un codi nou de l'aplicació d'autenticació per continuar.",
-    "oauth_hint": "Perquè aquest avís no torni a aparèixer, demaneu a l'administrador que activi l'inici de sessió amb OAuth (l'OAuth integrat de Stalwart o un proveïdor d'identitat extern).",
-    "code_label": "Codi d'autenticació",
-    "verify": "Verifica"
   },
   "ux_p3_words": {
     "appearance_description": "Canvieu l'aspecte de {appName}.",
@@ -519,6 +562,7 @@
     "save_pending": "Encara no s'ha desat. Bulwark ho tornarà a provar quan el servidor respongui."
   },
   "email_viewer": {
+    "copy_link_address": "Copia l'adreça de l'enllaç",
     "read_receipt": {
       "prompt": "El remitent ha demanat rebre una notificació quan obriu aquest missatge.",
       "send": "Envia la confirmació",
@@ -1067,6 +1111,7 @@
     "pick_required": "Trieu una classificació",
     "required_hint": "La vostra organització exigeix una classificació.",
     "required_toast": "Trieu una classificació abans d'enviar.",
+    "encryption_required": "Aquesta etiqueta requereix xifratge. Activa S/MIME o OpenPGP en redactar el missatge.",
     "quick_reply_needs_label": "Aquesta resposta necessita una classificació. Trieu-ne una aquí i després envieu-la.",
     "forward_needs_label": "Cal una classificació. Reenvieu el missatge des del redactor.",
     "received_hint": "La defineix el programa de correu del remitent. Qualsevol pot definir una classificació, així que no demostra res."
@@ -1188,6 +1233,7 @@
     "drop_files": "Deixeu anar els fitxers per adjuntar-los",
     "show_less": "Mostra'n menys",
     "send_failed": "No s'ha pogut enviar el correu",
+    "send_changed_while_sending": "El missatge ha canviat mentre s'enviava. Revisa'l i torna'l a enviar.",
     "send_timeout": "El servidor ha deixat de respondre. Comproveu la carpeta Enviats abans de tornar a enviar: el missatge pot haver sortit.",
     "submission_quota": "El servidor té massa registres de missatges enviats per a aquest compte. Bulwark ha eliminat els que ha pogut; si torna a passar, demaneu a l'administrador que augmenti el límit d'enviaments de correu.",
     "submission_limit": "El servidor s'ha negat a enviar el missatge perquè s'ha arribat a un límit: {reason}",
@@ -5374,6 +5420,11 @@
       "add_title": "Afegeix un títol",
       "more_options": "Més opcions"
     },
+    "resources": {
+      "title": "Sales i recursos",
+      "capacity": "Capacitat",
+      "note": "Envia la invitació i espera que el recurs accepti per confirmar la reserva."
+    },
     "nav_prev": "Anterior",
     "nav_next": "Següent",
     "nav_open_menu": "Obre el menú",
@@ -7981,6 +8032,11 @@
     "failed": "Windows Hello no ha desblocat l'aplicació. Escriviu el PIN.",
     "gone": "Windows Hello ja no desbloca l'aplicació en aquest ordinador. Escriviu el PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Alguns elements es van bloquejar amb un xifratge més antic perquè una part de l'aplicació no s'ha pogut carregar. Ara tornen a estar oberts.",
+    "pin_change_code_missing": "No s'ha canviat el PIN perquè una part de l'aplicació no s'ha pogut carregar. Comproveu la connexió i torneu-ho a provar.",
+    "vault_busy": "Una altra finestra està fent servir el bloqueig de l'aplicació. Torneu-ho a provar d'aquí a un moment."
+  },
   "uxs_general": {
     "time_zone_common": "Zones horàries habituals",
     "time_zone_all": "Totes les zones horàries",
@@ -8695,6 +8751,15 @@
     "help": "Els superusuaris d’aquest servidor inicien la sessió al tauler d’administració sense la contrasenya d’administrador, com els del servidor JMAP principal. Activa-ho només per a un servidor que gestionis tu mateix."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Accés delegat",
+      "title": "Sessions d’administració",
+      "scope": "Només es tancaran les sessions seleccionades del tauler de Bulwark. Les sessions del correu i del proveïdor d’identitat continuaran obertes.",
+      "retry": "Actualitza per comprovar les sessions obertes.",
+      "ended": "Sessions tancades",
+      "current": "Aquesta sessió",
+      "active": "Última activitat"
+    },
     "nav": {
       "groups": {
         "organisation": "Usuaris",
@@ -8780,7 +8845,8 @@
           "push-relays": "Repetidors push",
           "recipient-directory": "Directori de destinataris",
           "sidebar-apps": "Aplicacions predeterminades de la barra lateral",
-          "restrictions": "Paràmetres bloquejats"
+          "restrictions": "Paràmetres bloquejats",
+          "simulation": "Simulació de la política"
         },
         "organisation": {
           "scopes": "Dominis i grups",
@@ -8819,6 +8885,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendaris d'empresa",
+          "resources": "Sales i recursos",
           "free-busy": "Compartició de disponibilitat",
           "out-of-office": "Absència"
         },

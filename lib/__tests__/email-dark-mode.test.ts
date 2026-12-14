@@ -357,6 +357,25 @@ describe('emailDarkModeCss', () => {
     const css = emailDarkModeCss();
     expect(css).not.toMatch(/background(-color)?:\s*#/);
   });
+
+  it("keeps a mail's body background off the frame until the pass has run", () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument!;
+    doc.documentElement.className = DARK_PENDING_CLASS;
+    doc.head.innerHTML = `<style>${emailDarkModeCss()}</style>`;
+    doc.body.innerHTML = '<style>html { background-color: #fff; } body { background-color: #ffffff; }</style><p>Hi</p>';
+    const bg = (el: Element) => c(doc.defaultView!.getComputedStyle(el).backgroundColor);
+    expect(bg(doc.documentElement).a).toBe(0);
+    expect(bg(doc.body).a).toBe(0);
+    applyEmailDarkMode(doc, { canvas: c('rgb(46, 52, 64)') });
+    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
+    // The pass read the white page (the class is off by then) and let the
+    // surface show through it.
+    expect(doc.body.style.getPropertyValue('background-color')).toBe('transparent');
+    expect(bg(doc.body).a).toBe(0);
+    frame.remove();
+  });
 });
 
 describe('resolveColorSchemeMedia', () => {

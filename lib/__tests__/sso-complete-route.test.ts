@@ -23,6 +23,9 @@ const cookieStore = {
   getAll: () => [...jar].map(([name, value]) => ({ name, value })),
 };
 vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback?: unknown) => fallback },
+}));
 
 const exchangeCodeForTokens = vi.fn();
 let tokenEndpoint = 'https://idp.example.net/token';

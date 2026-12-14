@@ -1,4 +1,5 @@
-import type { FilterRule, SieveScript, SieveCapabilities } from '@/lib/jmap/sieve-types';
+import type { SieveScript, SieveCapabilities } from '@/lib/jmap/core/sieve';
+import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { generateScript } from '@/lib/sieve/generator';
 
 export function createDemoSieveCapabilities(): SieveCapabilities {

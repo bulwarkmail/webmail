@@ -6,7 +6,7 @@ import { AlertCircle, CheckCircle2, Clock, Cloud, FolderOpen, Pin, RefreshCw, ty
 import { SelectionPaneRow } from "@/components/ui/selection-pane";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { FilesSyncItemStatus } from "@/lib/files-sync/types";
 import { useFilesSyncStore } from "@/stores/files-sync-store";
 import { toast } from "@/stores/toast-store";

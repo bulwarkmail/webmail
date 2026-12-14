@@ -5,7 +5,7 @@ import { Plus, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { inputClass } from '@/components/admin/config-items';
 import { withBasePath } from '@/lib/browser-navigation';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { checkThemeFontFace, EMPTY_THEME_FONT_ROW, type ThemeFontFace, type ThemeFontRow } from '@/lib/theme-fonts';
 
 const SAMPLE = 'Aa Bb Cc Ää Öö Üü ß 0123456789';

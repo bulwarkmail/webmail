@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 interface MvSearchFormProps {
   filters: SearchFilters;

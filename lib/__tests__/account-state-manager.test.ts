@@ -7,6 +7,7 @@ import {
   evictAll,
 } from '@/lib/account-state-manager';
 import { useEmailStore } from '@/stores/email-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useFilterStore } from '@/stores/filter-store';
@@ -162,6 +163,83 @@ describe('clearAllStores', () => {
     expect(useTeamMailboxStore.getState().teams).toEqual({});
     expect(useTeamMailboxStore.getState().seen).toEqual({});
     expect(useTeamListFilter.getState().active).toBeNull();
+  });
+});
+
+describe('clearAllStores and the outgoing login’s mail view', () => {
+  it('leaves nothing of the outgoing view: browsed login, unified view, tag scope, scheduled list, sections', () => {
+    useEmailStore.setState({
+      viewingAccountId: 'login-b',
+      isUnifiedView: true,
+      unifiedRole: 'inbox',
+      selectedKeywordAccountId: 'group',
+      scheduledEmails: [makeEmail({ id: 's1' })] as never,
+      scheduledTotal: 1,
+      unreadSection: { mailboxId: 'in', ids: ['a'], total: 1, position: 0 } as never,
+      mailboxSyncStates: { a: 's1' },
+      draftThreads: new Map([['d1', 't1']]),
+      isLoadingMore: true,
+      accountMailboxes: { 'login-b': [makeMailbox({ id: 'b-in' })] },
+      unifiedCounts: [{ role: 'inbox', unreadEmails: 3, totalEmails: 9 }] as never,
+      crossUnreadCount: 4,
+      viewToken: 7,
+    });
+
+    clearAllStores();
+
+    const s = useEmailStore.getState();
+    expect(s.viewingAccountId).toBeNull();
+    expect(s.isUnifiedView).toBe(false);
+    expect(s.unifiedRole).toBeNull();
+    expect(s.selectedKeywordAccountId).toBeNull();
+    expect(s.scheduledEmails).toEqual([]);
+    expect(s.scheduledTotal).toBe(0);
+    expect(s.unreadSection).toBeNull();
+    expect(s.mailboxSyncStates).toEqual({});
+    expect(s.draftThreads.size).toBe(0);
+    expect(s.isLoadingMore).toBe(false);
+    // Kept: the sidebar's per-login folder lists, and a token that only grows.
+    expect(Object.keys(s.accountMailboxes)).toEqual(['login-b']);
+    expect(s.viewToken).toBe(7);
+    // Kept: the unified rows and the "All unread" badge, which span every login.
+    expect(s.unifiedCounts).toHaveLength(1);
+    expect(s.crossUnreadCount).toBe(4);
+  });
+});
+
+describe('clearAllStores and a search still running', () => {
+  it('stops the search request of the outgoing login', () => {
+    const search = new AbortController();
+    useEmailStore.setState({ searchAbortController: search });
+    clearAllStores();
+    expect(search.signal.aborted).toBe(true);
+    expect(useEmailStore.getState().searchAbortController).toBeNull();
+  });
+});
+
+describe('signing out', () => {
+  it('keeps nothing of the session, also what an account switch keeps', () => {
+    useAuthStore.setState({ isAuthenticated: true } as never);
+    useEmailStore.setState({
+      unifiedScope: [{ accountId: 'login-a', clientAccountId: 'login-a', mailboxes: [] }] as never,
+      unifiedCounts: [{ role: 'inbox', unreadEmails: 3, totalEmails: 9 }] as never,
+      crossUnreadCount: 4,
+      accountMailboxes: { 'login-b': [makeMailbox({ id: 'b-in' })] },
+      pendingUndoSend: { submissionId: 's1', sendAt: '2026-12-11T10:00:00Z', isSmime: false },
+      viewToken: 7,
+    });
+
+    useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null } as never);
+    clearAllStores();
+
+    const s = useEmailStore.getState();
+    expect(s.unifiedScope).toEqual([]);
+    expect(s.unifiedCounts).toEqual([]);
+    expect(s.crossUnreadCount).toBe(0);
+    expect(s.accountMailboxes).toEqual({});
+    expect(s.pendingUndoSend).toBeNull();
+    // The token only grows.
+    expect(s.viewToken).toBe(7);
   });
 });
 
