@@ -800,7 +800,7 @@ describe.each<['0.16' | '1.0']>([['0.16'], ['1.0']])('changing the alerts of one
   });
 });
 
-it('turns the defaults off before writing the override of an occurrence the browser expanded (0.16 before 0.16.20)', async () => {
+it('turns the defaults off before writing the override of an occurrence the browser expanded', async () => {
   const alert = { '@type': 'Alert', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M', relativeTo: 'start' }, action: 'display' };
   const client = fakeClient({
     getCalendarEvent: vi.fn().mockResolvedValue({ id: 'b', useDefaultAlerts: true, alerts: { a1: alert } }),
@@ -936,8 +936,8 @@ describe('importEvents and the server refusing an event', () => {
 // Stalwart sends an occurrence that gets its own override, like a new event,
 // only to attendees who have not answered, and a change to an existing
 // override to everyone who has not declined (groupware scheduling,
-// send_invite_messages / send_update_messages; 0.16.6 to 0.16.23 and 1.0
-// alike). A first change that kept the answers reached none of the
+// send_invite_messages / send_update_messages). A first change that kept
+// the answers reached none of the
 // attendees who had accepted. The occurrence now gets its override as it is
 // first, without messages, and the change goes out as a change of it.
 describe('a first change to one occurrence of a meeting the user organizes', () => {
@@ -956,7 +956,7 @@ describe('a first change to one occurrence of a meeting the user organizes', () 
   });
   const CHANGE = { title: 'Standup in room 2', participants: meeting } as Partial<CalendarEvent>;
 
-  it('overrides the occurrence quietly, then changes it with messages on Stalwart 1.0', async () => {
+  it('overrides the occurrence quietly, then changes it with messages under the same id', async () => {
     const client = fakeClient({ queryCalendarEvents: vi.fn().mockResolvedValue([overridden('maaaaab')]) });
     useCalendarStore.setState({ events: [serverOccurrence()] });
 
@@ -967,27 +967,13 @@ describe('a first change to one occurrence of a meeting the user organizes', () 
     expect(client.updateCalendarEvent).toHaveBeenNthCalledWith(
       1, 'maaaaab', { title: 'Daily standup', participants: meeting, sequence: 1 }, false, undefined, { keepSequence: true },
     );
-    expect(client.queryCalendarEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ uid: 'series@example.com' }), undefined, undefined, undefined,
-    );
+    expect(client.queryCalendarEvents).not.toHaveBeenCalled();
     expect(client.updateCalendarEvent).toHaveBeenNthCalledWith(
       2, 'maaaaab', { title: 'Standup in room 2', participants: meeting }, true, undefined, undefined,
     );
   });
 
-  it('changes the occurrence under the id 0.16.20 gives it once it has an override', async () => {
-    const client = fakeClient({ queryCalendarEvents: vi.fn().mockResolvedValue([
-      serverOccurrence({ id: 'maaaaaa', originalId: 'maaaaaa', recurrenceId: '2026-09-07T10:00:00' }),
-      overridden('maaaaaf'),
-    ]) });
-    useCalendarStore.setState({ events: [serverOccurrence()] });
-
-    await useCalendarStore.getState().updateEvent(client, 'maaaaab', CHANGE, true, { asOrganizer: true });
-
-    expect(client.updateCalendarEvent.mock.calls.map((call) => [call[0], call[2]])).toEqual([['maaaaab', false], ['maaaaaf', true]]);
-  });
-
-  it('overrides an occurrence expanded in the browser on its base event, then changes that override (0.16 before 0.16.20)', async () => {
+  it('overrides an occurrence expanded in the browser on its base event, then changes that override', async () => {
     const browserOccurrence = serverOccurrence({ id: `b:${RID}`, originalId: 'b', baseEventId: undefined, privacy: 'public' });
     const firstEntry = {
       start: RID, duration: 'PT1H', title: 'Daily standup', participants: meeting, sequence: 1,

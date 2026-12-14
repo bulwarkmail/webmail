@@ -233,7 +233,7 @@ async function overrideForEveryone(
   updates: Partial<CalendarEvent>,
   actions: Pick<OccurrenceEditActions, 'client' | 'updateEvent'>,
 ): Promise<OccurrenceOutcome> {
-  const key = resolveOverrideKey(occurrence, occurrence.recurrenceOverrides);
+  const key = resolveOverrideKey(occurrence);
   const copy = buildFallbackOverridePatch(occurrence, withNewOverrideDetails(occurrence, {}, { seriesKeys: true }));
   if (!key || !copy) return false;
   if (stopped(await actions.updateEvent(actions.client, master.id, copy, false))) return 'stopped';
