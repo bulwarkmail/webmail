@@ -360,6 +360,20 @@ describe('viewer send failures', () => {
       expect(screen.getByRole('button', { name: 'send' })).toBeInTheDocument();
     });
 
+    // After an unconfirmed receipt, sending one by hand settles it: the
+    // unconfirmed mark goes in the write that sets $MDNSent (#2125).
+    it('takes the unconfirmed mark off when a receipt is sent by hand', async () => {
+      sendReadReceipt.mockResolvedValue(undefined);
+      const markEmailKeyword = vi.fn().mockResolvedValue(undefined);
+      useEmailStore.setState({ markEmailKeyword } as never);
+      const marked = makeEmail({ id: 'e-m', headers: MDN_HEADERS, keywords: { $seen: true, '$bulwark-mdn-unconfirmed': true } });
+      render(<EmailViewer email={marked} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
+      fireEvent.click(screen.getByRole('button', { name: 'send' }));
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(
+        expect.anything(), 'e-m', '$mdnsent', expect.anything(), ['$bulwark-mdn-unconfirmed'],
+      ));
+    });
+
     // A group's message with an id the own account uses too: $MDNSent goes
     // to the login and account the message was read in.
     it('flags the message in the login and account it was read in', async () => {
@@ -372,7 +386,7 @@ describe('viewer send failures', () => {
       render(<EmailViewer email={makeEmail({ headers: MDN_HEADERS })} blobSource={blobSource as never} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
 
       await waitFor(() => expect(markEmailKeyword).toHaveBeenCalled());
-      expect(markEmailKeyword).toHaveBeenCalledWith(client, 'e1', '$mdnsent', expect.objectContaining({ clientAccountId: 'login-a', accountId: 'ce' }));
+      expect(markEmailKeyword).toHaveBeenCalledWith(client, 'e1', '$mdnsent', expect.objectContaining({ clientAccountId: 'login-a', accountId: 'ce' }), undefined);
     });
   });
 });
