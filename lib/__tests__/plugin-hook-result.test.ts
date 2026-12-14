@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { clearAllHooks, uiHooks, pluginErrorTracker } from '../plugin-hooks';
+import { clearAllHooks, uiHooks } from '../plugin-hooks';
+import { pluginErrorTracker } from '../plugin-hook-bus';
 import { interceptWithResult, acceptLinkRewrite, resolveExternalLink } from '../plugin-hook-result';
 
 

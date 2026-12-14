@@ -19,7 +19,6 @@ import {
   confirmLoss,
   enforcePolicy,
   offlineSessionFor,
-  offlineSupported,
   pluginsNotRunning,
   refreshQueueState,
   setOfflineNotifier,
@@ -28,10 +27,12 @@ import {
   unsentCount,
   wipeEverything,
 } from '../offline-mode';
+import { offlineSupported } from '../availability';
 import { flushQueue, forgetOrphanCheck, LOOKUP_WAIT_MS, ORPHAN_FILE_AGE_MS, settleStaleSends, SENDING_STALE_MS } from '../flush';
 import { installMayPass } from '@/lib/store/adapters/wasm';
 import { isServerOutage, SendNotStartedError } from '@/lib/jmap/offline-hooks';
-import { claimForSending, holdFile, LOCAL_BLOB_PREFIX, queueSend, readQueue, updateOutboxEntry } from '../queue';
+import { claimForSending, holdFile, queueSend, readQueue, updateOutboxEntry } from '../queue';
+import { LOCAL_BLOB_PREFIX } from '@/lib/store/outbox/items';
 import { forgetLegacyMove, strandedLegacyMessages } from '../migrate-legacy';
 import { consumeLost } from '../lost';
 import { getOutboxHooks } from '../outbox-hooks';
@@ -45,7 +46,7 @@ function fakeClient(server = 'https://mail.example.org', overrides: Record<strin
     getUsername: () => 'alice@example.org',
     getAccountId: () => 'j1',
     isOfflineOnly: () => false,
-    getSessionSnapshot: () => ({ apiUrl: `${server}/jmap` }),
+    getClientKind: () => 'server' as const, getSessionSnapshot: () => ({ apiUrl: `${server}/jmap` }),
     getAuthHeader: () => 'Basic x',
     keywordSortInverted: () => null,
     sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),

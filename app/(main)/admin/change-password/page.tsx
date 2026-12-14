@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -59,7 +59,7 @@ export default function ChangePasswordPage() {
 
   return (
     <div className="max-w-md">
-      <AdminPageHeader title="Change password" description="The password for this admin panel. At least 8 characters." back={{ href: '/admin', label: 'Overview' }} />
+      <AdminPageHeader title="Change password" description="The password for this admin panel. At least 8 characters." back={{ href: '/admin', label: 'Admin' }} />
 
 
       <form onSubmit={handleSubmit} className="space-y-4">

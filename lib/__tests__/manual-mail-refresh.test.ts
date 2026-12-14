@@ -7,6 +7,7 @@ import { forgetFolderLists } from '@/lib/folder-list-cache';
 import { refreshMailView } from '../manual-mail-refresh';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 const inbox = { id: 'inbox', role: 'inbox', isShared: false } as Mailbox;
 
@@ -20,7 +21,7 @@ function email(id: string): Email {
 }
 
 function clientFor(rows: Email[], hits: Email[] = []) {
-  return {
+  return makeClientDouble({
     getEmails: vi.fn<IJMAPClient['getEmails']>(async (_mailboxId, _accountId, limit = 2, position = 0) => ({
       emails: rows.slice(position, position + limit),
       total: rows.length,
@@ -30,7 +31,7 @@ function clientFor(rows: Email[], hits: Email[] = []) {
     getThreads: vi.fn(async () => []),
     getAccountId: () => 'account',
     getMaxObjectsInGet: () => 500,
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 /** Every value isLoading takes while the refresh runs. */

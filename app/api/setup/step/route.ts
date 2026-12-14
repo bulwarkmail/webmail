@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal } from '@/lib/setup/session';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { CONFIG_ENV_MAP } from '@/lib/admin/types';
 import { parseJmapServers } from '@/lib/admin/jmap-servers';
 import { effectiveConsent, updateState, reschedule } from '@/lib/telemetry';
 import { logger } from '@/lib/logger';
+import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
+import { readJsonBody } from '@/lib/api/json-body';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,18 +56,11 @@ const STEP_KEYS: Record<string, string[]> = {
  * touch what the corresponding screen owns.
  */
 export async function POST(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
-  let body: { step?: unknown; values?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+  const body: { step?: unknown; values?: unknown } = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
   const step = typeof body?.step === 'string' ? body.step : '';
   const values = body?.values;

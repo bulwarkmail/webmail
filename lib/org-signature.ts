@@ -24,7 +24,7 @@
 import type { Identity } from '@/lib/jmap/types';
 import type { SettingRestriction } from '@/lib/admin/types';
 import { SIGNATURE_FIELDS, type OrganisationPolicy, type SignatureField } from '@/lib/admin/organisation-policy';
-import { escapeHtml } from '@/lib/email-sanitization';
+import { escapeHtml } from '@/lib/html-escape';
 
 export const SIGNATURE_PLACEHOLDERS = [
   'name',

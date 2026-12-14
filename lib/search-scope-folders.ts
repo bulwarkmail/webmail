@@ -1,5 +1,5 @@
 import type { Mailbox } from '@/lib/jmap/types';
-import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/utils';
+import { buildMailboxTree, flattenMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
 
 /**

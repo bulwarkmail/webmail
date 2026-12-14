@@ -14,9 +14,9 @@
 import type { ComposerDraftData } from '@/components/email/email-composer';
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { MessagePriority } from '@/lib/message-priority';
-import type { EmailRestorePoint } from '@/stores/email-store';
+import type { EmailRestorePoint } from '@/stores/email/types';
 import type { ComposePopoutPayload } from './compose-payload';
-import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer } from './sealed';
+import { canSealSessions, createSessionOpener, credentialFingerprint, type SealedAnswer, type SessionRequestKey } from './sealed';
 
 export const POPOUT_CHANNEL = 'bulwark:popout-windows';
 
@@ -43,7 +43,7 @@ export interface PopoutSentNotice {
   queued?: boolean;
   filingError?: boolean;
   rejectedRecipients?: string;
-  /** stores/email-store.ts PendingUndoSend. */
+  /** stores/email/types.ts PendingUndoSend. */
   pendingUndoSend?: {
     submissionId: string;
     emailId?: string;
@@ -65,7 +65,7 @@ export interface PopoutSentNotice {
  */
 export interface PopoutMovedNotice {
   kind: 'archive' | 'delete' | 'move';
-  /** Where the messages were (stores/email-store.ts EmailRestoreBatch), by login instead of client. */
+  /** Where the messages were (stores/email/types.ts EmailRestoreBatch), by login instead of client. */
   batches: Array<{ login: string | null; accountId?: string; points: EmailRestorePoint[] }>;
 }
 
@@ -91,7 +91,7 @@ export interface RescuedDraft {
   htmlBody?: string;
   inReplyTo?: string[];
   references?: string[];
-  options?: { priority?: MessagePriority; previousDraftAccountId?: string; classification?: string | null };
+  options?: { priority?: MessagePriority; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] };
   /** The composer's state: where the text goes when the save fails. */
   state: ComposerDraftData;
   /** For a reload of that window to ask which draft id came of it. */
@@ -99,13 +99,14 @@ export interface RescuedDraft {
 }
 
 export type PopoutMessage =
-  | { type: 'session-request'; requestId: string; publicKey: JsonWebKey; accountId?: string; rejectedFingerprint?: string }
+  | { type: 'session-request'; requestId: string; publicKey: SessionRequestKey; accountId?: string; rejectedFingerprint?: string }
   | { type: 'session-answer'; requestId: string; sealed: SealedAnswer }
   | { type: 'handoff-request'; handoffId: string }
   | { type: 'handoff-answer'; handoffId: string; payload: ComposePopoutPayload | null }
   | { type: 'handoff-rendered'; handoffId: string }
   | { type: 'sent'; requestId: string; notice: PopoutSentNotice }
-  | { type: 'sent-ack'; requestId: string }
+  /** `flagged`: the main window writes the answered flag once the send's Undo time is over. */
+  | { type: 'sent-ack'; requestId: string; flagged?: boolean }
   | { type: 'moved'; requestId: string; notice: PopoutMovedNotice }
   | { type: 'moved-ack'; requestId: string }
   | { type: 'mail-changed'; accountId: string | null }
@@ -230,33 +231,41 @@ export async function requestWindowSession(
   });
 }
 
-/** Tells a main window what was sent. True when one took it over. */
-export function announceSentToMainWindow(notice: PopoutSentNotice, timeoutMs = 500): Promise<boolean> {
-  return announceToMainWindow((requestId) => ({ type: 'sent', requestId, notice }), 'sent-ack', timeoutMs);
+/**
+ * Tells a main window what was sent. `taken` when one took it over,
+ * `flagged` when it also writes the answered flag; it can't without a
+ * client for the logins the notice names.
+ */
+export async function announceSentToMainWindow(notice: PopoutSentNotice, timeoutMs = 500): Promise<{ taken: boolean; flagged: boolean }> {
+  const ack = await announceToMainWindow((requestId) => ({ type: 'sent', requestId, notice }), 'sent-ack', timeoutMs);
+  return { taken: !!ack, flagged: ack?.type === 'sent-ack' && ack.flagged === true };
 }
 
 /** Hands a move's Undo to a main window. True when one took it over. */
-export function announceMovedToMainWindow(notice: PopoutMovedNotice, timeoutMs = 500): Promise<boolean> {
-  return announceToMainWindow((requestId) => ({ type: 'moved', requestId, notice }), 'moved-ack', timeoutMs);
+export async function announceMovedToMainWindow(notice: PopoutMovedNotice, timeoutMs = 500): Promise<boolean> {
+  return !!await announceToMainWindow((requestId) => ({ type: 'moved', requestId, notice }), 'moved-ack', timeoutMs);
 }
 
-function announceToMainWindow(message: (requestId: string) => PopoutMessage, ack: 'sent-ack' | 'moved-ack', timeoutMs: number): Promise<boolean> {
+type Ack = Extract<PopoutMessage, { type: 'sent-ack' | 'moved-ack' }>;
+
+/** The main window's answer, or null when none took it over in time. */
+function announceToMainWindow(message: (requestId: string) => PopoutMessage, ack: Ack['type'], timeoutMs: number): Promise<Ack | null> {
   return new Promise((resolve) => {
     const requestId = newId();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = openPopoutChannel((answer) => {
-      if (answer.type === ack && answer.requestId === requestId) finish(true);
+      if (answer.type === ack && answer.requestId === requestId) finish(answer);
     });
-    const finish = (taken: boolean) => {
+    const finish = (answer: Ack | null) => {
       if (timer) clearTimeout(timer);
       channel?.close();
-      resolve(taken);
+      resolve(answer);
     };
     if (!channel) {
-      resolve(false);
+      resolve(null);
       return;
     }
-    timer = setTimeout(() => finish(false), timeoutMs);
+    timer = setTimeout(() => finish(null), timeoutMs);
     channel.post(message(requestId));
   });
 }

@@ -1,22 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-
-interface PromptDialogState {
-  isOpen: boolean;
-  title: string;
-  message?: string;
-  placeholder?: string;
-  defaultValue: string;
-  confirmText?: string;
-  cancelText?: string;
-  onSubmit: (value: string) => void;
-}
-
-const INITIAL_STATE: PromptDialogState = {
-  isOpen: false,
-  title: "",
-  defaultValue: "",
-  onSubmit: () => {},
-};
+import { usePromiseDialog } from "@/hooks/use-promise-dialog";
 
 interface PromptOptions {
   title: string;
@@ -28,60 +10,20 @@ interface PromptOptions {
 }
 
 export function usePromptDialog() {
-  const [state, setState] = useState<PromptDialogState>(INITIAL_STATE);
-  const resolveRef = useRef<((value: string | null) => void) | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (resolveRef.current) {
-        resolveRef.current(null);
-        resolveRef.current = null;
-      }
-    };
-  }, []);
-
-  const prompt = useCallback(
-    (options: PromptOptions): Promise<string | null> => {
-      return new Promise((resolve) => {
-        resolveRef.current = resolve;
-        setState({
-          isOpen: true,
-          title: options.title,
-          message: options.message,
-          placeholder: options.placeholder,
-          defaultValue: options.defaultValue ?? "",
-          confirmText: options.confirmText,
-          cancelText: options.cancelText,
-          onSubmit: (value) => {
-            resolveRef.current = null;
-            resolve(value);
-          },
-        });
-      });
-    },
-    []
-  );
-
-  const close = useCallback(() => {
-    if (resolveRef.current) {
-      resolveRef.current(null);
-      resolveRef.current = null;
-    }
-    setState(INITIAL_STATE);
-  }, []);
+  const { request, open, answer, close } = usePromiseDialog<PromptOptions, string | null>(null);
 
   return {
     dialogProps: {
-      isOpen: state.isOpen,
+      isOpen: request !== null,
       onClose: close,
-      onSubmit: state.onSubmit,
-      title: state.title,
-      message: state.message,
-      placeholder: state.placeholder,
-      defaultValue: state.defaultValue,
-      confirmText: state.confirmText,
-      cancelText: state.cancelText,
+      onSubmit: answer,
+      title: request?.title ?? "",
+      message: request?.message,
+      placeholder: request?.placeholder,
+      defaultValue: request?.defaultValue ?? "",
+      confirmText: request?.confirmText,
+      cancelText: request?.cancelText,
     },
-    prompt,
+    prompt: open,
   };
 }

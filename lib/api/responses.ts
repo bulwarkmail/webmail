@@ -1,0 +1,24 @@
+import { NextResponse } from 'next/server';
+import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
+
+/**
+ * The catch-all of a route: log `error` under `message` and answer 500,
+ * without the error's details. The log gets the error's message, except a
+ * JSON parser's, which quotes the text it read (a body with a password in
+ * it, a stored record with tokens).
+ */
+export function internalServerError(message: string, error: unknown, init?: { headers?: HeadersInit }): NextResponse {
+  logger.error(message, { error: loggableError(error) });
+  return NextResponse.json({ error: 'Internal server error' }, { status: 500, ...init });
+}
+
+/** The 401 for a request without the signed-in user's credentials. */
+export function notAuthenticated(init?: { headers?: HeadersInit }): NextResponse {
+  return NextResponse.json({ error: 'Not authenticated' }, { status: 401, ...init });
+}
+
+/** The 400 for a body that must be JSON and isn't. */
+export function invalidJsonBody(): NextResponse {
+  return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+}

@@ -19,6 +19,7 @@
  * invited too.
  */
 
+import { calendarEmail } from '@/lib/calendar-address';
 import type { Calendar, CalendarEvent, CalendarParticipant, Principal } from '@/lib/jmap/types';
 import { eventHasNoOwner } from '@/lib/calendar-editability';
 import { getUserParticipantId, isOrganizer } from '@/lib/calendar-participants';
@@ -65,7 +66,7 @@ export interface AnswerView {
 
 function addressOf(sentBy: unknown): string | null {
   if (typeof sentBy !== 'string' || !sentBy.trim()) return null;
-  return sentBy.trim().replace(/^mailto:/i, '');
+  return calendarEmail(sentBy.trim());
 }
 
 export interface ResolveAnswerInput {

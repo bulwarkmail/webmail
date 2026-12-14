@@ -31,10 +31,12 @@ describe('setup wizard while the status loads', () => {
     const region = container.querySelector('[data-boot-skeleton="setup"]');
     expect(region).not.toBeNull();
     expect(region!.querySelector('[role="status"]')?.textContent).toBe(en.setup.loading);
-    // Header, all seven steps and the welcome card, in the page's words.
+    // The title and the token form, in the page's words; the steps come after the token.
     expect(region!.textContent).toContain(en.setup.title);
-    for (const step of Object.values(en.setup.steps)) expect(region!.textContent).toContain(step);
+    for (const step of Object.values(en.setup.steps)) expect(region!.textContent).not.toContain(step);
     expect(region!.textContent).toContain(en.setup.welcome.token_label);
+    // No card around it, as on the page.
+    expect(region!.querySelector('.shadow-sm, .bg-card')).toBeNull();
     expect(container.querySelectorAll('a[href], button, input')).toHaveLength(0);
   });
 

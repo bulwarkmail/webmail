@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { jmapError } from '../jmap/jmap-error';
+import { jmapError } from '../jmap/core/errors';
 import { clearContactPhotoCache } from '../contact-photo-cache';
 import {
   hasBlobMedia,
@@ -9,7 +9,8 @@ import {
   isBlobMediaRejection,
   writeContactWithNewPhoto,
 } from '../contact-media';
-import type { BlobBatch, IJMAPClient } from '../jmap/client-interface';
+import type { IJMAPClient } from '../jmap/client-interface';
+import type { BlobBatch } from '../jmap/core/blobs';
 import type { ContactCard, ContactMedia } from '../jmap/types';
 
 // The blob capability as each version advertises it (common/src/config/mailstore/capabilities.rs).

@@ -6,7 +6,11 @@ import { EmailViewer } from "@/components/email/email-viewer";
 import { MoveToDialog } from "@/components/email/move-to-dialog";
 import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
-import { useEmailStore, resolveEmailBlobContext, bulkDeleteIsPermanent, restoreBatchesFor, type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { bulkDeleteIsPermanent } from "@/stores/email/deletes";
+import { restoreBatchesFor } from "@/stores/email/restore-points";
+import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -27,7 +31,7 @@ import { buildForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor } from "@/lib/thread-utils";
 import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import { messagePriorityFromHeaders } from '@/lib/message-priority';
 import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classification';
@@ -383,7 +387,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
 
   // A message window reads the message in its conversation (mail-p2-5).
   const disableThreading = useSettingsStore((s) => s.disableThreading);
-  const conversationView = !!conversation && !disableThreading;
+  const showConversationInReader = useSettingsStore((s) => s.showConversationInReader);
+  const conversationView = !!conversation && !disableThreading && showConversationInReader;
   const viewConversation = useViewConversation({ enabled: conversationView, email, source: blobSource, onChanged: onMailChanged });
 
   const forwardMessage = useCallback((target: Email) => {

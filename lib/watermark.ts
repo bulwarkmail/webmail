@@ -8,7 +8,7 @@
  * It can be removed with the browser's tools; the docs say so.
  */
 
-import { escapeHtml } from '@/lib/email-sanitization';
+import { escapeHtml } from '@/lib/html-escape';
 
 /** How many copies of the text the layer holds (rows x columns). */
 export const WATERMARK_ROWS = 8;

@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Odhadnúť počet dotknutých účtov",
+    "description": "Do každého riadka zadajte jeden účet a za ním adresy jeho skupín. Adresy oddeľte medzerami alebo čiarkami. Môžete zadať najviac 5 000 riadkov a 512 KiB textu. Bulwark skontroluje v prehliadači iba túto vzorku. Po zatvorení tejto časti sa vzorka vymaže.",
+    "sample": "Adresy účtov a skupín",
+    "estimate": "Odhadnúť vplyv",
+    "clear": "Vymazať vzorku",
+    "cancel": "Zrušiť",
+    "failed": "Vplyv sa nepodarilo vypočítať. Skontrolujte vzorku a skúste to znova.",
+    "limit": "Zadajte najviac 5 000 riadkov a 512 KiB textu.",
+    "duplicate": "Účet v riadku {line} sa opakuje. Uveďte všetky jeho skupiny v jednom riadku.",
+    "invalid": "Skontrolujte adresy v riadku {line}. Každý riadok musí obsahovať adresu účtu a môže mať najviac 4 096 znakov.",
+    "empty": "Zadajte aspoň jeden účet.",
+    "result": "Platné nastavenia by sa zmenili v {affected} z celkového počtu {total} účtov vo vzorke."
+  },
+  "guest_schedule": {
+    "loading": "Načítava sa…",
+    "duration": "Trvanie: {minutes} min. Časy sa zobrazujú v časovom pásme {zone}.",
+    "poll": "Hlasovanie o termíne stretnutia",
+    "closed": "Hlasovanie sa skončilo.",
+    "unavailable": "Hlasovanie nie je dostupné. Skontrolujte pozvánku alebo to skúste neskôr.",
+    "deadline": "Koniec hlasovania: {date}",
+    "saved": "Hlas sa uložil. Do konca hlasovania ho môžete zmeniť.",
+    "failed": "Hlas sa nepodarilo uložiť. Skontrolujte, či hlasovanie ešte prebieha.",
+    "yes": "Vyhovuje mi",
+    "prefer": "Najviac mi vyhovuje",
+    "no": "Nevyhovuje mi",
+    "save": "Uložiť hlas",
+    "booking": "Žiadosť o stretnutie",
+    "inactive": "Táto žiadosť už nie je aktívna. Použite pôvodný odkaz alebo kontaktujte organizátora.",
+    "limit": "Dosiahli ste limit žiadostí. Skúste to neskôr.",
+    "conflict": "Termín alebo žiadosť sa zmenili. Obnovte stránku a pozrite si aktuálne možnosti.",
+    "invalid": "Skontrolujte svoju e-mailovú adresu a čas.",
+    "paused": "Stránka alebo žiadosť nie je dostupná. Odložte si tento odkaz a požiadajte organizátora, aby obnovil svoje rezervačné stránky.",
+    "withdrawn": "Žiadosť bola stiahnutá.",
+    "offline": "Žiadosť sa nepodarilo načítať. Skontrolujte odkaz a skúste to znova.",
+    "approved": "Schválené organizátorom",
+    "pending": "Čaká na schválenie",
+    "receipt": "Uložte si adresu tejto súkromnej stránky, aby ste si mohli skontrolovať žiadosť. Žiadosť čakajúcu na schválenie môže spravovať ktokoľvek s odkazom.",
+    "wait": "Počkajte na pozvánku do kalendára. Ak chcete stretnutie zmeniť alebo zrušiť, odpovedzte na pozvánku.",
+    "another": "Vybrať iný termín",
+    "choose": "Vyberte termín, o ktorý chcete požiadať",
+    "email": "E-mail na zaslanie pozvánky",
+    "approval": "Pred odoslaním pozvánky musí organizátor schváliť vašu žiadosť.",
+    "change": "Zmeniť žiadosť",
+    "request": "Požiadať o stretnutie",
+    "empty": "Nie sú dostupné žiadne ďalšie termíny.",
+    "confirm": "Potvrdiť stiahnutie",
+    "withdraw": "Stiahnuť žiadosť",
+    "refresh": "Obnoviť"
+  },
   "meta_description": "Webmail na vlastný hosting s poštou, kalendárom, kontaktmi a súbormi, postavený na JMAP",
   "login": {
     "title": "Webmail",
@@ -50,19 +100,7 @@
     "or": "alebo",
     "sign_in_sso": "Prihlásiť sa cez SSO",
     "add_account_title": "Pridať účet",
-    "add_account_subtitle": "Prihlásiť sa iným účtom",
     "subtitle": "Prihláste sa do svojho účtu",
-    "version": {
-      "details": "Podrobnosti o verzii",
-      "version_line": "Verzia: {value}",
-      "build_line": "Zostavenie: {value}",
-      "latest_line": "Najnovšia: {value}",
-      "copy": "Kopírovať informácie o verzii",
-      "security_update": "K dispozícii je bezpečnostná aktualizácia",
-      "unsupported": "Táto verzia už nie je podporovaná",
-      "new_version": "K dispozícii je nová verzia",
-      "release_notes": "Poznámky k vydaniu"
-    },
     "cancel": "Zrušiť",
     "website": "Webová stránka",
     "imprint": "Impressum",
@@ -118,13 +156,6 @@
     "reason_max": "Boli ste odhlásení, pretože relácia dosiahla maximálnu dĺžku: {hours, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodín}}.",
     "drafts_not_saved": "Jednu alebo viac otvorených správ sa nepodarilo uložiť ako koncept.",
     "seconds_left": "{seconds, plural, one {Zostáva # sekunda} few {Zostávajú # sekundy} many {Zostáva # sekundy} other {Zostáva # sekúnd}}"
-  },
-  "totp_reauth": {
-    "title": "Relácia vypršala",
-    "description": "Váš dvojfaktorový kód sa zmenil. Ak chcete pokračovať, zadajte nový kód z overovacej aplikácie.",
-    "oauth_hint": "Aby sa táto výzva neopakovala, požiadajte správcu o zapnutie prihlasovania cez OAuth (vstavané OAuth v Stalwarte alebo externého poskytovateľa identity).",
-    "code_label": "Overovací kód",
-    "verify": "Overiť"
   },
   "ux_p3_words": {
     "appearance_description": "Zmeňte vzhľad aplikácie {appName}.",
@@ -357,8 +388,6 @@
     "show_popular": "Obľúbené",
     "show_all": "Všetky",
     "no_icons_found": "Ikony sa nenašli",
-    "inline_badge": "Vložené",
-    "tab_badge": "Karta",
     "show_on_mobile": "Zobraziť na mobile"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} konverzácií",
     "no_conversations": "Žiadne konverzácie",
     "loading_more": "Načítavanie ďalších e-mailov...",
-    "no_more_emails": "Žiadne ďalšie e-maily na načítanie",
     "batch_actions": {
       "select": "Vybrať e-maily",
       "select_row": "Vybrať {sender}: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Zatiaľ neuložené. Bulwark to skúsi znova, keď server odpovie."
   },
   "email_viewer": {
+    "copy_link_address": "Kopírovať adresu odkazu",
     "read_receipt": {
       "prompt": "Odosielateľ požiadal o potvrdenie o prečítaní:",
       "send": "Odoslať potvrdenie",
@@ -1082,6 +1111,7 @@
     "pick_required": "Vyberte klasifikáciu",
     "required_hint": "Vaša organizácia vyžaduje klasifikáciu.",
     "required_toast": "Pred odoslaním vyberte klasifikáciu.",
+    "encryption_required": "Tento štítok vyžaduje šifrovanie. Pri písaní správy zapnite S/MIME alebo OpenPGP.",
     "quick_reply_needs_label": "Táto odpoveď potrebuje klasifikáciu. Vyberte ju tu a potom odošlite.",
     "forward_needs_label": "Klasifikácia je povinná. Prepošlite správu z editora správ.",
     "received_hint": "Nastavil ju poštový program odosielateľa. Klasifikáciu môže nastaviť ktokoľvek, takže nič nedokazuje."
@@ -1166,6 +1196,8 @@
     "attach_from_device": "Nahrať z tohto zariadenia",
     "templates_menu": "Šablóny",
     "insert_template": "Vložiť šablónu…",
+    "signature": "Podpis",
+    "insert_signature": "Vložiť podpis",
     "options": "Možnosti",
     "tags": "Štítky",
     "option_plain_text": "Obyčajný text",
@@ -1201,6 +1233,7 @@
     "drop_files": "Presuňte súbory sem na priloženie",
     "show_less": "Zobraziť menej",
     "send_failed": "Odoslanie e-mailu zlyhalo",
+    "send_changed_while_sending": "Správa sa počas odosielania zmenila. Skontrolujte ju a odošlite znova.",
     "send_timeout": "Server prestal odpovedať. Pred opätovným odoslaním skontrolujte priečinok Odoslané — správa už mohla odísť.",
     "submission_quota": "Server má pre tento účet príliš veľa záznamov o odoslaných správach. Bulwark odstránil tie, ktoré mohol; ak sa to bude opakovať, požiadajte správcu o zvýšenie limitu odosielania e-mailov.",
     "submission_limit": "Server odmietol správu odoslať, pretože sa dosiahol limit: {reason}",
@@ -1408,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "Otvoriť",
     "reply_type": "Typ odpovede: {kind}",
-    "resize_reply": "Zmeniť veľkosť odpovede",
     "fields_menu": "Ďalšie polia"
   },
   "confirm_dialog": {
@@ -1483,15 +1515,6 @@
     "email_tagged": "E-mail bol označený štítkom",
     "emails_tagged": "{count} e-mailov bolo označených štítkom",
     "tag_failed": "Označovanie štítkom zlyhalo",
-    "identity_created": "Identita bola vytvorená",
-    "identity_updated": "Identita bola aktualizovaná",
-    "identity_deleted": "Identita bola odstránená",
-    "identity_set_primary": "Hlavná identita bola aktualizovaná",
-    "identity_create_failed": "Vytvorenie identity zlyhalo: {error}",
-    "identity_update_failed": "Aktualizácia identity zlyhala: {error}",
-    "identity_delete_failed": "Odstránenie identity zlyhalo: {error}",
-    "identity_unauthorized": "Nemáte oprávnenie odosielať z tejto e-mailovej adresy",
-    "identity_not_found": "Identita sa nenašla",
     "vacation_saved": "Nastavenia neprítomnosti boli uložené",
     "vacation_save_failed": "Uloženie nastavení neprítomnosti zlyhalo",
     "filters_saved": "Filtre uložené",
@@ -1816,16 +1839,8 @@
         "description": "Skryje výber účtu v hornej časti postranného panela."
       },
       "sidebar_account_switcher": {
-        "label": "Prepínač účtov hore v postrannom paneli",
-        "description": "Zobrazí prepínač účtov nad priečinkami a okrúhle tlačidlo Napísať nad zoznamom správ. Po vypnutí bude tlačidlo Napísať nad priečinkami."
-      },
-      "compose_placement": {
-        "label": "Tlačidlo Napísať",
-        "description": "Kde je tlačidlo Napísať na počítači. V telefóne je vždy nad zoznamom správ.",
-        "floating": "Nad zoznamom správ",
-        "sidebar": "Hore v paneli priečinkov",
-        "rail": "Hore na navigačnej lište"
-      },
+        "label": "Prepínač účtov hore v postrannom paneli"
+      },
       "show_rail_account_list": {
         "label": "Zobraziť avatáry účtov na navigačnej lište",
         "description": "Zobrazovať jednotlivé ikony účtov v dolnej časti navigačnej lišty pre rýchle prepínanie."
@@ -2234,7 +2249,7 @@
       },
       "reply_under_message": {
         "label": "Odpovede pod správou",
-        "description": "Odpoveď alebo preposlanie sa otvorí pod svojou správou, ktorá nad ňou zostane čitateľná. Keď je vypnuté, zaberie celý panel čítania ako nová správa."
+        "description": "Odpoveď alebo preposlanie sa otvorí pod svojou správou, ktorá sa nad ňou zbalí do jedného riadka. Keď je vypnuté, zaberie celý panel čítania ako nová správa."
       },
       "quick_reply": {
         "label": "Rýchla odpoveď",
@@ -2302,6 +2317,10 @@
       "always_collapse_quotes": {
         "label": "Vždy zbaliť citovaný text",
         "description": "Skryje citovaný text za •••, aj keď za ním nasleduje odpoveď alebo podpis. Ak je vypnuté, zbalí sa len citácia na konci správy."
+      },
+      "show_conversation": {
+        "label": "Zobrazovať celú konverzáciu",
+        "description": "Otvorí správu spolu s ostatnými správami jej konverzácie. Keď je vypnuté, zobrazí sa len správa, ktorú otvoríte."
       },
       "external_content": {
         "label": "Externý obsah",
@@ -2544,9 +2563,6 @@
         "title": "Zdieľané so mnou",
         "description": "Skupinové a zdieľané účty, ktoré môžete spravovať.",
         "shared_label": "Zdieľaný účet"
-      },
-      "sections": {
-        "addresses": "E-mailové adresy"
       }
     },
     "scoped": {
@@ -2779,19 +2795,9 @@
       }
     },
     "identities": {
-      "description": "Správa e-mailových adries, z ktorých môžete odosielať správy",
-      "identities_count": {
-        "label": "Vaše identity",
-        "description": "E-mailové adresy nakonfigurované na odosielanie",
-        "count_zero": "Žiadne identity",
-        "count_one": "1 identita",
-        "count_other": "{count} identít"
-      },
-      "manage": "Spravovať identity",
       "sub_addressing": {
         "label": "Podadresovanie",
-        "description": "Používajte štítky ako pouzivatel+stitok@domena.sk na organizáciu prichádzajúcej pošty",
-        "learn_more": "Zistiť viac"
+        "description": "Používajte štítky ako pouzivatel+stitok@domena.sk na organizáciu prichádzajúcej pošty"
       }
     },
     "vacation": {
@@ -3198,7 +3204,6 @@
         "stop": "Ďalšie pravidlá nepoužívať"
       },
       "move_to_folder": "Vybrať priečinok",
-      "copy_to_folder": "Vybrať priečinok",
       "forward_to": "Preposlať na e-mailovú adresu",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Ponechať kópiu",
@@ -3206,23 +3211,15 @@
       "forward_unavailable": "Tento server nepovoľuje preposielanie. Akcie preposlania v pravidlách filtrov nemajú žiadny účinok.",
       "reject_message": "Správa o odmietnutí",
       "reject_placeholder": "Váš e-mail bol odmietnutý",
-      "label_name": "Názov štítku",
       "label_placeholder": "Vybrať štítok",
       "header_name": "Názov hlavičky",
       "condition_value": "Hodnota podmienky",
       "header_placeholder": "napr. X-Mailing-List",
       "size_bytes": "Veľkosť v bajtoch",
-      "system_managed": "Pravidlo spravované systémom",
       "opaque_warning": "Tento skript bol upravený mimo vizuálneho sprievodcu. K dispozícii je iba priama úprava Sieve.",
       "open_sieve_editor": "Otvoriť textový editor Sieve",
       "fetch_error": "Nepodarilo sa načítať filtre",
-      "expanded_view": "Rozšírené zobrazenie",
-      "show_rule_details": "Zobraziť podmienky a akcie každého pravidla",
-      "expanded_view_description": "Zobrazovať pravidlá filtrov s podrobnými blokmi podmienok a akcií",
-      "if": "Ak",
       "then": "Potom",
-      "match_all_conditions": "všetky splnené",
-      "match_any_condition": "akékoľvek splnené",
       "and": "a",
       "or": "alebo",
       "cancel": "Zrušiť",
@@ -3242,11 +3239,6 @@
       "validation_action_reject": "Zadajte správu o odmietnutí",
       "validation_header_name": "Názvy hlavičiek môžu obsahovať iba písmená A-Z, číslice, spojovníky a podčiarkovníky",
       "validation_regex": "Tento regulárny výraz nie je platný",
-      "templates_section": "Začať zo šablóny",
-      "template_newsletters": "Presunúť newslettery do priečinka",
-      "template_receipts": "Automaticky archivovať účtenky",
-      "template_important": "Označiť dôležité e-maily",
-      "template_notifications": "Filtrovať oznámenia",
       "sieve_editor": {
         "title": "Editor skriptov Sieve",
         "warning": "Úprava samotného skriptu Sieve môže narušiť vizuálnu úpravu pravidiel.",
@@ -3261,11 +3253,11 @@
         "overwrite_message": "Tento skript už neobsahuje pravidlá, ktoré ste vytvorili vo vizuálnom editore. Uložením ich nahradíte a nedá sa to vrátiť späť.",
         "validation_failed": "Požiadavka na overenie zlyhala"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# podmienka} other {# podmienok}}",
-        "actions_count": "{count, plural, one {# akcia} other {# akcií}}"
-      },
-      "origin_external": "Externé",
+      "and_more": "a {count} ďalších",
+      "script_rule": "Napísané ako skript",
+      "made_elsewhere": "Vytvorené v inej aplikácii",
+      "show_script": "Zobraziť skript",
+      "script_mode_title": "Vaše filtre sú skript",
       "managed_by_tooltip": "Spravované aplikáciou {source}. Upravte to v danej aplikácii alebo použite editor zdrojového kódu Sieve.",
       "server_rules": "Pravidlá servera",
       "server_rules_description": "Pridal ich váš poskytovateľ pošty. Bežia pred vašimi filtrami a tu sa nedajú zmeniť.",
@@ -3286,7 +3278,6 @@
       "suggest_cc": "Kópia {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Časové obdobie",
       "period_start": "Dátum začiatku",
       "period_end": "Dátum ukončenia",
       "validation_period_order": "Dátum ukončenia musí byť po dátume začiatku",
@@ -3332,7 +3323,28 @@
         "trash_confirm": "{count, plural, one {Tým sa presunie # existujúca správa do koša.} few {Tým sa presunú # existujúce správy do koša.} many {Tým sa presunie # existujúcej správy do koša.} other {Tým sa presunie # existujúcich správ do koša.}}",
         "trash_confirm_partial": "{count, plural, =0 {Tým sa presunie do koša každá existujúca správa, ktorej pravidlo zodpovedá.} other {Tým sa presunie #+ existujúcich správ do koša.}}",
         "trash_button": "Uložiť a presunúť do koša",
-        "delivered_to_new_only": "Toto pravidlo platí len pre novú poštu. Doručená pošta si neuchováva adresu, na ktorú bola doručená."
+        "delivered_to_new_only": "Toto pravidlo platí len pre novú poštu. Doručená pošta si neuchováva adresu, na ktorú bola doručená.",
+        "pick_question": "Čo sa má stať s časťou vašej novej pošty?",
+        "intent_move": "Presunúť poštu do priečinka",
+        "intent_move_hint": "Napríklad bulletiny do priečinka Bulletiny",
+        "intent_tag": "Označiť poštu štítkom podľa témy",
+        "intent_tag_hint": "Podľa slov v predmete",
+        "intent_star": "Označiť hviezdičkou poštu od dôležitej osoby",
+        "intent_star_hint": "Aby v zozname vynikla",
+        "intent_read": "Označiť poštu ako prečítanú",
+        "intent_read_hint": "Príde, ale nepočíta sa ako nová",
+        "intent_forward": "Preposlať poštu na inú adresu",
+        "intent_forward_hint": "S kópiou alebo bez nej",
+        "intent_delete": "Odstrániť poštu od odosielateľa",
+        "intent_delete_hint": "Ide do koša, nie do doručenej pošty",
+        "intent_other": "Niečo iné",
+        "intent_other_hint": "Kombinovať vlastné podmienky a akcie",
+        "what_happens": "Čo sa stane",
+        "which_mail": "Ktorá pošta",
+        "add_action": "Pridať akciu",
+        "remove_action": "Odobrať: {action}",
+        "more_options": "Ďalšie možnosti",
+        "back": "Späť"
       }
     },
     "templates": {
@@ -3889,7 +3901,6 @@
   },
   "setup": {
     "title": "Nastavenie Bulwark Webmail",
-    "subtitle": "Nastavte svoju inštanciu webmailu v prehliadači.",
     "loading": "Načítava sa…",
     "back": "Späť",
     "next": "Ďalej",
@@ -3897,18 +3908,24 @@
     "show": "Zobraziť",
     "hide": "Skryť",
     "remove": "Odobrať",
-    "on": "Zapnuté",
-    "off": "Vypnuté",
     "dismiss": "Zavrieť",
     "unknown_error": "Neznáma chyba",
     "steps": {
-      "welcome": "Vitajte",
-      "server": "Server",
+      "server": "Poštový server",
       "auth": "Prihlásenie",
-      "security": "Zabezpečenie",
-      "logging": "Protokol",
-      "branding": "Vzhľad značky",
-      "review": "Kontrola"
+      "password": "Heslo správcu"
+    },
+    "more": {
+      "title": "Ďalšie nastavenia",
+      "secret_own": "Vlastné tajomstvo relácie",
+      "logs": "záznamy ako {format} od úrovne {level}",
+      "branding_default": "značka Bulwark",
+      "branding_custom": "vlastná značka",
+      "sync_off": "synchronizácia nastavení vypnutá",
+      "telemetry_on": "štatistiky používania zapnuté",
+      "locked": "konfigurácia uzamknutá",
+      "save_failed": "{section} sa nepodarilo uložiť: {reason}",
+      "secret_too_short": "Tajomstvo relácie musí mať aspoň {count} znakov. Vygenerujte ho znova alebo vložte dlhšie."
     },
     "read_only": {
       "title": "Konfigurácia je len na čítanie",
@@ -3918,8 +3935,8 @@
       "title": "Všetko je pripravené",
       "body": "{appName} je nastavený a pripravený na použitie.",
       "admin_sign_in": "Prihlásiť sa do administrácie",
-      "webmail_login": "Otvoriť prihlásenie do webmailu",
-      "redirecting": "Presmerovanie do administrácie…"
+      "open_admin": "Otvoriť administráciu",
+      "webmail_login": "Otvoriť prihlásenie do webmailu"
     },
     "already": {
       "title": "Nastavenie je už dokončené",
@@ -3932,7 +3949,7 @@
       "continue_http": "Pokračovať cez HTTP"
     },
     "errors": {
-      "token_expired": "Tento token na nastavenie už neplatí. Reštartujte kontajner a v protokoloch nájdete nový.",
+      "token_expired": "Tento token nesedí. Skopírujte ho znova z logov kontajnera, z riadku, ktorý začína \"Token:\". Token platí hodinu; potom reštartujte kontajner a získate nový.",
       "session_expired": "Relácia nastavenia vypršala. Pokračujte opätovným vložením tokenu.",
       "token_required": "Pokračujte vložením tokenu na nastavenie z protokolov kontajnera.",
       "already_finished": "Nastavenie je už dokončené. Na prihlásenie stránku obnovte.",
@@ -3950,7 +3967,6 @@
       "continue": "Pokračovať"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Kde je vaša pošta.",
       "app_name": "Názov aplikácie",
       "url_label": "URL servera JMAP",
@@ -3961,6 +3977,13 @@
       "probe_not_jmap": "Server odpovedá, ale nevyzerá ako koncový bod JMAP.",
       "probe_invalid": "Táto URL nie je platná. Musí začínať http:// alebo https://.",
       "probe_unreachable": "K tejto adrese sa nepodarilo pripojiť. Skontrolujte URL a či je server online.",
+      "unreachable_dns": "{host} sa nenašiel. Skontrolujte pravopis a či existuje záznam DNS.",
+      "unreachable_refused": "{host} odmietol spojenie. Skontrolujte port a či poštový server beží.",
+      "unreachable_refused_local": "Na {host} nič neodpovedá. V Dockeri je localhost samotný kontajner Bulwark: použite názov hostiteľa alebo služby poštového servera.",
+      "unreachable_timeout": "{host} neodpovedal do 5 sekúnd. Skontrolujte adresu a či tento server neblokuje firewall.",
+      "unreachable_tls": "Certifikátu TLS servera {host} sa nedôveruje. Použite certifikát od verejnej CA alebo pridajte vlastnú CA cez NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} je port iného protokolu, napríklad IMAP alebo SMTP. JMAP beží cez HTTPS, zvyčajne na porte 443.",
+      "unreachable_redirect": "{host} presmerúva na iného hostiteľa. Zadajte adresu, na ktorú presmerúva.",
       "not_jmap_hint": "Stáva sa to, keď reverzná proxy smeruje JMAP na tej istej doméne zvlášť. Inak je URL zvyčajne nesprávna.",
       "not_jmap_confirm": "Som si istý, že URL je správna, aj tak pokračovať.",
       "http_title": "Táto URL používa nešifrované HTTP.",
@@ -3991,7 +4014,6 @@
       "stalwart_hint": "Pridá stránku Zabezpečenie (heslo, dvojstupňové overenie a heslá aplikácií) a obnovu odstránených položiek. Bezpečne sa dá zapnúť aj pri iných serveroch."
     },
     "auth": {
-      "title": "Overovanie",
       "subtitle": "Prihlásenie heslom je vždy k dispozícii. OAuth/OIDC je voliteľné.",
       "oauth": "Zapnúť OAuth2 / OpenID Connect",
       "oauth_only": "Len OAuth (skryť formulár hesla)",
@@ -4000,7 +4022,14 @@
       "client_secret_hint": "Pri verejných klientoch, ktorí používajú len PKCE, nechajte prázdne.",
       "client_secret_placeholder": "Vložte tajný kľúč",
       "issuer": "URL vydavateľa OAuth",
-      "issuer_hint": "Pre externých poskytovateľov identít (Keycloak, Authentik, Entra ID atď.)."
+      "issuer_hint": "Pre externých poskytovateľov identít (Keycloak, Authentik, Entra ID atď.).",
+      "redirect_uris": "URI na presmerovanie",
+      "redirect_uris_hint": "Zaregistrujte ich u poskytovateľa identity. Prihlásenie použije ten pre jazyk používateľa.",
+      "redirect_uris_show_all": "Zobraziť všetkých {count}",
+      "copy": "Kopírovať",
+      "copy_uri": "Kopírovať {uri}",
+      "copied": "Skopírované",
+      "copy_failed": "Prehliadač tu kopírovanie nepovoľuje. Adresa je označená: stlačte Ctrl+C."
     },
     "security": {
       "title": "Zabezpečenie a relácie",
@@ -4051,39 +4080,6 @@
       "url_placeholder": "https://… alebo /branding/subor.svg"
     },
     "review": {
-      "title": "Skoro hotovo",
-      "subtitle": "Skontrolujte nastavenia, zvoľte heslo správcu a použite ich.",
-      "server": "Server",
-      "app_name": "Názov aplikácie",
-      "jmap_server": "Server JMAP",
-      "additional": "Ďalšie servery",
-      "additional_count": "Nastavené: {count}",
-      "additional_auto_pick": "Nastavené: {count} · voľba podľa domény",
-      "stalwart": "Funkcie Stalwart",
-      "auth": "Overovanie",
-      "method": "Metóda",
-      "oauth_only": "Len OAuth",
-      "password_oauth": "Heslo + OAuth",
-      "password_only": "Len heslo",
-      "client_id": "ID klienta OAuth",
-      "security": "Zabezpečenie",
-      "secret": "Tajný kľúč relácie",
-      "configured": "Nastavené",
-      "not_set": "Nenastavené",
-      "remember_me": "Zapamätať si ma",
-      "available": "K dispozícii",
-      "disabled": "Vypnuté",
-      "sync": "Synchronizácia nastavení",
-      "needs_secret": "Vyžaduje tajný kľúč relácie",
-      "telemetry": "Anonymná telemetria",
-      "logging": "Protokol",
-      "format": "Formát",
-      "level": "Úroveň",
-      "branding": "Vzhľad značky",
-      "customizations": "Úpravy",
-      "custom_assets": "Vlastné súbory nastavené",
-      "defaults": "Predvolené hodnoty",
-      "company": "Názov firmy",
       "password_title": "Zvoľte heslo správcu",
       "password_hint": "Budete sa ním prihlasovať na <code>{path}</code>. Aspoň 8 znakov.",
       "new_password": "Nové heslo",
@@ -4382,45 +4378,13 @@
     "back_to_reply": "Späť na odpoveď"
   },
   "identities": {
-    "modal_title": "Správa identít odosielateľa",
-    "create_new": "Vytvoriť novú identitu",
-    "edit_identity": "Upraviť identitu",
-    "delete_confirm": "Odstrániť túto identitu? Túto akciu nie je možné vrátiť.",
-    "cannot_delete": "Túto identitu nie je možné odstrániť",
-    "primary_identity": "Hlavná",
-    "set_as_primary": "Nastaviť ako hlavnú",
-    "no_identities": "Neboli nájdené žiadne identity",
-    "display": {
-      "reply_to": "Odpovedať na:",
-      "bcc": "Skrytá kópia:",
-      "signature": "Podpis:",
-      "preview": "Náhľad:"
-    },
     "validation_errors": {
-      "invalid_emails": "Neplatné e-mailové adresy: {emails}",
-      "unknown_error": "Neznáma chyba"
+      "invalid_emails": "Neplatné e-mailové adresy: {emails}"
     },
     "form": {
-      "name_label": "Zobrazované meno",
-      "name_placeholder": "napr. Pracovný e-mail, Súkromný",
-      "name_required": "Meno je povinné",
       "email_label": "E-mailová adresa",
       "email_placeholder": "vas.email@example.com",
-      "email_required": "E-mailová adresa je povinná",
-      "email_invalid": "Zadajte platnú e-mailovú adresu",
-      "email_immutable": "E-mailovú adresu nie je možné po vytvorení zmeniť",
-      "reply_to_label": "Odpovedať na (voliteľné)",
-      "reply_to_placeholder": "iny@example.com",
-      "bcc_label": "Automatická skrytá kópia (voliteľné)",
-      "bcc_placeholder": "archiv@example.com",
-      "text_signature_label": "Textový podpis",
-      "html_signature_label": "HTML podpis",
-      "signature_byte_counter": "{bytes} / {max} bajtov",
-      "signature_byte_limit_reached": "Dosiahnutý limit servera",
-      "save": "Uložiť identitu",
-      "cancel": "Zrušiť",
-      "creating": "Vytváranie...",
-      "updating": "Aktualizovanie..."
+      "cancel": "Zrušiť"
     },
     "sub_address": {
       "button_tooltip": "Použiť podadresu",
@@ -4445,9 +4409,7 @@
       "identity_name": "Odoslané pomocou identity: {name}",
       "identity_short": "cez {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Odstrániť",
-    "delete_confirm_title": "Odstrániť identitu"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Pridá sa pri odoslaní",
@@ -4777,13 +4739,10 @@
     "form": {
       "create_title": "Nový kontakt",
       "edit_title": "Upraviť kontakt",
-      "section_address_book": "Adresár",
       "select_address_book": "Adresár",
-      "section_identity": "Meno a identita",
       "contact_type": "Typ kontaktu",
       "type_person": "Osoba",
       "type_organization": "Organizácia",
-      "section_work": "Práca a organizácia",
       "prefix": "Titul",
       "prefix_placeholder": "Dr., Pán, Pani",
       "given_name": "Meno",
@@ -4815,8 +4774,9 @@
       "job_title_placeholder": "napr. Softvérový inžinier",
       "role": "Rola",
       "role_placeholder": "napr. Vedúci tímu",
-      "addresses": "Adresy",
       "add_address": "Pridať adresu",
+      "address": "Adresa",
+      "save_to": "Uložiť do",
       "street": "Ulica",
       "city": "Mesto",
       "region": "Štát / Kraj",
@@ -4849,7 +4809,6 @@
       "category_add": "Pridať",
       "note": "Poznámky",
       "note_placeholder": "Pridať poznámku...",
-      "gender": "Pohlavie",
       "gender_sex": "Biologické pohlavie",
       "gender_male": "Muž",
       "gender_female": "Žena",
@@ -4858,7 +4817,6 @@
       "gender_unknown": "Neznáme",
       "gender_identity": "Rodová identita",
       "gender_identity_placeholder": "Rodová identita...",
-      "calendar": "Kalendár",
       "calendar_uri": "URL kalendára",
       "scheduling_uri": "URL plánovania",
       "freebusy_uri": "URL voľný/obsadený",
@@ -4884,7 +4842,6 @@
       "delete": "Odstrániť",
       "upload_photo": "Nahrať fotku",
       "remove_photo": "Odstrániť fotku",
-      "photo_hint": "JPG alebo PNG, max. 10 MB. Veľkosť sa upraví.",
       "photo_too_large": "Obrázok je príliš veľký (max. 10 MB)",
       "photo_invalid": "Neplatný formát obrázka",
       "change_photo": "Zmeniť",
@@ -4942,7 +4899,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 vybraný} other {# vybraných}}",
       "select_all": "Vybrať všetko",
-      "delete": "Odstrániť",
       "delete_confirm": "Odstrániť {count, plural, one {1 kontakt} other {# kontaktov}}?",
       "deleted": "{count, plural, one {Odstránený 1 kontakt} other {Odstránených # kontaktov}}",
       "add_to_group": "Pridať do skupiny",
@@ -4951,7 +4907,6 @@
       "adding_contacts": "Pridávanie {count, plural, one {1 kontaktu} other {# kontaktov}}",
       "moving_contacts": "Presúvanie {count, plural, one {1 kontaktu} other {# kontaktov}}",
       "added_to_group": "Kontakty boli pridané do skupiny",
-      "export": "Exportovať",
       "clear": "Zrušiť výber"
     },
     "toast": {
@@ -5122,11 +5077,12 @@
       "description": "Popis",
       "location": "Miesto",
       "meeting_link": "Odkaz na stretnutie",
+      "title_example": "Tímový obed",
+      "location_example": "Hlavná kancelária, miestnosť 2",
       "start_date": "Dátum začiatku",
       "end_date": "Dátum ukončenia",
       "start_time": "Čas začiatku",
       "end_time": "Čas ukončenia",
-      "all_day_event": "Celodenná udalosť",
       "calendar_select": "Kalendár",
       "show_as": "Zobraziť ako",
       "show_as_busy": "Zaneprázdnený",
@@ -5152,11 +5108,12 @@
       "cancel": "Zrušiť",
       "color": "Farba",
       "expand": "Zväčšiť",
-      "restore_size": "Obnoviť veľkosť"
+      "restore_size": "Obnoviť veľkosť",
+      "find_a_time": "Nájsť čas",
+      "description_example": "Program, odkazy, poznámky"
     },
     "participants": {
       "availability": {
-        "title": "Dostupnosť",
         "free": "Voľný",
         "busy": "Zaneprázdnený",
         "tentative": "Predbežne",
@@ -5164,7 +5121,9 @@
         "unknown": "Nie je používateľom tohto servera",
         "error": "Nepodarilo sa overiť",
         "checking": "Overuje sa…",
-        "unavailable_on_server": "Informácie o voľnom/obsadenom čase nie sú na tomto serveri dostupné"
+        "unavailable_on_server": "Informácie o voľnom/obsadenom čase nie sú na tomto serveri dostupné",
+        "busy_at": "Zaneprázdnený {time}",
+        "tentative_at": "Predbežne {time}"
       },
       "title": "Účastníci",
       "add": "Pridať účastníka",
@@ -5180,11 +5139,10 @@
       "needs_action": "Vyžaduje akciu",
       "remove": "Odstrániť",
       "edit": "Upraviť",
-      "email_placeholder": "Pridajte e-mailovú adresu alebo vyhľadajte kontakty",
+      "email_placeholder": "Meno alebo e-mailová adresa",
       "send_invitations": "Odoslať pozvánky účastníkom",
       "status_summary": "{accepted} prijatých, {pending} čaká",
       "invited_by": "Pozvánka od {name}",
-      "respond_below": "Odpovedzte pomocou tlačidiel nižšie",
       "rsvp_label": "Vaša odpoveď",
       "cancel_notification": "Účastníci budú upozornení na zrušenie",
       "you_organizer": "Ste organizátorom",
@@ -5462,6 +5420,11 @@
       "add_title": "Pridať názov",
       "more_options": "Ďalšie možnosti"
     },
+    "resources": {
+      "title": "Miestnosti a zdroje",
+      "capacity": "Kapacita",
+      "note": "Odošlite pozvánku. Rezervácia sa potvrdí po jej prijatí."
+    },
     "nav_prev": "Predchádzajúci",
     "nav_next": "Ďalší",
     "nav_open_menu": "Otvoriť ponuku",
@@ -5706,7 +5669,7 @@
     "caldav_title": "Adresa pre iné aplikácie (CalDAV)",
     "caldav_hint": "Pridajte túto adresu do Thunderbirdu, Kalendára Apple alebo DAVx⁵ a kalendáre sa budú synchronizovať.",
     "caldav_shared_by": "Zdieľa {name}:",
-    "freebusy_description": "Ten, s kým zdieľate, vidí, kedy ste obsadení, nie aké máte udalosti. Používa to funkcia Navrhnúť časy."
+    "freebusy_description": "Ten, s kým zdieľate, vidí, kedy ste obsadení, nie aké máte udalosti. Používa to funkcia Nájsť čas."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Zoznam",
@@ -5820,7 +5783,7 @@
     "error": "Voľný čas sa nepodarilo zdieľať. Skúste to znova.",
     "group_label": "Skupina",
     "title": "Voľno/obsadené",
-    "description": "Kolegovia v skupine vidia, kedy ste obsadení, nie aké máte udalosti. Používa to funkcia Navrhnúť časy."
+    "description": "Kolegovia v skupine vidia, kedy ste obsadení, nie aké máte udalosti. Používa to funkcia Nájsť čas."
   },
   "ux_pim_cimport": {
     "file_hint": "Kliknite a vyberte súbor vCard alebo CSV",
@@ -5905,42 +5868,33 @@
     "undo_failed": "Zlúčenie sa nepodarilo úplne vrátiť."
   },
   "find_time": {
-    "suggest": "Navrhnúť časy",
     "searching": "Hľadajú sa voľné časy",
-    "slots_title": "Voľno pre všetkých, ktorých Bulwark mohol overiť",
     "slot": "{day}, {start} až {end}",
     "none": "V nasledujúcich 10 pracovných dňoch nie je voľný čas.",
-    "picked": "Udalosť presunutá na {slot}",
     "rate_limited": "V poslednej minúte bolo príliš veľa dopytov. Skúste to znova o minútu.",
     "unavailable": "Informácie o voľnom čase nie sú na tomto serveri dostupné, takže Bulwark nemôže navrhnúť časy.",
-    "not_checked": "Neoverené:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "mimo vašej organizácie",
     "reason_unknown": "obsadené časy neznáme",
     "reason_not_found": "na tomto serveri sa nenašiel",
     "reason_error": "nepodarilo sa overiť",
     "unknown_note": "Bulwark vidí obsadené časy len v kalendároch, ktoré s vami niekto zdieľa. Pri týchto ľuďoch nerozlíši voľno od nezdieľaného kalendára.",
     "directory_off": "Bulwark na tomto serveri nemôže vyhľadávať ľudí. Správca môže v Stalwarte zapnúť dopyty do adresára.",
-    "not_looked_up": "Adresu sa nepodarilo vyhľadať",
-    "found": "Nájdené voľné časy: {count}",
-    "optional_ignored": "Obsadené časy nepovinných účastníkov sa nepočítajú."
+    "not_looked_up": "Adresu sa nepodarilo vyhľadať"
   },
   "scheduling_assistant": {
-    "open": "Dostupnosť…",
     "title": "Dostupnosť",
-    "description": "Kliknite do mriežky alebo udalosť potiahnite, aby ste ju presunuli. Potiahnutím konca zmeníte dĺžku.",
-    "previous_day": "Predchádzajúci deň",
-    "next_day": "Nasledujúci deň",
     "you": "Vy",
-    "everyone": "Všetci účastníci",
-    "optional": "Voliteľný",
     "event": "Udalosť: {time}",
     "keyboard_hint": "Šípky posúvajú udalosť o 15 minút. S klávesom Shift menia jej dĺžku.",
-    "use_time": "Použiť tento čas",
     "loading": "Načítavajú sa obsadené časy…",
-    "outside_hours": "Mimo pracovného času",
-    "everyone_free": "Všetci voľní",
-    "not_checked": "Neznáme"
+    "you_busy": "Ste zaneprázdnení {time}.",
+    "you_maybe": "Možno ste zaneprázdnení {time}.",
+    "person_busy": "{name} je zaneprázdnený(-á) {time}.",
+    "person_maybe": "{name} je možno zaneprázdnený(-á) {time}.",
+    "all_free": "V tomto čase majú všetci voľno.",
+    "free_at": "Všetci majú voľno o <times></times>.",
+    "none_free": "V tento deň nemajú všetci voľno v žiadnom čase.",
+    "find_next": "Nájsť najbližší voľný čas"
   },
   "share_notifications": {
     "someone": "Niekto",
@@ -6321,6 +6275,7 @@
     "migration_title": "Aktualizácia vašich súborov…",
     "migration_description": "Usporiadanie priečinkov a súborov do správnej štruktúry. Toto prebehne iba raz.",
     "new": "Nové",
+    "upload": "Nahrať",
     "my_files": "Moje súbory",
     "folders": "Priečinky",
     "files_heading": "Súbory",
@@ -6332,7 +6287,6 @@
     "sidebar_hint": "Pridajte priečinky do obľúbených a otvárajte súbory, aby ste ich našli tu.",
     "breadcrumbs": "Cesta k priečinku",
     "show_path": "Zobraziť skryté priečinky v ceste",
-    "selection_actions": "Akcie pre vybrané položky",
     "selected_count": "{count, plural, one {Vybraná 1 položka} few {Vybrané # položky} many {Vybranej # položky} other {Vybraných # položiek}}",
     "clear_selection": "Zrušiť výber",
     "select_all": "Vybrať všetko",
@@ -7013,7 +6967,7 @@
   "connector_link": {
     "opening": "Otvára sa…",
     "unknown_title": "Tento odkaz je novší ako tento {name}",
-    "unknown_body": "Otvára niečo, čo verzia {version} nepozná. Aktualizácia {name} by to mala vyriešiť.",
+    "unknown_body": "Otvára niečo, čo táto verzia nepozná. Aktualizácia {name} by to mala vyriešiť.",
     "malformed_title": "Tento odkaz nie je celkom v poriadku",
     "malformed_body": "Žiada o {label}, ale jeho parameter {param} chýba alebo je neplatný. Nič sa neotvorilo.",
     "open_app": "Otvoriť {name}"
@@ -7550,6 +7504,9 @@
     "title": "Paleta príkazov",
     "open": "Otvoriť paletu príkazov",
     "placeholder": "Zadajte príkaz",
+    "placeholder_folders": "Zadajte príkaz alebo priečinok",
+    "group_general": "Všeobecné",
+    "in_place": "v {name}",
     "no_results": "Žiadne zodpovedajúce príkazy",
     "go_to": "Prejsť na {name}",
     "go_to_settings_page": "Prejsť na nastavenia: {name}",
@@ -8075,6 +8032,11 @@
     "failed": "Windows Hello aplikáciu neodomklo. Zadajte PIN.",
     "gone": "Windows Hello už v tomto počítači aplikáciu neodomyká. Zadajte PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Niektoré položky boli uzamknuté starším šifrovaním, pretože sa nepodarilo načítať časť aplikácie. Teraz sú opäť otvorené.",
+    "pin_change_code_missing": "PIN nebol zmenený, pretože sa nepodarilo načítať časť aplikácie. Skontrolujte pripojenie a skúste to znova.",
+    "vault_busy": "Zámok aplikácie práve používa iné okno. Skúste to o chvíľu znova."
+  },
   "uxs_general": {
     "time_zone_common": "Bežné časové pásma",
     "time_zone_all": "Všetky časové pásma",
@@ -8099,33 +8061,39 @@
     },
     "addresses": {
       "description": "Adresy, z ktorých môžete odosielať, každá s vlastným menom a podpisom.",
-      "label": "Vaše adresy",
-      "count": "{count, plural, =0 {Zatiaľ žiadne adresy} one {# adresa} few {# adresy} many {# adresy} other {# adries}}",
-      "manage": "Upraviť adresy…",
-      "modal_title": "Vaše e-mailové adresy",
+      "title": "Adresy a podpisy",
+      "offer_label": "Používať pre nové e-maily",
+      "offer_hint": "Vypnuté: len na odpovede na poštu poslanú na túto adresu.",
+      "reply_to": "Adresa pre odpoveď",
+      "reply_to_placeholder": "Rovnaká ako odosielateľ",
+      "bcc": "Vždy skrytá kópia",
+      "bcc_placeholder": "Nikto",
+      "default_label": "Predvolená adresa",
+      "default_is": "Toto je vaša predvolená adresa",
+      "default_set": "Nastaviť ako predvolenú",
+      "delete": "Odstrániť adresu",
+      "delete_message": "Z adresy {address} už nebudete môcť odosielať.",
+      "cannot_delete": "Túto adresu spravuje server. Nedá sa odstrániť.",
+      "delete_failed": "Adresu sa nepodarilo odstrániť. Skúste to znova.",
+      "add_failed": "Adresu sa nepodarilo pridať. {reason}",
+      "save_failed": "Zmenu sa nepodarilo uložiť. Skúste to znova.",
+      "filter": "Filtrovať adresy",
+      "none": "Zatiaľ nemáte adresu, z ktorej sa dá odosielať.",
       "add": "Pridať adresu",
-      "edit": "Upraviť adresu",
       "added": "Adresa pridaná.",
       "saved": "Adresa uložená.",
       "deleted": "Adresa odstránená.",
-      "delete_title": "Odstrániť túto adresu?",
-      "offer_new_mail": "Ponúkať pre nové e-maily. Vypnuté: len na odpovede na poštu poslanú na túto adresu.",
-      "offer_new_mail_named": "Ponúkať {address} pre nové e-maily"
+      "delete_title": "Odstrániť túto adresu?"
     },
     "signatures": {
       "title": "Podpisy",
-      "description": "Pridá sa na koniec správ, ktoré píšete. Každá adresa má vlastný, alebo používa podpis inej adresy.",
+      "link_description": "Každá adresa má vlastný podpis, na stránke Účet.",
       "saved": "Podpis uložený.",
       "error": "Podpis sa nepodarilo uložiť. Skúste to znova.",
-      "no_addresses": "Zatiaľ nemáte adresu, z ktorej sa dá odosielať.",
       "use_label": "Podpis",
       "own": "Vlastný podpis",
       "same_as": "Rovnaký ako {address}",
-      "shared_note": "Používa podpis adresy {address}. Upravte ho tam.",
-      "edit": "Upraviť",
-      "done": "Hotovo",
-      "filter": "Filtrovať adresy",
-      "empty": "Bez podpisu"
+      "shared_note": "Používa podpis adresy {address}. Upravte ho tam."
     },
     "search": {
       "addresses": "identita identity alias odosielateľ adresa odosielateľa adresa od identity sender",
@@ -8783,6 +8751,15 @@
     "help": "Superpoužívatelia tohto servera sa prihlasujú do administrácie bez hesla správcu, rovnako ako tí z hlavného servera JMAP. Zapnite to len pre server, ktorý sami prevádzkujete."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegovaný prístup",
+      "title": "Relácie správcov",
+      "scope": "Ukončia sa iba vybrané relácie panela Bulwark. Relácie pošty a poskytovateľa identity zostanú otvorené.",
+      "retry": "Obnovte zoznam otvorených relácií.",
+      "ended": "Odhlásené",
+      "current": "Táto relácia",
+      "active": "Posledná aktivita"
+    },
     "nav": {
       "groups": {
         "organisation": "Používatelia",
@@ -8790,7 +8767,6 @@
         "system": "Systém"
       },
       "labels": {
-        "dashboard": "Prehľad",
         "settings": "Server",
         "auth": "Overovanie",
         "branding": "Vizuálna identita",
@@ -8810,12 +8786,12 @@
         "themes": "Motívy",
         "marketplace": "Marketplace",
         "version": "Aktualizácie",
+        "license": "Licencia",
         "telemetry": "Štatistiky použitia",
         "monitoring": "Monitorovanie",
         "logs": "Záznam auditu"
       },
       "descriptions": {
-        "dashboard": "Čo beží v tejto inštancii Bulwark a čo si vyžaduje pozornosť",
         "settings": "Ako sa táto inštancia Bulwark pripája a čo ponúka prihlasovacia stránka",
         "auth": "OAuth, jednotné prihlásenie, prístup správcu a zabezpečenie relácií",
         "branding": "Logá, farby a údaje o firme, v prípade potreby pre každú doménu zvlášť",
@@ -8835,6 +8811,7 @@
         "themes": "Motívy nainštalované pre všetkých používateľov, predvolené hodnoty a čo si používatelia môžu vybrať",
         "marketplace": "Doplnky a motívy z katalógu rozšírení",
         "version": "Spustená verzia a kontrola aktualizácií každú hodinu",
+        "license": "Predplatné podpory pre tento Bulwark, ak ho máte",
         "telemetry": "Anonymný denný signál, vypnutý, kým ho nezapnete",
         "monitoring": "Hlásenia chýb, metriky, kontroly stavu a trasovanie pre vaše vlastné nástroje",
         "logs": "Kto čo zmenil v tomto paneli a kedy"
@@ -8868,7 +8845,8 @@
           "push-relays": "Push relé",
           "recipient-directory": "Adresár príjemcov",
           "sidebar-apps": "Predvolené aplikácie bočného panela",
-          "restrictions": "Uzamknuté nastavenia"
+          "restrictions": "Uzamknuté nastavenia",
+          "simulation": "Simulácia politiky"
         },
         "organisation": {
           "scopes": "Domény a skupiny",
@@ -8907,6 +8885,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firemné kalendáre",
+          "resources": "Miestnosti a zdroje",
           "free-busy": "Zdieľanie voľna/obsadenosti",
           "out-of-office": "Neprítomnosť"
         },
@@ -8934,6 +8913,13 @@
           "schedule": "Plán",
           "source": "Zdroj"
         },
+        "license": {
+          "licence": "Licencia",
+          "users": "Používatelia",
+          "sync": "Denná synchronizácia",
+          "notices": "Oznámenia",
+          "support": "Podpora"
+        },
         "telemetry": {
           "status": "Stav",
           "accounts": "Aktivita účtov",
@@ -8957,7 +8943,26 @@
       "read_only_body": "Je nastavené ADMIN_CONFIG_READONLY, takže nastavenia si tu môžete prezrieť, ale zmeny nemôžete uložiť. Meňte ich namiesto toho v pripojených konfiguračných súboroch alebo v prostredí.",
       "pending_approvals": "{count, plural, one {# doplnok čaká na schválenie} few {# doplnky čakajú na schválenie} many {# doplnku čaká na schválenie} other {# doplnkov čaká na schválenie}}",
       "loading_panel": "Načítava sa administrácia…",
-      "auth_failed": "Overenie správcu zlyhalo"
+      "auth_failed": "Overenie správcu zlyhalo",
+      "state_not_set": "Nenastavené",
+      "state_password": "Heslo",
+      "state_none": "Žiadne",
+      "state_servers": "{count, plural, one {# server} few {# servery} many {# servera} other {# serverov}}",
+      "state_waiting": "{count} čaká",
+      "state_expired": "Vypršala",
+      "state_days_left": "{count, plural, one {zostáva # deň} few {zostávajú # dni} many {zostáva # dňa} other {zostáva # dní}}",
+      "state_invalid": "Neplatná",
+      "attention_jmap_title": "Zatiaľ sa nikto nemôže prihlásiť",
+      "attention_jmap_body": "Nižšie zadajte URL servera JMAP. Je to adresa vášho servera Stalwart alebo iného servera JMAP.",
+      "state_up_to_date": "Aktuálna",
+      "state_update": "K dispozícii je v{version}",
+      "attention_session_secret": "SESSION_SECRET nie je nastavený alebo používa predvolenú hodnotu. Relácie nie sú bezpečné.",
+      "attention_admin_password": "ADMIN_PASSWORD je stále nastavené v premenných prostredia. Odstráňte ho, hash je už bezpečne uložený.",
+      "licence_attention": "Licencia: {parts}. Nič sa nevypína.",
+      "licence_expired": "vypršala",
+      "licence_ends_in": "{count, plural, one {končí o # deň} few {končí o # dni} many {končí o # dňa} other {končí o # dní}}",
+      "licence_over": "{count, plural, one {# používateľ nad rámec licencie} few {# používatelia nad rámec licencie} many {# používateľa nad rámec licencie} other {# používateľov nad rámec licencie}}",
+      "licence_sync_failed": "posledná synchronizácia zlyhala"
     },
     "common": {
       "revert": "Obnoviť predvolené",
@@ -8968,36 +8973,6 @@
       "unsaved_changes": "Neuložené zmeny",
       "discard": "Zahodiť",
       "save_changes": "Uložiť zmeny"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET nie je nastavený alebo používa predvolenú hodnotu. Relácie nie sú bezpečné.",
-      "warning_admin_password": "ADMIN_PASSWORD je stále nastavené v premenných prostredia. Odstráňte ho, hash je už bezpečne uložený.",
-      "accounts": "Účty",
-      "active_this_week": "Aktívne tento týždeň: {count}",
-      "plugins": "Doplnky",
-      "awaiting_approval": "Čaká na schválenie: {count}",
-      "themes": "Motívy",
-      "version": "Verzia",
-      "up_to_date": "Aktuálna",
-      "update_available": "K dispozícii je v{version}",
-      "server": "Server",
-      "application": "Aplikácia",
-      "storage": "Úložisko",
-      "storage_local": "Lokálne súbory na tomto serveri",
-      "storage_unreachable": "Zdieľané úložisko, nedostupné",
-      "storage_shared": "{count, plural, one {Zdieľané úložisko, # inštancia sa ohlásila za poslednú minútu} few {Zdieľané úložisko, # inštancie sa ohlásili za poslednú minútu} many {Zdieľané úložisko, # inštancie sa ohlásilo za poslednú minútu} other {Zdieľané úložisko, # inštancií sa ohlásilo za poslednú minútu}}",
-      "jmap_server": "Server JMAP",
-      "last_login": "Posledné prihlásenie správcu",
-      "never": "Nikdy",
-      "settings_sync": "Synchronizácia nastavení",
-      "settings_sync_description": "Synchronizovať nastavenia používateľov medzi zariadeniami",
-      "oauth": "OAuth",
-      "oauth_description": "Poskytovateľ overovania OAuth",
-      "stalwart": "Integrácia so Stalwart",
-      "stalwart_description": "Funkcie poštového servera Stalwart",
-      "recent_activity": "Nedávna aktivita",
-      "no_activity": "Zatiaľ nie je zaznamenaná žiadna aktivita",
-      "all_entries": "Všetky záznamy"
     },
     "org": {
       "applies_to": "Platí pre",

@@ -6,7 +6,7 @@
 // of a composer slot. So a plugin edits the message the user pointed it
 // at, never one it found by itself.
 
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import type { ComposerSnapshot, ComposerAttachmentData } from '@/lib/plugin-types';
 
 export interface ComposerContent {
@@ -84,6 +84,26 @@ export function captureComposer(id: string): ComposerSnapshot {
     attachments: metadata.attachments.map(file => ({ ...file })),
     pending: metadata.pending ?? false,
   };
+}
+
+let pluginWrites = 0;
+
+/**
+ * Runs a plugin's write to a composer's fields. A write goes in as typing
+ * would, so the field fires `input`: pluginWriteRunning() tells those events
+ * from the user's own.
+ */
+export function asPluginWrite<T>(write: () => T): T {
+  pluginWrites += 1;
+  try {
+    return write();
+  } finally {
+    pluginWrites -= 1;
+  }
+}
+
+export function pluginWriteRunning(): boolean {
+  return pluginWrites > 0;
 }
 
 /** Register an open composer, optionally using a preallocated capability id. */

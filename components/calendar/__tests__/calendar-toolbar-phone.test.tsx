@@ -1,33 +1,83 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { CalendarToolbar } from '../calendar-toolbar';
 
-// The phone day view's title was cut to "Th…": the long date beside the
-// menu, the back arrow, both chevrons, Today and the header buttons.
+// The phone's header is one row: the menu, the period with the views' menu
+// under it, search, today, and the shell's ⋮ and avatar (cal-12). It used
+// to take three rows: the title, the arrows and Today, then the view pills.
 
 vi.mock('@/components/layout/phone-header-actions', () => ({ PhoneHeaderActions: () => null }));
 
 function renderToolbar(overrides: Partial<React.ComponentProps<typeof CalendarToolbar>> = {}) {
-  render(
-    <CalendarToolbar
-      selectedDate={new Date(2026, 9, 28)}
-      viewMode="day"
-      onPrev={vi.fn()}
-      onNext={vi.fn()}
-      onToday={vi.fn()}
-      onViewModeChange={vi.fn()}
-      onCreateEvent={vi.fn()}
-      isMobile
-      onMenuClick={vi.fn()}
-      {...overrides}
-    />,
-  );
+  const props = {
+    selectedDate: new Date(2026, 9, 28),
+    viewMode: 'day' as const,
+    onPrev: vi.fn(),
+    onNext: vi.fn(),
+    onToday: vi.fn(),
+    onViewModeChange: vi.fn(),
+    onCreateEvent: vi.fn(),
+    onOpenSearch: vi.fn(),
+    isMobile: true,
+    onMenuClick: vi.fn(),
+    ...overrides,
+  };
+  render(<CalendarToolbar {...props} />);
+  return props;
 }
 
-describe('phone toolbar in the day view', () => {
+/** Room for the title and the width of its full text, as the layout would measure them. */
+function measure(room: number, text: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(room);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(text);
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('phone toolbar', () => {
+  it('keeps everything in one row, without arrows or view pills', () => {
+    measure(300, 120);
+    renderToolbar({ viewMode: 'agenda' });
+    expect(screen.getByTestId('calendar-title-menu').closest('[data-window-top-row]')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'nav_prev' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'nav_next' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'views.month' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'search.title' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'views.today' })).toBeInTheDocument();
+  });
+
+  it('opens the views from the title and switches to the one picked', () => {
+    measure(300, 120);
+    const props = renderToolbar({ viewMode: 'agenda', enableCalendarTasks: true });
+    const title = screen.getByTestId('calendar-title-menu');
+    expect(title).toHaveAttribute('aria-haspopup', 'menu');
+    expect(title).toHaveTextContent('toolbar.select_view');
+    fireEvent.click(title);
+    const items = screen.getAllByRole('menuitemradio');
+    expect(items.map((i) => i.textContent)).toEqual(['views.day', 'views.week', 'views.month', 'views.agenda', 'views.tasks']);
+    expect(screen.getByRole('menuitemradio', { name: 'views.agenda' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'views.month' }));
+    expect(props.onViewModeChange).toHaveBeenCalledWith('month');
+  });
+
+  it('names the month in full when it fits and short when it does not', () => {
+    measure(300, 120);
+    renderToolbar({ viewMode: 'month' });
+    expect(screen.getByTestId('calendar-title-menu')).toHaveTextContent('October 2026');
+  });
+
+  it('falls back to the short month in a narrow row', () => {
+    measure(120, 120);
+    renderToolbar({ viewMode: 'month' });
+    const title = screen.getByTestId('calendar-title-menu');
+    expect(title).toHaveTextContent('Oct 2026');
+    expect(title).not.toHaveTextContent('October');
+  });
+
   it('names the day short, with the full date as its tooltip', () => {
     renderToolbar();
-    const title = screen.getByText('Oct 28');
+    const title = screen.getByTestId('calendar-title-menu');
+    expect(title).toHaveTextContent('Oct 28');
     expect(title).toHaveAttribute('title', 'Wednesday, October 28, 2026');
   });
 
@@ -40,16 +90,5 @@ describe('phone toolbar in the day view', () => {
   it('keeps the menu when there is no way back', () => {
     renderToolbar();
     expect(screen.getByRole('button', { name: 'nav_open_menu' })).toBeInTheDocument();
-  });
-});
-
-// At 320px the month title was cut to one letter ("C…") beside the menu, the
-// chevrons, Today and the header buttons.
-describe('phone toolbar at 320px', () => {
-  it('gives the period title a line of its own below 25rem', () => {
-    renderToolbar({ viewMode: 'month' });
-    const title = screen.getByText('Oct 2026');
-    expect(title).toHaveClass('max-[25rem]:basis-full', 'max-[25rem]:order-first');
-    expect(title.parentElement).toHaveClass('flex-wrap');
   });
 });

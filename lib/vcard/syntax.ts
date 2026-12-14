@@ -1,0 +1,231 @@
+/** The text syntax of vCard (RFC 6350, and the 2.1/3.0 quirks): lines, parameters and escaped values. */
+
+export function unfoldLines(vcf: string): string {
+  // Normalize line endings first, then unfold continuation lines (RFC 6350 §3.2).
+  // Continuation lines start with a single SPACE or TAB; we must handle both
+  // CRLF (RFC-canonical) and LF-only files (common from Unix exporters).
+  return vcf
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/\n[ \t]/g, "");
+}
+
+// RFC 6868 parameter value encoding - used inside parameter values only.
+// Caret-encoded sequences: ^n → LF, ^^ → ^, ^' → DQUOTE.
+function decodeParamValue(s: string): string {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "^" && i + 1 < s.length) {
+      const next = s[i + 1];
+      if (next === "n") { out += "\n"; i++; continue; }
+      if (next === "^") { out += "^"; i++; continue; }
+      if (next === "'") { out += '"'; i++; continue; }
+    }
+    out += s[i];
+  }
+  return out;
+}
+
+// Split on delim, respecting DQUOTE-quoted spans (RFC 6350 §3.3 / §5).
+export function splitRespectingQuotes(s: string, delim: string): string[] {
+  const out: string[] = [];
+  let buf = "";
+  let inQuote = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '"') {
+      inQuote = !inQuote;
+      buf += ch;
+      continue;
+    }
+    if (ch === delim && !inQuote) {
+      out.push(buf);
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  out.push(buf);
+  return out;
+}
+
+// Find the first ":" outside of a DQUOTE-quoted parameter value.
+// Returns -1 when none. Needed because property params may carry quoted
+// values that contain colons (e.g. ADR;LABEL="Suite 100:..." or X- params).
+export function findValueColon(line: string): number {
+  let inQuote = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { inQuote = !inQuote; continue; }
+    if (ch === ":" && !inQuote) return i;
+  }
+  return -1;
+}
+
+// vCard properties may carry a group prefix: "item1.EMAIL:foo@bar".
+// Split off the prefix and return it alongside the bare property name +
+// params component. Apple exporters use the group to attach a label via a
+// sibling "item1.X-ABLABEL:..." line, so the group has to survive parsing.
+export function splitGroupPrefix(keyPart: string): { group: string; key: string } {
+  const dot = keyPart.indexOf(".");
+  if (dot < 0) return { group: "", key: keyPart };
+  const before = keyPart.substring(0, dot);
+  // Only treat as group if the segment before the dot has no ";" (which would
+  // indicate it's actually a param boundary) and matches the RFC 6350 group
+  // grammar (ALPHA / DIGIT / "-").
+  if (before.includes(";")) return { group: "", key: keyPart };
+  if (!/^[A-Za-z0-9-]+$/.test(before)) return { group: "", key: keyPart };
+  return { group: before.toLowerCase(), key: keyPart.substring(dot + 1) };
+}
+
+// Apple wraps its built-in label names in a sentinel: "_$!<Anniversary>!$_".
+export function decodeAppleLabel(value: string): string {
+  const m = value.match(/^_\$!<(.*)>!\$_$/);
+  return m ? m[1] : value;
+}
+
+// Inverse of decodeParamValue - used when we synthesize an X-ABLABEL param
+// from a grouped sibling property so it survives the normal param plumbing.
+export function encodeParamValue(s: string): string {
+  return s.replace(/\^/g, "^^").replace(/"/g, "^'").replace(/\n/g, "^n");
+}
+
+// Strip URI scheme prefix from a value (e.g. "tel:+1-555" → "+1-555").
+export function stripUriScheme(val: string, scheme: string): string {
+  const prefix = `${scheme}:`;
+  if (val.toLowerCase().startsWith(prefix)) return val.substring(prefix.length);
+  return val;
+}
+
+export function parsePrefParam(params: Record<string, string>): number | undefined {
+  if (params.PREF) {
+    const n = parseInt(params.PREF, 10);
+    if (!Number.isNaN(n)) return n;
+  }
+  // vCard 3.0 style: TYPE=PREF (no numeric value)
+  if (params.TYPE && /\bPREF\b/i.test(params.TYPE)) return 1;
+  return undefined;
+}
+
+// vCard 2.1 quoted-printable soft line breaks: a line ending in `=` continues
+// onto the next line. This is distinct from RFC 5545/6350 line folding (which
+// uses leading whitespace and is already handled in unfoldLines). Only merge
+// when the originating line declares ENCODING=QUOTED-PRINTABLE so we don't
+// accidentally splice unrelated lines.
+export function joinQpSoftBreaks(lines: string[]): string[] {
+  const result: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    let line = lines[i];
+    if (/;ENCODING=QUOTED-PRINTABLE/i.test(line)) {
+      while (line.endsWith("=") && i + 1 < lines.length) {
+        i++;
+        line = line.slice(0, -1) + lines[i];
+      }
+    }
+    result.push(line);
+    i++;
+  }
+  return result;
+}
+
+export function decodeQuotedPrintable(input: string, charset?: string): string {
+  const cleaned = input.replace(/=\r?\n/g, "");
+  const bytes: number[] = [];
+  let i = 0;
+  while (i < cleaned.length) {
+    const ch = cleaned[i];
+    if (ch === "=" && i + 2 < cleaned.length) {
+      const hex = cleaned.substring(i + 1, i + 3);
+      if (/^[0-9A-Fa-f]{2}$/.test(hex)) {
+        bytes.push(parseInt(hex, 16));
+        i += 3;
+        continue;
+      }
+    }
+    bytes.push(cleaned.charCodeAt(i) & 0xff);
+    i += 1;
+  }
+  const label = (charset || "utf-8").toLowerCase();
+  try {
+    return new TextDecoder(label).decode(new Uint8Array(bytes));
+  } catch {
+    return new TextDecoder("utf-8").decode(new Uint8Array(bytes));
+  }
+}
+
+// One pass, so an escaped backslash can't pair up with the next character.
+// \: isn't a vCard escape, but Google Contacts writes it.
+export function decodeValue(raw: string): string {
+  return raw.replace(/\\([\\,;:nN])/g, (_, c: string) =>
+    c === "n" || c === "N" ? "\n" : c
+  );
+}
+
+export function encodeValue(val: string): string {
+  return val
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\n/g, "\\n");
+}
+
+export function parseParams(paramStr: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (!paramStr) return params;
+  const parts = splitRespectingQuotes(paramStr, ";");
+  for (const part of parts) {
+    if (!part) continue;
+    const eq = part.indexOf("=");
+    if (eq > 0) {
+      const name = part.substring(0, eq).toUpperCase();
+      // Strip surrounding quotes then RFC 6868 caret-decode.
+      // Strip surrounding DQUOTE if present (RFC 6350 §3.3). Pre-decode there
+      // are no literal LFs in a parameter value (those arrive as "^n" via
+      // RFC 6868), so we don't need the dotAll flag.
+      const rawVal = part.substring(eq + 1).replace(/^"(.*)"$/, "$1");
+      params[name] = decodeParamValue(rawVal);
+    } else {
+      const upper = part.toUpperCase();
+      if (upper === "QUOTED-PRINTABLE" || upper === "BASE64") {
+        params.ENCODING = upper;
+      } else if (["WORK", "HOME", "CELL", "FAX", "VOICE", "PREF", "PAGER", "VIDEO", "TEXT", "TEXTPHONE"].includes(upper)) {
+        params.TYPE = params.TYPE ? `${params.TYPE},${upper}` : upper;
+      }
+    }
+  }
+  return params;
+}
+
+export function hasUriScheme(value: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(value);
+}
+
+function utf8Length(char: string): number {
+  const code = char.codePointAt(0) ?? 0;
+  if (code < 0x80) return 1;
+  if (code < 0x800) return 2;
+  if (code < 0x10000) return 3;
+  return 4;
+}
+
+// RFC 6350 §3.2: lines SHOULD be folded at 75 octets, and a fold must not
+// split a multi-octet UTF-8 character. A continuation starts with one space.
+export function foldLine(line: string): string {
+  const out: string[] = [];
+  let current = "";
+  let octets = 0;
+  for (const char of line) {
+    const size = utf8Length(char);
+    const limit = out.length === 0 ? 75 : 74;
+    if (octets + size > limit) {
+      out.push(current);
+      current = "";
+      octets = 0;
+    }
+    current += char;
+    octets += size;
+  }
+  out.push(current);
+  return out.join("\r\n ");
+}

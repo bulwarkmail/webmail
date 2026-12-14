@@ -9,7 +9,7 @@
  * Only the Support account has metadata in the demo; Nora's own account
  * keeps none, so her templates stay on the device.
  */
-import type { KeywordDefinition } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 import { SUPPORT_ACCOUNT_ID } from './mailboxes';
 import { PRINCIPAL } from './directory';
 import { BOB, NORA } from './people';

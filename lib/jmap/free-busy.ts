@@ -47,7 +47,7 @@ export function checkAvailabilityAccess(client: IJMAPClient): Promise<boolean> {
   if (known !== undefined) return Promise.resolve(known);
   let check = pendingChecks.get(client);
   if (!check) {
-    check = (client.mayGetAvailability ? client.mayGetAvailability() : Promise.resolve(true))
+    check = client.mayGetAvailability()
       .then((allowed) => {
         access.set(client, allowed);
         return allowed;

@@ -4,7 +4,9 @@
 
 import { useMemo } from 'react';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { resolveEmailBlobContext, resolveSelectedEmails, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
+import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useAuthStore } from '@/stores/auth-store';
 import type { ListSelectionView } from './b.types';
 

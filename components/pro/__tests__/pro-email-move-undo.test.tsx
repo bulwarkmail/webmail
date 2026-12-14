@@ -64,10 +64,6 @@ const MESSAGE = vi.hoisted(() => ({
 }));
 const permanent = vi.hoisted(() => ({ value: false }));
 vi.mock('@/stores/email-store', () => ({
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
-  restoreBatchesFor: (emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
-    [{ client, points: emails.map((e) => ({ id: e.id, mailboxIds: e.mailboxIds, seen: true })) }],
-  bulkDeleteIsPermanent: () => permanent.value,
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async () => { calls.order.push('deleted'); return true; },
@@ -80,6 +76,15 @@ vi.mock('@/stores/email-store', () => ({
     selectedEmail: null,
     selectedMailbox: 'inbox',
   }),
+}));
+vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  restoreBatchesFor: (emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
+    [{ client, points: emails.map((e) => ({ id: e.id, mailboxIds: e.mailboxIds, seen: true })) }],
+}));
+vi.mock('@/stores/email/deletes', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  bulkDeleteIsPermanent: () => permanent.value,
 }));
 vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ identities: [] }) }));
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));

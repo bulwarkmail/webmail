@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Eye, Loader2, Undo } from '@/components/icons';
+import { Eye, Loader2, ArrowLeft } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { returnToOwnAccount } from '@/lib/impersonation/return-client';
 import { useImpersonationReturn, usePluginDrawsImpersonationReturn } from '@/hooks/use-impersonation-return';
@@ -43,7 +43,7 @@ export function ImpersonationReturnBar() {
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t('return_notice', { mailbox })}</span>
       <Button variant="outline" size="xs" onClick={onReturn} disabled={busy} aria-busy={busy || undefined}>
-        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Undo aria-hidden="true" />}
+        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
         {t('return_button')}
       </Button>
     </div>

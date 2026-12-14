@@ -4,6 +4,7 @@ import { sendMail } from './helpers/smtp';
 import { JmapClient } from './helpers/jmap';
 import {
   login,
+  showFolderTotals,
   expandSharedFolders,
   folderRow,
   openFolder,
@@ -34,6 +35,11 @@ test.describe('Shared folder actions', () => {
   let jc: JmapClient; // grantee + member of the team group account
   let sharedId: string;
   let teamAccountId: string;
+
+  // The totals these tests read are off by default.
+  test.beforeEach(async ({ page }) => {
+    await showFolderTotals(page);
+  });
 
   test.beforeEach(async () => {
     ja = await JmapClient.connect(alice.email, alice.password);

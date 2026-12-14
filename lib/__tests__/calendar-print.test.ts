@@ -1,7 +1,7 @@
+import { groupEventsByDay } from '../calendar-event-days';
 import { describe, it, expect } from 'vitest';
 import {
   formatPrintTimeZone,
-  groupEventsByDay,
   layoutMonthWeekForPrint,
   monthCellCapacity,
   printHourRange,

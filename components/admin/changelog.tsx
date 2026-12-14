@@ -1,7 +1,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
-import { ShieldAlert, AlertTriangle } from '@/components/icons';
+import { AlertTriangle } from '@/components/icons';
 import { parseChangelog, type Inline } from '@/lib/admin/changelog-markdown';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Badge } from './badge';
 
 export interface ChangelogFlags {
@@ -50,7 +50,7 @@ export function ChangelogBadges({ flags }: { flags: ChangelogFlags | undefined }
   if (!flags?.security && !flags?.breaking) return null;
   return (
     <>
-      {flags.security && <Badge tone="danger" icon={<ShieldAlert className="h-3 w-3" />}>Security</Badge>}
+      {flags.security && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>Security</Badge>}
       {flags.breaking && <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>Breaking</Badge>}
     </>
   );
