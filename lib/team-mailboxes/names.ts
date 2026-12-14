@@ -5,14 +5,13 @@
  * in the team, best source first:
  *
  * - the user themself, from the session;
- * - the names list in the group Inbox's shared metadata (Stalwart 1.0 and
- *   later): each member adds themselves the first time they open the team
+ * - the names list in the group Inbox's shared metadata: each member adds themselves the first time they open the team
  *   mailbox, and whoever assigns adds the assignee and themselves. Read from
  *   the team-inbox plugin's entry and from core's (core wins per id),
  *   written only under core's: `org.bulwarkmail.team`, as
  *   `{ v: 1, people: { "<id>": { n: name, e: email } } }`, under 3,584 bytes,
- *   oldest dropped first, a changed person moved to the end. 0.16 keeps no
- *   metadata, so there is no list there;
+ *   oldest dropped first, a changed person moved to the end. A server
+ *   without metadata keeps no list;
  * - authors of the team's notes (address and name, and the principal id
  *   notes written since 1.22 carry) and
  *   assignees named in its timeline (id, no name);
@@ -242,7 +241,7 @@ function hasMetadata(client: IJMAPClient, accountId: string): boolean {
   return typeof client.getBulwarkMetadata === 'function' && client.supportsBulwarkMetadata?.(accountId) === true;
 }
 
-/** Reads the team's names list from the server. Null where there is none to read (0.16, a failed read). */
+/** Reads the team's names list from the server. Null where there is none to read (no metadata, a failed read). */
 export async function loadTeamNames(ref: TeamRef, client: IJMAPClient): Promise<PeopleById | null> {
   if (!hasMetadata(client, ref.accountId)) {
     if (!(ref.key in useTeamNamesStore.getState().lists)) setList(ref.key, null);
@@ -380,7 +379,7 @@ function asTeamPerson(p: { id: string; type?: string; name?: string | null; desc
 /**
  * People in the directory whose name or address contains `text`, from 3
  * characters, without groups. Empty where the server doesn't allow directory
- * lookups (Stalwart 1.0's default). The listing is shared and kept for a few
+ * lookups (Stalwart's default). The listing is shared and kept for a few
  * minutes (lib/jmap/principal-directory.ts), so typing asks the server once.
  */
 export async function searchDirectory(client: IJMAPClient, text: string): Promise<TeamPerson[]> {

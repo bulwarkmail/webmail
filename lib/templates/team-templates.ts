@@ -1,6 +1,6 @@
 /**
- * Team templates: kept in the Inbox metadata of a group account
- * (Stalwart v1.0.0 and later), one namespace per template like personal
+ * Team templates: kept in the Inbox metadata of a group account, one
+ * namespace per template like personal
  * ones (lib/templates/metadata-templates.ts). Every member sees them; a
  * member whose Inbox rights include setting metadata may change them,
  * unless the admin locked them (`teamTemplates`). There is no copy in the
@@ -39,7 +39,7 @@ export async function groupAccounts(client: TemplateClient): Promise<Array<{ id:
     .map((account) => ({ id: account.id, name: account.name }));
 }
 
-/** Whether the member may change the group Inbox's metadata (myRights.maySetMetadata on v1.0.0). */
+/** Whether the member may change the group Inbox's metadata (myRights.maySetMetadata). */
 async function inboxMayWrite(client: TemplateClient, accountId: string): Promise<boolean> {
   if (client.getAccountInfo?.(accountId)?.isReadOnly) return false;
   if (typeof client.getMailboxes !== 'function') return true;

@@ -109,7 +109,7 @@ describe('loading', () => {
     await vi.waitFor(() => expect(entry().status).toBe('ready'));
   });
 
-  it('sends no metadata request where the server advertises none (0.16)', async () => {
+  it('sends no metadata request where the server advertises none', async () => {
     const client = member(server, { advertised: false });
     await loadSharedTags(KEY, 'team', client);
     expect(entry().status).toBe('unsupported');

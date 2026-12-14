@@ -1,6 +1,5 @@
 /**
- * Templates kept in an account's Inbox metadata (Stalwart v1.0.0 and
- * later): one namespace per template, `org.bulwarkmail.template.<id>`,
+ * Templates kept in an account's Inbox metadata: one namespace per template, `org.bulwarkmail.template.<id>`,
  * because Stalwart takes at most 8 KB per namespace and 64 KB of shared
  * metadata per mailbox (local-data/org-features-facts.md §2). Personal
  * templates go in the shared metadata of the user's own Inbox (the private

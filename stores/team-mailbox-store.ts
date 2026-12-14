@@ -619,7 +619,7 @@ export function discardPending(key: string, localId: string): void {
 
 /**
  * Says "I am in this team" once, where the server keeps no names list
- * (Stalwart 0.16 has no metadata): a `member` entry in the notes folder,
+ * (no metadata): a `member` entry in the notes folder,
  * unless a note the index already holds names the user's principal id.
  * Only for members who may write; never throws. Resolves with whether it wrote.
  */

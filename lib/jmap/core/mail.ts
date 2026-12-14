@@ -46,7 +46,7 @@ export interface JmapMailboxRights {
   mayDelete: boolean;
   maySubmit: boolean;
   mayShare?: boolean;
-  /** Stalwart 1.0: may change the mailbox's shared metadata (urn:ietf:params:jmap:metadata). */
+  /** May change the mailbox's shared metadata (urn:ietf:params:jmap:metadata). */
   maySetMetadata?: boolean;
 }
 
@@ -66,7 +66,7 @@ export interface JmapMailbox {
 }
 
 // The Mailbox properties the folder list reads (RFC 8621 §2), which is also
-// the default list on 0.16 and 1.0. Stalwart 1.0 advertises JMAP Metadata
+// Stalwart's default list. Stalwart 1.0 advertises JMAP Metadata
 // but its handlers are still `todo!()`: a get that selects `metadata` or
 // `privateMetadata` panics on the server. An explicit list keeps them out
 // even if a later release adds them to the default.

@@ -24,9 +24,8 @@ import { KEYWORD_PREFIX } from "./thread-utils";
 export const KEYWORD_SEPARATOR = "/";
 
 /**
- * Longest keyword Stalwart keeps, in bytes (the RFC allows 255). 1.0 refuses a
- * longer new keyword ("Keywords cannot be longer than 128 bytes.") and 0.16
- * cuts it to 128 characters, which silently detaches it from its tag. Tag
+ * Longest keyword Stalwart keeps, in bytes (the RFC allows 255). It refuses a
+ * longer new keyword ("Keywords cannot be longer than 128 bytes."). Tag
  * keywords are ASCII, so bytes and characters are the same count.
  */
 export const MAX_KEYWORD_LENGTH = 128;

@@ -6,7 +6,7 @@ import { MEMBER_KEY, parseNote } from '@/lib/team-mailboxes/note-format';
 import { ensureTeamLoaded, registerMember, resetTeamMailboxStore, useTeamMailboxStore } from '../team-mailbox-store';
 import { FakeTeamServer, GROUP } from './helpers/fake-team-server';
 
-// Where the server keeps no names list (Stalwart 0.16), a member says "I am
+// Where the server keeps no names list (no metadata), a member says "I am
 // in this team" once with a member entry in the notes folder, so the others
 // can @ and assign them before they wrote a note.
 

@@ -26,7 +26,7 @@
  *
  * Kind `member` says only "I am in this team": a member writes one, keyed
  * MEMBER_KEY and about no message, the first time they open the team
- * mailbox on a server that keeps no names list (Stalwart 0.16), so the
+ * mailbox on a server that keeps no names list (no metadata), so the
  * others can @ them and assign them before they wrote anything. It shows
  * nowhere; clients before it drop the unknown kind.
  */
