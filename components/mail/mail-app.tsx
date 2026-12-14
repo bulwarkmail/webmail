@@ -1579,8 +1579,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     : (() => {
         const mb = mailboxes.find(m => m.id === selectedMailbox);
         if (mb) return localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`));
-        // The merged folders and the views across accounts, named as the sidebar names them.
+        // The merged folders and the views across accounts, named as the sidebar
+        // names them: under "All accounts" (the account menu's choice, as the
+        // sidebar decides it) a merged folder has its plain name.
         const unified = UNIFIED_ROLE_BY_ID[selectedMailbox];
+        if (unified && allInboxesReachable && !mvShell && !isEmbedded) {
+          return t(`sidebar.mailboxes.${unified === 'junk' ? 'spam' : unified}`);
+        }
         if (unified) return t(`sidebar.unified_${unified}`);
         const cross = CROSS_VIEW_BY_ID[selectedMailbox];
         if (cross) return t(cross === 'all' ? 'sidebar.unified_all_mail' : `sidebar.unified_all_${cross}`);
