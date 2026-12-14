@@ -219,6 +219,15 @@ describe('the plugin signing notices', () => {
     await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'notes', statement: 'STATEMENT' }, { id: 'todo', statement: 'TODO-STATEMENT' }] } }));
   });
 
+  // A registry entry of the wrong shape has nothing to sign: only its reason and the way back.
+  it('shows a damaged entry with its reason and no button', async () => {
+    await notices({ ...OK, refused: [{ id: 'bad', name: 'Bad', reason: 'its registry entry is damaged: permissions is not a list' }] });
+    const row = screen.getByTestId('plugin-signing-refused-row').textContent ?? '';
+    expect(row).toContain('Bad (bad): its registry entry is damaged: permissions is not a list');
+    expect(row).toContain('Install it again.');
+    expect(screen.queryByRole('button', { name: /Sign/ })).toBeNull();
+  });
+
   it('signs a row as installed after one confirmation, sending back what it showed', async () => {
     await notices({ ...OK, refused: [NOTES] });
     expect(screen.queryByRole('button', { name: /read-only plugins/ })).toBeNull();

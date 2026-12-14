@@ -228,6 +228,14 @@ describe('permission tables', () => {
     expect(mayOfferSlot(plugin({ permissions: [] }), 'admin-plugin-page')).toBe(false);
   });
 
+  // A registry entry written around the install checks: on a string, `.includes` is a substring test.
+  it('grants nothing from permissions that are a string', () => {
+    const damaged = plugin({ permissions: 'crypto:full email:send' as unknown as Permission[] });
+    expect(pluginHasPermission(damaged, 'email:send')).toBe(false);
+    expect(pluginHasPermission(damaged, 'crypto:full')).toBe(false);
+    expect(pluginHasPermission(damaged, 'app:lifecycle' as Permission)).toBe(true);
+  });
+
   it('treats implicit permissions as granted', () => {
     expect(pluginHasPermission(plugin({ managed: false }), 'app:lifecycle' as Permission)).toBe(true);
     expect(mayRegisterHook(plugin(), 'onAfterLogout')).toBe(true);

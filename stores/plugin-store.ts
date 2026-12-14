@@ -599,6 +599,30 @@ interface ServerPluginInfo {
  * (hence the old "schema drift" special-case) and then `locales`. Excludes
  * fields the client owns (id, type, enabled/status, settings, adminApproved).
  */
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string');
+
+/**
+ * One entry of the server's plugin list, as the store takes it: null when it
+ * has no id, and refused, with its lists and credentials dropped, when a list
+ * isn't a list of strings or the credentials aren't an object. Such an entry
+ * is never fetched or run (fetchServerBundles), and nothing downstream sees a
+ * string where it expects a list: on a string, `.includes` is a substring test.
+ */
+export function serverPluginEntry(raw: unknown): ServerPluginInfo | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const entry = raw as ServerPluginInfo & Record<string, unknown>;
+  if (typeof entry.id !== 'string' || !entry.id) return null;
+  const listBroken = (['permissions', 'httpOrigins', 'apiPostPaths', 'frameOrigins'] as const)
+    .some((field) => entry[field] !== undefined && !isStringList(entry[field]));
+  const credentials = entry.credentials as unknown;
+  const credentialsBroken = credentials !== undefined && (credentials === null || typeof credentials !== 'object' || Array.isArray(credentials));
+  if (listBroken || credentialsBroken) {
+    const { httpOrigins: _h, apiPostPaths: _a, frameOrigins: _f, credentials: _c, ...rest } = entry;
+    return { ...rest, permissions: [], refused: true };
+  }
+  return { ...entry, permissions: entry.permissions ?? [] };
+}
+
 function serverMeta(sp: ServerPluginInfo) {
   return {
     name: sp.name,
@@ -686,10 +710,10 @@ async function syncServerPlugins(
       return;
     }
 
-    const data = res.data as { plugins: ServerPluginInfo[] };
+    const data = res.data as { plugins: unknown[] };
     if (!data?.plugins || !Array.isArray(data.plugins)) return;
 
-    const serverPlugins = data.plugins;
+    const serverPlugins = data.plugins.map(serverPluginEntry).filter((sp): sp is ServerPluginInfo => sp !== null);
     const serverPluginIds = new Set(serverPlugins.map(p => p.id));
 
     // Track which plugins came from the server (so we can clean up stale ones)

@@ -74,7 +74,8 @@ export async function GET(request: NextRequest) {
       // missing from the list counts as removed by the admin, and the client then
       // deletes its bundle, its data and its connected accounts. Tightening a policy
       // must not destroy anything, and loosening it again brings all of it back.
-      ...(pluginRefusedByDevicePolicy(p.id) ? { refused: true } : {}),
+      // A registry entry of the wrong shape (getPluginRegistry) is refused the same way.
+      ...(pluginRefusedByDevicePolicy(p.id) || p.damaged ? { refused: true } : {}),
       // Surface so clients can enforce api.http.fetch origin allowlists.
       httpOrigins: p.httpOrigins,
       // Surface so clients can enforce api.http.post path allowlists.

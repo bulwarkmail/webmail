@@ -33,6 +33,8 @@ export interface SignedPlugin {
   apiPostPaths?: unknown;
   frameOrigins?: unknown;
   credentials?: unknown;
+  /** Set by getPluginRegistry on an entry whose shape entryDamage refused; its lists are emptied then. */
+  damaged?: string;
 }
 
 const ED25519_SIGNATURE_RE = /^[A-Za-z0-9+/]{86}==$/;
@@ -47,8 +49,38 @@ const signing = () => import('./plugin-signing');
 /** The strings of a registry list; anything else in it, or no list, is left out. */
 export const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((p): p is string => typeof p === 'string') : []);
 
-/** The statement for this registry entry and these bytes. */
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string');
+
+/**
+ * What is wrong with a registry entry's shape, or null: a list field that is
+ * there but not a list of strings, or credentials that aren't an object. The
+ * signer and the browser would read such a field differently (a string's
+ * `.includes` is a substring test), so it is never signed and never loaded.
+ * A missing permissions list means none, on both sides.
+ */
+export function entryDamage(plugin: SignedPlugin): string | null {
+  if (typeof plugin.damaged === 'string' && plugin.damaged) return plugin.damaged;
+  if (plugin.permissions !== undefined && !isStringList(plugin.permissions)) return 'permissions is not a list';
+  for (const field of ['httpOrigins', 'apiPostPaths', 'frameOrigins'] as const) {
+    if (plugin[field] !== undefined && !isStringList(plugin[field])) return `${field} is not a list`;
+  }
+  const credentials = plugin.credentials;
+  if (credentials !== undefined && (credentials === null || typeof credentials !== 'object' || Array.isArray(credentials))) return 'credentials is not an object';
+  return null;
+}
+
+/** A registry entry whose shape entryDamage refuses. */
+export class DamagedEntryError extends Error {
+  constructor(readonly damage: string) {
+    super(`The plugin's registry entry is damaged: ${damage}. Install it again.`);
+    this.name = 'DamagedEntryError';
+  }
+}
+
+/** The statement for this registry entry and these bytes. Throws DamagedEntryError for a damaged entry. */
 export function statementFor(plugin: SignedPlugin, code: string): string {
+  const damage = entryDamage(plugin);
+  if (damage) throw new DamagedEntryError(damage);
   return statementText({
     id: plugin.id,
     version: plugin.version,
@@ -171,6 +203,7 @@ async function ed25519Verifies(code: string, signature: string): Promise<boolean
 
 /** The stored hybrid signature when its statement names this entry and these bytes, else null. */
 export async function getPluginHybridSignature(plugin: SignedPlugin, code: string): Promise<BundleSignature | null> {
+  if (entryDamage(plugin)) return null;
   const stored = await readHybridSignature(plugin.id);
   return stored && stored.statement === statementFor(plugin, code) ? stored : null;
 }
@@ -192,6 +225,8 @@ export interface GivenSignatures {
  * without it the tier, permissions and lists are only the registry's word.
  */
 export async function checkSignatures(plugin: SignedPlugin, code: string, given: GivenSignatures): Promise<InstallSignatureCheck> {
+  const damage = entryDamage(plugin);
+  if (damage) return { ok: false, reason: `its registry entry is damaged: ${damage}` };
   const own = parseStatement(statementFor(plugin, code));
   if (!own) return { ok: false, reason: 'its registry entry is incomplete (no version)' };
   if (!given.ed25519) return { ok: false, reason: 'it has no signature' };
@@ -230,7 +265,7 @@ function runsPrivileged(plugin: { tier?: string | null; permissions?: unknown })
  * served. `hybrid: false`: the Ed25519 one alone.
  */
 export async function frameSignatures(plugin: SignedPlugin, code: string, opts: { trusted?: boolean; hybrid?: boolean } = {}): Promise<BundleSignature[]> {
-  if (!runsPrivileged(plugin)) return [];
+  if (entryDamage(plugin) || !runsPrivileged(plugin)) return [];
   let statement = statementFor(plugin, code);
   if (!opts.trusted) {
     const check = await checkInstallSignatures(plugin, code);
@@ -259,6 +294,7 @@ function verifiedStatements(): Set<string> {
  * hybrid key: the Ed25519 signature covers the code only.
  */
 export async function frameOriginsSigned(plugin: SignedPlugin & { bundleHash?: string }): Promise<boolean> {
+  if (entryDamage(plugin)) return false;
   const { hasHybridKey, verifyStatementHybrid } = await signing();
   if (!(await hasHybridKey())) return true;
   const stored = await readHybridSignature(plugin.id);

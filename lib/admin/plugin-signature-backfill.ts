@@ -123,6 +123,8 @@ async function signInstalledBundlesNow(lease: RegistryLease): Promise<BackfillRe
   const holds = async (signature: Awaited<ReturnType<typeof getPluginHybridSignature>>) => !!signature && (await verifyStatementHybrid(signature, 'install'));
   const result: BackfillResult = { ed25519: 0, hybrid: 0 };
   for (const plugin of plugins) {
+    // A damaged entry (getPluginRegistry) is never signed; the admin installs it again.
+    if (plugin.damaged) continue;
     let code: string | null;
     try {
       code = await getPluginBundle(plugin.id, plugin.bundleHash);
@@ -393,6 +395,8 @@ function mayBeSignedTogether(shape: PluginShape): boolean {
 }
 
 async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
+  // An entry of the wrong shape: nothing to sign; installing it again is the way back.
+  if (plugin.damaged) return { id: plugin.id, name: plugin.name, reason: `its registry entry is damaged: ${plugin.damaged}` };
   let code: string | null;
   try {
     code = await getPluginBundle(plugin.id, plugin.bundleHash);
@@ -449,6 +453,7 @@ async function signAsInstalledNow(requested: Array<{ id: string; statement: stri
   for (const { id, statement } of requested) {
     const plugin = plugins.find((p) => p.id === id);
     if (!plugin) throw new SignAsInstalledError(`Plugin ${id} is not installed`, 404);
+    if (plugin.damaged) throw new SignAsInstalledError(`The registry entry of plugin ${id} is damaged (${plugin.damaged}); install it again. Nothing was signed`, 409);
     const code = await getPluginBundle(plugin.id, plugin.bundleHash);
     if (code === null) throw new SignAsInstalledError(`The code of plugin ${id} is missing; install it again`, 409);
     if (typeof plugin.version !== 'string' || statementFor(plugin, code) !== statement) {

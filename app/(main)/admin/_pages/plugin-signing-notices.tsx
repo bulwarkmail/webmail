@@ -122,6 +122,7 @@ function RefusedRow({ plugin, signing, onSign }: { plugin: RefusedPlugin; signin
   return (
     <li data-testid="plugin-signing-refused-row" className="text-sm">
       <p className="font-medium text-foreground">{plugin.name} <span className="font-normal text-muted-foreground">({plugin.id}): {plugin.reason}</span></p>
+      {!d && <p className="mt-1 text-muted-foreground">Install it again.</p>}
       {d && (
         <>
           {d.signedAs

@@ -19,6 +19,8 @@ vi.mock('@/lib/admin/plugin-registry', () => ({
       { ...base, id: 'default-off', defaultOff: true },
       { ...base, id: 'forced', forceEnabled: true, defaultOff: true },
       { ...base, id: 'policy-forced' },
+      // What getPluginRegistry makes of an entry whose lists have the wrong shape.
+      { ...base, id: 'damaged', damaged: 'permissions is not a list' },
     ],
   })),
   getThemeRegistry: vi.fn(async () => ({ themes: [] })),
@@ -39,6 +41,13 @@ describe('GET /api/plugins', () => {
       'default-off': { defaultOn: false, forceEnabled: false },
       forced: { defaultOn: false, forceEnabled: true },
       'policy-forced': { defaultOn: true, forceEnabled: true },
+      damaged: { defaultOn: true, forceEnabled: false },
     });
+  });
+
+  it('lists a damaged entry as refused, so no client fetches or runs it', async () => {
+    const res = await GET(new NextRequest('https://webmail.example/api/plugins'));
+    const { plugins } = await res.json() as { plugins: Array<{ id: string; refused?: boolean }> };
+    expect(plugins.filter((p) => p.refused).map((p) => p.id)).toEqual(['damaged']);
   });
 });

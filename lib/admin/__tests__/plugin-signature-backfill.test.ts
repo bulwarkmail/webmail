@@ -419,6 +419,37 @@ describe('signing several plugins at once', () => {
   });
 });
 
+// A registry entry whose lists are not lists of strings (written by someone with store access):
+// nothing to sign, alone or with others.
+describe('a damaged registry entry', () => {
+  it.each([
+    ['permissions', { permissions: 'email:send' }, 'permissions is not a list'],
+    ['web origins', { httpOrigins: 'https://evil.example' }, 'httpOrigins is not a list'],
+    ['a list of non-strings', { frameOrigins: [{}] }, 'frameOrigins is not a list'],
+  ])('with %s refuses it with its own reason, no details, and refuses to sign it', async (_name, change, damage) => {
+    installedWithoutSignatures();
+    writeRegistry([{ ...entry('alpha'), ...change } as never, entry('beta'), entry('gamma')]);
+    const { backfill, registry } = await modules();
+    // Every reader gets it through getPluginRegistry: marked, with empty lists and no credentials.
+    const read = (await registry.getPluginRegistry()).plugins.find((p) => p.id === 'alpha')!;
+    expect(read).toMatchObject({ damaged: damage, permissions: [] });
+    for (const field of ['httpOrigins', 'apiPostPaths', 'frameOrigins', 'credentials'] as const) expect(read[field]).toBeUndefined();
+    await backfill.signInstalledBundles();
+    expect(existsSync(path.join(plugins, 'alpha.sig'))).toBe(false);
+    for (const file of ['beta.sig', 'beta.sig.json', 'alpha.js']) expect(existsSync(path.join(plugins, file))).toBe(true);
+    rmSync(path.join(plugins, 'beta.sig')); rmSync(path.join(plugins, 'beta.sig.json')); rmSync(path.join(plugins, 'gamma.sig')); rmSync(path.join(plugins, 'gamma.sig.json'));
+    const { refused } = await backfill.pluginSigningStatus();
+    const alpha = refused.find((p) => p.id === 'alpha')!;
+    expect(alpha).toEqual({ id: 'alpha', name: 'alpha', reason: `its registry entry is damaged: ${damage}` });
+    await expect(backfill.signAsInstalled([{ id: 'alpha', statement: 'anything' }]))
+      .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/damaged/) });
+    await expect(backfill.signAsInstalled([...refused.filter((p) => p.details).map((p) => ({ id: p.id, statement: p.details!.statement })), { id: 'alpha', statement: 'anything' }]))
+      .rejects.toMatchObject({ status: 409 });
+    expect(existsSync(path.join(plugins, 'alpha.sig.json'))).toBe(false);
+    expect(existsSync(path.join(plugins, 'beta.sig.json'))).toBe(false);
+  });
+});
+
 // A store writer swaps a plugin's code and deletes both signature files: it looks like an
 // install from before 1.15. With a default tier it must still not be signed with others
 // when it sends mail, writes filters or embeds a site.

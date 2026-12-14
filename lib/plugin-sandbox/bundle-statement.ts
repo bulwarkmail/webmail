@@ -118,6 +118,12 @@ export function statementMismatch(statement: BundleStatement, expected: Expected
   if (statement.version !== expected.version) return `it was signed for version ${statement.version.slice(0, 40)}, not ${expected.version.slice(0, 40)}`;
   if (statement.bundleHash !== bundleHash) return 'it was signed for other code';
   if (statement.tier !== (expected.tier ?? null)) return 'it was signed for another tier';
+  // A list that is there but not a list of strings never matches: read as none it would match a
+  // statement with none, while the code that enforces it may read it otherwise (a string's
+  // `.includes` is a substring test).
+  for (const field of ['permissions', 'httpOrigins', 'apiPostPaths', 'frameOrigins'] as const) {
+    if (expected[field] !== undefined && !isStringList(expected[field])) return `its entry is damaged: ${field} is not a list`;
+  }
   const same = (field: 'permissions' | 'httpOrigins' | 'apiPostPaths' | 'frameOrigins') =>
     JSON.stringify(sortedSet(statement[field])) === JSON.stringify(sortedSet(expected[field]));
   if (!same('permissions')) return 'it was signed with other permissions';

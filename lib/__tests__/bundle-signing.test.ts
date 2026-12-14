@@ -175,6 +175,19 @@ describe('a server with the hybrid key', () => {
     await expect(verify(CODE, [hybridSignature], { ...PLUGIN, ...change } as typeof PLUGIN)).resolves.toBe(false);
   });
 
+  // A registry entry with a string where a list belongs: read as none, it would match a statement
+  // signed with none, while `.includes` on the string grants every substring.
+  it.each([
+    ['permissions', { permissions: [] as string[] }, { permissions: 'email:read' }],
+    ['web origins', { httpOrigins: [] as string[] }, { httpOrigins: 'https://evil.example' }],
+    ['API paths', { apiPostPaths: [] as string[] }, { apiPostPaths: '/api/admin/plugins' }],
+    ['embeds', { frameOrigins: [] as string[] }, { frameOrigins: [{}] }],
+  ])('refuses a signature for no %s when the client loads them as something other than a list', async (_name, signed, loaded) => {
+    const signature = await signHybrid(statementOf(signed));
+    await expect(verify(CODE, [signature], { ...PLUGIN, ...signed })).resolves.toBe(true);
+    await expect(verify(CODE, [signature], { ...PLUGIN, ...loaded } as unknown as typeof PLUGIN)).resolves.toBe(false);
+  });
+
   it('takes permissions in any order', async () => {
     await expect(verify(CODE, [hybridSignature], { ...PLUGIN, permissions: ['ui:toolbar', 'email:read'] })).resolves.toBe(true);
   });

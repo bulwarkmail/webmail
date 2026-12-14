@@ -198,3 +198,38 @@ describe('the client gates', () => {
     expect(loadPlugin).not.toHaveBeenCalled();
   });
 });
+
+// An entry of /api/plugins whose lists aren't lists of strings: on a string, `.includes` is a
+// substring test, so `permissions: "email:send crypto:full"` would grant both.
+describe('a damaged entry from the server', () => {
+  it.each([
+    ['a string for permissions', { permissions: 'email:send crypto:full' }],
+    ['a string for web origins', { httpOrigins: 'https://evil.example' }],
+    ['credentials that are a list', { credentials: ['k'] }],
+  ])('with %s is neither added, downloaded nor run', async (_name, change) => {
+    serve([listed('kept', change), listed('other')]);
+    mocks.downloadManagedBundle.mockResolvedValue('code');
+    await usePluginStore.getState().initializePlugins();
+    expect(usePluginStore.getState().plugins.map((p) => p.id)).toEqual(['other']);
+    expect(mocks.downloadManagedBundle).toHaveBeenCalledTimes(1);
+    expect(loadPlugin).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'kept' }));
+  });
+
+  it('keeps an installed copy and its data, as for a plugin the device refuses', async () => {
+    localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['refused-one']));
+    localStorage.setItem('plugin:refused-one:@acct:notes', '"secret"');
+    usePluginStore.setState({ plugins: [plugin()] });
+    serve([listed('refused-one', { permissions: 'email:send', version: '2.0.0', bundleHash: 'changed' })]);
+    await usePluginStore.getState().initializePlugins();
+    expect(usePluginStore.getState().plugins[0]).toMatchObject({ id: 'refused-one', version: '1.0.0', permissions: [] });
+    expect(localStorage.getItem('plugin:refused-one:@acct:notes')).toBe('"secret"');
+    expect(mocks.downloadManagedBundle).not.toHaveBeenCalled();
+  });
+
+  it('drops entries without an id', async () => {
+    serve([null, 'x', { name: 'no id' }, listed('other')]);
+    mocks.downloadManagedBundle.mockResolvedValue('code');
+    await usePluginStore.getState().initializePlugins();
+    expect(usePluginStore.getState().plugins.map((p) => p.id)).toEqual(['other']);
+  });
+});

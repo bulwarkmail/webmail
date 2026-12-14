@@ -9,7 +9,7 @@ import { cacheBundle, getCachedBundle } from './bundle-cache';
 import { deleteDocIfThere, pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
-import { removeSignatures, sha256Hex, signForInstall, storeSignatures } from './plugin-bundle-signatures';
+import { entryDamage, removeSignatures, sha256Hex, signForInstall, storeSignatures } from './plugin-bundle-signatures';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -108,6 +108,11 @@ export interface ServerPlugin {
   /** Credentials the plugin uses through the server proxy (no secrets here). */
   credentials?: Record<string, CredentialSpec>;
   source?: ExtensionSource;
+  /**
+   * Set on read when the stored entry's lists or credentials have the wrong
+   * shape (getPluginRegistry): what is wrong. Never stored.
+   */
+  damaged?: string;
   /**
    * The version's changelog (Markdown) from the directory, kept from a
    * marketplace install so the admin UI and the rollback history can show it
@@ -388,7 +393,23 @@ export async function getPluginRegistry(): Promise<PluginRegistry> {
     // Stored with update(), so an install that lands meanwhile isn't undone.
     try { await updateRegistry('plugins', emptyPluginRegistry, (stored) => applyHashFixes(stored, fixes)); } catch { /* read-only fs ok */ }
   }
-  return registry;
+  // An entry that isn't an object with an id can't be shown, signed or removed by id: left out.
+  const entries = (Array.isArray(registry.plugins) ? registry.plugins : []).filter((p) => !!p && typeof p === 'object' && typeof p.id === 'string');
+  return { ...registry, plugins: entries.map(wellFormed) };
+}
+
+/**
+ * Where a registry entry enters the server: one whose lists or credentials
+ * have the wrong shape (entryDamage) comes out with empty lists and no
+ * credentials, marked `damaged`, so no reader sees a string where it
+ * expects a list. It is never signed, and /api/plugins sends it as refused.
+ * The stored entry stays as it is, for the admin to install it again.
+ */
+function wellFormed(plugin: ServerPlugin): ServerPlugin {
+  const damage = entryDamage(plugin);
+  if (!damage) return plugin;
+  const { httpOrigins: _h, apiPostPaths: _a, frameOrigins: _f, credentials: _c, ...rest } = plugin;
+  return { ...rest, permissions: [], damaged: damage };
 }
 
 export async function getPlugin(id: string): Promise<ServerPlugin | null> {

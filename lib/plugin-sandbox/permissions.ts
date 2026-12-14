@@ -29,7 +29,8 @@ const PREDATING_MANIFESTS: ReadonlyMap<string, readonly Permission[]> = new Map(
 export function pluginHasPermission(plugin: InstalledPlugin, perm: Permission): boolean {
   if ((IMPLICIT_PERMISSIONS as readonly string[]).includes(perm)) return true;
   if (plugin.managed && PREDATING_MANIFESTS.get(plugin.id)?.includes(perm)) return true;
-  if (!plugin.permissions.includes(perm)) return false;
+  // A list of strings only: on a string, `.includes` would be a substring test.
+  if (!Array.isArray(plugin.permissions) || !plugin.permissions.includes(perm)) return false;
   // Defense-in-depth: even if the manifest declares a permission, the host
   // refuses it unless an admin has marked the plugin as managed, or the user
   // has explicitly granted it via the consent dialog.

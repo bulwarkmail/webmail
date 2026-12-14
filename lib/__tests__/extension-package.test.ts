@@ -132,6 +132,17 @@ describe('readPluginPackage', () => {
     await expect(readPluginPackage(data)).rejects.toThrow(/run\.exe/);
   });
 
+  // Every install path (admin upload, marketplace, PLUGIN_DEV_DIR, the user's own upload) reads
+  // the package here, so a string never reaches the registry through an install.
+  it.each([
+    ['permissions', { permissions: 'crypto:full email:send' }, /"permissions" must be a list of strings/],
+    ['web origins', { httpOrigins: 'https://evil.example' }, /httpOrigins/],
+  ])('refuses an upload whose %s are a string', async (_name, change, error) => {
+    const data = await zipOf({ 'manifest.json': JSON.stringify({ ...BASE, ...change }), 'index.js': '' });
+
+    await expect(readPluginPackage(data)).rejects.toThrow(error);
+  });
+
   it('refuses a package whose id is not the expected one', async () => {
     const data = await zipOf({ 'manifest.json': JSON.stringify(BASE), 'index.js': '' });
 
