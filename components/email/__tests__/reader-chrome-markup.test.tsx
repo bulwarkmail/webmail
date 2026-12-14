@@ -127,6 +127,8 @@ beforeEach(() => {
   useSettingsStore.setState({
     toolbarPosition: 'top', showToolbarLabels: true, interfaceLayout: 'default', simpleMode: false,
     markAsReadDelay: -1, quickReplyEnabled: true,
+    // "auto" writes dates in the language of the machine's operating system.
+    dateLocale: 'en-GB',
   });
 });
 afterEach(() => cleanup());
