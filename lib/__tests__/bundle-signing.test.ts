@@ -183,7 +183,7 @@ describe('a server with the hybrid key', () => {
     ['API paths', { apiPostPaths: [] as string[] }, { apiPostPaths: '/api/admin/plugins' }],
     ['embeds', { frameOrigins: [] as string[] }, { frameOrigins: [{}] }],
   ])('refuses a signature for no %s when the client loads them as something other than a list', async (_name, signed, loaded) => {
-    const signature = await signHybrid(statementOf(signed));
+    const signature = await signHybrid(statementText({ ...PLUGIN, bundleHash: sha256(CODE), ...signed }));
     await expect(verify(CODE, [signature], { ...PLUGIN, ...signed })).resolves.toBe(true);
     await expect(verify(CODE, [signature], { ...PLUGIN, ...loaded } as unknown as typeof PLUGIN)).resolves.toBe(false);
   });
