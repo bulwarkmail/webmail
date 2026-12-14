@@ -138,17 +138,6 @@ export class FilesRemote {
     return !!limits && 'supportedNodeTypes' in limits;
   }
 
-  /** Before 0.16.6: 30 characters of media type at most. */
-  private legacy(): boolean {
-    const limits = this.limits();
-    return !!limits && !('forbiddenNameChars' in limits);
-  }
-
-  private mediaType(type: string): string {
-    const essence = mediaTypeEssence(type);
-    return this.legacy() && essence.length > 30 ? OCTET_STREAM : essence;
-  }
-
   /** The name a new node gets on this server: what the disk had, made acceptable. */
   acceptedName(name: string): string {
     return acceptedFileName(name, this.nameRules());
@@ -286,7 +275,7 @@ export class FilesRemote {
   }
 
   createFile(name: string, parentId: string | null, blob: { blobId: string; type: string }): Promise<RemoteNode> {
-    return this.createNode({ name, type: this.mediaType(blob.type), blobId: blob.blobId, ...(parentId !== null ? { parentId } : {}) });
+    return this.createNode({ name, type: mediaTypeEssence(blob.type), blobId: blob.blobId, ...(parentId !== null ? { parentId } : {}) });
   }
 
   private async updateOne(id: string, patch: Record<string, unknown>): Promise<void> {

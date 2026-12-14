@@ -41,8 +41,6 @@ export interface ClientHost {
   calendarUsing(): string[];
   /** `using` for FileNode calls. */
   fileUsing(): string[];
-  /** A FileNode server from before the draft's name rules (forbiddenNameChars). */
-  isLegacyFileNodeServer(accountId: string): boolean;
   /** Sets one principal's rights in an object's shareWith through `method` (Calendar/set, FileNode/set ...). */
   setShareWith(method: SetMethod, accountId: string, id: string, principalId: string, rights: unknown, using: string[], failure: string): Promise<void>;
   /** Keeps folders out of the folder tree (a team mailbox's notes folder). */

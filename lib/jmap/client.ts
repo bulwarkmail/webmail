@@ -145,7 +145,6 @@ const internalSteps = [
   'calendarUsing',
   'setShareWith',
   'fileUsing',
-  'isLegacyFileNodeServer',
   'getFilesCapableAccountIds',
 ] as const;
 
@@ -201,7 +200,6 @@ export class JMAPClient extends JmapCore {
       setDefaultIn: (method, accountId, id, using, failure) => this.setDefaultIn(method, accountId, id, using, failure),
       calendarUsing: () => this.domains.calendars.calendarUsing(),
       fileUsing: () => this.domains.files.fileUsing(),
-      isLegacyFileNodeServer: (accountId) => this.domains.files.isLegacyFileNodeServer(accountId),
       setShareWith: (method, accountId, id, principalId, rights, using, failure) => this.domains.shares.setShareWith(method, accountId, id, principalId, rights, using, failure),
       hideFolders: (accountId, ids) => this.domains.mailboxes.hiddenFolders.add(accountId, ids),
     };

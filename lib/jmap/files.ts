@@ -16,8 +16,8 @@ import { scopedId, splitScopedId } from "./scoped-ids";
 import { FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
 import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
 import { folderDepthError, partialCopyError } from "@/lib/file-errors";
-import { mediaTypeEssence, OCTET_STREAM } from "@/lib/media-type";
-import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, numberedFileName, toLegacyRights, withDecodedName } from "./filenode-wire";
+import { mediaTypeEssence } from "@/lib/media-type";
+import { FILE_NODE_MAX_IDS, FILE_NODE_QUERY_PAGE, fromWireFileNode, isDiscoverableOnly, withDecodedName } from "./filenode-wire";
 
 export class FileSteps {
   constructor(private readonly c: ClientHost) {}
@@ -246,9 +246,7 @@ export class FileSteps {
     const node = targetAccountId
       ? { accountId: targetAccountId, id: fileNodeId }
       : this.#resolveFileNodeId(fileNodeId);
-    const accountId = node.accountId;
-    const wireRights = rights && this.isLegacyFileNodeServer(accountId) ? toLegacyRights(rights) : rights;
-    await this.c.setShareWith("FileNode/set", accountId, node.id as string, principalId, wireRights, this.fileUsing(), "Failed to update file share");
+    await this.c.setShareWith("FileNode/set", node.accountId, node.id as string, principalId, rights, this.fileUsing(), "Failed to update file share");
   }
   /**
    * The account and bare id behind a FileNode id. Nodes of shared drives are
@@ -279,15 +277,6 @@ export class FileSteps {
     return this.#fileNodeCapability(accountId || own) ?? this.#fileNodeCapability(own);
   }
   /**
-   * Stalwart before 0.16.6 implements an older File Storage draft (old
-   * rights names, 30-character MIME types, no naming rules). The draft update
-   * added `forbiddenNameChars` to the capability, which tells them apart.
-   */
-  isLegacyFileNodeServer(accountId: string): boolean {
-    const cap = this.#fileNodeCapability(accountId);
-    return !!cap && !("forbiddenNameChars" in cap);
-  }
-  /**
    * Stalwart 1.0 implements File Storage draft 18, which wants `@type` and
    * `mediaType` in a create (see toDraftFileNodeCreate). Of the drafts
    * Stalwart has shipped, only that one lists `supportedNodeTypes`.
@@ -307,13 +296,6 @@ export class FileSteps {
   getMaxFileNodeDepth(accountId?: string): number | null {
     const depth = this.#fileNodeLimits(accountId)?.maxFileNodeDepth;
     return typeof depth === 'number' && depth > 0 ? depth : null;
-  }
-  /** The `type` to create a file node in `accountId` with. */
-  #fileNodeType(accountId: string, type: string | null | undefined): string {
-    // Stalwart 1.0 only takes a bare, valid media type; servers before
-    // 0.16.6 refuse more than 30 characters (most OOXML types).
-    const essence = mediaTypeEssence(type);
-    return this.isLegacyFileNodeServer(accountId) && essence.length > 30 ? OCTET_STREAM : essence;
   }
   /** Namespace a node created in `accountId` the way the listings do. */
   #namespaceFileNode(node: FileNode, accountId: string): FileNode {
@@ -337,8 +319,8 @@ export class FileSteps {
     return parent.id;
   }
   /**
-   * FileNode/set `create` of one node. `onExists: "rename"` (Stalwart 0.16.6+,
-   * ignored before) turns a name clash into "name (2)" instead of a failure.
+   * FileNode/set `create` of one node. `onExists: "rename"` turns a name
+   * clash into "name (2)" instead of a failure.
    */
   async #createFileNodeIn(
     accountId: string,
@@ -347,27 +329,22 @@ export class FileSteps {
   ): Promise<FileNode> {
     // Names from the local file system (uploads) may hold characters the
     // server refuses; store an accepted variant instead of failing the batch.
-    const baseName = acceptedFileName(String(props.name ?? ''), this.getFileNameRules(accountId));
-    for (let attempt = 1; ; attempt++) {
-      const name = attempt === 1 ? baseName : numberedFileName(baseName, attempt);
-      const wire = this.#usesDraftFileNodeCreate(accountId)
-        ? toDraftFileNodeCreate({ ...props, name })
-        : { ...props, name };
-      const result = await invoke(this.c.transport,
-        call("FileNode/set", { accountId, onExists: "rename", create: { n0: wire } }, "fns0"),
-        { onError: 'throw', message: "FileNode/set create failed", serverReason: 'description', jmap: true }, this.fileUsing(),
-      );
-      const created = result.created?.n0;
-      if (created) {
-        // The create response carries only server-set properties; keep the
-        // ones sent so callers can rely on name/parentId/type.
-        return withDecodedName(fromDraftFileNode({ ...wire, ...created } as FileNode));
-      }
-      const err = result.notCreated?.n0;
-      // Servers before 0.16.6 ignore onExists and refuse the clash instead.
-      if (attempt < 20 && /already exists/i.test(err?.description ?? '')) continue;
-      throw jmapError(err?.description || `Failed to create ${what}`, err);
+    const name = acceptedFileName(String(props.name ?? ''), this.getFileNameRules(accountId));
+    const wire = this.#usesDraftFileNodeCreate(accountId)
+      ? toDraftFileNodeCreate({ ...props, name })
+      : { ...props, name };
+    const result = await invoke(this.c.transport,
+      call("FileNode/set", { accountId, onExists: "rename", create: { n0: wire } }, "fns0"),
+      { onError: 'throw', message: "FileNode/set create failed", serverReason: 'description', jmap: true }, this.fileUsing(),
+    );
+    const created = result.created?.n0;
+    if (created) {
+      // The create response carries only server-set properties; keep the
+      // ones sent so callers can rely on name/parentId/type.
+      return withDecodedName(fromDraftFileNode({ ...wire, ...created } as FileNode));
     }
+    const err = result.notCreated?.n0;
+    throw jmapError(err?.description || `Failed to create ${what}`, err);
   }
   async createFileDirectory(name: string, parentId: string | null): Promise<FileNode> {
     const parent = this.#resolveFileNodeId(parentId);
@@ -408,7 +385,7 @@ export class FileSteps {
   async createFileNode(name: string, blobId: string, type: string, _size: number, parentId: string | null): Promise<FileNode> {
     const parent = this.#resolveFileNodeId(parentId);
 
-    const fileProps: Record<string, unknown> = { name, type: this.#fileNodeType(parent.accountId, type), blobId };
+    const fileProps: Record<string, unknown> = { name, type: mediaTypeEssence(type), blobId };
     if (parent.id !== null) {
       fileProps.parentId = parent.id;
     }
@@ -620,7 +597,7 @@ export class FileSteps {
       const props: Record<string, unknown> = { name };
       if (parent !== null) props.parentId = parent;
       if (!isFolderNode(node)) {
-        props.type = this.#fileNodeType(target.accountId, node.type);
+        props.type = mediaTypeEssence(node.type);
         props.blobId = node.blobId;
       }
       const created = await this.#createFileNodeIn(target.accountId, props, 'copy');
