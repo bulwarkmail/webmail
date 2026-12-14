@@ -40,12 +40,27 @@ export const EMAIL_SANITIZE_CONFIG = {
 };
 
 /**
- * Sanitize with `afterAttributes` run on every element once DOMPurify has
- * cleaned its attributes. DOMPurify's hooks are global, so they are removed
- * again before anything else can sanitize.
+ * Style that runs script in browsers long gone (IE's expression()) or names
+ * a script URL. No browser the app supports acts on either, and no mail
+ * needs them: dropped so the output holds what the sanitizer promises.
  */
-function sanitizeWithHook(html: string, config: Config, afterAttributes: (node: Element) => void): string {
-  DOMPurify.addHook('afterSanitizeAttributes', afterAttributes);
+const SCRIPT_IN_STYLE = /expression\s*\(|url\s*\(\s*["']?\s*(?:javascript|vbscript):/i;
+
+function restrictScriptInStyle(node: Element): void {
+  dropStyleDeclarations(node, (plain) => SCRIPT_IN_STYLE.test(plain));
+}
+
+/**
+ * Sanitize with `afterAttributes` run on every element once DOMPurify has
+ * cleaned its attributes, after the style check every sanitizer shares.
+ * DOMPurify's hooks are global, so they are removed again before anything
+ * else can sanitize.
+ */
+function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node: Element) => void): string {
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    restrictScriptInStyle(node);
+    afterAttributes?.(node);
+  });
   try {
     return DOMPurify.sanitize(html, config);
   } finally {
@@ -378,6 +393,7 @@ export function sanitizeI18nHtml(html: string): string {
     }
   });
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    restrictScriptInStyle(node);
     if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
       node.setAttribute('rel', 'noopener noreferrer');
     }
@@ -414,5 +430,5 @@ const PLAIN_TEXT_RENDERED_CONFIG = {
 export function sanitizePlainTextRenderedHtml(html: string): string {
   // target/rel survive the URI check via ADD_URI_SAFE_ATTR (#594); the plaintext
   // linkifier only emits http(s), so no per-scheme handling is needed here.
-  return DOMPurify.sanitize(html, PLAIN_TEXT_RENDERED_CONFIG);
+  return sanitizeWithHook(html, PLAIN_TEXT_RENDERED_CONFIG);
 }
