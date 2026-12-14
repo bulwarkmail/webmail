@@ -576,28 +576,38 @@ export function collapseBlockedImageContainers(html: string): string {
   // Wrapped in <body> so a leading <style> stays in the body instead of being
   // hoisted into <head>, where body.innerHTML below would drop it.
   const doc = parseHtmlSafely(`<body>${html}</body>`);
-  const blockedImages = doc.querySelectorAll('img[data-blocked-src]');
 
-  blockedImages.forEach((img) => {
+  // Each blocked image's container, found once per image; each container is
+  // then judged once, however many images it holds. Judging it again per
+  // image read the whole cell once per image: quadratic in a cell of many.
+  const containers = new Map<HTMLElement, number>();
+  doc.querySelectorAll('img[data-blocked-src]').forEach((img) => {
     let el: HTMLElement | null = img.parentElement;
     while (el && el !== doc.body) {
       if (el.tagName === 'TD' || el.tagName === 'TH' || (el.tagName === 'DIV' && el.parentElement?.tagName === 'TD')) {
-        const hasVisibleText = el.textContent?.replace(/[\s\u00A0]+/g, '').trim();
-        const hasVisibleMedia = el.querySelector('img:not([data-blocked-src]), video, canvas');
-        const hasLinks = el.querySelector('a[href]');
-        if (!hasVisibleText && !hasVisibleMedia && !hasLinks) {
-          el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
-          el.style.display = 'none';
-          el.style.height = '0';
-          el.style.padding = '0';
-          el.style.overflow = 'hidden';
-        }
+        containers.set(el, (containers.get(el) ?? 0) + 1);
         break;
       }
       if (el.tagName === 'TABLE' || el.tagName === 'TR') break;
       el = el.parentElement;
     }
   });
+
+  for (const [el, images] of containers) {
+    const hasVisibleText = el.textContent?.replace(/[\s\u00A0]+/g, '').trim();
+    const hasVisibleMedia = el.querySelector('img:not([data-blocked-src]), video, canvas');
+    const hasLinks = el.querySelector('a[href]');
+    if (hasVisibleText || hasVisibleMedia || hasLinks) continue;
+    el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
+    el.style.display = 'none';
+    el.style.height = '0';
+    el.style.padding = '0';
+    el.style.overflow = 'hidden';
+    // A cell with more than one blocked image has always carried the
+    // collapsed style here (each image collapsed it again); nothing reads it
+    // back, and the output stays as it was.
+    if (images > 1) el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
+  }
 
   return doc.body.innerHTML;
 }
