@@ -38,7 +38,8 @@ describe('failed mailbox pagination during a store refresh', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const request = vi.spyOn(client as unknown as RequestTarget, 'request')
       .mockResolvedValueOnce({ methodResponses: [
-        ['Mailbox/get', { list: [{ id: 'inbox' }, { id: 'child' }], state: 'new-primary' }, '0'],
+        // Too many for one get: Stalwart refuses the whole list (RFC 8620 §5.1).
+        ['error', { type: 'requestTooLarge' }, '0'],
         ['Mailbox/get', { list: [{ id: 'inbox', name: 'Shared Inbox', role: 'inbox' }], state: 'new-shared' }, '1'],
       ] })
       .mockResolvedValueOnce({ methodResponses: [
