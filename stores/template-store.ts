@@ -5,10 +5,10 @@ import {
   exportTemplates as exportUtil,
   importTemplates as importUtil,
   filterTemplates,
-  mergeSyncedTemplates,
   parseSyncedTemplates,
   parseTemplateTombstones,
 } from '@/lib/template-utils';
+import { mergeSyncedTemplates } from '@/lib/template-merge';
 import * as reducer from '@/lib/templates/template-reducer';
 import { registerTemplateSyncBridge } from './settings-sync';
 import { notifyPersonalChange, useAccountTemplatesStore } from './account-templates-store';
