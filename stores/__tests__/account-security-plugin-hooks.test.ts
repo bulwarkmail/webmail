@@ -121,11 +121,11 @@ describe('account security plugin hooks', () => {
     const store = useAccountSecurityStore.getState();
 
     jmap.mockResolvedValueOnce(refused('x:AccountSettings/set'));
-    await expect(store.updateEncryptionAtRest({ type: 'Aes256', publicKeyId: 'pk1' })).rejects.toThrow();
+    await expect(store.updateEncryptionAtRest({ type: 'Enabled', publicKeyId: 'pk1' })).rejects.toThrow();
     expect(changed).not.toHaveBeenCalled();
 
     jmap.mockResolvedValue(updated('x:AccountSettings/set'));
-    await store.updateEncryptionAtRest({ type: 'Aes256', publicKeyId: 'pk1' }).catch(() => {});
+    await store.updateEncryptionAtRest({ type: 'Enabled', publicKeyId: 'pk1' }).catch(() => {});
     await store.updateEncryptionAtRest({ type: 'Disabled', publicKeyId: null }).catch(() => {});
 
     expect(changed.mock.calls).toEqual([[{ enabled: true }], [{ enabled: false }]]);
