@@ -66,6 +66,7 @@ describe('Sidebar favourite folders (#1965)', () => {
       hiddenSharedMailAccounts: {},
       compactSharedMailboxes: false,
       favoriteFolders: {},
+      showFolderTotalCount: false,
       unreadCountStyle: 'count',
     } as never);
   });
@@ -153,6 +154,8 @@ describe('Sidebar favourite folders (#1965)', () => {
   const scheduledRow = () => document.querySelector<HTMLElement>('[data-mailbox-id="__scheduled__"]')!;
 
   it('adds Scheduled from its own menu, with its count, and opens the view', () => {
+    // The pending count is a total, shown as the tree's Scheduled row shows it.
+    useSettingsStore.setState({ showFolderTotalCount: true } as never);
     const onMailboxSelect = vi.fn();
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" showScheduledMailbox scheduledTotal={2} onMailboxSelect={onMailboxSelect} />);
 
