@@ -2031,7 +2031,7 @@ exports[`sanitizer corpus > input 59 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="color:red;/* -webkit-user-drag:auto">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="color:red;/* -webkit-user-drag:auto">x</div>",
-  "sanitizePluginBodyHtml": "<div style="color:red;/* -webkit-user-drag:auto">x</div>",
+  "sanitizePluginBodyHtml": "<div style="color:red">x</div>",
   "sanitizeSignatureHtml": "<div style="color:red;/* -webkit-user-drag:auto">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="color:red;/* -webkit-user-drag:auto">x</div>",
   "stripExternalCssUrls": "<div style="color:red;/* -webkit-user-drag:auto">x</div>",

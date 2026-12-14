@@ -47,6 +47,65 @@ describe('styles in plugin HTML', () => {
     expect(editorHtml(clean)).not.toMatch(/elsewhere\.example|svg\+xml/);
   });
 
+  it('loads nothing from another origin whatever form the style takes', () => {
+    const E = 'https://evil.example/x';
+    const styles = [
+      // A `/*` inside an unquoted url() or a string is not a comment.
+      `background-image:url(cid:a/*), url(${E})`,
+      String.raw`background-image:url(cid:a\2f\2a), url(${E})`,
+      `background-image:image-set("cid:a/*" 1x), url(${E})`,
+      // image-set() mixing url() and strings, in either spelling.
+      `background-image:image-set(url(cid:a) 1x, "${E}" 2x)`,
+      `background-image:-webkit-image-set(url(cid:a) 1x, '${E}' 2x)`,
+      // A value that only exists when the page applies the style.
+      `--u:"${E}";background-image:image-set(var(--u) 1x)`,
+      `background-image:var(--u)`,
+      `background-image:env(--u)`,
+      `background-image:attr(data-u url)`,
+      `--u:url(${E})`,
+      // Escapes and spellings of url.
+      String.raw`background:\75rl(${E})`,
+      String.raw`background:u\72l(${E})`,
+      String.raw`background:\000075rl(${E})`,
+      String.raw`background:\75 rl(${E})`,
+      `background:URL(${E})`,
+      `background:url(\n  ${E}\n)`,
+      String.raw`background:url("\68ttps://evil.example/x")`,
+      String.raw`background:url(\68ttps://evil.example/x)`,
+      `background:url/**/(${E})`,
+      `background:/**/url(${E})`,
+      `background:url(${E}`,
+      `background:url("${E}`,
+      String.raw`background:url(cid:a\29 , url(${E}))`,
+      // Other ways to load a picture.
+      `background:-webkit-cross-fade(url(cid:a), url(${E}), 50%)`,
+      `background:cross-fade(url(${E}) 50%, url(cid:a))`,
+      `background:image("${E}")`,
+      `background:src("${E}")`,
+      `list-style:url(${E})`,
+      `list-style-image:url(${E})`,
+      `cursor:url(${E}), auto`,
+      `mask:url(${E})`,
+      `-webkit-mask-image:url(${E})`,
+      `filter:url(${E}#x)`,
+      `border-image:url(${E}) 30 round`,
+      `content:url(${E})`,
+      `shape-outside:url(${E})`,
+      `behavior:url(${E})`,
+      `-moz-binding:url(${E}#x)`,
+      `@import url(${E})`,
+      // Read differently by the browser than complete text would be.
+      `background:url(cid:a) /* unclosed`,
+      `background:url(cid:a);content:"unclosed`,
+    ];
+    for (const style of styles) {
+      const html = `<p style="${style.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">x</p><img src="cid:a" style="${style.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`;
+      const clean = sanitizePluginBodyHtml(html);
+      expect(clean, style).not.toMatch(/evil\.example|68ttps|var\(|env\(|attr\(/);
+      expect(editorHtml(clean), style).not.toMatch(/evil\.example|68ttps/);
+    }
+  });
+
   it('keeps colours, layout and the images the plugin attached', () => {
     const clean = sanitizePluginBodyHtml([
       '<p style="color:#123456;margin:0 0 8px;font-weight:bold">a</p>',

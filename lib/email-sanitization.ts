@@ -3,7 +3,7 @@ import { applyNewTabToAnchor } from './email-links';
 import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
-import { dropStyleDeclarations, plainDeclaration, type DeclarationScan } from './style-declarations';
+import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -351,22 +351,29 @@ const PLUGIN_BODY_SANITIZE_CONFIG = {
 /** What plugin-authored HTML may load: parts attached to the message, or raster images inside it. */
 const PLUGIN_RESOURCE = /^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i;
 
+/** Functions whose value the browser only knows when it applies the style. */
+const UNKNOWN_UNTIL_APPLIED = new Set(['var', 'env', 'attr']);
+
 /**
- * Whether a style declaration (as plainDeclaration gives it) loads anything
- * but a PLUGIN_RESOURCE: a url() or src() it names, a string in an
- * image-set(), or an @import.
+ * Whether a style declaration could make the browser load anything but a
+ * PLUGIN_RESOURCE, decided on the declaration as the browser reads it (see
+ * scanDeclarations). Every address it names counts: url() and src()
+ * contents, strings in image-set() and the other image functions. So does
+ * anything that can't be decided from the text: a declaration the browser
+ * would read differently (an unterminated string, comment or url()), an
+ * at-rule, a custom property, which can carry an address into another
+ * declaration, and var(), env() or attr(), whose value comes from elsewhere.
+ * For plugin HTML the safe side is to lose a style.
  */
-function styleLoadsFromElsewhere(plain: string): boolean {
-  if (/@import/i.test(plain)) return true;
-  for (const ref of plain.matchAll(/(?:url|src)\(\s*(?:(["'])([\s\S]*?)\1|([^)]*))/gi)) {
-    if (!PLUGIN_RESOURCE.test((ref[2] ?? ref[3] ?? '').trim())) return true;
-  }
-  for (const set of plain.matchAll(/image-set\(([^)]*)/gi)) {
-    for (const ref of set[1].matchAll(/(["'])([\s\S]*?)\1/g)) {
-      if (!PLUGIN_RESOURCE.test(ref[2].trim())) return true;
-    }
-  }
-  return false;
+function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
+  if (declaration.incomplete || declaration.atRule || declaration.property.startsWith('--')) return true;
+  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name))) return true;
+  // `url/**/(https://...)`: the browser reads a word and a bracket and loads
+  // nothing, but older engines read one url(). The scan writes the url()s it
+  // read as `url()` and strings as `""`, so an address after `url(` here is
+  // one written around a comment.
+  if (/(?:url|src)\s*\(\s*[^\s)"]/i.test(declaration.plain)) return true;
+  return [...declaration.urls, ...declaration.imageStrings].some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
 }
 
 /**
@@ -386,7 +393,7 @@ function restrictPluginResources(node: Element): void {
       return;
     }
   }
-  dropStyleDeclarations(node, (declaration) => styleLoadsFromElsewhere(plainDeclaration(declaration.text)));
+  dropStyleDeclarations(node, styleLoadsFromElsewhere);
 }
 
 export function sanitizePluginBodyHtml(html: string): string {

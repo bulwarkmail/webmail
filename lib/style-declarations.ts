@@ -1,5 +1,3 @@
-import { decodeCssEscapes } from './email-external-resources';
-
 /**
  * A style attribute read the way the browser's CSS tokenizer reads it (CSS
  * Syntax 3), in one pass: escapes decoded, comments skipped (but not inside
@@ -313,13 +311,4 @@ export function dropStyleDeclarations(node: Element, drop: (declaration: Declara
   const next = kept.map((part) => part.text).join(';');
   if (next.trim()) node.setAttribute('style', next);
   else node.removeAttribute('style');
-}
-
-/**
- * A declaration's text with CSS escapes decoded and comments taken out.
- * Kept for the plugin rule until it reads the scan instead.
- */
-export function plainDeclaration(declaration: string): string {
-  const decoded = declaration.includes('\\') ? decodeCssEscapes(declaration) : declaration;
-  return decoded.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '');
 }
