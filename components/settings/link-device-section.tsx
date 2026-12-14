@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useAccountSecurityStore } from '@/stores/account-security-store';
 import { useAccountStore } from '@/stores/account-store';
 import { apiFetch, getPathPrefix } from '@/lib/browser-navigation';
+import { clearPairReauthDone, pairReauthDone, parkPairReauthResume } from '@/lib/auth/parked-sign-in';
 import { useConfig } from '@/hooks/use-config';
 import { SectionTitle } from './security-section-parts';
 
@@ -154,11 +155,7 @@ export function LinkDeviceSection() {
       if (!res.ok) throw new Error(`sso/start answered ${res.status}`);
       const { authorize_url, state } = await res.json();
       if (typeof authorize_url !== 'string' || typeof state !== 'string') throw new Error('sso/start answered no URL');
-      // The callback takes the re-auth route only for this state: a flag left
-      // behind by an abandoned round trip must not capture a later login.
-      try {
-        sessionStorage.setItem('pair_reauth_resume', state);
-      } catch { /* sessionStorage unavailable */ }
+      parkPairReauthResume(state);
       window.location.href = authorize_url;
     } catch {
       if (aliveRef.current) setMessage({ text: t('link_device.error'), tone: 'error' });
@@ -306,7 +303,7 @@ export function LinkDeviceSection() {
         setLoading(false);
         // The resume is done only once a mounted section has shown its result.
         if (fromResume) {
-          try { sessionStorage.removeItem('pair_reauth_done'); } catch { /* unavailable */ }
+          clearPairReauthDone();
         }
       }
     }
@@ -321,11 +318,7 @@ export function LinkDeviceSection() {
     createRef.current = create;
   }, [create]);
   useEffect(() => {
-    let resume = false;
-    try {
-      resume = sessionStorage.getItem('pair_reauth_done') === '1';
-    } catch { /* sessionStorage unavailable */ }
-    if (resume) void createRef.current({ fromResume: true });
+    if (pairReauthDone()) void createRef.current({ fromResume: true });
   }, []);
 
   const handleSubmit = (e: React.FormEvent) => {

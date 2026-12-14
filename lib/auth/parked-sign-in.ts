@@ -18,6 +18,8 @@ const MOBILE_REDIRECT_URI_KEY = 'mobile_redirect_uri';
 const MOBILE_STATE_KEY = 'mobile_state';
 const SESSION_EXPIRED_KEY = 'session_expired';
 const EXPIRED_DRAFTS_UNSAVED_KEY = 'session_expired_drafts_unsaved';
+const PAIR_REAUTH_RESUME_KEY = 'pair_reauth_resume';
+const PAIR_REAUTH_DONE_KEY = 'pair_reauth_done';
 /**
  * The client the desktop app registered at a server of the user's own: the
  * token route needs it for the exchange (stores/auth/slot-credentials.ts).
@@ -183,6 +185,30 @@ export function parkDesktopClientId(clientId: string): void {
 
 export function clearDesktopClientId(): void {
   sessionStorage.removeItem(DESKTOP_CLIENT_ID_KEY);
+}
+
+/**
+ * Linking a device sent the user to the provider for a fresh sign-in. The
+ * callback takes the re-auth route only for this state: a flag left behind
+ * by an abandoned round trip must not capture a later login.
+ */
+export function parkPairReauthResume(state: string): void {
+  try {
+    sessionStorage.setItem(PAIR_REAUTH_RESUME_KEY, state);
+  } catch { /* sessionStorage unavailable */ }
+}
+
+/** The callback finished the fresh sign-in: the pairing picks up where it left off. */
+export function pairReauthDone(): boolean {
+  try {
+    return sessionStorage.getItem(PAIR_REAUTH_DONE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function clearPairReauthDone(): void {
+  try { sessionStorage.removeItem(PAIR_REAUTH_DONE_KEY); } catch { /* unavailable */ }
 }
 
 /** The session ended without the user signing out: the login page says so. */
