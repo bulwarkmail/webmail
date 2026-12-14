@@ -1006,7 +1006,7 @@ ${demoMode ? "Demo mode is ON: the login page offers a built-in demo account and
    - \`noThirdPartyTraffic\`: \`true\` keeps the browser off every built-in outside host
      (no Google Maps links on event addresses; see the third-party traffic docs).
    - \`oauthRevokeOnSignOut\`: \`false\` keeps the refresh token valid at the server on
-     sign-out, so Stalwart 1.0 does not ask for consent again on the next sign-in.
+     sign-out, so Stalwart does not ask for consent again on the next sign-in.
    Optional keys: \`demoMode\`, \`jmapServers\`, \`jmapServerAutoPickByDomain\`, the login logo/company/link keys and \`loginShow*\` toggles (same names as the Docker env vars, camelCased).
 3. Allow the browser to talk to the mail server (CORS). In Stalwart, turn on
    the \`usePermissiveCors\` setting of the \`Http\` object: in the web admin
@@ -1021,14 +1021,12 @@ ${demoMode ? "Demo mode is ON: the login page offers a built-in demo account and
    or over JMAP as an administrator: \`x:Http/set\` with
    \`{"update": {"singleton": {"usePermissiveCors": true}}}\`. It applies once
    the settings are reloaded (the \`ReloadSettings\` action) or Stalwart
-   restarts. On the current 1.0 pre-releases \`ReloadSettings\` fails while the
-   stock spam-filter rules are loaded, so restart Stalwart there instead.
-   Stalwart 0.16 and later ignore the \`[http] permissive-cors\` key of the old
-   TOML configuration.
+   restarts. Stalwart ignores the \`[http] permissive-cors\` key of the old TOML
+   configuration.
 
    A reverse-proxy rule works too if it allows your Lite origin with the
    \`Authorization\` and \`Content-Type\` headers on \`/.well-known/jmap\`, \`/jmap/*\`,
-   \`/api/auth\`, \`/auth/token\` and, for Stalwart 1.0, \`/auth/register\`.
+   \`/api/auth\`, \`/auth/token\` and \`/auth/register\`.
 
 ## Host configuration
 
@@ -1144,7 +1142,7 @@ export function unexpectedApiStrings(strings, allowlist = LITE_API_STRING_ALLOWL
 // Stalwart `Application` target (`npm run build:lite -- --target=stalwart`)
 // ---------------------------------------------------------------------------
 //
-// Stalwart 0.16 downloads a zip from the Application's `resourceUrl` and
+// Stalwart downloads a zip from the Application's `resourceUrl` and
 // serves it under `urlPrefix` (crates/common/src/manager/application.rs,
 // crates/http/src/request.rs). The rules that shape this target:
 //
@@ -1183,7 +1181,7 @@ export const STALWART_DEFAULT_PREFIX = "/webmail";
 
 /**
  * First path segments Stalwart routes itself before it ever looks at an
- * Application (crates/http/src/request.rs, 0.16.22), plus the WebUI's own
+ * Application (crates/http/src/request.rs), plus the WebUI's own
  * default Applications. An Application mounted at one of these is
  * unreachable (`mail` and `calendar` included: Stalwart answers
  * /mail/config-v1.1.xml and /calendar/rsvp and 404s everything else there).
@@ -1700,10 +1698,10 @@ ${scriptTag}
 }
 
 /**
- * The bundle manifest Stalwart 1.0 requires at the root of an Application
- * zip (`stalwart-app.json`, checked before it unpacks anything): without it,
- * it refuses the bundle with "Application bundle does not contain a manifest"
- * and serves nothing. 0.16 serves the file like any other.
+ * The bundle manifest Stalwart requires at the root of an Application zip
+ * (`stalwart-app.json`, checked before it unpacks anything): without it, it
+ * refuses the bundle with "Application bundle does not contain a manifest"
+ * and serves nothing.
  */
 export function buildStalwartAppManifest({ version }) {
   return { id: "bulwark-webmail", version };
@@ -1930,7 +1928,7 @@ no server URL, no CORS, no second web server.
 
 Build: ${buildId}
 Locales: ${locales.join(", ")}
-Requires: Stalwart 0.16.6 or later (0.16.19 for \`oauthClientId\`), or 1.0.
+Requires: Stalwart 1.0.3 or later.
 ${demoMode ? "\nDemo mode is ON in this build: the login page offers the built-in demo account.\n" : ""}
 ## Install
 
@@ -1990,15 +1988,10 @@ The resource URL above names one release, so what Stalwart serves only
 changes when you change it: to update, point \`resourceUrl\` at the new
 release's tag and run \`UpdateApps\`, which always downloads again.
 
-What a failed download does depends on the Stalwart version. On 0.16.23 the
-running bundle stays online, as on later 0.16 releases and on 1.0.
-Older 0.16 releases and the 1.0 pre-releases
-unmount the Application and drop the cached copy. The next restart,
-\`UpdateApps\` or reload of the Applications (the other nodes of a cluster
-reload them after \`UpdateApps\`) downloads \`resourceUrl\` again and mounts the
-bundle once that works. On every version, a restart after the cached copy
-has expired, with \`resourceUrl\` unreachable, leaves the Application
-unmounted. So check that \`resourceUrl\` downloads before running
+A failed download leaves the running bundle online. A restart after the
+cached copy has expired, with \`resourceUrl\` unreachable, leaves the
+Application unmounted until a later restart or \`UpdateApps\` (the other
+nodes of a cluster reload the Applications after it) downloads it again. So check that \`resourceUrl\` downloads before running
 \`UpdateApps\` or restarting. Every release also carries
 \`${STALWART_ZIP_NAME}.sha256\`; check a download with
 \`sha256sum -c ${STALWART_ZIP_NAME}.sha256\` before you switch.
@@ -2006,8 +1999,7 @@ unmounted. So check that \`resourceUrl\` downloads before running
 The bundle runs as script on your Stalwart origin, next to the web admin.
 Stalwart checks no hash or signature when it downloads, so a floating URL
 such as \`${latestUrl}\` would run whatever the newest release holds, at the
-next restart or \`UpdateApps\` after \`autoUpdateFrequency\` (on 1.0
-\`autoUpdateInterval\`, default 90 days). Use it only if you accept that in exchange for automatic updates.
+next restart or \`UpdateApps\` after \`autoUpdateInterval\` (default 90 days). Use it only if you accept that in exchange for automatic updates.
 
 Open tabs move to the new build on their next navigation (one full page
 load); a freshly opened tab gets it immediately. Nothing stays stuck on old
@@ -2033,13 +2025,11 @@ server requires registered OAuth clients, register that client id with the
 redirect URI \`https://<your stalwart host>/<prefix>/\` (for example
 \`https://mail.example.com/webmail/\`), once per prefix you mount.
 
-Stalwart 1.0 always requires registered clients. When it knows no client by
-the default name, the app registers one of its own and signs in with that:
-mail, contacts, calendars and files work, but the account's Stalwart
-settings (password, two-factor authentication, app passwords) do not, since
-1.0 only lets a first-party client manage those. For them, create an
-\`OAuthClient\` with client id \`bulwark-webmail\` (or the \`oauthClientId\`
-you set), \`firstParty\` on, and the redirect URI above.
+Stalwart always requires registered clients. When it knows no client by
+the default name, the app registers one of its own and signs in with that.
+Its tokens reach mail, contacts, calendars and files, but not the
+account's Stalwart settings (password, two-factor authentication, app
+passwords): those need a token with more than the data scopes.
 
 ### Single sign-on (OpenID Connect)
 
@@ -2150,13 +2140,11 @@ export function stalwartOauthMeta(clientId) {
 }
 
 /**
- * Stalwart's rewrite of the root index.html (0.16.19+: first occurrence of
- * each literal; 0.16.0-0.16.18 replaced every `<base href="/"` and had no
- * client id support - `legacy: true` emulates that).
+ * Stalwart's rewrite of the root index.html: the first occurrence of each
+ * literal.
  */
-export function stalwartRewriteIndex(html, prefix, oauthClientId, { legacy = false } = {}) {
+export function stalwartRewriteIndex(html, prefix, oauthClientId) {
   const base = `<base href="/${prefix}/"`;
-  if (legacy) return html.split(STALWART_BASE_HREF_LITERAL).join(base);
   let out = html.replace(STALWART_BASE_HREF_LITERAL, () => base);
   if (oauthClientId) out = out.replace(STALWART_OAUTH_META_LITERAL, () => stalwartOauthMeta(oauthClientId));
   return out;
@@ -2168,16 +2156,16 @@ export function stalwartRewriteIndex(html, prefix, oauthClientId, { legacy = fal
  * WebApplications::serve). `entries` maps zip entry names to contents,
  * `prefixes` are the mounted urlPrefix values.
  *
- * @param {{ pathname: string, entries: Map<string, Buffer>, prefixes: string[], oauthClientId?: string, legacy?: boolean }} request
+ * @param {{ pathname: string, entries: Map<string, Buffer>, prefixes: string[], oauthClientId?: string }} request
  * @returns {{ status: number, headers: Record<string, string>, body: Buffer }}
  */
-export function emulateStalwartRequest({ pathname, entries, prefixes, oauthClientId = "", legacy = false }) {
+export function emulateStalwartRequest({ pathname, entries, prefixes, oauthClientId = "" }) {
   const mounted = prefixes.map((p) => String(p).replace(/^\/+|\/+$/g, ""));
   const segments = pathname.split("/");
   const first = segments[1] ?? "";
   const notFound = { status: 404, headers: { "content-type": "application/problem+json" }, body: Buffer.from('{"type":"about:blank","status":404,"title":"Not Found"}') };
   if (!first || isReservedStalwartSegment(first) || !mounted.includes(first)) return notFound;
-  // HttpResponse::redirect answers 302 (verified against 0.16.22).
+  // HttpResponse::redirect answers 302.
   if (segments.length === 2) return { status: 302, headers: { location: `/${first}/` }, body: Buffer.alloc(0) };
   const path = pathname.slice(first.length + 2);
   const direct = entries.get(path);
@@ -2185,7 +2173,7 @@ export function emulateStalwartRequest({ pathname, entries, prefixes, oauthClien
   const name = direct ? path : "index.html";
   const contents = direct ?? entries.get("index.html");
   if (!contents) return notFound;
-  const body = isIndex ? Buffer.from(stalwartRewriteIndex(contents.toString("utf8"), first, oauthClientId, { legacy })) : contents;
+  const body = isIndex ? Buffer.from(stalwartRewriteIndex(contents.toString("utf8"), first, oauthClientId)) : contents;
   return {
     status: 200,
     headers: {

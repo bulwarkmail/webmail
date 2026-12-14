@@ -301,15 +301,13 @@ describe('lite build helpers', () => {
     const readme = buildReadme({ version: '1.10.0', commit: 'abc1234', basePath: '/w', locales: ['en'], jmapServerUrl: 'https://m.example', demoMode: true });
     expect(readme).toContain('# Bulwark Lite 1.10.0 (abc1234)');
     expect(readme).toContain('Demo mode is ON');
-    // Since 0.16 CORS is the registry setting Http.usePermissiveCors (the same
-    // on 1.0); the old TOML key is not read.
+    // CORS is the registry setting Http.usePermissiveCors; the old TOML key is
+    // not read.
     expect(readme).toContain('Settings > Network > HTTP > Security');
     expect(readme).toContain('stalwart-cli update Http --field usePermissiveCors=true');
     expect(readme).toContain('{"update": {"singleton": {"usePermissiveCors": true}}}');
     expect(readme).toContain('ReloadSettings');
-    // The 1.0 pre-releases can't reload settings while the stock spam-filter
-    // rules use a function 1.0 removed; a restart applies the change there.
-    expect(readme).toMatch(/On the current 1\.0 pre-releases `ReloadSettings` fails while the\s+stock spam-filter rules are loaded, so restart Stalwart there instead\./);
+    expect(readme).not.toContain('pre-releases');
     expect(readme).not.toContain('permissive-cors = true');
     expect(readme).toContain('currently `https://m.example`');
     // OAuth / SSO works in Lite once Stalwart serves it (lib/auth/lite-oauth.ts).
@@ -744,13 +742,10 @@ describe('Stalwart target: the entry document', () => {
     expect(html).toMatch(/if \(isForeignFrame\(window, ""\)\) \{\s*serverAllowsFraming\(window, policyNamesFrameAncestors\)/);
   });
 
-  it('survives both Stalwart rewrites, including the pre-0.16.19 replace-all', () => {
+  it('survives the Stalwart rewrite', () => {
     const current = stalwartRewriteIndex(html, 'webmail', 'my"client');
     expect(current).toContain('<base href="/webmail/" />');
     expect(current).toContain('<meta name="oauth-client-id" content="my&quot;client" />');
-    const legacy = stalwartRewriteIndex(html, 'webmail', 'ignored', { legacy: true });
-    expect(legacy).toContain('<base href="/webmail/" />');
-    expect(legacy).toContain('<meta name="oauth-client-id" content="" />');
     expect(stalwartOauthMeta('a&b<c>')).toBe('<meta name="oauth-client-id" content="a&amp;b&lt;c&gt;"');
   });
 
@@ -783,7 +778,7 @@ describe('Stalwart target: the entry document', () => {
     expect(readme).toContain('x:Application/set');
     expect(readme).toContain('sysApplicationCreate');
     expect(readme).toContain('actionUpdateApps');
-    expect(readme).toContain('autoUpdateFrequency');
+    expect(readme).toContain('autoUpdateInterval');
     // Release tags carry no "v" prefix (since 1.3.0); the v-URL 404s.
     expect(readme).toContain(`releases/download/1.10.0/${STALWART_ZIP_NAME}`);
     expect(readme).not.toContain('releases/download/v1.10.0/');
@@ -791,21 +786,17 @@ describe('Stalwart target: the entry document', () => {
     for (const segment of ['`mail`', '`calendar`', '`admin`', '`account`']) expect(readme).toContain(segment);
   });
 
-  it('states the Stalwart floor and what a failed download does on each version', () => {
+  it('states the Stalwart floor and what a failed download does', () => {
     const readme = buildStalwartReadme({ version: '1.10.0', commit: 'abc1234', locales: ['en'], buildId: 'b' });
-    expect(readme).toContain('Requires: Stalwart 0.16.6 or later (0.16.19 for `oauthClientId`), or 1.0.');
-    // Only 0.16.23 keeps the running bundle; 0.16.0-0.16.22 and the 1.0
-    // pre-releases unmount the Application and delete the cached zip, so any
-    // later unpack downloads again: a restart, UpdateApps, or a reload of the
-    // Applications (cluster peers run one after UpdateApps). A restart with an
-    // expired cache and an unreachable URL leaves it unmounted everywhere.
-    expect(readme).not.toContain('A failed download keeps the previous bundle online');
-    expect(readme).toMatch(/On 0\.16\.23 the\s+running bundle stays online/);
-    expect(readme).not.toContain('until a later `UpdateApps` succeeds');
-    expect(readme).toMatch(/Older 0\.16 releases and the 1\.0 pre-releases\s+unmount the Application and drop the cached copy\./);
-    expect(readme).toMatch(/The next restart,\s+`UpdateApps` or reload of the Applications \(the other nodes of a cluster\s+reload them after `UpdateApps`\) downloads `resourceUrl` again and mounts the\s+bundle once that works\./);
-    expect(readme).toMatch(/On every version, a restart after the cached copy\s+has expired/);
+    expect(readme).toContain('Requires: Stalwart 1.0.3 or later.');
+    // Stalwart keeps the running bundle when a download fails (unpack_all,
+    // common/src/manager/application.rs). A restart with an expired cache and
+    // an unreachable URL leaves it unmounted.
+    expect(readme).toMatch(/A failed download leaves the running bundle online\./);
+    expect(readme).toMatch(/A restart after the\s+cached copy has expired, with `resourceUrl` unreachable, leaves the\s+Application unmounted/);
     expect(readme).toMatch(/check that `resourceUrl` downloads before running\s+`UpdateApps`/);
+    expect(readme).not.toContain('0.16');
+    expect(readme).not.toContain('firstParty');
   });
 
   it('says that tokens are sealed and what shares the origin, with the headers a proxy should send', () => {

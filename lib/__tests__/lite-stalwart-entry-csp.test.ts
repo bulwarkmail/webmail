@@ -69,7 +69,6 @@ describe('the policy of Lite served by Stalwart', () => {
       expect(stalwartEntryProblems(served).filter((p) => /polic|inline script/.test(p)), `${prefix} ${client}`).toEqual([]);
       expect(inlineScriptHashes(served)).toEqual(hashes);
     }
-    expect(stalwartRewriteIndex(html, 'webmail', 'ignored', { legacy: true })).toContain(metaPolicy(html));
   });
 
   it('flags an entry whose policy runs any inline script or misses its script', () => {

@@ -16,7 +16,7 @@
 // reserved first segments. The source may be out/ or the zip itself:
 //
 //   node scripts/lite/serve.mjs bulwark-lite-stalwart.zip 4180 --stalwart=/webmail,/bulwark
-//     [--oauth-client-id=my-client] [--legacy] [--upstream=http://127.0.0.1:18081]
+//     [--oauth-client-id=my-client] [--upstream=http://127.0.0.1:18081]
 //
 // `--upstream` forwards Stalwart's own routes (/jmap, /api, /auth,
 // /.well-known, ...) to a real server, so the app stays same-origin with it.
@@ -125,7 +125,6 @@ if (stalwartPrefixes !== undefined) {
   const prefixes = stalwartPrefixes.split(",").map((p) => p.trim()).filter(Boolean);
   if (prefixes.length === 0) throw new Error("--stalwart needs at least one prefix, e.g. --stalwart=/webmail");
   const oauthClientId = flag("oauth-client-id") ?? "";
-  const legacy = flag("legacy") !== undefined;
   const upstream = flag("upstream");
   let entries = loadEntries(root);
   let loadedAt = Date.now();
@@ -138,15 +137,14 @@ if (stalwartPrefixes !== undefined) {
         loadedAt = Date.now();
       }
     } catch {
-      // Keep the previous bundle, as Stalwart 0.16.23 does on a failed
-      // refresh; older 0.16 releases and the 1.0 pre-releases unmount it.
+      // Keep the previous bundle, as Stalwart does on a failed refresh.
     }
     if (upstream && isReservedStalwartSegment(url.pathname.split("/")[1] ?? "")) return proxy(req, res, upstream);
-    const { status, headers, body } = emulateStalwartRequest({ pathname: url.pathname, entries, prefixes, oauthClientId, legacy });
+    const { status, headers, body } = emulateStalwartRequest({ pathname: url.pathname, entries, prefixes, oauthClientId });
     res.writeHead(status, headers);
     res.end(req.method === "HEAD" ? undefined : body);
   }).listen(port, () => {
-    console.log(`[lite] Stalwart emulator: ${root} (${entries.size} entries) at ${prefixes.map((p) => `http://localhost:${port}${p.replace(/\/+$/, "")}/`).join(", ")}${upstream ? `, upstream ${upstream}` : ""}${legacy ? " (0.16.0-0.16.18 rewrite)" : ""}`);
+    console.log(`[lite] Stalwart emulator: ${root} (${entries.size} entries) at ${prefixes.map((p) => `http://localhost:${port}${p.replace(/\/+$/, "")}/`).join(", ")}${upstream ? `, upstream ${upstream}` : ""}`);
   });
 } else {
   createServer((req, res) => {
