@@ -11,6 +11,7 @@
 import type { EmailReadView, EmailSummary, MailboxView } from '../plugin-types';
 import type { Email, Mailbox } from '../jmap/types';
 import type { IJMAPClient } from '../jmap/client-interface';
+import type { ApiMethods } from './api-method';
 import { useEmailStore } from '@/stores/email-store';
 import { isAggregateListView, resolveEmailBlobContext } from '@/stores/email/routing';
 import { useAuthStore } from '@/stores/auth-store';
@@ -390,3 +391,19 @@ export async function doEmailArchive(pluginId: string, emailIdsArg: unknown, acc
   assertMoveRate(method, pluginId);
   await useEmailStore.getState().moveEmailsToMailbox(client, emailIds, archive.id);
 }
+
+export const MAIL_METHODS: ApiMethods = {
+  // Reading mail: one message with its text, a page of a folder, the folders.
+  'email.get': { permission: 'email:read', run: (_plugin, args) => doEmailGet(args[0], args[1]) },
+  'email.list': { permission: 'email:read', run: (_plugin, args) => doEmailList(args[0]) },
+  'email.search': { permission: 'email:read', run: (_plugin, args) => doEmailSearch(args[0]) },
+  'mailboxes.list': { permission: 'email:read', run: () => doMailboxesList() },
+  // The bytes of one attachment of a given message, or of the message
+  // itself. Unlike jmap.fetchBlob these only reach blobs of a message the
+  // plugin names, so the untrusted tier may call them.
+  'email.getAttachment': { permission: 'email:blob-read', run: (_plugin, args) => doEmailGetAttachment(args[0], args[1], args[2]) },
+  'email.getRaw': { permission: 'email:blob-read', run: (_plugin, args) => doEmailGetRaw(args[0], args[1]) },
+  // Moving messages between the account's folders, archive included.
+  'email.move': { permission: 'email:write', run: (plugin, args) => doEmailMove(plugin.id, args[0], args[1], args[2]) },
+  'email.archive': { permission: 'email:write', run: (plugin, args) => doEmailArchive(plugin.id, args[0], args[1]) },
+};

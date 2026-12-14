@@ -22,6 +22,13 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The session's JMAP client, or an error that names no method. */
+export function requireClient(): IJMAPClient {
+  const { client } = useAuthStore.getState();
+  if (!client) throw new Error('No active session');
+  return client;
+}
+
 /** The session's JMAP client, or an error naming the method. */
 export function sessionClient(method: string): IJMAPClient {
   const { client } = useAuthStore.getState();

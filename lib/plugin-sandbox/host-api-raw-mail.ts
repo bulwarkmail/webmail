@@ -1,0 +1,301 @@
+// Raw message bytes: blobs by id, raw send, submission and import, and the
+// files the user just attached. All but uploadBlob and upfiles.get are for
+// the privileged tier only.
+
+import type { ApiMethods } from './api-method';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { labelRawSend } from '@/lib/outgoing/classification-raw';
+import { completesComposeTakeover, composeTakeoverOptions, trackRawSend } from '@/lib/outgoing/compose-takeover';
+import { noteUnconfirmedRawSend, rawMessageId, reconcileRawSend } from '@/lib/outgoing/unconfirmed-raw-sends';
+import { takeoverSubmission, withTakeoverHeaders } from '@/lib/outgoing/takeover-headers';
+import { getOutboxHooks } from '@/lib/offline/outbox-hooks';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { isServerSetKeyword } from '../jmap/server-keywords';
+import { fileStorage } from '../plugin-storage';
+import { generateUUID } from '../utils';
+import { readFileName, readMediaType, sessionClient } from './host-api-input';
+
+/**
+ * Fetch the raw bytes of a blob by id, using the host's authenticated JMAP
+ * client. The plugin decides WHICH blobId to fetch (e.g. a pkcs7-mime part, or
+ * the full RFC822 message blob) and runs its own detection; the host only
+ * exposes the byte-fetch primitive. Returns a Uint8Array (structured-cloneable
+ * across the postMessage boundary).
+ */
+async function doJmapFetchBlob(blobId: string, opts?: { name?: string; type?: string, rangeHeader?: number }): Promise<Uint8Array> {
+  if (typeof blobId !== 'string' || !blobId) throw new Error('jmap.fetchBlob: blobId required');
+  const { client } = useAuthStore.getState();
+  if (!client) throw new Error('jmap.fetchBlob: no active session');
+  const buf = await client.fetchBlobArrayBuffer(blobId, opts?.name, opts?.type, undefined, opts?.rangeHeader);
+  return new Uint8Array(buf);
+}
+
+/** Largest blob a plugin may upload when the server names no limit of its own. */
+export const MAX_PLUGIN_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+/**
+ * jmap.uploadBlob: bytes from the plugin, checked like the attachment refs a
+ * plugin hands the composer (readBlobRefs): a real file name, a media type,
+ * and no more than the server accepts (its maxSizeUpload, or 50 MB when it
+ * names none).
+ */
+async function doJmapUploadBlob(content: unknown, name: unknown, type: unknown): Promise<{ blobId: string; size: number; type: string; }> {
+  const method = 'jmap.uploadBlob';
+  const bytes = content instanceof Uint8Array ? content
+    : content instanceof ArrayBuffer ? new Uint8Array(content)
+    : null;
+  if (!bytes) throw new Error(`${method}: content must be a Uint8Array or ArrayBuffer`);
+  const fileName = readFileName(name, method, 'name');
+  const mediaType = readMediaType(type, method, 'type');
+  const client = sessionClient(method);
+  const serverLimit = client.getMaxSizeUpload();
+  const limit = serverLimit > 0 ? serverLimit : MAX_PLUGIN_UPLOAD_BYTES;
+  if (bytes.byteLength > limit) {
+    throw new Error(`${method}: content is ${bytes.byteLength} bytes, more than the ${limit} bytes allowed`);
+  }
+  const file = new File([bytes as BlobPart], fileName, { type: mediaType });
+  return await client.uploadBlob(file);
+}
+
+interface JmapSubmitRawOptions {
+  delayedUntil?: string;
+  envelopeRecipients?: string[];
+  /** The `labelToken` of the onComposeSend request this send completes. */
+  labelToken?: string;
+}
+
+/**
+ * Submit a fully-formed raw RFC822 message (e.g. one a plugin has signed and/or
+ * encrypted) via the host's raw-send path, which also files it into Sent. The
+ * plugin passes raw bytes; the host wraps them in a Blob.
+ */
+async function doJmapSendRaw(
+  rawBytes: ArrayBuffer | ArrayBufferView,
+  identityId: string,
+  opts?: JmapSubmitRawOptions,
+  pluginId = '',
+): Promise<unknown> {
+  if (typeof identityId !== 'string' || !identityId) throw new Error('jmap.sendRaw: identityId required');
+  const { client } = useAuthStore.getState();
+  if (!client) throw new Error('jmap.sendRaw: no active session');
+  const view = rawBytes instanceof ArrayBuffer
+    ? new Uint8Array(rawBytes)
+    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+  // Copy into a fresh ArrayBuffer-backed array so the Blob part is definitely
+  // ArrayBuffer (not SharedArrayBuffer) — also detaches from the caller's view.
+  const copy = new Uint8Array(view.byteLength);
+  copy.set(view);
+  // The classification label goes into the top-level header block, outside
+  // what the plugin signed or encrypted (lib/outgoing/classification-raw.ts).
+  let submitted: (() => void) | undefined;
+  const labelled = labelRawSend(copy, identityId, opts?.labelToken, done => { submitted = done; });
+  // So do the Reply-To, read receipt and priority of the composer send this
+  // completes: the plugin isn't told about them (lib/outgoing/takeover-headers.ts).
+  const takeover = composeTakeoverOptions(pluginId, identityId);
+  const complete = withTakeoverHeaders(labelled, takeover);
+  const submission = takeoverSubmission(takeover);
+  const blob = new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' });
+  const result = await trackRawSend(pluginId, identityId, true, () => sendOnce(client, complete, true, () =>
+    useEmailStore.getState().sendRawEmail(
+      client,
+      blob,
+      identityId,
+      opts?.delayedUntil,
+      opts?.envelopeRecipients,
+      // Completing the composer's send: offline mode may keep it (#523). Its
+      // delivery notifications and required TLS go to the server with it.
+      { outbox: completesComposeTakeover(pluginId, identityId), ...(submission ? { submission } : {}) },
+    )));
+  submitted?.();
+  return result;
+}
+
+/**
+ * submit a fully-formed raw RFC822 message without putting it in sent box. 
+ */
+async function doJmapSubmitRaw(
+  rawBytes: ArrayBuffer | ArrayBufferView,
+  identityId: string,
+  opts?: JmapSubmitRawOptions,
+  pluginId = '',
+): Promise<unknown> {
+  if (typeof identityId !== 'string' || !identityId) {
+    throw new Error('jmap.submitRaw: identityId required');
+  }
+
+  const { client } = useAuthStore.getState();
+  if (!client) {
+    throw new Error('jmap.submitRaw: no active session');
+  }
+
+  const view = rawBytes instanceof ArrayBuffer
+    ? new Uint8Array(rawBytes)
+    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+  
+  const copy = new Uint8Array(view.byteLength);
+  copy.set(view);
+  let submitted: (() => void) | undefined;
+  const labelled = labelRawSend(copy, identityId, opts?.labelToken, done => { submitted = done; });
+  const takeover = composeTakeoverOptions(pluginId, identityId);
+  const complete = withTakeoverHeaders(labelled, takeover);
+  const submission = takeoverSubmission(takeover);
+  const blob = new Blob([complete.buffer as ArrayBuffer], { type: 'message/rfc822' });
+
+  // Completing the composer's send while offline: kept in the outbox (#523).
+  const outbox = completesComposeTakeover(pluginId, identityId) ? getOutboxHooks() : null;
+  if (outbox?.shouldQueue(client)) {
+    const queued = await outbox.queueRaw(client, blob, { identityId, delayedUntil: opts?.delayedUntil, envelopeRecipients: opts?.envelopeRecipients, submitOnly: true, ...(submission ? { submission } : {}) });
+    submitted?.();
+    return queued;
+  }
+
+  const result = await trackRawSend(pluginId, identityId, false, () => sendOnce(client, complete, false, () =>
+    client.submitRawEmail(
+      blob,
+      identityId,
+      opts?.delayedUntil,
+      opts?.envelopeRecipients,
+      undefined,
+      submission,
+    )));
+  submitted?.();
+  return result;
+}
+
+/**
+ * A raw send of `bytes`, unless an earlier send of the same message may have
+ * gone out and the server doesn't show that it didn't (unconfirmed-raw-sends.ts).
+ */
+async function sendOnce<T>(client: IJMAPClient, bytes: Uint8Array, copyKept: boolean, send: () => Promise<T>): Promise<T> {
+  const login = useAuthStore.getState().activeAccountId;
+  const messageId = rawMessageId(bytes);
+  await reconcileRawSend(client, login, messageId, copyKept);
+  try {
+    return await send();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'SendUnconfirmedError') noteUnconfirmedRawSend(login, messageId);
+    throw error;
+  }
+}
+
+interface JmapImportRawOptions {
+  keywords?: Record<string, boolean>;
+  accountId?: string;
+}
+
+/**
+ * Import a fully-formed raw RFC822 message into the user's mailbox.
+ */
+async function doJmapImportRaw(
+  rawBytes: ArrayBuffer | ArrayBufferView,
+  mailboxRoles: string[],
+  opts?: JmapImportRawOptions,
+): Promise<string> {
+
+  const { client } = useAuthStore.getState();
+  if (!client) {
+    throw new Error('jmap.importRaw: no active session');
+  }
+  let mailboxIds: Record<string, boolean> = {};
+
+    const mailboxes = await client.getMailboxes();
+    for (const role of mailboxRoles) {
+      const mailbox = mailboxes.find(mb => mb.role === role);
+      if (!mailbox) {
+        throw new Error(`Mailbox with role "${role}" not found`);
+      }
+      mailboxIds[mailbox.id] = true;
+    }
+
+    if (Object.keys(mailboxIds).length === 0) {
+      throw new Error('No valid mailboxes found for the specified roles');
+    }
+  const view = rawBytes instanceof ArrayBuffer
+    ? new Uint8Array(rawBytes)
+    : new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
+  
+  const copy = new Uint8Array(view.byteLength);
+  copy.set(view);
+  const blob = new Blob([copy.buffer], { type: 'message/rfc822' });
+
+  // Stalwart 1.0 sets the attachment keyword an imported message deserves and
+  // keeps any other it is given: a `$hasattachment` from the plugin would make
+  // `hasAttachment` true for a message without attachments.
+  const keywords = opts?.keywords
+    ? Object.fromEntries(Object.entries(opts.keywords).filter(([keyword]) => !isServerSetKeyword(keyword)))
+    : undefined;
+
+  return client.importRawEmail(
+    blob,
+    mailboxIds,
+    keywords,
+    opts?.accountId,
+  );
+}
+
+// ─── Uploaded files in IndexedDB (privileged tier) ──────────────────────────
+
+async function getFile(fileID:string): Promise<File | null> {
+  return await fileStorage.getFile(fileID)
+}
+
+async function saveFile(formerFileID:string, file: File): Promise<string> {
+  const fileId = generateUUID();
+  await fileStorage.saveFile(fileId, file);
+  await fileStorage.deleteFile(formerFileID);
+  return fileId;
+}
+
+export const RAW_MAIL_METHODS: ApiMethods = {
+  'jmap.fetchBlob': {
+    permission: 'email:blob-read',
+    privileged: true,
+    run: (_plugin, args) => doJmapFetchBlob(args[0] as string, args[1] as { name?: string; type?: string, rangeHeader?: number } | undefined),
+  },
+  // Not privileged-only: the composer's `composer-attachment-source` slot is
+  // built for untrusted plugins that upload a file (from cloud storage, say)
+  // and hand the blob id to onAttach.
+  'jmap.uploadBlob': { permission: 'email:blob-write', run: (_plugin, args) => doJmapUploadBlob(args[0], args[1], args[2]) },
+  'jmap.sendRaw': {
+    permission: 'email:raw-send',
+    privileged: true,
+    run: (plugin, args) => doJmapSendRaw(
+      args[0] as ArrayBuffer | ArrayBufferView,
+      args[1] as string,
+      args[2] as JmapSubmitRawOptions | undefined,
+      plugin.id,
+    ),
+  },
+  'jmap.submitRaw': {
+    permission: 'email:raw-send',
+    privileged: true,
+    run: (plugin, args) => doJmapSubmitRaw(
+      args[0] as ArrayBuffer | ArrayBufferView,
+      args[1] as string,
+      args[2] as JmapSubmitRawOptions | undefined,
+      plugin.id,
+    ),
+  },
+  'jmap.importRaw': {
+    permission: 'email:raw-send',
+    privileged: true,
+    run: (_plugin, args) => doJmapImportRaw(
+      args[0] as ArrayBuffer | ArrayBufferView,
+      args[1] as string[],
+      args[2] as { keywords?: Record<string, boolean>; accountId?: string } | undefined,
+    ),
+  },
+  // upfiles.get reads back a just-attached file (see onBeforeBlobUpload) and
+  // is a read: it sits behind email:blob-read and is not tier-gated. It is
+  // not arbitrary message bytes from the server (those stay behind
+  // jmap.fetchBlob). The id is not a secret from the plugin:
+  // onBeforeBlobUpload hands it to every registered handler, so any
+  // untrusted plugin granted email:blob-read can read the bytes of every
+  // file the user attaches. That grant is what the consent dialog for
+  // email:blob-read says out loud.
+  'upfiles.get': { permission: 'email:blob-read', run: (_plugin, args) => getFile(args[0] as string) },
+  // Replacing the bytes of a file the user is about to send is strictly more
+  // dangerous than reading them, so the write stays privileged-only.
+  'upfiles.save': { permission: 'email:blob-write', privileged: true, run: (_plugin, args) => saveFile(args[0] as string, args[1] as File) },
+};
