@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Saada kui",
       "default_identity": "Vaikimisi identiteet",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Lemmik",
       "cancel": "Tühista",
       "create": "Loo",
@@ -3463,7 +3467,8 @@
       "import": "Impordi",
       "validation": {
         "empty": "Malli nimi on kohustuslik",
-        "too_long": "Malli nimi tohib olla kuni 200 tähemärki"
+        "too_long": "Malli nimi tohib olla kuni 200 tähemärki",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

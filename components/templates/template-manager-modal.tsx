@@ -242,6 +242,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
             <TemplateForm
               categorySource={templates}
               shared={!isPersonal}
+              sharedMailboxEmail={source?.kind === 'team' ? source.name : undefined}
               busy={busy}
               onSave={handleSave}
               onCancel={() => void requestCloseForm()}
@@ -257,6 +258,7 @@ export function TemplateManagerModal({ isOpen, onClose, accountId }: TemplateMan
               template={templates.find((tpl) => tpl.id === editingId)}
               categorySource={templates}
               shared={!isPersonal}
+              sharedMailboxEmail={source?.kind === 'team' ? source.name : undefined}
               busy={busy}
               onSave={handleSave}
               onCancel={() => void requestCloseForm()}

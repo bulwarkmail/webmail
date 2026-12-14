@@ -21,6 +21,7 @@ import { debug } from '@/lib/debug';
 import { useAccountTemplatesStore, type TeamTemplates } from '@/stores/account-templates-store';
 import { clientFor, hasMetadata, type TemplateClient } from './account-clients';
 import { isTooLargeForMetadata, templateKey, templateValue, templatesFromMetadata } from './metadata-templates';
+import { parseTemplateSender } from '@/lib/template-utils';
 import type { TemplateSaveResult } from './template-sources';
 
 /**
@@ -132,13 +133,16 @@ export async function saveTeamTemplate(
   const client = clientFor(localAccountId);
   if (!client || !hasMetadata(client, groupAccountId)) return 'failed';
   // Identities are each member's own, a favourite is a personal choice,
-  // and blind copies don't belong in something the whole team uses.
+  // and blind copies don't belong in something the whole team uses. A
+  // sender address is shared like the rest of the template; each member's
+  // composer resolves it against their own identities.
   const recipients = template.defaultRecipients
     ? { to: template.defaultRecipients.to, cc: template.defaultRecipients.cc }
     : undefined;
   const shared: EmailTemplate = {
     ...template,
     identityId: undefined,
+    sender: parseTemplateSender(template.sender),
     isFavorite: false,
     defaultRecipients: recipients && (recipients.to?.length || recipients.cc?.length) ? recipients : undefined,
   };

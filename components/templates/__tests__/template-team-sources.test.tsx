@@ -86,14 +86,18 @@ describe('team templates in the manager', () => {
     fireEvent.click(screen.getByTestId('template-source-tab-team'));
     expect(screen.getByTestId('template-source-note')).toHaveTextContent('team_note');
     fireEvent.click(screen.getByRole('button', { name: 'add' }));
-    // A team template has no sending identity and no favourite.
+    // A team template keeps its sender as an address, and has no favourite.
     expect(screen.queryByText('favorite')).toBeNull();
     fireEvent.change(screen.getByPlaceholderText('name_placeholder'), { target: { value: 'For the team' } });
+    fireEvent.change(screen.getByLabelText('identity'), { target: { value: 'mailbox' } });
     fireEvent.click(screen.getByRole('button', { name: 'create' }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0]).toBe('a1');
     expect(save.mock.calls[0][1]).toBe('g1');
-    expect(save.mock.calls[0][2]).toMatchObject({ name: 'For the team' });
+    expect(save.mock.calls[0][2]).toMatchObject({
+      name: 'For the team',
+      sender: { mode: 'mailbox', email: 'team@example.org' },
+    });
   });
 
   it('keeps what the user typed when the server refuses it', async () => {
