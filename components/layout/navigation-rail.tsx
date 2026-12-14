@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Mail, Plus, Puzzle, Calendar, ListCheck, Users, Folder } from "@/components/icons";
-import { iconForName } from "@/components/icons";
-import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
+import { Mail, Calendar, ListCheck, Users, Folder } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
 import { useThemeStore } from "@/stores/theme-store";
 import { useShallow } from "zustand/react/shallow";
@@ -23,20 +21,21 @@ import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { withBasePath } from "@/lib/browser-navigation";
-import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
-import { usePluginPages, pluginPageHref, isPluginPageActive } from "@/hooks/use-plugin-pages";
+import { interceptLeave } from "@/lib/leave-guard";
+import { usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
 import { writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
 import { usePrefetchAfterStart } from "@/hooks/use-prefetch-after-start";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
-import { useSidebarAppBadges, type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
+import { useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
 import { useRailOverflow } from "@/hooks/use-rail-overflow";
-import { type MoreEntry, type NavItem, type RailItemId } from "@/components/layout/navigation-rail/rail-items";
+import { type NavItem, type RailItemId } from "@/components/layout/navigation-rail/rail-items";
 import { renderRailFooter } from "@/components/layout/navigation-rail/rail-footer";
 import { renderRailEntries } from "@/components/layout/navigation-rail/rail-entries";
 import { renderPhoneTabBar } from "@/components/layout/navigation-rail/tab-bar";
+import { moreMenuEntries } from "@/components/layout/navigation-rail/more-entries";
 
 interface NavigationRailProps {
   orientation?: "vertical" | "horizontal";
@@ -290,79 +289,11 @@ export function NavigationRail({
 
   const quotaUsagePercent = quota && quota.total > 0 ? Math.min((quota.used / quota.total) * 100, 100) : 0;
 
-  // The entries that do not fit, as More's menu lists them: their counts and
-  // marks under the same style, each going where its entry goes.
-  const countText = (count: number) => (count > 99 ? "99+" : String(count));
-  const menuCount = (count: number) => (unreadCountStyle === 'dot' ? "•" : countText(count));
-  const menuMark = (mark: SidebarAppBadgeView["mark"]) => {
-    if (!mark) return undefined;
-    if ('state' in mark) return `${mark.last !== null ? countText(mark.last) : ""}${mark.symbol}`;
-    return 'dot' in mark ? "•" : countText(mark.number);
-  };
-  const openSidebarApp = (app: (typeof visibleSidebarApps)[number]) => {
-    if (activeAppId === app.id) {
-      onCloseInlineApp?.();
-    } else if (app.openMode === 'tab') {
-      window.open(app.url, '_blank', 'noopener,noreferrer');
-    } else {
-      onInlineApp?.(app.id, app.url, app.name);
-    }
-  };
-  const moreEntries: MoreEntry[] = [];
-  for (const item of visibleItems) {
-    if (onRail(`app:${item.id}`)) continue;
-    moreEntries.push({
-      key: `app:${item.id}`,
-      icon: item.icon,
-      label: t(item.labelKey),
-      badge: badgeShown(item) ? menuCount(item.badge!) : undefined,
-      counted: badgeShown(item),
-      current: getIsActive(item.href, item.id),
-      // As the entry's link: a host that does not take it lets it navigate.
-      open: () => leaveWhenAllowed(() => {
-        if (onNavigate) {
-          if (onNavigate(item.id as RailItemId) === false) router.push(item.href);
-          return;
-        }
-        if (activeAppId) onCloseInlineApp?.();
-        router.push(item.href);
-      }),
-    });
-  }
-  for (const page of pluginPages) {
-    if (onRail(`page:${page.pluginId}/${page.id}`)) continue;
-    moreEntries.push({
-      key: `page:${page.pluginId}/${page.id}`,
-      icon: iconForName(page.icon) ?? Puzzle,
-      label: page.title,
-      badge: pageBadgeShown(page) ? menuCount(page.badge!) : undefined,
-      counted: pageBadgeShown(page),
-      current: !activeAppId && isPluginPageActive(pathname, page),
-      open: () => leaveWhenAllowed(() => {
-        if (activeAppId) onCloseInlineApp?.();
-        router.push(pluginPageHref(page));
-      }),
-    });
-  }
-  for (const app of visibleSidebarApps) {
-    if (onRail(`sidebar-app:${app.id}`)) continue;
-    moreEntries.push({
-      key: `sidebar-app:${app.id}`,
-      icon: ({ className }) => <SidebarAppIcon app={app} className={className} />,
-      label: app.name,
-      badge: menuMark(appBadge(app).mark),
-      counted: (() => { const mark = appBadge(app).mark; return !!mark && !('state' in mark); })(),
-      current: activeAppId === app.id,
-      open: () => openSidebarApp(app),
-    });
-  }
-  if (sidebarAppsEnabled && onManageApps && !onRail("add-app")) {
-    moreEntries.push({ key: "add-app", icon: Plus, label: t("add_app"), current: false, counted: false, open: onManageApps });
-  }
-  // A dot on More while an entry in it shows a count; More drawn as the
-  // current entry while the open page's entry is in it.
-  const moreMarked = moreEntries.some((entry) => entry.counted);
-  const moreCurrent = moreEntries.some((entry) => entry.current);
+  const { openSidebarApp, moreEntries, moreMarked, moreCurrent } = moreMenuEntries({
+    activeAppId, appBadge, badgeShown, getIsActive, onCloseInlineApp, onInlineApp, onManageApps, onNavigate,
+    onRail, pageBadgeShown, pathname, pluginPages, router, sidebarAppsEnabled, t, unreadCountStyle,
+    visibleItems, visibleSidebarApps,
+  });
 
   return (
     <div
