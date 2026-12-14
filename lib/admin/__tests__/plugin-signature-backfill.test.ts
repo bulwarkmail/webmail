@@ -513,6 +513,27 @@ describe('a damaged registry entry', () => {
   });
 });
 
+describe('changes to a damaged registry entry', () => {
+  beforeEach(() => {
+    installedWithoutSignatures();
+    writeRegistry([{ ...entry('alpha'), permissions: 'email:send' } as never, entry('beta'), entry('gamma')]);
+  });
+
+  it("answer an admin's switch with the entry as every reader sees it", async () => {
+    const { registry } = await modules();
+    expect(await registry.updatePluginMeta('alpha', { enabled: false })).toMatchObject({ enabled: false, permissions: [], damaged: 'permissions is not a list' });
+  });
+
+  it('keep nothing of it for rollback when it is installed again', async () => {
+    const { registry } = await modules();
+    const code = 'module.exports = { activate() { return "alpha 2"; } };';
+    await registry.savePlugin({ ...entry('alpha', code), version: '2.0.0' } as never, code);
+    const { listHistory } = await import('../extension-history');
+    expect(await listHistory('plugin', 'alpha')).toEqual([]);
+    expect((await registry.getPluginRegistry()).plugins.find((p) => p.id === 'alpha')).toMatchObject({ version: '2.0.0', permissions: ['ui:toolbar'] });
+  });
+});
+
 // A store writer swaps a plugin's code and deletes both signature files: it looks like an
 // install from before 1.15. With a default tier it must still not be signed with others
 // when it sends mail, writes filters or embeds a site.

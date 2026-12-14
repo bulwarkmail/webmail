@@ -110,7 +110,8 @@ export interface ServerPlugin {
   source?: ExtensionSource;
   /**
    * Set on read when the stored entry's lists or credentials have the wrong
-   * shape (getPluginRegistry): what is wrong. Never stored.
+   * shape (getPluginRegistry): what is wrong. Not written to the registry,
+   * and a damaged entry isn't kept for rollback either (savePluginNow).
    */
   damaged?: string;
   /**
@@ -447,7 +448,9 @@ async function savePluginNow(
   // a replacement worth keeping.
   if (current) {
     await forgetVersion('plugin', plugin.id, plugin.version);
-    if (current.version !== plugin.version || current.bundleHash !== bundleHash) {
+    // A damaged entry is read with its lists emptied (wellFormed) and could never be signed
+    // again: nothing worth going back to.
+    if (!current.damaged && (current.version !== plugin.version || current.bundleHash !== bundleHash)) {
       const currentCode = await readText('plugins', `${plugin.id}.js`);
       if (currentCode !== null) await snapshotPlugin(current, currentCode);
     }
@@ -500,7 +503,8 @@ async function updatePluginMetaNow(id: string, updates: Partial<Pick<ServerPlugi
     updated = registry.plugins[idx];
     return true;
   });
-  return updated;
+  // As every reader sees it: a damaged entry with its lists emptied and marked.
+  return updated ? wellFormed(updated) : null;
 }
 
 export async function deletePlugin(id: string): Promise<boolean> {
