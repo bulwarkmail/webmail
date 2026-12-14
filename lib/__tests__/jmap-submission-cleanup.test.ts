@@ -380,7 +380,7 @@ function createClient({ stalwart = true, accounts = ['account-1'], maxObjectsInS
       'urn:ietf:params:jmap:core': { maxObjectsInSet, maxObjectsInGet },
       'urn:ietf:params:jmap:mail': {},
       'urn:ietf:params:jmap:submission': {},
-      ...(stalwart ? { 'urn:stalwart:jmap': {} } : {}),
+      ...(stalwart ? { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} } : {}),
     },
     session: {
       primaryAccounts: {
@@ -392,7 +392,7 @@ function createClient({ stalwart = true, accounts = ['account-1'], maxObjectsInS
         accountCapabilities: {
           'urn:ietf:params:jmap:mail': {},
           'urn:ietf:params:jmap:submission': submissionCapability,
-          ...(stalwart ? { 'urn:stalwart:jmap': {} } : {}),
+          ...(stalwart ? { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} } : {}),
         },
       }])),
     },

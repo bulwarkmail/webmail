@@ -497,8 +497,11 @@ describe('JMAPClient post-send mailbox filing', () => {
     // Stalwart files a held send at once, so a refusal there is a real one.
     vi.restoreAllMocks();
     const stalwart = heldClient();
-    (stalwart as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> } })
-      .session.accounts['submission-account-1'].accountCapabilities['urn:stalwart:jmap'] = {};
+    Object.assign(
+      (stalwart as unknown as { session: { accounts: Record<string, { accountCapabilities: Record<string, unknown> }> } })
+        .session.accounts['submission-account-1'].accountCapabilities,
+      { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} },
+    );
     mockSendEmailFlow(undefined, undefined, refused, pending);
     expect((await send(stalwart, later())).filingError).toBe(description);
   });
