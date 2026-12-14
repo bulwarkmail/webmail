@@ -44,7 +44,6 @@ export const hybridSignatureId = (id: string) => `${id}.sig.json`;
 export const sha256Hex = (code: string) => createHash('sha256').update(code).digest('hex');
 const signing = () => import('./plugin-signing');
 
-
 /** The strings of a registry list; anything else in it, or no list, is left out. */
 export const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((p): p is string => typeof p === 'string') : []);
 
@@ -107,7 +106,6 @@ export async function storeSignatures(id: string, signatures: InstallSignatures)
 export async function removeSignatures(id: string): Promise<void> {
   for (const doc of [ed25519SignatureId(id), hybridSignatureId(id)]) await deleteDocIfThere(pluginDocs(), doc);
 }
-
 
 async function readDoc(doc: string): Promise<string | null> {
   try {
