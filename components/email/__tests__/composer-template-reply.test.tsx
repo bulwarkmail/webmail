@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/core';
 import { EmailComposer } from '../email-composer';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTemplateStore } from '@/stores/template-store';
+import { useIdentityStore } from '@/stores/identity-store';
 
 // The real composer around the real editor: applying a template to a reply
 // the user has already started (#911, follow-up to #540).
@@ -19,6 +20,7 @@ const TEMPLATE = vi.hoisted(() => ({
   isFavorite: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
+  sender: undefined as { mode: 'mailbox' | 'static'; email: string } | undefined,
 }));
 
 vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
@@ -377,5 +379,24 @@ describe('applying a template to a reply (#911)', () => {
       const data = await openSaveAsTemplate();
       expect(data.isHTML).toBe(false);
     });
+  });
+
+  it('selects the shared mailbox identity a team template names', async () => {
+    const originalIdentities = useIdentityStore.getState().identities;
+    TEMPLATE.sender = { mode: 'mailbox', email: 'team@example.org' };
+    useIdentityStore.setState({
+      identities: [
+        { id: 'id-me', email: 'me@example.com', name: 'Me' },
+        { id: 'id-team', email: 'team@example.org', name: 'Team' },
+      ],
+    } as never);
+    try {
+      render(<EmailComposer mode="reply" replyTo={REPLY_TO} />);
+      await applyTemplate();
+      await waitFor(() => expect((screen.getByTestId('composer-from') as HTMLSelectElement).value).toBe('id-team'));
+    } finally {
+      TEMPLATE.sender = undefined;
+      useIdentityStore.setState({ identities: originalIdentities } as never);
+    }
   });
 });

@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send as",
       "default_identity": "Default identity",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorite",
       "cancel": "Cancel",
       "create": "Create",
@@ -3463,7 +3467,8 @@
       "import": "Import",
       "validation": {
         "empty": "Template name is required",
-        "too_long": "Template name must be 200 characters or less"
+        "too_long": "Template name must be 200 characters or less",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Search everything",
       "extend_selection": "Extend selection down / up",
       "accessibility_panel": "Open the accessibility options",
-      "focus_notification": "Go to the latest notification"
+      "focus_notification": "Go to the latest notification",
+      "switch_account": "Switch to account 1 to 9 in the account list"
     },
     "threads": {
       "expand_collapse": "Expand/collapse thread",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "1-second delay",
       "hover_preview_delay_2s": "2-second delay",
       "hover_preview_off": "Disabled",
+      "maps_provider": "Map service for addresses",
+      "maps_provider_desc": "Opens the address of an event. The service you choose receives the address.",
       "organizer_identity": "Organize invitations as",
       "organizer_identity_desc": "The calendar address used as organizer when you invite people to events.",
       "organizer_identity_failed": "Failed to change the organizer address",

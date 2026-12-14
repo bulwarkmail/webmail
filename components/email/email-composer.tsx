@@ -162,7 +162,7 @@ import { whenPolicySettled } from "@/stores/policy-store";
 import { ClassificationLabelPicker, type ClassificationPickerHandle } from "./classification-label-picker";
 import { useComposerClassification } from "./use-composer-classification";
 import { ComposerMailTips } from "./composer-mailtips";
-import { pickAutoFrom } from "@/lib/reply-identity";
+import { findComposeIdentityId, pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
@@ -2279,11 +2279,19 @@ export function EmailComposer({
     if (template.identityId) {
       markSenderEdited();
       setSelectedIdentityId(template.identityId);
+    } else if (template.sender?.email) {
+      // A shared template names an address, not an identity id: resolve it
+      // against this member's own identities.
+      const senderId = findComposeIdentityId(identities, template.sender.email);
+      if (senderId) {
+        markSenderEdited();
+        setSelectedIdentityId(senderId);
+      }
     }
 
     setShowTemplatePicker(false);
     notifyTemplateApplied(template);
-  }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, markSenderEdited]);
+  }, [mode, plainTextMode, signatureIdentity, signatureSeparatorEnabled, handleImageUpload, markSenderEdited, identities]);
 
   useEffect(() => {
     const handleTemplateKey = (e: KeyboardEvent) => {

@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Odoslať ako",
       "default_identity": "Predvolená identita",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Obľúbené",
       "cancel": "Zrušiť",
       "create": "Vytvoriť",
@@ -3463,7 +3467,8 @@
       "import": "Importovať",
       "validation": {
         "empty": "Názov šablóny je povinný",
-        "too_long": "Názov šablóny môže mať maximálne 200 znakov"
+        "too_long": "Názov šablóny môže mať maximálne 200 znakov",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Hľadať všade",
       "extend_selection": "Rozšíriť výber nadol / nahor",
       "accessibility_panel": "Otvoriť možnosti prístupnosti",
-      "focus_notification": "Prejsť na najnovšie upozornenie"
+      "focus_notification": "Prejsť na najnovšie upozornenie",
+      "switch_account": "Prepnúť na účet 1 až 9 v zozname účtov"
     },
     "threads": {
       "expand_collapse": "Rozbaliť/zbaliť vlákno",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "Oneskorenie 1 sekunda",
       "hover_preview_delay_2s": "Oneskorenie 2 sekundy",
       "hover_preview_off": "Vypnuté",
+      "maps_provider": "Mapová služba pre adresy",
+      "maps_provider_desc": "Otvára adresu udalosti. Vybraná služba adresu dostane.",
       "organizer_identity": "Organizovať pozvánky ako",
       "organizer_identity_desc": "Adresa kalendára použitá ako organizátor, keď pozývate ľudí na udalosti.",
       "organizer_identity_failed": "Nepodarilo sa zmeniť adresu organizátora",

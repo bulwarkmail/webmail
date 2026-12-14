@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Saada kui",
       "default_identity": "Vaikimisi identiteet",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Lemmik",
       "cancel": "Tühista",
       "create": "Loo",
@@ -3463,7 +3467,8 @@
       "import": "Impordi",
       "validation": {
         "empty": "Malli nimi on kohustuslik",
-        "too_long": "Malli nimi tohib olla kuni 200 tähemärki"
+        "too_long": "Malli nimi tohib olla kuni 200 tähemärki",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Otsi kõike",
       "extend_selection": "Laienda valikut alla / üles",
       "accessibility_panel": "Ava juurdepääsetavuse valikud",
-      "focus_notification": "Mine viimase teavituse juurde"
+      "focus_notification": "Mine viimase teavituse juurde",
+      "switch_account": "Vaheta kontoloendi kontole 1 kuni 9"
     },
     "threads": {
       "expand_collapse": "Ava/sulge vestlus",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "1-sekundiline viivitus",
       "hover_preview_delay_2s": "2-sekundiline viivitus",
       "hover_preview_off": "Keelatud",
+      "maps_provider": "Kaarditeenus aadresside jaoks",
+      "maps_provider_desc": "Avab sündmuse aadressi. Valitud teenus saab aadressi.",
       "organizer_identity": "Korralda kutseid kui",
       "organizer_identity_desc": "Kalendriaadress, mida kasutatakse korraldajana, kui kutsud inimesi sündmustele.",
       "organizer_identity_failed": "Korraldaja aadressi muutmine ebaõnnestus",

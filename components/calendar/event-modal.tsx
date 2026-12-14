@@ -20,7 +20,7 @@ import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { useRecurrenceField } from "@/components/calendar/recurrence-field";
 import { useEventPermissions, useEventGuests, useEventFiles, useEventAttendees } from "@/components/calendar/use-event-guests";
-import { useEventFields, useEventCalendar, useEventAlerts } from "@/components/calendar/use-event-fields";
+import { useEventFields, useEventCalendar, useEventAlerts, useEventCategories } from "@/components/calendar/use-event-fields";
 import { useEventDiscard, useEventKeyboard } from "@/components/calendar/use-event-changes";
 import { useEventAvailability, useEventSchedule } from "@/components/calendar/use-event-schedule";
 import { useEventPlugins } from "@/components/calendar/use-event-plugins";
@@ -172,12 +172,13 @@ function useEventForm(input: EventModalProps) {
   const alerts = useEventAlerts(props, display, when, calendar);
   const guests = useEventGuests(props, display, permissions, calendar);
   const files = useEventFiles(props, display, guests);
+  const categories = useEventCategories(display, files);
   const discard = useEventDiscard(props, display, when, calendar, repeat, alerts, guests, files);
   const availability = useEventAvailability(props, display, when, calendar, guests);
   const plugins = useEventPlugins(props, display, when, calendar, repeat, guests);
   const attendees = useEventAttendees(props, guests);
-  const form = { props, display, permissions, when, calendar, repeat, alerts, guests, files, discard, availability,
-    plugins, attendees };
+  const form = { props, display, permissions, when, calendar, repeat, alerts, guests, files, categories, discard,
+    availability, plugins, attendees };
   const handleSave = () => saveEvent(form);
   const keyboard = useEventKeyboard(props, display, permissions, discard, handleSave);
   const schedule = useEventSchedule(props, display, permissions, when, guests, files, availability);

@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send som",
       "default_identity": "Standardidentitet",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favoritt",
       "cancel": "Avbryt",
       "create": "Opprett",
@@ -3463,7 +3467,8 @@
       "import": "Importer",
       "validation": {
         "empty": "Malnavn må fylles ut",
-        "too_long": "Malnavnet kan inneholde høyst 200 tegn"
+        "too_long": "Malnavnet kan inneholde høyst 200 tegn",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Søk i alt",
       "extend_selection": "Utvid markeringen ned / opp",
       "accessibility_panel": "Åpne alternativer for tilgjengelighet",
-      "focus_notification": "Gå til det nyeste varselet"
+      "focus_notification": "Gå til det nyeste varselet",
+      "switch_account": "Bytt til konto 1 til 9 i kontolisten"
     },
     "threads": {
       "expand_collapse": "Utvid eller fold sammen tråden",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "Forsinkelse på 1 sekund",
       "hover_preview_delay_2s": "Forsinkelse på 2 sekunder",
       "hover_preview_off": "Deaktivert",
+      "maps_provider": "Karttjeneste for adresser",
+      "maps_provider_desc": "Åpner adressen til en hendelse. Tjenesten du velger, mottar adressen.",
       "organizer_identity": "Organiser invitasjoner som",
       "organizer_identity_desc": "Kalenderadressen som brukes som arrangør når du inviterer folk til hendelser.",
       "organizer_identity_failed": "Kunne ikke endre arrangøradressen",

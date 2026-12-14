@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "الإرسال كـ",
       "default_identity": "الهوية الافتراضية",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "مفضّل",
       "cancel": "إلغاء",
       "create": "إنشاء",
@@ -3463,7 +3467,8 @@
       "import": "استيراد",
       "validation": {
         "empty": "اسم القالب مطلوب",
-        "too_long": "يجب ألا يتجاوز اسم القالب 200 حرف"
+        "too_long": "يجب ألا يتجاوز اسم القالب 200 حرف",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "البحث في كل شيء",
       "extend_selection": "توسيع التحديد لأسفل / لأعلى",
       "accessibility_panel": "فتح خيارات إمكانية الوصول",
-      "focus_notification": "الانتقال إلى أحدث إشعار"
+      "focus_notification": "الانتقال إلى أحدث إشعار",
+      "switch_account": "الانتقال إلى الحساب من 1 إلى 9 في قائمة الحسابات"
     },
     "threads": {
       "expand_collapse": "توسيع/طي المحادثة",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "تأخير ثانية واحدة",
       "hover_preview_delay_2s": "تأخير ثانيتين",
       "hover_preview_off": "معطّل",
+      "maps_provider": "خدمة الخرائط للعناوين",
+      "maps_provider_desc": "تفتح عنوان الحدث. تتلقى الخدمة التي تختارها العنوان.",
       "organizer_identity": "تنظيم الدعوات باسم",
       "organizer_identity_desc": "عنوان التقويم المستخدم كمنظّم عند دعوة الآخرين إلى الأحداث.",
       "organizer_identity_failed": "فشل تغيير عنوان المنظّم",

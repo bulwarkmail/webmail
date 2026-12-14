@@ -3461,6 +3461,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Αποστολή ως",
       "default_identity": "Προεπιλεγμένη ταυτότητα",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Αγαπημένο",
       "cancel": "Ακύρωση",
       "create": "Δημιουργία",
@@ -3475,7 +3479,8 @@
       "import": "Εισαγωγή",
       "validation": {
         "empty": "Απαιτείται όνομα προτύπου",
-        "too_long": "Το όνομα του προτύπου πρέπει να είναι 200 χαρακτήρες ή λιγότεροι"
+        "too_long": "Το όνομα του προτύπου πρέπει να είναι 200 χαρακτήρες ή λιγότεροι",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4434,7 +4439,8 @@
       "global_search": "Αναζήτηση παντού",
       "extend_selection": "Επέκταση επιλογής κάτω / πάνω",
       "accessibility_panel": "Άνοιγμα επιλογών προσβασιμότητας",
-      "focus_notification": "Μετάβαση στην τελευταία ειδοποίηση"
+      "focus_notification": "Μετάβαση στην τελευταία ειδοποίηση",
+      "switch_account": "Μετάβαση στον λογαριασμό 1 έως 9 της λίστας λογαριασμών"
     },
     "threads": {
       "expand_collapse": "Ανάπτυξη/σύμπτυξη συνομιλίας",
@@ -5422,6 +5428,8 @@
       "hover_preview_delay_1s": "καθυστέρηση 1 δευτερολέπτου",
       "hover_preview_delay_2s": "καθυστέρηση 2 δευτερολέπτων",
       "hover_preview_off": "Απενεργοποιημένο",
+      "maps_provider": "Υπηρεσία χαρτών για διευθύνσεις",
+      "maps_provider_desc": "Ανοίγει τη διεύθυνση ενός συμβάντος. Η υπηρεσία που επιλέγετε λαμβάνει τη διεύθυνση.",
       "organizer_identity": "Οργανώστε προσκλήσεις ως",
       "organizer_identity_desc": "Η διεύθυνση ημερολογίου που χρησιμοποιείται ως διοργανωτής όταν προσκαλείτε άτομα σε εκδηλώσεις.",
       "organizer_identity_failed": "Απέτυχε η αλλαγή της διεύθυνσης διοργανωτή",

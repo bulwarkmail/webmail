@@ -3442,6 +3442,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Wyślij jako",
       "default_identity": "Domyślna tożsamość",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Ulubione",
       "cancel": "Anuluj",
       "create": "Utwórz",
@@ -3456,7 +3460,8 @@
       "import": "Importuj",
       "validation": {
         "empty": "Nazwa szablonu jest wymagana",
-        "too_long": "Nazwa szablonu musi mieć maksymalnie 200 znaków"
+        "too_long": "Nazwa szablonu musi mieć maksymalnie 200 znaków",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Szukaj wszędzie",
       "extend_selection": "Rozszerz zaznaczenie w dół / w górę",
       "accessibility_panel": "Otwórz opcje dostępności",
-      "focus_notification": "Przejdź do najnowszego powiadomienia"
+      "focus_notification": "Przejdź do najnowszego powiadomienia",
+      "switch_account": "Przełącz na konto od 1 do 9 z listy kont"
     },
     "threads": {
       "expand_collapse": "Rozwiń/zwiń wątek",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "Opóźnienie 1 sekundy",
       "hover_preview_delay_2s": "Opóźnienie 2 sekund",
       "hover_preview_off": "Wyłączono",
+      "maps_provider": "Usługa map dla adresów",
+      "maps_provider_desc": "Otwiera adres wydarzenia. Wybrana usługa otrzymuje adres.",
       "organizer_identity": "Organizuj zaproszenia jako",
       "organizer_identity_desc": "Adres kalendarza używany jako organizator, gdy zapraszasz osoby na wydarzenia.",
       "organizer_identity_failed": "Nie udało się zmienić adresu organizatora",

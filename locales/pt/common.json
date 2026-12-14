@@ -3442,6 +3442,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Enviar como",
       "default_identity": "Identidade padrão",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorito",
       "cancel": "Cancelar",
       "create": "Criar",
@@ -3456,7 +3460,8 @@
       "import": "Importar",
       "validation": {
         "empty": "O nome do modelo é obrigatório",
-        "too_long": "O nome do modelo não pode exceder 200 caracteres"
+        "too_long": "O nome do modelo não pode exceder 200 caracteres",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Pesquisar em tudo",
       "extend_selection": "Expandir a seleção para baixo / cima",
       "accessibility_panel": "Abrir as opções de acessibilidade",
-      "focus_notification": "Ir para a notificação mais recente"
+      "focus_notification": "Ir para a notificação mais recente",
+      "switch_account": "Alternar para a conta 1 a 9 da lista de contas"
     },
     "threads": {
       "expand_collapse": "Expandir/recolher conversa",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "Atraso de 1 segundo",
       "hover_preview_delay_2s": "Atraso de 2 segundos",
       "hover_preview_off": "Desativado",
+      "maps_provider": "Serviço de mapas para endereços",
+      "maps_provider_desc": "Abre o endereço de um evento. O serviço escolhido recebe o endereço.",
       "organizer_identity": "Organizar convites como",
       "organizer_identity_desc": "O endereço de calendário usado como organizador quando você convida pessoas para eventos.",
       "organizer_identity_failed": "Não foi possível alterar o endereço do organizador",

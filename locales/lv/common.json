@@ -3442,6 +3442,10 @@
       "recipients_placeholder": "lietotajs@example.com",
       "identity": "Sūtīt kā",
       "default_identity": "Noklusējuma identitāte",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Izlase",
       "cancel": "Atcelt",
       "create": "Izveidot",
@@ -3456,7 +3460,8 @@
       "import": "Importēt",
       "validation": {
         "empty": "Veidnes nosaukums ir obligāts",
-        "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes"
+        "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Meklēt visā",
       "extend_selection": "Paplašināt atlasi uz leju / uz augšu",
       "accessibility_panel": "Atvērt pieejamības opcijas",
-      "focus_notification": "Pāriet uz jaunāko paziņojumu"
+      "focus_notification": "Pāriet uz jaunāko paziņojumu",
+      "switch_account": "Pārslēgties uz 1.–9. kontu sarakstā"
     },
     "threads": {
       "expand_collapse": "Izvērst/sairt sarunu",
@@ -5409,6 +5415,8 @@
       "hover_preview_delay_1s": "1 sekundes aizture",
       "hover_preview_delay_2s": "2 sekunžu aizture",
       "hover_preview_off": "Izslēgts",
+      "maps_provider": "Karšu pakalpojums adresēm",
+      "maps_provider_desc": "Atver notikuma adresi. Izvēlētais pakalpojums saņem adresi.",
       "organizer_identity": "Organizēt ielūgumus kā",
       "organizer_identity_desc": "Kalendāra adrese, ko izmanto kā organizatoru, uzaicinot cilvēkus uz notikumiem.",
       "organizer_identity_failed": "Neizdevās mainīt organizatora adresi",

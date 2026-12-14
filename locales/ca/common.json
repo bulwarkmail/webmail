@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "correu@exemple.com",
       "identity": "Envia com a",
       "default_identity": "Identitat predeterminada",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Preferit",
       "cancel": "Cancel·la",
       "create": "Crea",
@@ -3463,7 +3467,8 @@
       "import": "Importa",
       "validation": {
         "empty": "El nom de la plantilla és obligatori",
-        "too_long": "El nom de la plantilla ha de tenir com a màxim 200 caràcters"
+        "too_long": "El nom de la plantilla ha de tenir com a màxim 200 caràcters",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Cerca-ho tot",
       "extend_selection": "Amplia la selecció cap avall / amunt",
       "accessibility_panel": "Obre les opcions d'accessibilitat",
-      "focus_notification": "Ves a la notificació més recent"
+      "focus_notification": "Ves a la notificació més recent",
+      "switch_account": "Canvia al compte de l'1 al 9 de la llista de comptes"
     },
     "threads": {
       "expand_collapse": "Desplega/replega el fil",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "Retard d'1 segon",
       "hover_preview_delay_2s": "Retard de 2 segons",
       "hover_preview_off": "Desactivada",
+      "maps_provider": "Servei de mapes per a les adreces",
+      "maps_provider_desc": "Obre l'adreça d'un esdeveniment. El servei que triïs rep l'adreça.",
       "organizer_identity": "Organitza les invitacions com a",
       "organizer_identity_desc": "L'adreça de calendari usada com a organitzador quan convides gent als esdeveniments.",
       "organizer_identity_failed": "No s'ha pogut canviar l'adreça de l'organitzador",

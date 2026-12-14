@@ -27,7 +27,7 @@ import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-s
 import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-send";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -614,6 +614,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // unified section does.
   const allInboxesReachable = enableUnifiedMailbox && crossAccountActive;
   const allInboxesSelected = selectedMailbox === UNIFIED_MAILBOX_IDS.inbox;
+  // The all-accounts folders and views merge every connected account only when
+  // cross-account is active; otherwise they stay within the active account.
+  const listSpansAccounts = crossAccountActive && (isUnifiedMailboxId(selectedMailbox) || isCrossViewId(selectedMailbox));
 
   // The node the Mountain View top bar renders under its search field; the filter
   // panel is portalled into it so it hangs off the control that opens it.
@@ -1909,7 +1912,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           handleClearSearch, handleInlineApp, handleMailboxSelect, handleManageApps, handleSearch,
           handleSelectContactSuggestion, inlineApp, isAdvancedSearchOpen, isRateLimited, isScheduledView,
           mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery,
-          setShowShortcutsModal, tCommon, toggleAdvancedSearch,
+          setShowShortcutsModal, spansAccounts: listSpansAccounts, tCommon, toggleAdvancedSearch,
         })}
         <div className="flex flex-1 overflow-hidden">
         {renderMailFolderColumn({

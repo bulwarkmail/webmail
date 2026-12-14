@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "ارسال به عنوان",
       "default_identity": "هویت پیش‌فرض",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "مورد علاقه",
       "cancel": "انصراف",
       "create": "ایجاد",
@@ -3463,7 +3467,8 @@
       "import": "وارد کردن",
       "validation": {
         "empty": "نام قالب الزامی است",
-        "too_long": "نام قالب باید ۲۰۰ کاراکتر یا کمتر باشد"
+        "too_long": "نام قالب باید ۲۰۰ کاراکتر یا کمتر باشد",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "جستجو در همه جا",
       "extend_selection": "گسترش انتخاب به پایین / بالا",
       "accessibility_panel": "باز کردن گزینه‌های دسترس‌پذیری",
-      "focus_notification": "رفتن به آخرین اعلان"
+      "focus_notification": "رفتن به آخرین اعلان",
+      "switch_account": "رفتن به حساب ۱ تا ۹ در فهرست حساب‌ها"
     },
     "threads": {
       "expand_collapse": "باز/بسته کردن رشته",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "تأخیر ۱ ثانیه",
       "hover_preview_delay_2s": "تأخیر ۲ ثانیه",
       "hover_preview_off": "غیرفعال",
+      "maps_provider": "سرویس نقشه برای نشانی‌ها",
+      "maps_provider_desc": "نشانی رویداد را باز می‌کند. سرویسی که انتخاب می‌کنید نشانی را دریافت می‌کند.",
       "organizer_identity": "سازمان‌دهی دعوت‌ها به‌عنوان",
       "organizer_identity_desc": "آدرس تقویمی که هنگام دعوت افراد به رویدادها به‌عنوان برگزارکننده استفاده می‌شود.",
       "organizer_identity_failed": "تغییر آدرس برگزارکننده ناموفق بود",

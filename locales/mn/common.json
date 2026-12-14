@@ -3449,6 +3449,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send as",
       "default_identity": "Өгөгдмөл таниулбар",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Дуртай",
       "cancel": "Цуцлах",
       "create": "Үүсгэх",
@@ -3463,7 +3467,8 @@
       "import": "Импорт",
       "validation": {
         "empty": "Загварын нэр шаардлагатай",
-        "too_long": "Загварын нэр 200 ба түүнээс бага тэмдэгт байх ёстой"
+        "too_long": "Загварын нэр 200 ба түүнээс бага тэмдэгт байх ёстой",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4422,7 +4427,8 @@
       "global_search": "Бүгдийг хайх",
       "extend_selection": "Сонголтыг доош / дээш өргөтгөх",
       "accessibility_panel": "Хүртээмжийн сонголтуудыг нээх",
-      "focus_notification": "Хамгийн сүүлийн мэдэгдэл рүү очих"
+      "focus_notification": "Хамгийн сүүлийн мэдэгдэл рүү очих",
+      "switch_account": "Бүртгэлийн жагсаалтын 1–9 дэх бүртгэл рүү шилжих"
     },
     "threads": {
       "expand_collapse": "Хэлхээсийг дэлгэх/хумих",
@@ -5410,6 +5416,8 @@
       "hover_preview_delay_1s": "1 секундын саатал",
       "hover_preview_delay_2s": "2 секундын саатал",
       "hover_preview_off": "Хөгжлийн бэрхшээлтэй",
+      "maps_provider": "Хаягийн газрын зургийн үйлчилгээ",
+      "maps_provider_desc": "Үйл явдлын хаягийг нээнэ. Таны сонгосон үйлчилгээ хаягийг хүлээн авна.",
       "organizer_identity": "Урилгыг зохион байгуулагч",
       "organizer_identity_desc": "Хүмүүсийг арга хэмжээнд урихад зохион байгуулагчаар ашиглах хуанлийн хаяг.",
       "organizer_identity_failed": "Зохион байгуулагчийн хаягийг өөрчилж чадсангүй",

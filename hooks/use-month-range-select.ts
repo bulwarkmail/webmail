@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent, type Pointer
 import { isSameDay } from "date-fns";
 import { parseDayKey } from "@/lib/calendar-scroll-window";
 
-/** Days picked in the month grid, first and last in date order. */
+/** Days picked in the calendar, first and last in date order. */
 export interface MonthRange {
   start: Date;
   end: Date;
@@ -28,15 +28,19 @@ export function isInMonthRange(day: Date, range: MonthRange | null | undefined):
   return (day >= range.start || isSameDay(day, range.start)) && (day <= range.end || isSameDay(day, range.end));
 }
 
+const DAY_CELL = "[data-month-day], [data-all-day]";
+
+function dayOfCell(cell: HTMLElement): Date {
+  return parseDayKey(cell.dataset.monthDay ?? cell.dataset.allDay ?? "");
+}
+
 /**
- * The day cell under a point of the month grid: the week row at that
- * height, then the cell at that position in it. Measured from the cells
- * themselves, so a right-to-left grid needs nothing extra; a point past
- * the grid takes the nearest row and cell. Not elementFromPoint: an event
- * bar over several days belongs to its first day's cell.
+ * The day cell under a point: the row at that height, then the cell at
+ * that position in it. Measuring cell bounds works in right-to-left grids,
+ * over event bars that belong to another cell, and past the grid edges.
  */
 export function monthDayAtPoint(root: HTMLElement, x: number, y: number): Date | null {
-  const rows = Array.from(root.querySelectorAll<HTMLElement>("[data-week]"));
+  const rows = Array.from(root.querySelectorAll<HTMLElement>("[data-week], [data-all-day-row]"));
   if (rows.length === 0) return null;
   const nearest = <T extends HTMLElement>(items: T[], from: (rect: DOMRect) => [number, number], at: number): T => {
     let best = items[0];
@@ -53,10 +57,10 @@ export function monthDayAtPoint(root: HTMLElement, x: number, y: number): Date |
     return best;
   };
   const row = nearest(rows, (rect) => [rect.top, rect.bottom], y);
-  const cells = Array.from(row.querySelectorAll<HTMLElement>("[data-month-day]"));
+  const cells = Array.from(row.querySelectorAll<HTMLElement>(DAY_CELL));
   if (cells.length === 0) return null;
   const cell = nearest(cells, (rect) => [rect.left, rect.right], x);
-  return parseDayKey(cell.dataset.monthDay ?? "");
+  return dayOfCell(cell);
 }
 
 /** What a press on the grid hits that isn't empty day space. */
@@ -78,7 +82,7 @@ interface PressState {
 }
 
 interface UseMonthRangeSelectOptions {
-  /** The month grid's scroll container: its rows carry data-week, its cells data-month-day. */
+  /** The scroll container that holds the month grid or the week's all-day row. */
   scrollRef: RefObject<HTMLElement | null>;
   /** Off when no calendar can take a new event. */
   enabled: boolean;
@@ -89,12 +93,9 @@ interface UseMonthRangeSelectOptions {
 }
 
 /**
- * Picking days in the month view to create an event over them, as Google
- * Calendar and Outlook do: press on a day's empty space and drag to another
- * day (across week rows in reading order, either way), or Shift+arrows from
- * the focused day and Enter. On touch a long press starts it, so a swipe
- * still scrolls. The days go to the same quick editor as a drag in the week
- * and day views.
+ * Pick days in the month grid or the week's all-day row by dragging from
+ * empty day space, or with Shift+arrows and Enter. On touch, long press
+ * before moving to select days so that a swipe still scrolls.
  */
 export function useMonthRangeSelect({ scrollRef, enabled, onCreateRange, onContextMenuDay }: UseMonthRangeSelectOptions) {
   const [selection, setSelection] = useState<MonthSelection | null>(null);
@@ -160,12 +161,12 @@ export function useMonthRangeSelect({ scrollRef, enabled, onCreateRange, onConte
     if (!touch && e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest(NOT_EMPTY_SPACE)) return;
-    const cell = target.closest<HTMLElement>("[data-month-day]");
+    const cell = target.closest<HTMLElement>(DAY_CELL);
     const root = scrollRef.current;
     if (!cell || !root) return;
     end();
     keyAnchor.current = null;
-    const anchor = parseDayKey(cell.dataset.monthDay ?? "");
+    const anchor = dayOfCell(cell);
     const press: PressState = {
       pointerId: e.pointerId, touch, anchor, current: anchor, x: e.clientX, y: e.clientY,
       active: false, heldMenu: null, timer: null, stop: () => {},

@@ -14,6 +14,8 @@ import { cn } from '@/lib/cn';
 import { formatDisplayHour } from '@/lib/calendar-display-range';
 import { FreeBusyShareSetting } from './free-busy-share-setting';
 import { EVENT_LENGTHS, type EventLength } from '@/lib/calendar-event-length';
+import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS, type MapsProvider } from '@/lib/event-links';
+import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
 
 // Indexed by Date.getDay(), which is how calendarWorkingDays stores days.
 const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
@@ -47,6 +49,7 @@ export function CalendarSettings() {
     showTasksApp,
     showBirthdayCalendar,
     calendarHoverPreview,
+    mapsProvider,
     defaultEventLength,
     calendarLimitHours,
     calendarDayStartHour,
@@ -58,7 +61,9 @@ export function CalendarSettings() {
     firstDayOfWeek,
     updateSetting,
   } = useSettingsStore();
-  const { isFeatureEnabled } = usePolicyStore();
+  const { isFeatureEnabled, isSettingLocked, isSettingHidden } = usePolicyStore();
+  // No maps link at all while third-party traffic is off (#903).
+  const offerMapsProvider = !useNoThirdPartyTraffic() && !isSettingHidden('mapsProvider');
 
   // Visible hours (#1164). The end list only offers hours after the start,
   // and moving the start past the end pushes the end along.
@@ -286,6 +291,20 @@ export function CalendarSettings() {
           ]}
         />
       </SettingItem>
+
+      {offerMapsProvider && (
+      <SettingItem
+        label={t('maps_provider')}
+        description={t('maps_provider_desc')}
+        locked={isSettingLocked('mapsProvider')}
+      >
+        <Select
+          value={mapsProvider}
+          onChange={(value) => updateSetting('mapsProvider', value as MapsProvider)}
+          options={MAPS_PROVIDERS.map((value) => ({ value, label: MAPS_PROVIDER_NAMES[value] }))}
+        />
+      </SettingItem>
+      )}
 
       <SettingItem
         label={t('show_birthday_calendar')}
