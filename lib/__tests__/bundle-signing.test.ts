@@ -205,8 +205,14 @@ describe('a server with the hybrid key', () => {
   it('still verifies on a page without crypto.subtle (plain http, #636)', async () => {
     vi.stubGlobal('crypto', { getRandomValues: (array: Uint8Array) => realCrypto.getRandomValues(array) });
     expect(globalThis.crypto.subtle).toBeUndefined();
-    await expect(verify(CODE, [hybridSignature])).resolves.toBe(true);
-    await expect(verify(CODE, ed(edSignature))).resolves.toBe(false);
+    // Such a page has no crypto.subtle from the start: fresh modules, so lib/pqc decides on
+    // native or noble without it, as it would there. (It decides once per page; the modules
+    // loaded above chose with WebCrypto, which has ML-DSA-65 natively from Node 24.)
+    vi.resetModules();
+    const fresh = await import('../plugin-sandbox/bundle-signing');
+    expect((await (await import('@/lib/pqc/signature')).loadCompositeHalves()).mldsa.implementation).toBe('noble');
+    await expect(fresh.verifySignature(CODE, [hybridSignature], PLUGIN)).resolves.toBe(true);
+    await expect(fresh.verifySignature(CODE, ed(edSignature), PLUGIN)).resolves.toBe(false);
   });
 });
 
