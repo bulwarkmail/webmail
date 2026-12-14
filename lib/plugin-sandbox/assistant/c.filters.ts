@@ -219,8 +219,8 @@ export async function doFiltersCreate(pluginId: string, input: unknown): Promise
   try {
     change = await updateAccountFilters(client, accountId, (rules) => insertRuleAtTop(rules, rule));
   } catch (err) {
-    if (err instanceof OpaqueFiltersError) throw new Error(`${method}: the filters were edited by hand; add the rule in Settings > Filters`);
-    if (err instanceof FiltersSaveVetoedError) throw new Error(`${method}: another plugin stopped the change`);
+    if (err instanceof OpaqueFiltersError) throw new Error(`${method}: the filters were edited by hand; add the rule in Settings > Filters`, { cause: err });
+    if (err instanceof FiltersSaveVetoedError) throw new Error(`${method}: another plugin stopped the change`, { cause: err });
     throw err;
   }
   if (!change) throw new Error(`${method}: nothing was written`);
@@ -236,7 +236,7 @@ export async function doFiltersUndo(pluginId: string, token: unknown): Promise<v
     try {
       await restoreAccountFilters(client, change);
     } catch (err) {
-      if (err instanceof FiltersChangedError) throw new Error(`${method}: the filters changed since; change them in Settings > Filters`);
+      if (err instanceof FiltersChangedError) throw new Error(`${method}: the filters changed since; change them in Settings > Filters`, { cause: err });
       throw err;
     }
     refreshFilterStore(client, change.accountId);

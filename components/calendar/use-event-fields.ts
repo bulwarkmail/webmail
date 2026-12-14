@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useMemo } from "react";
+import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { format, isSameDay } from "date-fns";
 import type { CalendarEvent, CalendarEventAlert } from "@/lib/jmap/types";
@@ -16,6 +16,9 @@ import { endAfterEventLength } from "@/lib/calendar-event-length";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import { shiftedEnd, defaultShowAs, endDateForTime, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
 import { type AlertRow, alertRowsOf } from "@/lib/calendar-event-form-alerts";
+import { contactKeywordNames } from "@/lib/contacts/keywords";
+import { loadAccountCategories } from "@/lib/calendar-categories";
+import type { useEventFiles } from "@/components/calendar/use-event-guests";
 
 export function useEventFields(
   { event, defaultDate, defaultEndDate, defaultAllDay, defaultTitle }: ReturnType<typeof editorProps>,
@@ -104,6 +107,10 @@ export function useEventFields(
   const [status, setStatus] = useState<CalendarEvent["status"]>(event?.status ?? "confirmed");
   // The event's own colour; null paints it in its calendar's (#1668).
   const [color, setColor] = useState<string | null>(seed?.color || null);
+  // The event's categories (JSCalendar keywords, #1820), kept as the contacts
+  // form keeps a card's. Text typed but not added with Enter yet: Save adds it.
+  const [keywordsStr, setKeywordsStr] = useState(() => contactKeywordNames(seed?.keywords ?? undefined).join(", "));
+  const [categoryDraft, setCategoryDraft] = useState("");
   // The zone the fields are on: none for an all-day event.
   const fieldZone = allDay ? null : timeZone;
   // The form's times on the user's clock, beside another zone's.
@@ -148,10 +155,37 @@ export function useEventFields(
     virtualLocation, setVirtualLocation, userTimeZone, timeZone, setTimeZone, showZonePicker,
     setShowZonePicker, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate,
     endTime, setEndTime, allDay, setAllDay, freeBusyStatus, setFreeBusyStatus, showAsPickedRef,
-    handleAllDayChange, privacy, setPrivacy, status, setStatus, color, setColor, fieldZone,
+    handleAllDayChange, privacy, setPrivacy, status, setStatus, color, setColor, keywordsStr,
+    setKeywordsStr, categoryDraft, setCategoryDraft, fieldZone,
     formYourTimes, handleStartDateChange, handleStartTimeChange, endDateShown, handleEndDateChange,
     handleEndTimeChange,
   };
+}
+
+/**
+ * The categories offered in the Categories field: those the account's
+ * events have, and those of the events loaded, a new one among them.
+ */
+export function useEventCategories(
+  { mode }: ReturnType<typeof useEventDisplay>,
+  { attachTarget }: ReturnType<typeof useEventFiles>,
+) {
+  const categoryClient = attachTarget?.client;
+  const categoryAccountId = attachTarget?.accountId;
+  const [accountCategories, setAccountCategories] = useState<string[]>([]);
+  useEffect(() => {
+    if (mode !== "edit" || !categoryClient || !categoryAccountId) return;
+    let live = true;
+    void loadAccountCategories(categoryClient, categoryAccountId).then((names) => { if (live) setAccountCategories(names); });
+    return () => { live = false; };
+  }, [mode, categoryClient, categoryAccountId]);
+  const loadedEvents = useCalendarStore((s) => s.events);
+  const knownCategories = useMemo(() => {
+    const names = new Set<string>(accountCategories);
+    for (const e of loadedEvents) for (const name of contactKeywordNames(e.keywords ?? undefined)) names.add(name);
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [accountCategories, loadedEvents]);
+  return { knownCategories };
 }
 
 export function useEventCalendar(

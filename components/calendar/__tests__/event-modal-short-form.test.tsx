@@ -122,6 +122,9 @@ describe('usesMoreOptions', () => {
     expect(usesMoreOptions({ ...plain, status: 'cancelled' } as never, { isCopy: true })).toBe(false);
     expect(usesMoreOptions({ ...plain, color: '#00ff00' } as never)).toBe(true);
     expect(usesMoreOptions(plain as never, { attachmentCount: 1 })).toBe(true);
+    // Categories (#1820); the blank one iOS writes is not one.
+    expect(usesMoreOptions({ ...plain, keywords: { Privat: true } } as never)).toBe(true);
+    expect(usesMoreOptions({ ...plain, keywords: { '': true } } as never)).toBe(false);
   });
 });
 

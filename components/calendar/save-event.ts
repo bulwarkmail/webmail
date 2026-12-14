@@ -19,6 +19,7 @@ import { selectedRecurrenceRule } from "@/components/calendar/recurrence-field";
 import type { EventDraft } from "@/components/calendar/event-modal";
 import { formEnd, formStart, savedStatusFields, timedFormDuration } from "@/lib/calendar-event-form-values";
 import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
+import { blankContactKeywords } from "@/lib/contacts/keywords";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -83,9 +84,11 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
   const { userIsOrganizer } = form.permissions;
   const {
     title, eventDescription, description, location, virtualLocation, timeZone, allDay, freeBusyStatus,
-    privacy, status, color,
+    privacy, status, color, keywordsStr, categoryDraft,
   } = form.when;
   const { calendarId, privacyEditable } = form.calendar;
+  const { knownCategories } = form.categories;
+  const { initialForm } = form.discard;
 
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
@@ -105,6 +108,18 @@ function eventDetails(form: EventDraft, { startStr, duration }: ReturnType<typeo
   };
   // Sent only when it changed; null goes back to the calendar's colour.
   if (event ? color !== (event.color || null) : !!color) data.color = color;
+  // The categories too, so a save leaves alone what other clients set (#1820).
+  // Blank ones (iOS) stay; a typed one that matches a known category takes
+  // its spelling.
+  const keywords: Record<string, boolean> = blankContactKeywords(event?.keywords ?? undefined);
+  for (const name of keywordsStr.split(",").map((k) => k.trim()).filter(Boolean)) keywords[name] = true;
+  for (const name of categoryDraft.split(",").map((k) => k.trim()).filter(Boolean)) {
+    keywords[knownCategories.find((k) => k.toLowerCase() === name.toLowerCase()) ?? name] = true;
+  }
+  const hasKeywords = Object.keys(keywords).length > 0;
+  if (event ? keywordsStr !== initialForm.keywordsStr || !!categoryDraft.trim() : hasKeywords) {
+    data.keywords = hasKeywords ? keywords : null;
+  }
 
   // On an existing event the empty string is how a description gets cleared, but
   // sending it on creation writes a `DESCRIPTION:` with nothing after it — which

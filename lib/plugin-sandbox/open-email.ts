@@ -5,8 +5,8 @@
 // it in place through the handler it sets; the Pro shell, whose mail tab stays
 // mounted (hidden) beside the others, opens it in an email tab as a message
 // link does there; on any other page the message is looked up and the tab
-// loads its permalink, which names the login and the account in its query (a
-// move within the app would drop that query before the mail page reads it). A
+// loads its permalink, which names the login and the account in its query
+// (the mail page reads it once the move has written the address, MailApp). A
 // message no login reads, or one its account does not have, is refused with an
 // error the plugin sees.
 

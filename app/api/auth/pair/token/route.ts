@@ -7,6 +7,7 @@ import { isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { fetchPublicUrl } from '@/lib/security/url-guard';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { phoneSignInRefused } from '@/lib/auth/extra-account';
+import { rememberRotation, takeRotation, type RotatedAnswer } from '@/lib/auth/pair-refresh-grace';
 
 // Token endpoint for paired phones whose grant the phone cannot renew itself:
 // the client is confidential (its secret stays on this server), or the
@@ -22,6 +23,9 @@ import { phoneSignInRefused } from '@/lib/auth/extra-account';
 // phone never gets one (lib/auth/extra-account.ts). The answer is the
 // invalid_grant of a dead grant, so the app signs that account out instead
 // of retrying.
+//
+// A rotation's answer is kept for a couple of minutes so a phone that lost
+// it can get it once more with the token it spent (lib/auth/pair-refresh-grace.ts).
 
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
@@ -78,7 +82,8 @@ export async function POST(request: NextRequest) {
   if (params.get('grant_type') !== 'refresh_token') {
     return oauthError('unsupported_grant_type', 400);
   }
-  const sealed = openPhoneRefreshToken(params.get('refresh_token') ?? '');
+  const presented = params.get('refresh_token') ?? '';
+  const sealed = openPhoneRefreshToken(presented);
   if (!sealed) {
     return oauthError('invalid_grant', 400);
   }
@@ -86,6 +91,19 @@ export async function POST(request: NextRequest) {
   if (await forExtraAccountOnly(sealed)) {
     logger.warn('Pair token proxy: refused a server kept for extra accounts');
     return oauthError('invalid_grant', 400);
+  }
+
+  // A retry after a lost rotation: answer it from the kept answer, before the
+  // provider sees the spent token (some treat its reuse as theft and revoke
+  // the new one too).
+  try {
+    const kept = await takeRotation(presented);
+    if (kept) {
+      logger.info('Pair token proxy: answered a retry after a rotation once more');
+      return NextResponse.json(kept, { headers: NO_STORE });
+    }
+  } catch (error) {
+    logger.warn('Pair token proxy: could not check for a kept rotation', { error: loggableError(error) });
   }
 
   const upstreamParams = new URLSearchParams({
@@ -142,13 +160,18 @@ export async function POST(request: NextRequest) {
   const refreshToken = typeof tokens.refresh_token === 'string' && tokens.refresh_token
     ? tokens.refresh_token
     : sealed.refreshToken;
-  return NextResponse.json(
-    {
-      access_token: tokens.access_token,
-      token_type: typeof tokens.token_type === 'string' ? tokens.token_type : 'Bearer',
-      ...(typeof tokens.expires_in === 'number' ? { expires_in: tokens.expires_in } : {}),
-      refresh_token: sealPhoneRefreshToken({ ...sealed, refreshToken }),
-    },
-    { headers: NO_STORE },
-  );
+  const answer: RotatedAnswer = {
+    access_token: tokens.access_token,
+    token_type: typeof tokens.token_type === 'string' ? tokens.token_type : 'Bearer',
+    ...(typeof tokens.expires_in === 'number' ? { expires_in: tokens.expires_in } : {}),
+    refresh_token: sealPhoneRefreshToken({ ...sealed, refreshToken }),
+  };
+  if (refreshToken !== sealed.refreshToken) {
+    try {
+      await rememberRotation(presented, answer);
+    } catch (error) {
+      logger.warn('Pair token proxy: could not keep the rotation for a retry', { error: loggableError(error) });
+    }
+  }
+  return NextResponse.json(answer, { headers: NO_STORE });
 }

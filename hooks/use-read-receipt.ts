@@ -12,13 +12,14 @@ import { useQuietState } from "@/hooks/use-quiet-state";
 import { cachedIdentitiesForAccount, stripCrossAccountIdentityPrefix } from "@/hooks/use-pro-multi-account-identities";
 import { sendFailureMessage } from "@/lib/send-failure-message";
 
-/**
- * On a message whose read receipt may have gone out: its answer was lost.
- * Kept on the message, so a reload, another tab and another device see it
- * too and send no second receipt by themselves. Never $mdnsent for a receipt
- * whose delivery is unknown: that would also stop the user sending one.
- */
-export const MDN_UNCONFIRMED_KEYWORD = '$bulwark-mdn-unconfirmed';
+import { MDN_UNCONFIRMED_KEYWORD } from "@/lib/read-receipt-keywords";
+
+export { MDN_UNCONFIRMED_KEYWORD };
+
+/** With $mdnsent, an unconfirmed receipt no longer stands: its mark goes in the same write (#2125). */
+function settledMarks(email: { keywords?: Record<string, boolean> }): string[] | undefined {
+  return email.keywords?.[MDN_UNCONFIRMED_KEYWORD] === true ? [MDN_UNCONFIRMED_KEYWORD] : undefined;
+}
 
 // A receipt on its way, or unconfirmed until the keyword above reaches the
 // message, per login, account and message (receiptKey): across viewer mounts
@@ -206,7 +207,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     // The receipt is out. Failing to flag that must not read as a failed
     // send, nor let the "always" mode send it again.
     try {
-      await useEmailStore.getState().markEmailKeyword(sendClient, email.id, '$mdnsent', source);
+      await useEmailStore.getState().markEmailKeyword(sendClient, email.id, '$mdnsent', source, settledMarks(email));
     } catch (err) {
       console.error('Read receipt sent, but setting $MDNSent failed:', err);
       setMdnHandledLocally(true);
@@ -221,7 +222,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     if (source?.client && email) {
       // $MDNSent is the RFC 3503 flag every IMAP/JMAP client honours, so the
       // request is suppressed everywhere - not just locally.
-      try { await useEmailStore.getState().markEmailKeyword(source.client, email.id, '$mdnsent', source); } catch { /* best effort */ }
+      try { await useEmailStore.getState().markEmailKeyword(source.client, email.id, '$mdnsent', source, settledMarks(email)); } catch { /* best effort */ }
     }
   }, [email, setMdnHandledLocally]);
 

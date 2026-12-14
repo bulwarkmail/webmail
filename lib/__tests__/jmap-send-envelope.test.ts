@@ -133,6 +133,26 @@ describe('JMAPClient.sendEmail envelope MAIL FROM (#1009)', () => {
     expect(result).toMatchObject({ emailId: 'email-9', emailSubmissionId: 'sub-2' });
   });
 
+  // The copy the first request made is in Drafts. A retry that never reached
+  // the server must not read as "not started", or the message is queued in
+  // the outbox and sent as a fresh copy next to the stray one (#2125).
+  it('fails plainly, not as a send to queue, when the device went offline before the retry', async () => {
+    const client = createClient();
+    mockServer({ refuseMailFrom: true });
+    const server = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (...args) => {
+      const answer = await server(...args);
+      // Gone right after the first submission came back refused.
+      if (String((args[1] as RequestInit | undefined)?.body).includes('EmailSubmission/set')) Object.assign(client, { offlineOnly: true });
+      return answer;
+    });
+
+    const error = await send(client, 'alias@example.com', 'alias@example.com').then(() => null, (e: Error) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error?.name).not.toBe('SendNotStartedError');
+  });
+
   it("makes room at a full quota, then falls back to the identity's address on Stalwart 1.0", async () => {
     const submissions = mockServer({ refuseMailFrom: true, overQuotaOnce: true });
     vi.spyOn(console, 'warn').mockImplementation(() => {});

@@ -259,6 +259,13 @@ describe('TagPicker new tag in a group account', () => {
     expect(screen.queryByTestId('tag-picker-new')).not.toBeInTheDocument();
   });
 
+  it('still offers a new shared tag with own tags turned off', async () => {
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, restrictions: {}, features: { ...DEFAULT_POLICY.features, customKeywordsEnabled: false } } });
+    render(<TagPicker selectedIds={[]} onToggle={() => {}} scope={SCOPE} />);
+    expect(await screen.findByText('Urgent')).toBeInTheDocument();
+    expect(screen.getByTestId('tag-picker-new')).toBeInTheDocument();
+  });
+
   it('still makes a personal tag where the group has no shared tags to offer', async () => {
     client.advertisesBulwarkMetadata = () => false;
     try {
@@ -276,5 +283,35 @@ describe('TagPicker new tag in a group account', () => {
     } finally {
       client.advertisesBulwarkMetadata = () => true;
     }
+  });
+});
+
+// With own tags turned off the admin's list is all there is: the picker
+// still applies those tags, but offers no "New tag" (customKeywordsEnabled).
+describe('TagPicker with own tags turned off', () => {
+  const ownTags = (enabled: boolean) =>
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, customKeywordsEnabled: enabled } } });
+
+  beforeEach(() => {
+    useSettingsStore.setState({ emailKeywords: TAGS, nestedTags: false });
+  });
+
+  afterEach(() => {
+    usePolicyStore.setState({ policy: DEFAULT_POLICY });
+  });
+
+  it('offers no new tag, and still applies the tags there are', () => {
+    ownTags(false);
+    const onToggle = vi.fn();
+    render(<TagPicker selectedIds={[]} onToggle={onToggle} />);
+    expect(screen.queryByTestId('tag-picker-new')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Personal').closest('button')!);
+    expect(onToggle).toHaveBeenCalledWith('personal');
+  });
+
+  it('offers a new tag with own tags on', () => {
+    ownTags(true);
+    render(<TagPicker selectedIds={[]} onToggle={() => {}} />);
+    expect(screen.getByTestId('tag-picker-new')).toBeInTheDocument();
   });
 });

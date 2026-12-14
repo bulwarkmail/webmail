@@ -168,7 +168,9 @@ export class ImipSteps {
     debug.log('calendar', '[iMIP] Sending JMAP request with', methodCalls.length, 'method calls');
     debug.log('calendar', '[iMIP] Email create payload:', JSON.stringify(emailCreate, null, 2));
 
-    const response = await sendBatch(this.c.transport, methodCalls).catch((error: unknown) => {
+    // Only the server may answer a send: a local answer would read as a
+    // plain failure instead of "unconfirmed" (#2125).
+    const response = await sendBatch(this.c.transport, methodCalls, undefined, { networkOnly: true }).catch((error: unknown) => {
       throw submissionFailure(error);
     });
 

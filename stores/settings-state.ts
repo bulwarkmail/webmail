@@ -4,6 +4,7 @@ import type { NotificationSoundChoice } from '@/lib/notification-sound';
 import { EMPTY_NOTIFICATION_MUTES, type NotificationMutes } from '@/lib/notification-mutes';
 import type { CalendarVisibilityChoices } from '@/lib/calendar-visibility';
 import { DEFAULT_EVENT_LENGTH, type EventLength } from '@/lib/calendar-event-length';
+import type { MapsProvider } from '@/lib/event-links';
 import type { FolderCountMode } from '@/lib/folder-counts';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
@@ -307,6 +308,8 @@ export interface SettingsState extends AccessibilitySettings {
   /** Scroll continuously through months/weeks/days (#759) instead of one period at a time. */
   calendarFreeScroll: boolean;
   calendarHoverPreview: CalendarHoverPreview;
+  /** The map service an event's address opens in (#1972). */
+  mapsProvider: MapsProvider;
   /** How long a new event lasts, in minutes (lib/calendar-event-length, #1318). */
   defaultEventLength: EventLength;
   /** Draw only calendarDayStartHour..calendarDayEndHour in the day and week views (#1164). */
@@ -729,6 +732,7 @@ export const DEFAULT_SETTINGS = {
   showWeekNumbers: false,
   calendarFreeScroll: true,
   calendarHoverPreview: 'delay-500ms' as CalendarHoverPreview,
+  mapsProvider: 'google' as MapsProvider,
   defaultEventLength: DEFAULT_EVENT_LENGTH as EventLength,
   calendarLimitHours: true,
   calendarDayStartHour: 8,

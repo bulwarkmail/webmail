@@ -17,6 +17,7 @@ import {
   isServerRecurrenceInstance,
   overrideContextOf,
   resolveOverrideKey,
+  stableJson,
   withNewOverrideDetails,
 } from '@/lib/recurrence-instances';
 import { debug } from '@/lib/debug';
@@ -28,6 +29,7 @@ import {
   seriesUpdatesFromOccurrence,
   followingSeriesData,
   truncateSeriesData,
+  seriesKeywordsPatch,
 } from '@/lib/recurrence-series-changes';
 
 /** Options of the calendar store's updateEvent. */
@@ -245,6 +247,20 @@ async function overrideForEveryone(
   return true;
 }
 
+/**
+ * Categories are the whole series' (#1820): changed on one occurrence, or
+ * from one on, they go to the series first, as privacy does. The write of
+ * the occurrence, or of the new series, then carries the same.
+ */
+async function giveSeriesKeywords(
+  master: CalendarEvent,
+  keywords: CalendarEvent['keywords'],
+  actions: Pick<OccurrenceEditActions, 'client' | 'updateEvent'>,
+): Promise<boolean | void> {
+  if (stableJson(master.keywords ?? null) === stableJson(keywords)) return;
+  return actions.updateEvent(actions.client, master.id, seriesKeywordsPatch(master, keywords), false);
+}
+
 async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEditActions): Promise<OccurrenceOutcome> {
   const { client, updateEvent, findMasterEvent } = actions;
   const { event, updates, sendScheduling } = edit;
@@ -256,6 +272,10 @@ async function saveSingleOccurrence(edit: OccurrenceEdit, actions: OccurrenceEdi
     if (master && (master.privacy ?? 'public') !== updates.privacy) {
       if (stopped(await updateEvent(client, master.id, { privacy: updates.privacy }, false))) return 'stopped';
     }
+  }
+  if (updates.keywords !== undefined) {
+    const master = await findMasterEvent(event);
+    if (master && stopped(await giveSeriesKeywords(master, updates.keywords, actions))) return 'stopped';
   }
   if (isServerRecurrenceInstance(event) || isBrowserExpandedOccurrence(event)) {
     // The store writes one occurrence through its own (synthetic) id, or
@@ -303,6 +323,7 @@ async function saveFollowingOccurrences(edit: OccurrenceEdit, actions: Occurrenc
     await client.getCalendarEvent(master.originalId ?? master.id, master.accountId);
     if (client.answeredFromDevice()) throw new SeriesSplitNeedsServerError();
   }
+  if (updates.keywords !== undefined && stopped(await giveSeriesKeywords(master, updates.keywords, actions))) return 'stopped';
   const truncated = await truncateSeries(master, event, actions, { sendScheduling, userEmails: edit.userEmails });
   if (!truncated) return 'stopped';
   const { restore, announced, removed } = truncated;

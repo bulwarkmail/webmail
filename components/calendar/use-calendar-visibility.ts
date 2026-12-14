@@ -13,7 +13,7 @@ import { generateBirthdayEvents, createBirthdayCalendar, BIRTHDAY_CALENDAR_ID } 
 import { feedIdOf, isCompanyCalendarId } from "@/lib/company-calendars";
 import { expandRecurringEvents } from "@/lib/recurrence-expansion";
 import { useCompanyCalendars } from "./use-company-calendars";
-import { sharedCalendarColorKey, autoAssignSharedCalendarColors } from "@/lib/shared-calendar-colors";
+import { autoAssignSharedCalendarColors, withSharedCalendarColors } from "@/lib/shared-calendar-colors";
 import { debug } from "@/lib/debug";
 import { useCalendarEventSearch } from "@/hooks/use-calendar-event-search";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
@@ -46,19 +46,12 @@ export function useCalendarVisibility(
     try { return t('birthday_calendar'); } catch { return 'Birthdays'; }
   })();
 
-  // Apply each shared calendar's local color override (per-viewer recolor,
-  // #345). The override replaces the calendar's color and wins over per-event
-  // colors via the `colorIsLocalOverride` flag (see getEventColor). Personal
-  // calendars are passed through untouched.
-  const displayCalendars = useMemo(() => {
-    // Two accounts' default calendars come in one blue: the second gets a colour of its own (pim-p2-3).
-    return distinctAccountDefaultColors(calendars).map((cal) => {
-      if (!cal.isShared) return cal;
-      const override = sharedCalendarColors[sharedCalendarColorKey(cal)];
-      if (!override) return cal;
-      return { ...cal, color: override, colorIsLocalOverride: true, serverColor: cal.color };
-    });
-  }, [calendars, sharedCalendarColors]);
+  // Each shared calendar in the viewer's local colour. Two accounts' default
+  // calendars come in one blue: the second gets a colour of its own (pim-p2-3).
+  const displayCalendars = useMemo(
+    () => withSharedCalendarColors(distinctAccountDefaultColors(calendars), sharedCalendarColors),
+    [calendars, sharedCalendarColors],
+  );
 
   // Auto-assign a random, not-yet-used palette color to any freshly shared
   // calendar the server gives no color, so multiple shared calendars don't

@@ -185,11 +185,28 @@ export function locationAction(location: string, meeting: MeetingLink | null): L
   return { kind: 'maps', query: value };
 }
 
+/** The map services an event's address can open in (#1972). */
+export const MAPS_PROVIDERS = ['google', 'openstreetmap', 'cartes'] as const;
+export type MapsProvider = (typeof MAPS_PROVIDERS)[number];
+
+export const MAPS_PROVIDER_NAMES: Record<MapsProvider, string> = {
+  google: 'Google Maps',
+  openstreetmap: 'OpenStreetMap',
+  cartes: 'cartes.app',
+};
+
+export function isMapsProvider(value: unknown): value is MapsProvider {
+  return (MAPS_PROVIDERS as readonly unknown[]).includes(value);
+}
+
 /**
  * A maps URL for a free-text address. The Google Maps universal link opens
- * the Maps app on a phone when it is installed, the site otherwise.
+ * the Maps app on a phone when it is installed, the site otherwise; the
+ * other services open in the browser. cartes.app runs the search from `q`.
  */
-export function mapsUrl(query: string): string {
+export function mapsUrl(query: string, provider: MapsProvider): string {
   const q = encodeURIComponent(query.replace(/\s+/g, ' ').trim());
+  if (provider === 'openstreetmap') return `https://www.openstreetmap.org/search?query=${q}`;
+  if (provider === 'cartes') return `https://cartes.app/?q=${q}`;
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }

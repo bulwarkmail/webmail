@@ -11,7 +11,7 @@ import type { Calendar } from '@/lib/jmap/types';
 
 const family = {
   id: 'owner:family', originalId: 'family', accountId: 'owner', isShared: true,
-  name: 'Family', color: '#22c55e', colorIsLocalOverride: true, sortOrder: 0,
+  name: 'Family', color: '#22c55e', sortOrder: 0,
   isSubscribed: true, isVisible: true, isDefault: false, includeInAvailability: 'all',
   timeZone: null, shareWith: null,
   myRights: { mayReadItems: true, mayWriteAll: false, mayWriteOwn: false, mayDelete: false },

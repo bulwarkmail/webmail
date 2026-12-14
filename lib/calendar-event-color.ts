@@ -11,10 +11,8 @@ export function sanitizeColor(color: string | null | undefined, fallback = "#3b8
 }
 
 export function getEventColor(event: CalendarEvent, calendar?: Calendar): string {
-  // A local color override on a shared calendar wins over per-event colors,
-  // so the whole shared calendar paints uniformly in the viewer's chosen hue.
-  if (calendar?.colorIsLocalOverride && calendar.color) {
-    return sanitizeColor(calendar.color);
-  }
+  // An event's own colour wins over its calendar's, a shared calendar's local
+  // colour included: JMAP Calendars keeps it per user, so it is the viewer's
+  // own choice (#2072).
   return sanitizeColor(event.color, sanitizeColor(calendar?.color));
 }

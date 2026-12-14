@@ -4,6 +4,7 @@
 import type { ApiMethod, ApiMethods } from './api-method';
 import { EncryptionAtRestConfig, PublicKeyInfo, PublicKeyInput, useAccountSecurityStore } from '@/stores/account-security-store';
 import { wkdAllowed } from '../outgoing-hosts';
+import { apiFetch } from '../browser-navigation';
 
 type PRFResult = 
   | { success: true; credentialId: number[]; prfSecret: number[] }
@@ -230,28 +231,22 @@ export async function doGetPublicKeyFromWKD(email: string): Promise<WkdResult> {
   }
   const hash = await getWkdHash(localPart);
 
-  const urls = [
-    // Advanced method (draft-koch-openpgp-webkey-service 3.1): the domain is part of the path.
-    `https://openpgpkey.${domain}/.well-known/openpgpkey/${domain}/hu/${hash}?l=${encodeURIComponent(localPart)}`,
-    // Direct method.
-    `https://${domain}/.well-known/openpgpkey/hu/${hash}?l=${encodeURIComponent(localPart)}`,
-    // Not in the spec: the direct layout on the openpgpkey subdomain, a common
-    // misconfiguration. Tried last so correctly configured hosts always win.
-    `https://openpgpkey.${domain}/.well-known/openpgpkey/hu/${hash}?l=${encodeURIComponent(localPart)}`
-  ];
-
-  for (const url of urls) {
+  // The server fetches the key: key servers send no CORS headers, so the
+  // browser can't read them. It builds the URL itself from these parts and
+  // tries one layout per call (app/api/wkd-lookup/route.ts): the advanced
+  // method, the direct one, then the direct layout on the openpgpkey
+  // subdomain, a common misconfiguration tried last.
+  for (const variant of [0, 1, 2]) {
     try {
       // 5-second request timeout controller
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-      const response = await fetch(url, {
-        method: 'GET',
-        credentials: 'omit',
-        headers: { 'Accept': 'application/pgp-keys' },
-        cache: 'no-cache',
-        signal: controller.signal
+      const response = await apiFetch('/api/wkd-lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain, hash, localPart, variant }),
+        signal: controller.signal,
       });
 
       clearTimeout(timeoutId);

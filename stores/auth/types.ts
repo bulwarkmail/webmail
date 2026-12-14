@@ -123,7 +123,9 @@ export type AuthSet = (partial: Partial<AuthState> | ((state: AuthState) => Part
 
 export type AuthGet = () => AuthState;
 
-interface LogoutOptions {
+export type LogoutReason = 'idle' | 'max' | 'user';
+
+export interface LogoutOptions {
   /**
    * Also end the identity provider's session when the account signed in
    * through it (#905). Default true. False when the session ended on its own
@@ -139,4 +141,6 @@ interface LogoutOptions {
   keepLocalData?: boolean;
   /** It's the organisation's idle or session limit that ended it: with `keepLocalData`, what lib/offline/device-wipe.ts is told. */
   sessionLimit?: boolean;
+  reason?: LogoutReason;
+  draftsUnsaved?: boolean;
 }

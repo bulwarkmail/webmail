@@ -302,7 +302,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       return true;
     },
 
-    markEmailKeyword: async (client, emailId, keyword, source) => {
+    markEmailKeyword: async (client, emailId, keyword, source, clear = []) => {
       // Single-flag counterpart of setEmailKeywords ($answered / $forwarded /
       // $mdnsent). Same routing, same reason: an unrouted write against the
       // reaching client's primary account is a silent no-op on a shared/group
@@ -313,7 +313,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         && useSettingsStore.getState().markReadOnReply !== false;
       const added = alsoRead ? [keyword, KEYWORD_SEEN] : [keyword];
       if (emailHooks.onBeforeEmailKeywordChange.size > 0
-        && !(await emailHooks.onBeforeEmailKeywordChange.intercept({ emailIds: [emailId], added, removed: [] }))) {
+        && !(await emailHooks.onBeforeEmailKeywordChange.intercept({ emailIds: [emailId], added, removed: clear }))) {
         return;
       }
       // A source says where the message is: its login's client, or the caller's
@@ -328,20 +328,23 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       } else if (source) target = { client, accountId: source.accountId };
       else target = resolveKeywordActionContext(emailId, client);
       const { client: actionClient, accountId } = target;
+      // Taken off in the same write, so no one sees the message in between.
+      const cleared = Object.fromEntries(clear.map((name) => [keywordPointer(name), null]));
       if (!alsoRead) {
-        await actionClient.setKeyword(emailId, keyword, accountId);
-        void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+        if (clear.length > 0) await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, ...cleared }, accountId);
+        else await actionClient.setKeyword(emailId, keyword, accountId);
+        void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: clear });
         return;
       }
       const epoch = currentStoreEpoch();
-      const answeredPatch = { [keywordPointer(keyword)]: true, [keywordPointer(KEYWORD_SEEN)]: true };
+      const answeredPatch = { [keywordPointer(keyword)]: true, [keywordPointer(KEYWORD_SEEN)]: true, ...cleared };
       const state = get();
       const rows = state.selectedEmail ? [...state.emails, state.selectedEmail] : state.emails;
       // Known only by an id that rows of several accounts share: write it where
       // the routing says, and leave the list and the conversation alone.
       if (!source && new Set(rows.filter((e) => e.id === emailId).map(emailKeyFor)).size > 1) {
         await actionClient.batchUpdateKeywords([emailId], answeredPatch, accountId);
-        void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+        void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: clear });
         return;
       }
       // The earlier unread messages of the conversation are read too, in the
@@ -400,7 +403,8 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           const row = current.emails.find(isTarget)
             ?? (current.selectedEmail && isTarget(current.selectedEmail) ? current.selectedEmail : undefined)
             ?? email;
-          const keywords = { ...row.keywords, [KEYWORD_SEEN]: true, ...(email.id === emailId ? { [keyword]: true } : {}) };
+          const keywords: Record<string, boolean> = { ...row.keywords, [KEYWORD_SEEN]: true, ...(email.id === emailId ? { [keyword]: true } : {}) };
+          if (email.id === emailId) for (const name of clear) delete keywords[name];
           get().setEmailKeywordsLocal(email.id, keywords, undefined, rowSource, row);
           changedReadState ||= !row.keywords?.[KEYWORD_SEEN];
         }
@@ -418,7 +422,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       } catch (error) {
         console.warn('Replied message not updated in the list:', error);
       }
-      if (!refused.has(emailId)) void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+      if (!refused.has(emailId)) void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: clear });
       if (writeError) throw writeError;
     },
 

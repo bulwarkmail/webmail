@@ -565,7 +565,11 @@ export class SubmissionSteps {
         accountId: submissionAccountId,
         create: buildSubmissionCreate(draftCopyId, mailFrom),
         ...onSuccess,
-      }, "1"), deliveryStatusCall(submissionAccountId, "1")]);
+      }, "1"), deliveryStatusCall(submissionAccountId, "1")]).catch((error: unknown) => {
+        // The copy is in Drafts already. "Not started" would queue the message
+        // in the outbox, which sends a fresh copy next to it (#2125).
+        throw error instanceof SendNotStartedError ? error.cause ?? new Error(error.message) : error;
+      });
       response = {
         ...retry,
         methodResponses: [

@@ -16,7 +16,7 @@ import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { authHooks } from '@/lib/plugin-hooks';
 import { readEvicted } from '@/lib/offline/state';
-import type { AuthState, AuthSet, AuthGet } from './types';
+import type { AuthState, AuthSet, AuthGet, LogoutOptions, LogoutReason } from './types';
 import { closingSlots, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
 import { clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
@@ -28,6 +28,15 @@ import { initializeFeatureStores, signedInState } from './session-activation';
 import { DEMO_SERVER_URL } from './demo-session';
 
 /** Signing out of one account or of all. */
+
+function logoutParentPayload(options: LogoutOptions | undefined, defaultToUser: boolean): Record<string, unknown> {
+  const reason: LogoutReason | undefined =
+    options?.reason === 'idle' || options?.reason === 'max' || options?.reason === 'user'
+      ? options.reason
+      : defaultToUser ? 'user' : undefined;
+  if (!reason) return {};
+  return options?.draftsUnsaved === true ? { reason, draftsUnsaved: true } : { reason };
+}
 
 function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { activeAccountId?: string | null } = {}): void {
   // A session that ran out comes back with the next sign-in, mostly to the
@@ -273,7 +282,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
       performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
 
-      notifyParent('sso:logout');
+      notifyParent('sso:logout', logoutParentPayload(options, userInitiated));
 
       finishSignOut(endSessionUrl, userInitiated);
     },
@@ -314,10 +323,11 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
     logoutAll: async (options) => {
       const userInitiated = options?.endProviderSession !== false;
+      const isSessionLimit = options?.sessionLimit === true;
       if (userInitiated && !(await passSignOutGates('all'))) return;
       const keepLocalData = options?.keepLocalData === true;
       // Before anything goes, while the accounts are still there to be named.
-      if (options?.sessionLimit) {
+      if (isSessionLimit) {
         for (const account of useAccountStore.getState().accounts) noteRefusedLogin(account.id, true, 'session');
       }
       await beforeLogoutHooks('all', { keepLocalStore: keepLocalData, userInitiated });
@@ -371,9 +381,9 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         accountId: 'all'
       });
 
-      notifyParent('sso:logout');
+      notifyParent('sso:logout', logoutParentPayload(options, !isSessionLimit));
 
-      finishSignOut(endSessionUrl, true);
+      finishSignOut(endSessionUrl, !(isSessionLimit && options?.reason === 'max'));
     },
   };
 }
