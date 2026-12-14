@@ -14,7 +14,8 @@ services:
         # The Stalwart image the test server is built on (see run-tests.sh).
         STALWART_IMAGE: ${STALWART_IMAGE:-stalwartlabs/stalwart:v1.0}
     container_name: bulwark-it-stalwart
-    # JMAP + Webmail + admin on 8025, SMTP submission on 1025 (internal 587),
+    # JMAP and the admin API on 8025 (the admin web UI only from Stalwart
+    # 1.2.4 on), SMTP submission on 1025 (internal 587),
     # IMAP on 1143 (internal 143). The browser talks JMAP to localhost:8025;
     # the test harness submits mail over SMTP to localhost:1025.
     ports:
