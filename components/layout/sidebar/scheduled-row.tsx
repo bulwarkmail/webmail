@@ -9,6 +9,8 @@ import { type useTranslations } from "next-intl";
 export interface ScheduledRowProps {
   isCollapsed: boolean;
   mvShell: boolean;
+  /** The menu of the login's own Scheduled row: it can be a favourite (#2027). */
+  onScheduledContextMenu?: (e: React.MouseEvent, favorite: boolean) => void;
   onMailboxSelect: ((mailboxId: string) => void) | undefined;
   scheduledAccountScope: string | null;
   scheduledTotal: number;
@@ -27,13 +29,18 @@ export interface ScheduledRowProps {
  */
 export function renderScheduledRow(
   {
-    isCollapsed, mvShell, onMailboxSelect, scheduledAccountScope, scheduledTotal, scheduledTotalByAccount,
+    isCollapsed, mvShell, onMailboxSelect, onScheduledContextMenu, scheduledAccountScope, scheduledTotal, scheduledTotalByAccount,
     selectedKeyword, selectedMailbox, showScheduledMailbox, t,
   }: ScheduledRowProps,
-  key: string, account?: { accountId?: string; depth?: number },
+  key: string, account?: { accountId?: string; depth?: number; favorite?: boolean },
 ) {
   if (!showScheduledMailbox) return null;
   const accountId = account?.accountId;
+  const favorite = account?.favorite === true;
+  // Only the login's own Scheduled can be a favourite (#2027).
+  const onContextMenu = !accountId && onScheduledContextMenu
+    ? (e: React.MouseEvent) => onScheduledContextMenu(e, favorite)
+    : undefined;
   const mailboxId = accountId ? scopedScheduledMailboxId(accountId) : SCHEDULED_MAILBOX_ID;
   const count = accountId
     ? (scheduledTotalByAccount?.[accountId] ?? 0)
@@ -52,10 +59,12 @@ export function renderScheduledRow(
       total={count}
       onClick={() => onMailboxSelect?.(mailboxId)}
       isCollapsed={isCollapsed}
+      onContextMenu={onContextMenu}
       testRole="scheduled"
       testName="scheduled"
-      testMailboxId={mailboxId}
-      reserveMenuSpace
+      testMailboxId={favorite ? undefined : mailboxId}
+      railKey={favorite ? `favorite:${mailboxId}` : undefined}
+      reserveMenuSpace={!onContextMenu}
     />
   );
 }
