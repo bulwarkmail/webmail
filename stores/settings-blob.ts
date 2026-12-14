@@ -23,6 +23,7 @@ import {
   DEVICE_LOCAL_SETTING_KEYS,
   PER_ACCOUNT_MAP_KEYS,
   booleanRecord,
+  hasOwn,
   isPlainRecord,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
@@ -301,7 +302,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         imported.push(key);
       };
       Object.keys(settings).forEach((key) => {
-        if (key in DEFAULT_SETTINGS) {
+        if (hasOwn(DEFAULT_SETTINGS, key)) {
           // Merged below, once it is known which settings were taken over.
           if (key === 'explicitSettings') {
             return;
