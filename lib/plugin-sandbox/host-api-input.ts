@@ -79,15 +79,6 @@ export function readString(
   return text;
 }
 
-export function readOptionalString(
-  value: unknown,
-  method: string,
-  field: string,
-  max: number,
-): string | undefined {
-  return value === undefined ? undefined : readString(value, method, field, max);
-}
-
 export function readBoolean(value: unknown, method: string, field: string): boolean {
   if (typeof value !== 'boolean') throw new Error(`${method}: ${field} must be true or false`);
   return value;
