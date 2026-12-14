@@ -797,6 +797,9 @@ describe('Stalwart target: the entry document', () => {
     expect(readme).toMatch(/check that `resourceUrl` downloads before running\s+`UpdateApps`/);
     expect(readme).not.toContain('0.16');
     expect(readme).not.toContain('firstParty');
+    // Which scopes the settings pages need, and that Lite doesn't ask for them.
+    expect(readme).toMatch(/the `security` and `settings` scopes \(or `full`\)/);
+    expect(readme).toMatch(/Lite asks\s+for the data scopes only/);
   });
 
   it('says that tokens are sealed and what shares the origin, with the headers a proxy should send', () => {

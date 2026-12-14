@@ -2027,9 +2027,12 @@ redirect URI \`https://<your stalwart host>/<prefix>/\` (for example
 
 Stalwart always requires registered clients. When it knows no client by
 the default name, the app registers one of its own and signs in with that.
-Its tokens reach mail, contacts, calendars and files, but not the
-account's Stalwart settings (password, two-factor authentication, app
-passwords): those need a token with more than the data scopes.
+Its tokens reach mail, contacts, calendars and files. The account's
+Stalwart settings (password, two-factor authentication, app passwords)
+need a token with the \`security\` and \`settings\` scopes (or \`full\`), which
+the \`OAuthClient\` has to allow and the sign-in has to ask for. Lite asks
+for the data scopes only, so change those settings in Stalwart's own web
+interface.
 
 ### Single sign-on (OpenID Connect)
 
