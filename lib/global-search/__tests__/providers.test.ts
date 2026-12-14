@@ -3,6 +3,7 @@ import { parseSearchQuery } from '../query-parser';
 import { runGlobalSearch } from '../run-global-search';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { SearchAccount } from '../types';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import {
   connectCalendarClient,
   expandingQueryAnswer,
@@ -66,7 +67,7 @@ const { calendarProvider, calendarFilterFor } = await import('../providers/calen
 const { filesProvider, invalidateFileSearchCache, pathOfNode, rawFileNodeId } = await import('../providers/files');
 
 function fakeClient(overrides: Record<string, unknown> = {}) {
-  return {
+  return makeClientDouble({
     getAccountId: () => 'jmap-a',
     getContactsAccountId: () => 'jmap-a',
     getCalendarsAccountId: () => 'jmap-a',
@@ -75,7 +76,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
     supportsCalendars: () => true,
     supportsFiles: () => true,
     ...overrides,
-  } as unknown as SearchAccount['client'];
+  });
 }
 
 function account(id: string, overrides: Record<string, unknown> = {}): SearchAccount {
