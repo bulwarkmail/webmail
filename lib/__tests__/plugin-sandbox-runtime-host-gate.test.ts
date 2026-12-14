@@ -11,11 +11,12 @@
  * (`window.parent`) posting from this document's own URL origin.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:crypto';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { generateCompositeKeyPair, signComposite } from '@/lib/pqc/signature';
 import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
+import { statementText } from '@/lib/plugin-sandbox/bundle-statement';
 
 const HOST_ORIGIN = window.location.origin;
 const ATTACKER_ORIGIN = 'https://attacker.example';
@@ -208,7 +209,7 @@ describe('plugin sandbox runtime on the plugin origin', () => {
   }
 
   /** The init message with the signatures the page carries (an Ed25519 one, or as given). */
-  function signedInit(codeSignature?: string | Array<{ alg: string; signature: string }>) {
+  function signedInit(codeSignature?: string | Array<{ alg: string; signature: string; statement?: string }>) {
     const msg = initMessage();
     const codeSignatures = typeof codeSignature === 'string' ? [{ alg: 'ed25519', signature: codeSignature }] : codeSignature;
     return { ...msg, payload: { ...msg.payload, ...(codeSignatures === undefined ? {} : { codeSignatures }) } };
@@ -288,8 +289,9 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     framed = true;
     await mountRuntime();
 
-    const signature = Buffer.from(await signComposite(hybrid.secretKey, new TextEncoder().encode(BUNDLE), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toString('base64');
-    post(hostWindow, WEBMAIL_ORIGIN, signedInit([{ alg: 'ed25519', signature: sign(PREFIX + BUNDLE) }, { alg: 'mldsa65-ed25519', signature }]));
+    const statement = statementText({ id: 'x', version: '1.0.0', bundleHash: createHash('sha256').update(BUNDLE).digest('hex'), tier: 'privileged', permissions: [] });
+    const signature = Buffer.from(await signComposite(hybrid.secretKey, new TextEncoder().encode(statement), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toString('base64');
+    post(hostWindow, WEBMAIL_ORIGIN, signedInit([{ alg: 'ed25519', signature: sign(PREFIX + BUNDLE) }, { alg: 'mldsa65-ed25519', statement, signature }]));
     await settle();
     expect(initErrors()).toEqual([]);
     expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);

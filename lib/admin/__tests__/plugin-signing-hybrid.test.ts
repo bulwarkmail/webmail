@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { generateKeyPairSync } from 'node:crypto';
 import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -72,8 +73,8 @@ describe('the hybrid key of a single instance', () => {
   it('signs a bundle for one use only: the install and the privileged frame', async () => {
     const signing = await replica();
     const [{ publicKey }] = (await signing.getPublicKeyDocument()).keys;
-    const install = (await signing.signBundleHybrid('CODE'))!;
-    const frame = (await signing.signPrivilegedFrameBundleHybrid('CODE'))!;
+    const install = (await signing.signStatementHybrid('CODE', 'install'))!;
+    const frame = (await signing.signStatementHybrid('CODE', 'frame'))!;
 
     expect(install.alg).toBe('mldsa65-ed25519');
     expect(bytes(install.signature)).toHaveLength(3373);
@@ -81,6 +82,10 @@ describe('the hybrid key of a single instance', () => {
     expect(await verifyComposite(bytes(publicKey), utf8('CODE'), bytes(install.signature), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toBe(false);
     expect(await verifyComposite(bytes(publicKey), utf8('CODE'), bytes(frame.signature), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toBe(true);
     expect(await verifyComposite(bytes(publicKey), utf8('CODE'), bytes(frame.signature), SIGNATURE_CONTEXTS.pluginBundle)).toBe(false);
+    expect(install.statement).toBe('CODE');
+    expect(await signing.verifyStatementHybrid(install, 'install')).toBe(true);
+    expect(await signing.verifyStatementHybrid(install, 'frame')).toBe(false);
+    expect(await signing.verifyStatementHybrid({ ...install, statement: 'OTHER' }, 'install')).toBe(false);
   });
 
   it('gives a privileged frame the hybrid key', async () => {
@@ -114,15 +119,17 @@ describe('PLUGIN_SIGNING_PQ_KEY_FILE', () => {
     await writeFile(file, text(secret));
     vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', file);
 
-    const error = await (await replica()).signBundleHybrid('CODE').then(() => null, (e: unknown) => e as Error);
+    const error = await (await replica()).signStatementHybrid('CODE', 'install').then(() => null, (e: unknown) => e as Error);
     expect(error?.message).toMatch(message);
-    expect(error?.message).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
+    expect(error?.message).toContain(`PLUGIN_SIGNING_PQ_KEY_FILE (${file})`);
+    // What to do, not only what is wrong.
+    expect(error?.message).toContain('node scripts/plugin-signing-pq-key.mjs');
     expect(error?.message).not.toContain(secret.slice(0, 20));
   });
 
   it('reports a file it cannot read', async () => {
     vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', path.join(dir, 'missing.key'));
-    await expect((await replica()).signBundleHybrid('CODE')).rejects.toThrow('Cannot read plugin signing key from PLUGIN_SIGNING_PQ_KEY_FILE');
+    await expect((await replica()).signStatementHybrid('CODE', 'install')).rejects.toThrow('Cannot read plugin signing key from PLUGIN_SIGNING_PQ_KEY_FILE');
   });
 });
 
@@ -138,7 +145,7 @@ describe('a read-only config without a hybrid key', () => {
     const signing = await replica();
     expect(await signing.getPublicKeyDocument()).toEqual({ algorithm: 'ed25519', publicKey: await signing.getPublicKeyBase64(), keys: [] });
     expect(await signing.hasHybridKey()).toBe(false);
-    expect(await signing.signBundleHybrid('CODE')).toBeNull();
+    expect(await signing.signStatementHybrid('CODE', 'install')).toBeNull();
     expect(await signing.signBytes('CODE')).toMatch(/^[A-Za-z0-9+/]{86}==$/);
     expect(await signing.getFrameKey()).toEqual({ alg: 'ed25519', publicKey: await signing.getPublicKeyBase64() });
     await expect(access(path.join(dir, 'config', 'plugin-signing-pq.key'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -173,13 +180,13 @@ describe('the hybrid key with a shared store', () => {
   });
 
   it('is caught by the fingerprint check when a replica has another hybrid key', async () => {
-    await (await replica()).signBundleHybrid('CODE');
+    await (await replica()).signStatementHybrid('CODE', 'install');
 
     const file = path.join(dir, 'other-pq.key');
     await writeFile(file, keyText(crypto.getRandomValues(new Uint8Array(64))));
     vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', file);
     const other = await replica();
-    const refused = await other.signBundleHybrid('CODE').catch((e: unknown) => e as Error & { code?: string });
+    const refused = await other.signStatementHybrid('CODE', 'install').catch((e: unknown) => e as Error & { code?: string });
     expect(refused).toMatchObject({ name: 'StoreUnavailableError', code: 'plugin-signing-key-mismatch' });
     expect((refused as Error).message).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
     // Its Ed25519 key is the deployment's, and it still refuses: it would hand out the other key.
@@ -190,7 +197,7 @@ describe('the hybrid key with a shared store', () => {
   });
 
   it('is caught by the fingerprint check when a replica has none while the others have one', async () => {
-    await (await replica()).signBundleHybrid('CODE');
+    await (await replica()).signStatementHybrid('CODE', 'install');
 
     // A replica with a read-only config and no hybrid key file. Its Ed25519
     // key comes from the same place as the others'.
@@ -203,10 +210,68 @@ describe('the hybrid key with a shared store', () => {
     await expect(lagging.getPublicKeyDocument()).rejects.toMatchObject({ code: 'plugin-signing-key-mismatch' });
   });
 
+  // Medium 5: the check holds whatever the start order, not only at load.
+  it('is caught when the replica without a hybrid key started first', async () => {
+    // Both replicas have the same Ed25519 key: the store's, and the lagging one's mounted file.
+    const edPem = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+    await getStore().kv.set('plugin-signing-key', edPem);
+    await mkdir(path.join(dir, 'ro'), { recursive: true });
+    await writeFile(path.join(dir, 'ro', 'plugin-signing.key'), edPem);
+
+    // The lagging replica loads first: no set fingerprint yet, so it passes.
+    vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'ro'));
+    vi.stubEnv('ADMIN_CONFIG_READONLY', 'true');
+    const lagging = await replica();
+    expect((await lagging.getPublicKeyDocument()).keys).toEqual([]);
+
+    // Another replica then makes the hybrid key, from another module copy.
+    vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'config'));
+    vi.stubEnv('ADMIN_CONFIG_READONLY', '');
+    const lagged = (globalThis as Record<symbol, unknown>)[GLOBAL_KEY];
+    await (await replica()).signStatementHybrid('CODE', 'install');
+    (globalThis as Record<symbol, unknown>)[GLOBAL_KEY] = lagged;
+
+    // The lagging replica now refuses, without a restart.
+    await expect(lagging.getPublicKeyDocument()).rejects.toMatchObject({ code: 'plugin-signing-key-mismatch' });
+    await expect(lagging.getFrameKey()).rejects.toMatchObject({ code: 'plugin-signing-key-mismatch' });
+    await expect(lagging.hasHybridKey()).rejects.toMatchObject({ code: 'plugin-signing-key-mismatch' });
+  });
+
   it('records the Ed25519 fingerprint as before, so replicas of older versions keep signing', async () => {
     const signing = await replica();
     const { createHash } = await import('node:crypto');
     const raw = bytes(await signing.getPublicKeyBase64());
     expect(await getStore().kv.get('plugin-signing-key-fingerprint')).toBe(createHash('sha256').update(raw).digest('hex').slice(0, 32));
   });
+});
+
+// Medium 6: a broken hybrid key refuses installs with what to do, and the plugins page shows it.
+describe('a hybrid key file that is broken', () => {
+  beforeEach(async () => {
+    await (await replica()).getPublicKeyBase64();
+    await writeFile(path.join(dir, 'config', 'plugin-signing-pq.key'), '{"alg":"mldsa65-ed25519","secretKey":"AAAA');
+  });
+
+  it('refuses installs and updates, naming the file and what to do', async () => {
+    delete (globalThis as Record<symbol, unknown>)[GLOBAL_KEY];
+    vi.resetModules();
+    const registry = await import('../plugin-registry');
+    const plugin = { id: 'demo', name: 'Demo', version: '1.0.0', author: 'a', description: '', type: 'hook', permissions: [], entrypoint: 'index.js', enabled: true, installedAt: 'x', updatedAt: 'x' };
+    const error = await registry.savePlugin(plugin, 'code()').then(() => null, (e: unknown) => e as Error & { code?: string });
+    expect(error?.code).toBe('plugin-signing-failed');
+    expect(error?.message).toContain('plugin-signing-pq.key');
+    expect(error?.message).toMatch(/Restore plugin-signing-pq.key from a backup, or delete it and restart Bulwark/);
+    // Nothing installed, nothing unsigned on disk.
+    expect((await registry.getPluginRegistry()).plugins).toEqual([]);
+    await expect(access(path.join(dir, 'config', 'plugins', 'demo.js'))).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 15_000);
+
+  it('shows up as broken in the status for the plugins page', async () => {
+    delete (globalThis as Record<symbol, unknown>)[GLOBAL_KEY];
+    vi.resetModules();
+    const { pluginSigningStatus } = await import('../plugin-signature-backfill');
+    const status = await pluginSigningStatus();
+    expect(status.state).toBe('broken');
+    expect(status.state === 'broken' && status.message).toMatch(/plugin-signing-pq.key.*Restore/);
+  }, 15_000);
 });

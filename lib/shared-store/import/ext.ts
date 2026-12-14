@@ -19,7 +19,7 @@ import {
   themesOptions,
 } from '@/lib/admin/extension-store';
 import { ADMIN_STATE_COLLECTION } from '@/lib/admin/admin-store';
-import { PQ_KEY_FILENAME, SHARED_KEY_NAME, SHARED_PQ_KEY_NAME } from '@/lib/admin/plugin-signing';
+import { PQ_KEY_FILENAME, SHARED_KEY_NAME, SHARED_PQ_KEY_NAME, checkCompositeKeyText } from '@/lib/admin/plugin-signing';
 import { ensureConfigDir, getConfigDir, getConfigPath, isConfigReadOnly } from '@/lib/admin/paths';
 
 /**
@@ -144,6 +144,8 @@ export const steps: ImportStep[] = [
         throw error;
       }
       if (!text.trim()) return 0;
+      // A broken key in the store would stop plugin signing on every replica.
+      await checkCompositeKeyText(text, `${PQ_KEY_FILENAME} in the admin config dir`);
       return (await getStore().kv.set(SHARED_PQ_KEY_NAME, text, { ifAbsent: true })) ? 1 : 0;
     },
   },

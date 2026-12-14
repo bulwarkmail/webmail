@@ -32,6 +32,12 @@ export interface RegionalSnapshot {
 export interface BundleSignature {
   alg: string;
   signature: string;
+  /**
+   * What a hybrid signature covers: a statement of the plugin, its version,
+   * tier, permissions and bundle hash (bundle-statement.ts). Ed25519
+   * signatures cover the code itself and have none.
+   */
+  statement?: string;
 }
 
 /**

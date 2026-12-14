@@ -1,0 +1,222 @@
+// The signatures of installed plugin bundles, stored next to them in the
+// plugins collection (extension-store.ts):
+//
+//   <id>.sig       Ed25519 over the bundle bytes, base64; what clients of
+//                  older versions check (stored since 1.15.0)
+//   <id>.sig.json  { "alg": "mldsa65-ed25519", "statement", "signature" }:
+//                  the hybrid signature of the bundle's statement
+//                  (lib/plugin-sandbox/bundle-statement.ts)
+//
+// Signatures are made when an admin installs or updates a plugin, and by the
+// one-time backfill at the first start of this version
+// (plugin-signature-backfill.ts). Never on request: anyone who can write the
+// bundle store could otherwise swap a bundle, drop its signature and have the
+// server sign the new code. A frame signature (protocol.ts) is made on
+// request, but only for code whose install signature holds.
+
+import { createHash } from 'node:crypto';
+import { pluginDocs } from './extension-store';
+import { getCachedBundle } from './bundle-cache';
+import { EXTENSION_ID_RE } from './extension-id';
+import { ALG_ED25519, ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
+import { parseStatement, statementText, type BundleStatement } from '@/lib/plugin-sandbox/bundle-statement';
+import type { BundleSignature } from '@/lib/plugin-sandbox/protocol';
+
+/** The registry fields a statement names. */
+export interface SignedPlugin {
+  id: string;
+  version: string;
+  tier?: string;
+  permissions?: unknown;
+}
+
+const ED25519_SIGNATURE_RE = /^[A-Za-z0-9+/]{86}==$/;
+
+export const ed25519SignatureId = (id: string) => `${id}.sig`;
+export const hybridSignatureId = (id: string) => `${id}.sig.json`;
+
+const sha256Hex = (code: string) => createHash('sha256').update(code).digest('hex');
+const signing = () => import('./plugin-signing');
+
+function isStoreUnavailable(error: unknown): boolean {
+  return (error as Error | null)?.name === 'StoreUnavailableError';
+}
+
+function permissionsOf(plugin: SignedPlugin): string[] {
+  return Array.isArray(plugin.permissions) ? plugin.permissions.filter((p): p is string => typeof p === 'string') : [];
+}
+
+/** The statement for this registry entry and these bytes. */
+export function statementFor(plugin: SignedPlugin, code: string): string {
+  return statementText({ id: plugin.id, version: plugin.version, bundleHash: sha256Hex(code), tier: plugin.tier ?? null, permissions: permissionsOf(plugin) });
+}
+
+/**
+ * Signing failed, so nothing was installed: no key, a broken key file, a
+ * replica with other keys. The message says why and what to do.
+ */
+export class PluginSigningError extends Error {
+  readonly code = 'plugin-signing-failed';
+  constructor(message: string) {
+    super(message);
+    this.name = 'PluginSigningError';
+  }
+}
+
+export function isPluginSigningError(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'plugin-signing-failed';
+}
+
+export interface InstallSignatures {
+  ed25519: string;
+  /** Null only where the server has no hybrid key (read-only config without one). */
+  hybrid: BundleSignature | null;
+}
+
+/** The signatures of an install or update. Throws PluginSigningError (or the store's outage) instead of installing unsigned. */
+export async function signForInstall(plugin: SignedPlugin, code: string): Promise<InstallSignatures> {
+  try {
+    const { signBytes, signStatementHybrid } = await signing();
+    return { ed25519: await signBytes(code), hybrid: await signStatementHybrid(statementFor(plugin, code), 'install') };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    if (isStoreUnavailable(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
+    throw new PluginSigningError(`The plugin was not installed, because it could not be signed: ${detail}`);
+  }
+}
+
+export async function storeSignatures(id: string, signatures: InstallSignatures): Promise<void> {
+  const docs = pluginDocs();
+  await docs.put(ed25519SignatureId(id), signatures.ed25519);
+  if (signatures.hybrid) await docs.put(hybridSignatureId(id), JSON.stringify(signatures.hybrid));
+  else await removeDoc(hybridSignatureId(id));
+}
+
+export async function removeSignatures(id: string): Promise<void> {
+  for (const doc of [ed25519SignatureId(id), hybridSignatureId(id)]) await removeDoc(doc);
+}
+
+async function removeDoc(doc: string): Promise<void> {
+  try {
+    await pluginDocs().delete(doc);
+  } catch (error) {
+    if (isStoreUnavailable(error)) throw error;
+  }
+}
+
+async function readDoc(doc: string): Promise<string | null> {
+  try {
+    const stored = await pluginDocs().get(doc);
+    return stored ? stored.data.toString('utf-8') : null;
+  } catch (error) {
+    if (isStoreUnavailable(error)) throw error;
+    return null;
+  }
+}
+
+/** The stored Ed25519 signature; a blank or broken file counts as none. */
+export async function readEd25519Signature(id: string): Promise<string | null> {
+  if (!EXTENSION_ID_RE.test(id)) return null;
+  const text = (await readDoc(ed25519SignatureId(id)))?.trim() ?? null;
+  return text && ED25519_SIGNATURE_RE.test(text) ? text : null;
+}
+
+/** The stored hybrid signature with its statement, whatever it names; null when missing or broken. */
+export async function readHybridSignature(id: string): Promise<BundleSignature | null> {
+  if (!EXTENSION_ID_RE.test(id)) return null;
+  const text = await readDoc(hybridSignatureId(id));
+  if (text === null) return null;
+  try {
+    const doc = JSON.parse(text) as Record<string, unknown>;
+    if (doc.alg !== ALG_MLDSA65_ED25519 || typeof doc.statement !== 'string' || typeof doc.signature !== 'string') return null;
+    return { alg: doc.alg, statement: doc.statement, signature: doc.signature };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The Ed25519 signature made at install, as stored. `bundleHash` (the
+ * registry entry's) lets shared mode answer from this replica's bundle
+ * cache; only a signature that verifies for the cached code goes into it.
+ */
+export async function getPluginSignature(id: string, code: string, bundleHash?: string): Promise<string | null> {
+  const cached = bundleHash ? getCachedBundle(bundleHash) : undefined;
+  if (cached && cached.code === code && cached.signature !== undefined) return cached.signature;
+  const stored = await readEd25519Signature(id);
+  if (cached && cached.code === code && stored && (await ed25519Verifies(code, stored))) cached.signature = stored;
+  return stored;
+}
+
+async function ed25519Verifies(code: string, signature: string): Promise<boolean> {
+  try {
+    return await (await signing()).verifyBytes(code, signature);
+  } catch (err) {
+    if (isStoreUnavailable(err)) throw err;
+    return false;
+  }
+}
+
+/** The stored hybrid signature when its statement names this entry and these bytes, else null. */
+export async function getPluginHybridSignature(plugin: SignedPlugin, code: string): Promise<BundleSignature | null> {
+  const stored = await readHybridSignature(plugin.id);
+  return stored && stored.statement === statementFor(plugin, code) ? stored : null;
+}
+
+export type InstallSignatureCheck =
+  | { ok: true; statement: BundleStatement; signedStatement: boolean }
+  | { ok: false; reason: string };
+
+/**
+ * Whether the stored install signatures hold for this entry and these bytes:
+ * the Ed25519 one always, the hybrid one where the server has the hybrid key.
+ * With the hybrid key the statement's tier and permissions are signed
+ * (`signedStatement`); without it they are only the registry's word.
+ */
+export async function checkInstallSignatures(plugin: SignedPlugin, code: string): Promise<InstallSignatureCheck> {
+  const ed25519 = await readEd25519Signature(plugin.id);
+  if (!ed25519) return { ok: false, reason: 'it has no signature' };
+  if (!(await ed25519Verifies(code, ed25519))) return { ok: false, reason: 'its signature does not match its code' };
+  const { hasHybridKey, verifyStatementHybrid } = await signing();
+  if (!(await hasHybridKey())) return { ok: true, statement: parseStatement(statementFor(plugin, code))!, signedStatement: false };
+  const hybrid = await getPluginHybridSignature(plugin, code);
+  if (!hybrid) {
+    return { ok: false, reason: (await readHybridSignature(plugin.id)) ? 'its ML-DSA-65 signature is for another version, tier, permissions or code' : 'it has no ML-DSA-65 signature' };
+  }
+  if (!(await verifyStatementHybrid(hybrid, 'install'))) return { ok: false, reason: 'its ML-DSA-65 signature does not verify' };
+  return { ok: true, statement: parseStatement(hybrid.statement)!, signedStatement: true };
+}
+
+/**
+ * Whether the browser runs a plugin of this tier and these permissions in a
+ * privileged frame at all (lib/plugin-sandbox/tier.ts). A plugin it refuses
+ * there gets no frame signature either, so its code never runs on the plugin
+ * origin, next to what the privileged plugins keep.
+ */
+export function runsPrivileged(plugin: { tier?: string | null; permissions?: unknown }): boolean {
+  return plugin.tier === 'privileged' && Array.isArray(plugin.permissions) && plugin.permissions.includes('crypto:full');
+}
+
+/**
+ * The signatures a privileged frame checks before it runs this code, one per
+ * algorithm. Only for code whose install signatures hold, and decided on the
+ * signed statement's tier and permissions where there is one. Empty when the
+ * plugin doesn't run privileged or a signature can't be made; a replica with
+ * other keys throws. `trusted`: a dev plugin from PLUGIN_DEV_DIR, signed as
+ * served. `hybrid: false`: the Ed25519 one alone.
+ */
+export async function frameSignatures(plugin: SignedPlugin, code: string, opts: { trusted?: boolean; hybrid?: boolean } = {}): Promise<BundleSignature[]> {
+  if (!runsPrivileged(plugin)) return [];
+  let statement = statementFor(plugin, code);
+  if (!opts.trusted) {
+    const check = await checkInstallSignatures(plugin, code);
+    if (!check.ok || !runsPrivileged(check.statement)) return [];
+    statement = statementText(check.statement);
+  }
+  const { signPrivilegedFrameBundle, signStatementHybrid } = await signing();
+  const out: BundleSignature[] = [];
+  out.push({ alg: ALG_ED25519, signature: await signPrivilegedFrameBundle(code) });
+  const hybrid = opts.hybrid === false ? null : await signStatementHybrid(statement, 'frame');
+  if (hybrid) out.push(hybrid);
+  return out;
+}

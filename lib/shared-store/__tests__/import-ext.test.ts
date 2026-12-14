@@ -170,4 +170,11 @@ describe('importing plugins, themes and branding into the shared store', () => {
     expect(await text(pluginDocs(), 'demo.js')).toBe('already shared()');
     expect(await getStore().kv.get('plugin-signing-key')).toBe('stored key');
   });
+
+  // A broken hybrid key in the store would stop plugin signing on every replica.
+  it('refuses a hybrid key file that is not a key, naming it, and copies nothing of it', async () => {
+    writeFileSync(path.join(dir, 'config', 'plugin-signing-pq.key'), '{"alg":"mldsa65-ed25519","secretKey":"AAAA"}');
+    await expect(importLocalData(steps)).rejects.toThrow(/plugin-signing-pq.key in the admin config dir.*64 bytes/);
+    expect(await getStore().kv.get('plugin-signing-key-pq')).toBeNull();
+  });
 });

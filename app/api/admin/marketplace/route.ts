@@ -24,6 +24,7 @@ import {
 import { configManager } from '@/lib/admin/config-manager';
 import { checkBundleSignature, parsePostQuantumSetting, requirePostQuantumFromConfig, rootKeysFor } from '@/lib/admin/directory-keys';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { compareVersions } from '@/lib/version-compare';
 import { RELEASE_VERSION } from '@/lib/release-version';
 import {
@@ -524,6 +525,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
+    const unsigned = pluginSigningErrorResponse(error);
+    if (unsigned) return unsigned;
     if (error instanceof DirectoryError) {
       return NextResponse.json({ error: error.message }, { status: 502 });
     }

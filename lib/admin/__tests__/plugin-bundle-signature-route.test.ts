@@ -3,32 +3,39 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
 
-// The signature document of a bundle: every signature the server makes for
-// it, in a body, because a hybrid signature is too large for a header. The
-// frame signatures come for privileged plugins only, as on the bundle route.
+// The signature document of a bundle: every signature the server made for it
+// at install, in a body, because a hybrid signature is too large for a
+// header. Frame signatures come from frameSignatures (tested with real keys
+// in plugin-bundle-frame-signature.test.ts).
 
 const mocks = vi.hoisted(() => ({
   plugin: null as Record<string, unknown> | null,
   dev: null as { plugin: Record<string, unknown> } | null,
   signedIn: true,
   hybrid: true,
+  keys: async (): Promise<boolean> => true,
+  frame: vi.fn(async (): Promise<unknown[]> => []),
 }));
 vi.mock('@/lib/admin/plugin-registry', () => ({
   getPlugin: vi.fn(async () => mocks.plugin),
   getPluginBundle: vi.fn(async () => 'CODE'),
-  getPluginSignature: vi.fn(async () => 'INSTALL-SIG'),
-  getPluginHybridSignature: vi.fn(async () => (mocks.hybrid ? { alg: 'mldsa65-ed25519', signature: 'INSTALL-HYBRID' } : null)),
   isBundleMismatch: () => false,
+}));
+vi.mock('@/lib/admin/plugin-bundle-signatures', () => ({
+  getPluginSignature: vi.fn(async () => 'INSTALL-SIG'),
+  getPluginHybridSignature: vi.fn(async () => (mocks.hybrid ? { alg: 'mldsa65-ed25519', statement: 'S', signature: 'INSTALL-HYBRID' } : null)),
+  frameSignatures: (...args: unknown[]) => mocks.frame(...(args as [])),
+  statementFor: (plugin: { id: string }, code: string) => `STATEMENT(${plugin.id},${code})`,
 }));
 vi.mock('@/lib/admin/plugin-dev', () => ({
   getDevPlugin: vi.fn(async () => mocks.dev),
   readDevBundle: vi.fn(async () => 'DEV CODE'),
 }));
 vi.mock('@/lib/admin/plugin-signing', () => ({
+  hasHybridKey: () => mocks.keys(),
+  isSigningKeyMismatch: (e: unknown) => (e as { code?: string } | null)?.code === 'plugin-signing-key-mismatch',
   signBytes: vi.fn(async (code: string) => `ED(${code})`),
-  signBundleHybrid: vi.fn(async (code: string) => (mocks.hybrid ? { alg: 'mldsa65-ed25519', signature: `HYBRID(${code})` } : null)),
-  signPrivilegedFrameBundle: vi.fn(async (code: string) => `FRAME(${code})`),
-  signPrivilegedFrameBundleHybrid: vi.fn(async (code: string) => (mocks.hybrid ? { alg: 'mldsa65-ed25519', signature: `FRAME-HYBRID(${code})` } : null)),
+  signStatementHybrid: vi.fn(async (statement: string) => (mocks.hybrid ? { alg: 'mldsa65-ed25519', statement, signature: `HYBRID(${statement})` } : null)),
 }));
 vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => mocks.signedIn) }));
 vi.mock('@/lib/desktop/server-policy', () => ({ devicePolicyPluginRefusal: () => null }));
@@ -39,7 +46,6 @@ const PLUGIN = {
   id: 'pp', name: 'P', version: '1.0.0', author: 'a', description: '', type: 'hook',
   permissions: [], entrypoint: 'index.js', enabled: true, bundleHash: 'h1',
 };
-const PRIVILEGED = { ...PLUGIN, tier: 'privileged', permissions: ['crypto:full'] };
 
 async function signatures(): Promise<{ status: number; body: Record<string, unknown> }> {
   const response = await GET(new NextRequest('http://localhost:3000/api/admin/plugins/pp/bundle/signature?v=h1'), { params: Promise.resolve({ id: 'pp' }) });
@@ -51,6 +57,8 @@ beforeEach(() => {
   mocks.dev = null;
   mocks.signedIn = true;
   mocks.hybrid = true;
+  mocks.keys = async () => true;
+  mocks.frame.mockReset().mockResolvedValue([]);
 });
 
 describe('the signature document of a bundle', () => {
@@ -61,32 +69,47 @@ describe('the signature document of a bundle', () => {
     expect(status).toBe(200);
     expect(body).toEqual({
       bundleHash: createHash('sha256').update('CODE').digest('hex'),
-      signatures: [{ alg: 'ed25519', signature: 'INSTALL-SIG' }, { alg: 'mldsa65-ed25519', signature: 'INSTALL-HYBRID' }],
+      signatures: [{ alg: 'ed25519', signature: 'INSTALL-SIG' }, { alg: 'mldsa65-ed25519', statement: 'S', signature: 'INSTALL-HYBRID' }],
     });
   });
 
-  it('adds the frame signatures for a privileged plugin', async () => {
-    mocks.plugin = { ...PRIVILEGED };
+  it('adds the frame signatures frameSignatures gives', async () => {
+    mocks.plugin = { ...PLUGIN };
+    mocks.frame.mockResolvedValue([{ alg: 'ed25519', signature: 'F' }]);
     const { body } = await signatures();
 
-    expect(body.frameSignatures).toEqual([{ alg: 'ed25519', signature: 'FRAME(CODE)' }, { alg: 'mldsa65-ed25519', signature: 'FRAME-HYBRID(CODE)' }]);
+    expect(body.frameSignatures).toEqual([{ alg: 'ed25519', signature: 'F' }]);
   });
 
   it('lists Ed25519 alone from a server without the hybrid key', async () => {
     mocks.hybrid = false;
-    mocks.plugin = { ...PRIVILEGED };
-    const { body } = await signatures();
-
-    expect(body.signatures).toEqual([{ alg: 'ed25519', signature: 'INSTALL-SIG' }]);
-    expect(body.frameSignatures).toEqual([{ alg: 'ed25519', signature: 'FRAME(CODE)' }]);
+    mocks.plugin = { ...PLUGIN };
+    expect((await signatures()).body.signatures).toEqual([{ alg: 'ed25519', signature: 'INSTALL-SIG' }]);
   });
 
-  it('signs a plugin from PLUGIN_DEV_DIR as served', async () => {
-    mocks.dev = { plugin: { ...PRIVILEGED } };
+  it('signs a plugin from PLUGIN_DEV_DIR as served, and trusts it for frames', async () => {
+    mocks.dev = { plugin: { ...PLUGIN } };
     const { body } = await signatures();
 
-    expect(body.signatures).toEqual([{ alg: 'ed25519', signature: 'ED(DEV CODE)' }, { alg: 'mldsa65-ed25519', signature: 'HYBRID(DEV CODE)' }]);
-    expect(body.frameSignatures).toEqual([{ alg: 'ed25519', signature: 'FRAME(DEV CODE)' }, { alg: 'mldsa65-ed25519', signature: 'FRAME-HYBRID(DEV CODE)' }]);
+    expect(body.signatures).toEqual([{ alg: 'ed25519', signature: 'ED(DEV CODE)' }, { alg: 'mldsa65-ed25519', statement: 'STATEMENT(pp,DEV CODE)', signature: 'HYBRID(STATEMENT(pp,DEV CODE))' }]);
+    expect(mocks.frame).toHaveBeenCalledWith(expect.objectContaining({ id: 'pp' }), 'DEV CODE', { trusted: true });
+  });
+
+  // Medium 5: a replica without the deployment's keys says so instead of serving Ed25519 alone.
+  it('answers 503 on a replica whose keys are not the deployment\'s', async () => {
+    mocks.plugin = { ...PLUGIN };
+    mocks.keys = async () => { throw Object.assign(new Error('no ML-DSA-65 key'), { code: 'plugin-signing-key-mismatch', name: 'StoreUnavailableError' }); };
+    const { status, body } = await signatures();
+    expect(status).toBe(503);
+    expect(body.error).toMatch(/different keys/);
+  });
+
+  it('answers 503, not a document without signatures, when signing is broken', async () => {
+    mocks.plugin = { ...PLUGIN };
+    mocks.keys = async () => { throw new Error('plugin-signing-pq.key is not a plugin signing key'); };
+    const { status, body } = await signatures();
+    expect(status).toBe(503);
+    expect(body.error).toMatch(/Plugins page/);
   });
 
   it('has the bundle route\'s access rules', async () => {

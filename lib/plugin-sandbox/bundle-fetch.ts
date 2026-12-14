@@ -11,8 +11,9 @@
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { ALG_ED25519 } from '@/lib/pqc/ids';
-import { getPluginSigningKeys, verifySignature } from './bundle-signing';
+import { getPluginSigningKeys, signatureProblem } from './bundle-signing';
 import { FRAME_SIGNATURE_HEADER, type BundleSignature } from './protocol';
+import type { ExpectedPlugin } from './bundle-statement';
 
 export function bundleUrl(pluginId: string, bundleHash?: string | null): string {
   // Append the hash as a query string so any intermediary HTTP cache
@@ -35,14 +36,20 @@ interface SignatureDocument {
 function signatureList(value: unknown): BundleSignature[] {
   if (!Array.isArray(value)) return [];
   return value.filter((entry): entry is BundleSignature =>
-    !!entry && typeof entry.alg === 'string' && typeof entry.signature === 'string');
+    !!entry && typeof entry.alg === 'string' && typeof entry.signature === 'string'
+    && (entry.statement === undefined || typeof entry.statement === 'string'));
 }
 
-/** The signature document, or null where the server has none (a version without hybrid signatures). */
+/**
+ * The signature document. Null where the server has none (404: a version
+ * without hybrid signatures); throws with the server's reason on any other
+ * failure.
+ */
 async function fetchSignatureDocument(pluginId: string, bundleHash?: string | null): Promise<SignatureDocument | null> {
   const res = await apiFetch(signatureUrl(pluginId, bundleHash), { credentials: 'same-origin' });
-  if (!res.ok) return null;
-  const body = await res.json() as { signatures?: unknown; frameSignatures?: unknown } | null;
+  if (res.status === 404) return null;
+  const body = await res.json().catch(() => null) as { signatures?: unknown; frameSignatures?: unknown; error?: unknown } | null;
+  if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error.slice(0, 300) : `HTTP ${res.status}`);
   return { signatures: signatureList(body?.signatures), frameSignatures: signatureList(body?.frameSignatures) };
 }
 
@@ -74,22 +81,9 @@ export async function fetchFrameSignatures(pluginId: string, bundleHash?: string
   return signatures;
 }
 
-/**
- * The Ed25519 signature from the header, plus the signature document's where
- * the key document asks for a hybrid signature. A document that can't be
- * fetched leaves the header alone, which the hybrid rule then refuses.
- */
-async function bundleSignatures(pluginId: string, bundleHash: string | null | undefined, header: string | null): Promise<BundleSignature[]> {
-  const signatures: BundleSignature[] = header ? [{ alg: ALG_ED25519, signature: header }] : [];
-  const keys = await getPluginSigningKeys();
-  if (!keys?.hybridRequired) return signatures;
-  try {
-    const doc = await fetchSignatureDocument(pluginId, bundleHash);
-    if (doc) signatures.push(...doc.signatures.filter((s) => s.alg !== ALG_ED25519));
-  } catch (err) {
-    console.warn(`[plugin-bundle] Could not get the signatures of the bundle for "${pluginId}"`, err);
-  }
-  return signatures;
+/** A managed plugin as the client knows it from the server's registry. */
+export interface ManagedBundleRef extends ExpectedPlugin {
+  bundleHash?: string | null;
 }
 
 /**
@@ -97,19 +91,21 @@ async function bundleSignatures(pluginId: string, bundleHash: string | null | un
  * Resolves with the bundle source; rejects with a user-readable reason on any
  * failure.
  *
+ * A server with a key document signs every bundle: one without a signature
+ * that counts is refused, whatever the plugin's tier. Only a server with no
+ * key document at all (it signs nothing) still gets an unsigned bundle loaded,
+ * and only for a plugin that isn't privileged.
+ *
  * SHA-256 verification against the registry hash is left to the caller
  * (`verifyBundle`): the store deliberately keeps a mismatching bundle so the
  * load-time error shows up on the plugin card instead of the plugin silently
  * vanishing from the list.
  */
-export async function downloadManagedBundle(
-  pluginId: string,
-  bundleHash?: string | null,
-  opts: { requireSignature?: boolean } = {},
-): Promise<string> {
+export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<string> {
+  const pluginId = plugin.id;
   let res: Response;
   try {
-    res = await apiFetch(bundleUrl(pluginId, bundleHash));
+    res = await apiFetch(bundleUrl(pluginId, plugin.bundleHash));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     throw new Error(`Could not download the bundle for plugin "${pluginId}": ${reason}`);
@@ -122,23 +118,32 @@ export async function downloadManagedBundle(
     throw new Error(`Server returned an empty bundle for plugin "${pluginId}"`);
   }
 
-  // Signature verification. Present on every server-managed bundle since the
-  // signing module is server-side; refuse a bundle that fails verification.
-  // If there is none (older server / dev build with signing disabled) we log
-  // and allow - the SHA-256 hash check at load time still catches transport
-  // corruption.
-  const signatures = await bundleSignatures(pluginId, bundleHash, res.headers.get('X-Bundle-Signature'));
-  if (signatures.length > 0) {
-    const ok = await verifySignature(code, signatures);
-    if (!ok) {
-      throw new Error(`Refusing the bundle for plugin "${pluginId}": signature verification failed`);
-    }
-  } else if (opts.requireSignature) {
-    // A privileged plugin runs with full access to the app; it only loads
-    // with a signature made when the admin installed it.
-    throw new Error(`Refusing the bundle for plugin "${pluginId}": it is not signed`);
-  } else {
-    console.warn(`[plugin-bundle] Bundle for "${pluginId}" has no signature; loading without it`);
+  const refuse = (reason: string) => new Error(`Refusing the bundle for plugin "${pluginId}": ${reason}`);
+  let keys;
+  try {
+    keys = await getPluginSigningKeys();
+  } catch (err) {
+    throw refuse(err instanceof Error ? err.message : String(err));
   }
+  const header = res.headers.get('X-Bundle-Signature');
+  if (!keys && !header) {
+    // A server that signs nothing. A privileged plugin runs with full access
+    // to the app; it only loads with a signature.
+    if (plugin.tier === 'privileged') throw refuse('it is not signed');
+    console.warn(`[plugin-bundle] Bundle for "${pluginId}" has no signature and the server signs nothing; loading without it`);
+    return code;
+  }
+  const signatures: BundleSignature[] = header ? [{ alg: ALG_ED25519, signature: header }] : [];
+  if (keys?.hybridRequired) {
+    try {
+      const doc = await fetchSignatureDocument(pluginId, plugin.bundleHash);
+      if (doc) signatures.push(...doc.signatures.filter((s) => s.alg !== ALG_ED25519));
+    } catch (err) {
+      throw refuse(`could not get its signatures (${err instanceof Error ? err.message : String(err)})`);
+    }
+  }
+  if (signatures.length === 0) throw refuse('it is not signed; the administrator can install it again');
+  const problem = await signatureProblem(code, signatures, plugin);
+  if (problem) throw refuse(`signature verification failed: ${problem}`);
   return code;
 }

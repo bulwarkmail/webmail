@@ -17,6 +17,7 @@ import { keptVersions, listHistory } from '@/lib/admin/extension-history';
 import { ExtensionPackageError, readPluginPackage, suspiciousCode } from '@/lib/extension-package';
 import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
@@ -145,6 +146,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
+    const unsigned = pluginSigningErrorResponse(error);
+    if (unsigned) return unsigned;
     return internalServerError('Plugin install error', error);
   }
 }

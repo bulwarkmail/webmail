@@ -1,17 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPluginSignature, isBundleMismatch } from '@/lib/admin/plugin-registry';
-import { signBytes, signPrivilegedFrameBundle } from '@/lib/admin/plugin-signing';
-import { runsPrivileged, servedBundle } from '@/lib/admin/plugin-bundle-serving';
+import { isBundleMismatch } from '@/lib/admin/plugin-registry';
+import { frameSignatures, getPluginSignature } from '@/lib/admin/plugin-bundle-signatures';
+import { signBytes, isSigningKeyMismatch } from '@/lib/admin/plugin-signing';
+import { servedBundle } from '@/lib/admin/plugin-bundle-serving';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { FRAME_SIGNATURE_HEADER } from '@/lib/plugin-sandbox/protocol';
+import { ALG_ED25519 } from '@/lib/pqc/ids';
 
 async function safeSign(code: string): Promise<string | null> {
   try { return await signBytes(code); } catch { return null; }
 }
 
-/** Without it a frame on the plugin origin refuses the bundle, so a failure here is not fatal to the route. */
-async function safeSignForFrame(code: string): Promise<string | null> {
-  try { return await signPrivilegedFrameBundle(code); } catch { return null; }
+/**
+ * The Ed25519 frame signature, for frames of older versions. Only for code
+ * whose install signature holds (frameSignatures); without it a frame on the
+ * plugin origin refuses the bundle, so a failure here is not fatal to the route.
+ */
+async function frameHeader(plugin: Parameters<typeof frameSignatures>[0], code: string, trusted: boolean): Promise<string | null> {
+  try {
+    return (await frameSignatures(plugin, code, { trusted, hybrid: false })).find((s) => s.alg === ALG_ED25519)?.signature ?? null;
+  } catch (error) {
+    if (isSigningKeyMismatch(error)) throw error;
+    return null;
+  }
 }
 
 /**
@@ -43,7 +54,7 @@ export async function GET(
         'Content-Length': String(Buffer.byteLength(code, 'utf-8')),
       };
       if (signature) headers['X-Bundle-Signature'] = signature;
-      const frameSignature = runsPrivileged(plugin) ? await safeSignForFrame(code) : null;
+      const frameSignature = await frameHeader(plugin, code, true);
       if (frameSignature) headers[FRAME_SIGNATURE_HEADER] = frameSignature;
       return new NextResponse(code, { headers });
     }
@@ -62,7 +73,7 @@ export async function GET(
     if (signature) headers['X-Bundle-Signature'] = signature;
     // What a frame on the plugin origin checks before it runs the bundle
     // (lib/plugin-sandbox/protocol.ts). For privileged plugins only.
-    const frameSignature = runsPrivileged(plugin) ? await safeSignForFrame(code) : null;
+    const frameSignature = await frameHeader(plugin, code, false);
     if (frameSignature) headers[FRAME_SIGNATURE_HEADER] = frameSignature;
 
     if (etag && request.headers.get('if-none-match') === etag) {

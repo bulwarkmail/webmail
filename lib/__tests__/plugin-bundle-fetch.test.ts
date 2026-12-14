@@ -2,14 +2,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   apiFetch: vi.fn(),
-  verifySignature: vi.fn(),
+  signatureProblem: vi.fn(),
   getPluginSigningKeys: vi.fn(),
 }));
 vi.mock('@/lib/browser-navigation', () => ({
   apiFetch: (...args: unknown[]) => mocks.apiFetch(...args),
 }));
 vi.mock('../plugin-sandbox/bundle-signing', () => ({
-  verifySignature: (...args: unknown[]) => mocks.verifySignature(...args),
+  signatureProblem: (...args: unknown[]) => mocks.signatureProblem(...args),
   getPluginSigningKeys: (...args: unknown[]) => mocks.getPluginSigningKeys(...args),
 }));
 
@@ -25,11 +25,14 @@ function response(code: string, opts: { ok?: boolean; status?: number; signature
   };
 }
 
-function jsonResponse(body: unknown, ok = true) {
-  return { ok, status: ok ? 200 : 404, headers: { get: () => null }, json: async () => body };
+function jsonResponse(body: unknown, status = 200) {
+  return { ok: status < 300, status, headers: { get: () => null }, json: async () => body };
 }
 
-const HYBRID = { alg: 'mldsa65-ed25519', signature: 'HYBRID' };
+const HYBRID = { alg: 'mldsa65-ed25519', statement: '{}', signature: 'HYBRID' };
+const PLUGIN = { id: 'my-plugin', version: '1.0.0', permissions: ['email:read'], bundleHash: 'abc' };
+const ED25519_KEYS = { ed25519: new Uint8Array(32), hybrid: null, hybridRequired: false };
+const HYBRID_KEYS = { ed25519: new Uint8Array(32), hybrid: new Uint8Array(1984), hybridRequired: true };
 
 /** Answers by URL: the bundle, its signature document. */
 function routes(bundle: ReturnType<typeof response>, signatureDoc: ReturnType<typeof jsonResponse> | Error) {
@@ -44,8 +47,8 @@ function routes(bundle: ReturnType<typeof response>, signatureDoc: ReturnType<ty
 
 beforeEach(() => {
   mocks.apiFetch.mockReset();
-  mocks.verifySignature.mockReset();
-  mocks.getPluginSigningKeys.mockReset().mockResolvedValue({ ed25519: new Uint8Array(32), hybrid: null, hybridRequired: false });
+  mocks.signatureProblem.mockReset().mockResolvedValue(null);
+  mocks.getPluginSigningKeys.mockReset().mockResolvedValue(ED25519_KEYS);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -59,78 +62,103 @@ describe('bundleUrl and signatureUrl', () => {
 });
 
 describe('downloadManagedBundle', () => {
-  it('returns a bundle whose signature verifies', async () => {
+  it('returns a bundle whose signature verifies, checked against the plugin it loads', async () => {
     mocks.apiFetch.mockResolvedValue(response('code', { signature: 'sig' }));
-    mocks.verifySignature.mockResolvedValue(true);
-    await expect(downloadManagedBundle('my-plugin', 'abc')).resolves.toBe('code');
+    await expect(downloadManagedBundle(PLUGIN)).resolves.toBe('code');
     expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/plugins/my-plugin/bundle?v=abc');
-    expect(mocks.verifySignature).toHaveBeenCalledWith('code', [{ alg: 'ed25519', signature: 'sig' }]);
+    expect(mocks.signatureProblem).toHaveBeenCalledWith('code', [{ alg: 'ed25519', signature: 'sig' }], PLUGIN);
     // No hybrid key listed: no need for the signature document.
     expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a bundle whose signature does not verify', async () => {
+  it('refuses a bundle whose signature does not verify, and says why', async () => {
     mocks.apiFetch.mockResolvedValue(response('code', { signature: 'sig' }));
-    mocks.verifySignature.mockResolvedValue(false);
-    await expect(downloadManagedBundle('my-plugin')).rejects.toThrow(/signature verification failed/);
+    mocks.signatureProblem.mockResolvedValue('its signature does not verify');
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/signature verification failed: its signature does not verify/);
   });
 
-  it('allows an unsigned bundle (older server / signing disabled) with a warning', async () => {
+  // High 2: a server with a key document signs every bundle.
+  it('refuses an unsigned bundle from a server that signs, whatever the tier', async () => {
     mocks.apiFetch.mockResolvedValue(response('code'));
-    await expect(downloadManagedBundle('my-plugin')).resolves.toBe('code');
-    expect(mocks.verifySignature).not.toHaveBeenCalled();
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/not signed/);
+    expect(mocks.signatureProblem).not.toHaveBeenCalled();
+  });
+
+  it('loads an unsigned bundle only from a server that signs nothing (no key document), with a warning', async () => {
+    mocks.getPluginSigningKeys.mockResolvedValue(null);
+    mocks.apiFetch.mockResolvedValue(response('code'));
+    await expect(downloadManagedBundle(PLUGIN)).resolves.toBe('code');
     expect(console.warn).toHaveBeenCalled();
   });
 
-  it('refuses an unsigned bundle for a plugin that must be signed', async () => {
+  it('refuses an unsigned privileged plugin even from a server that signs nothing', async () => {
     // Privileged plugins run with the app's own rights; without the
     // install-time signature anyone who can write the bundle file decides
     // what they run.
+    mocks.getPluginSigningKeys.mockResolvedValue(null);
     mocks.apiFetch.mockResolvedValue(response('code'));
-    await expect(downloadManagedBundle('my-plugin', 'abc', { requireSignature: true })).rejects.toThrow(/not signed/);
+    await expect(downloadManagedBundle({ ...PLUGIN, tier: 'privileged' })).rejects.toThrow(/not signed/);
+  });
+
+  it('refuses when the key document fails, with the server\'s reason', async () => {
+    mocks.getPluginSigningKeys.mockRejectedValue(new Error('The server\'s plugin signing keys are unavailable: different keys'));
+    mocks.apiFetch.mockResolvedValue(response('code'));
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/Refusing.*different keys/);
   });
 
   it('reports an HTTP failure with the status', async () => {
     mocks.apiFetch.mockResolvedValue(response('', { ok: false, status: 404 }));
-    await expect(downloadManagedBundle('my-plugin')).rejects.toThrow(/HTTP 404/);
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/HTTP 404/);
   });
 
   it('reports a network failure', async () => {
     mocks.apiFetch.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(downloadManagedBundle('my-plugin')).rejects.toThrow(/Could not download.*Failed to fetch/);
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/Could not download.*Failed to fetch/);
   });
 
   it('refuses an empty body instead of caching it', async () => {
     mocks.apiFetch.mockResolvedValue(response('', { signature: 'sig' }));
-    await expect(downloadManagedBundle('my-plugin')).rejects.toThrow(/empty bundle/);
-    expect(mocks.verifySignature).not.toHaveBeenCalled();
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/empty bundle/);
+    expect(mocks.signatureProblem).not.toHaveBeenCalled();
   });
 });
 
 describe('downloadManagedBundle from a server with the hybrid key', () => {
   beforeEach(() => {
-    mocks.getPluginSigningKeys.mockResolvedValue({ ed25519: new Uint8Array(32), hybrid: new Uint8Array(1984), hybridRequired: true });
+    mocks.getPluginSigningKeys.mockResolvedValue(HYBRID_KEYS);
   });
 
   it('takes the hybrid signature from the signature document', async () => {
     routes(response('code', { signature: 'sig' }), jsonResponse({ signatures: [{ alg: 'ed25519', signature: 'sig' }, HYBRID] }));
-    mocks.verifySignature.mockResolvedValue(true);
-    await expect(downloadManagedBundle('my-plugin', 'abc')).resolves.toBe('code');
+    await expect(downloadManagedBundle(PLUGIN)).resolves.toBe('code');
     expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/plugins/my-plugin/bundle/signature?v=abc', { credentials: 'same-origin' });
-    expect(mocks.verifySignature).toHaveBeenCalledWith('code', [{ alg: 'ed25519', signature: 'sig' }, HYBRID]);
+    expect(mocks.signatureProblem).toHaveBeenCalledWith('code', [{ alg: 'ed25519', signature: 'sig' }, HYBRID], PLUGIN);
   });
 
-  it('hands the Ed25519 header alone to the check (which refuses it) when the document is missing', async () => {
-    routes(response('code', { signature: 'sig' }), jsonResponse({ error: 'Not found' }, false));
-    mocks.verifySignature.mockResolvedValue(false);
-    await expect(downloadManagedBundle('my-plugin', 'abc')).rejects.toThrow(/signature verification failed/);
-    expect(mocks.verifySignature).toHaveBeenCalledWith('code', [{ alg: 'ed25519', signature: 'sig' }]);
+  it('hands the Ed25519 header alone to the check when the document is missing (an older instance)', async () => {
+    routes(response('code', { signature: 'sig' }), jsonResponse({ error: 'Not found' }, 404));
+    mocks.signatureProblem.mockResolvedValue('it has no ML-DSA-65 signature');
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/no ML-DSA-65 signature/);
+    expect(mocks.signatureProblem).toHaveBeenCalledWith('code', [{ alg: 'ed25519', signature: 'sig' }], PLUGIN);
   });
 
-  it('does the same when the document cannot be fetched', async () => {
+  it('refuses without checking when the document cannot be fetched', async () => {
     routes(response('code', { signature: 'sig' }), new TypeError('Failed to fetch'));
-    mocks.verifySignature.mockResolvedValue(false);
-    await expect(downloadManagedBundle('my-plugin')).rejects.toThrow(/signature verification failed/);
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/could not get its signatures \(Failed to fetch\)/);
+    expect(mocks.signatureProblem).not.toHaveBeenCalled();
+  });
+
+  it('refuses with the server\'s reason when the document is refused (a replica with other keys)', async () => {
+    routes(response('code', { signature: 'sig' }), jsonResponse({ error: 'This instance signs plugins with different keys' }, 503));
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/different keys/);
+  });
+
+  // High 2: no signature at all is no way around the hybrid key.
+  it('refuses a bundle with no signature at all (blank .sig, empty document)', async () => {
+    routes(response('code'), jsonResponse({ signatures: [] }));
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/not signed/);
+    routes(response('code'), jsonResponse({}, 404));
+    await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/not signed/);
   });
 });
 
@@ -152,7 +180,7 @@ describe('fetchFrameSignatures', () => {
   });
 
   it('asks a server without the document for the headers of the bundle, not the bundle', async () => {
-    mocks.apiFetch.mockImplementation(async (url: string) => (url.includes('/signature') ? jsonResponse({}, false) : headResponse('FRAME-SIG')));
+    mocks.apiFetch.mockImplementation(async (url: string) => (url.includes('/signature') ? jsonResponse({}, 404) : headResponse('FRAME-SIG')));
 
     expect(await fetchFrameSignatures('my-plugin', 'abc123')).toEqual([{ alg: 'ed25519', signature: 'FRAME-SIG' }]);
     expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/plugins/my-plugin/bundle?v=abc123', { method: 'HEAD' });
@@ -162,12 +190,17 @@ describe('fetchFrameSignatures', () => {
     mocks.apiFetch.mockResolvedValue(jsonResponse({ signatures: [] }));
     await expect(fetchFrameSignatures('my-plugin')).rejects.toThrow(/no signature/);
 
-    mocks.apiFetch.mockImplementation(async (url: string) => (url.includes('/signature') ? jsonResponse({}, false) : headResponse(null)));
+    mocks.apiFetch.mockImplementation(async (url: string) => (url.includes('/signature') ? jsonResponse({}, 404) : headResponse(null)));
     await expect(fetchFrameSignatures('my-plugin')).rejects.toThrow(/no signature/);
   });
 
+  it('fails with the server\'s reason when the document is refused', async () => {
+    mocks.apiFetch.mockResolvedValue(jsonResponse({ error: 'different keys' }, 503));
+    await expect(fetchFrameSignatures('my-plugin')).rejects.toThrow(/different keys/);
+  });
+
   it('fails when the bundle is refused', async () => {
-    mocks.apiFetch.mockImplementation(async (url: string) => (url.includes('/signature') ? jsonResponse({}, false) : headResponse('FRAME-SIG', false)));
+    mocks.apiFetch.mockImplementation(async (url: string) => (url.includes('/signature') ? jsonResponse({}, 404) : headResponse('FRAME-SIG', false)));
 
     await expect(fetchFrameSignatures('my-plugin')).rejects.toThrow(/no signature/);
   });

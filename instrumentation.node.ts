@@ -68,14 +68,15 @@ Promise.resolve()
   .then(() => (exportOnly ? exportAndExit() : shared ? bootShared() : loadAdmin()))
   .then(async () => {
     logger.info("Admin dashboard initialized");
-    // Plugin bundles installed before the hybrid (ML-DSA-65 + Ed25519) key
-    // existed get their hybrid signature now, not on their first download.
-    // In the background; replicas that run it at once each
-    // store a valid signature of the same bytes.
-    void import("./lib/admin/plugin-registry")
-      .then(({ signInstalledBundlesHybrid }) => signInstalledBundlesHybrid())
-      .then((signed) => { if (signed > 0) logger.info("Signed installed plugin bundles with the hybrid key", { signed }); })
-      .catch((err) => logger.warn("Could not sign installed plugin bundles with the hybrid key", { error: err instanceof Error ? err.message : String(err) }));
+    // Installed plugin bundles without a signature (installs from 1.10.0 to
+    // 1.14.2) are signed once, at the first start of this version, and with
+    // each new hybrid (ML-DSA-65 + Ed25519) key once
+    // (lib/admin/plugin-signature-backfill.ts). After that only installs
+    // sign. Nothing to do and no key made while no plugin is installed.
+    void import("./lib/admin/plugin-signature-backfill")
+      .then(({ signInstalledBundles }) => signInstalledBundles())
+      .then((signed) => { if (signed && signed.ed25519 + signed.hybrid > 0) logger.info("Signed installed plugin bundles once", { ...signed }); })
+      .catch((err) => logger.warn("Could not sign installed plugin bundles; plugins without a valid signature are refused until they are installed again", { error: err instanceof Error ? err.message : String(err) }));
     // Errors routes catch and log, and errors Next reports (instrumentation.ts),
     // go to the error tracker when one is configured. Off otherwise.
     // https://bulwarkmail.org/docs/deployment/monitoring

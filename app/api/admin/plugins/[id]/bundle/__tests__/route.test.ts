@@ -10,9 +10,9 @@ vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => null)
 vi.mock('@/lib/admin/plugin-registry', () => ({
   getPlugin: vi.fn(async () => ({ id: 'demo', enabled: true, bundleHash: 'h' })),
   getPluginBundle: vi.fn(async () => 'module.exports = {}'),
-  getPluginSignature: vi.fn(async () => 'sig'),
 }));
 vi.mock('@/lib/admin/plugin-signing', () => ({ signBytes: vi.fn(async () => 'sig') }));
+vi.mock('@/lib/admin/plugin-bundle-signatures', () => ({ getPluginSignature: vi.fn(async () => 'sig'), frameSignatures: vi.fn(async () => []) }));
 
 import { GET } from '../route';
 

@@ -11,7 +11,7 @@ import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
  * users only, like the plugin list that names them (/api/plugins).
  */
 export type ServedBundle =
-  | { kind: 'dev'; code: string; plugin: { tier?: string; permissions?: unknown; bundleHash?: string } }
+  | { kind: 'dev'; code: string; plugin: ServerPlugin }
   | { kind: 'installed'; code: string; plugin: ServerPlugin }
   | { kind: 'refused'; response: NextResponse };
 
@@ -43,12 +43,3 @@ export async function servedBundle(request: NextRequest, id: string): Promise<Se
   return { kind: 'installed', code, plugin };
 }
 
-/**
- * Whether the browser runs this plugin in a privileged frame at all
- * (lib/plugin-sandbox/tier.ts): the tier and the crypto:full permission. A
- * plugin it refuses there gets no frame signature either, so its code never
- * runs on the plugin origin, next to what the privileged plugins keep.
- */
-export function runsPrivileged(plugin: { tier?: string; permissions?: unknown }): boolean {
-  return plugin.tier === 'privileged' && Array.isArray(plugin.permissions) && plugin.permissions.includes('crypto:full');
-}

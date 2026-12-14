@@ -774,7 +774,7 @@ async function fetchServerBundles(
 
     if (!local) {
       // New server plugin - download bundle and install.
-      const code = await downloadPluginBundle(sp.id, sp.bundleHash, sp.tier);
+      const code = await downloadPluginBundle(sp);
       if (!code) return null;
       await cacheManagedBundle(sp.id, code);
       return { sp, isNew: true, needsBundle: true };
@@ -801,7 +801,7 @@ async function fetchServerBundles(
       (!!sp.bundleHash && local.bundleHash !== sp.bundleHash);
 
     if (needsBundle) {
-      const code = await downloadPluginBundle(sp.id, sp.bundleHash, sp.tier);
+      const code = await downloadPluginBundle(sp);
       if (!code) return null;
       await cacheManagedBundle(sp.id, code);
     }
@@ -858,9 +858,9 @@ function followServerPlugin(local: InstalledPlugin, sp: ServerPluginInfo): { nex
  * The sandbox loader shares the same download path
  * (`lib/plugin-sandbox/bundle-fetch`) to refill a missing bundle at load time.
  */
-async function downloadPluginBundle(pluginId: string, bundleHash?: string, tier?: PluginTier): Promise<string | null> {
+async function downloadPluginBundle(sp: ServerPluginInfo): Promise<string | null> {
   try {
-    return await downloadManagedBundle(pluginId, bundleHash, { requireSignature: tier === 'privileged' });
+    return await downloadManagedBundle(sp);
   } catch (err) {
     console.error(`[plugin-store] ${err instanceof Error ? err.message : String(err)}`);
     return null;
