@@ -1,7 +1,7 @@
 import { proxiedResourceUrl } from './remote-content-proxy';
 import { parseHtmlSafely } from './email-text';
 import { browserUrlInput, formatSrcset, isAppHostUrl, parseSrcset, resolveLikeBrowser } from './browser-url';
-import { cssReferences } from './style-declarations';
+import { cssReferences, type CssReference } from './style-declarations';
 
 /**
  * External resources in a message body: recognising them (in attributes, CSS
@@ -117,6 +117,19 @@ const CSS_URL_PATTERN = {
   },
 };
 
+/** `css` without the @import statements `drop` says yes to, read as the browser reads them (cssReferences). */
+function dropImports(css: string, drop: (ref: CssReference) => boolean): string {
+  let out = '';
+  let from = 0;
+  let dropped = false;
+  for (const ref of cssReferences(css)) {
+    if (ref.kind !== 'import' || ref.start < from || !drop(ref)) continue;
+    out += css.slice(from, ref.start);
+    from = ref.end;
+    dropped = true;
+  }
+  return dropped ? out + css.slice(from) : css;
+}
 const CSS_IMAGE_SET_OPEN = /(?:-webkit-)?image-set\(/gi;
 // A string also ends at the end of the text: the browser reads one that is
 // never closed as a string all the same. An escaped quote is part of it;
@@ -245,14 +258,13 @@ export function stripExternalStyleSheetCss(css: string): string {
     }
     return full;
   });
-  // Bare-string remote import: `@import "http://…"` / `@import '//…'`.
-  result = result.replace(
-    /@import\s+(['"])(?:\s|\\(?:20|9|a) )*(?:https?:)?\/\/[^'"]*\1[^;]*;?/gi,
-    () => {
-      changed = true;
-      return '';
-    },
-  );
+  // A remote sheet named by a string (`@import "https://…"`); one named by a
+  // url() was emptied above.
+  const imported = dropImports(result, (ref) => ref.form === 'string' && isExternalResourceUrl(ref.value));
+  if (imported !== result) {
+    changed = true;
+    result = imported;
+  }
   return changed ? result : css;
 }
 
@@ -448,7 +460,7 @@ export function proxyExternalResourcesOnNode(node: Element, proxyBase: string): 
     const decoded = decodeCssEscapes(css);
     if (/url\(|@import|image-set\(/i.test(decoded)) {
       // A remote sheet is never fetched; its pictures would not be ours to check.
-      const withoutImports = decoded.replace(/@import\s+(?:url\([^)]*\)|(['"]).*?\1)[^;]*;?/gi, '');
+      const withoutImports = dropImports(decoded, () => true);
       const next = proxyCssUrls(withoutImports, proxyBase);
       if (next !== css) node.textContent = styleElementText(next);
     }
@@ -561,15 +573,14 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
       args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(cssEscapedText(inner))) found = true; return str; });
       return full;
     });
-    if (/@import\s+(['"])/i.test(text)) found = true;
+    if (cssReferences(text).some((ref) => ref.kind === 'import' && ref.form === 'string')) found = true;
     return found;
   };
   const decoded = decodeCssEscapes(css);
   if (!hasAppUrl(decoded)) return css;
-  const withoutImports = decoded.replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
-    const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
-    return isExternalResourceUrl(cssEscapedText(inner)) ? full : '';
-  });
+  // A sheet named by a string stays only when it is remote: the other
+  // passes judge it there. One on the app's origin goes, in every mode.
+  const withoutImports = dropImports(decoded, (ref) => ref.form === 'string' && !isExternalResourceUrl(ref.value));
   return replaceImageSets(withoutImports, (full, args) =>
     full.replace(args, () => args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(cssEscapedText(inner)) ? `${q}${q}` : str))))
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (appUrl(inner) ? 'url()' : full));

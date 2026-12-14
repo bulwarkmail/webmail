@@ -52,6 +52,14 @@ const SHEETS = [
   '.a{content:"url(";background:url(X)}',
 ];
 
+/** @import forms; `X` stands for the sheet's address. */
+const IMPORTS = [
+  '@import "X";', "@import 'X';", '@import url(X);', '@import url("X");', '@import"X";', '@import/**/"X";',
+  '@import /**/"X";', '@import "X', "@import 'X", '@IMPORT "X";', `@${B}69mport "X";`, `@import "${B}\nX";`,
+  `@import "${B}9 X";`, '@import "X" screen;', '@import url(X) layer(a);', '@import "X";@import "X";',
+  '@import "a" ; @import "X";',
+];
+
 const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 const dependencies = (deps: Array<{ type: string; url?: string }> | undefined) => (deps ?? []).map((d) => d.url ?? '');
 const loadsOfStyle = (style: string) => dependencies(transformStyleAttribute({ code: Buffer.from(style), analyzeDependencies: true, errorRecovery: true }).dependencies as never);
@@ -122,5 +130,13 @@ describe('what a mail\'s CSS loads after the sanitizer, read by lightningcss', (
 
   it('sheets', () => {
     expect(SHEETS.flatMap((s) => both(s, OWN, EXT).flatMap((css) => problems(css, false)))).toEqual([]);
+  });
+
+  it('@import forms', () => {
+    const found = IMPORTS.flatMap((s) => [
+      ...both(s, '/api/x.css', 'https://t.example/x.css'),
+      s.replace(/X/g, '/api/a"b.css').replace(/^@import "/, "@import '").replace(/";/, "';"),
+    ]).flatMap((css) => problems(`${css} .a{color:red}`, false));
+    expect(found).toEqual([]);
   });
 });

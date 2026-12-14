@@ -186,7 +186,9 @@ describe('an @import of a sheet', () => {
   });
 
   it('counts as blocked remote content when white space before its address is written as an escape', () => {
-    for (const address of [String.raw`"\9 https://t.example/x.css"`, String.raw`"\20 https://t.example/x.css"`, String.raw`'\9 //t.example/x.css'`]) {
+    // An escaped line break in a string is a line continuation: the address
+    // starts after it.
+    for (const address of [String.raw`"\9 https://t.example/x.css"`, String.raw`"\20 https://t.example/x.css"`, String.raw`'\9 //t.example/x.css'`, '"\\\nhttps://t.example/x.css"']) {
       const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(`<style>@import ${address}; .b{color:red}</style><p class="b">x</p>`, true);
       expect(sheetOf(html), address).not.toContain('t.example');
       expect(blockedExternalContent, address).toBe(true);
