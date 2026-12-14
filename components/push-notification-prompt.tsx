@@ -113,7 +113,13 @@ export function PushNotificationPrompt() {
     (state) => state.pushNotifyInboxOnly,
   );
   const policyLoaded = usePolicyStore((state) => state.loaded);
+  const policyPartial = usePolicyStore((state) => state.partial);
+  const policySource = usePolicyStore((state) => state.source);
   const policy = usePolicyStore((state) => state.policy);
+  // The public subset sent before sign-in strips pushRelays/pushRelayUrl,
+  // and a failed fetch without a cached copy falls back to empty defaults:
+  // neither may be read as "the organisation has no relay" (#2128).
+  const policyReady = policyLoaded && !policyPartial && policySource !== "fallback";
   const userPushRelayUrl = useSettingsStore((state) => state.pushRelayUrl);
   // Organisation > Devices > No notification prompt for the active account:
   // no card. Push itself is untouched, and Settings can still turn it on.
@@ -175,7 +181,7 @@ export function PushNotificationPrompt() {
   // live registration stale. The prompt in turn waits for this pass, since
   // push reads as "off" while a dropped browser subscription is recreated.
   useEffect(() => {
-    if (!policyLoaded || !isAuthenticated || !client || !accountId || isDemoMode) return;
+    if (!policyReady || !isAuthenticated || !client || !accountId || isDemoMode) return;
     let cancelled = false;
     const resync = async (force = false) => {
       // One login at a time: they share the browser's single
@@ -211,7 +217,7 @@ export function PushNotificationPrompt() {
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
-  }, [accountId, client, connectedAccountsRevision, isAuthenticated, isDemoMode, policyLoaded, pushNotifyInboxOnly, relayBaseUrl, username]);
+  }, [accountId, client, connectedAccountsRevision, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
 
   // Muting a folder or account changes the server-side push filter, which the
   // daily renewal above would only send tomorrow. Send it to every login with
@@ -223,7 +229,7 @@ export function PushNotificationPrompt() {
   useEffect(() => {
     if (lastMutesKey.current === mutesKey) return;
     lastMutesKey.current = mutesKey;
-    if (!policyLoaded || !isAuthenticated || !client || isDemoMode) return;
+    if (!policyReady || !isAuthenticated || !client || isDemoMode) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       for (const target of resyncTargets(client, username ?? undefined)) {
@@ -254,7 +260,7 @@ export function PushNotificationPrompt() {
     setError(null);
 
     if (
-      !policyLoaded
+      !policyReady
       || !isAuthenticated
       || !client
       || !accountId
@@ -299,7 +305,7 @@ export function PushNotificationPrompt() {
     isDemoMode,
     noNotificationPrompt,
     pathname,
-    policyLoaded,
+    policyReady,
     pwaPromptVisible,
     relayBaseUrl,
     sessionDismissedAccountIds,

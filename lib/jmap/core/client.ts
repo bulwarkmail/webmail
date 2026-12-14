@@ -106,6 +106,7 @@ export class JmapCore extends PushConnection {
       transport: this.transport,
       get session() { return client.session; },
       get downloadUrl() { return client.downloadUrl; },
+      get quirks() { return client.quirks; },
       confirmTokenBeforeXhr: () => this.confirmTokenBeforeXhr(),
       timedFetch: (...args) => this.timedFetch(...args),
       authenticatedFetch: (...args) => this.authenticatedFetch(...args),
@@ -214,7 +215,7 @@ export class JmapCore extends PushConnection {
           serverReachable = true;
         } catch { /* genuinely unreachable */ }
         if (serverReachable) {
-          throw new Error('CORS_ERROR');
+          throw new Error('CORS_ERROR', { cause: error });
         }
       }
       throw error;

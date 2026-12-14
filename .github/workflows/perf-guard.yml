@@ -6,13 +6,20 @@ name: "CI: Perf guard"
 # not drift with runner load, so a failure means the code does more work.
 
 on:
+  # Branches get their run from the pull request, so they don't run twice.
   push:
+    branches: [main]
   pull_request:
 
 # The job builds and runs the checked-out code; a compromised step must not
 # hold a token that can write to the repository.
 permissions:
   contents: read
+
+# A newer push to the same branch or pull request replaces the run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   perf-guard:

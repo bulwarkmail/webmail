@@ -14,6 +14,7 @@ import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
 import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
 import { isBuiltInHost, relayAllowed } from '@/lib/outgoing-hosts';
 import { noThirdPartyTraffic } from '@/lib/third-party-mode';
+import { usePolicyStore } from '@/stores/policy-store';
 import { IS_LITE } from '@/lib/lite';
 import { serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
 import { forgetRelayRegistration, keepRelayRegistration, readRelayRegistrations } from '@/lib/pwa-notify/worker-state';
@@ -1355,6 +1356,11 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
     // server's PushSubscription so the mail server stops pinging that relay
     // (#903). disableWebPush skips the relay itself.
     if (!params.relayBaseUrl && noThirdPartyTraffic()) {
+      // The public subset sent before sign-in and a failed-fetch fallback both
+      // omit the organisation's relays; never tear down a live registration
+      // until a full server or cached policy confirms none is configured (#2128).
+      const { partial, source } = usePolicyStore.getState();
+      if (partial || source === 'fallback') return false;
       await disableWebPush({ client: params.client });
       return false;
     }

@@ -24,13 +24,13 @@ import type { InterfaceLayout, MailLayout } from "@/stores/settings-state";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { resolveEmailActionContext, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
+import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
-import type { CrossAccountMoveReceipt, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
+import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 
 interface EmailActionsOptions {
@@ -297,6 +297,64 @@ export function useEmailActions({
     if (!done) useEmailStore.setState({ selectedEmailKeys: before });
   };
 
+  // Delete in one conversation message's menu (#2124): that message alone,
+  // in the login and account the conversation is read from (older messages
+  // are often not in the list), with Delete's question and Undo. Once the
+  // user said yes, `leave` takes it off screen (the delete waits for it);
+  // `restore` puts it back when the delete didn't happen or Undo brought it
+  // back.
+  const handleDeleteConversationMessage = async (
+    target: Email, source: EmailBlobContext, { leave, restore }: { leave: () => unknown; restore: () => void },
+  ): Promise<void> => {
+    if (!client || !source.client || !source.clientAccountId) return;
+    const actionSource = { clientAccountId: source.clientAccountId, accountId: source.accountId, email: target };
+    let folders: Mailbox[];
+    let context: ReturnType<typeof resolveSourceActionContext>;
+    try {
+      context = resolveSourceActionContext(actionSource, target.id);
+      folders = await sourceActionFolders(context);
+    } catch (error) {
+      toast.error(t('notifications.error_deleting'), error instanceof Error ? error.message : undefined);
+      return;
+    }
+    // The folder it is deleted from: the one browsed when it is there, else
+    // its own. In Trash, and wherever deleting destroys mail, ask first.
+    const current = folders.find((m) => m.id === selectedMailbox && inAccountFolder(target, m))
+      ?? folders.find((m) => inAccountFolder(target, m));
+    const permanent = bulkDeleteIsPermanent(current);
+    if (permanent) {
+      const confirmed = await confirmDialog({
+        title: t('mail_p3_actions.delete_forever_title'),
+        message: t('mail_p3_actions.delete_forever_message'),
+        confirmText: t('reader_actions.delete_forever'),
+        variant: "destructive",
+      });
+      if (!confirmed) return;
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove))) {
+      return;
+    }
+    const restorePoints = permanent ? null : restoreBatchesFor([target], client, { client: context.client, accountId: context.accountId });
+    await leave();
+    try {
+      // false: a plugin stopped it and said why.
+      if (await deleteEmail(client, target.id, permanent, emailKeyFor(target), actionSource)) {
+        toastWithUndo(
+          permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'),
+          undoMoveAction(client, restorePoints, undo, undefined, restore),
+        );
+        return;
+      }
+      restore();
+    } catch (error) {
+      console.error("Failed to delete email:", error);
+      restore();
+      toast.error(
+        t('notifications.error_deleting'),
+        error instanceof TrashMailboxNotFoundError ? t('notifications.trash_not_found') : error instanceof Error ? error.message : undefined,
+      );
+    }
+  };
+
   const handleArchive = async (emailToArchive: Email | null = selectedEmail) => {
     if (!client || !emailToArchive) return;
     // In Archive, E and Archive's place in the menus bring it back to the
@@ -557,8 +615,14 @@ export function useEmailActions({
     try {
       // Remove any existing tag keywords. By the row's key when given: the bare
       // id can also be another account's message in a merged view.
-      const email = emailKey ? emails.find(e => emailKeyFor(e) === emailKey) : emails.find(e => e.id === emailId);
-      if (!email) return;
+      // The open message need not be listed: one older than the loaded page,
+      // opened by its address, has no row. (#2092)
+      const isTarget = (e: Email) => (emailKey ? emailKeyFor(e) === emailKey : e.id === emailId);
+      const email = emails.find(isTarget) ?? (selectedEmail && isTarget(selectedEmail) ? selectedEmail : undefined);
+      if (!email) {
+        toast.error(t('notifications.tag_failed'));
+        return;
+      }
 
       // Only the tag keywords change: writing the whole set from this row
       // would undo keywords another client set since ($seen, $answered).
@@ -613,8 +677,8 @@ export function useEmailActions({
 
   return {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
-    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleArchive, removeFromFolder,
-    openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
+    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleArchive,
+    removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
     handleTogglePinned, handleSetTag,
   };
 }

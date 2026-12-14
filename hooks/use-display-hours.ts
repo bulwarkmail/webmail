@@ -129,16 +129,49 @@ export function useDisplayHours({ scrollRef, minHourHeight, headerRef, revealAt,
   useEffect(() => {
     if (!revealAt) return;
     const { minutes } = revealAt;
+    const bringIntoView = () => {
+      const root = scrollRef.current;
+      if (!root) return;
+      // The rows as drawn now: the range or the row height may have changed since.
+      const { startMinutes, hourHeight: height } = renderedRef.current;
+      const top = ((minutes - startMinutes) / 60) * height;
+      if (top < root.scrollTop || top > root.scrollTop + root.clientHeight - 2 * height) {
+        root.scrollTop = Math.max(0, top - height / 2);
+      }
+    };
     if (minutes < hours.startMinutes || minutes >= hours.endMinutes) {
       revealMinutes(minutes);
-      return;
+    } else {
+      bringIntoView();
     }
+    // Closing the editor moves the grid once more right after this, which
+    // left the saved event out of sight (an event at 07:00, the view from
+    // 13:00). Look again after the next two frames, unless the user scrolls
+    // in between.
+    if (typeof requestAnimationFrame !== "function") return;
     const root = scrollRef.current;
-    if (!root) return;
-    const top = ((minutes - hours.startMinutes) / 60) * hourHeight;
-    if (top < root.scrollTop || top > root.scrollTop + root.clientHeight - 2 * hourHeight) {
-      root.scrollTop = Math.max(0, top - hourHeight / 2);
-    }
+    let userScrolled = false;
+    const onUserScroll = () => { userScrolled = true; };
+    const stopWatching = () => {
+      root?.removeEventListener?.("wheel", onUserScroll);
+      root?.removeEventListener?.("touchmove", onUserScroll);
+      root?.removeEventListener?.("keydown", onUserScroll);
+    };
+    root?.addEventListener?.("wheel", onUserScroll, { passive: true });
+    root?.addEventListener?.("touchmove", onUserScroll, { passive: true });
+    root?.addEventListener?.("keydown", onUserScroll);
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        stopWatching();
+        if (!userScrolled) bringIntoView();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      stopWatching();
+    };
     // Only a new request moves the grid, not a change of range under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealNonce]);

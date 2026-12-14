@@ -8,7 +8,7 @@ import { useThemeStore } from '@/stores/theme-store';
 let pathname = '/';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
 
-import { PluginAppEvents, PLUGIN_INTERVAL_MS } from '../providers/plugin-app-events';
+import { PluginAppEvents, PLUGIN_INTERVAL_MS, PLUGIN_START_RETRY_MS } from '../providers/plugin-app-events';
 
 function listen<T extends { register: (id: string, fn: (...a: unknown[]) => unknown) => unknown }>(bus: T) {
   const fn = vi.fn();
@@ -100,6 +100,36 @@ describe('app events for plugins', () => {
     act(() => { useAuthStore.setState({ tokenExpiresAt: 3000 }); });
     expect(initialize).toHaveBeenCalledTimes(1);
     expect(useThemeStore.getState().syncServerThemes).toHaveBeenCalledTimes(1);
+  });
+
+  // A phone app reopened after Android closed it lost the per-session sign-in
+  // context: the starts at sign-in and at the token renewal both met a 401
+  // before the context was restored, and the plugins stayed off.
+  it('tries the plugin start again while it keeps failing, and stops once they are started', async () => {
+    vi.useFakeTimers();
+    act(() => { useAuthStore.setState({ isAuthenticated: true, tokenExpiresAt: 1000 }); });
+    render(<PluginAppEvents />);
+    const initialize = usePluginStore.getState().initializePlugins as ReturnType<typeof vi.fn>;
+    initialize.mockClear();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(PLUGIN_START_RETRY_MS[0]); });
+    expect(initialize).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(PLUGIN_START_RETRY_MS[1]); });
+    expect(initialize).toHaveBeenCalledTimes(2);
+
+    act(() => { usePluginStore.setState({ initialized: true }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(initialize).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after the last wait', async () => {
+    vi.useFakeTimers();
+    act(() => { useAuthStore.setState({ isAuthenticated: true, tokenExpiresAt: 1000 }); });
+    render(<PluginAppEvents />);
+    const initialize = usePluginStore.getState().initializePlugins as ReturnType<typeof vi.fn>;
+    initialize.mockClear();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+    expect(initialize).toHaveBeenCalledTimes(PLUGIN_START_RETRY_MS.length);
   });
 
   // A theme the admin installed used to arrive only once the mail view had

@@ -79,7 +79,15 @@ export function zonedWallTimeToUtc(wall: Date, timeZone: string): Date | null {
 export function endInstant(start: Date, duration: string | undefined, zone?: string | null): Date {
   const parts = duration && parseDurationParts(duration);
   if (!parts || isNaN(start.getTime())) return start;
-  const { days, seconds } = parts;
+  return shiftInstant(start, parts.days, parts.seconds, zone);
+}
+
+/**
+ * `days` nominal days in `zone` (the same wall-clock time, across a clock
+ * change), then `seconds` elapsed. Either may be negative.
+ */
+export function shiftInstant(start: Date, days: number, seconds: number, zone?: string | null): Date {
+  if (isNaN(start.getTime())) return start;
   const formatter = days && zone ? getTzFormatter(zone) : null;
   let base = start.getTime() + days * 86400000;
   if (formatter) {

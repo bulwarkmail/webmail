@@ -133,17 +133,25 @@ export function finalizeOutgoing(
  * Runs the checks in order and stops at the first that says no. A check
  * that throws is skipped: the checks warn, they don't guard, and a bug in
  * one must not make sending impossible.
+ *
+ * `answered`: what each check said yes to during one Send, by check id. A
+ * check sees only `context`, so one that already said yes to the same
+ * context isn't run again: when an edit starts the checks over, only a
+ * check whose part of the message changed asks again (#2130).
  */
-export async function runPreSendChecks(context: OutgoingContext): Promise<boolean> {
+export async function runPreSendChecks(context: OutgoingContext, answered?: Map<string, string>): Promise<boolean> {
   // The checks and what the composer adds after them (labels, signatures)
   // follow the organisation policy: wait for its first fetch.
   await whenPolicySettled();
+  const seen = JSON.stringify(context);
   for (const entry of [...checks]) {
+    if (answered?.get(entry.id) === seen) continue;
     try {
       if (!(await entry.run(context))) {
         debug.log('email', `Send stopped by the pre-send check ${entry.id}`);
         return false;
       }
+      answered?.set(entry.id, seen);
     } catch (error) {
       debug.error(`Pre-send check ${entry.id} failed:`, error);
     }

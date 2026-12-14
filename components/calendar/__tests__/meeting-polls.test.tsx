@@ -105,3 +105,15 @@ it("opens a closed poll as an event with the chosen time and attendees", async (
     participants:{guest0:{calendarAddress:"mailto:pat@example.org"}}});
   expect(JSON.stringify(draft)).not.toContain("private");
 });
+
+it("shows the poll list in the user's language (#2126)", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({owner:"org", polls:[{...poll, status:"closed"}]})));
+  render(<NextIntlClientProvider locale="de" messages={de}><MeetingPolls slot={1} onClose={vi.fn()} schedule={vi.fn()} /></NextIntlClientProvider>);
+  expect(await screen.findByText("Budget discussion (geschlossen)")).toBeVisible();
+  expect(screen.getByText("Neue Umfrage")).toBeVisible();
+  expect(screen.getByRole("dialog", {name:"Terminumfragen"})).toBeVisible();
+  fireEvent.click(screen.getByText("Budget discussion (geschlossen)"));
+  expect(screen.getByText(/Abgestimmt: 1 von 1/)).toBeVisible();
+  expect(screen.getByText("Umfrage löschen")).toBeVisible();
+  expect(screen.queryByText(/voted|Delete poll|New poll/)).toBeNull();
+});

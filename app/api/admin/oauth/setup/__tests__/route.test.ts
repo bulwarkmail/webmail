@@ -14,6 +14,8 @@ let stalwart103 = false;
 let superuser = true;
 let savedConfig: Record<string, unknown> | null = null;
 let storedConfig: Record<string, string> = {};
+// Where each setting comes from, for those the admin or the environment set.
+let configSources: Record<string, 'admin' | 'env'> = {};
 // Registry ids of the clients Stalwart already has, by client id.
 let existing: Record<string, string> = {};
 const jmapCalls: Array<[string, Record<string, unknown>]> = [];
@@ -55,6 +57,9 @@ vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
     ensureLoaded: async () => {},
     get: (key: string, fallback: string) => storedConfig[key] ?? fallback,
+    getAllWithSources: () => Object.fromEntries(
+      ['oauthRevokeOnSignOut', ...Object.keys(configSources)].map((key) => [key, { value: storedConfig[key], source: configSources[key] ?? 'default' }]),
+    ),
     setAdminConfig: async (updates: Record<string, unknown>) => {
       if (saveError) throw saveError;
       savedConfig = updates;
@@ -155,6 +160,7 @@ beforeEach(() => {
   superuser = true;
   savedConfig = null;
   storedConfig = {};
+  configSources = {};
   existing = {};
   jmapCalls.length = 0;
   requests.length = 0;
@@ -318,32 +324,62 @@ describe('POST /api/admin/oauth/setup', () => {
   describe('on Stalwart 1.0.3, which dropped firstParty (#1527)', () => {
     beforeEach(() => { stalwart103 = true; });
 
-    it('allows the client the data scopes and full access instead of firstParty', async () => {
+    const ACCOUNT_ACCESS = { ...DATA_SCOPES, security: true, settings: true };
+    const ACCOUNT_REQUEST = ['urn:stalwart:oauth:scope:security', 'urn:stalwart:oauth:scope:settings'];
+
+    it('allows the clients the data scopes, security and settings, but not full access, by default (#1611)', async () => {
       const res = await setup();
+      expect(res.status).toBe(200);
+      const [webmail, mobile] = setCalls();
+      const create = (webmail.create as Record<string, Record<string, unknown>>).new;
+      expect(create.scopes).toEqual(ACCOUNT_ACCESS);
+      expect(create).not.toHaveProperty('firstParty');
+      expect((mobile.create as Record<string, Record<string, unknown>>).mobile.scopes).toEqual(ACCOUNT_ACCESS);
+      const body = await res.json();
+      expect(body.stalwartScopes).toEqual(ACCOUNT_REQUEST);
+      expect(body.fullAccessRequested).toBe(false);
+      expect(savedConfig?.oauthExtraScopes).toBe(ACCOUNT_REQUEST.join(' '));
+    });
+
+    it('takes full access away from a client and the sign-in that had it', async () => {
+      existing = { 'bulwark-webmail': 'w', 'bulwark-mobile': 'm' };
+      storedConfig = { oauthExtraScopes: 'offline_access urn:stalwart:oauth:scope:full' };
+      await setup();
+      const [webmail, mobile] = setCalls();
+      // An update replaces the client's whole scope list.
+      expect((webmail.update as Record<string, Record<string, unknown>>).w.scopes).toEqual(ACCOUNT_ACCESS);
+      expect((mobile.update as Record<string, Record<string, unknown>>).m.scopes).toEqual(ACCOUNT_ACCESS);
+      expect(savedConfig?.oauthExtraScopes).toBe(`offline_access ${ACCOUNT_REQUEST.join(' ')}`);
+    });
+
+    it('allows the client the data scopes and full access when the admin asks for it', async () => {
+      const res = await setup({ fullAccess: true });
       expect(res.status).toBe(200);
       const create = (setCalls()[0].create as Record<string, Record<string, unknown>>).new;
       expect(create.scopes).toEqual({ ...DATA_SCOPES, full: true });
       expect(create).not.toHaveProperty('firstParty');
-      expect((await res.json()).stalwartScopes).toEqual(['urn:stalwart:oauth:scope:full']);
+      const body = await res.json();
+      expect(body.stalwartScopes).toEqual(['urn:stalwart:oauth:scope:full']);
+      expect(body.fullAccessRequested).toBe(true);
     });
 
     it('has the sign-in ask for the full scope the client now allows', async () => {
       storedConfig = { oauthExtraScopes: 'offline_access' };
-      await setup();
+      await setup({ fullAccess: true });
       expect(savedConfig?.oauthExtraScopes).toBe('offline_access urn:stalwart:oauth:scope:full');
       expect(savedConfig).not.toHaveProperty('oauthScopes');
     });
 
     it('adds the scope to an explicit scope list, which replaces the extra scopes', async () => {
       storedConfig = { oauthScopes: 'openid offline_access' };
-      await setup();
+      await setup({ fullAccess: true });
       expect(savedConfig?.oauthScopes).toBe('openid offline_access urn:stalwart:oauth:scope:full');
       expect(savedConfig).not.toHaveProperty('oauthExtraScopes');
     });
 
     it('updates an existing client with the scopes and gives the mobile client the same', async () => {
       existing = { 'bulwark-webmail': 'w', 'bulwark-mobile': 'm' };
-      const res = await setup();
+      const res = await setup({ fullAccess: true });
       expect((await res.json()).mobileClient).toBe('updated');
       const [webmail, mobile] = setCalls();
       expect((webmail.update as Record<string, Record<string, unknown>>).w.scopes).toEqual({ ...DATA_SCOPES, full: true });
@@ -355,20 +391,33 @@ describe('POST /api/admin/oauth/setup', () => {
     it('falls back to security and settings when the admin may not allow full access', async () => {
       superuser = false;
       storedConfig = { oauthExtraScopes: 'urn:stalwart:oauth:scope:full' };
-      const res = await setup();
+      const res = await setup({ fullAccess: true });
       expect(res.status).toBe(200);
       const [refused, webmail, mobile] = setCalls();
       expect((refused.create as Record<string, Record<string, unknown>>).new.scopes).toEqual({ ...DATA_SCOPES, full: true });
-      expect((webmail.create as Record<string, Record<string, unknown>>).new.scopes)
-        .toEqual({ ...DATA_SCOPES, security: true, settings: true });
-      expect((mobile.create as Record<string, Record<string, unknown>>).mobile.scopes)
-        .toEqual({ ...DATA_SCOPES, security: true, settings: true });
+      expect((webmail.create as Record<string, Record<string, unknown>>).new.scopes).toEqual(ACCOUNT_ACCESS);
+      expect((mobile.create as Record<string, Record<string, unknown>>).mobile.scopes).toEqual(ACCOUNT_ACCESS);
       // Asking for full now would fail every sign-in with invalid_scope.
-      expect(savedConfig?.oauthExtraScopes).toBe('urn:stalwart:oauth:scope:security urn:stalwart:oauth:scope:settings');
-      expect((await res.json()).stalwartScopes).toEqual([
-        'urn:stalwart:oauth:scope:security',
-        'urn:stalwart:oauth:scope:settings',
-      ]);
+      expect(savedConfig?.oauthExtraScopes).toBe(ACCOUNT_REQUEST.join(' '));
+      expect((await res.json()).stalwartScopes).toEqual(ACCOUNT_REQUEST);
+    });
+  });
+
+  describe('revoking tokens on sign-out (#1611)', () => {
+    // Stalwart deletes the whole grant with a revoked token, consent
+    // included, and asks clients not to revoke on sign-out.
+    it('turns it off, so a sign-in after a sign-out asks for no consent again', async () => {
+      const res = await setup();
+      expect(savedConfig?.oauthRevokeOnSignOut).toBe(false);
+      expect((await res.json()).revokeOnSignOutTurnedOff).toBe(true);
+    });
+
+    it.each(['admin', 'env'] as const)('leaves it as it is when the %s set it', async (source) => {
+      configSources = { oauthRevokeOnSignOut: source };
+      storedConfig = { oauthRevokeOnSignOut: 'true' };
+      const res = await setup();
+      expect(savedConfig).not.toHaveProperty('oauthRevokeOnSignOut');
+      expect((await res.json()).revokeOnSignOutTurnedOff).toBe(false);
     });
   });
 
@@ -391,7 +440,7 @@ describe('POST /api/admin/oauth/setup', () => {
 
     it('sets up the clients with the password as Basic auth, and stores no part of it', async () => {
       acceptedAdminAuth = [basic('root@example.org', 'pa:ss wörd')];
-      const res = await setup({ stalwartUsername: ' root@example.org ', stalwartSecret: 'pa:ss wörd' });
+      const res = await setup({ stalwartUsername: ' root@example.org ', stalwartSecret: 'pa:ss wörd', fullAccess: true });
       expect(res.status).toBe(200);
       const stalwartCalls = requests.filter(({ url }) => !url.endsWith('/oauth-authorization-server'));
       expect(stalwartCalls.length).toBeGreaterThan(0);
