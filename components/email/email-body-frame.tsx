@@ -333,11 +333,14 @@ export function EmailBodyFrame({
         // not depend on image load/error events firing (blocked images may fire
         // neither). Cheap: ~12 scrollHeight reads, no early-stop heuristic to
         // mis-trigger on a brief-stable-then-grow reflow.
-        const poll = window.setInterval(() => {
-          if (iframe.contentDocument !== doc) { window.clearInterval(poll); return; }
+        // The page's own window, held here: a frame torn down meanwhile (a
+        // closed reader, the end of a test) leaves no global to reach for.
+        const win = window;
+        const poll = win.setInterval(() => {
+          if (iframe.contentDocument !== doc) { win.clearInterval(poll); return; }
           applyHeight();
         }, 200);
-        window.setTimeout(() => window.clearInterval(poll), 2400);
+        win.setTimeout(() => win.clearInterval(poll), 2400);
       });
       step(() => callbacksRef.current.onReady?.(doc, latestSrcDocRef.current));
       step(() => {
