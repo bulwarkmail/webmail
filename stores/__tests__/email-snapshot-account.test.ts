@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // The boot snapshot of the mailbox list was not tied to an account: it was
 // restored for whichever account the last session had active.
@@ -187,13 +188,13 @@ describe('email boot snapshot folder', { timeout: 30_000 }, () => {
     const { useEmailStore } = await import('@/stores/email-store');
     const { useSettingsStore } = await import('@/stores/settings-store');
     useSettingsStore.setState({ emailsPerPage: 2 });
-    const client = {
+    const client = makeClientDouble({
       getAccountId: () => 'acc',
       hasClientFeature: (feature: string) => feature === 'emailChanges',
       getEmailChanges: vi.fn(async () => ({ oldState: 's1', newState: 's1', hasMoreChanges: false, created: [], updated: [], destroyed: [], updatedProperties: null })),
       getEmails: vi.fn(async () => ({ emails: rows, hasMore: true, total: 10853, state: 's1' })),
       getThreadEmailCounts: vi.fn(async () => ({})),
-    };
+    });
     await useEmailStore.getState().fetchEmails(client as never, 'm-inbox', { background: true });
     expect(client.getEmails).toHaveBeenCalled();
     expect(useEmailStore.getState().totalEmails).toBe(10853);
