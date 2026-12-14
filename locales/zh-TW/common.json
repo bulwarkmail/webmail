@@ -2816,7 +2816,6 @@
         "enabled": "已啟用靜態資料加密",
         "disabled_success": "已停用靜態資料加密",
         "error": "無法更新加密設定",
-        "algorithm_label": "加密演算法",
         "encrypt_on_append": "上傳時加密新郵件",
         "allow_spam_training": "在加密郵件前允許垃圾郵件訓練",
         "enable_encryption": "啟用加密",
@@ -5860,7 +5859,6 @@
   "calendar_delegate": {
     "answer_for": "代表 {name} 回覆",
     "no_write": "你能看到 {name} 的邀請，但不能代為回覆。請向對方申請編輯權限。",
-    "also_invited": "你也被邀請了，此伺服器無法區分你和 {name} 的回覆。這一項需要 {name} 自己回覆。",
     "answered_by": "由 {who} 回覆",
     "organizer_owner": "{name}（由你代為傳送）",
     "organizer_me": "你"

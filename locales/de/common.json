@@ -2809,7 +2809,6 @@
         "enabled": "Verschlüsselung im Ruhezustand aktiviert",
         "disabled_success": "Verschlüsselung im Ruhezustand deaktiviert",
         "error": "Verschlüsselungseinstellungen konnten nicht aktualisiert werden",
-        "algorithm_label": "Verschlüsselungsalgorithmus",
         "encrypt_on_append": "Neue E-Mails beim Hochladen verschlüsseln",
         "allow_spam_training": "Spam-Training zulassen, bevor E-Mails verschlüsselt werden",
         "enable_encryption": "Verschlüsselung aktivieren",
@@ -6518,7 +6517,6 @@
   "calendar_delegate": {
     "answer_for": "Für {name} antworten",
     "no_write": "Sie sehen die Einladungen von {name}, können aber nicht dafür antworten. Bitten Sie um Bearbeitungszugriff.",
-    "also_invited": "Sie sind ebenfalls eingeladen, und dieser Server kann Ihre Antwort nicht von der von {name} unterscheiden. {name} muss hier selbst antworten.",
     "answered_by": "Beantwortet von {who}",
     "organizer_owner": "{name} (gesendet von Ihnen)",
     "organizer_me": "Sie"

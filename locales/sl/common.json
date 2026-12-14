@@ -2830,7 +2830,6 @@
         "enabled": "Šifriranje shranjenih podatkov je vklopljeno",
         "disabled_success": "Šifriranje shranjenih podatkov je izklopljeno",
         "error": "Nastavitev šifriranja ni bilo mogoče spremeniti",
-        "algorithm_label": "Algoritem šifriranja",
         "encrypt_on_append": "Šifriraj nova sporočila ob nalaganju",
         "allow_spam_training": "Dovoli učenje filtra neželene pošte pred šifriranjem",
         "enable_encryption": "Vklopi šifriranje",
@@ -5874,7 +5873,6 @@
   "calendar_delegate": {
     "answer_for": "Odgovori v imenu osebe {name}",
     "no_write": "Vabila osebe {name} vidite, ne morete pa odgovoriti zanje. Prosite za pravico urejanja.",
-    "also_invited": "Tudi vi ste povabljeni, ta strežnik pa ne more ločiti vašega odgovora od odgovora osebe {name}. Na to vabilo mora odgovoriti {name}.",
     "answered_by": "Odgovoril(a): {who}",
     "organizer_owner": "{name} (poslali vi)",
     "organizer_me": "Vi"

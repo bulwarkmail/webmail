@@ -2809,7 +2809,6 @@
         "enabled": "Criptografia em repouso ativada",
         "disabled_success": "Criptografia em repouso desativada",
         "error": "Não foi possível alterar as configurações de criptografia",
-        "algorithm_label": "Algoritmo de criptografia",
         "encrypt_on_append": "Criptografar novos e-mails ao salvá-los no servidor",
         "allow_spam_training": "Permitir treinamento de spam antes de criptografar os e-mails",
         "enable_encryption": "Ativar criptografia",
@@ -6518,7 +6517,6 @@
   "calendar_delegate": {
     "answer_for": "Responder por {name}",
     "no_write": "Você pode ver os convites de {name}, mas não pode responder por essa pessoa. Peça acesso de edição.",
-    "also_invited": "Você também foi convidado, e este servidor não distingue sua resposta da de {name}. {name} precisa responder a este convite.",
     "answered_by": "Respondido por {who}",
     "organizer_owner": "{name} (enviado por você)",
     "organizer_me": "Você"

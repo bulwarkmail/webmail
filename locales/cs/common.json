@@ -2809,7 +2809,6 @@
         "enabled": "Šifrování dat v klidu zapnuto",
         "disabled_success": "Šifrování dat v klidu vypnuto",
         "error": "Nepodařilo se aktualizovat nastavení šifrování",
-        "algorithm_label": "Šifrovací algoritmus",
         "encrypt_on_append": "Šifrovat nové e-maily při nahrání",
         "allow_spam_training": "Povolit trénování spamového filtru před zašifrováním e-mailů",
         "enable_encryption": "Zapnout šifrování",
@@ -6518,7 +6517,6 @@
   "calendar_delegate": {
     "answer_for": "Odpovědět za: {name}",
     "no_write": "Vidíte pozvánky uživatele {name}, ale nemůžete za něj odpovídat. Požádejte o přístup k úpravám.",
-    "also_invited": "Jste pozváni také a tento server nerozliší vaši odpověď od odpovědi uživatele {name}. Na tuto musí odpovědět {name}.",
     "answered_by": "Odpověděl(a): {who}",
     "organizer_owner": "{name} (odesláno vámi)",
     "organizer_me": "Vy"
