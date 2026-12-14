@@ -162,7 +162,7 @@
       "token_exchange_failed": "A jelszót és a kódot elfogadtuk, de a levelezőszerver nem indított munkamenetet ehhez az alkalmazáshoz. Kérje meg a rendszergazdát, hogy ellenőrizze az OAuth-kliens beállításait.",
       "login_refused": "A levelezőszerver elutasította ezt a bejelentkezést, mielőtt ellenőrizte volna a kódot. Kérje meg a rendszergazdát, hogy ellenőrizze az OAuth-kliens beállításait.",
       "primary_sign_in_required": "Előbb jelentkezz be a fő fiókodba. Ez a szerver csak további fiókként adható hozzá.",
-      "server_too_old": "Ezen a szerveren Stalwart 0.16 fut. A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t."
+      "server_too_old": "Ezen a szerveren 1.0.3-nál régebbi Stalwart fut. A Bulwarkhoz Stalwart 1.0.3 vagy újabb kell. Frissítse a Stalwartot, vagy addig használja a Bulwark 1.22-t."
     },
     "show_password": "Jelszó megjelenítése",
     "hide_password": "Jelszó elrejtése",

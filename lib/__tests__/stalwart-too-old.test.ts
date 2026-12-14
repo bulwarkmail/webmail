@@ -51,7 +51,7 @@ describe('a Stalwart older than Bulwark supports', () => {
     expect((error as Error).message).toBe(STALWART_TOO_OLD);
     expect(classifyLoginError(error)).toBe('server_too_old');
     expect(en.login.error.server_too_old).toBe(
-      'This server runs Stalwart 0.16. Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
+      'This server runs a Stalwart older than 1.0.3. Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
     );
   });
 
