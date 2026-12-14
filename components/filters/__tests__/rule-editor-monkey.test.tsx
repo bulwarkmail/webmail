@@ -189,7 +189,9 @@ describe('the rule editor under random clicking', () => {
           continue;
         }
         if (rnd() < 0.06) {
-          fireEvent.click(screen.getByText('save'));
+          // Not there while a new rule is still on the choice of what should happen.
+          const save = screen.queryByText('save');
+          if (save) fireEvent.click(save);
           continue;
         }
         const targets = clickable();
@@ -198,6 +200,8 @@ describe('the rule editor under random clicking', () => {
         expect(screen.getByRole('dialog'), `seed ${seed} step ${step}: dialog gone`).toBeTruthy();
       }
       await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+      const intent = document.querySelector<HTMLElement>('[data-intent]');
+      if (intent) fireEvent.click(intent);
       const before = onSave.mock.calls.length;
       fireEvent.click(screen.getByText('save'));
       onSave.mock.calls.forEach(([rule, options], n) => {

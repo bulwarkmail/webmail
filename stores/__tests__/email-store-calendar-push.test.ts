@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useCalendarStore } from '../calendar-store';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 // A saved event comes back as a CalendarEvent push for the own account. It

@@ -27,7 +27,8 @@ import {
   CROSS_VIEW_BY_ID,
   type Mailbox,
 } from '@/lib/jmap/types';
-import type { CalendarViewMode } from '@/stores/calendar-store';
+import type { CalendarViewMode } from '@/stores/calendar/types';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
 
 /** Sentinel mailbox id for the virtual "Scheduled" view (see the mail page). */
 export const SCHEDULED_MAILBOX_ID = '__scheduled__';
@@ -168,12 +169,25 @@ export function buildFolderRef(mailboxId: string, mailboxes: Mailbox[] = []): st
   if (virtual) return virtual;
 
   const mailbox = mailboxes.find((m) => m.id === mailboxId);
-  // Shared folders carry another account's copy of a role (two "inbox" roles
-  // in one list), so only the account's own folders may claim the role alias.
-  if (mailbox?.role && ALIASED_ROLES.has(mailbox.role) && !mailbox.isShared) {
+  // A folder of a shared account goes by its role or bare id within that
+  // account; `folderOwner` adds the account to the address.
+  const owner = folderOwner(mailboxId, mailboxes);
+  if (mailbox?.role && ALIASED_ROLES.has(mailbox.role) && (!mailbox.isShared || owner)) {
     return mailbox.role;
   }
+  if (owner) return mailbox?.originalId ?? splitScopedId(mailboxId)?.id ?? mailboxId;
   return mailboxId;
+}
+
+/**
+ * The shared account a folder belongs to, for `?owner=` in its address, so a
+ * shared Inbox reads `/mail/folder/inbox?owner=<account>` instead of its
+ * scoped id. Null for the login's own folders.
+ */
+export function folderOwner(mailboxId: string, mailboxes: Mailbox[] = []): string | null {
+  const mailbox = mailboxes.find((m) => m.id === mailboxId);
+  if (!mailbox?.isShared) return null;
+  return mailbox.accountId ?? splitScopedId(mailboxId)?.accountId ?? null;
 }
 
 /**
@@ -188,7 +202,8 @@ export function resolveFolderRef(ref: string, mailboxes: Mailbox[] = [], ownerAc
 
   if (ownerAccountId) {
     const owned = mailboxes.filter((mailbox) => mailbox.accountId === ownerAccountId);
-    const exact = owned.find((mailbox) => mailbox.id === decoded);
+    const exact = owned.find((mailbox) => mailbox.id === decoded)
+      ?? owned.find((mailbox) => mailbox.originalId === decoded);
     if (exact) return exact.id;
     return ALIASED_ROLES.has(decoded)
       ? owned.find((mailbox) => mailbox.role === decoded)?.id ?? null
@@ -259,7 +274,14 @@ export function buildMailPath(state: MailLinkState, mailboxes: Mailbox[] = []): 
   };
   if (state.threadId) return `/mail/thread/${encodeSegment(state.threadId)}${query(false)}`;
   if (state.emailId) return `/mail/message/${encodeSegment(state.emailId)}${query(!!state.fullscreen)}`;
-  if (state.mailboxId) return `/mail/folder/${encodeSegment(buildFolderRef(state.mailboxId, mailboxes))}`;
+  if (state.mailboxId) {
+    const params = new URLSearchParams();
+    if (state.loginId) params.set('account', state.loginId);
+    const owner = folderOwner(state.mailboxId, mailboxes);
+    if (owner) params.set('owner', owner);
+    const qs = params.toString();
+    return `/mail/folder/${encodeSegment(buildFolderRef(state.mailboxId, mailboxes))}${qs ? `?${qs}` : ''}`;
+  }
   return '/mail';
 }
 
@@ -279,12 +301,14 @@ export function mailDeepLinkPath(link: MailDeepLink): string {
 }
 
 /**
- * Whether a real browser path (any mount or locale prefix) opens a folder
- * link, `/mail/folder/<ref>`. Read before the shell renders, when only the
- * address bar can tell a reload of a folder from a plain visit to the app.
+ * The folder reference of a real browser path (any mount or locale prefix)
+ * that opens a folder link, `/mail/folder/<ref>`, or null for any other path.
+ * Read before the shell renders, when only the address bar can tell a reload
+ * of a folder from a plain visit to the app. Still encoded: pass it to
+ * `resolveFolderRef`.
  */
-export function pathNamesMailFolder(pathname: string): boolean {
-  return /(?:^|\/)mail\/folder\/[^/]+/.test(pathname);
+export function mailFolderRefFromPath(pathname: string): string | null {
+  return /(?:^|\/)mail\/folder\/([^/]+)/.exec(pathname)?.[1] ?? null;
 }
 
 /**

@@ -15,25 +15,20 @@
 import type { ReactNode } from "react";
 import {
   ArrowLeft,
-  CalendarEvent,
   ChevronLeft,
   ChevronRight,
   Forward,
   Reply,
   ReplyAll,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   Filter,
   Mail,
   Menu,
   MoreVertical,
-  Pencil,
   RefreshCw,
   Search,
   Settings,
-  Square,
-  Users,
+  Square, PanelLeftClose, PanelLeftOpen, Calendar, Users, PenSquare,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { ServerMarkup } from "./server-markup";
@@ -128,11 +123,12 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
         <div className="border-b border-border desk:mv:hidden">
           <div className="flex items-center h-14 gap-1 px-2 desk:max-lg:justify-center">
             <span className="hidden desk:flex items-center justify-center h-8 w-8 flex-shrink-0 text-muted-foreground">
-              <ChevronsLeft className="w-4 h-4 desk:max-lg:hidden" />
+              <PanelLeftClose className="w-4 h-4 desk:max-lg:hidden" />
               {/* A compact desktop folds the sidebar to its icons (sidebarFolded). */}
-              <ChevronsRight className="w-4 h-4 hidden desk:max-lg:block" />
+              <PanelLeftOpen className="w-4 h-4 hidden desk:max-lg:block" />
             </span>
-            <span className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 desk:max-lg:hidden desk:boot-sidebar-compose:hidden">
+            {/* The account switcher; with it off the rail's avatar is the one switcher. */}
+            <span className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 desk:max-lg:hidden boot-no-sidebar-switcher:invisible">
               <Circle className="w-9 h-9" />
               <span className="min-w-0 flex-1">
                 <TextLine className="text-sm" w="70%" />
@@ -140,18 +136,6 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
             </span>
-            {/* Compose in place of the account switcher (sidebarAccountSwitcher off). */}
-            <Block className="hidden desk:boot-sidebar-compose:block desk:max-lg:hidden flex-1 min-w-0 h-9 rounded-md" />
-          </div>
-          {/* With Compose set to the sidebar: under the account switcher, and
-              the folded sidebar's own button. */}
-          <div className="hidden boot-compose-sidebar:contents">
-            <div className="hidden desk:block desk:max-lg:hidden desk:boot-sidebar-compose:hidden px-2 pb-2">
-              <Block className="w-full h-9 rounded-full" />
-            </div>
-            <div className="hidden desk:max-lg:flex justify-center pb-2">
-              <Block className="w-10 h-10 rounded-md" />
-            </div>
           </div>
         </div>
       )}
@@ -159,7 +143,7 @@ function SidebarSkeleton({ embedded }: { embedded: boolean }) {
       {!embedded && (
         <div className="hidden desk:mv:block pt-2 pb-3 px-3">
           <span className="flex w-fit items-center gap-3 ps-4 pe-6 h-[var(--mv-compose-h,56px)] rounded-2xl bg-[var(--mv-compose-bg)] text-[var(--mv-compose-fg)]">
-            <Pencil className="w-6 h-6 flex-shrink-0" />
+            <PenSquare className="w-6 h-6 flex-shrink-0" />
             <TextLine className="text-sm w-14 desk:max-lg:hidden" w="100%" />
           </span>
         </div>
@@ -524,7 +508,7 @@ export function MailMessageSkeleton({ className, toolbar = true }: { className?:
 
 /**
  * A conversation on a phone while it loads (ThreadConversationView): the
- * header with back, subject and count, then the message cards.
+ * header with back, subject and count, then the message rows.
  */
 export function MailConversationSkeleton({ className }: { className?: string }) {
   return (
@@ -546,9 +530,9 @@ export function MailConversationSkeleton({ className }: { className?: string }) 
         </span>
       </div>
       <div className="flex-1 overflow-hidden">
-        <div className="space-y-3" style={{ padding: "var(--density-card-p)" }}>
+        <div className="divide-y divide-border">
           {repeat(3, (i) => (
-            <div className="rounded-lg border border-border overflow-hidden bg-background shadow-sm">
+            <div className="overflow-hidden bg-background">
               <div className="w-full flex items-start" style={{ gap: "var(--density-item-gap)", padding: "var(--density-card-p)" }}>
                 <Circle className="w-10 h-10" />
                 <span className="flex-1 min-w-0">
@@ -605,7 +589,7 @@ function MvSidePanelSkeleton() {
   return (
     <div aria-hidden="true" className="hidden desk:mv:flex boot-no-mv-side:hidden w-14 shrink-0 flex-col items-center gap-2 pt-3">
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-calendar:hidden">
-        <CalendarEvent className="h-5 w-5 text-[#1a73e8]" />
+        <Calendar className="h-5 w-5 text-[#1a73e8]" />
       </span>
       <span className="grid h-10 w-10 place-items-center rounded-full boot-no-contacts:hidden">
         <Users className="h-5 w-5 text-[#1a73e8]" />
@@ -665,18 +649,16 @@ export function MailSkeletonBody({ embedded = false }: { embedded?: boolean }) {
             {!embedded && <MobileHeaderSkeleton />}
             <ListToolbarSkeleton embedded={embedded} />
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className={cn("flex-1 overflow-hidden bg-background relative pb-20", !embedded && "desk:pb-0")}>
+              <div className={cn("flex-1 overflow-hidden bg-background relative", embedded && "pb-20")}>
                 <MailListRowsSkeleton />
               </div>
             </div>
-            {/* The round Compose button (Mountain View's sits in its navigation). */}
+            {/* The floating Compose button of a Pro pane and of a Mountain View
+                phone; everywhere else Compose heads the rail or the tab bar. */}
             <Circle
               className={cn(
-                "absolute z-40 shadow-lg bottom-4 end-4 h-12 w-12 max-desk:h-14 max-desk:w-14",
-                "max-desk:mv:w-36 max-desk:mv:rounded-2xl",
-                // A desktop has it only with Compose set to float over the
-                // list, and then with its label; a Pro pane keeps the round one.
-                !embedded && "desk:hidden desk:boot-compose-floating:block desk:w-32",
+                "absolute z-40 shadow-lg bottom-4 end-4",
+                embedded ? "h-12 w-12" : "hidden max-desk:mv:block h-14 w-36 rounded-2xl",
               )}
             />
           </div>

@@ -24,9 +24,7 @@ vi.mock('@/lib/jmap/client', () => {
     getSharedAccounts() { return []; }
     getAccountInfo() { return undefined; }
   }
-  class RateLimitError extends Error {}
-  class RequestTimeoutError extends Error {}
-  return { JMAPClient, RateLimitError, RequestTimeoutError };
+  return { JMAPClient };
 });
 
 import * as nav from '@/lib/browser-navigation';

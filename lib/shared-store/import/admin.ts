@@ -59,7 +59,12 @@ async function copyDocs(name: string, options: CollectionOptions, ids: string[])
 export const steps: ImportStep[] = [
   {
     name: 'admin-config',
-    run: () => copyDocs(ADMIN_CONFIG_COLLECTION, adminConfigOptions, ['config.json', 'policy.json', 'admin.json', '.config-locked']),
+    run: async () => copyDocs(ADMIN_CONFIG_COLLECTION, adminConfigOptions, [
+      'config.json', 'policy.json', 'admin.json', '.config-locked', 'delegation.json', 'policy-history.json',
+      'retention-preview.json',
+      ...(await localCollection(ADMIN_CONFIG_COLLECTION, adminConfigOptions).list('case-'))
+        .filter(id => /^case-[a-f0-9]{32}-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/.test(id)),
+    ]),
   },
   {
     name: 'admin-state',

@@ -48,7 +48,7 @@ function check() {
     approvedAt: '2026-10-14T00:00:00.000Z',
   });
   return checkBundleSignature({
-    directoryUrl: DIR, configuredRootKeys: root.raw, slug: 'jitsi-meet', version: '1.2.0', kind: 'plugin', bytes,
+    directoryUrl: DIR, configuredRootKeys: root.raw, requirePostQuantum: false, slug: 'jitsi-meet', version: '1.2.0', kind: 'plugin', bytes,
     headers: new Headers({
       'x-bundle-statement': Buffer.from(statement, 'utf8').toString('base64'),
       'x-bundle-signature': sig(online.privateKey, statement),

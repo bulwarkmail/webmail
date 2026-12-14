@@ -117,8 +117,8 @@ function pinnedWiderThan(body: HTMLElement): boolean {
  */
 function fixedTableWidth(table: HTMLTableElement): string | null {
   const inline = table.style.width.trim();
-  if (inline) return /^\d*\.?\d+[a-z]+$/i.test(inline) ? inline : null;
-  const attr = /^\s*(\d*\.?\d+)(?:px)?\s*$/i.exec(table.getAttribute('width') ?? '');
+  if (inline) return /^(?:\d+|\d*\.\d+)[a-z]+$/i.test(inline) ? inline : null;
+  const attr = /^\s*(\d+|\d*\.\d+)(?:px)?\s*$/i.exec(table.getAttribute('width') ?? '');
   return attr ? `${attr[1]}px` : null;
 }
 

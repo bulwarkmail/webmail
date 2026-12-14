@@ -62,6 +62,7 @@ const check = (headers: Headers, opts: { ring?: unknown; configured?: string | n
   checkBundleSignature({
     directoryUrl: opts.dir ?? DIR,
     configuredRootKeys: opts.configured === undefined ? root.raw : opts.configured,
+    requirePostQuantum: false,
     slug: 'jitsi-meet', version: opts.version ?? '1.2.0', kind: 'plugin',
     bytes: opts.data ?? bytes, headers, fetchImpl: fetchKeyring(opts.ring ?? keyring()),
   });
@@ -99,9 +100,9 @@ describe('checkBundleSignature', () => {
     expect(await check(new Headers(), { configured: '' })).toEqual({ status: 'unsigned' });
   });
 
-  it('always knows the official directory root key', () => {
-    expect(Object.keys(rootKeysFor(OFFICIAL_DIRECTORY, null))).toHaveLength(1);
-    expect(rootKeysFor('https://self-hosted.example', null)).toEqual({});
+  it('always knows the official directory root key', async () => {
+    expect(Object.keys((await rootKeysFor(OFFICIAL_DIRECTORY, null, false)).roots)).toHaveLength(1);
+    expect((await rootKeysFor('https://self-hosted.example', null, false)).roots).toEqual({});
   });
 
   it('refuses a keyring older than the newest one it has seen from that directory', async () => {

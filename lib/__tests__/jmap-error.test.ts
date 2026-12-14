@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isJmapSetError, jmapError, jmapErrorProperties, jmapErrorType, jmapSetError } from '../jmap/jmap-error';
+import { isJmapSetError, jmapError, jmapErrorProperties, jmapErrorType, jmapSetError } from '../jmap/core/errors';
 
 describe('jmapError', () => {
   it('keeps the SetError type and properties on the thrown error', () => {

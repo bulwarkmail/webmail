@@ -2,7 +2,7 @@
  * The list filters of a team mailbox's folders: Open, Assigned to me,
  * Mentions me and With notes. One at a time; picking the active one again
  * clears it. Server-side like the plugins' list filters: the condition is
- * ANDed into the folder's Email/query (stores/email-store.ts
+ * ANDed into the folder's Email/query (stores/email/folder-list.ts
  * folderListFilter). A filter belongs to the team it was picked in and
  * applies to no other folder list.
  *

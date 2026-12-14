@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { NoLongerScheduledError, RecipientsRejectedError, RequestTimeoutError, RescheduleRestoredError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/client';
+import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
+import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/email-submission';
+import { RequestTimeoutError } from '../jmap/core/errors';
 import { SendCancelledCleanupError, cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast, sendFailureMessage } from '../send-failure-message';
 
 // Keys of a namespace, returned with their values so the test sees which
@@ -27,6 +29,9 @@ describe('sendFailureMessage', () => {
 
   it('points at Sent after a timeout and names the hold limit', () => {
     expect(sendFailureMessage(new RequestTimeoutError(30_000), t)).toBe('email_composer.send_timeout');
+    // An unconfirmed send carries an English sentence of its own.
+    expect(sendFailureMessage(new SendUnconfirmedError(), t)).toBe('email_composer.send_timeout');
+    expect(rescheduleFailureToast(new SendUnconfirmedError(), tViewer, t)).toEqual({ title: 'email_composer.send_timeout' });
     expect(sendFailureMessage(new ScheduleTooLateError(604800), t)).toBe('email_composer.schedule_send_too_late');
   });
 
@@ -67,6 +72,15 @@ describe('rescheduleFailureToast', () => {
       message: 'email_composer.submission_quota',
     });
     expect(rescheduleFailureToast(error, tViewer, t).title).toBe('email_viewer.still_scheduled');
+  });
+
+  it('says a message no reschedule replaced is no longer scheduled, and where it is', () => {
+    expect(rescheduleFailureToast(new RescheduleDroppedError('lost', true), tViewer, t, 'Sep 26, 10:00'))
+      .toEqual({ title: 'email_viewer.no_longer_scheduled' });
+    expect(rescheduleFailureToast(new RescheduleDroppedError('lost', false), tViewer, t, 'Sep 26, 10:00'))
+      .toEqual({ title: 'email_viewer.send_cancelled_restore_failed' });
+    expect(rescheduleFailureToast(new RescheduleDroppedError('full', true, new SubmissionQuotaError(STALWART_QUOTA, true)), tViewer, t, 'Sep 26, 10:00'))
+      .toEqual({ title: 'email_viewer.no_longer_scheduled', message: 'email_composer.submission_quota' });
   });
 
   it('says the message went out, or is no longer scheduled, when the original left the queue meanwhile', () => {

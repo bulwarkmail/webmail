@@ -8,7 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatAddressLines } from "@/lib/address-format";
 import { formatContactDate } from "@/lib/contact-dates";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { ContactCard } from "@/lib/jmap/types";
 import { memberKeys, planMerge, type MergePlan } from "@/lib/contacts/merge";
 import { contactKeywordNames } from "@/lib/contacts/keywords";

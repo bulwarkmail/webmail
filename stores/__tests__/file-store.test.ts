@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useFileStore, linkedPreviewResource, resourceServerRef, sharedFilesLocation } from '../file-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { fileErrorKind } from '@/lib/file-errors';
 import { TRASH_LOCATION } from '@/lib/files-trash';
 

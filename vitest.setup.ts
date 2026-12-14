@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 import { LIVE_REGION_IDS } from '@/lib/announce';
 
@@ -26,33 +26,6 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
     removeEventListener: () => {},
     dispatchEvent: () => false,
   }) as unknown as MediaQueryList;
-}
-
-// Node 25+ ships its own localStorage global, which shadows jsdom's under
-// vitest; without --localstorage-file it is an empty object with no Storage
-// methods. The zustand persist middleware writes through it on every
-// setState and several stores read from it directly, so provide a minimal
-// in-memory Storage when the real one is missing or unusable.
-if (typeof window !== 'undefined' && typeof window.localStorage?.getItem !== 'function') {
-  const backing = new Map<string, string>();
-  const localStorage: Storage = {
-    get length() {
-      return backing.size;
-    },
-    clear: () => backing.clear(),
-    getItem: (key: string) => backing.get(key) ?? null,
-    key: (index: number) => [...backing.keys()][index] ?? null,
-    removeItem: (key: string) => {
-      backing.delete(key);
-    },
-    setItem: (key: string, value: string) => {
-      backing.set(key, String(value));
-    },
-  };
-  Object.defineProperty(window, 'localStorage', {
-    value: localStorage,
-    configurable: true,
-  });
 }
 
 // The page skeletons keep the server's markup un-hydrated
@@ -100,4 +73,23 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+// A page can start loading a part of itself that the test never waits for:
+// the mail page warms the reader, composer and file preview once its rows are
+// up. An import still on its way when the file's environment is torn down
+// fails the run with an EnvironmentTeardownError, after every test passed
+// (#2095). Once per file, after its last test, the imports it started are let
+// to finish: a wait per test cost a timer tick each (about 15 ms on Windows).
+// The wait is bounded, so an import that never settles can't hold the file
+// until the hook times out; it then fails at teardown, as before. A rejected
+// import still rejects for whoever started it.
+const IMPORT_SETTLE_LIMIT_MS = 5000;
+afterAll(async () => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    vi.dynamicImportSettled(),
+    new Promise<void>((resolve) => { timer = setTimeout(resolve, IMPORT_SETTLE_LIMIT_MS); }),
+  ]);
+  clearTimeout(timer);
 });

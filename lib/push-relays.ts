@@ -14,6 +14,10 @@ export type PushRelayPolicy = Partial<
   Pick<SettingsPolicy, 'pushRelays' | 'pushRelayUrl' | 'pushRelayUrlLocked'>
 >;
 
+/**
+ * Trims whitespace as well as trailing slashes, and reads a missing value as
+ * '': relay URLs come from the admin's policy and the user's stored choice.
+ */
 export function normalizeRelayUrl(url: string | null | undefined): string {
   return (url ?? '').trim().replace(/\/+$/, '');
 }

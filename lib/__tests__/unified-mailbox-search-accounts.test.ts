@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { advancedSearchAcrossAccounts, searchAcrossAccounts, type UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { makeClientDouble, type ClientOverrides } from '@/lib/__tests__/helpers/client-double';
 
 // The "All folders" search scope spans the login's own account and every
 // group/shared account it reaches: one folder-less query per account, the
@@ -29,7 +30,7 @@ const makeAccount = (
 ): UnifiedAccountClient => ({
   accountLabel: over.accountId,
   mailboxes: [],
-  client: client as IJMAPClient,
+  client: makeClientDouble(client as ClientOverrides),
   clientAccountId: 'login',
   jmapAccountId: over.accountId,
   ...over,

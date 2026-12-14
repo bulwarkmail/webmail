@@ -1,3 +1,5 @@
+import { withoutTrailingSlashes } from '@/lib/http-url';
+
 export interface OAuthMetadata {
   issuer: string;
   authorization_endpoint: string;
@@ -10,8 +12,6 @@ export interface OAuthMetadata {
   authorization_response_iss_parameter_supported?: boolean;
 }
 
-const trimSlashes = (value: string) => value.replace(/\/+$/, '');
-
 /**
  * Whether the `iss` of an authorization callback (RFC 9207) fits the issuer
  * the sign-in was sent to. Another issuer is refused, and so is a missing one
@@ -23,7 +23,7 @@ export function callbackIssuerAccepted(iss: unknown, expected: unknown, required
   if (iss === undefined || iss === null || iss === '') return !required;
   if (typeof iss !== 'string') return false;
   if (typeof expected !== 'string' || !expected) return false;
-  return trimSlashes(iss) === trimSlashes(expected);
+  return withoutTrailingSlashes(iss) === withoutTrailingSlashes(expected);
 }
 
 /**
@@ -35,7 +35,7 @@ export function callbackIssuerAccepted(iss: unknown, expected: unknown, required
  * the default port is not identical and is refused.
  */
 export function isOwnIssuer(issuer: unknown, base: string): boolean {
-  return typeof issuer === 'string' && issuer !== '' && trimSlashes(issuer) === trimSlashes(base);
+  return typeof issuer === 'string' && issuer !== '' && withoutTrailingSlashes(issuer) === withoutTrailingSlashes(base);
 }
 
 // Validates that a discovered endpoint URL is safe to follow. Server-side
@@ -171,7 +171,7 @@ async function findRejectedEndpoint(
  * followed when it stays on the same host (an http -> https upgrade or a
  * path change); anything else is an error.
  */
-async function fetchDiscoveryDocument(url: string): Promise<Response> {
+export async function fetchDiscoveryDocument(url: string): Promise<Response> {
   const first = await fetch(url, { signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS), redirect: 'manual' });
   const status = typeof first.status === 'number' ? first.status : 200;
   if (status < 300 || status >= 400) return first;

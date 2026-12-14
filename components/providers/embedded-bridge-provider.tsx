@@ -62,7 +62,7 @@ export function EmbeddedBridgeProvider({ children }: { children: React.ReactNode
   // Inbox unread count for the embedding page's badges: once on load, then on
   // every change (debounced). An account switch empties the email store
   // before the name changes, or puts the new account's mailboxes in together
-  // with it (stores/auth-store.ts switchAccount), so a count never goes out
+  // with it (stores/auth/account-switch.ts), so a count never goes out
   // under the other account's name.
   useEffect(() => {
     if (!embeddedMode || !isEmbedded() || !parentOrigin) return;

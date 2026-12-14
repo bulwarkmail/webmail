@@ -4,8 +4,8 @@ import { useMemo, useCallback, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore } from "date-fns";
 import { displayNow, isDisplayToday, isDisplayTomorrow } from "@/lib/timezone";
-import { Check, Flag, CalendarDays, ListTodo, Plus, X } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
+import { cn } from "@/lib/cn";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -114,7 +114,7 @@ function QuickAddTask({ onQuickCreate }: { onQuickCreate: (title: string, due: s
             data-testid="quick-task-due"
             className="flex flex-shrink-0 items-center gap-1 rounded-full bg-primary/10 ps-2 pe-0.5 py-0.5 text-xs text-primary"
           >
-            <CalendarDays className="h-3 w-3" aria-hidden="true" />
+            <CalendarDue className="h-3 w-3" aria-hidden="true" />
             {tUx("quick_task_due", { date: formatDate(parseISO(parsed.due), { weekday: "short", month: "short", day: "numeric" }) })}
             <button
               type="button"
@@ -230,7 +230,7 @@ export function filterTasksForList(
     if (a.due && !b.due) return -1;
     if (!a.due && b.due) return 1;
     if (a.due && b.due) {
-      const dateCompare = new Date(a.due).getTime() - new Date(b.due).getTime();
+      const dateCompare = parseISO(a.due).getTime() - parseISO(b.due).getTime();
       if (dateCompare !== 0) return dateCompare;
     }
 
@@ -276,17 +276,16 @@ export function TaskListView({
     onToggleComplete(task);
   }, [onToggleComplete]);
 
-  const rawTask = useCallback((task: CalendarTask) => tasks.find((x) => x.id === task.id) ?? task, [tasks]);
-
   const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<CalendarTask>();
-  const menuTask = contextMenu.data ? rawTask(contextMenu.data) : null;
+  const listedMenuTask = contextMenu.data;
+  const rawMenuTask = listedMenuTask ? (tasks.find((x) => x.id === listedMenuTask.id) ?? listedMenuTask) : null;
 
   // Del on a task (its row has the focus) deletes it, as in Mail and Contacts.
   const handleRowKeyDown = (e: React.KeyboardEvent, task: CalendarTask) => {
     if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask) return;
     e.preventDefault();
     e.stopPropagation();
-    onDeleteTask(rawTask(task));
+    onDeleteTask(task);
   };
 
   if (filteredTasks.length === 0) {
@@ -294,7 +293,7 @@ export function TaskListView({
       <div className="flex flex-col flex-1">
         {onQuickCreate && <QuickAddTask onQuickCreate={onQuickCreate} />}
         <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground py-12">
-          <ListTodo className="h-12 w-12 mb-3 opacity-30" />
+          <ListCheck className="h-12 w-12 mb-3 opacity-30" />
           <p className="text-sm">{t("tasks.no_tasks")}</p>
         </div>
       </div>
@@ -317,7 +316,7 @@ export function TaskListView({
               data-menu-row=""
               data-task-id={task.id}
               data-task-depth={depth}
-              onClick={() => onSelectTask(rawTask(task))}
+              onClick={() => onSelectTask(task)}
               onContextMenu={(e) => openContextMenu(e, task)}
               onKeyDown={(e) => handleRowKeyDown(e, task)}
               className={cn(
@@ -343,7 +342,7 @@ export function TaskListView({
               {/* Content: a button, so Tab reaches the task and Enter opens it. */}
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); onSelectTask(rawTask(task)); }}
+                onClick={(e) => { e.stopPropagation(); onSelectTask(task); }}
                 className="flex-1 min-w-0 text-start rounded-sm focus-visible:outline-hidden"
               >
                 {parent && <span className="sr-only">{t("tasks.subtask_of", { title: parent.title || t("tasks.no_title") })}</span>}
@@ -360,7 +359,7 @@ export function TaskListView({
                 <span className="flex items-center gap-2 mt-0.5">
                   {dueDateInfo && (
                     <span className={cn("text-xs flex items-center gap-1", dueDateInfo.className)}>
-                      <CalendarDays className="h-3 w-3" />
+                      <CalendarDue className="h-3 w-3" />
                       {dueDateInfo.label}
                     </span>
                   )}
@@ -376,20 +375,20 @@ export function TaskListView({
           );
         })}
       </div>
-      {menuTask && (
+      {listedMenuTask && rawMenuTask && (
         <TaskContextMenu
-          task={menuTask}
+          task={listedMenuTask}
           position={contextMenu.position}
           isOpen={contextMenu.isOpen}
           onClose={closeContextMenu}
           menuRef={menuRef}
-          onOpen={() => onSelectTask(menuTask)}
-          onToggleComplete={() => onToggleComplete(menuTask)}
-          onSetDue={onSetDue ? (choice) => onSetDue(menuTask, choice) : undefined}
+          onOpen={() => onSelectTask(listedMenuTask)}
+          onToggleComplete={() => onToggleComplete(listedMenuTask)}
+          onSetDue={onSetDue ? (choice) => onSetDue(rawMenuTask, choice) : undefined}
           lists={moveLists}
-          onMoveTo={onMoveTask ? (calendarId) => onMoveTask(menuTask, calendarId) : undefined}
-          onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => menuTask.calendarIds?.[list.id])) ? () => onAddSubtask(menuTask) : undefined}
-          onDelete={onDeleteTask ? () => onDeleteTask(menuTask) : undefined}
+          onMoveTo={onMoveTask ? (calendarId) => onMoveTask(rawMenuTask, calendarId) : undefined}
+          onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => rawMenuTask.calendarIds?.[list.id])) ? () => onAddSubtask(rawMenuTask) : undefined}
+          onDelete={onDeleteTask ? () => onDeleteTask(listedMenuTask) : undefined}
         />
       )}
     </div>

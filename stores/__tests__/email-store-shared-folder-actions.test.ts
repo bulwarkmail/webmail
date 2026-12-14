@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, findArchiveMailbox } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { findArchiveMailbox } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Regression coverage for batch actions performed while viewing a shared/group
 // mailbox DIRECTLY (the "Shared" sidebar section), not through the unified inbox.
@@ -57,7 +59,7 @@ function makeEmail(overrides: Partial<Email> = {}): Email {
 }
 
 function makeClient() {
-  return {
+  return makeClientDouble({
     markAsRead: vi.fn().mockResolvedValue(undefined),
     toggleStar: vi.fn().mockResolvedValue(undefined),
     moveEmail: vi.fn().mockResolvedValue(undefined),
@@ -70,7 +72,7 @@ function makeClient() {
     undoSpam: vi.fn().mockResolvedValue(undefined),
     getEmails: vi.fn().mockResolvedValue({ emails: [], hasMore: false, total: 0 }),
     getMailboxes: vi.fn().mockResolvedValue([]),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 describe('non-unified shared-folder batch action routing', () => {

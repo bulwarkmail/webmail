@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Upload, Loader2, SwatchBook, Lock, Store, Power, PowerOff } from '@/components/icons';
+import { Upload, Loader2, SwatchBook, Lock, Store, Power } from '@/components/icons';
+import { usePolicyDraft } from './use-policy-draft';
+import { useInstalledExtensions } from './use-installed-extensions';
 import type { ColorMode, SettingsPolicy, ThemePolicy } from '@/lib/admin/types';
-import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
+import { DEFAULT_THEME_POLICY } from '@/lib/admin/types';
 import { apiFetch } from '@/lib/browser-navigation';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
@@ -18,10 +20,9 @@ import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
-import type { ExtensionEntry } from './extension-detail';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 // Derive from the single source of truth so newly added built-in themes show
@@ -39,53 +40,34 @@ function withThemeDefaults(data: SettingsPolicy): SettingsPolicy {
 
 export function ThemesPage() {
   const nav = useAdminNavText();
-  const [themes, setThemes] = useState<ExtensionEntry[]>([]);
+  const {
+    entries: themes,
+    loading,
+    loadFailed,
+    reload: fetchThemes,
+    isOn,
+    switched,
+    enabledCount,
+    saveSwitches,
+    switchOne,
+    switchAll,
+    discardSwitches,
+  } = useInstalledExtensions('themes', { loadError: 'Could not load the themes', changeError: 'Could not change the theme' });
   const iconFor = useExtensionIcons();
-  const [loading, setLoading] = useState(true);
+  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft(withThemeDefaults);
   const [uploading, setUploading] = useState(false);
   const setMessage = useAdminFeedback();
-  const [loadFailed, setLoadFailed] = useState(false);
-  // On/off per theme waits for Save, like the policy switches below.
-  const [enabledDraft, setEnabledDraft] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [policy, setPolicy] = useState<SettingsPolicy>(() => withThemeDefaults({ ...DEFAULT_POLICY }));
-  const [savedPolicy, setSavedPolicy] = useState<SettingsPolicy>(() => withThemeDefaults({ ...DEFAULT_POLICY }));
   const [savingPolicy, setSavingPolicy] = useState(false);
-  // The version of the policy this page loaded (see the policy page).
-  const policyETag = useRef<string | null>(null);
 
-  const fetchThemes = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/admin/themes');
-      if (!res.ok) throw new Error();
-      setThemes(await res.json());
-    } catch {
-      setLoadFailed(true);
-      setMessage({ type: 'error', text: 'Could not load the themes' });
-    } finally {
-      setLoading(false);
-    }
-  }, [setMessage]);
-
-  const fetchPolicy = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/admin/policy');
-      if (res.ok) {
-        const data = withThemeDefaults(await res.json());
-        policyETag.current = res.headers.get('ETag');
-        setPolicy(data);
-        setSavedPolicy(data);
-      }
-    } catch { /* the defaults stay */ }
-  }, []);
+  // A policy that can't be loaded leaves the defaults.
+  const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
 
   useEffect(() => { fetchThemes(); fetchPolicy(); }, [fetchThemes, fetchPolicy]);
 
   const policyDirty =
     JSON.stringify(policy.themePolicy) !== JSON.stringify(savedPolicy.themePolicy) ||
     JSON.stringify(policy.features) !== JSON.stringify(savedPolicy.features);
-  const isOn = (t: ExtensionEntry) => enabledDraft[t.id] ?? t.enabled;
-  const switched = themes.filter((t) => isOn(t) !== t.enabled);
   const dirty = policyDirty || switched.length > 0;
   useAdminUnsavedChanges('themes', dirty);
 
@@ -156,44 +138,12 @@ export function ThemesPage() {
     setMessage(null);
   }
 
-  /** Stores the policy; returns the error text, or null. */
-  async function savePolicy(): Promise<string | null> {
-    try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-      if (res.ok) {
-        policyETag.current = res.headers.get('ETag');
-        // The server sanitises; continue from what it stored.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) {
-          setPolicy(withThemeDefaults(stored));
-          setSavedPolicy(withThemeDefaults(stored));
-        } else {
-          setSavedPolicy(policy);
-        }
-        return null;
-      }
-      const data = await res.json().catch(() => ({}));
-      return data.error || 'Could not save the theme policy';
-    } catch {
-      return 'Could not save the theme policy';
-    }
-  }
-
   async function save() {
     setSavingPolicy(true);
     setMessage(null);
-    const errors: string[] = [];
-    for (const t of switched) {
-      const error = await setEnabled(t.id, isOn(t));
-      if (error) errors.push(`${t.name}: ${error}`);
-    }
-    setEnabledDraft({});
+    const errors = await saveSwitches();
     if (policyDirty) {
-      const error = await savePolicy();
+      const error = await savePolicy('Could not save the theme policy');
       if (error) errors.push(error);
     }
     setSavingPolicy(false);
@@ -227,27 +177,6 @@ export function ThemesPage() {
     }
   }
 
-  /** Turns one theme on or off on the server; returns the error text, or null. */
-  async function setEnabled(id: string, enabled: boolean): Promise<string | null> {
-    const res = await apiFetch('/api/admin/themes', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, enabled }),
-    });
-    if (res.ok) {
-      setThemes(prev => prev.map(t => (t.id === id ? { ...t, enabled } : t)));
-      return null;
-    }
-    const data = await res.json().catch(() => ({}));
-    return data.error || 'Could not change the theme';
-  }
-
-  function setAll(enabled: boolean) {
-    setEnabledDraft(Object.fromEntries(themes.map((t) => [t.id, enabled])));
-    setMessage(null);
-  }
-
-  const enabledCount = themes.filter(isOn).length;
   const themesEnabled = policy.features.themesEnabled ?? true;
   const lockColorMode = policy.themePolicy?.lockColorMode === true;
   const disabledBuiltin = policy.themePolicy?.disabledBuiltinThemes || [];
@@ -292,21 +221,24 @@ export function ThemesPage() {
               <Loader2 className="me-2 h-4 w-4 animate-spin" /> Loading
             </div>
           ) : themes.length === 0 ? (
-            <EmptyState
-              icon={SwatchBook}
-              title={loadFailed ? 'Could not load the themes' : 'No themes installed'}
-              hint={loadFailed ? undefined : 'Install one from the marketplace or upload a theme ZIP.'}
-              action={<AdminButtonLink href={adminPath('marketplace')}><Store className="h-4 w-4" /> Browse the marketplace</AdminButtonLink>}
-            />
+            loadFailed ? (
+              <EmptyState icon={SwatchBook} title="Could not load the themes" />
+            ) : (
+              // One line, not a big empty box: the built-in themes below are
+              // there, and the header already has Marketplace and Upload theme.
+              <p className="text-sm text-muted-foreground" data-testid="themes-none-installed">
+                None from the marketplace yet. Users pick from the built-in themes below.
+              </p>
+            )
           ) : (
             <>
               {themes.length > 1 && (
                 <div className="flex items-center justify-end gap-1">
-                  <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === themes.length} onClick={() => setAll(true)}>
+                  <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === themes.length} onClick={() => switchAll(true)}>
                     <Power className="h-3.5 w-3.5" /> Enable all
                   </Button>
-                  <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => setAll(false)}>
-                    <PowerOff className="h-3.5 w-3.5" /> Disable all
+                  <Button variant="ghost" size="xs" className="gap-1.5 text-xs" disabled={savingPolicy || enabledCount === 0} onClick={() => switchAll(false)}>
+                    <Power className="h-3.5 w-3.5" /> Disable all
                   </Button>
                 </div>
               )}
@@ -337,7 +269,7 @@ export function ThemesPage() {
                       <ToggleSwitch
                         checked={isOn(theme)}
                         disabled={savingPolicy}
-                        onChange={(checked) => { setMessage(null); setEnabledDraft((prev) => ({ ...prev, [theme.id]: checked })); }}
+                        onChange={(checked) => switchOne(theme.id, checked)}
                         ariaLabel={`${theme.name} enabled`}
                       />
                     )}
@@ -418,7 +350,7 @@ export function ThemesPage() {
         dirty={dirty}
         saving={savingPolicy}
         onSave={() => void save()}
-        onDiscard={() => { setPolicy(savedPolicy); setEnabledDraft({}); }}
+        onDiscard={() => { setPolicy(savedPolicy); discardSwitches(); }}
         saveLabel="Save"
         note="Users get the change when they next open or reload Bulwark"
       />

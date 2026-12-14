@@ -9,7 +9,8 @@ const fetchMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch: fetchMock }));
 
 import { usePolicyStore } from '@/stores/policy-store';
-import { useSettingsStore, adminPolicyReleasePatch } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { adminPolicyReleasePatch } from '@/stores/settings-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 

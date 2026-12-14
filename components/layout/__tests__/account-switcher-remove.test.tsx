@@ -45,6 +45,9 @@ describe('removing an account from the popover', () => {
     expect(title.className).not.toContain('truncate');
     expect(title.className).toContain('wrap-anywhere');
     expect(title.getAttribute('title')).toBe('dso-ux-settings-b@example.org');
+    // It breaks after the @, dashes and dots, not in the middle of a word
+    // ("nora@meridianlabs.exampl" / "e").
+    expect(title.innerHTML).toContain('dso-<wbr>ux-<wbr>settings-<wbr>b@example.org');
   });
 
   it('draws "sign out of all accounts" like the other rows, start-aligned', () => {

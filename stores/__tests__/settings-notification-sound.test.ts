@@ -1,5 +1,6 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import { useSettingsStore, migrateSettings } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { migrateSettings } from '../settings-migrations';
 
 // The new mail sound defaults to Involved; 'default' is the beep, which was
 // the default before.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMailPushListener } from '../mail-push-listener';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 
 // The unified inbox lists the mail of every signed-in login. New mail of a
 // login other than the active one only refreshed the counters; the list

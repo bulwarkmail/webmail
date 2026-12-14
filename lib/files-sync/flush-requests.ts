@@ -59,8 +59,3 @@ export function subscribeFlushRequests(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Tests only. */
-export function resetFlushRequestsForTests(): void {
-  current = null;
-  listeners.clear();
-}

@@ -63,18 +63,19 @@ describe('plugin UI kit components', () => {
       ['components/settings/settings-section.tsx', 'bg-muted ring-1 ring-inset ring-muted-foreground'],
       ['components/settings/settings-section.tsx', 'inline-block h-4 w-4 transform rounded-full transition-transform duration-150'],
       ['components/settings/settings-section.tsx', 'bg-muted-foreground ltr:translate-x-1 rtl:-translate-x-1'],
-      ['components/settings/settings-section.tsx', 'flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-0'],
+      ['components/settings/settings-section.tsx', 'flex gap-2 sm:items-start sm:justify-between sm:gap-4 py-3 border-b border-border last:border-b-0'],
+      ['components/settings/settings-section.tsx', 'flex-col sm:flex-row'],
       ['components/settings/settings-section.tsx', 'px-3 py-1.5 text-xs rounded-md transition-colors duration-150'],
-      ['components/files/file-views.tsx', 'w-4 h-4 rounded border flex items-center justify-center shrink-0'],
-      ['components/files/file-views.tsx', 'bg-primary border-primary text-primary-foreground'],
-      ['components/files/file-views.tsx', 'border-muted-foreground/50 bg-background'],
+      ['components/ui/select-box.tsx', 'w-4 h-4 rounded border flex items-center justify-center shrink-0'],
+      ['components/ui/select-box.tsx', 'bg-primary border-primary text-primary-foreground'],
+      ['components/ui/select-box.tsx', 'border-muted-foreground/50 bg-background'],
       ['components/calendar/ical-import-modal.tsx', 'flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors'],
-      ['components/ui/empty-state.tsx', 'w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4'],
+      ['components/ui/empty-state.tsx', 'w-12 h-12 mb-4 text-muted-foreground/60'],
       ['components/files/file-views.tsx', 'border-b border-border/60'],
       ['components/files/files-header.tsx', 'px-1.5 py-1 rounded-md transition-colors truncate max-w-[16rem]'],
       ['components/email/email-viewer.tsx', 'w-10 h-10 rounded-full'],
       ['components/email/email-viewer.tsx', 'text-[0.6875rem] font-semibold text-muted-foreground'],
-      ['components/email/email-viewer.tsx', 'inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]'],
+      ['components/email/reader-banners.tsx', 'inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]'],
       ['components/identity/signature-editor.tsx', 'flex w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground transition-all duration-200 hover:border-muted-foreground'],
     ];
     const kitSource = source('lib/plugin-sandbox/ui-kit/components.tsx');
@@ -172,7 +173,7 @@ describe('plugin UI kit components', () => {
     // The page sets --touch-row-min-h to 44px where folder rows are
     // tap:min-h-[44px] (phones, touch screens below the full desktop); the
     // frame can't see the page's width itself.
-    expect(source('components/layout/sidebar.tsx')).toContain('tap:min-h-[44px]');
+    expect(source('components/layout/sidebar/sidebar-row.tsx')).toContain('tap:min-h-[44px]');
     expect(source('app/globals.css')).toMatch(/@media \(width < 37\.5rem\), \(width < 64rem\) and \(pointer: coarse\) \{\s*:root \{\s*--touch-row-min-h: 44px;/);
     render(<kit.SidebarRow label="Anna" onClick={() => {}} />);
     expect(screen.getByRole('button', { name: 'Anna' }).style.minHeight).toBe('var(--touch-row-min-h, 0px)');

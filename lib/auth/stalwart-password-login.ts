@@ -1,7 +1,8 @@
 import { logger } from '@/lib/logger';
 import { DisallowedUrlError, fetchPublicUrl } from '@/lib/security/url-guard';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
-import { generateCodeVerifier, generateCodeChallenge, generateState } from '@/lib/oauth/pkce';
+import { generateCodeVerifierServer, generateCodeChallengeServer, generateStateServer } from '@/lib/oauth/pkce-server';
+import { withoutTrailingSlashes } from '@/lib/http-url';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import {
@@ -65,6 +66,11 @@ export interface StalwartPasswordLoginOptions {
    * STALWART_LOGIN_SCOPE only, so it always gets that.
    */
   scope?: string;
+  /**
+   * More headers for the request that checks the password, for a trusted
+   * server only: the login grant of an extra-only server (lib/auth/extra-account.ts).
+   */
+  extraHeaders?: Record<string, string>;
 }
 
 export interface StalwartTokens {
@@ -99,10 +105,6 @@ export type StalwartPasswordLoginResult =
       /** Start of the upstream error body - only from a trusted server. */
       detail?: string;
     };
-
-function trimUrl(url: string): string {
-  return url.replace(/\/+$/, '');
-}
 
 /**
  * The start of an upstream error body, for the login screen. Only from a
@@ -217,7 +219,7 @@ export async function stalwartDefaultClientId(
   defaultClientId: string,
   trusted: boolean,
 ): Promise<string> {
-  const base = trimUrl(serverUrl);
+  const base = withoutTrailingSlashes(serverUrl);
   const cached = cachedDefaultClient(base);
   if (cached) return cached.clientId;
   const upstreamFetch = upstreamFetchFor(trusted);
@@ -261,12 +263,16 @@ async function requestLoginCode(
   client: LoginClient,
   challenge: string,
 ): Promise<LoginStep> {
-  const state = generateState();
+  const state = generateStateServer();
   let body: unknown;
   try {
     const loginResponse = await upstreamFetch(`${base}/api/auth`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...forwardedClientHeaders(opts.clientIp) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...forwardedClientHeaders(opts.clientIp),
+        ...(opts.trusted ? opts.extraHeaders : undefined),
+      },
       body: JSON.stringify(stalwartLoginBody({
         username: opts.username,
         password: opts.password,
@@ -323,13 +329,13 @@ async function requestLoginCode(
 export async function stalwartPasswordLogin(
   opts: StalwartPasswordLoginOptions,
 ): Promise<StalwartPasswordLoginResult> {
-  const base = trimUrl(opts.serverUrl);
+  const base = withoutTrailingSlashes(opts.serverUrl);
   const upstreamFetch = upstreamFetchFor(opts.trusted);
 
   // PKCE proves the token exchange originates from the same client that
   // initiated the login, so no client secret is required for public clients.
-  const verifier = generateCodeVerifier();
-  const challenge = await generateCodeChallenge(verifier);
+  const verifier = generateCodeVerifierServer();
+  const challenge = generateCodeChallengeServer(verifier);
 
   // Step 1: structured login with a separate MFA token.
   let client: LoginClient = (opts.registerUnknownClient && cachedDefaultClient(base)) || { clientId: opts.clientId };

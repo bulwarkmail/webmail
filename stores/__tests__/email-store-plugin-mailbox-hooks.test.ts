@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureArchiveMailbox, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { ensureArchiveMailbox } from '@/stores/email/archive';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Folder hooks: create, rename, delete, empty, the refreshed folder list and
 // the storage quota.
@@ -36,7 +38,7 @@ let client: IJMAPClient;
 
 beforeEach(() => {
   clearAllHooks();
-  client = {
+  client = makeClientDouble({
     getAccountId: () => 'me',
     createMailbox: vi.fn().mockResolvedValue(makeMailbox({ id: 'new-1', name: 'Receipts' })),
     updateMailbox: vi.fn().mockResolvedValue(undefined),
@@ -52,7 +54,7 @@ beforeEach(() => {
     batchMarkAsRead: vi.fn().mockResolvedValue(undefined),
     getMailboxes: vi.fn().mockResolvedValue(mailboxes),
     fetchTagCounts: vi.fn(),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
   useAuthStore.setState({ activeAccountId: 'acct', getClientForAccount: () => client as never } as never);
   useSettingsStore.setState({ deleteAction: 'trash' } as never);
   useEmailStore.setState({

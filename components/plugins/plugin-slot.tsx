@@ -10,7 +10,7 @@ import { get as getActivePlugin, type ResolvedSlotOffer } from '@/lib/plugin-san
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { usePluginStore } from '@/stores/plugin-store';
 import { ChevronDown, ChevronUp, Puzzle } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface PluginSlotProps {
   name: SlotName;

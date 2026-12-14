@@ -1,3 +1,4 @@
+import { withoutTrailingSlashes } from '@/lib/http-url';
 /**
  * Encrypted list of a user's accounts, kept on the server so another browser
  * can bring the same accounts back. Encryption happens in the browser with a
@@ -22,7 +23,6 @@ export const ARCHIVE_MAX_BYTES = 64 * 1024;
 export const ARCHIVE_MAX_ACCOUNTS = 50;
 export const ARCHIVE_MIN_PASSWORD = 10;
 
-const trimUrl = (url: string) => url.replace(/\/+$/, '');
 
 /**
  * One owner however the username is cased: `Lu@example.com` and
@@ -33,7 +33,7 @@ export function archiveIdentity(owner: ArchiveOwner): string {
     || typeof owner.serverUrl !== 'string' || !owner.serverUrl || owner.serverUrl.length > 2048) {
     throw new Error('invalid_archive');
   }
-  return JSON.stringify([owner.username.trim().toLowerCase(), trimUrl(owner.serverUrl)]);
+  return JSON.stringify([owner.username.trim().toLowerCase(), withoutTrailingSlashes(owner.serverUrl)]);
 }
 
 /** Strict allowlist: nothing but the envelope fields is stored or echoed. */
@@ -60,7 +60,7 @@ export function parseArchivedAccounts(value: unknown): ArchivedAccount[] {
       throw new Error('invalid_archive');
     }
     // Rebuilt field by field, so nothing else (a token, say) survives a round trip.
-    const entry: ArchivedAccount = { username: a.username.trim(), serverUrl: trimUrl(a.serverUrl), label: a.label, avatarColor: a.avatarColor };
+    const entry: ArchivedAccount = { username: a.username.trim(), serverUrl: withoutTrailingSlashes(a.serverUrl), label: a.label, avatarColor: a.avatarColor };
     if (a.password !== undefined) entry.password = a.password;
     return entry;
   });

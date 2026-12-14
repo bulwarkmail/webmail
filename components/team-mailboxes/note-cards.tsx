@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Avatar } from '@/components/ui/avatar';
 import { LinkifiedText } from '@/components/ui/linkified-text';
 import { Lock, RotateCcw, Trash2 } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import type { NoteEntry } from '@/lib/team-mailboxes/note-format';
 import type { PendingNote } from '@/stores/team-mailbox-store';
 

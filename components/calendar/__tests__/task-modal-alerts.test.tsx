@@ -137,3 +137,20 @@ describe('TaskModal alerts of a task that uses the calendar defaults', () => {
     expect(patch).not.toHaveProperty('useDefaultAlerts');
   });
 });
+
+describe('task reminder offsets', () => {
+  it.each([
+    ['PT15M', 'tasks.alert_none'],
+    ['-P1DT2H', 'tasks.alert_none'],
+    ['-P1M', 'tasks.alert_none'],
+    ['PT0M', 'tasks.alert_at_time'],
+    ['-PT1H', 'tasks.alert_1hr'],
+  ])('shows only offsets represented by the preset (%s)', (offset, expected) => {
+    const task = makeTask();
+    const trigger = task.alerts!['a-15'].trigger;
+    if (trigger['@type'] !== 'OffsetTrigger') throw new Error('Expected an offset');
+    trigger.offset = offset;
+    render(<TaskModal task={task} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByDisplayValue(expected)).toBeTruthy();
+  });
+});

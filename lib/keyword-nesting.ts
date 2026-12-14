@@ -17,7 +17,7 @@
  *
  * Turning any of this into text for the screen lives in `keyword-format`.
  */
-import type { KeywordDefinition } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { KEYWORD_PREFIX } from "./thread-utils";
 
 /** Separates parent from child inside a tag id. */

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { TeamRef } from '@/lib/team-mailboxes/team';
 import { resetTeamNames } from '@/lib/team-mailboxes/names';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import {
   assign,
   assignToMe,

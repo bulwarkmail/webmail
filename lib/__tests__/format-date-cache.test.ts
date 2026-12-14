@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDate } from '../utils';
+import { formatDate } from '../date-format';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // The list formats every row's date on every render. formatDate keeps its
