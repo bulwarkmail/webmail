@@ -42,6 +42,9 @@ const FRAGMENTS = [
   // `<` and escapes next to it, long escapes and control characters.
   '<', `${B}75rl(`, `<${B}75rl(`, `${B}3c `, `${B}000075`, `${B}2f*`, `${B}(`, `${B})`, `${B}${B}`, `${B}d800`, `${B}0`,
   '\0', '\r\n', '\f', '\t', 'https:\\\\t.example/x', '//t.example/x',
+  // Values put together when the style is applied, and what may stand in an image function.
+  'if(', 'media(all):', 'style(--c:1):', 'supports(display:block):', 'else:', '--f(', 'inherit(', '@function --f(){result:"/../../../api/x";}',
+  'linear-gradient(red,blue)', 'calc(1x)', 'crossorigin(anonymous)', 'url("cid:x" ',
 ];
 
 // About 1 ms a case on a fast machine: the default keeps the file to a few seconds.
