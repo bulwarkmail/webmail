@@ -451,6 +451,29 @@ describe('one message per Send', () => {
     expect(state).toMatchObject({ subject: 'Late subject', body: 'Late text' });
   });
 
+  it('checks again and sends the signature that loaded while a pre-send check waited (#2130)', async () => {
+    const held = deferred();
+    const contexts: OutgoingContext[] = [];
+    registerPreSendCheck('held', 10, async context => {
+      contexts.push(context);
+      if (contexts.length === 1) await held.promise;
+      return true;
+    });
+    const c = await openComposer(false);
+    await c.sendNow();
+    expect(contexts).toHaveLength(1);
+    act(() => useIdentityStore.setState({
+      identities: [{ id: 'me', name: 'Me', email: 'me@example.test', mayDelete: false, textSignature: 'Late signature' }],
+    }));
+    await advance();
+    await act(async () => held.resolve());
+    await advance(150);
+    await advance(3000);
+    expect(contexts).toHaveLength(2);
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].body).toContain('Late signature');
+  });
+
   // review-composer-4 finding 1.
   it.each(['discard', 'close', 'unmount'] as const)('sends nothing after %s during the save before sending', async how => {
     const held = deferred();

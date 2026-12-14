@@ -1330,6 +1330,9 @@ export function EmailComposer({
     prevPluginSignatureRevisionRef.current = pluginSignatureRevision;
     prevSignatureIdentityRef.current = signatureIdentity;
     prevSignatureContentRef.current = signatureContent;
+    // A signature that loads while Send waits goes out with the message: the
+    // checks start again on it, as after an edit (#2130).
+    if (contentChanged && sendAttemptRef.current) sendAttemptRef.current.userEdits += 1;
     if (!identityChanged && !separatorChanged && !pluginSignatureChanged && !contentChanged) return;
     // A signature that arrives where there was none comes into the body like
     // a new identity's; one the user removed stays removed.
@@ -3514,7 +3517,7 @@ export function EmailComposer({
     attachments.map(att => [attachmentIdentity(att), att.error === true]),
     classification.choice ?? null, currentIdentity?.id ?? null, sender.fromEmail ?? null, sender.fromName ?? null,
     subAddressTag, priority, selectedTagIds, requestReadReceipt, sendDsn, requireTls, fileInMailboxId ?? null,
-    autoSignatureEnabled, signatureSeparatorEnabled,
+    autoSignatureEnabled, signatureSeparatorEnabled, signatureContent,
   ]);
   const messageRevisionRef = useRef(messageRevision);
   messageRevisionRef.current = messageRevision;
