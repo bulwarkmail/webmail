@@ -47,4 +47,10 @@ describe('policy.json organisation settings', () => {
     expect(policy.organisation?.externalMail.senderLabel).toBe(false);
     expect(policy.scopes?.map((s) => s.id)).toEqual(['ok']);
   });
+
+  it('drops the approvedPlugins list older builds wrote, so no answer passes it on', async () => {
+    const policy = await load({ forceEnabledPlugins: ['acme'], approvedPlugins: ['quick-notes'] });
+    expect(policy.forceEnabledPlugins).toEqual(['acme']);
+    expect('approvedPlugins' in policy).toBe(false);
+  });
 });

@@ -44,6 +44,13 @@ afterEach(async () => {
 });
 
 describe('policy file', () => {
+  it('refuses invalid data protection rules instead of importing an empty list', async () => {
+    const before = await stored();
+    const invalid = { organisation: { dataProtection: { rules: [{ action: 'invalid' }] } } };
+    expect((await post(JSON.stringify(invalid))).status).toBe(400);
+    expect((await post(JSON.stringify({ scopes: [{ policy: invalid }] }))).status).toBe(400);
+    expect(await stored()).toEqual(before);
+  });
   it('exports the stored policy as a dated download and logs it', async () => {
     const res = await GET(new NextRequest(url()));
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="bulwark-policy-\d{4}-\d{2}-\d{2}\.json"$/);

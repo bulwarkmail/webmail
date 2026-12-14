@@ -5,7 +5,7 @@ import { ChevronDown, Forward, Reply, ReplyAll } from "@/components/icons";
 import { ContextMenu } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { ComposerToolbarMenuRadioItem } from "@/components/email/composer-toolbar-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export type ReplyKind = "reply" | "replyAll" | "forward";
 

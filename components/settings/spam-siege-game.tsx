@@ -17,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { avatarInitials } from "@/components/ui/avatar";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 const ROUND_MS = 30_000;
 const LIVES = 3;

@@ -75,6 +75,7 @@ describe('plugin permissions', () => {
       'templates.list': 'templates:read',
       'templates.create': 'templates:write',
       'identities.update': 'identity:write',
+      'identities.refresh': 'identity:read',
       'vacation.get': 'vacation:read',
       'vacation.set': 'vacation:write',
       'email.get': 'email:read',

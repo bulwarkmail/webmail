@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 import { useShallow } from "zustand/react/shallow";
 import type { Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
-import { moveFoldersFor, useEmailStore, type MoveFolders, type MoveUnavailableReason } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { moveFoldersFor } from "@/stores/email/routing";
+import { type MoveFolders, type MoveUnavailableReason } from "@/stores/email/types";
 
 /**
  * moveFoldersFor for a Move picker on screen: the folders of the login the

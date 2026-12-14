@@ -29,7 +29,7 @@ import {
   type PresettableSetting,
 } from '@/lib/admin/policy-settings';
 import { toastDurationAtLeast } from '@/lib/accessibility-settings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 type PolicyChange = (change: (policy: SettingsPolicy) => SettingsPolicy) => void;

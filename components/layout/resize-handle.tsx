@@ -2,7 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 interface ResizeHandleProps {
   onResizeStart?: () => void;

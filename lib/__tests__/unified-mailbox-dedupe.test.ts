@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { dedupeUnifiedAccounts, getCrossUnreadTotal, type UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 const mb = (id: string, role: string | undefined, unread = 0, originalId?: string): Mailbox =>
   ({ id, name: id, role, unreadEmails: unread, totalEmails: 0, originalId } as unknown as Mailbox);
@@ -9,7 +10,7 @@ const mb = (id: string, role: string | undefined, unread = 0, originalId?: strin
 const makeAccount = (over: Partial<UnifiedAccountClient> & { accountId: string }): UnifiedAccountClient => ({
   accountLabel: over.accountId,
   mailboxes: [],
-  client: {} as unknown as IJMAPClient,
+  client: makeClientDouble({}) as unknown as IJMAPClient,
   clientAccountId: over.accountId,
   jmapAccountId: over.accountId,
   ...over,
@@ -58,7 +59,7 @@ describe('dedupeUnifiedAccounts', () => {
     // Stalwart hands out the same short account and mailbox ids on every
     // server, so login A's own folder and a folder shared to login B on
     // another server can both be account "c", mailbox "f1".
-    const server = (url: string) => ({ getServerUrl: () => url } as unknown as IJMAPClient);
+    const server = (url: string) => (makeClientDouble({ getServerUrl: () => url }) as unknown as IJMAPClient);
     const own = makeAccount({ accountId: 'login-a', jmapAccountId: 'c', client: server('https://one.example'), mailboxes: [mb('f1', undefined, 1)] });
     const sharedElsewhere = sharedEntry('c', 'login-b', [mb('c:f1', undefined, 2, 'f1')]);
     sharedElsewhere.client = server('https://two.example');
@@ -68,7 +69,7 @@ describe('dedupeUnifiedAccounts', () => {
   });
 
   it('still merges the same folder reached through two logins of one server', () => {
-    const server = (url: string) => ({ getServerUrl: () => url } as unknown as IJMAPClient);
+    const server = (url: string) => (makeClientDouble({ getServerUrl: () => url }) as unknown as IJMAPClient);
     const own = makeAccount({ accountId: 'login-a', jmapAccountId: 'c', client: server('https://one.example'), mailboxes: [mb('f1', undefined, 1)] });
     const viaGrantee = sharedEntry('c', 'login-b', [mb('c:f1', undefined, 1, 'f1')]);
     viaGrantee.client = server('https://ONE.example/');

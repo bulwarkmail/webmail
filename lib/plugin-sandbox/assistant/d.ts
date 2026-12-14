@@ -14,9 +14,9 @@
 // another account: those calls don't exist.
 
 import type { InstalledPlugin, Permission } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { FileNode } from '../../jmap/types';
-import { NOT_MINE } from './not-mine';
 import type { AttachmentImageView, AttachmentTextView } from './b.types';
 import type {
   AreaHostFeaturesD, FileAttachResult, FileCreateResult, FileFindQuery, FileInfo,
@@ -36,28 +36,11 @@ import { readNamedEmail } from '../host-api-mail';
 import { doComposeOpen } from '../host-api-compose';
 import { composerHandle } from '../composer-registry';
 import {
-  isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate,
+  isPlainRecord, readId, readInteger, readObject, readString, sessionClient, withinRate,
 } from '../host-api-input';
 // The readers (pdf.js, the Office reader) load only when a file is read.
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
-import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage, toBase64 } from '@/lib/image-shrink';
-import { readPhotoExif } from '@/lib/exif';
-
-/** Method → permission, joined into PERM_PER_METHOD. Some also need a second one, checked in the method. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {
-  'files.find': 'files:read',
-  'files.list': 'files:read',
-  'files.getText': 'files:read',
-  'files.getImage': 'files:read',
-  // And compose:write (an open draft) or compose:open (a new one).
-  'files.attach': 'files:read',
-  // And email:read.
-  'files.saveAttachments': 'files:write',
-  'files.create': 'files:write',
-  'files.createFolder': 'files:write',
-  'files.move': 'files:write',
-  'files.rename': 'files:write',
-};
+import { imageView, readImageOptions } from './b.image';
 
 /** How long a listing of the user's files serves files.find and files.list. */
 export const FILE_LISTING_TTL_MS = 60_000;
@@ -308,37 +291,18 @@ export async function doFilesGetText(plugin: InstalledPlugin, fileArg: unknown, 
   return { ...base, size: data.byteLength, ...result };
 }
 
-const IMAGE_NAME = /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif|tiff?)$/i;
-
-/** A picture the browser can draw; SVG is left out (it can load remote content). */
-function isRasterImage(name: string, type: string): boolean {
-  const mediaType = type.split(';')[0].trim().toLowerCase();
-  if (mediaType === 'image/svg+xml' || /\.svgz?$/i.test(name)) return false;
-  return mediaType.startsWith('image/') || IMAGE_NAME.test(name);
-}
-
 /** A picture file, shrunk in the app as api.email.getAttachmentImage does (see AttachmentImageView). */
 export async function doFilesGetImage(plugin: InstalledPlugin, fileArg: unknown, optionsArg?: unknown): Promise<AttachmentImageView> {
   const method = 'files.getImage';
   readId(fileArg, method, 'fileId');
   const opts = readObject(optionsArg, method, 'options', ['maxSide', 'exif'], true);
-  const maxSide = opts.maxSide === undefined ? DEFAULT_IMAGE_SIDE : readInteger(opts.maxSide, method, 'maxSide', MIN_IMAGE_SIDE, MAX_IMAGE_SIDE);
-  const wantExif = opts.exif === undefined ? false : readBoolean(opts.exif, method, 'exif');
+  const image = readImageOptions(method, opts);
   const { client, node } = await readableFile(method, plugin, fileArg);
-  const name = node.name || 'image';
-  const sourceType = node.type || 'application/octet-stream';
-  const answer = (status: AttachmentImageView['status'], width = 0, height = 0): AttachmentImageView => ({ name, type: sourceType, width, height, data: '', status });
-  if (!isRasterImage(name, sourceType)) return answer('unsupported');
-  if ((node.size || 0) > MAX_TEXT_SOURCE_BYTES) return answer('too_big');
-  const data = await fetchNode(client, node);
-  if (!data) return answer('too_big');
-  const shrunk = await shrinkImage(new Blob([data], { type: sourceType }), { maxSide });
-  if (shrunk.status !== 'ok' || !shrunk.bytes || !shrunk.type) return answer(shrunk.status === 'ok' ? 'failed' : shrunk.status, shrunk.width, shrunk.height);
-  const exif = wantExif ? readPhotoExif(data) : null;
-  return {
-    name, type: shrunk.type, width: shrunk.width ?? 0, height: shrunk.height ?? 0, data: toBase64(shrunk.bytes), status: 'ok',
-    ...(exif && Object.keys(exif).length ? { exif } : {}),
-  };
+  return imageView(
+    { name: node.name || 'image', type: node.type || 'application/octet-stream', size: node.size || 0 },
+    image,
+    () => fetchNode(client, node),
+  );
 }
 
 // ─── Attaching ───
@@ -674,22 +638,21 @@ export async function doFilesRename(plugin: InstalledPlugin, fileArg: unknown, n
   return { file: { ...infoOf({ ...node, name }, drive.nodes), path }, previousName: node.name };
 }
 
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'files.find': return doFilesFind(plugin, args[0]);
-    case 'files.list': return doFilesList(plugin, args[0]);
-    case 'files.getText': return doFilesGetText(plugin, args[0], args[1]);
-    case 'files.getImage': return doFilesGetImage(plugin, args[0], args[1]);
-    case 'files.attach': return doFilesAttach(plugin, args[0], args[1]);
-    case 'files.saveAttachments': return doFilesSaveAttachments(plugin, args[0], args[1], args[2], args[3]);
-    case 'files.create': return doFilesCreate(plugin, args[0]);
-    case 'files.createFolder': return doFilesCreateFolder(plugin, args[0]);
-    case 'files.move': return doFilesMove(plugin, args[0], args[1]);
-    case 'files.rename': return doFilesRename(plugin, args[0], args[1]);
-    default: return NOT_MINE;
-  }
-}
+/** This area's methods, joined into the host's method list. Some also need a second permission, checked in the method. */
+export const METHODS: ApiMethods = {
+  'files.find': { permission: 'files:read', run: (plugin, args) => doFilesFind(plugin, args[0]) },
+  'files.list': { permission: 'files:read', run: (plugin, args) => doFilesList(plugin, args[0]) },
+  'files.getText': { permission: 'files:read', run: (plugin, args) => doFilesGetText(plugin, args[0], args[1]) },
+  'files.getImage': { permission: 'files:read', run: (plugin, args) => doFilesGetImage(plugin, args[0], args[1]) },
+  // And compose:write (an open draft) or compose:open (a new one).
+  'files.attach': { permission: 'files:read', run: (plugin, args) => doFilesAttach(plugin, args[0], args[1]) },
+  // And email:read.
+  'files.saveAttachments': { permission: 'files:write', run: (plugin, args) => doFilesSaveAttachments(plugin, args[0], args[1], args[2], args[3]) },
+  'files.create': { permission: 'files:write', run: (plugin, args) => doFilesCreate(plugin, args[0]) },
+  'files.createFolder': { permission: 'files:write', run: (plugin, args) => doFilesCreateFolder(plugin, args[0]) },
+  'files.move': { permission: 'files:write', run: (plugin, args) => doFilesMove(plugin, args[0], args[1]) },
+  'files.rename': { permission: 'files:write', run: (plugin, args) => doFilesRename(plugin, args[0], args[1]) },
+};
 
 /** This area's flags in api.host.features, right now. */
 export function features(): AreaHostFeaturesD {

@@ -3,7 +3,7 @@
 import { Activity, use, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { LockScreen } from "./lock-screen";
-import { appLockHold, bootAppLock, getAppLockPhase, recheckAppLockSetup, startAppLock, subscribeAppLockPhase, takeDraftsSavedNotice, type AppLockPhase } from "@/lib/app-lock/controller";
+import { appLockHold, bootAppLock, classicalSealNoticeShown, getAppLockPhase, recheckAppLockSetup, startAppLock, subscribeAppLockPhase, takeClassicalSealNotice, takeDraftsSavedNotice, type AppLockPhase } from "@/lib/app-lock/controller";
 import { IS_LITE } from "@/lib/lite";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
@@ -67,6 +67,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
 function LockLayer() {
   const phase = useSyncExternalStore(subscribeAppLockPhase, getAppLockPhase, serverPhase);
   const t = useTranslations("appLock");
+  const tSealing = useTranslations("appLockSealing");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -82,7 +83,12 @@ function LockLayer() {
 
   useEffect(() => {
     if (phase === "open" && takeDraftsSavedNotice()) toast.info(t("draft_saved_notice"));
-  }, [phase, t]);
+    // The lock before this unlock sealed with older encryption: said once, then forgotten.
+    if (phase === "open" && takeClassicalSealNotice()) {
+      toast.info(tSealing("classical_notice"));
+      void classicalSealNoticeShown();
+    }
+  }, [phase, t, tSealing]);
 
   if (!mounted || phase === "open" || phase === "checking") return null;
   return createPortal(<LockScreen phase={phase} />, document.body);

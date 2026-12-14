@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Star, Plus, Square, CheckSquare, Braces } from '@/components/icons';
 import { ContextMenu, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { validateTemplateName } from '@/lib/template-utils';
 import { BUILT_IN_PLACEHOLDERS } from '@/lib/template-types';
 import type { EmailTemplate } from '@/lib/template-types';

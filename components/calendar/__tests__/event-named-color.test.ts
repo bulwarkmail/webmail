@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getEventColor, sanitizeColor } from '../event-card';
+import { getEventColor, sanitizeColor } from '@/lib/calendar-event-color';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
 const calendar = { id: 'c1', name: 'Work', color: '#00aa00' } as Calendar;

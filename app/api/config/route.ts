@@ -74,6 +74,8 @@ export async function GET(request: NextRequest) {
       oauthScopes: getOauthScopes(),
       oauthResource: getOauthResource(),
       rememberMeEnabled: hasSessionSecret(),
+      bookingPagesEnabled: process.env.BOOKING_PAGES_ENABLED === 'true',
+      meetingPollsEnabled: process.env.MEETING_POLLS_ENABLED === 'true',
       settingsSyncEnabled: configManager.get<boolean>('settingsSyncEnabled', false) && hasSessionSecret(),
       stalwartFeaturesEnabled,
       stalwartJmapPassthroughEnabled,
@@ -99,7 +101,6 @@ export async function GET(request: NextRequest) {
       loginShowRememberMe: configManager.get<boolean>('loginShowRememberMe', false),
       // Session cookies hold the unticked sign-in, sealed like a remembered one.
       browserSessionSignIn: configManager.get<boolean>('browserSessionSignIn', false) && hasSessionSecret(),
-      loginShowVersion: configManager.get<boolean>('loginShowVersion', true),
       demoMode: configManager.get<boolean>('demoMode', false),
       allowCustomJmapEndpoint: configManager.get<boolean>('allowCustomJmapEndpoint', false),
       // The domain lists name every organisation served here; the login page

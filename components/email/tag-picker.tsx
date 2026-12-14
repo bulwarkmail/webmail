@@ -3,8 +3,9 @@
 import { useContext, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Minus, Plus, Search } from "@/components/icons";
-import { cn } from "@/lib/utils";
-import { useSettingsStore, KEYWORD_PALETTE_ROWS } from "@/stores/settings-store";
+import { cn } from "@/lib/cn";
+import { useSettingsStore } from "@/stores/settings-store";
+import { KEYWORD_PALETTE_ROWS } from "@/stores/settings-keywords";
 import { SharedTagsSaveDeferredError, saveSharedTags, sharedTagsKey } from "@/stores/shared-tags-store";
 import { toast } from "@/stores/toast-store";
 import { MetadataTooLargeError } from "@/lib/jmap/bulwark-metadata";

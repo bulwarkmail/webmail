@@ -124,7 +124,7 @@ beforeEach(() => {
   useEmailStore.setState({
     emails: [groupMessage], selectedEmail: groupMessage, selectedMailbox: '', selectedKeyword: 'red', mailboxes: folders,
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
-    isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
+    isScheduledView: false, isLoadingEmail: false, isLoading: false, error: null, searchQuery: '',
     searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '',
     selectedEmailKeys: new Set(),
     fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined),
@@ -303,6 +303,35 @@ describe('shared message deep link from the personal Inbox (#1491)', () => {
       expect(useEmailStore.getState().selectedEmail?.subject).toBe('GRP one');
     } finally {
       mounted.unmount();
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('keeps the open folder when the linked message\'s folder fails to load', async () => {
+    window.history.replaceState(null, '', '/mail/message/eaaaaab?owner=ce');
+    const email = { ...groupMessage, mailboxIds: { 'ce:a': true }, sourceClientAccountId: undefined, sourceAccountId: undefined } as Email;
+    const fetchContent = vi.fn().mockImplementation(async () => {
+      useEmailStore.setState({ selectedEmail: email });
+      return email;
+    });
+    // What the store does when a background load is refused: the list stays, the error is set.
+    const fetchEmails = vi.fn().mockImplementation(async () => {
+      useEmailStore.setState({ error: 'Too many requests' });
+    });
+    useEmailStore.setState({
+      emails: [], selectedEmail: null, selectedMailbox: 'a', selectedKeyword: null, error: null,
+      fetchEmailContent: fetchContent, fetchEmails,
+    });
+    const mounted = render(<MailApp linkSegments={['message', 'eaaaaab']} />);
+    try {
+      await waitFor(() => expect(fetchEmails).toHaveBeenCalledWith(client, 'ce:a', { background: true }));
+      // Past the load: the personal Inbox's mail must not show under the shared Inbox.
+      await act(async () => { await Promise.resolve(); });
+      expect(useEmailStore.getState().selectedMailbox).toBe('a');
+      expect(useEmailStore.getState().selectedEmail?.subject).toBe('GRP one');
+    } finally {
+      mounted.unmount();
+      useEmailStore.setState({ error: null });
       window.history.replaceState(null, '', '/');
     }
   });

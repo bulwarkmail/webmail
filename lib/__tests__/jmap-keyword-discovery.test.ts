@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { KEYWORDS_CAPABILITY, JMAPClient } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { KEYWORDS_CAPABILITY } from '../jmap/email-list';
 
 // JMAP has no way to ask which keywords an account uses, so `discoverKeywords`
 // finds them by walking the message list: an Email/query for the next slice of

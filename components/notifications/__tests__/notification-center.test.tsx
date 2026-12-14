@@ -229,6 +229,15 @@ describe('notification panel and the keyboard', () => {
     expect(screen.getByRole('button', { name: 'mark_all_read' })).toHaveFocus();
   });
 
+  it('shows no mark-read or clear actions while the list is empty', () => {
+    render(<NavigationRail collapsed />);
+    fireEvent.click(bell());
+    const panel = screen.getByRole('dialog', { name: 'title' });
+    expect(within(panel).queryByRole('button', { name: 'mark_all_read' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'clear' })).toBeNull();
+    expect(within(panel).getByText('empty')).toBeInTheDocument();
+  });
+
   it('focuses the panel itself when it has nothing to act on', () => {
     render(<NavigationRail collapsed />);
     fireEvent.click(bell());

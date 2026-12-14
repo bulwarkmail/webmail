@@ -10,7 +10,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListAfterAction } from '@/hooks/use-return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
 import { hasDesktopWindows } from '@/lib/popout/support';
-import type { MessageDoubleClick } from '@/stores/settings-store';
+import type { MessageDoubleClick } from '@/stores/settings-state';
 
 /**
  * The Reading page: the open message. Opening it, how its body is drawn,
@@ -40,6 +40,7 @@ export function ReadingSettings() {
     messageSpacing,
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
+    showConversationInReader,
     updateSetting,
   } = useSettingsStore();
 
@@ -93,6 +94,16 @@ export function ReadingSettings() {
             onChange={(checked) => updateSetting('returnToListAfterAction', checked)}
           />
         </SettingItem>
+
+        {!isSettingHidden('showConversationInReader') && (
+        <SettingItem label={t('show_conversation.label')} description={t('show_conversation.description')} locked={isSettingLocked('showConversationInReader')}>
+          <ToggleSwitch
+            checked={showConversationInReader}
+            onChange={(checked) => updateSetting('showConversationInReader', checked)}
+            testId="settings-show-conversation"
+          />
+        </SettingItem>
+        )}
       </SettingsSection>
 
       <SettingsSection id="display" title={tPage('sections.display')}>

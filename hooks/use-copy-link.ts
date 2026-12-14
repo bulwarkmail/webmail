@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { appUrl } from "@/lib/deep-links";
-import { toast } from "@/stores/toast-store";
+import { copyWithToast } from "@/lib/clipboard";
 
 /**
  * Puts a permalink to an app-relative path on the clipboard (#733), as the
@@ -17,11 +17,6 @@ export function useCopyLink(): (path: string) => Promise<void> {
   const t = useTranslations("deep_link");
 
   return useCallback(async (path: string) => {
-    try {
-      await navigator.clipboard.writeText(appUrl(path));
-      toast.success(t("copied"));
-    } catch {
-      toast.error(t("copy_failed"));
-    }
+    await copyWithToast(appUrl(path), { copied: t("copied"), failed: t("copy_failed") });
   }, [t]);
 }

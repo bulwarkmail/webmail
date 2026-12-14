@@ -65,4 +65,32 @@ describe('useConfig after the config is fetched', () => {
     expect(await findByText('Rath Mail')).toBeTruthy();
     await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledTimes(1));
   });
+
+  // A test that ends while the config is on its way: the answer comes after
+  // the page (and, at the end of a test file, the window) is gone. Setting
+  // state then reaches for the window and throws, an unhandled error that
+  // failed CI's runs at random (#2095).
+  it('leaves a reader that unmounted alone when the config arrives', async () => {
+    let answer: (r: Response) => void = () => {};
+    mocks.apiFetch.mockReturnValue(new Promise<Response>((r) => { answer = r; }));
+    const { useConfig } = await import('../use-config');
+    function Reader() {
+      const c = useConfig();
+      return <span>{c.appName}</span>;
+    }
+    const { unmount } = render(<Reader />);
+    unmount();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    vi.stubGlobal('window', undefined);
+    try {
+      answer(Response.json(config));
+      await new Promise((r) => setTimeout(r, 50));
+    } finally {
+      vi.unstubAllGlobals();
+      process.off('unhandledRejection', onUnhandled);
+    }
+    expect(unhandled).toEqual([]);
+  });
 });

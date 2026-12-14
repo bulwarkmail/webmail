@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { SieveScript } from '@/lib/jmap/sieve-types';
+import type { SieveScript } from '@/lib/jmap/core/sieve';
 
 /**
  * An in-memory Sieve account behind a mock client. Every call names the

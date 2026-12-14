@@ -1,4 +1,5 @@
 import { addDays, format, isValid } from "date-fns";
+import { escapeRegExp } from './escape-regexp';
 
 /**
  * Reads a due date from the end of a quick task title: "Call the plumber
@@ -72,10 +73,6 @@ function monthFirst(locale: string): boolean {
   } catch {
     return false;
   }
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** The date `day.month[.year]` names, the next one from `today` when it has no year. */

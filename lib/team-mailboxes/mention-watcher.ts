@@ -12,7 +12,7 @@
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
 import { NOTE_KEYWORD } from './hidden-folders';
@@ -89,7 +89,7 @@ function onPush(change: StateChange, client: IJMAPClient): void {
 /** New messages in the team account since the baseline: mentions of the user among them. */
 export async function check(watch: Watch): Promise<void> {
   const { client, ref } = watch;
-  if (!client.getEmailChanges || !client.getTeamNotes) return;
+  if (!client.hasClientFeature('emailChanges') || !client.getTeamNotes) return;
   if (!watch.baseline) return takeBaseline(watch);
   const created: string[] = [];
   let since = watch.baseline;

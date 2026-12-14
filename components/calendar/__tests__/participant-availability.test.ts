@@ -1,7 +1,25 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { availabilityFor, ParticipantAvailability } from '../participant-availability';
+import { availabilityFor, decidingPeriod, useAttendeeAvailability } from '../participant-availability';
+
+/**
+ * What the editor draws from the hook: the attendees' statuses (as their
+ * keys, as the i18n mock renders them), the busy period under a busy name,
+ * and the two notes.
+ */
+function ParticipantAvailability({ attendees, start, end }: { attendees: Array<{ name: string; email: string; optional?: boolean }>; start: Date | null; end: Date | null }) {
+  const view = useAttendeeAvailability(attendees, start, end);
+  if (view.kind === 'hidden') return null;
+  if (view.kind === 'unavailable') return createElement('p', { 'data-testid': 'participant-availability-unavailable' }, 'unavailable_on_server');
+  return createElement('div', null,
+    createElement('ul', { 'data-testid': 'participant-availability' }, attendees.map((a) => {
+      const entry = view.statuses[a.email.toLowerCase()];
+      return createElement('li', { key: a.email, 'data-period': entry?.period ? `${entry.period.start.toISOString()}/${entry.period.end.toISOString()}` : undefined }, entry?.status ?? 'checking');
+    })),
+    view.notLookedUp ? createElement('p', { 'data-testid': 'participant-availability-directory-off' }, 'directory_off') : null,
+  );
+}
 import { JMAPClient } from '@/lib/jmap/client';
 import { useAuthStore } from '@/stores/auth-store';
 import type { BusyPeriod } from '@/lib/jmap/types';
@@ -207,6 +225,8 @@ describe('ParticipantAvailability', () => {
     await waitFor(() => expect(screen.getByText('busy')).toBeInTheDocument(), { timeout: 2000 });
     // Found nowhere in a complete directory listing.
     expect(screen.getByText('unknown')).toBeInTheDocument();
+    // The busy period goes with the status, for "Busy 10:30 - 11:30".
+    expect(screen.getByText('busy').getAttribute('data-period')).toBe('2026-09-01T10:30:00.000Z/2026-09-01T11:30:00.000Z');
   });
 
   it('says free/busy is not available once getAvailability is refused with forbidden, and asks no more', async () => {
@@ -377,5 +397,15 @@ describe('ParticipantAvailability', () => {
 
     await waitFor(() => expect(screen.getByText('unavailable_on_server')).toBeInTheDocument(), { timeout: 2000 });
     expect(screen.queryByTestId('participant-availability')).toBeNull();
+  });
+});
+
+describe('decidingPeriod', () => {
+  it('names the confirmed period over a tentative one, and none when free', () => {
+    const tentative = period('2026-09-01T09:30:00Z', '2026-09-01T10:15:00Z', 'tentative');
+    const busy = period('2026-09-01T10:45:00Z', '2026-09-01T12:00:00Z');
+    expect(decidingPeriod([tentative, busy], start, end)).toBe(busy);
+    expect(decidingPeriod([tentative], start, end)).toBe(tentative);
+    expect(decidingPeriod([period('2026-09-01T11:00:00Z', '2026-09-01T12:00:00Z')], start, end)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { jmapErrorFailedIds, jmapErrorProperties, jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorFailedIds, jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 
 // Regression coverage for the shared-account keyword write path (#281): keyword
 // mutations (tags, $answered/$forwarded) on a unified-inbox message must target

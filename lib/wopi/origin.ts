@@ -1,13 +1,9 @@
+import { parseHttpUrl } from '@/lib/http-url';
 import type { NextRequest } from 'next/server';
 
 function httpOrigin(value: string | null): string {
   if (!value) return '';
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : '';
-  } catch {
-    return '';
-  }
+  return parseHttpUrl(value)?.origin ?? '';
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { HookBus, pluginErrorTracker, removeAllPluginHooks, clearAllHooks, emailHooks, calendarHooks, isExternalAttachmentResult, setHookDialogGate, renderHooks } from '../plugin-hooks';
+import { removeAllPluginHooks, clearAllHooks, emailHooks, calendarHooks, isExternalAttachmentResult, renderHooks } from '../plugin-hooks';
+import { HookBus, pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { awaitPrompt, hasDialogFor, head, resolveHead, whenNoDialogFor, resetDialogLimits } from '../plugin-sandbox/host-dialog';
 import type { CalendarEventFormView } from '../plugin-types';
 

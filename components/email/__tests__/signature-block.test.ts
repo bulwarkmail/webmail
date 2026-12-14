@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Paragraph from '@tiptap/extension-paragraph';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 
 import {
   SignatureBlock,
@@ -113,6 +114,59 @@ describe('signature-block', () => {
       expect(out).toContain('Hello');
       // The signature did not get the editor's generic table styling.
       expect(out).not.toContain('rgb(204, 204, 204)');
+    } finally {
+      editor.destroy();
+    }
+  });
+});
+
+// What ProseMirror does on a plain click: ask the handleClickOn props, and
+// when none takes it, select the clicked atom as a whole node.
+function clickSignature(editor: Editor, init: MouseEventInit = {}) {
+  const view = editor.view;
+  const nodePos = findSignaturePos(editor);
+  const node = view.state.doc.nodeAt(nodePos)!;
+  const event = new MouseEvent('click', { button: 0, ...init });
+  const handled = view.someProp('handleClickOn', (f) => f(view, nodePos + 1, node, nodePos, event, true));
+  if (!handled) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, nodePos)));
+}
+
+describe('a click on the signature', () => {
+  it('puts the caret at the end of the text above it, so typing keeps the signature', () => {
+    const editor = makeEditor(bracketed('<b>Alice</b>'));
+    try {
+      clickSignature(editor);
+      expect(editor.state.selection).toBeInstanceOf(TextSelection);
+      editor.view.dispatch(editor.state.tr.insertText(' Bob'));
+      const out = serializeEditorContent(editor);
+      expect(editor.state.doc.firstChild?.textContent).toBe('Hi Bob');
+      expect(out).toContain('<b>Alice</b>');
+      expect(findSignaturePos(editor)).toBeGreaterThan(0);
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('puts the caret on the empty first line of a new message', () => {
+    const editor = makeEditor(`<p></p><p ${SIGNATURE_RANGE_MARKER}="separator">-- </p>`
+      + `${buildSignatureBlock('<b>Alice</b>')}<p ${SIGNATURE_RANGE_MARKER}="end"></p>`);
+    try {
+      clickSignature(editor);
+      expect(editor.state.selection.from).toBe(1);
+      editor.view.dispatch(editor.state.tr.insertText('Hi'));
+      expect(editor.state.doc.firstChild?.textContent).toBe('Hi');
+      expect(editor.state.doc.child(1).textContent.trim()).toBe('--');
+      expect(serializeEditorContent(editor)).toContain('<b>Alice</b>');
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('leaves Shift+click to extend the selection', () => {
+    const editor = makeEditor(bracketed('<b>Alice</b>'));
+    try {
+      clickSignature(editor, { shiftKey: true });
+      expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     } finally {
       editor.destroy();
     }

@@ -5,7 +5,8 @@
 
 import { vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
-import { setOfflineHooks, type OfflineMethodCall, type OfflineResponse } from '@/lib/jmap/offline-hooks';
+import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
+import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import { DEFAULT_SCOPE, type StoreArea } from '../../area';
 import { AccountEngine } from '../../engine/account-engine';
 import { TransportError, type MethodCall } from '../../engine/transport';

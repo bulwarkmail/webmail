@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { compactSharedMailbox } from '../compact-shared-mailbox';
-import type { MailboxNode } from '../utils';
+import type { MailboxNode } from '../mailbox-tree';
 
 // #1342: a shared account's mail as one row that is its inbox.
 

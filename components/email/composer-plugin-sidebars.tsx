@@ -19,13 +19,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "@/components/icons";
+import { choiceFormat, readStored, widthFormat, writeStored } from "@/hooks/use-persisted-state";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { get as getActivePlugin } from "@/lib/plugin-sandbox/registry";
 import { panelShortcutOf } from "@/components/plugins/app-side-panel";
 import { onPanelRequest, type PanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { ResizeHandle } from "@/components/layout/resize-handle";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** Width of an open panel until the user drags it. */
 export const COMPOSER_SIDEBAR_WIDTH = 260;
@@ -35,7 +36,7 @@ export const MAX_COMPOSER_SIDEBAR_WIDTH = 480;
 export const COMPOSER_SIDEBAR_MIN_WINDOW = 768;
 /**
  * Narrowest the composer itself may get next to open panels: below this its
- * bottom bar (Attach, Templates, Options, Discard, Send) runs into itself.
+ * title row (Discard, Send, the window buttons) and its tools row run into themselves.
  */
 export const MIN_COMPOSER_WIDTH = 560;
 
@@ -102,23 +103,17 @@ const widthKey = (side: ComposerSidebarSide) => `composerPluginSidebarWidth:${si
 
 /** The user's choice for a side; null until they fold or open it once. */
 function readCollapsed(side: ComposerSidebarSide): boolean | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const stored = localStorage.getItem(storageKey(side));
-    return stored === "1" ? true : stored === "0" ? false : null;
-  } catch { return null; }
+  return readStored(storageKey(side), null, choiceFormat);
 }
 
 export function clampSidebarWidth(width: number): number {
   return Math.max(MIN_COMPOSER_SIDEBAR_WIDTH, Math.min(MAX_COMPOSER_SIDEBAR_WIDTH, Math.round(width)));
 }
 
+const WIDTH_FORMAT = widthFormat(MIN_COMPOSER_SIDEBAR_WIDTH, MAX_COMPOSER_SIDEBAR_WIDTH);
+
 function readWidth(side: ComposerSidebarSide): number {
-  if (typeof window === "undefined") return COMPOSER_SIDEBAR_WIDTH;
-  try {
-    const n = parseInt(localStorage.getItem(widthKey(side)) ?? "", 10);
-    return Number.isFinite(n) ? clampSidebarWidth(n) : COMPOSER_SIDEBAR_WIDTH;
-  } catch { return COMPOSER_SIDEBAR_WIDTH; }
+  return readStored(widthKey(side), COMPOSER_SIDEBAR_WIDTH, WIDTH_FORMAT);
 }
 
 /**
@@ -169,13 +164,13 @@ export function useComposerSidebars(root: HTMLElement | null, composerId: string
   const setSideWidth = (side: ComposerSidebarSide, value: number) => {
     const next = clampSidebarWidth(value);
     setWidths((prev) => (prev[side] === next ? prev : { ...prev, [side]: next }));
-    try { localStorage.setItem(widthKey(side), String(next)); } catch { /* storage blocked */ }
+    writeStored(widthKey(side), next, WIDTH_FORMAT);
   };
 
   const setSideCollapsed = (side: ComposerSidebarSide, value: boolean) => {
     setChosen((prev) => ({ ...prev, [side]: value }));
     if (inline) return;
-    try { localStorage.setItem(storageKey(side), value ? "1" : "0"); } catch { /* storage blocked */ }
+    writeStored(storageKey(side), value, choiceFormat);
   };
 
   /** Open a folded panel: beside the composer when it fits, over it otherwise. */
@@ -364,8 +359,9 @@ export function ComposerPanelHead({
 }
 
 const COMPOSER_ROOT = '[data-testid="email-composer"]';
-/** The last of the composer's own fields: Subject, or To while Subject is folded away. */
-const COMPOSER_FIELDS_END = "[data-composer-subject]";
+/** The end of the composer's own rows: its tools under Subject (or under To while Subject is folded away). */
+const COMPOSER_FIELDS_END = "[data-composer-subject], [data-composer-bar]";
+/** Mountain View's window keeps a bar at the bottom. */
 const COMPOSER_FOOTER = "[data-composer-footer]";
 /** Space kept between a panel beside the composer and the window's edge. */
 const BESIDE_MARGIN = 8;
@@ -373,7 +369,7 @@ const BESIDE_MARGIN = 8;
 type OverlayPlacement =
   /** Beside the composer, outside it (over the message list), in window coordinates. */
   | { kind: "beside"; left: number; top: number; height: number }
-  /** Over the message's text: below the fields, above the bottom bar. */
+  /** Over the message's text: below the fields and tools, above a bottom bar if there is one. */
   | { kind: "over-text"; top: number; bottom: number };
 
 /**

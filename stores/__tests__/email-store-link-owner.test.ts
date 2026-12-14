@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { emailLinkSource, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { emailLinkSource } from '@/stores/email/routing';
 import { useAuthStore } from '../auth-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

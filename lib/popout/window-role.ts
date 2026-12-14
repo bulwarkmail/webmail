@@ -4,7 +4,7 @@
  *
  * A pop-out is a guest of the main window's session. It never evicts an
  * account, never starts a token timer and doesn't write the account list:
- * stores/auth-store.ts and stores/account-store.ts ask here.
+ * stores/auth/ and stores/account-store.ts ask here.
  */
 
 import { getDesktopBridge } from '@/lib/desktop/bridge';

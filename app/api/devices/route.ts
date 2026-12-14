@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP } from '@/lib/admin/session';
 import { checkInDevice, DEVICE_ID_RE, DEVICE_SECRET_RE, REGISTER_PER_HOUR, registerDevice, TooManyDevicesError } from '@/lib/devices/registry';
-import { logger } from '@/lib/logger';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { getStore } from '@/lib/shared-store';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isStoreUnavailable } from '@/lib/stored-data-errors';
+import { internalServerError, notAuthenticated } from '@/lib/api/responses';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const MAX_BODY_BYTES = 2048;
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     }
 
     const creds = await getStalwartCredentials(request);
-    if (!creds) return NextResponse.json({ error: 'Not authenticated' }, { status: 401, headers: NO_STORE });
+    if (!creds) return notAuthenticated({ headers: NO_STORE });
     // Per account, not per address: one hour-long counter per signed-in
     // account, so nobody can fill the counter store by changing addresses.
     const account = createHash('sha256').update(`${creds.serverUrl}\n${creds.accountName}`).digest('base64url');
@@ -78,7 +78,6 @@ export async function POST(request: NextRequest) {
     if (isStoreUnavailable(error)) {
       return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503, headers: { ...NO_STORE, 'Retry-After': '30' } });
     }
-    logger.error('device check-in', { error: error instanceof Error ? error.message : String(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('device check-in', error, { headers: NO_STORE });
   }
 }

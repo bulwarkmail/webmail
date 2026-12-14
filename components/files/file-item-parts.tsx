@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Share2, Users } from "@/components/icons";
-import { cn, formatFileSize } from "@/lib/utils";
+import { Share } from "@/components/icons";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { getEffectiveTimeZone } from "@/lib/timezone";
 import { getEffectiveLocale } from "@/i18n/detect-locale";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -111,16 +112,16 @@ export function ShareBadge({ resource, t, className }: {
   if (resource.isShared) {
     const label = resource.ownerName ? t("shared_by", { name: resource.ownerName }) : t("shared_with_me");
     return (
-      <Share2 className={cn("w-3.5 h-3.5 text-muted-foreground shrink-0", className)} aria-label={label}>
+      <Share className={cn("w-3.5 h-3.5 text-muted-foreground shrink-0", className)} aria-label={label}>
         <title>{label}</title>
-      </Share2>
+      </Share>
     );
   }
   if (sharedOut) {
     return (
-      <Users className={cn("w-3.5 h-3.5 text-muted-foreground shrink-0", className)} aria-label={t("shared")}>
+      <Share className={cn("w-3.5 h-3.5 text-muted-foreground shrink-0", className)} aria-label={t("shared")}>
         <title>{t("shared")}</title>
-      </Users>
+      </Share>
     );
   }
   return null;

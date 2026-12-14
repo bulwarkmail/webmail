@@ -16,6 +16,9 @@
 //   the organisation requires one and there is neither, nothing is sent.
 
 import type { EmailForwardResult, InstalledPlugin, OutgoingEmail } from '../plugin-types';
+import type { ApiMethods } from './api-method';
+import { awaitDialog } from './host-dialog';
+import { doEmailUpdateKeywords } from './host-api-keywords';
 import type { Attachment, Email } from '../jmap/types';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -27,6 +30,7 @@ import { buildForwardSubject } from '../subject-prefix';
 import { finalizeOutgoing, runPreSendChecks } from '../outgoing/send-pipeline';
 import { runPluginSendCheck, sendGuardMessageKey } from '../outgoing/plugin-send-check';
 import { externalRecipientsFor, inspectAttachments } from '../outgoing/send-check-payload';
+import { checkProtection } from '../outgoing/data-protection';
 import { automaticLabel, classifyOutgoing } from '../outgoing/classification';
 import { whenPolicySettled } from '@/stores/policy-store';
 import { toast } from '@/stores/toast-store';
@@ -150,6 +154,10 @@ export async function doEmailForward(
   // forward before anything is asked.
   await whenPolicySettled();
   const label = automaticLabel({ email: identity.email }, { headers: email.headers, from: email.from });
+  if (label.label?.requireEncryption) {
+    toast.error(text(messages, 'classification.encryption_required'));
+    return { sent: false, reason: 'stopped' };
+  }
   if (label.missing) {
     toast.error(text(messages, 'classification.forward_needs_label'));
     return { sent: false, reason: 'stopped' };
@@ -187,6 +195,20 @@ export async function doEmailForward(
   if (!(await runPreSendChecks(context))) return { sent: false, reason: 'stopped' };
   // No plugin step in between, as for a quick reply: both stages at once.
   const body = finalizeOutgoing(finalizeOutgoing({ text: forwardBody(email, note, messages, locale) }, context), context, 'last').text;
+
+  const permitted = await checkProtection({
+    senderEmail: identity.email, label: label.label?.id, recipients: addresses, subject, text: body,
+    files: attachments.map(a => ({ name: a.name || 'attachment', size: a.size })),
+  }, {
+    block: message => toast.error(message),
+    inform: message => toast.info(message),
+    confirm: message => deps.confirm({
+      title: text(messages, 'email_composer.send_confirm.title'), message,
+      confirmLabel: text(messages, 'email_composer.send'),
+      cancelLabel: text(messages, 'plugins.dialog.cancel'),
+    }),
+  });
+  if (!permitted) return { sent: false, reason: 'stopped' };
 
   // Always: a required send check that isn't running holds the forward too,
   // also when no plugin listens right now.
@@ -264,3 +286,20 @@ export async function doEmailForward(
     scheduledFor: result.scheduled && result.sendAt ? result.sendAt : null,
   };
 }
+
+export const FORWARD_METHODS: ApiMethods = {
+  // Forward a message with its attachments, without the composer. The
+  // host asks the user before the first forward to each address.
+  'email.forward': {
+    permission: 'email:forward',
+    run: (plugin, args) => doEmailForward(plugin, args[0], args[1], {
+      confirm: (input) => awaitDialog({ pluginId: plugin.id, kind: 'confirm', ...input }),
+      // Read too, as when the user forwards it (#1756).
+      markForwarded: (emailId, accountId) => doEmailUpdateKeywords(
+        emailId,
+        useSettingsStore.getState().markReadOnReply !== false ? { $forwarded: true, $seen: true } : { $forwarded: true },
+        accountId,
+      ),
+    }),
+  },
+};

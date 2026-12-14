@@ -4,7 +4,7 @@ vi.mock('@/lib/stalwart/principal', () => ({
   fetchPrincipalDisplayName: vi.fn(),
 }));
 
-import { syncAccountDisplayName } from '../auth-store';
+import { syncAccountDisplayName } from '../auth/identities';
 import { useAccountStore } from '../account-store';
 import { fetchPrincipalDisplayName } from '@/lib/stalwart/principal';
 

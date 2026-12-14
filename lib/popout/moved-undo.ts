@@ -1,7 +1,7 @@
 import { toastWithUndo, undoLabels, undoMoveAction } from '@/lib/email-action-toast';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useAuthStore } from '@/stores/auth-store';
-import type { EmailRestoreBatch } from '@/stores/email-store';
+import type { EmailRestoreBatch } from '@/stores/email/types';
 import { announceMovedToMainWindow, type PopoutMovedNotice } from './channel';
 
 type MoveKind = PopoutMovedNotice['kind'];

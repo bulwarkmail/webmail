@@ -10,6 +10,7 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Archive on the open message of another login's folder, browsed in the Pro
 // sidebar. The move goes through that login, so its Archive has to be that
@@ -92,17 +93,17 @@ beforeEach(() => {
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   useToastStore.setState({ toasts: [] });
   clearAllHooks();
-  a = {
+  a = makeClientDouble({
     getAccountId: () => 'cf', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(aFolders), createMailbox: vi.fn(),
-  };
-  b = {
+  });
+  b = makeClientDouble({
     getAccountId: () => 'bf', getUsername: () => 'b@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(bFolders),
     createMailbox: vi.fn().mockResolvedValue(mailbox('k', 'archive', 'bf')),
-  };
+  });
   useAuthStore.setState({
     isAuthenticated: true, isLoading: false, client: a as never, activeAccountId: 'login-a', identities: [],
     getClientForAccount: (id: string) => (id === 'login-a' ? a : id === 'login-b' ? b : undefined) as never,
