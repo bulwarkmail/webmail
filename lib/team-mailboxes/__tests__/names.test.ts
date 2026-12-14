@@ -155,7 +155,7 @@ describe('reading and writing the list on the server', () => {
     expect(writes).toEqual([]);
   });
 
-  it('keeps no list where the server has no metadata (0.16)', async () => {
+  it('keeps no list where the server has no metadata', async () => {
     const { client } = metadataClient(null);
     await registerSelf(ref, client);
     expect(client.getBulwarkMetadata).not.toHaveBeenCalled();

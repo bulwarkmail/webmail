@@ -1,6 +1,6 @@
 /**
  * Keeps each signed-in account's personal templates in its own Inbox
- * metadata (Stalwart v1.0.0 and later; lib/templates/metadata-templates.ts).
+ * metadata (lib/templates/metadata-templates.ts).
  *
  * Every round:
  * - reads the account's template entries and the marker entry with the

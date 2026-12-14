@@ -3,7 +3,7 @@
  * account's Inbox: shared tag definitions and team templates in a group
  * account, personal templates in the user's own account.
  *
- * What Stalwart v1.0.0 does (local-data/org-features-facts.md):
+ * What Stalwart does (local-data/org-features-facts.md):
  * - vendor namespaces need a dot ("org.bulwarkmail" works, "bulwark" is
  *   refused); each namespace holds at most 8 KB, one mailbox at most 64 KB
  *   of shared and 16 KB of private metadata;
@@ -11,10 +11,9 @@
  * - every member of a group account sees its shared metadata; private
  *   metadata is per user.
  *
- * So every item gets a namespace of its own, `org.bulwarkmail.<key>`. 0.16
- * has no metadata, and a pre-release 1.0 build advertises it but drops the
- * connection on Mailbox/get with `metadata`; the calls go in a request of
- * their own and any failure means "not supported" for that account.
+ * So every item gets a namespace of its own, `org.bulwarkmail.<key>`. A JMAP
+ * server that isn't Stalwart may have no metadata; the calls go in a request
+ * of their own and any failure means "not supported" for that account.
  */
 
 export const METADATA_CAPABILITY = 'urn:ietf:params:jmap:metadata';
@@ -56,7 +55,7 @@ export class MetadataPatchError extends Error {
 
 /**
  * One segment of a patch path inside a metadata entry, escaped the JSON
- * Pointer way (`~` as `~0`, `/` as `~1`), which Stalwart v1.0.0 decodes:
+ * Pointer way (`~` as `~0`, `/` as `~1`), which Stalwart decodes:
  * a tag id `work/clients` is the segment `work~1clients`.
  */
 export function escapeMetadataPathSegment(segment: string): string {

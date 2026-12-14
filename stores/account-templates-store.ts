@@ -1,6 +1,6 @@
 /**
  * Templates kept in a mail account rather than only in this browser
- * (Stalwart v1.0.0 and later, JMAP metadata; lib/templates/metadata-templates.ts):
+ * (JMAP metadata; lib/templates/metadata-templates.ts):
  *
  * - `personal`: this browser's copy of each signed-in account's own
  *   templates, by local account id. An account gets one the first time

@@ -1,8 +1,8 @@
 /**
  * A signed-in account's own templates, wherever they live: in the account
- * (account-templates-store, kept in the Inbox metadata on Stalwart v1.0.0
- * and later), or, for accounts without, the browser's list in
- * template-store as before. Everything that changes personal templates
+ * (account-templates-store, kept in the Inbox metadata), or, for accounts
+ * whose server keeps no metadata and before an account's templates have
+ * loaded, the browser's list in template-store. Everything that changes personal templates
  * (the template manager, the composer's "Save as template", plugins) goes
  * through here, so an account's templates stay that account's.
  */
@@ -55,7 +55,7 @@ export function isStoredInAccount(accountId?: string | null): boolean {
   return !!id && !!useAccountTemplatesStore.getState().personal[id];
 }
 
-function legacyOps(): PersonalTemplateOps {
+function browserOps(): PersonalTemplateOps {
   const store = () => useTemplateStore.getState();
   return {
     storedInAccount: false,
@@ -141,7 +141,7 @@ function accountOps(accountId: string): PersonalTemplateOps {
 /** The personal templates of the signed-in account `accountId` (the active one when left out). */
 export function personalTemplatesFor(accountId?: string | null): PersonalTemplateOps {
   const id = resolveAccountId(accountId);
-  return id && useAccountTemplatesStore.getState().personal[id] ? accountOps(id) : legacyOps();
+  return id && useAccountTemplatesStore.getState().personal[id] ? accountOps(id) : browserOps();
 }
 
 // ─── Whose is the browser's list ──────────────────────────────

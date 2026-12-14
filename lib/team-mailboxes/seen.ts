@@ -5,7 +5,7 @@
  *
  * Kept in the user's own Inbox private metadata (`org.bulwarkmail.team.seen`,
  * lib/jmap/bulwark-metadata.ts) where the server has it, so it follows the
- * user across devices; in local storage otherwise (Stalwart 0.16). The own
+ * user across devices; in local storage otherwise. The own
  * Inbox's private budget is 16 KB and settings sync plans up to 12 KB of it,
  * so this entry stays under 3 KB: the oldest conversations go first.
  *

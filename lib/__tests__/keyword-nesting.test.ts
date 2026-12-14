@@ -190,8 +190,7 @@ describe("hasChildKeywords", () => {
 });
 
 describe("MAX_KEYWORD_ID_LENGTH", () => {
-  // Stalwart 1.0 refuses a keyword over 128 bytes; 0.16 cuts it to 128
-  // characters, which detaches it from its tag.
+  // Stalwart refuses a keyword over 128 bytes.
   it("leaves room for the `$label:` prefix within Stalwart's 128-byte keyword limit", () => {
     expect(MAX_KEYWORD_LENGTH).toBe(128);
     expect(MAX_KEYWORD_ID_LENGTH).toBe(121);

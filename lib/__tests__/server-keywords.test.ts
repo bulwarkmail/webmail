@@ -4,9 +4,9 @@ import { generateEmailSource } from '@/lib/email-source';
 import { emailToReadView } from '@/lib/plugin-projection';
 import { isServerSetKeyword } from '@/lib/jmap/server-keywords';
 
-// Stalwart 1.0 puts `$hasattachment` or `$hasnoattachment` on every message and
+// Stalwart puts `$hasattachment` or `$hasnoattachment` on every message and
 // derives hasAttachment from it. Where keywords are listed they would only
-// repeat hasAttachment, so they are left out; 0.16 never sets them.
+// repeat hasAttachment, so they are left out.
 
 function makeEmail(keywords: Record<string, boolean>, hasAttachment: boolean): Email {
   return {
@@ -58,7 +58,7 @@ describe('server-set keywords in listings', () => {
     expect(view.source).not.toContain('$hasattachment');
   });
 
-  it('lists keywords unchanged on Stalwart 0.16, which never sets them', () => {
+  it('lists keywords unchanged on a message without them', () => {
     const email = makeEmail({ $seen: true, '$label:work': true }, true);
     expect(emailToReadView(email).keywords).toEqual(['$seen', '$label:work']);
     expect(generateEmailSource(email)).toContain('Keywords: $seen, $label:work\n');

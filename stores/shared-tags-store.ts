@@ -18,9 +18,9 @@
  *   account is a group (asked again later; never guessed, since members
  *   write here). The user's own tags show meanwhile.
  * - `personal`: not a group principal (a mailbox a person shared).
- * - `unsupported`: a group, but the server advertises no metadata (0.16).
- * - `unavailable`: a group whose metadata couldn't be read yet (the 1.0
- *   test build drops the request). Read again after the client's pause.
+ * - `unsupported`: a group, but the server advertises no metadata.
+ * - `unavailable`: a group whose metadata couldn't be read yet. Read again
+ *   after the client's pause.
  * - `ready`: the shared definitions. A later failed read keeps them.
  */
 
@@ -175,7 +175,7 @@ async function read(key: string, client: SharedTagsClient, accountId: string): P
     ? client.advertisesBulwarkMetadata(accountId)
     : mayAskMetadata(client, accountId);
   if (!advertised || typeof client.getBulwarkMetadata !== 'function') {
-    // 0.16: no request at all.
+    // No metadata on the server: no request at all.
     setEntry(key, { status: 'unsupported', loadedAt: Date.now() });
     return;
   }
