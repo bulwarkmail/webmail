@@ -8,7 +8,7 @@ import type { AppointmentRequest, BookingPage } from "@/lib/calendar/booking-pag
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { getEffectiveTimeZone, listTimeZones } from "@/lib/timezone";
-import { loadAttendeeDirectory } from "./participant-availability";
+import { resolveAttendees } from "./participant-availability";
 import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
 
 const field = "block w-full min-w-0 rounded border border-border bg-background p-2 text-sm";
@@ -60,9 +60,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
     setMessage("");
     try {
       if (!client?.supportsAvailability?.() || !client.getPrincipalsAvailability) throw new Error();
-      const directory = await loadAttendeeDirectory(client);
-      const email = client.getUsername()?.trim().toLowerCase() ?? "";
-      const id = directory.byEmail.get(email)?.id ?? client.getAccountId();
+      const { ownId: id } = await resolveAttendees(client, []);
       const from = new Date(row.start - page.buffer * 60000);
       const until = new Date(row.start + (page.minutes + page.buffer) * 60000);
       const answer = (await client.getPrincipalsAvailability([id],from,until))[id];

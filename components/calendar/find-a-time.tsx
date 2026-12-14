@@ -2,7 +2,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { BusyPeriod, Calendar } from "@/lib/jmap/types";
 import { availabilityCallsLeft, lookUpAvailability } from "@/lib/jmap/free-busy";
 import { findFreeSlots, searchWindow, type Slot } from "@/lib/find-a-time";
-import { loadAttendeeDirectory } from "./participant-availability";
+import { resolveAttendees } from "./participant-availability";
 
 interface Attendee {
   name: string;
@@ -65,25 +65,11 @@ export async function suggestTimes(
     ownWindow?: { start: Date; end: Date } | null;
   },
 ): Promise<SuggestionOutcome> {
-  const directory = await loadAttendeeDirectory(client);
-  const own = client.getUsername()?.trim().toLowerCase() ?? "";
-  const ownId = directory.byEmail.get(own)?.id ?? client.getAccountId();
-  const people = input.attendees.filter((a) => !a.optional && a.email.trim().toLowerCase() !== own);
-  const notChecked: SuggestionResult["notChecked"] = [];
-  const ids = new Map<string, string>();
-  let directoryQueriesOff = false;
-  for (const person of people) {
-    const email = person.email.trim().toLowerCase();
-    const principal = directory.byEmail.get(email);
-    if (principal) {
-      ids.set(email, principal.id);
-    } else if (directory.complete) {
-      notChecked.push({ email, name: person.name, reason: "external" });
-    } else {
-      if (directory.directoryQueriesOff) directoryQueriesOff = true;
-      notChecked.push({ email, name: person.name, reason: "not_found" });
-    }
-  }
+  const { ownId, people, directoryQueriesOff } = await resolveAttendees(client, input.attendees.filter((a) => !a.optional));
+  const notChecked: SuggestionResult["notChecked"] = people.flatMap((p) => (
+    p.reason ? [{ email: p.email, name: p.attendee.name, reason: p.reason }] : []
+  ));
+  const ids = new Map(people.flatMap((p) => (p.id ? [[p.email, p.id] as const] : [])));
   const principalIds = [ownId, ...ids.values()];
   if (availabilityCallsLeft(client) < principalIds.length) return { kind: "rate_limited" };
 
@@ -96,7 +82,7 @@ export async function suggestTimes(
   if (Object.values(answers).some((a) => "error" in a && a.error === "rateLimit")) return { kind: "rate_limited" };
 
   for (const [email, id] of ids) {
-    const person = people.find((p) => p.email.trim().toLowerCase() === email)!;
+    const person = people.find((p) => p.email === email)!.attendee;
     const answer = answers[id];
     if (!answer || "error" in answer) {
       if (answer && "error" in answer && answer.error === "forbidden") return { kind: "unavailable" };
