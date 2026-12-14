@@ -27,7 +27,8 @@ import type {
   SlotInit,
   RegionalSnapshot,
 } from './protocol';
-import { BUNDLE_KEY_META, FRAME_BUNDLE_SIGNATURE_PREFIX, HOST_ORIGIN_META } from './protocol';
+import { BUNDLE_KEY_META, HOST_ORIGIN_META } from './protocol';
+import { assertBundleSigned } from './frame-bundle-check';
 import { themeSnapshotToCSS, type ThemeSnapshot } from './host-theme';
 import { backgroundReactDom, backgroundUiKit } from './ui-kit/background-kit';
 import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent } from './ui-kit/floating-dropdown-bridge';
@@ -1781,7 +1782,10 @@ async function handleInit(payload: InitPayload): Promise<void> {
   try {
     // On the plugin origin the page that frames us is the one thing this
     // origin is kept apart from, so its word is not enough for what runs here.
-    if (hostOriginOfDocument() !== null) await assertBundleSigned(payload.code, payload.codeSignature);
+    if (hostOriginOfDocument() !== null) {
+      const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
+      await assertBundleSigned(payload.code, payload.codeSignatures, key);
+    }
     if (payload.mode === 'background') {
       await bootBackground(payload);
     } else {
@@ -1790,32 +1794,6 @@ async function handleInit(payload: InitPayload): Promise<void> {
   } catch (err) {
     sendToHost({ type: 'init-error', error: (err as Error).message ?? String(err) });
   }
-}
-
-function base64Bytes(value: string): Uint8Array<ArrayBuffer> {
-  const bin = atob(value);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-/**
- * Throws unless `signature` is the server's over this bundle, for a
- * privileged frame (FRAME_BUNDLE_SIGNATURE_PREFIX). The key is the one the
- * server wrote into this document, not one the host page names.
- */
-async function assertBundleSigned(code: string, signature: string | undefined): Promise<void> {
-  const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
-  if (!key || !signature) throw new Error('A frame on the plugin origin only runs a bundle the server signed for it, and none was given');
-  let signed: boolean;
-  try {
-    const publicKey = await crypto.subtle.importKey('raw', base64Bytes(key), { name: 'Ed25519' }, false, ['verify']);
-    const data = new TextEncoder().encode(FRAME_BUNDLE_SIGNATURE_PREFIX + code);
-    signed = await crypto.subtle.verify({ name: 'Ed25519' }, publicKey, base64Bytes(signature), data);
-  } catch {
-    throw new Error('This browser cannot check the signature of a plugin bundle (Ed25519)');
-  }
-  if (!signed) throw new Error('The plugin bundle is not the one the server signed for a privileged frame');
 }
 
 // ─── Host message handler ────────────────────────────────────

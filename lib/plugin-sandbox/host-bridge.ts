@@ -11,7 +11,7 @@ import type { HostFeaturesView, InstalledPlugin, SlotName, PluginTier } from '..
 import { dispatchApiCall } from './host-api';
 import { closeEventStreamsOf } from './event-streams';
 import { apiErrorFields } from './api-errors';
-import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type RegionalSnapshot } from './protocol';
+import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
@@ -189,8 +189,8 @@ export function snapshotRegionalSettings(localeOverride?: string): RegionalSnaps
 export interface BackgroundOptions {
   plugin: InstalledPlugin;
   code: string;
-  /** The server's signature for a frame on the plugin origin (protocol.ts). */
-  codeSignature?: string;
+  /** The server's signatures for a frame on the plugin origin (protocol.ts). */
+  codeSignatures?: BundleSignature[];
   locale: string;
   /** Resolved presentation/regional preferences (time format, date locale, time zone). */
   regional?: RegionalSnapshot;
@@ -204,8 +204,8 @@ export interface SlotOptions {
   plugin: InstalledPlugin;
   slot: SlotName;
   code: string;
-  /** The server's signature for a frame on the plugin origin (protocol.ts). */
-  codeSignature?: string;
+  /** The server's signatures for a frame on the plugin origin (protocol.ts). */
+  codeSignatures?: BundleSignature[];
   locale: string;
   /** Resolved presentation/regional preferences (time format, date locale, time zone). */
   regional?: RegionalSnapshot;
@@ -851,7 +851,7 @@ export function createBackgroundInstance(opts: BackgroundOptions): SandboxInstan
       httpOrigins: opts.plugin.httpOrigins,
     },
     code: opts.code,
-    ...(opts.codeSignature ? { codeSignature: opts.codeSignature } : {}),
+    ...(opts.codeSignatures ? { codeSignatures: opts.codeSignatures } : {}),
     locale: opts.locale,
     regional: opts.regional ?? snapshotRegionalSettings(opts.locale),
     hostFeatures: snapshotHostFeatures(opts.plugin),
@@ -871,7 +871,7 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     tier: opts.tier,
     slot: opts.slot,
     code: opts.code,
-    ...(opts.codeSignature ? { codeSignature: opts.codeSignature } : {}),
+    ...(opts.codeSignatures ? { codeSignatures: opts.codeSignatures } : {}),
     manifest: {
       id: opts.plugin.id,
       version: opts.plugin.version,

@@ -106,6 +106,7 @@ describe('standalone guard check', () => {
     'repos/plugins/index.js',
     '.env.local',
     'lib/plugin-signing.key',
+    'lib/plugin-signing-pq.key',
   ])('finds %s', (rel) => {
     const dir = tempDir();
     put(dir, 'server.js');

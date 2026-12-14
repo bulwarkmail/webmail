@@ -11,8 +11,9 @@ vi.mock('node:fs/promises', async (orig) => ({
   }),
 }));
 
-const signingKey = vi.hoisted(() => ({ get: async (): Promise<string> => 'S0VZ' }));
-vi.mock('@/lib/admin/plugin-signing', () => ({ getPublicKeyBase64: () => signingKey.get() }));
+const FRAME_KEY = { alg: 'mldsa65-ed25519', publicKey: 'S0VZ' };
+const signingKey = vi.hoisted(() => ({ get: async (): Promise<{ alg: string; publicKey: string }> => ({ alg: 'mldsa65-ed25519', publicKey: 'S0VZ' }) }));
+vi.mock('@/lib/admin/plugin-signing', () => ({ getFrameKey: () => signingKey.get() }));
 
 import { GET as untrusted } from '@/app/(sandbox)/plugin-sandbox/route';
 import { GET as privileged } from '@/app/(sandbox)/plugin-sandbox-privileged/route';
@@ -104,7 +105,10 @@ describe('the webmail origin in a plugin-origin document', () => {
   it('comes with the key the frame checks its bundle against', async () => {
     const html = await (await privileged(named('http://localhost:3000'))).text();
 
-    expect(html).toContain('<meta name="bulwark-bundle-key" content="S0VZ">');
+    // The key with its algorithm, as JSON in the attribute.
+    expect(html).toContain('<meta name="bulwark-bundle-key" content="{&#34;alg&#34;:&#34;mldsa65-ed25519&#34;,&#34;publicKey&#34;:&#34;S0VZ&#34;}">');
+    const content = html.match(/name="bulwark-bundle-key" content="([^"]*)"/)?.[1].replace(/&#34;/g, '"');
+    expect(JSON.parse(content!)).toEqual(FRAME_KEY);
     expect(await (await privileged(request())).text()).not.toContain('bulwark-bundle-key');
   });
 
@@ -112,7 +116,7 @@ describe('the webmail origin in a plugin-origin document', () => {
   it('carries no key when the server has none to give', async () => {
     signingKey.get = async () => { throw new Error('no key'); };
     const html = await (await privileged(named('http://localhost:3000'))).text();
-    signingKey.get = async () => 'S0VZ';
+    signingKey.get = async () => FRAME_KEY;
 
     expect(html).toContain('bulwark-host-origin');
     expect(html).not.toContain('bulwark-bundle-key');

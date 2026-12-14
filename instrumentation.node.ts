@@ -68,6 +68,14 @@ Promise.resolve()
   .then(() => (exportOnly ? exportAndExit() : shared ? bootShared() : loadAdmin()))
   .then(async () => {
     logger.info("Admin dashboard initialized");
+    // Plugin bundles installed before the hybrid (ML-DSA-65 + Ed25519) key
+    // existed get their hybrid signature now, not on their first download.
+    // In the background; replicas that run it at once each
+    // store a valid signature of the same bytes.
+    void import("./lib/admin/plugin-registry")
+      .then(({ signInstalledBundlesHybrid }) => signInstalledBundlesHybrid())
+      .then((signed) => { if (signed > 0) logger.info("Signed installed plugin bundles with the hybrid key", { signed }); })
+      .catch((err) => logger.warn("Could not sign installed plugin bundles with the hybrid key", { error: err instanceof Error ? err.message : String(err) }));
     // Errors routes catch and log, and errors Next reports (instrumentation.ts),
     // go to the error tracker when one is configured. Off otherwise.
     // https://bulwarkmail.org/docs/deployment/monitoring

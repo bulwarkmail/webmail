@@ -14,7 +14,7 @@ import { getConfigDir, getStateDir } from './paths';
 const fixedTmpName = (target: string) => `${target}.tmp`;
 
 /**
- * C/plugins: `registry.json`, `<id>.js`, `<id>.sig`, and
+ * C/plugins: `registry.json`, `<id>.js`, `<id>.sig`, `<id>.sig.json`, and
  * `history/<id>/<version>/{entry.json,bundle.js}` (extension-history.ts).
  */
 export const PLUGINS_COLLECTION = 'plugins';

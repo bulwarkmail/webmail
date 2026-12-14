@@ -19,13 +19,13 @@ import {
   themesOptions,
 } from '@/lib/admin/extension-store';
 import { ADMIN_STATE_COLLECTION } from '@/lib/admin/admin-store';
-import { SHARED_KEY_NAME } from '@/lib/admin/plugin-signing';
+import { PQ_KEY_FILENAME, SHARED_KEY_NAME, SHARED_PQ_KEY_NAME } from '@/lib/admin/plugin-signing';
 import { ensureConfigDir, getConfigDir, getConfigPath, isConfigReadOnly } from '@/lib/admin/paths';
 
 /**
  * Part `ext` of the import (#1066): installed plugins and themes (registry,
  * bundles, signatures, CSS, kept history), plugin config, plugin approvals
- * and the packages sent with them, the plugin signing key, the directory
+ * and the packages sent with them, the plugin signing keys, the directory
  * keyring dates and the branding uploads of a single-instance install.
  * Reads the local files as local mode does and writes only what the shared
  * store doesn't hold yet. With ADMIN_CONFIG_READONLY the config-dir
@@ -131,6 +131,22 @@ export const steps: ImportStep[] = [
       return (await getStore().kv.set(SHARED_KEY_NAME, pem, { ifAbsent: true })) ? 1 : 0;
     },
   },
+  {
+    // The hybrid key in C/plugin-signing-pq.key, for the same reason.
+    // PLUGIN_SIGNING_PQ_KEY_FILE, when set, wins over it.
+    name: 'plugin-signing-key-pq',
+    async run() {
+      let text: string;
+      try {
+        text = await readFile(getConfigPath(PQ_KEY_FILENAME), 'utf-8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+        throw error;
+      }
+      if (!text.trim()) return 0;
+      return (await getStore().kv.set(SHARED_PQ_KEY_NAME, text, { ifAbsent: true })) ? 1 : 0;
+    },
+  },
 ];
 
 /**
@@ -168,9 +184,9 @@ function exportPart(part: Part): ExportStep {
  * The way back (SHARED_STORE_EXPORT, lib/shared-store/export.ts): the same
  * items from the store into the local layout. Run after the admin-state
  * export, so directory-keyrings.json ends up owner-only as local mode
- * writes it. The stored signing key replaces a key file on the volume, as
+ * writes it. The stored signing keys replace the key files on the volume, as
  * every other file of the same name is replaced: the exported signatures
- * were made with it.
+ * were made with them.
  */
 export const exportSteps: ExportStep[] = [
   ...PARTS.map(exportPart),
@@ -192,6 +208,19 @@ export const exportSteps: ExportStep[] = [
       await ensureConfigDir();
       const file = getConfigPath('plugin-signing.key');
       await writeFile(file, pem, { encoding: 'utf-8', mode: 0o600 });
+      await chmod(file, 0o600).catch(() => {});
+      return 1;
+    },
+  },
+  {
+    name: 'plugin-signing-key-pq',
+    async run() {
+      if (isConfigReadOnly()) return 0;
+      const text = await getStore().kv.get(SHARED_PQ_KEY_NAME);
+      if (!text) return 0;
+      await ensureConfigDir();
+      const file = getConfigPath(PQ_KEY_FILENAME);
+      await writeFile(file, text, { encoding: 'utf-8', mode: 0o600 });
       await chmod(file, 0o600).catch(() => {});
       return 1;
     },

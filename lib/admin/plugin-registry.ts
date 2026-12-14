@@ -9,6 +9,7 @@ import { cacheBundle, getCachedBundle } from './bundle-cache';
 import { pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import type { BundleSignature } from '@/lib/plugin-sandbox/protocol';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -411,6 +412,7 @@ async function savePluginNow(
   // still verify. Signed before anything is written: a key that can't be
   // loaded from the shared store fails the install, not half of it.
   const signature = await signBundle(plugin.id, code);
+  const hybridSignature = await signBundleHybrid(plugin.id, code);
 
   // Keep what is about to be replaced, so the update can be undone
   // (extension-history.ts). The same bytes under the same version are not
@@ -427,6 +429,7 @@ async function savePluginNow(
   const docs = pluginDocs();
   await docs.put(`${plugin.id}.js`, code);
   await storeSignature(plugin.id, signature);
+  await storeHybridSignature(plugin.id, code, hybridSignature);
 
   // Stamp content hash + updatedAt so clients can detect re-uploads even
   // when the manifest version hasn't changed. Preserve the original
@@ -491,9 +494,9 @@ async function deletePluginNow(id: string): Promise<boolean> {
   });
   if (!found) return false;
 
-  // Remove bundle and signature (the registry no longer points at them)
+  // Remove bundle and signatures (the registry no longer points at them)
   if (EXTENSION_ID_RE.test(id)) {
-    for (const file of [`${id}.js`, `${id}.sig`]) await removeDoc('plugins', file);
+    for (const file of [`${id}.js`, `${id}.sig`, hybridSignatureId(id)]) await removeDoc('plugins', file);
   }
   await purgeHistory('plugin', id);
 
@@ -573,6 +576,111 @@ async function signatureVerifies(code: string, signature: string): Promise<boole
   } catch {
     return false;
   }
+}
+
+// ─── Hybrid signatures ───────────────────────────────────────
+//
+// `<id>.sig.json` holds the bundle's `mldsa65-ed25519` signature with the
+// hash of the bytes it covers: `{ "alg", "signature", "bundleHash" }`. A
+// replica of an older version installs a bundle without writing it, so a
+// signature for other bytes is stale and made again.
+
+const hybridSignatureId = (id: string) => `${id}.sig.json`;
+
+/** The hybrid signature; null without a hybrid key or when the key can't be loaded (as signBundle). */
+async function signBundleHybrid(id: string, code: string): Promise<BundleSignature | null> {
+  try {
+    const { signBundleHybrid: sign } = await import('./plugin-signing');
+    return await sign(code);
+  } catch (err) {
+    if (isStoreUnavailable(err)) throw err;
+    logger.warn('[plugin-registry] could not sign plugin bundle with the hybrid key', { id, error: err instanceof Error ? err.message : String(err) });
+    return null;
+  }
+}
+
+async function storeHybridSignature(id: string, code: string, signature: BundleSignature | null): Promise<void> {
+  if (signature) await pluginDocs().put(hybridSignatureId(id), JSON.stringify({ ...signature, bundleHash: sha256Hex(code) }));
+  else await removeDoc('plugins', hybridSignatureId(id));
+}
+
+async function storedHybridSignature(id: string, code: string): Promise<BundleSignature | null> {
+  let text: string | null;
+  try {
+    text = await readText('plugins', hybridSignatureId(id));
+  } catch (error) {
+    if (isStoreUnavailable(error)) throw error;
+    return null;
+  }
+  if (text === null) return null;
+  try {
+    const doc = JSON.parse(text) as Record<string, unknown>;
+    if (typeof doc.alg !== 'string' || typeof doc.signature !== 'string' || doc.bundleHash !== sha256Hex(code)) return null;
+    return { alg: doc.alg, signature: doc.signature };
+  } catch {
+    return null;
+  }
+}
+
+async function hybridKeyLoaded(): Promise<boolean> {
+  try {
+    const { hasHybridKey } = await import('./plugin-signing');
+    return await hasHybridKey();
+  } catch (err) {
+    if (isStoreUnavailable(err)) throw err;
+    return false;
+  }
+}
+
+/**
+ * The hybrid signature of a bundle, made and stored if it has none for these
+ * bytes. Only bytes the Ed25519 signature vouches for get one: signing
+ * whatever is stored would bless a bundle swapped since it was installed.
+ */
+async function ensureHybridSignature(id: string, code: string, bundleHash?: string): Promise<{ signature: BundleSignature | null; made: boolean }> {
+  if (!EXTENSION_ID_RE.test(id) || !(await hybridKeyLoaded())) return { signature: null, made: false };
+  const stored = await storedHybridSignature(id, code);
+  if (stored) return { signature: stored, made: false };
+  const ed25519 = await getPluginSignature(id, code, bundleHash);
+  if (!ed25519 || !(await signatureVerifies(code, ed25519))) return { signature: null, made: false };
+  const signature = await signBundleHybrid(id, code);
+  if (!signature) return { signature: null, made: false };
+  try {
+    await storeHybridSignature(id, code, signature);
+  } catch (error) {
+    if (isStoreUnavailable(error)) throw error;
+    // Read-only config: served as made, made again next time.
+    logger.warn('[plugin-registry] could not store the hybrid signature of a plugin bundle', { id, error: error instanceof Error ? error.message : String(error) });
+  }
+  return { signature, made: true };
+}
+
+/** The `mldsa65-ed25519` signature of an installed bundle, or null where the server has no hybrid key. */
+export async function getPluginHybridSignature(id: string, code: string, bundleHash?: string): Promise<BundleSignature | null> {
+  return (await ensureHybridSignature(id, code, bundleHash)).signature;
+}
+
+/**
+ * Gives every installed bundle its hybrid signature, at start: bundles
+ * installed before the hybrid key existed have none. Reads the bundles and
+ * writes only `<id>.sig.json` (and `<id>.sig` where that was missing, as
+ * getPluginSignature does). Returns how many it signed.
+ */
+export async function signInstalledBundlesHybrid(): Promise<number> {
+  if (isConfigReadOnly() || !(await hybridKeyLoaded())) return 0;
+  let signed = 0;
+  for (const plugin of (await getPluginRegistry()).plugins) {
+    try {
+      const code = await getPluginBundle(plugin.id, plugin.bundleHash);
+      if (code === null) continue;
+      if ((await ensureHybridSignature(plugin.id, code, plugin.bundleHash)).made) signed++;
+    } catch (error) {
+      if (isStoreUnavailable(error)) throw error;
+      // A bundle that doesn't match its entry stays unsigned and refused.
+      logger.warn('[plugin-registry] could not sign an installed plugin bundle with the hybrid key', { id: plugin.id, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return signed;
 }
 
 /**

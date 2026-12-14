@@ -1,38 +1,64 @@
-// Server-side Ed25519 signing for plugin bundles.
+// Server-side signing for plugin bundles.
 //
 // Closes the "C2" audit finding: SHA-256 alone catches transport corruption
 // but not a compromised server-side bundle store. With signing, even if an
 // attacker swaps the bundle bytes in transit or at rest, the client refuses
 // to load anything that doesn't verify against the host's public key.
 //
-// By default, the keypair lives at `data/admin/plugin-signing.key`
-// (PEM-encoded PKCS#8 private, mode 0600) and is generated lazily on first
-// use. Operators can instead point PLUGIN_SIGNING_KEY_FILE at a read-only
-// secret outside the admin config directory.
+// Two keys. The Ed25519 key signs as it always has, for clients and replicas
+// of older versions. The hybrid key (`mldsa65-ed25519`, ML-DSA-65 and Ed25519
+// with both halves required, lib/pqc/signature.ts) signs the same bundles
+// again; a client that sees it listed takes only its signatures. Each has a
+// file of its own, so an older version started on the same data reads its key
+// file as before.
 //
-// With a shared store (#1066) and no PLUGIN_SIGNING_KEY_FILE, the key lives
-// in the store instead (kv `plugin-signing-key`): the first replica that
-// needs it creates it there if nobody has, then every replica reads it back,
-// so all of them sign with the same key. Read-only config keeps using the
-// mounted key file, as in local mode.
+// By default the keys live at `data/admin/plugin-signing.key` (PEM PKCS#8,
+// mode 0600) and `data/admin/plugin-signing-pq.key` (JSON
+// `{ "alg": "mldsa65-ed25519", "secretKey": "<base64, 64 bytes>" }`, mode
+// 0600), made on first use. Operators can instead point
+// PLUGIN_SIGNING_KEY_FILE and PLUGIN_SIGNING_PQ_KEY_FILE at read-only
+// secrets outside the admin config directory. A read-only config without the
+// hybrid key signs with Ed25519 alone, and the admin's plugin page says so.
 //
-// Whatever the source, in shared mode each replica compares its key's
-// fingerprint with the one stored by the first replica that loaded a key
-// (kv `plugin-signing-key-fingerprint`). A replica with another key (a
-// PLUGIN_SIGNING_KEY_FILE or read-only config set on some replicas only)
-// refuses to sign and to hand out its public key: its signatures would
-// fail on clients that got the key from another replica.
+// With a shared store (#1066) and no key file, a key lives in the store
+// instead (kv `plugin-signing-key`, `plugin-signing-key-pq`): the first
+// replica that needs it creates it there if nobody has, then every replica
+// reads it back, so all of them sign with the same keys. Read-only config
+// keeps using the mounted key files, as in local mode.
+//
+// Whatever the source, in shared mode each replica compares its keys'
+// fingerprints with the ones stored by the first replica that loaded keys:
+// kv `plugin-signing-key-fingerprint` for the Ed25519 key (what older
+// versions check), kv `plugin-signing-key-set-fingerprint` for the Ed25519
+// key and the hybrid key together. A replica with other keys (a key file or
+// read-only config set on some replicas only) refuses to sign and to hand out
+// its public keys: its signatures would fail on clients that got the keys
+// from another replica.
 
 import { createHash, generateKeyPairSync, createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify, KeyObject } from 'node:crypto';
 import { readFile, writeFile, chmod } from 'node:fs/promises';
 import { ensureConfigDir, getConfigPath, assertWritable, isConfigReadOnly } from './paths';
 import { getStore, isSharedMode, StoreUnavailableError } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
-import { FRAME_BUNDLE_SIGNATURE_PREFIX } from '@/lib/plugin-sandbox/protocol';
+import { FRAME_BUNDLE_SIGNATURE_PREFIX, type BundleSignature } from '@/lib/plugin-sandbox/protocol';
+import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS, type SignatureContext } from '@/lib/pqc/ids';
+import { fromBase64, toBase64, utf8 } from '@/lib/pqc/bytes';
 
 const KEY_FILENAME = 'plugin-signing.key';
+/** The hybrid key's file in the admin config dir. Exported for the shared-store import. */
+export const PQ_KEY_FILENAME = 'plugin-signing-pq.key';
 
 type KeyPair = { privateKey: KeyObject; publicKey: KeyObject };
+
+/** The hybrid key: the 64-byte composite secret key of lib/pqc/signature.ts and its public key. */
+interface CompositeKey { secretKey: Uint8Array; publicKey: Uint8Array }
+
+interface SigningKeys extends KeyPair {
+  /** Null where the config is read-only and holds no hybrid key. */
+  composite: CompositeKey | null;
+}
+
+const pqc = () => import('@/lib/pqc/signature');
 
 /**
  * This replica's key isn't the deployment's. A StoreUnavailableError by
@@ -46,16 +72,18 @@ export function isSigningKeyMismatch(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 'plugin-signing-key-mismatch';
 }
 
-/** The fingerprint every replica's key is compared with (shared mode). */
+/** The fingerprint of the Ed25519 key every replica's is compared with (shared mode). */
 export const SHARED_FINGERPRINT_NAME = 'plugin-signing-key-fingerprint';
+/** The fingerprint of the Ed25519 and the hybrid key together (shared mode). */
+export const SHARED_KEY_SET_FINGERPRINT_NAME = 'plugin-signing-key-set-fingerprint';
 
 /**
- * The loaded key, on globalThis: Next evaluates this module once per bundle
+ * The loaded keys, on globalThis: Next evaluates this module once per bundle
  * entry (three times in the build), and every copy must sign with the same
- * key and share one load.
+ * keys and share one load.
  */
 interface SigningGlobals {
-  cached: KeyPair | null;
+  cached: SigningKeys | null;
   init: Promise<void> | null;
   /** Bumped by invalidatePluginSigningCache, so a load that started before doesn't win. */
   generation: number;
@@ -81,51 +109,122 @@ function parseKey(pem: string, source: string): KeyPair {
   return { privateKey, publicKey: createPublicKey(privateKey) };
 }
 
-async function loadExternal(path: string): Promise<{ privateKey: KeyObject; publicKey: KeyObject }> {
-  let pem: string;
-  try {
-    pem = await readFile(path, 'utf-8');
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`Cannot read plugin signing key from PLUGIN_SIGNING_KEY_FILE: ${detail}`, { cause: err });
-  }
-  return parseKey(pem, 'PLUGIN_SIGNING_KEY_FILE');
+/** The text of a hybrid key file. */
+export function compositeKeyText(secretKey: Uint8Array): string {
+  return `${JSON.stringify({ alg: ALG_MLDSA65_ED25519, secretKey: toBase64(secretKey) })}\n`;
 }
 
-async function loadOrCreate(): Promise<{ pair: KeyPair; source: string }> {
+/** Errors name the source and what is wrong, never the key. */
+async function parseCompositeKey(text: string, source: string): Promise<CompositeKey> {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    throw new Error(`${source} is not a plugin signing key (expected JSON with "alg" and "secretKey")`);
+  }
+  const { alg, secretKey } = (doc && typeof doc === 'object' ? doc : {}) as Record<string, unknown>;
+  if (alg !== ALG_MLDSA65_ED25519) {
+    throw new Error(`${source} is for algorithm ${typeof alg === 'string' ? `"${alg.slice(0, 40)}"` : 'none'}; expected "${ALG_MLDSA65_ED25519}"`);
+  }
+  const { COMPOSITE_SECRET_KEY_BYTES, compositePublicKey } = await pqc();
+  let raw: Uint8Array;
+  try {
+    raw = fromBase64(secretKey as string);
+  } catch {
+    throw new Error(`${source}: "secretKey" is not canonical base64`);
+  }
+  if (raw.length !== COMPOSITE_SECRET_KEY_BYTES) throw new Error(`${source}: "secretKey" must be ${COMPOSITE_SECRET_KEY_BYTES} bytes`);
+  return { secretKey: raw, publicKey: await compositePublicKey(raw) };
+}
+
+async function readExternal(variable: string, path: string): Promise<string> {
+  try {
+    return await readFile(path, 'utf-8');
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`Cannot read plugin signing key from ${variable}: ${detail}`);
+  }
+}
+
+type Loaded<T> = { key: T; source: string };
+
+async function loadOrCreate(): Promise<Loaded<KeyPair>> {
   // An empty value (`PLUGIN_SIGNING_KEY_FILE=` in an env file) means unset,
   // like the other *_FILE variables. Reading '' fails, and a failed load
   // makes every bundle ship unsigned with only a console warning.
   const externalPath = process.env.PLUGIN_SIGNING_KEY_FILE?.trim();
-  if (externalPath) return { pair: await loadExternal(externalPath), source: 'PLUGIN_SIGNING_KEY_FILE' };
+  if (externalPath) {
+    return { key: parseKey(await readExternal('PLUGIN_SIGNING_KEY_FILE', externalPath), 'PLUGIN_SIGNING_KEY_FILE'), source: 'PLUGIN_SIGNING_KEY_FILE' };
+  }
 
-  if (isSharedMode() && !isConfigReadOnly()) return { pair: await loadOrCreateShared(), source: 'the shared store' };
-  return { pair: await loadOrCreateFile(), source: `${KEY_FILENAME} in the admin config dir` };
+  if (isSharedMode() && !isConfigReadOnly()) return { key: await loadOrCreateShared(), source: 'the shared store' };
+  return { key: await loadOrCreateFile(), source: `${KEY_FILENAME} in the admin config dir` };
+}
+
+/** The hybrid key from the same kind of place as the Ed25519 key; null only where none can be made. */
+async function loadOrCreateComposite(): Promise<Loaded<CompositeKey | null>> {
+  const externalPath = process.env.PLUGIN_SIGNING_PQ_KEY_FILE?.trim();
+  if (externalPath) {
+    const text = await readExternal('PLUGIN_SIGNING_PQ_KEY_FILE', externalPath);
+    return { key: await parseCompositeKey(text, 'PLUGIN_SIGNING_PQ_KEY_FILE'), source: 'PLUGIN_SIGNING_PQ_KEY_FILE' };
+  }
+  if (isSharedMode() && !isConfigReadOnly()) return { key: await loadOrCreateSharedComposite(), source: 'the shared store' };
+  return { key: await loadOrCreateCompositeFile(), source: `${PQ_KEY_FILENAME} in the admin config dir` };
 }
 
 function fingerprintOf(publicKey: KeyObject): string {
-  const spki = publicKey.export({ type: 'spki', format: 'der' }) as Buffer;
-  return createHash('sha256').update(spki.subarray(spki.length - 32)).digest('hex').slice(0, 32);
+  return createHash('sha256').update(rawPublicKey(publicKey)).digest('hex').slice(0, 32);
 }
 
-/** Shared mode: refuse a key that isn't the one the first replica recorded. */
-async function assertDeploymentKey(pair: KeyPair, source: string): Promise<void> {
+/** Both public keys with their algorithm ids, so neither can stand in for the other. */
+function keySetFingerprintOf(publicKey: KeyObject, composite: CompositeKey): string {
+  return createHash('sha256')
+    .update(`${ALG_ED25519}\n`).update(rawPublicKey(publicKey))
+    .update(`\n${ALG_MLDSA65_ED25519}\n`).update(composite.publicKey)
+    .digest('hex').slice(0, 32);
+}
+
+const ROTATION_HINT = 'After rotating the keys on every instance on purpose, '
+  + `delete the shared store's ${SHARED_FINGERPRINT_NAME} and ${SHARED_KEY_SET_FINGERPRINT_NAME} keys.`;
+
+/** Shared mode: refuse keys that aren't the ones the first replica recorded. */
+async function assertDeploymentKeys(keys: SigningKeys, source: string, compositeSource: string): Promise<void> {
   if (!isSharedMode()) return;
   const kv = getStore().kv;
-  const mine = fingerprintOf(pair.publicKey);
+  const mine = fingerprintOf(keys.publicKey);
   await kv.set(SHARED_FINGERPRINT_NAME, mine, { ifAbsent: true });
   const recorded = await kv.get(SHARED_FINGERPRINT_NAME);
   if (recorded !== null && recorded !== mine) {
     throw new SigningKeyMismatchError(
-      `This instance's plugin signing key (from ${source}) is not the one the other instances use. ` +
-      'Give every instance the same PLUGIN_SIGNING_KEY_FILE (or none). After rotating the key on every instance on purpose, ' +
-      `delete the shared store's ${SHARED_FINGERPRINT_NAME} key.`,
+      `This instance's plugin signing key (from ${source}) is not the one the other instances use. `
+      + 'Give every instance the same PLUGIN_SIGNING_KEY_FILE (or none). ' + ROTATION_HINT,
+    );
+  }
+  if (!keys.composite) {
+    // Others sign with a hybrid key this one lacks: its key document would let clients accept Ed25519 alone.
+    if ((await kv.get(SHARED_KEY_SET_FINGERPRINT_NAME)) !== null) {
+      throw new SigningKeyMismatchError(
+        'This instance has no ML-DSA-65 plugin signing key, and the other instances have one. '
+        + 'Give every instance the same PLUGIN_SIGNING_PQ_KEY_FILE (or none). ' + ROTATION_HINT,
+      );
+    }
+    return;
+  }
+  const mineSet = keySetFingerprintOf(keys.publicKey, keys.composite);
+  await kv.set(SHARED_KEY_SET_FINGERPRINT_NAME, mineSet, { ifAbsent: true });
+  const recordedSet = await kv.get(SHARED_KEY_SET_FINGERPRINT_NAME);
+  if (recordedSet !== null && recordedSet !== mineSet) {
+    throw new SigningKeyMismatchError(
+      `This instance's ML-DSA-65 plugin signing key (from ${compositeSource}) is not the one the other instances use. `
+      + 'Give every instance the same PLUGIN_SIGNING_PQ_KEY_FILE (or none). ' + ROTATION_HINT,
     );
   }
 }
 
 /** The key the store's kv holds. Exported for the shared-store import. */
 export const SHARED_KEY_NAME = 'plugin-signing-key';
+/** The hybrid key in the store's kv. Exported for the shared-store import. */
+export const SHARED_PQ_KEY_NAME = 'plugin-signing-key-pq';
 
 /**
  * Shared mode: the one key every replica uses. Created only if absent, then
@@ -147,6 +246,23 @@ async function loadOrCreateShared(): Promise<KeyPair> {
   return parseKey(pem, 'The shared store\'s plugin signing key');
 }
 
+/** The hybrid key, the same way as loadOrCreateShared. */
+async function loadOrCreateSharedComposite(): Promise<CompositeKey> {
+  const kv = getStore().kv;
+  let text = await kv.get(SHARED_PQ_KEY_NAME);
+  if (text === null) {
+    const { generateCompositeKeyPair } = await pqc();
+    const { secretKey } = await generateCompositeKeyPair();
+    if (await kv.set(SHARED_PQ_KEY_NAME, compositeKeyText(secretKey), { ifAbsent: true })) {
+      logger.info('[plugin-signing] generated new ML-DSA-65 + Ed25519 keypair in the shared store');
+    }
+    secretKey.fill(0);
+    text = await kv.get(SHARED_PQ_KEY_NAME);
+    if (text === null) throw new Error('The plugin signing key (ML-DSA-65) could not be stored in the shared store');
+  }
+  return parseCompositeKey(text, 'The shared store\'s ML-DSA-65 plugin signing key');
+}
+
 async function readKeyFile(path: string): Promise<string | null> {
   try {
     return await readFile(path, 'utf-8');
@@ -157,61 +273,96 @@ async function readKeyFile(path: string): Promise<string | null> {
 }
 
 /**
- * The key file in the admin config dir, made on first use. Created with
- * `wx`: when two writers start at once (two processes, or module copies
- * that missed each other's load), only one key is ever written and the
- * other writer reads it back, so every signature verifies against the same
- * key. Before, the last write won and signatures made with the first key
- * stopped verifying.
+ * Write a new key file with `wx`: when two writers start at once (two
+ * processes, or module copies that missed each other's load), only one key
+ * is ever written. False when another writer was first.
+ */
+async function writeNewKeyFile(path: string, text: string): Promise<boolean> {
+  try {
+    await writeFile(path, text, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    return false;
+  }
+  // Ensure 0600 on filesystems that ignored mode on writeFile.
+  try { await chmod(path, 0o600); } catch { /* best effort */ }
+  return true;
+}
+
+/**
+ * The key file in the admin config dir, made on first use. The other writer
+ * reads the first one's key back, so every signature verifies against the
+ * same key. Before, the last write won and signatures made with the first
+ * key stopped verifying.
  */
 async function loadOrCreateFile(): Promise<KeyPair> {
   await ensureConfigDir();
   const path = getConfigPath(KEY_FILENAME);
 
   const existing = await readKeyFile(path);
-  if (existing !== null) return parseExistingKey(path, existing);
+  if (existing !== null) return readWhileWritten(path, existing, (pem) => parseKey(pem, KEY_FILENAME), (pem) => pem.includes('-----END PRIVATE KEY-----'));
 
   assertWritable('plugin-signing.generateKeypair');
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
-  try {
-    await writeFile(path, pem, { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+  if (!(await writeNewKeyFile(path, pem))) {
     // Someone else made the key first: use theirs.
-    return parseExistingKey(path, (await readKeyFile(path)) ?? '');
+    return readWhileWritten(path, (await readKeyFile(path)) ?? '', (text) => parseKey(text, KEY_FILENAME), (text) => text.includes('-----END PRIVATE KEY-----'));
   }
-  // Ensure 0600 on filesystems that ignored mode on writeFile.
-  try { await chmod(path, 0o600); } catch { /* best effort */ }
   logger.info('[plugin-signing] generated new Ed25519 keypair');
   return { privateKey, publicKey };
+}
+
+/** The hybrid key file, made on first use where the config is writable; null where it is read-only and has none. */
+async function loadOrCreateCompositeFile(): Promise<CompositeKey | null> {
+  const path = getConfigPath(PQ_KEY_FILENAME);
+  const parse = (text: string) => parseCompositeKey(text, PQ_KEY_FILENAME);
+  const complete = (text: string) => text.trimEnd().endsWith('}');
+
+  const existing = await readKeyFile(path);
+  if (existing !== null) return readWhileWritten(path, existing, parse, complete);
+  if (isConfigReadOnly()) return null;
+
+  await ensureConfigDir();
+  const { generateCompositeKeyPair } = await pqc();
+  const pair = await generateCompositeKeyPair();
+  if (!(await writeNewKeyFile(path, compositeKeyText(pair.secretKey)))) {
+    return readWhileWritten(path, (await readKeyFile(path)) ?? '', parse, complete);
+  }
+  logger.info('[plugin-signing] generated new ML-DSA-65 + Ed25519 keypair');
+  return pair;
 }
 
 /**
  * Parse a key file another writer may still be writing: an empty or cut
  * off file is read again for up to a second before it counts as broken.
  */
-async function parseExistingKey(path: string, pem: string): Promise<KeyPair> {
+async function readWhileWritten<T>(path: string, text: string, parse: (text: string) => T | Promise<T>, complete: (text: string) => boolean): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return parseKey(pem, KEY_FILENAME);
+      return await parse(text);
     } catch (err) {
-      if (attempt >= 20 || pem.includes('-----END PRIVATE KEY-----')) throw err;
+      if (attempt >= 20 || complete(text)) throw err;
       await new Promise((resolve) => setTimeout(resolve, 50));
-      pem = (await readKeyFile(path)) ?? '';
+      text = (await readKeyFile(path)) ?? '';
     }
   }
 }
 
-async function ensureLoaded(): Promise<KeyPair> {
+async function ensureLoaded(): Promise<SigningKeys> {
   const g = signingGlobals();
   if (g.cached) return g.cached;
   if (!g.init) {
     const generation = g.generation;
     g.init = (async () => {
       try {
-        const { pair: loaded, source } = await loadOrCreate();
-        await assertDeploymentKey(loaded, source);
+        const { key: pair, source } = await loadOrCreate();
+        const { key: composite, source: compositeSource } = await loadOrCreateComposite();
+        const loaded: SigningKeys = { ...pair, composite };
+        await assertDeploymentKeys(loaded, source, compositeSource);
+        if (!composite) {
+          logger.warn('[plugin-signing] no ML-DSA-65 signing key: the admin config is read-only and PLUGIN_SIGNING_PQ_KEY_FILE is not set, so plugin bundles are signed with Ed25519 alone');
+        }
         // A rotation (invalidatePluginSigningCache) during the load wins.
         if (g.generation === generation) g.cached = loaded;
       } catch (err) {
@@ -225,24 +376,69 @@ async function ensureLoaded(): Promise<KeyPair> {
   return g.cached ?? ensureLoaded();
 }
 
+/**
+ * The raw 32-byte Ed25519 key: the last 32 bytes of the SPKI DER, after the
+ * 12-byte AlgorithmIdentifier prefix, which is fixed for Ed25519.
+ */
+function rawPublicKey(publicKey: KeyObject): Uint8Array {
+  const spki = publicKey.export({ type: 'spki', format: 'der' }) as Buffer;
+  if (spki.length < 32) throw new Error('SPKI export too short');
+  return new Uint8Array(spki.subarray(spki.length - 32));
+}
+
 // ─── Public API ──────────────────────────────────────────────
 
 /** Returns the public key as a raw 32-byte Uint8Array (Ed25519 standard form). */
 export async function getPublicKeyRaw(): Promise<Uint8Array> {
-  const { publicKey } = await ensureLoaded();
-  // Export as SPKI DER and pull the last 32 bytes (the raw key after the
-  // 12-byte AlgorithmIdentifier prefix). Node has no built-in raw export
-  // for Ed25519, but the SPKI prefix is fixed for Ed25519 so the slice is
-  // safe.
-  const spki = publicKey.export({ type: 'spki', format: 'der' }) as Buffer;
-  if (spki.length < 32) throw new Error('SPKI export too short');
-  return new Uint8Array(spki.subarray(spki.length - 32));
+  return rawPublicKey((await ensureLoaded()).publicKey);
 }
 
 /** Base64-encoded raw 32-byte public key (for embedding in HTTP responses). */
 export async function getPublicKeyBase64(): Promise<string> {
   const raw = await getPublicKeyRaw();
   return Buffer.from(raw).toString('base64');
+}
+
+/** A public key with its algorithm id, raw and base64. */
+export interface PublicKeyEntry {
+  alg: typeof ALG_MLDSA65_ED25519;
+  publicKey: string;
+}
+
+/**
+ * GET /api/plugin-signing-pubkey. `algorithm` and `publicKey` are what
+ * clients of older versions read; `keys` lists the hybrid key, and a client
+ * that finds it there takes only hybrid signatures.
+ */
+export interface PublicKeyDocument {
+  algorithm: typeof ALG_ED25519;
+  publicKey: string;
+  keys: PublicKeyEntry[];
+}
+
+export async function getPublicKeyDocument(): Promise<PublicKeyDocument> {
+  const keys = await ensureLoaded();
+  return {
+    algorithm: ALG_ED25519,
+    publicKey: toBase64(rawPublicKey(keys.publicKey)),
+    keys: keys.composite ? [{ alg: ALG_MLDSA65_ED25519, publicKey: toBase64(keys.composite.publicKey) }] : [],
+  };
+}
+
+/**
+ * The key a privileged frame checks against (BUNDLE_KEY_META): the hybrid
+ * key where there is one, else the Ed25519 key.
+ */
+export async function getFrameKey(): Promise<{ alg: string; publicKey: string }> {
+  const keys = await ensureLoaded();
+  return keys.composite
+    ? { alg: ALG_MLDSA65_ED25519, publicKey: toBase64(keys.composite.publicKey) }
+    : { alg: ALG_ED25519, publicKey: toBase64(rawPublicKey(keys.publicKey)) };
+}
+
+/** Whether this server signs with the hybrid key. */
+export async function hasHybridKey(): Promise<boolean> {
+  return (await ensureLoaded()).composite !== null;
 }
 
 const FRAME_PREFIX_BYTES = Buffer.from(FRAME_BUNDLE_SIGNATURE_PREFIX, 'utf-8');
@@ -270,21 +466,54 @@ export async function signBytes(bytes: Uint8Array | string): Promise<string> {
 }
 
 /**
- * The signature a frame on the plugin origin asks for before it runs a
- * bundle (lib/plugin-sandbox/protocol.ts). Made for privileged plugins only:
- * the signature of an install covers every admin-installed bundle, and one of
- * those running in a privileged frame would get that frame's origin.
+ * The Ed25519 signature a frame on the plugin origin asks for before it runs
+ * a bundle (lib/plugin-sandbox/protocol.ts). Made for privileged plugins
+ * only: the signature of an install covers every admin-installed bundle, and
+ * one of those running in a privileged frame would get that frame's origin.
  */
 export async function signPrivilegedFrameBundle(code: string): Promise<string> {
   return signData(Buffer.from(FRAME_BUNDLE_SIGNATURE_PREFIX + code, 'utf-8'));
 }
 
-/** Whether `signature` (base64) is this key's signature of `bytes`. */
+/** Whether `signature` (base64) is this key's Ed25519 signature of `bytes`. */
 export async function verifyBytes(bytes: Uint8Array | string, signature: string): Promise<boolean> {
   const { publicKey } = await ensureLoaded();
   const data = typeof bytes === 'string' ? Buffer.from(bytes, 'utf-8') : Buffer.from(bytes);
   try {
     return nodeVerify(null, data, publicKey, Buffer.from(signature, 'base64'));
+  } catch {
+    return false;
+  }
+}
+
+async function signHybrid(code: string, context: SignatureContext): Promise<BundleSignature | null> {
+  const { composite } = await ensureLoaded();
+  if (!composite) return null;
+  const { signComposite } = await pqc();
+  return { alg: ALG_MLDSA65_ED25519, signature: toBase64(await signComposite(composite.secretKey, utf8(code), context)) };
+}
+
+/**
+ * The hybrid signature of an installed bundle (context `bulwark-plugin-bundle-v1`),
+ * or null where the server has no hybrid key. The context keeps it from passing
+ * as a frame signature, so no prefix needs refusing here.
+ */
+export async function signBundleHybrid(code: string): Promise<BundleSignature | null> {
+  return signHybrid(code, SIGNATURE_CONTEXTS.pluginBundle);
+}
+
+/** The hybrid signature for a privileged frame (context `bulwark-privileged-frame-bundle-v1`); see signPrivilegedFrameBundle. */
+export async function signPrivilegedFrameBundleHybrid(code: string): Promise<BundleSignature | null> {
+  return signHybrid(code, SIGNATURE_CONTEXTS.privilegedFrameBundle);
+}
+
+/** Whether `signature` is this server's hybrid signature of an installed bundle. */
+export async function verifyBundleHybrid(code: string, signature: BundleSignature): Promise<boolean> {
+  const { composite } = await ensureLoaded();
+  if (!composite || signature.alg !== ALG_MLDSA65_ED25519) return false;
+  try {
+    const { verifyComposite } = await pqc();
+    return await verifyComposite(composite.publicKey, utf8(code), fromBase64(signature.signature), SIGNATURE_CONTEXTS.pluginBundle);
   } catch {
     return false;
   }

@@ -18,7 +18,7 @@ import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
-import { downloadManagedBundle, fetchFrameSignature } from './bundle-fetch';
+import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
 import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo, type RegionalSnapshot } from './host-bridge';
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
@@ -325,20 +325,20 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
     const { code, hash } = await getBundleCode(plugin);
     // A frame on the plugin origin checks the bundle itself before it runs it.
-    const codeSignature = tier === 'privileged' && privilegedFramePlace().kind === 'separate'
-      ? await fetchFrameSignature(plugin.id, plugin.bundleHash)
+    const codeSignatures = tier === 'privileged' && privilegedFramePlace().kind === 'separate'
+      ? await fetchFrameSignatures(plugin.id, plugin.bundleHash)
       : undefined;
     background = createBackgroundInstance({
       plugin,
       code,
-      codeSignature,
+      codeSignatures,
       locale: currentLocale,
       tier,
     });
 
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
-      registerActive({ plugin, code, codeSignature, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
+      registerActive({ plugin, code, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
     }
 
     // Wait for the background runtime to evaluate the bundle, register hooks,
@@ -415,7 +415,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     registerActive({
       plugin,
       code,
-      codeSignature,
+      codeSignatures,
       tier,
       background: bg,
       slotOffers,

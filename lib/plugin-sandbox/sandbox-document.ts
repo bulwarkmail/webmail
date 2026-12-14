@@ -12,7 +12,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { BUNDLE_KEY_META, HOST_ORIGIN_HEADER, HOST_ORIGIN_META } from './protocol';
-import { getPublicKeyBase64 } from '@/lib/admin/plugin-signing';
+import { getFrameKey } from '@/lib/admin/plugin-signing';
 
 export const SANDBOX_ASSETS_PATH = '/plugin-sandbox-assets';
 
@@ -62,12 +62,12 @@ export async function sandboxDocument(request: Request): Promise<Response> {
   // the host name and hands it over; the runtime takes its host from here.
   const hostOrigin = request.headers.get(HOST_ORIGIN_HEADER) ?? '';
   // There the frame checks the bundle it is given against this key before it
-  // runs it. Without a key the document carries none and the frame runs
-  // nothing.
+  // runs it (BUNDLE_KEY_META). Without a key the document carries none and
+  // the frame runs nothing.
   let bundleKey = '';
   if (hostOrigin) {
     try {
-      bundleKey = await getPublicKeyBase64();
+      bundleKey = JSON.stringify(await getFrameKey());
     } catch {
       bundleKey = '';
     }

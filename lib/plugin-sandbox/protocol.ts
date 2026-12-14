@@ -25,11 +25,24 @@ export interface RegionalSnapshot {
   firstDayOfWeek: 0 | 1 | 6;
 }
 
-/** Initialisation payload for a background-instance iframe (one per plugin). */
-/** In both init payloads: the server's signature for a frame on the plugin origin (FRAME_BUNDLE_SIGNATURE_PREFIX). */
-export interface SignedCode {
-  codeSignature?: string;
+/**
+ * A signature as it travels: the algorithm id (lib/pqc/ids.ts) and the signature, base64. A reader
+ * takes only the ids it knows and never reads another one as Ed25519.
+ */
+export interface BundleSignature {
+  alg: string;
+  signature: string;
 }
+
+/**
+ * In both init payloads: the server's signatures for a frame on the plugin origin, one per
+ * algorithm the server signs with. The frame takes the one its key (BUNDLE_KEY_META) is for.
+ */
+export interface SignedCode {
+  codeSignatures?: BundleSignature[];
+}
+
+/** Initialisation payload for a background-instance iframe (one per plugin). */
 
 export interface BackgroundInit extends SignedCode {
   mode: 'background';
@@ -384,12 +397,20 @@ export const HOST_ORIGIN_HEADER = 'x-plugin-host-origin';
  * A frame on the plugin origin does not take its code on trust from the page
  * that frames it: that page is what the separate origin is there to keep out,
  * and a script on it could otherwise hand a new frame a bundle of its own.
- * The frame runs a bundle only with the server's signature over this prefix
- * and the code, which the server makes for privileged plugins alone, and it
- * checks that against the key the server wrote into its own document.
+ * The frame runs a bundle only with the server's signature for a privileged
+ * frame, which the server makes for privileged plugins alone, and it checks
+ * that against the key the server wrote into its own document.
+ *
+ * `mldsa65-ed25519` signs the code under the context
+ * SIGNATURE_CONTEXTS.privilegedFrameBundle (lib/pqc/ids.ts). `ed25519`, from
+ * a server without the hybrid key, signs this prefix and the code.
  */
 export const FRAME_BUNDLE_SIGNATURE_PREFIX = 'bulwark-privileged-frame-bundle-v1\n';
-/** `<meta name>` of the sandbox document with the server's Ed25519 public key (base64, raw). */
+/**
+ * `<meta name>` of the sandbox document with the key a privileged frame checks
+ * against, as JSON `{ "alg", "publicKey" }` (raw key, base64): the hybrid key
+ * when the server has one, else the Ed25519 key.
+ */
 export const BUNDLE_KEY_META = 'bulwark-bundle-key';
-/** Response header of the bundle route with that signature (base64). */
+/** Response header of the bundle route with the Ed25519 frame signature (base64), for frames of older versions. */
 export const FRAME_SIGNATURE_HEADER = 'X-Bundle-Frame-Signature';

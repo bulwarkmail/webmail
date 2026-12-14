@@ -1,25 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPluginBundle, getPlugin, getPluginSignature, isBundleMismatch } from '@/lib/admin/plugin-registry';
-import { getDevPlugin, readDevBundle } from '@/lib/admin/plugin-dev';
+import { getPluginSignature, isBundleMismatch } from '@/lib/admin/plugin-registry';
 import { signBytes, signPrivilegedFrameBundle } from '@/lib/admin/plugin-signing';
-import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
+import { runsPrivileged, servedBundle } from '@/lib/admin/plugin-bundle-serving';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
-import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { FRAME_SIGNATURE_HEADER } from '@/lib/plugin-sandbox/protocol';
-import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 async function safeSign(code: string): Promise<string | null> {
   try { return await signBytes(code); } catch { return null; }
-}
-
-/**
- * Whether the browser runs this plugin in a privileged frame at all
- * (lib/plugin-sandbox/tier.ts): the tier and the crypto:full permission. A
- * plugin it refuses there gets no frame signature either, so its code never
- * runs on the plugin origin, next to what the privileged plugins keep.
- */
-function runsPrivileged(plugin: { tier?: string; permissions?: unknown }): boolean {
-  return plugin.tier === 'privileged' && Array.isArray(plugin.permissions) && plugin.permissions.includes('crypto:full');
 }
 
 /** Without it a frame on the plugin origin refuses the bundle, so a failure here is not fatal to the route. */
@@ -32,57 +19,33 @@ async function safeSignForFrame(code: string): Promise<string | null> {
  *
  * Serves bundles to signed-in users so the client-side plugin loader can fetch them.
  * Only serves plugins that exist in the registry and are enabled.
+ *
+ * The Ed25519 signatures travel in headers (X-Bundle-Signature and, for
+ * privileged plugins, X-Bundle-Frame-Signature). The hybrid ones are too
+ * large for a header and come from ./signature.
  */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  // Bundles are delivered to signed-in users only, like the plugin list
-  // that names them (/api/plugins).
-  if (!(await canSeeInstanceDetails(request))) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
   try {
     const { id } = await params;
+    const served = await servedBundle(request, id);
+    if (served.kind === 'refused') return served.response;
+    const { code, plugin } = served;
 
-    // Validate ID format to prevent path traversal
-    if (!EXTENSION_ID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
-    }
-
-    const refused = devicePolicyPluginRefusal(id);
-    if (refused) return refused;
-
-    // Dev plugins are read (and optionally bundled) straight from disk and
-    // served with no caching so every refresh picks up the latest source.
-    const devEntry = await getDevPlugin(id);
-    if (devEntry) {
-      const code = await readDevBundle(devEntry);
+    if (served.kind === 'dev') {
       const signature = await safeSign(code);
       const headers: Record<string, string> = {
         'Content-Type': 'application/javascript; charset=utf-8',
         'Cache-Control': 'no-store',
-        'ETag': `"${devEntry.plugin.bundleHash}"`,
+        'ETag': `"${plugin.bundleHash}"`,
         'Content-Length': String(Buffer.byteLength(code, 'utf-8')),
       };
       if (signature) headers['X-Bundle-Signature'] = signature;
-      const frameSignature = runsPrivileged(devEntry.plugin) ? await safeSignForFrame(code) : null;
+      const frameSignature = runsPrivileged(plugin) ? await safeSignForFrame(code) : null;
       if (frameSignature) headers[FRAME_SIGNATURE_HEADER] = frameSignature;
       return new NextResponse(code, { headers });
-    }
-
-    const plugin = await getPlugin(id);
-    if (!plugin) {
-      return NextResponse.json({ error: 'Plugin not found' }, { status: 404 });
-    }
-
-    if (!plugin.enabled) {
-      return NextResponse.json({ error: 'Plugin is disabled' }, { status: 403 });
-    }
-
-    const code = await getPluginBundle(id, plugin.bundleHash);
-    if (!code) {
-      return NextResponse.json({ error: 'Bundle not found' }, { status: 404 });
     }
 
     // Use the registry's bundleHash as the ETag so the browser can revalidate
