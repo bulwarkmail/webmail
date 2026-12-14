@@ -9,6 +9,7 @@ import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
 import { checkStoreOwner, clearEvicted, dropEvictedOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
 import { nameLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot } from '@/lib/auth/lite-tokens';
+import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { TokenLoginAnswer, classifyLoginError, precheckCredentials } from './login-errors';
@@ -314,8 +315,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountStore = useAccountStore.getState();
         const target = signInTarget(serverUrl, readSignInTarget());
         const slot = target?.cookieSlot ?? readParkedCookieSlot(MAX_ACCOUNT_SLOTS) ?? accountStore.getNextCookieSlot();
-        // The login page parks "Remember me" when the box is offered.
-        const remember = readParkedRemember();
+        // The login page parks "Remember me" when the box is offered. Lite
+        // parks it with its own flow, whose tokens follow it.
+        const remember = IS_LITE ? readLiteOAuthFlow()?.persistent ?? true : readParkedRemember();
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
 
