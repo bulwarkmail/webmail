@@ -2,14 +2,14 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, Eye, AlertTriangle,
-  ArrowUpCircle, ExternalLink, RefreshCw, Ban, ShieldAlert, Info, Upload,
+  Search, Download, Check, Loader2, Store, Puzzle, SwatchBook, Star, AlertTriangle,
+  ArrowUpCircle, ExternalLink, Ban, Info, Upload,
 } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { compareVersions } from '@/lib/version-compare';
 import type { MarketplaceListing } from '@/lib/admin/marketplace-directory';
 import { adminPath } from '@/lib/admin/admin-nav';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/admin/page-header';
@@ -20,6 +20,7 @@ import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { ConfigNote, inputClass } from '@/components/admin/config-items';
+import { DirectorySigningNotice, type DirectorySigning } from './directory-signing-notice';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
@@ -46,6 +47,7 @@ interface SearchResult {
   meta: { page: number; perPage: number; total: number };
   channel: 'stable' | 'beta';
   directoryUrl: string;
+  signing?: DirectorySigning;
 }
 
 interface InstalledEntry {
@@ -289,6 +291,7 @@ export function MarketplacePage() {
   const [perPage] = useState(12);
   const [directoryUrl, setDirectoryUrl] = useState<string | null>(null);
   const [channel, setChannel] = useState<'stable' | 'beta'>('stable');
+  const [signing, setSigning] = useState<DirectorySigning | null>(null);
   const [installing, setInstalling] = useState<Set<string>>(new Set());
   const setMessage = useAdminFeedback();
   const [error, setError] = useState<string | null>(null);
@@ -332,6 +335,7 @@ export function MarketplacePage() {
       setTotal(data.meta?.total || 0);
       setDirectoryUrl(data.directoryUrl ?? null);
       setChannel(data.channel ?? 'stable');
+      setSigning(data.signing ?? null);
     } catch {
       setError('Failed to connect to extension directory. Make sure it is running.');
       setExtensions([]);
@@ -484,6 +488,8 @@ export function MarketplacePage() {
       </Dialog>
 
       <div className="space-y-10">
+        <DirectorySigningNotice signing={signing} onChanged={fetchExtensions} />
+
         {updates && noticeCount > 0 && (
           <UpdatesSection
             updates={updates}
@@ -646,7 +652,7 @@ function UpdatesSection({
           {updates.updates.length > 1 && (
             <div className="flex justify-end">
               <Button size="sm" className="gap-1.5" onClick={onUpdateAll} disabled={busy}>
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUpCircle className="h-3.5 w-3.5" />}
                 Update all
               </Button>
             </div>
@@ -703,7 +709,7 @@ function UpdatesSection({
         <ul className="space-y-2 text-sm">
           {updates.advisories.map((a) => (
             <li key={a.id} className="flex items-start gap-2 text-destructive">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 <AdminLink href={detailHref(a.extension)} className="font-medium hover:underline">{name(a.extension)}</AdminLink>
                 {' '}has a security advisory ({a.severity}): {a.summary}
@@ -722,7 +728,7 @@ function UpdatesSection({
           ))}
           {updates.yanked.map((y) => (
             <li key={`${y.slug}@${y.version}`} className="flex items-start gap-2 text-amber-800 dark:text-amber-300">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <Ban className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 The installed v{y.version} of{' '}
                 <AdminLink href={detailHref(y.slug)} className="font-medium hover:underline">{name(y.slug)}</AdminLink>
@@ -808,8 +814,8 @@ function InstalledView({
                   {entry.source?.kind === 'upload'
                     ? <Badge icon={<Upload className="h-3 w-3" />}>Uploaded</Badge>
                     : <Badge icon={<Store className="h-3 w-3" />}>Marketplace</Badge>}
-                  {advisory && <Badge tone="danger" icon={<ShieldAlert className="h-3 w-3" />}>Advisory</Badge>}
-                  {yanked && <Badge tone="warning" icon={<AlertTriangle className="h-3 w-3" />}>Withdrawn</Badge>}
+                  {advisory && <Badge tone="danger" icon={<AlertTriangle className="h-3 w-3" />}>Advisory</Badge>}
+                  {yanked && <Badge tone="warning" icon={<Ban className="h-3 w-3" />}>Withdrawn</Badge>}
                 </>
               )}
               control={(
@@ -942,7 +948,7 @@ function ExtensionCard({
             )}
           </div>
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
-            <Eye className="w-3 h-3" />
+            <Info className="w-3 h-3" />
             Details
           </span>
         </div>

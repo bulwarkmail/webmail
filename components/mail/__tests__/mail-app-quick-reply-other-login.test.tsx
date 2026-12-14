@@ -9,6 +9,10 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { usePolicyStore } from '@/stores/policy-store';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
+import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { LABEL_PRESETS } from '@/lib/classification/presets';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 
 // Login B's Inbox is open in the Pro sidebar while login A is active, and one
@@ -47,7 +51,7 @@ vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
 vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
-vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }) }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }), getCachedConfig: () => null }));
 vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
 vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
@@ -162,5 +166,38 @@ describe('the quick reply under a message of another login', () => {
     expect(outcome).toBe(false);
     expect(sendEmail).not.toHaveBeenCalled();
     expect(screen.queryByText('composer')).toBeNull();
+  });
+});
+
+describe('quick reply from the active login', () => {
+  beforeEach(() => {
+    useEmailStore.setState({ viewingAccountId: null });
+  });
+
+  afterEach(() => {
+    usePolicyStore.setState({ policy: DEFAULT_POLICY });
+  });
+
+  it('opens the composer instead of sending when the default label requires encryption', async () => {
+    const label = { ...LABEL_PRESETS[0].list[0], requireEncryption: true };
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, organisation: {
+      ...DEFAULT_ORGANISATION_POLICY,
+      labels: { ...DEFAULT_ORGANISATION_POLICY.labels, list: [label], defaultId: label.id },
+    } } });
+    expect(await quickReply('See you there')).toBe(true);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(await screen.findByText('composer')).toBeTruthy();
+    expect(useToastStore.getState().toasts.map(t => t.title)).toContain('classification.encryption_required');
+  });
+
+  it('keeps the text when a protection rule blocks the reply', async () => {
+    usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, organisation: {
+      ...DEFAULT_ORGANISATION_POLICY,
+      dataProtection: { rules: [{ id: 'project', action: 'block', message: 'Remove the project name.',
+        detector: 'phrase', phrase: 'Falcon', externalOnly: false, exceptDomains: [] }] },
+    } } });
+    expect(await quickReply('Meet about Falcon')).toBe(false);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts.map(t => t.title)).toContain('Remove the project name.');
   });
 });

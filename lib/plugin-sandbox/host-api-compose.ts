@@ -5,6 +5,7 @@
 
 import { goInApp } from './page-navigation';
 import type { ComposeInput, DraftInput, InstalledPlugin } from '../plugin-types';
+import type { ApiMethods } from './api-method';
 import type { ParsedMailto } from '../protocol-handlers/mailto';
 import { requestInternalCompose } from '../protocol-handlers/mailto';
 import { notifyPendingMailto, savePendingMailto } from '../protocol-handlers/session';
@@ -165,3 +166,12 @@ export async function doDraftsCreate(plugin: InstalledPlugin, input: unknown): P
     message.html,
   );
 }
+
+export const COMPOSE_METHODS: ApiMethods = {
+  // Open the composer filled in; the user still decides whether to send.
+  'compose.open': { permission: 'compose:open', run: (plugin, args) => doComposeOpen(plugin, args[0]) },
+  // Reply to the message open in the reader, with text to start from.
+  'compose.reply': { permission: 'compose:open', run: (plugin, args) => doComposeReply(plugin, args[0], args[1]) },
+  // Save a draft without opening the composer. Nothing is sent.
+  'drafts.create': { permission: 'email:write', run: (plugin, args) => doDraftsCreate(plugin, args[0]) },
+};

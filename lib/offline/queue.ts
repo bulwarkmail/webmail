@@ -12,8 +12,6 @@ import type { LocalDraftSummary } from '@/lib/store/drafts/calls';
 import type { ConflictSummary, OutboxError, OutboxStatus, OutboxSummary, PolicyFingerprint, SendItem, StoredConflict, StoredOutboxEntry } from '@/lib/store/outbox/items';
 import { visibleAccounts } from './state';
 
-export { LOCAL_BLOB_PREFIX, heldBlobIds, isLocalBlobId } from '@/lib/store/outbox/items';
-export type { EmailSendItem, OutboxError, OutboxStatus, OutboxSummary, PolicyFingerprint, RawSendItem, SendItem } from '@/lib/store/outbox/items';
 
 export interface OutboxEntry extends StoredOutboxEntry {
   account: string;

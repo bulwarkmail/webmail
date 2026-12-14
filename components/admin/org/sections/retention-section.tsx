@@ -4,6 +4,8 @@ import { SettingItem, SettingsSection } from '@/components/settings/settings-sec
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
+import { noteClass } from '@/components/admin/config-items';
 
 const MAX_DAYS = 3650;
 const DOCS_URL = 'https://bulwarkmail.org/docs/guides/organisation/announcements#how-long-trash-and-junk-keep-mail';
@@ -32,9 +34,9 @@ function DaysInput({ id, label, value, onChange }: { id: string; label: string; 
           if (!Number.isFinite(parsed)) return;
           onChange(Math.min(MAX_DAYS, Math.max(0, parsed)));
         }}
-        className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-hidden"
+        className="h-9 w-28 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring"
       />
-      <span className="text-sm text-muted-foreground">days</span>
+      <span className="w-16 text-sm text-muted-foreground">days</span>
     </div>
   );
 }
@@ -53,14 +55,12 @@ export function RetentionSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="retention"
       title={nav.section('org-notices', 'retention')}
-      description="One quiet line in Trash and in Junk: “Messages here are deleted 30 days after they were moved here.” Empty shows no line."
+      description="A line in Trash and Junk that says after how many days mail there is deleted. Empty shows no line."
     >
-      <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" data-testid="org-retention-stalwart">
-        Enter what your mail server does: Bulwark only shows the number. Stalwart uses one setting for both folders,
-        Data Retention &gt; Trash (expungeTrashAfter, 30 days unless you changed it), counted from when a message was moved
-        into Trash or Junk. Bulwark can&apos;t read it with a user&apos;s sign-in, so type the same number here. Give Junk a
-        smaller number only if something else (a filter or a clean-up job) really deletes it sooner.{' '}
-        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+      <div className={noteClass} data-testid="org-retention-stalwart">
+        Bulwark only shows the number: enter what Stalwart&apos;s Data Retention &gt; Trash is set to (30 days by
+        default).{' '}
+        <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
           More about this
         </a>
       </div>

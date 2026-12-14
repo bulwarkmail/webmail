@@ -1,9 +1,7 @@
-import { addDays, format, startOfDay } from "date-fns";
 import type { CalendarEvent, CalendarTask } from "@/lib/jmap/types";
 import type { DisplayHours } from "@/lib/calendar-display-range";
 import {
-  getEventDayBounds,
-  getEventStartDate,
+  eventRowsByDay,
   getTimedEventBoundsForDay,
   type CalendarWeekSegment,
 } from "@/lib/calendar-utils";
@@ -91,10 +89,7 @@ export function layoutMonthWeekForPrint(
   capacity: number,
 ): MonthPrintWeekLayout {
   const days = dayTasks.length;
-  const covers = (segment: CalendarWeekSegment, day: number) =>
-    day >= segment.startIndex && day < segment.startIndex + segment.span;
-  const eventLanes = Array.from({ length: days }, (_, day) =>
-    segments.reduce((lanes, segment) => (covers(segment, day) ? Math.max(lanes, segment.row + 1) : lanes), 0));
+  const eventLanes = eventRowsByDay(segments, days);
   const limits = eventLanes.map((lanes, day) => (lanes + dayTasks[day].length > capacity ? capacity - 1 : capacity));
 
   const chips: MonthPrintChip[] = [];
@@ -179,37 +174,4 @@ export function formatPrintTimeZone(timeZone: string, locale: string, at: Date =
   } catch {
     return timeZone;
   }
-}
-
-export interface AgendaDay {
-  date: Date;
-  dateKey: string;
-  events: CalendarEvent[];
-}
-
-/**
- * Events by the days they cover, in time order; a multi-day event is listed
- * on each of its days. Days outside `range` (inclusive) are left out.
- */
-export function groupEventsByDay(events: CalendarEvent[], range?: { start: Date; end: Date }): AgendaDay[] {
-  const sorted = [...events].sort((a, b) => getEventStartDate(a).getTime() - getEventStartDate(b).getTime());
-  const groups = new Map<string, AgendaDay>();
-  const first = range ? startOfDay(range.start) : null;
-  const last = range ? startOfDay(range.end) : null;
-  for (const event of sorted) {
-    let bounds: { startDay: Date; endDay: Date };
-    try { bounds = getEventDayBounds(event); } catch { continue; }
-    if (isNaN(bounds.startDay.getTime()) || isNaN(bounds.endDay.getTime())) continue;
-    for (let day = bounds.startDay; day <= bounds.endDay; day = addDays(day, 1)) {
-      if ((first && day < first) || (last && day > last)) continue;
-      const key = format(day, "yyyy-MM-dd");
-      let group = groups.get(key);
-      if (!group) {
-        group = { date: day, dateKey: key, events: [] };
-        groups.set(key, group);
-      }
-      group.events.push(event);
-    }
-  }
-  return [...groups.values()].sort((a, b) => a.date.getTime() - b.date.getTime());
 }

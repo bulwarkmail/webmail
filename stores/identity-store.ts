@@ -167,7 +167,7 @@ function identitySetKey(identities: Identity[]): string {
   return JSON.stringify(identities.map((i) => JSON.stringify(i)).sort());
 }
 
-export interface IdentityInput {
+interface IdentityInput {
   name: string;
   email: string;
   replyTo?: EmailAddress[] | null;

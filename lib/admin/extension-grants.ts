@@ -22,6 +22,7 @@
 
 import { IMPLICIT_PERMISSIONS } from '@/lib/plugin-types';
 import { isSealed } from '@/lib/plugin-secrets/sealed';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /** What a plugin is granted, or what the admin was shown or approved. */
 export interface Grants {
@@ -83,12 +84,7 @@ const strings = (value: unknown): string[] =>
 
 function urlOrigin(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
-  } catch {
-    return null;
-  }
+  return parseHttpUrl(value)?.origin ?? null;
 }
 
 /**

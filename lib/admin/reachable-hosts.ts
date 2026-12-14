@@ -4,6 +4,7 @@ import { isBuiltInHost } from '@/lib/outgoing-hosts';
 import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
 import { allFeeds } from './company-feeds';
 import { tracingEndpoint } from '@/lib/tracing/config';
+import { parseHttpUrl } from '@/lib/http-url';
 
 /**
  * What stays reachable with "no third-party traffic" on: the hosts the
@@ -31,12 +32,7 @@ export const USER_ENTERED = 'any address your users enter';
 
 function parse(url: unknown): URL | null {
   if (typeof url !== 'string' || !url.trim()) return null;
-  try {
-    const parsed = new URL(url.trim());
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed : null;
-  } catch {
-    return null;
-  }
+  return parseHttpUrl(url.trim());
 }
 
 export interface ReachableInput {

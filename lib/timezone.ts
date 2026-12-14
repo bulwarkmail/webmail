@@ -296,38 +296,12 @@ export function isDisplayTomorrow(date: Date): boolean {
   return isSameDay(date, addDays(displayNow(), 1));
 }
 
-// A compact fallback for engines without Intl.supportedValuesOf (Safari < 15.4).
-// One representative zone per UTC offset band plus the common capitals.
-const FALLBACK_TIME_ZONES = [
-  "UTC",
-  "Pacific/Honolulu", "America/Anchorage", "America/Los_Angeles", "America/Denver",
-  "America/Phoenix", "America/Chicago", "America/Mexico_City", "America/New_York",
-  "America/Toronto", "America/Bogota", "America/Halifax", "America/Sao_Paulo",
-  "America/Argentina/Buenos_Aires", "Atlantic/Azores", "Europe/London", "Europe/Lisbon",
-  "Europe/Dublin", "Europe/Paris", "Europe/Berlin", "Europe/Madrid", "Europe/Rome",
-  "Europe/Amsterdam", "Europe/Zurich", "Europe/Vienna", "Europe/Prague", "Europe/Warsaw",
-  "Europe/Stockholm", "Europe/Athens", "Europe/Helsinki", "Europe/Kyiv", "Europe/Istanbul",
-  "Europe/Moscow", "Asia/Jerusalem", "Asia/Dubai", "Asia/Tehran", "Asia/Karachi",
-  "Asia/Kolkata", "Asia/Dhaka", "Asia/Bangkok", "Asia/Jakarta", "Asia/Shanghai",
-  "Asia/Hong_Kong", "Asia/Singapore", "Asia/Taipei", "Asia/Seoul", "Asia/Tokyo",
-  "Australia/Perth", "Australia/Adelaide", "Australia/Sydney", "Pacific/Auckland",
-  "Africa/Cairo", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi",
-];
-
 /**
- * All IANA zone identifiers the runtime knows (a short fallback list on
- * engines without Intl.supportedValuesOf), sorted with plain `UTC` first -
- * ICU's list omits it, and it is exactly what a privacy-conscious user may
- * want to pin.
+ * All IANA zone identifiers the runtime knows, sorted with plain `UTC`
+ * first - ICU's list omits it, and it is exactly what a privacy-conscious
+ * user may want to pin.
  */
 export function listTimeZones(): string[] {
-  let zones: string[] = FALLBACK_TIME_ZONES;
-  try {
-    const intl = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
-    const supported = intl.supportedValuesOf?.("timeZone");
-    if (supported && supported.length > 0) zones = supported;
-  } catch {
-    // keep the static list
-  }
+  const zones = Intl.supportedValuesOf("timeZone");
   return ["UTC", ...zones.filter((zone) => zone !== "UTC").sort()];
 }

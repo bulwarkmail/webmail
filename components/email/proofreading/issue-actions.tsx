@@ -6,7 +6,7 @@
 // issue list.
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { DismissAction, PlacedIssue } from "@/lib/proofreading/composer-proofreader";
 
 export const KIND_DOT: Record<PlacedIssue["kind"], string> = {

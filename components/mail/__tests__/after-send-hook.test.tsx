@@ -32,7 +32,7 @@ vi.mock('@/components/email/email-composer', () => ({
     </button>
   ),
 }));
-// Compose set to the folder sidebar (beforeEach), so it is the one button.
+// A Compose button standing in for the rail's, which this test leaves out.
 vi.mock('@/components/layout/sidebar', () => ({
   Sidebar: ({ onCompose }: { onCompose?: () => void }) => <button type="button" onClick={onCompose}>sidebar.compose</button>,
 }));
@@ -81,7 +81,7 @@ beforeEach(() => {
     getClientForAccount: () => client as never,
     getAllConnectedClients: () => new Map([['login', client]]) as never,
   });
-  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', sendDelaySeconds: 30, composePlacement: 'sidebar' } as never);
+  useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', sendDelaySeconds: 30 } as never);
   cancelUndoSend.mockReset();
   sendEmail.mockReset();
   clearAllHooks();

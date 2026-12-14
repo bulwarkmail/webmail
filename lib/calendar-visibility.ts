@@ -12,10 +12,9 @@
 
 import type { Calendar } from '@/lib/jmap/types';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
+import { stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 
 export type CalendarVisibilityChoices = Record<string, Record<string, boolean>>;
-
-const LOGIN_DELIMITER = '::';
 
 type CalendarRef = Pick<Calendar, 'id'> & Partial<Pick<Calendar, 'localAccountId' | 'isTasksOnly'>>;
 
@@ -49,8 +48,7 @@ export function visibilityKeyOf(calendar: CalendarRef, login: string | null): { 
   if (calendar.id === BIRTHDAY_CALENDAR_ID) return null;
   const owner = calendar.localAccountId ?? login;
   if (!owner) return null;
-  const prefix = calendar.localAccountId ? `${calendar.localAccountId}${LOGIN_DELIMITER}` : '';
-  const key = prefix && calendar.id.startsWith(prefix) ? calendar.id.slice(prefix.length) : calendar.id;
+  const key = stripLocalAccountPrefix(calendar.id, calendar.localAccountId);
   return { login: owner, key };
 }
 

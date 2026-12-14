@@ -1,112 +1,83 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { IdentityForm } from '../identity-form';
+import { SignatureEditor, signatureBytes } from '../signature-editor';
 import { useSettingsStore } from '@/stores/settings-store';
-import type { Identity } from '@/lib/jmap/types';
-import { SignatureRefusedError } from '@/lib/jmap/signature-error';
 
-// The signature in the identity editor: one field with the composer's
-// formatting editor, its plain-text part generated, "Edit as HTML" only with
-// advanced settings on, a size line once the server refused a size, and a
-// plain text box for someone who writes plain text only.
+// The signature field of an address: the composer's formatting editor, its
+// plain-text part generated, "Edit as HTML" only with advanced settings on,
+// a size line once the server refused a size, and a plain text box for
+// someone who writes plain text only. Saving: addresses-section.test.tsx.
 
-// The editor hands the form its HTML as typed.
+// The editor hands the field its HTML as typed.
 vi.mock('@/components/email/rich-text-editor', () => ({
   RichTextEditor: ({ content, onChange }: { content: string; onChange: (html: string) => void }) => (
     <textarea data-testid="signature-rich-editor" value={content} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
 
-const ANN = { id: 'id-ann', name: 'Ann', email: 'ann@example.org', mayDelete: true, textSignature: '', htmlSignature: '' } as Identity;
-
 const editor = () => screen.getByTestId('signature-rich-editor') as HTMLTextAreaElement;
-const submit = () => fireEvent.submit(document.getElementById('identity-name')!.closest('form')!);
 
 afterEach(() => {
-  useSettingsStore.setState({ showAdvancedSettings: false, plainTextMode: false });
+  useSettingsStore.setState({ showAdvancedSettings: false });
 });
 
 describe('the signature field', () => {
-  it('is one formatted field, and a save sends the HTML with a plain text made from it', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<IdentityForm identity={ANN} onSave={onSave} onCancel={() => {}} />);
-    // No box for typing HTML, and no second text box.
-    expect(screen.queryByLabelText('html_signature_label')).toBeNull();
-    expect(screen.queryByLabelText('text_signature_label')).toBeNull();
+  it('is one formatted field whose change carries a plain text made from it', () => {
+    const onChange = vi.fn();
+    render(<SignatureEditor html="" text="" plainOnly={false} onChange={onChange} />);
+    expect(screen.queryByLabelText('html_source_label')).toBeNull();
     expect(screen.getByText('signature_label')).toBeInTheDocument();
-
     fireEvent.change(editor(), { target: { value: '<p>Ann Lee</p><p><a href="https://ann.example">ann.example</a></p>' } });
-    submit();
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    const sent = onSave.mock.calls[0][0];
-    expect(sent.htmlSignature).toBe('<p>Ann Lee</p><p><a href="https://ann.example">ann.example</a></p>');
-    expect(sent.textSignature).toMatch(/^Ann Lee\s+ann\.example/);
+    const change = onChange.mock.calls[0][0];
+    expect(change.htmlSignature).toBe('<p>Ann Lee</p><p><a href="https://ann.example">ann.example</a></p>');
+    expect(change.textSignature).toMatch(/^Ann Lee\s+ann\.example/);
   });
 
   it('opens a text-only signature in the editor', () => {
-    render(<IdentityForm identity={{ ...ANN, textSignature: 'Cheers,\nAnn' }} onSave={vi.fn()} onCancel={() => {}} />);
+    render(<SignatureEditor html="" text={'Cheers,\nAnn'} plainOnly={false} onChange={vi.fn()} />);
     expect(editor().value).toBe('<p>Cheers,<br>Ann</p>');
   });
 
-  it('offers Edit as HTML only with advanced settings on', async () => {
-    const { unmount } = render(<IdentityForm identity={{ ...ANN, htmlSignature: '<p>Ann</p>' }} onSave={vi.fn()} onCancel={() => {}} />);
+  it('offers Edit as HTML only with advanced settings on', () => {
+    const { unmount } = render(<SignatureEditor html="<p>Ann</p>" text="Ann" plainOnly={false} onChange={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'edit_as_html' })).toBeNull();
     unmount();
 
     useSettingsStore.setState({ showAdvancedSettings: true });
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<IdentityForm identity={{ ...ANN, htmlSignature: '<p>Ann</p>' }} onSave={onSave} onCancel={() => {}} />);
+    const onChange = vi.fn();
+    render(<SignatureEditor html="<p>Ann</p>" text="Ann" plainOnly={false} onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'edit_as_html' }));
     const source = screen.getByLabelText('html_source_label') as HTMLTextAreaElement;
     expect(source.value).toBe('<p>Ann</p>');
     fireEvent.change(source, { target: { value: '<p>Ann <i>Lee</i></p>' } });
-    submit();
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0][0]).toMatchObject({ htmlSignature: '<p>Ann <i>Lee</i></p>', textSignature: expect.stringMatching(/^Ann\s+Lee$/) });
+    expect(onChange.mock.calls[0][0]).toMatchObject({ htmlSignature: '<p>Ann <i>Lee</i></p>', textSignature: expect.stringMatching(/^Ann\s+Lee$/) });
   });
 
-  // #2032: Stalwart 1.2.2 takes up to 100 KB by default and the admin sets it; a
-  // fixed 2047-byte limit refused signatures the server would keep.
-  it('saves a signature longer than 2047 bytes, with no size line', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<IdentityForm identity={ANN} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(5000)}</p>` } });
+  // #2032: the server's limit is learnt from its refusal, not fixed at 2047 bytes.
+  it('shows no size line until the server refused a size, then while it is as long or longer', () => {
+    const long = `<p>${'a'.repeat(3000)}</p>`;
+    const { rerender } = render(<SignatureEditor html={long} text="" plainOnly={false} onChange={vi.fn()} />);
     expect(screen.queryByTestId('signature-size')).toBeNull();
-    submit();
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  });
-
-  it('says so when the server refuses the size, and sends that size no more', async () => {
-    const onSave = vi.fn().mockRejectedValueOnce(new SignatureRefusedError('Field could not be set.')).mockResolvedValue(undefined);
-    render(<IdentityForm identity={ANN} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(3000)}</p>` } });
-    submit();
-    await waitFor(() => expect(screen.getByTestId('signature-size').textContent).toMatch(/^signature_refused/));
-
-    // Longer still: not sent again.
-    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(3100)}</p>` } });
-    submit();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(onSave).toHaveBeenCalledTimes(1);
-
-    // Shorter: the line goes and the save goes through.
-    fireEvent.change(editor(), { target: { value: `<p>${'a'.repeat(1000)}</p>` } });
+    const refused = signatureBytes(long, '', false);
+    rerender(<SignatureEditor html={long} text="" plainOnly={false} refusedBytes={refused} onChange={vi.fn()} />);
+    expect(screen.getByTestId('signature-size').textContent).toMatch(/^signature_refused/);
+    rerender(<SignatureEditor html={`<p>${'a'.repeat(1000)}</p>`} text="" plainOnly={false} refusedBytes={refused} onChange={vi.fn()} />);
     expect(screen.queryByTestId('signature-size')).toBeNull();
-    submit();
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
   });
 
-  it('is a plain text box for someone who writes plain text only, and keeps the HTML version', async () => {
-    useSettingsStore.setState({ plainTextMode: true });
-    const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<IdentityForm identity={{ ...ANN, htmlSignature: '<p><b>Ann</b></p>', textSignature: 'Ann' }} onSave={onSave} onCancel={() => {}} />);
+  it('is a plain text box for someone who writes plain text only, which leaves the HTML alone', () => {
+    const onChange = vi.fn();
+    render(<SignatureEditor html="<p><b>Ann</b></p>" text="Ann" plainOnly onChange={onChange} />);
     expect(screen.queryByTestId('signature-rich-editor')).toBeNull();
     const box = screen.getByLabelText('signature_plain_label') as HTMLTextAreaElement;
     expect(box.value).toBe('Ann');
     fireEvent.change(box, { target: { value: 'Ann Lee' } });
-    submit();
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0][0]).toMatchObject({ textSignature: 'Ann Lee', htmlSignature: '<p><b>Ann</b></p>' });
+    expect(onChange).toHaveBeenCalledWith({ textSignature: 'Ann Lee' });
+  });
+
+  it('draws what it is given beside the label', () => {
+    render(<SignatureEditor html="" text="" plainOnly={false} onChange={vi.fn()} labelAction={<select aria-label="use_label" />} />);
+    expect(screen.getByLabelText('use_label')).toBeInTheDocument();
   });
 });

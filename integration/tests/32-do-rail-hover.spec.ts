@@ -49,7 +49,6 @@ function positions(page: Page): Promise<Record<string, Box>> {
       put(row.dataset.railKey!, row.querySelector(':scope > button [data-rail-icon]'));
     }
     put('collapse', document.querySelector('[data-testid="sidebar-collapse"]'));
-    put('compose', document.querySelector('[data-sidebar-compose]'));
     put('all-folders', document.querySelector('[data-testid="folded-all-folders"]'));
     return out;
   });

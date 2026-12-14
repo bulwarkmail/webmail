@@ -18,7 +18,7 @@ const { activeClient, otherClient, markEmailKeyword, toastError, sendResult } = 
     otherClient: makeClient('account-2'),
     markEmailKeyword: vi.fn(async () => {}),
     toastError: vi.fn(),
-    sendResult: { scheduled: false },
+    sendResult: { scheduled: false, sendAt: undefined as string | undefined, emailSubmissionId: undefined as string | undefined },
   };
 });
 
@@ -79,6 +79,7 @@ import { ProComposeTabBody } from '../pro-compose-tab-body';
 beforeEach(() => {
   markEmailKeyword.mockClear();
   sendResult.scheduled = false;
+  sendResult.sendAt = sendResult.emailSubmissionId = undefined;
   toastError.mockClear();
   activeClient.deleteEmail.mockClear();
   otherClient.deleteEmail.mockClear();
@@ -96,8 +97,27 @@ describe('Pro compose tab', () => {
     expect(markEmailKeyword).toHaveBeenCalledWith(activeClient, 'eaaaaab', '$answered', source);
   });
 
-  // A send delay (undo send) makes every send a held submission, so the
-  // flag has to be set before the held send returns, as in the inline composer (#985).
+  it('waits for release after the tab closes before flagging a reply', async () => {
+    vi.useFakeTimers();
+    try {
+      sendResult.scheduled = true;
+      sendResult.sendAt = new Date(Date.now() + 5000).toISOString();
+      sendResult.emailSubmissionId = 'held';
+      const view = render(<ProComposeTabBody tabId="t" data={{ sessionId: 1, mode: 'reply', title: 'Re', sourceEmailId: 'original' }} />);
+      fireEvent.click(screen.getByText('send'));
+      await vi.advanceTimersByTimeAsync(1);
+      view.unmount();
+      await vi.advanceTimersByTimeAsync(4998);
+      expect(markEmailKeyword).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(markEmailKeyword).toHaveBeenCalledWith(activeClient, 'original', '$answered', undefined);
+      expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Even a scheduled result without an Undo window must flag the source (#985).
   it.each([['reply', '$answered'], ['forward', '$forwarded']] as const)('flags the source of a held %s', async (mode, keyword) => {
     sendResult.scheduled = true;
     const source = { clientAccountId: 'local-2', accountId: 'jmap-group' };

@@ -6,7 +6,8 @@ import { registerComposeFlush } from '@/lib/compose-flush-registry';
 import { SIGNED_OUT_KEY } from '@/lib/sign-out-cleanup';
 import { openPopoutChannel } from '@/lib/popout/channel';
 import { sealFor } from '@/lib/popout/sealed';
-import { SHARED_SESSION_ENDED_EVENT, useAuthStore } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { SHARED_SESSION_ENDED_EVENT } from '@/stores/auth/token-refresh';
 import { PopoutShell } from '../popout-shell';
 
 // How a pop-out's session ends. The next-intl mock returns the key.
@@ -140,7 +141,7 @@ describe('when a login leaves the list', () => {
     const main = openPopoutChannel((message) => {
       if (message.type !== 'session-request') return;
       void sealFor(message.publicKey, { activeAccountId: 'alice', sessions: [{ accountId: 'alice' }] })
-        .then((sealed) => main.post({ type: 'session-answer', requestId: message.requestId, sealed }));
+        .then((sealed) => main.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
     })!;
     await mount('message');
     main.post({ type: 'account-removed', accountId: 'alice' });

@@ -31,6 +31,24 @@ describe('apps modal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  // One way to add the first app: the button sat at the top and the empty
+  // state below it drew a second, bigger plus that did nothing.
+  it('offers one add button, in the empty state, while there are no apps', () => {
+    useSettingsStore.setState({ sidebarApps: [] } as never);
+    render(<SidebarAppsModal isOpen onClose={vi.fn()} />);
+    const add = screen.getAllByRole('button', { name: /add_new/ });
+    expect(add).toHaveLength(1);
+    expect(add[0].closest('[data-sidebar-apps-empty]')).not.toBeNull();
+    fireEvent.click(add[0]);
+    expect(screen.getByRole('heading', { name: 'add_new' })).toBeInTheDocument();
+  });
+
+  it('keeps the add button above the list once there are apps', () => {
+    useSettingsStore.setState({ sidebarApps: [{ id: 'a', name: 'Wiki', url: 'https://wiki.example', icon: 'Globe', openMode: 'tab' }] } as never);
+    render(<SidebarAppsModal isOpen onClose={vi.fn()} />);
+    expect(screen.getAllByRole('button', { name: /add_new/ })).toHaveLength(1);
+  });
+
   it('names the edit and delete buttons of each app', () => {
     useSettingsStore.setState({ sidebarApps: [{ id: 'a', name: 'Wiki', url: 'https://wiki.example', icon: 'Globe', openMode: 'tab' }] } as never);
     render(<SidebarAppsModal isOpen onClose={vi.fn()} />);

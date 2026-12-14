@@ -105,6 +105,6 @@ describe('sign-out requests and the audit log', () => {
     await signIn('203.0.113.9');
     expect(await signOut('203.0.113.9')).toBe(200);
     expect(logouts()).toBe(1);
-    expect(auditLog).toHaveBeenLastCalledWith('admin.logout', {}, '203.0.113.9');
+    expect(auditLog).toHaveBeenLastCalledWith('admin.logout', {}, '203.0.113.9', { via: 'password' });
   });
 });

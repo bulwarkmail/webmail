@@ -8,6 +8,7 @@
 import { emailHooks } from './plugin-hooks';
 import type { ExternalSearchResult, SearchResultEmail } from './plugin-types';
 import { parseSearchSnippet } from './search-snippet';
+import { escapeHtmlText } from './html-escape';
 
 /** An entry as the host keeps it: checked, with the plugin that gave it. */
 export interface ProvidedSearchResult extends ExternalSearchResult {
@@ -32,11 +33,6 @@ function text(value: unknown, max: number): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
-/** `&`, `<` and `>` escaped as SearchSnippet/get escapes them, so parseSearchSnippet reads the text back as written. */
-function escaped(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
 /**
  * A snippet in SearchSnippet/get's form: text with `<mark>` around what
  * matched. Flattened and cut to `max` characters of its text as text() cuts,
@@ -57,7 +53,9 @@ function markedText(value: unknown, max: number): string {
   for (const { text: part, marked } of segments) {
     const kept = part.slice(0, left);
     left -= kept.length;
-    if (kept) out += marked ? `<mark>${escaped(kept)}</mark>` : escaped(kept);
+    // Escaped as SearchSnippet/get escapes text (`&`, `<`, `>`), so
+    // parseSearchSnippet reads it back as written.
+    if (kept) out += marked ? `<mark>${escapeHtmlText(kept)}</mark>` : escapeHtmlText(kept);
   }
   return length > max ? `${out}…` : out;
 }

@@ -10,7 +10,7 @@
  *   IT_ADMIN_PASSWORD  the dev server's admin password (vault "Bulwark dev rig – org features admin")
  *   IT_ORG_SERVER      label for screenshots and logs: 0.16, 1.0, 1.0.0
  */
-import { type Browser, type BrowserContext, type Page, expect } from '@playwright/test';
+import { type Browser, type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -29,9 +29,10 @@ export const ORG = {
   team: 'org-team@example.org',
 } as const;
 
+/** Without the passwords the spec's tests are skipped, as requireEntEnv does. */
 export function requireOrgEnv(): void {
   if (!ORG_PASSWORD || !ADMIN_PASSWORD) {
-    throw new Error('Set IT_ORG_PASSWORD and IT_ADMIN_PASSWORD (vw exec --env ...) to run the org specs');
+    test.skip(true, 'Set IT_ORG_PASSWORD and IT_ADMIN_PASSWORD (vw exec --env ...) to run the org specs');
   }
 }
 

@@ -168,3 +168,27 @@ describe('the out-of-office form', () => {
     expect(until.type).toBe('text');
   });
 });
+
+describe('the out-of-office preview', () => {
+  it('shows the reply the server has through the sanitizer', async () => {
+    const stored = '<p>Away until Monday</p><form action="https://elsewhere.example/f"><input name="q"></form><img src="x" onerror="window.__ooo = 1">';
+    const server = mockStalwartAccount('v', [], ['vacation'], { vacation: { subject: 'Away', textBody: 'Away until Monday', htmlBody: stored } });
+    await openCard(server);
+    fireEvent.click(screen.getByRole('button', { name: 'preview.show' }));
+    const preview = await screen.findByText('Away until Monday', { selector: 'p' });
+    const box = preview.parentElement as HTMLElement;
+    expect(box.innerHTML).not.toMatch(/<form|onerror|<input/);
+  });
+});
+
+describe('the out-of-office preview of a stored reply', () => {
+  it('loads no picture from elsewhere', async () => {
+    const stored = '<p style="background:url(https://elsewhere.example/a.png)">Out of the office this week</p><img src="https://elsewhere.example/b.png">';
+    const server = mockStalwartAccount('w', [], ['vacation'], { vacation: { subject: 'Away', textBody: 'Out of the office this week', htmlBody: stored } });
+    await openCard(server);
+    fireEvent.click(screen.getByRole('button', { name: 'preview.show' }));
+    const box = (await screen.findByText('Out of the office this week', { selector: 'p' })).parentElement as HTMLElement;
+    expect([...box.querySelectorAll('img')].map((img) => img.getAttribute('src'))).not.toContain('https://elsewhere.example/b.png');
+    expect(box.querySelector('p')?.getAttribute('style') ?? '').not.toContain('elsewhere.example');
+  });
+});

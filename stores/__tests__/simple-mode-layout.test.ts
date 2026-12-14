@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveMailLayout } from '../settings-store';
+import { effectiveMailLayout } from '../settings-state';
 
 describe('simple mode layout (CO-12)', () => {
   it('shows one column: the list, then the message in its place', () => {

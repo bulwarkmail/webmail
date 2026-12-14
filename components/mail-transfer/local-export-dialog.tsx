@@ -10,7 +10,7 @@ import { MEMORY_EXPORT_LIMIT, openExportSink, spoolLimit } from "@/lib/mail-expo
 import { scopeForAccount } from "@/lib/offline/offline-mode";
 import { useOfflineStore } from "@/lib/offline/state";
 import { getStore } from "@/lib/store/client/api";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 import { useAccountStore } from "@/stores/account-store";
 import { isJobActive, useMailTransferStore, type LocalExportRequest } from "@/stores/mail-transfer-store";
 import { ExportProgressBody, saveMode } from "./mail-export-dialog";

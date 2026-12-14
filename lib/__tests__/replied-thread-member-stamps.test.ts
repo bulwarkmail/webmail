@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailActionContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailActionContext } from '@/stores/email/routing';
 import { refreshRepliedThread } from '../replied-thread';
 
 // After a reply in a list that mixes logins (the unified inbox), the

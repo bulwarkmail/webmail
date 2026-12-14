@@ -17,7 +17,7 @@ import {
   toDisplayDate,
   toZonedDisplayDate,
 } from '../timezone';
-import { formatDate, formatDateTime } from '../utils';
+import { formatDate, formatDateTime } from '../date-format';
 import { useSettingsStore } from '@/stores/settings-store';
 
 // Pin the process zone so "browser" detection is deterministic - this is the

@@ -68,17 +68,28 @@ describe('message details panel', () => {
   it('shows dates short, with the full date on hover', () => {
     const routing = openDetails();
     const times = routing.querySelectorAll('time');
-    expect(times.length).toBe(2);
+    // Sent and received in the same minute: one date says it all.
+    expect(times.length).toBe(1);
     for (const time of Array.from(times)) {
       expect(time.getAttribute('title')!.length).toBeGreaterThan(time.textContent!.length);
     }
   });
 
-  it('keeps sign-in result chips inside the panel, the long part cut with the whole on hover', () => {
+  it('keeps sign-in results inside the panel, the long part cut with the whole on hover', () => {
     openDetails();
     const domain = screen.getByText(SPF_DOMAIN);
     expect(domain.className).toContain('truncate');
     expect(domain.getAttribute('title')).toBe(SPF_DOMAIN);
-    expect(domain.parentElement!.className).toContain('max-w-full');
+    expect(domain.closest('ul')!.className).toContain('minmax(0,1fr)');
+  });
+
+  it('shows each sign-in result as a plain row with a mark and a word, not a coloured pill', () => {
+    openDetails();
+    const row = screen.getByText('SPF').closest('li')!;
+    expect(row.textContent).toContain('authentication.result.pass');
+    expect(row.querySelector('svg')).not.toBeNull();
+    for (const el of [row, ...Array.from(row.querySelectorAll('*'))]) {
+      expect(el.getAttribute('class') ?? '').not.toMatch(/\b(border|rounded-md|bg-green)/);
+    }
   });
 });

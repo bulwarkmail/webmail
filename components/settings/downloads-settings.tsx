@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSettingsStore } from "@/stores/settings-store";
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from "./settings-section";
 import { RotateCcw } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import {
   DEFAULT_ATTACHMENT_TEMPLATE,

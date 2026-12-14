@@ -12,7 +12,8 @@ import type { ImportFile, ImportProgress } from "@/lib/mail-import/engine";
 import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore } from "@/stores/contact-store";
 import { isJobActive, useMailTransferStore } from "@/stores/mail-transfer-store";
-import { detectDuplicates, parseVCard } from "@/lib/vcard";
+import { detectDuplicates } from "@/lib/vcard/duplicates";
+import { parseVCard } from "@/lib/vcard/parse";
 import { startImport } from "./start-import";
 
 /**

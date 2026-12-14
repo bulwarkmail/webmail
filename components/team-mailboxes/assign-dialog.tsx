@@ -11,7 +11,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { TeamRef } from "@/lib/team-mailboxes/team";
 import { MIN_DIRECTORY_SEARCH, searchDirectory, type TeamPerson } from "@/lib/team-mailboxes/names";
 import { useTeamPeople } from "@/hooks/use-team-people";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** Typing pauses this long before the directory is searched. */
 export const DIRECTORY_SEARCH_DELAY_MS = 400;

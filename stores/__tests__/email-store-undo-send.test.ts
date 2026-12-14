@@ -51,6 +51,23 @@ describe('cancelling a send and restoring the draft', () => {
     });
   });
 
+  it('closes the Scheduled reader before an unanswered restore', async () => {
+    useEmailStore.setState({ selectedEmail: scheduled });
+    vi.mocked(client.restoreEmailToDraft).mockRejectedValue(new Error('no response'));
+    await expect(useEmailStore.getState().cancelScheduledEmailForEdit(client, scheduled)).rejects.toBeInstanceOf(SendCancelledCleanupError);
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+  });
+
+  it('checks a lost cancellation in the sending account before recovering the draft', async () => {
+    vi.mocked(client.cancelEmailSubmission).mockRejectedValue(new Error('no response'));
+    client.requestNetworkOnly = vi.fn().mockResolvedValue({ methodResponses: [
+      ['EmailSubmission/get', { list: [{ id: 'sub-1', undoStatus: 'canceled' }] }, '0'],
+    ] });
+    await useEmailStore.getState().cancelUndoSend(client, { ...pending, submissionAccountId: 'account-1' });
+    expect(client.requestNetworkOnly).toHaveBeenCalledWith([['EmailSubmission/get', expect.objectContaining({ accountId: 'account-1', ids: ['sub-1'] }), '0']]);
+    expect(client.restoreEmailToDraft).toHaveBeenCalledOnce();
+  });
+
   it('undoes the send and returns the draft to open', async () => {
     const restored = await useEmailStore.getState().cancelUndoSend(client, pending);
 

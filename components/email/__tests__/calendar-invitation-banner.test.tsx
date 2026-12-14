@@ -2,7 +2,7 @@ import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import { CalendarInvitationBanner } from '../calendar-invitation-banner';
 import type { Email } from '@/lib/jmap/types';
-import { jmapSetError } from '@/lib/jmap/jmap-error';
+import { jmapSetError } from '@/lib/jmap/core/errors';
 
 const mocks = vi.hoisted(() => {
   const pushMock = vi.fn();
@@ -1775,6 +1775,17 @@ describe('CalendarInvitationBanner', () => {
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Site visit' })).toBeInTheDocument());
       fireEvent.click(screen.getByTestId('invitation-forward'));
       expect(onForward).toHaveBeenCalledTimes(1);
+    });
+
+    // The click event went along as the first argument, where the mail page's
+    // forward reads an optional draft text.
+    it('starts the forward with no arguments', async () => {
+      mocks.clientMock.parseCalendarEvents.mockResolvedValue([invite]);
+      const onForward = vi.fn();
+      render(<CalendarInvitationBanner email={makeEmail({ id: 'email-fwd2', from: [{ email: 'boss@example.com' }] })} onForward={onForward} />);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Site visit' })).toBeInTheDocument());
+      fireEvent.click(screen.getByTestId('invitation-forward'));
+      expect(onForward).toHaveBeenCalledWith();
     });
 
     it('has no Forward without a way to forward, or on a cancellation', async () => {

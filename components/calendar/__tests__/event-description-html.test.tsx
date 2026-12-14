@@ -9,7 +9,6 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 // description with descriptionContentType text/html. The calendar showed its
 // markup as text; it now shows the text.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 
 const calendar = {
   id: 'cal-1', name: 'Work', isDefault: true,
@@ -49,7 +48,7 @@ describe('HTML event descriptions', () => {
     expect(container.textContent).not.toContain('<p>');
     expect(container.textContent).toContain('Budget & plans');
     fireEvent.click(screen.getByText('events.edit'));
-    expect((screen.getByPlaceholderText('form.description') as HTMLTextAreaElement).value).toBe(TEXT);
+    expect((screen.getByLabelText('form.description') as HTMLTextAreaElement).value).toBe(TEXT);
   });
 
   it('prints the text', () => {
@@ -75,7 +74,7 @@ describe('saving an HTML event description from the editor', () => {
     render(<EventModal event={event} calendars={[calendar]} onSave={onSave} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
     fireEvent.click(screen.getByText('events.edit'));
     if (newDescription !== undefined) {
-      fireEvent.change(screen.getByPlaceholderText('form.description'), { target: { value: newDescription } });
+      fireEvent.change(screen.getByLabelText('form.description'), { target: { value: newDescription } });
     }
     fireEvent.click(screen.getByText('form.save'));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

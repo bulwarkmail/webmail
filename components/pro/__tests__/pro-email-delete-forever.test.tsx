@@ -75,10 +75,6 @@ const MESSAGE = vi.hoisted(() => ({
 }));
 const store = vi.hoisted(() => ({ selectedMailbox: 'trash' }));
 vi.mock('@/stores/email-store', () => ({
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
-  restoreBatchesFor: (emails: Array<{ id: string }>, client: unknown) => [{ client, points: emails.map((e) => ({ id: e.id })) }],
-  // The real rule's Trash part: deleting there destroys the mail.
-  bulkDeleteIsPermanent: (mailbox?: { role?: string }) => mailbox?.role === 'trash',
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
     deleteEmail: async (...args: unknown[]) => {

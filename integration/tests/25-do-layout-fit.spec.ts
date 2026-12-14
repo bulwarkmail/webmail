@@ -27,7 +27,8 @@ test.setTimeout(600_000);
 
 const USER = 'dso-menus@example.org';
 const PASSWORD = process.env.IT_DSO_PASSWORD ?? '';
-if (!PASSWORD) throw new Error('Set IT_DSO_PASSWORD, and check the account on the VM first: see the top of this file');
+// Skipped in the suite's own run, which has no test servers.
+test.skip(!PASSWORD, 'Set IT_DSO_PASSWORD, and check the account on the VM first: see the top of this file');
 const AUTH_SUBJECT = 'Your weekly account summary is ready for review';
 const SHOTS = process.env.IT_LAYOUT_SHOTS ?? '';
 const MAIL_ONLY = process.env.IT_LAYOUT_SCREENS === 'mail';

@@ -18,7 +18,7 @@ import { Check, CheckCircle, RotateCcw, UserCheck, UserMinus, UserPlus, X } from
 import { Avatar } from '@/components/ui/avatar';
 import { useTeamPeople } from '@/hooks/use-team-people';
 import { shortName } from '@/lib/team-mailboxes/names';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { toast } from '@/stores/toast-store';
 import { toastWithUndo } from '@/lib/email-action-toast';
 import { emailKeyFor } from '@/lib/thread-utils';

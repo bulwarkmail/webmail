@@ -7,7 +7,7 @@ import type { Email } from '@/lib/jmap/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { receivedLabel, textColorOn } from '@/lib/classification/labels';
 import { useAccountPolicy } from '@/hooks/use-account-policy';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * The classification label a received message carries, when it is one of

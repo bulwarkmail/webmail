@@ -8,7 +8,6 @@ import type { AttachmentExtrasB, EmailReadViewExtrasB } from './plugin-sandbox/a
 // ─── Common ──────────────────────────────────────────────────
 
 export type Disposable = { dispose: () => void };
-export type MaybePromise<T> = T | Promise<T>;
 
 export type PluginType = 'ui-extension' | 'sidebar-app' | 'hook' | 'theme';
 export type PluginStatus = 'installed' | 'enabled' | 'running' | 'disabled' | 'error';
@@ -332,26 +331,7 @@ export interface InstalledPlugin {
 /** Every slot and action surface; see lib/plugin-slot-catalog.ts. */
 export type SlotName = CatalogSlotName;
 
-export interface SlotRegistration {
-  pluginId: string;
-  component: React.ComponentType<Record<string, unknown>>;
-  order: number;
-}
-
 // ─── Plugin API Types ────────────────────────────────────────
-
-export interface ToolbarAction {
-  id: string;
-  label: string;
-  icon?: string;
-  onClick: () => void;
-  order?: number;
-}
-
-export interface BannerFactory {
-  shouldShow: (email: EmailReadView) => boolean;
-  render: React.ComponentType<{ email: EmailReadView }>;
-}
 
 export interface SettingsSection {
   id: string;
@@ -360,47 +340,11 @@ export interface SettingsSection {
   render: React.ComponentType;
 }
 
-export interface ComposerAction {
-  id: string;
-  label: string;
-  icon?: string;
-  onClick: () => void;
-  order?: number;
-}
-
-export interface SidebarWidget {
-  id: string;
-  label: string;
-  render: React.ComponentType;
-  order?: number;
-  /**
-   * For composer sidebars, choose which side of the New Message dialog the
-   * panel renders on. Defaults to `'left'` for backwards compatibility.
-   * Ignored by other sidebar slots.
-   */
-  side?: 'left' | 'right';
-}
-
 export interface ContextMenuItem {
   id: string;
   label: string;
   icon?: string;
   onClick: (emailIds: string[]) => void;
-  order?: number;
-}
-
-export interface AdminPageSection {
-  id: string;
-  label: string;
-  icon?: string;
-  render: React.ComponentType;
-}
-
-export interface CalendarEventAction {
-  id: string;
-  label: string;
-  icon?: string;
-  onClick: (eventData: CalendarEventFormView, helpers: { setVirtualLocation: (url: string) => void }) => void;
   order?: number;
 }
 
@@ -417,14 +361,6 @@ export interface CalendarEventFormView {
   uid?: string;
   /** Attendee email addresses currently on the form. */
   attendees: string[];
-}
-
-export interface KeyboardShortcut {
-  id: string;
-  keys: string;
-  label: string;
-  category: string;
-  handler: () => void;
 }
 
 // ─── Read-Only View Types ────────────────────────────────────
@@ -704,18 +640,6 @@ export interface ContactView {
   anniversaries: { kind: string; date: string }[];
 }
 
-export interface AddressBookView {
-  id: string;
-  name: string;
-  isDefault: boolean;
-}
-
-export interface ContactGroupView {
-  id: string;
-  name: string;
-  memberCount: number;
-}
-
 export interface FileResourceView {
   id: string;
   name: string;
@@ -971,11 +895,6 @@ export type CalendarAlertView =
   | { id: string; eventId: string; eventTitle: string; triggerTime: string }
   | { id: string; taskId: string; taskTitle: string; triggerTime: string };
 
-/** A reminder's toast closed by the user (onCalendarAlertAcknowledge). */
-export type CalendarAlertAcknowledgeView =
-  | { alertId: string; eventId: string }
-  | { alertId: string; taskId: string };
-
 export interface SearchFilters {
   from?: string;
   to?: string;
@@ -986,13 +905,6 @@ export interface SearchFilters {
   inMailbox?: string;
 }
 
-export interface NewEmailNotification {
-  emailId: string;
-  from: { name: string; email: string };
-  subject: string;
-  preview: string;
-}
-
 export interface VacationView {
   isEnabled: boolean;
   subject: string;
@@ -1000,15 +912,6 @@ export interface VacationView {
   textBody: string;
   fromDate: string | null;
   toDate: string | null;
-}
-
-export interface KeyboardEventView {
-  key: string;
-  code: string;
-  ctrlKey: boolean;
-  shiftKey: boolean;
-  altKey: boolean;
-  metaKey: boolean;
 }
 
 /** What `api.app.getInfo()` tells a plugin about the app it runs in. */
@@ -1113,13 +1016,6 @@ export interface SettingsSearchResult {
 
 /** The user's preferences `api.app.getSettings()` shares: plain values by setting name. */
 export type AppSettingsView = Record<string, string | number | boolean | number[] | string[]>;
-
-export interface AppConfigView {
-  appName: string;
-  demoMode: boolean;
-  stalwartFeaturesEnabled: boolean;
-  oauthEnabled: boolean;
-}
 
 export interface FileInfo {
   name: string;

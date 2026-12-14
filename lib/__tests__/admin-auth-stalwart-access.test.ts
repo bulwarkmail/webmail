@@ -141,7 +141,7 @@ describe('admin auth route - stalwartAdminAccess modes (#870)', () => {
       const login = await callPost({ stalwartAuth: true });
       expect(login.status).toBe(200);
       expect(setAdminSessionCookie).toHaveBeenCalledTimes(1);
-      expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart' }, '127.0.0.1');
+      expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart' }, '127.0.0.1', expect.objectContaining({ via: 'superuser' }));
     });
   });
 
@@ -200,6 +200,7 @@ describe('admin auth route - stalwartAdminAccess modes (#870)', () => {
         'admin.login_failed',
         expect.objectContaining({ method: 'stalwart', reason: 'auto_login_disabled', mode: 'password' }),
         '127.0.0.1',
+        null,
       );
     });
 

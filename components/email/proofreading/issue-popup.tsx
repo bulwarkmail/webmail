@@ -14,6 +14,7 @@ import { issueNavigationKey } from "./text-check-extension";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import type { DismissAction, PlacedIssue } from "@/lib/proofreading/composer-proofreader";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import type { IssuePopupState } from "./use-proofreading";
 import { IssueActions } from "./issue-actions";
 
@@ -82,16 +83,10 @@ export function IssuePopup({ state, issue, anchor, onApply, onDismiss, onClose, 
   }, [state, issue.key]);
 
   // A click anywhere else closes it (a click on another underline opens that one).
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (ref.current?.contains(target)) return;
-      if (target?.closest?.("[data-text-issue]")) return;
-      onClose(false);
-    };
-    document.addEventListener("mousedown", onDown, true);
-    return () => document.removeEventListener("mousedown", onDown, true);
-  }, [onClose]);
+  useOutsidePress(true, [ref], (e) => {
+    if ((e.target as Element | null)?.closest?.("[data-text-issue]")) return;
+    onClose(false);
+  }, { capture: true });
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {

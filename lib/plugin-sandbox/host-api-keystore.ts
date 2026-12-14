@@ -12,6 +12,7 @@
 // keystore:locked, keystore:invalid, keystore:failed.
 
 import type { InstalledPlugin } from '../plugin-types';
+import type { ApiMethod, ApiMethods } from './api-method';
 import type { DesktopKeystoreBridge, DesktopKeystoreCertificate, DesktopKeystoreUseOptions } from '../desktop/types';
 import { keystoreOffByDesktopPolicy } from '../desktop/policy';
 import { holdForUser } from './host-dialog';
@@ -29,15 +30,6 @@ const MAX_PEER_KEY = 256;
 const HASHES = new Set(['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']);
 const SIGN_SCHEMES = new Set(['rsa-pkcs1', 'rsa-pss', 'ecdsa']);
 const DECRYPT_SCHEMES = new Set(['rsa-pkcs1', 'rsa-oaep']);
-
-export const KEYSTORE_PERMS = {
-  'keystore.list': 'keystore',
-  'keystore.sign': 'keystore',
-  'keystore.decrypt': 'keystore',
-  'keystore.agree': 'keystore',
-} as const;
-
-export const KEYSTORE_METHODS: readonly string[] = Object.keys(KEYSTORE_PERMS);
 
 function desktopKeystore(): DesktopKeystoreBridge | undefined {
   if (typeof window === 'undefined' || keystoreOffByDesktopPolicy()) return undefined;
@@ -107,7 +99,7 @@ function codeOnly(error: unknown): Error {
   return new Error(code ?? 'keystore:failed');
 }
 
-export async function doKeystoreCall(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
+async function doKeystoreCall(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
   const keystore = desktopKeystore();
   // A browser, a build without the helper, a plugin on an older shell.
   if (!keystore) throw new Error('keystore:unsupported');
@@ -132,7 +124,7 @@ export async function doKeystoreCall(plugin: InstalledPlugin, method: string, ar
   // way one of its own dialogs does, so a card's PIN during onRenderEmailBody doesn't
   // count towards auto-disable. Not for a list: it never touches a card, and a plugin
   // shouldn't be able to stop the timer with it. The hold has an absolute deadline
-  // (plugin-hooks.ts), and the shell gives up on a stuck call before that.
+  // (plugin-hook-bus.ts), and the shell gives up on a stuck call before that.
   const release = method === 'keystore.list' ? () => {} : holdForUser(plugin.id);
   try {
     return await run();
@@ -142,3 +134,15 @@ export async function doKeystoreCall(plugin: InstalledPlugin, method: string, ar
     release();
   }
 }
+
+/** The OS certificate store: never for an untrusted plugin, whatever it declares. */
+function keystoreMethod(method: string): ApiMethod {
+  return { permission: 'keystore', privileged: true, run: (plugin, args) => doKeystoreCall(plugin, method, args) };
+}
+
+export const KEYSTORE_METHODS: ApiMethods = {
+  'keystore.list': keystoreMethod('keystore.list'),
+  'keystore.sign': keystoreMethod('keystore.sign'),
+  'keystore.decrypt': keystoreMethod('keystore.decrypt'),
+  'keystore.agree': keystoreMethod('keystore.agree'),
+};

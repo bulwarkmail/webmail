@@ -1,13 +1,14 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, RotateCcw, Trash2 } from '@/components/icons';
+import { ChevronDown, ChevronRight, Plus, RotateCcw, X } from '@/components/icons';
 import { SettingsSection } from '@/components/settings/settings-section';
 import { TemplateBodyPreview } from '@/components/templates/template-body-preview';
 import { Button } from '@/components/ui/button';
 import type { OrgTemplate } from '@/lib/admin/organisation-policy';
 import { restrictionKeysForPage } from '@/lib/admin/restriction-keys';
-import { cn, generateUUID } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { generateUUID } from '@/lib/uuid';
 import { RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -43,7 +44,7 @@ function TemplateEditor({ template, onChange, onRemove }: {
           {template.category && <span className="max-w-[40%] shrink-0 truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">{template.category}</span>}
         </button>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-8 shrink-0 px-2 hover:text-red-600" aria-label={`Remove ${template.name || 'template'}`}>
-          <Trash2 className="h-4 w-4" />
+          <X className="h-4 w-4" />
         </Button>
       </div>
       {!template.name.trim() && (

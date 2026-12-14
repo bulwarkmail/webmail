@@ -3,17 +3,18 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, Folder } from '@/components/icons';
-import { useSettingsStore, effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-state';
 import { SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
 import { LayoutPreview, useOptionPreview } from './layout-preview';
-import { cn, buildMailboxTree } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { buildMailboxTree } from '@/lib/mailbox-tree';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
 import { hiddenSharedMailIds, setSharedMailAccountHidden } from '@/lib/shared-mail-visibility';
 import { sharedMailOrderIds, sortSharedMailAccounts } from '@/lib/shared-mail-order';
 import { localizeMailboxName } from '@/lib/mailbox-label';
-import { COMPOSE_PLACEMENTS, type ComposePlacement } from '@/lib/compose-placement';
 
 const INTERFACE_LAYOUT_KEYS: Record<InterfaceLayout, string> = {
   default: 'default',
@@ -126,23 +127,12 @@ export function LayoutSection() {
 export function SidebarSection() {
   const t = useTranslations('settings.appearance');
   const tP3 = useTranslations('mail_p3_conv');
-  const { sidebarAccountSwitcher, composePlacement, showRailAccountList, colorfulSidebarIcons, showFolderTotalCount, interfaceLayout, updateSetting } = useSettingsStore();
+  const { sidebarAccountSwitcher, showRailAccountList, colorfulSidebarIcons, showFolderTotalCount, interfaceLayout, updateSetting } = useSettingsStore();
   const accounts = useAccountStore(s => s.accounts);
   const multiAccount = accounts.length > 1;
 
   return (
     <SettingsSection id="sidebar" title={t('sections.sidebar')}>
-      {/* Mountain View has its own Compose button in the folder column. */}
-      {interfaceLayout !== 'mountain-view' && (
-        <SettingItem label={t('compose_placement.label')} description={t('compose_placement.description')}>
-          <RadioGroup
-            value={composePlacement}
-            onChange={(value) => updateSetting('composePlacement', value as ComposePlacement)}
-            options={COMPOSE_PLACEMENTS.map((value) => ({ value, label: t(`compose_placement.${value}`) }))}
-          />
-        </SettingItem>
-      )}
-
       <SettingItem label={t('sidebar_account_switcher.label')} description={tP3('sidebar_account_switcher_description')}>
         <ToggleSwitch
           checked={sidebarAccountSwitcher}

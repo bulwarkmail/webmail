@@ -6,7 +6,8 @@
 
 import type { Email } from '../../jmap/types';
 import type { IJMAPClient } from '../../jmap/client-interface';
-import { useEmailStore, type EmailRestoreBatch, type BatchActionTarget } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { type EmailRestoreBatch, type BatchActionTarget } from '@/stores/email/types';
 import { useSettingsStore } from '@/stores/settings-store';
 import { isArchiveActionEnabled } from '../../archive-gate';
 import { recordUndo, runUndo } from '../../undo-history';

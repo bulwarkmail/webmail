@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BatchTagButton } from '../batch-tag-button';
-import { useSettingsStore, type KeywordDefinition } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 
 // The selection toolbar's tag menu sits at the end of <body>. The focus has
 // to go into it, the arrow keys walk the tags, and Escape hands the focus
