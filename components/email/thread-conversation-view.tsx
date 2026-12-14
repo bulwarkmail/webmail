@@ -5,7 +5,7 @@ import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
-import { stripBidiControls } from "@/lib/bidi";
+
 import { emailListDate } from "@/lib/email-date";
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
 import { findVerificationCode, verificationCodeBodyText } from "@/lib/verification-code";
@@ -15,7 +15,7 @@ import { useInAppBlobPreview } from "./in-app-blob-preview";
 import { StructuredMailCards } from "./structured-mail/structured-mail-cards";
 import { BookingCalendarActions } from "./structured-mail/booking-calendar-actions";
 import { useStructuredMail } from "./structured-mail/use-structured-mail";
-import { attachmentIcon } from "./attachment-chips";
+
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { ImportanceChip } from "./importance-chip";
@@ -33,7 +33,7 @@ import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/date-format";
-import { formatFileSize } from "@/lib/file-size";
+
 import { cn } from "@/lib/cn";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { IconButton } from "@/components/ui/icon-button";
@@ -47,8 +47,6 @@ import {
   Forward,
   Paperclip,
   Star,
-  Download,
-  Eye,
   CalendarClock,
   Pencil,
   Trash2,
@@ -61,13 +59,13 @@ import { CONVERSATION_MESSAGE_ATTR, conversationPrintSource, focusedConversation
 import { ConversationMessageMenu } from "./conversation-message-menu";
 import { MessagePrint } from "./message-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
-import { CloudUpload } from "@/components/icons";
+
 import { SaveToFilesDialog, type SaveableAttachment } from "./save-to-files-dialog";
 import { usePolicyStore } from "@/stores/policy-store";
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
 import { useSettingsStore } from "@/stores/settings-store";
 import { densityShowsAvatar } from "@/lib/density";
-import { useContactStore } from "@/stores/contact-store";
+
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { type EmailBlobContext } from "@/stores/email/types";
@@ -75,8 +73,8 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import { useAccountStore } from "@/stores/account-store";
 import { isSelfSent, ownReplyAddresses } from "@/lib/reply-recipients";
-import { isFilePreviewable } from "@/lib/file-preview";
-import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
+
+import { useWopiStatus } from "@/hooks/use-wopi-status";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
@@ -88,17 +86,19 @@ import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
-import { decodedAttachmentParts, tnefDecoded, type EffectiveAttachment } from "@/hooks/use-effective-attachments";
+import { decodedAttachmentParts, tnefDecoded } from "@/hooks/use-effective-attachments";
 import { useAttachmentActions } from "@/hooks/use-attachment-actions";
 import { isTnefAttachment } from "@/lib/tnef";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
+import { useConversationExternalContent } from "./use-conversation-external-content";
+import { renderConversationAttachments, type ConversationAttachment } from "./conversation-attachments";
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { emailToReadView } from "@/lib/plugin-projection";
-import { AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
-import { useRemoteContentBlockedByOrg, useRemoteContentChecks } from "@/hooks/use-third-party-mode";
+import { ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
+import { useRemoteContentBlockedByOrg } from "@/hooks/use-third-party-mode";
 import { ConversationHeaderActions, type ConversationActions } from "./conversation-header-actions";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
-import { ROW_ITEM_ATTR, ROW_MORE_ATTR, useFirstRowLimit } from "@/hooks/use-first-row-limit";
+import { useFirstRowLimit } from "@/hooks/use-first-row-limit";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
@@ -131,60 +131,6 @@ interface ThreadConversationViewProps {
    * list row offers them: Archive, Delete, Move and ⋮ with the rest.
    */
   actions?: ConversationActions;
-}
-
-/**
- * Whether a conversation message may load remote content: the user's policy,
- * a trusted sender, or a one-off "load" for that message.
- */
-export function useConversationExternalContent() {
-  const externalContentPolicy = useSettingsStore((state) => state.externalContentPolicy);
-  const addTrustedSender = useSettingsStore((state) => state.addTrustedSender);
-  const isSenderTrusted = useSettingsStore((state) => state.isSenderTrusted);
-  const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
-  const isTrustedAddressBookSender = useContactStore((state) => state.isTrustedAddressBookSender);
-  const addToTrustedSendersBook = useContactStore((state) => state.addToTrustedSendersBook);
-  const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
-  const [allowedIds, setAllowedIds] = useState<Set<string>>(new Set());
-  // No third-party traffic (#903), or the organisation locked "block" for
-  // the message's own account: nothing remote loads and nothing offers to.
-  // Also held back until that account's policy is known.
-  const remoteContent = useRemoteContentChecks();
-
-  const allow = useCallback((emailId: string) => {
-    setAllowedIds(prev => new Set(prev).add(emailId));
-  }, []);
-
-  const isAllowed = (email: Email) => {
-    const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    const senderIsTrusted = senderEmail
-      ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
-      : false;
-    if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    return externalContentPolicy === 'allow' || !!senderIsTrusted || allowedIds.has(email.id);
-  };
-
-  // A winmail.dat's or an attached message's body: its From line is text the
-  // message brings along, so no sender's trust covers it.
-  const isAllowedUntrusted = (email: Email) => {
-    if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
-    return externalContentPolicy === 'allow' || allowedIds.has(email.id);
-  };
-
-  const trustSender = (email: Email) => {
-    const senderEmail = email.from?.[0]?.email?.toLowerCase();
-    if (!senderEmail || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
-    return () => {
-      if (trustedSendersAddressBook && client) {
-        addToTrustedSendersBook(client, senderEmail).catch(console.error);
-      } else {
-        addTrustedSender(senderEmail);
-      }
-      allow(email.id);
-    };
-  };
-
-  return { isAllowed, isAllowedUntrusted, allow, trustSender };
 }
 
 export function ThreadConversationView({
@@ -580,76 +526,27 @@ function EmailCard({
               each puts its icon over its name instead of wrapping Forward
               onto a line of its own. */}
           <div className="@container/actions px-4 pb-4 flex flex-wrap gap-2" data-conversation-message-actions="" data-plugin-list-avoid="">
-            {onEditDraft && (
+            {([
+              [onEditDraft, Pencil, "email_viewer.edit_draft"],
+              [onDiscardDraft, Trash2, "email_composer.discard"],
+              [onReply, Reply, "email_viewer.reply"],
+              [onReplyAll, ReplyAll, "email_viewer.reply_all"],
+              [onForward, Forward, "email_viewer.forward"],
+            ] as const).map(([run, Icon, label]) => run && (
               <Button
+                key={label}
                 variant="outline"
                 size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onEditDraft();
+                  run();
                 }}
                 className={MESSAGE_ACTION_CLASS}
               >
-                <Pencil className={MESSAGE_ACTION_ICON_CLASS} />
-                {t("email_viewer.edit_draft")}
+                <Icon className={MESSAGE_ACTION_ICON_CLASS} />
+                {t(label)}
               </Button>
-            )}
-            {onDiscardDraft && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDiscardDraft();
-                }}
-                className={MESSAGE_ACTION_CLASS}
-              >
-                <Trash2 className={MESSAGE_ACTION_ICON_CLASS} />
-                {t("email_composer.discard")}
-              </Button>
-            )}
-            {onReply && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onReply();
-                }}
-                className={MESSAGE_ACTION_CLASS}
-              >
-                <Reply className={MESSAGE_ACTION_ICON_CLASS} />
-                {t("email_viewer.reply")}
-              </Button>
-            )}
-            {onReplyAll && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onReplyAll();
-                }}
-                className={MESSAGE_ACTION_CLASS}
-              >
-                <ReplyAll className={MESSAGE_ACTION_ICON_CLASS} />
-                {t("email_viewer.reply_all")}
-              </Button>
-            )}
-            {onForward && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onForward();
-                }}
-                className={MESSAGE_ACTION_CLASS}
-              >
-                <Forward className={MESSAGE_ACTION_ICON_CLASS} />
-                {t("email_viewer.forward")}
-              </Button>
-            )}
+            ))}
             {/* One ⋮ per message: message and plugin actions share it. */}
             <ConversationMessageMenu
               email={email}
@@ -699,15 +596,6 @@ interface ConversationEmailBodyProps {
   className?: string;
   /** Shown inside the reader's message card, whose colour mail in the app's colours takes. */
   onCard?: boolean;
-}
-
-/** An attachment chip of a conversation message: a part of it, or one decoded in the browser. */
-interface ConversationAttachment {
-  blobId?: string;
-  name?: string;
-  type: string;
-  size: number;
-  decoded?: EffectiveAttachment;
 }
 
 /**
@@ -957,104 +845,12 @@ export function ConversationEmailBody({
           warning, above the other notices and the body, on one line; the
           rest behind "Show N more". Inline images stay in the body, so a
           message with only those has none. */}
-      {visibleAttachments.length > 0 && (
-        <div
-          data-conversation-attachments=""
-          style={bodyStyle ? { paddingTop: '0.25rem', paddingBottom: '0.25rem' } : { paddingInline: 'var(--density-card-p)', paddingTop: 'var(--density-card-p)' }}
-        >
-          <div ref={attachmentRow.ref} className="flex flex-wrap items-center gap-2">
-            {shownAttachments.map((attachment, idx) => {
-              const { icon: Icon, className: iconClass } = attachmentIcon(attachment.type, attachment.name);
-              const isPreviewable = isFilePreviewable(attachment.name, attachment.type)
-                || (!!attachment.blobId && canWopiOpen(wopiStatus, attachment.name));
-              // Without downloads, whatever can be previewed is, and nothing else opens.
-              const opensPreview = isPreviewable && (mailAttachmentAction === 'preview' || devices.noDownloads);
-              const locked = devices.noDownloads && !opensPreview;
-              return (
-                <span key={idx} {...{ [ROW_ITEM_ATTR]: "" }} className="inline-flex min-w-0 max-w-full items-center">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (locked) return;
-                    if (attachment.decoded) void openDecodedPart(attachment.decoded);
-                    else if (attachment.blobId) onDownloadAttachment?.(attachment.blobId, attachment.name || 'attachment', attachment.type, source);
-                  }}
-                  aria-disabled={locked || undefined}
-                  title={locked ? t('device_policy.downloads_off') : opensPreview ? t('files.preview') : t('email_viewer.download')}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted hover:bg-muted/80 transition-colors text-sm"
-                >
-                  <Icon className={cn("w-4 h-4", iconClass)} />
-                  {/* The action, for screen readers: the visible name alone
-                      doesn't say whether the button previews or downloads. */}
-                  <span className="sr-only">{opensPreview ? t('files.preview') : t('email_viewer.download')}</span>{' '}
-                  <span className="truncate max-w-[150px]">{attachment.name ? stripBidiControls(attachment.name) : 'Attachment'}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {formatFileSize(attachment.size)}
-                  </span>
-                  {opensPreview ? (
-                    <Eye className="w-4 h-4 text-muted-foreground" />
-                  ) : locked ? null : (
-                    <Download className="w-4 h-4 text-muted-foreground" />
-                  )}
-                </button>
-                {blobClient && attachment.blobId && !phishingMarked && canEditAttachment(attachment.name) && (
-                  <button
-                    type="button"
-                    title={t('desktopEdit.edit')}
-                    aria-label={t('desktopEdit.edit_named', { name: stripBidiControls(attachment.name ?? '') })}
-                    className="-ms-1.5 self-center rounded-lg p-2 text-muted-foreground hover:text-foreground"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const { blobId } = attachment;
-                      if (!blobId) return;
-                      void editAttachment({
-                        key: `mail:${editAccount}:${email.id}:${blobId}`,
-                        name: attachment.name ?? 'attachment',
-                        type: attachment.type,
-                        account: editAccount,
-                        source: { kind: 'mail', emailId: email.id, ownerAccountId: accountId },
-                        load: () => blobClient.fetchBlobArrayBuffer(blobId, undefined, undefined, accountId),
-                      });
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                )}
-                {canSaveToFiles && attachment.blobId && (
-                  <IconButton
-                    label={t('email_viewer.save_to_files.title')}
-                    className="-ms-1.5 self-center text-muted-foreground hover:text-foreground"
-                    onClick={(e) => { e.stopPropagation(); setSaveToFilesTarget(attachment); }}
-                  >
-                    <CloudUpload className="h-4 w-4" />
-                  </IconButton>
-                )}
-                <AttachmentPluginMenu emailId={email.id} attachment={attachment} className="-ms-1.5 self-center p-2 rounded-lg" />
-                </span>
-              );
-            })}
-            {hiddenAttachments.length > 0 && (
-              <button
-                type="button"
-                {...{ [ROW_MORE_ATTR]: "" }}
-                onClick={(e) => { e.stopPropagation(); setAttachmentsExpanded(true); }}
-                className="px-3 py-2 rounded-lg text-sm text-primary hover:bg-muted transition-colors"
-              >
-                {t('email_viewer.attachments_show_more', { count: hiddenAttachments.length })}
-              </button>
-            )}
-            {attachmentsExpanded && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setAttachmentsExpanded(false); }}
-                className="px-3 py-2 rounded-lg text-sm text-primary hover:bg-muted transition-colors"
-              >
-                {t('email_viewer.attachments_show_fewer')}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      {renderConversationAttachments({
+         accountId, attachmentRow, attachmentsExpanded, blobClient, bodyStyle, canEditAttachment, canSaveToFiles,
+         devices, editAccount, editAttachment, email, hiddenAttachments, mailAttachmentAction, onDownloadAttachment,
+         openDecodedPart, phishingMarked, setAttachmentsExpanded, setSaveToFilesTarget, shownAttachments, source, t,
+         visibleAttachments, wopiStatus,
+      })}
       {/* External content warning */}
       {hasBlockedContent && !bodyExternalAllowed && !pluginBody.blockExternal && emailContent.isHtml && (
         <div className="px-4 py-2 bg-muted/50 flex items-center justify-between text-sm" data-testid="external-content-notice">
