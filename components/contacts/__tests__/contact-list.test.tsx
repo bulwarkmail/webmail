@@ -4,7 +4,7 @@ import { ContactList } from '../contact-list';
 import { exportContacts } from '../contact-export';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
-import type { BlobBatch } from '@/lib/jmap/client-interface';
+import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { ContactCard } from '@/lib/jmap/types';
 
 function makeContact(overrides: Partial<ContactCard> & { id: string }): ContactCard {

@@ -1,0 +1,65 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+import type { Email } from "@/lib/jmap/types";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useContactStore } from "@/stores/contact-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { useRemoteContentChecks } from "@/hooks/use-third-party-mode";
+
+/**
+ * Whether a conversation message may load remote content: the user's policy,
+ * a trusted sender, or a one-off "load" for that message.
+ */
+export function useConversationExternalContent() {
+  const externalContentPolicy = useSettingsStore((state) => state.externalContentPolicy);
+  const addTrustedSender = useSettingsStore((state) => state.addTrustedSender);
+  const isSenderTrusted = useSettingsStore((state) => state.isSenderTrusted);
+  const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
+  const isTrustedAddressBookSender = useContactStore((state) => state.isTrustedAddressBookSender);
+  const addToTrustedSendersBook = useContactStore((state) => state.addToTrustedSendersBook);
+  const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
+  const [allowedIds, setAllowedIds] = useState<Set<string>>(new Set());
+  // No third-party traffic (#903), or the organisation locked "block" for
+  // the message's own account: nothing remote loads and nothing offers to.
+  // Also held back until that account's policy is known.
+  const remoteContent = useRemoteContentChecks();
+
+  const allow = useCallback((emailId: string) => {
+    setAllowedIds(prev => new Set(prev).add(emailId));
+  }, []);
+
+  const isAllowed = (email: Email) => {
+    const senderEmail = email.from?.[0]?.email?.toLowerCase();
+    const senderIsTrusted = senderEmail
+      ? isSenderTrusted(senderEmail) || (trustedSendersAddressBook && isTrustedAddressBookSender(senderEmail))
+      : false;
+    if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
+    return externalContentPolicy === 'allow' || !!senderIsTrusted || allowedIds.has(email.id);
+  };
+
+  // A winmail.dat's or an attached message's body: its From line is text the
+  // message brings along, so no sender's trust covers it.
+  const isAllowedUntrusted = (email: Email) => {
+    if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
+    // As in the reader: a load for this message counts only under "ask";
+    // "block" offers none, and trusting the sender doesn't cover this body.
+    return externalContentPolicy === 'allow' || (externalContentPolicy === 'ask' && allowedIds.has(email.id));
+  };
+
+  const trustSender = (email: Email) => {
+    const senderEmail = email.from?.[0]?.email?.toLowerCase();
+    if (!senderEmail || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
+    return () => {
+      if (trustedSendersAddressBook && client) {
+        addToTrustedSendersBook(client, senderEmail).catch(console.error);
+      } else {
+        addTrustedSender(senderEmail);
+      }
+      allow(email.id);
+    };
+  };
+
+  return { isAllowed, isAllowedUntrusted, allow, trustSender };
+}

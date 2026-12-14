@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useEmailStore, annotateScheduledEmail, annotateScheduledEmails } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { annotateScheduledEmail, annotateScheduledEmails } from '@/stores/email/scheduled';
 import type { Email } from '@/lib/jmap/types';
 
 function makeEmail(id: string, threadId = `thread-${id}`): Email {

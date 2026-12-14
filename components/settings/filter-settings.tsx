@@ -1,6 +1,7 @@
 "use client";
 
 import { MoveButtons } from "@/components/ui/move-buttons";
+import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
@@ -25,7 +26,8 @@ import { forwardsAround, inRunOrder, worstCaseForwards } from "@/lib/filters/for
 import { isPeriodBoundary, periodStatus, supportsPeriods } from "@/lib/sieve/period";
 import { supportsRegex } from "@/lib/sieve/regex";
 import { isManagedScriptName } from "@/lib/sieve/generator";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/date-format";
 import { useVacationStore } from "@/stores/vacation-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { runRuleOnScope, type ApplyScope } from "@/lib/filters/rule-scope";
@@ -264,8 +266,6 @@ export function FilterSettings() {
   const [showSieveEditor, setShowSieveEditor] = useState(false);
   // A rule or part of the script the editor can't show as a rule, read-only.
   const [scriptView, setScriptView] = useState<{ title: string; note?: string; script: string; editable: boolean } | null>(null);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const draggedIndexRef = useRef<number | null>(null);
 
   // A message can collect only so many forwards on this server. The rules run
   // in the order listed, behind the out of office forwarding, and one that
@@ -434,33 +434,11 @@ export function FilterSettings() {
     [client, validateScript]
   );
 
-  const handleDragStart = useCallback(
-    (e: React.DragEvent, index: number) => {
-      draggedIndexRef.current = index;
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", String(index));
-    },
-    []
-  );
-
-  const handleDragOver = useCallback(
-    (e: React.DragEvent, index: number) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      setDragOverIndex(index);
-    },
-    []
-  );
-
   // Dragging and the Move up / Move down buttons both end here.
   const moveRule = useCallback(
     async (fromIndex: number, dropIndex: number) => {
-      if (fromIndex === dropIndex || dropIndex < 0 || dropIndex >= rules.length) return;
       const previousOrder = rules.map((r) => r.id);
-      const newOrder = [...previousOrder];
-      const [moved] = newOrder.splice(fromIndex, 1);
-      newOrder.splice(dropIndex, 0, moved);
-      reorderRules(newOrder);
+      reorderRules(moveItem(previousOrder, fromIndex, dropIndex));
 
       if (client) {
         try {
@@ -473,22 +451,7 @@ export function FilterSettings() {
     },
     [rules, reorderRules, client, saveFilters, tNotifications]
   );
-
-  const handleDrop = useCallback(
-    async (e: React.DragEvent, dropIndex: number) => {
-      e.preventDefault();
-      setDragOverIndex(null);
-      const fromIndex = draggedIndexRef.current;
-      if (fromIndex === null) return;
-      await moveRule(fromIndex, dropIndex);
-    },
-    [moveRule]
-  );
-
-  const handleDragEnd = useCallback(() => {
-    draggedIndexRef.current = null;
-    setDragOverIndex(null);
-  }, []);
+  const reorder = useListReorder(rules.length, useCallback((from: number, to: number) => void moveRule(from, to), [moveRule]));
 
   if (!isSupported) {
     return (
@@ -612,14 +575,10 @@ export function FilterSettings() {
                   key={rule.id}
                   data-testid="filter-rule"
                   data-rule-id={rule.id}
-                  draggable={!readonly}
-                  onDragStart={readonly ? undefined : (e) => handleDragStart(e, index)}
-                  onDragOver={readonly ? undefined : (e) => handleDragOver(e, index)}
-                  onDrop={readonly ? undefined : (e) => handleDrop(e, index)}
-                  onDragEnd={readonly ? undefined : handleDragEnd}
+                  {...(readonly ? { draggable: false } : reorder.rowProps(index))}
                   className={cn(
                     "group flex items-center gap-3 py-3 border-b border-border transition-colors",
-                    dragOverIndex === index && "bg-primary/5",
+                    reorder.dragOverIndex === index && "bg-primary/5",
                   )}
                 >
                   {readonly ? (
@@ -651,7 +610,7 @@ export function FilterSettings() {
                         index={index}
                         count={rules.length}
                         name={rule.name}
-                        onMove={(from, to) => void moveRule(from, to)}
+                        onMove={reorder.move}
                         className="sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
                       />
                       <ToggleSwitch checked={rule.enabled} onChange={() => void handleToggle(rule.id)} ariaLabel={rule.name} />

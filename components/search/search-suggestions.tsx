@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { X, History } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui/avatar";
 import { splitHighlight, type ContactSuggestion, type SearchSuggestion } from "@/lib/search-suggestions";
 

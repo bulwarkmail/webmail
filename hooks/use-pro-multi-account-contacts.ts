@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useContactStore, type ContactAccountClient } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
+import { connectedAccountClients } from "@/lib/connected-account-clients";
 
 /**
  * Pro-shell counterpart to [[useProMultiAccountCalendars]] - aggregates
@@ -25,18 +26,10 @@ export function useProMultiAccountContacts(): {
 
   const enabled = proInterface || isEmbedded;
 
-  const accountClients = useMemo(() => {
-    if (!enabled) return [];
-    const getClientForAccount = useAuthStore.getState().getClientForAccount;
-    const pairs: ContactAccountClient[] = [];
-    for (const account of accounts) {
-      if (!account.isConnected) continue;
-      const client = getClientForAccount(account.id);
-      if (!client || !client.supportsContacts()) continue;
-      pairs.push({ localAccountId: account.id, client });
-    }
-    return pairs;
-  }, [enabled, accounts]);
+  const accountClients = useMemo(
+    () => (enabled ? connectedAccountClients(accounts, (client) => client.supportsContacts()) : []),
+    [enabled, accounts],
+  );
 
   // Told to the store first, so a refresh asked for by one login (at a switch,
   // after a share) lists them all instead of replacing the list with its own.

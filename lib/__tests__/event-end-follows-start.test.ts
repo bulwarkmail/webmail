@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shiftedEnd } from '@/components/calendar/event-modal';
+import { shiftedEnd } from '@/lib/calendar-event-form-values';
 
 const d = (s: string) => new Date(s);
 

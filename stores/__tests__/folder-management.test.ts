@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import type { Mailbox } from '@/lib/jmap/types';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { UNIFIED_MAILBOX_IDS } from '@/lib/jmap/types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { mailboxToView } from '@/lib/plugin-mail-hooks';
@@ -34,7 +34,7 @@ function makeMailbox(overrides: Partial<Mailbox> = {}): Mailbox {
 }
 
 function makeMockClient(overrides: Record<string, unknown> = {}) {
-  return {
+  return makeClientDouble({
     getAccountId: vi.fn().mockReturnValue('account-a'),
     getServerUrl: vi.fn().mockReturnValue('https://mail.example.test'),
     createMailbox: vi.fn().mockResolvedValue(makeMailbox({ id: 'mb-new' })),
@@ -42,7 +42,7 @@ function makeMockClient(overrides: Record<string, unknown> = {}) {
     deleteMailbox: vi.fn().mockResolvedValue(undefined),
     getAllMailboxes: vi.fn().mockResolvedValue([]),
     ...overrides,
-  } as unknown as IJMAPClient;
+  });
 }
 
 describe('email-store folder management', () => {

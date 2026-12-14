@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { AlertTriangle, ArrowLeft } from '@/components/icons';
 import { useAdminLocation } from '@/hooks/use-admin-navigation';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { AdminLink } from './admin-link';
 import { useAdminShell } from './shell-context';
 

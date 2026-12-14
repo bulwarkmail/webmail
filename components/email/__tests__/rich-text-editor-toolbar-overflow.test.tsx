@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
-import { RichTextEditor, formattingFoldCount } from '../rich-text-editor';
+import { RichTextEditor } from '../rich-text-editor';
+import { formattingFoldCount } from '../rich-text-toolbar';
 
 // The formatting toolbar keeps one row: in a narrow composer (585 px at
 // 1280x720) it wrapped to two and took the body's room. What doesn't fit goes

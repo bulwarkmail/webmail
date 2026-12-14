@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // The admin policy's archiveActionEnabled gate (#1257): off, Bulwark offers no
 // Archive action anywhere. vitest.setup.ts renders labels as their raw keys.
@@ -14,7 +15,8 @@ const { EmailHoverActions } = await import('../email-hover-actions');
 const { MvListToolbar } = await import('../mv-list-toolbar');
 const { KeyboardShortcutsModal } = await import('@/components/keyboard-shortcuts-modal');
 const { usePolicyStore } = await import('@/stores/policy-store');
-const { useEmailStore, ensureArchiveMailbox } = await import('@/stores/email-store');
+const { useEmailStore } = await import('@/stores/email-store');
+const { ensureArchiveMailbox } = await import('@/stores/email/archive');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
@@ -144,9 +146,9 @@ describe('the Archive action gate', () => {
 
   it('the Archive folder: with the gate on it is created when missing', async () => {
     const archive = { ...inbox, id: 'archive', name: 'Archive', role: 'archive' } as Mailbox;
-    const client = { createMailbox: vi.fn().mockResolvedValue(archive) };
+    const client = makeClientDouble({ createMailbox: vi.fn().mockResolvedValue(archive) });
     await expect(ensureArchiveMailbox({
-      client: client as never, mailboxes: [inbox], selectedMailboxId: 'inbox',
+      client, mailboxes: [inbox], selectedMailboxId: 'inbox',
       refresh: async () => [inbox, archive],
     })).resolves.toMatchObject({ id: 'archive' });
     expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, undefined, { role: 'archive' });

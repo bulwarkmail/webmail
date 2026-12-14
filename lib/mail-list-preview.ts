@@ -1,5 +1,5 @@
 import { htmlToPlainText } from '@/lib/html-to-text';
-import { cleanPreview } from '@/lib/utils';
+import { cleanPreview } from '@/lib/preview-text';
 
 const HTML_PREVIEW_PREFIX = /^(?:<!doctype\s+html\b|<!--|<(?:html|head|body|style|script|meta|title|table|tbody|thead|tfoot|tr|td|th|div|p|span|br|a|img|section|article|h[1-6]|ul|ol|li)(?=[\s/>]))/i;
 

@@ -1,10 +1,13 @@
 "use client";
 
+import { groupEventsByDay, type AgendaDay } from "@/lib/calendar-event-days";
+import { useCalendarMap } from "./use-grid-days";
 import { useMemo, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { addDays, format, isSameDay, parseISO } from "date-fns";
 import type { Calendar, CalendarEvent, CalendarTask } from "@/lib/jmap/types";
-import { useCalendarStore, type CalendarViewMode } from "@/stores/calendar-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
@@ -12,15 +15,13 @@ import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { PrintRoot } from "@/components/print/print-root";
 import { Check, CheckSquare, Square } from "@/components/icons";
-import { getEventColor } from "./event-card";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { buildRecurrenceSummary } from "./recurrence-editor";
 import { formatEventAlertsLabel } from "./alert-list-editor";
 import { STATUS_LABEL } from "./rsvp-buttons";
 import { filterTasksForList } from "./task-list-view";
 import {
-  buildTimedFullDayWeekSegments,
   buildWeekSegments,
-  buildWeekSegmentsRaw,
   getEventDisplayEndDate,
   getEventEndDate,
   getEventStartDate,
@@ -28,9 +29,9 @@ import {
   getTimedEventBoundsForDay,
   isTimedEventFullDayOnDate,
   layoutOverlappingEvents,
-  packWeekSegments,
 } from "@/lib/calendar-utils";
-import { formatDisplayHour, remapSegmentsToShownDays, resolveDisplayHours, resolveWorkingDays, type DisplayHours } from "@/lib/calendar-display-range";
+import { formatDisplayHour, resolveDisplayHours, type DisplayHours } from "@/lib/calendar-display-range";
+import { useWeekDays, useAllDayLayout } from "./use-week-layout";
 import { groupTasksByDueDay } from "@/lib/calendar-tasks";
 import { eventOrganizer, getParticipantList, isDeclinedByUser } from "@/lib/calendar-participants";
 import { findMeetingLink, primaryLocationName } from "@/lib/event-links";
@@ -40,11 +41,9 @@ import {
   PRINT_PAGE_HEIGHT_MM,
   formatPrintTimeZone,
   isCompactTimeBlock,
-  groupEventsByDay,
   layoutMonthWeekForPrint,
   monthCellCapacity,
   printHourRange,
-  type AgendaDay,
 } from "@/lib/calendar-print";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -104,7 +103,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
   // The tasks view's own lists, as the list on screen (pim-1).
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
 
-  const calendarMap = useMemo(() => new Map(props.calendars.map((c) => [c.id, c])), [props.calendars]);
+  const calendarMap = useCalendarMap(props.calendars);
 
   if (content.kind === "event") {
     const calId = getPrimaryCalendarId(content.event);
@@ -371,20 +370,8 @@ function TaskChip({ task, calendarMap }: { task: CalendarTask; calendarMap: Map<
 function WeekPrint({
   weekStart, events, gridTasks, timeFormat, currentUserEmails, calendarMap,
 }: CalendarPrintProps & { calendarMap: Map<string, Calendar> }) {
-  const hideNonWorkingDays = useSettingsStore((s) => s.calendarHideNonWorkingDays);
-  const workingDaysSetting = useSettingsStore((s) => s.calendarWorkingDays);
   const allDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
-  const { days, shownIndexByDay } = useMemo(() => {
-    const workingDays = resolveWorkingDays(hideNonWorkingDays, workingDaysSetting);
-    if (!workingDays) return { days: allDays, shownIndexByDay: null };
-    const shown: Date[] = [];
-    const indices = allDays.map((day) => {
-      if (!workingDays.has(day.getDay())) return -1;
-      shown.push(day);
-      return shown.length - 1;
-    });
-    return shown.length > 0 ? { days: shown, shownIndexByDay: indices } : { days: allDays, shownIndexByDay: null };
-  }, [allDays, hideNonWorkingDays, workingDaysSetting]);
+  const { days, shownIndexByDay } = useWeekDays(allDays);
   return (
     <TimeGridPrint
       pageHeightMm={PRINT_PAGE_HEIGHT_MM.landscape}
@@ -439,23 +426,13 @@ function TimeGridPrint({
   const span = hours.endMinutes - hours.startMinutes;
   const hourMarks = Array.from({ length: span / 60 }, (_, i) => hours.startMinutes / 60 + i);
 
-  const allDaySegments = useMemo(() => {
-    const segments = [
-      ...buildWeekSegmentsRaw(events.filter((e) => e.showWithoutTime), allDays),
-      ...buildTimedFullDayWeekSegments(events.filter((e) => !e.showWithoutTime), allDays),
-    ];
-    return packWeekSegments(shownIndexByDay ? remapSegmentsToShownDays(segments, shownIndexByDay) : segments);
-  }, [events, allDays, shownIndexByDay]);
+  const { allDaySegments, dayEventRows } = useAllDayLayout(events, allDays, days, shownIndexByDay);
   const tasksByDay = useMemo(
     () => groupTasksByDueDay(tasks, allDays.length ? { start: allDays[0], end: allDays[allDays.length - 1] } : undefined),
     [tasks, allDays],
   );
-  const dayEventLanes = days.map((_, index) => allDaySegments.reduce(
-    (lanes, s) => (index >= s.startIndex && index < s.startIndex + s.span ? Math.max(lanes, s.row + 1) : lanes),
-    0,
-  ));
   const allDayLanes = days.reduce(
-    (lanes, day, index) => Math.max(lanes, dayEventLanes[index] + (tasksByDay.get(format(day, "yyyy-MM-dd"))?.length ?? 0)),
+    (lanes, day, index) => Math.max(lanes, dayEventRows[index] + (tasksByDay.get(format(day, "yyyy-MM-dd"))?.length ?? 0)),
     0,
   );
 
@@ -504,7 +481,7 @@ function TimeGridPrint({
               </div>
             ))}
             {days.map((day, index) => (tasksByDay.get(format(day, "yyyy-MM-dd")) ?? []).map((task, taskIndex) => (
-              <div key={`task-${task.id}`} className="pr-lane-item" style={place(index, 1, dayEventLanes[index] + taskIndex)}>
+              <div key={`task-${task.id}`} className="pr-lane-item" style={place(index, 1, dayEventRows[index] + taskIndex)}>
                 <TaskChip task={task} calendarMap={calendarMap} />
               </div>
             )))}

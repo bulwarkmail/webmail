@@ -60,7 +60,7 @@ export function markCookiesToClear(): void {
 
 /**
  * Tries the DELETE when a mark says it's due. True when nothing is left to clear. While it's
- * false, a cookie may still be there, and nothing may adopt it (stores/auth-store.ts).
+ * false, a cookie may still be there, and nothing may adopt it (stores/auth/start-up.ts).
  */
 export async function clearPendingCookies(): Promise<boolean> {
   if (!marked(COOKIES_TO_CLEAR_KEY)) return true;

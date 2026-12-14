@@ -7,9 +7,13 @@ import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 
-/** What another window of this browser writing the store looks like here. */
-function writeFromAnotherWindow(key: string, state: Record<string, unknown>) {
-  const current = JSON.parse(localStorage.getItem(key) ?? '{"state":{},"version":0}');
+/**
+ * What another window of this browser writing the store looks like here.
+ * `version`: the store's version when nothing is stored yet. The other
+ * window runs the same build, so it writes the current one.
+ */
+function writeFromAnotherWindow(key: string, state: Record<string, unknown>, version = 0) {
+  const current = JSON.parse(localStorage.getItem(key) ?? JSON.stringify({ state: {}, version }));
   const value = JSON.stringify({ ...current, state: { ...current.state, ...state } });
   localStorage.setItem(key, value);
   window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
@@ -66,7 +70,7 @@ describe('state across windows', () => {
   it('follows a settings change without a reload', async () => {
     asPopout();
     const before = useSettingsStore.getState().plainTextMode;
-    writeFromAnotherWindow('settings-storage', { plainTextMode: !before });
+    writeFromAnotherWindow('settings-storage', { plainTextMode: !before }, useSettingsStore.persist.getOptions().version);
     await settle();
     expect(useSettingsStore.getState().plainTextMode).toBe(!before);
   });

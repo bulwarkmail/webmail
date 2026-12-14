@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { connectedAccountCandidates, classifySessionMatch } from '../auth-store';
+import { connectedAccountCandidates, classifySessionMatch } from '../auth/session-ownership';
 import type { Identity } from '@/lib/jmap/types';
 
 // The account-switch guard force-re-auths only when the connected session

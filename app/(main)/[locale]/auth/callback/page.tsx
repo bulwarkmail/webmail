@@ -4,20 +4,22 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/stores/auth-store";
-import { apiFetch, getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
+import { getPathPrefix, toRouterPath } from "@/lib/browser-navigation";
 import { buildSettingsPath } from "@/lib/deep-links";
 import { LITE_OAUTH_AVAILABLE, getLiteOAuthRedirectUri } from "@/lib/auth/lite-oauth";
+import { clearClientOAuthFlow, parkSignInTarget, readClientOAuthFlow, readClientOAuthState, readMobileHandoff, takePairReauthResume, takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
 import { IS_LITE } from "@/lib/lite";
 import { AlertCircle } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { useParams } from "next/navigation";
-import { buildMobileHandoffUrl, desktopHandoffDeclineUrl, desktopHandoffPort, desktopHandoffTarget, handoffTarget } from "@/lib/auth/mobile-handoff";
-import { confirmMobileHandoffCodeUrl, discardDesktopSignIn } from "@/lib/auth/mobile-handoff-client";
+import { desktopHandoffDeclineUrl, desktopHandoffPort, handoffTarget } from "@/lib/auth/mobile-handoff";
+import { discardDesktopSignIn } from "@/lib/auth/mobile-handoff-client";
 import { MobileHandoffConsent } from "@/components/auth/mobile-handoff-consent";
 import { MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { WebAppCodeDisplay } from "@/components/auth/web-app-code-display";
 import { clearWebAppSignIn, isWebAppState, readWebAppSignIn } from "@/lib/auth/web-app-handoff-client";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
+import { confirmPairReauth, mobileHandoffFrom, redeemWebAppCode, type PendingHandoff } from "./_server-answers";
 
 function OAuthCallbackInner() {
   const router = useRouter();
@@ -30,13 +32,7 @@ function OAuthCallbackInner() {
   const [webAppCode, setWebAppCode] = useState<string | null>(null);
   // A sign-in started for the mobile app, waiting for the user to confirm
   // the handoff (lib/auth/mobile-handoff.ts).
-  const [pendingHandoff, setPendingHandoff] = useState<{
-    url: string | null;
-    resolveUrl?: () => Promise<string | null>;
-    username: string;
-    /** The desktop app's: what ends it, if the user says no or leaves. */
-    desktop?: { code: string; target: string; state: string };
-  } | null>(null);
+  const [pendingHandoff, setPendingHandoff] = useState<PendingHandoff | null>(null);
   // Unanswered, and the tab goes: the tokens the server parked go too. A yes has left this
   // to the app, and "Not now" has already said.
   const desktopPending = pendingHandoff?.desktop;
@@ -87,77 +83,43 @@ function OAuthCallbackInner() {
     // Security settings, where the QR generation auto-resumes.
     // The flag holds the state the step-up started with; one left behind by an
     // abandoned round trip is dropped here instead of capturing this login.
-    let pairReauthResume = false;
-    try {
-      const resumeState = sessionStorage.getItem("pair_reauth_resume");
-      pairReauthResume = !!state && resumeState === state;
-      if (resumeState !== null && !pairReauthResume) sessionStorage.removeItem("pair_reauth_resume");
-    } catch { /* sessionStorage unavailable */ }
-    if (pairReauthResume && state) {
-      try { sessionStorage.removeItem("pair_reauth_resume"); } catch { /* ignore */ }
-      (async () => {
-        try {
-          const res = await apiFetch("/api/auth/reauth/sso/complete", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ code, state, ...(iss ? { iss } : {}) }),
-          });
-          if (!res.ok) {
-            setError("token_exchange_failed");
-            return;
-          }
-          try {
-            sessionStorage.setItem("pair_reauth_done", "1");
-          } catch { /* ignore */ }
-          // Land back on the Security tab. The tab is part of the URL now
-          // (#733), so the redirect target says where it is going.
-          const prefix = getPathPrefix(params.locale as string);
-          router.push(toRouterPath(
-            `${prefix}/${params.locale}${buildSettingsPath("security")}`,
-          ));
-        } catch {
+    if (takePairReauthResume(state) && state) {
+      void confirmPairReauth({ code, state, iss }).then((confirmed) => {
+        if (!confirmed) {
           setError("token_exchange_failed");
+          return;
         }
-      })();
+        // Land back on the Security tab. The tab is part of the URL now
+        // (#733), so the redirect target says where it is going.
+        const prefix = getPathPrefix(params.locale as string);
+        router.push(toRouterPath(
+          `${prefix}/${params.locale}${buildSettingsPath("security")}`,
+        ));
+      });
       return;
     }
 
     if (isWebAppState(state)) {
       (async () => {
         try {
-          const res = await apiFetch("/api/auth/sso/complete", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({ code, state, ...(iss ? { iss } : {}) }),
-          });
-          const data = res.ok ? await res.json() : null;
-          if (typeof data?.web_app_code !== "string") {
+          const webAppCode = await redeemWebAppCode({ code, state, iss });
+          if (!webAppCode) {
             setError("token_exchange_failed");
             return;
           }
           const waiting = readWebAppSignIn();
           if (waiting?.state !== state) {
-            setWebAppCode(data.web_app_code);
+            setWebAppCode(webAppCode);
             return;
           }
-          if (waiting.accountId) sessionStorage.setItem("oauth_reauthenticate_account", waiting.accountId);
-          const outcome = await loginWithWebAppHandoff(state, data.web_app_code, waiting.verifier);
+          if (waiting.accountId) parkSignInTarget(waiting.accountId);
+          const outcome = await loginWithWebAppHandoff(state, webAppCode, waiting.verifier);
           clearWebAppSignIn();
           if (outcome.kind !== "ok") {
             setError("token_exchange_failed");
             return;
           }
-          let redirectTo = `${getPathPrefix(params.locale as string)}/${params.locale}`;
-          try {
-            const saved = sessionStorage.getItem("redirect_after_login");
-            if (saved) {
-              sessionStorage.removeItem("redirect_after_login");
-              redirectTo = saved;
-            }
-          } catch { /* sessionStorage may be unavailable */ }
-          router.replace(toRouterPath(redirectTo));
+          router.replace(toRouterPath(takeRedirectAfterLogin(`${getPathPrefix(params.locale as string)}/${params.locale}`)));
         } catch {
           setError("token_exchange_failed");
         }
@@ -165,7 +127,7 @@ function OAuthCallbackInner() {
       return;
     }
 
-    const savedState = sessionStorage.getItem("oauth_state");
+    const savedState = readClientOAuthState();
 
     // Back from the app lands here again, with the code the sign-in already
     // spent. Lite has no server-side flow to try it with: while that sign-in
@@ -182,9 +144,7 @@ function OAuthCallbackInner() {
         return;
       }
 
-      const codeVerifier = sessionStorage.getItem("oauth_code_verifier");
-      const serverUrl = sessionStorage.getItem("oauth_server_url");
-      const serverId = sessionStorage.getItem("oauth_server_id") || undefined;
+      const { codeVerifier, serverUrl, serverId } = readClientOAuthFlow();
 
       if (!codeVerifier || !serverUrl) {
         setError("missing_params");
@@ -201,22 +161,10 @@ function OAuthCallbackInner() {
       loginWithOAuth(serverUrl, code, codeVerifier, redirectUri, serverId, iss ?? undefined)
         .then((success) => {
           if (success) {
-            sessionStorage.removeItem("oauth_state");
-            sessionStorage.removeItem("oauth_code_verifier");
-            sessionStorage.removeItem("oauth_server_url");
-            sessionStorage.removeItem("oauth_server_id");
-            sessionStorage.removeItem("oauth_add_account_mode");
-            let redirectTo = `${prefix}/${params.locale}`;
-            try {
-              const saved = sessionStorage.getItem('redirect_after_login');
-              if (saved) {
-                sessionStorage.removeItem('redirect_after_login');
-                redirectTo = saved;
-              }
-            } catch { /* sessionStorage may be unavailable */ }
+            clearClientOAuthFlow();
             // The code is spent: the callback address leaves the history, so
             // Back does not come here to try it again.
-            router.replace(toRouterPath(redirectTo));
+            router.replace(toRouterPath(takeRedirectAfterLogin(`${prefix}/${params.locale}`)));
           } else {
             setError("token_exchange_failed");
           }
@@ -228,97 +176,16 @@ function OAuthCallbackInner() {
       // Server-side SSO flow - state was stored in encrypted httpOnly cookie.
       // Branch on mobile handoff first: the login page left a marker in
       // sessionStorage if it kicked this OAuth dance off for the mobile app.
-      let mobileRedirectUri = "";
-      let mobileState: string | null = null;
-      try {
-        mobileRedirectUri = handoffTarget(sessionStorage.getItem("mobile_redirect_uri"));
-        mobileState = sessionStorage.getItem("mobile_state");
-      } catch { /* sessionStorage may be unavailable */ }
+      const parked = readMobileHandoff();
+      const mobileRedirectUri = handoffTarget(parked.redirectUri);
 
       if (mobileRedirectUri) {
-        // Drive /api/auth/sso/complete directly so we can read the tokens
-        // out of the response - loginWithServerSso would consume them and
-        // wire up the webmail auth store, which isn't useful here. The
-        // server's mobile-flow branch (keyed on the pending cookie) skips
-        // the refresh-token cookie write for the same reason.
-        (async () => {
-          try {
-            const res = await apiFetch("/api/auth/sso/complete", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({ code, state, ...(iss ? { iss } : {}) }),
-            });
-            if (!res.ok) {
-              setError("token_exchange_failed");
-              return;
-            }
-            const data = await res.json();
-            if (typeof data.mobile_handoff_code === "string" && data.mobile_handoff_code) {
-              // The app sent a PKCE challenge: the server kept the tokens and
-              // the link carries only a one-time code (bulwarkmail.org/docs/development/mobile-handoff).
-              // The code starts working when the user confirms.
-              const handoffCode: string = data.mobile_handoff_code;
-              const handoffState = typeof data.mobile_state === "string" ? data.mobile_state : mobileState ?? "";
-              try {
-                sessionStorage.removeItem("mobile_redirect_uri");
-                sessionStorage.removeItem("mobile_state");
-              } catch { /* ignore */ }
-              const desktopTarget = desktopHandoffTarget(mobileRedirectUri);
-              setPendingHandoff({
-                url: null,
-                resolveUrl: () => {
-                  desktopAnswered.current = true;
-                  return confirmMobileHandoffCodeUrl({
-                    target: mobileRedirectUri,
-                    code: handoffCode,
-                    state: handoffState,
-                  });
-                },
-                ...(desktopTarget ? { desktop: { code: handoffCode, target: desktopTarget, state: handoffState } } : {}),
-                // Who is being handed over, where the server could say. Its address otherwise.
-                username: desktopTarget && typeof data.account === "string" && data.account
-                  ? data.account
-                  : typeof data.server_url === "string" ? data.server_url : "",
-              });
-              return;
-            }
-            const serverUrl = data.server_url as string | undefined;
-            const accessToken = data.access_token as string | undefined;
-            const tokenEndpoint = data.token_endpoint as string | undefined;
-            const clientId = data.client_id as string | undefined;
-            if (!serverUrl || !accessToken || !tokenEndpoint || !clientId) {
-              setError("token_exchange_failed");
-              return;
-            }
-            const fragment = new URLSearchParams({
-              flow: "oauth",
-              server_url: serverUrl,
-              access_token: accessToken,
-              token_endpoint: tokenEndpoint,
-              client_id: clientId,
-              state: mobileState ?? "",
-            });
-            if (typeof data.refresh_token === "string") {
-              fragment.set("refresh_token", data.refresh_token);
-            }
-            if (typeof data.expires_in === "number") {
-              fragment.set("expires_in", String(data.expires_in));
-            }
-            try {
-              sessionStorage.removeItem("mobile_redirect_uri");
-              sessionStorage.removeItem("mobile_state");
-            } catch { /* ignore */ }
-            // Shown to the user first; the navigation happens on their confirmation.
-            setPendingHandoff({
-              url: buildMobileHandoffUrl(mobileRedirectUri, Object.fromEntries(fragment)),
-              // The complete route names the account's server, not the user.
-              username: typeof data.username === "string" ? data.username : serverUrl,
-            });
-          } catch {
-            setError("token_exchange_failed");
-          }
-        })();
+        void mobileHandoffFrom({ code, state, iss }, mobileRedirectUri, parked.state, () => {
+          desktopAnswered.current = true;
+        }).then((pending) => {
+          if (pending) setPendingHandoff(pending);
+          else setError("token_exchange_failed");
+        });
         return;
       }
 
@@ -326,15 +193,7 @@ function OAuthCallbackInner() {
       loginWithServerSso(code, state, iss ?? undefined)
         .then((success) => {
           if (success) {
-            let redirectTo = `${ssoPrefix}/${params.locale}`;
-            try {
-              const saved = sessionStorage.getItem('redirect_after_login');
-              if (saved) {
-                sessionStorage.removeItem('redirect_after_login');
-                redirectTo = saved;
-              }
-            } catch { /* sessionStorage may be unavailable */ }
-            router.replace(toRouterPath(redirectTo));
+            router.replace(toRouterPath(takeRedirectAfterLogin(`${ssoPrefix}/${params.locale}`)));
           } else {
             setError("token_exchange_failed");
           }

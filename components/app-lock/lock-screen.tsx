@@ -181,6 +181,8 @@ function UnlockForm() {
       setPin("");
       inputRef.current?.focus();
       if (name === "PinBlockedError") setBlockedUntil((error as Error & { until: number }).until);
+      // Locked again while it opened: the screen is back as it was, nothing to say.
+      else if (name === "UnlockStoppedError") return;
       else if (name === "WrongPinError") {
         setMessage(t("wrong_pin"));
         void pinBlockedUntil().then(setBlockedUntil).catch(() => {});
@@ -200,6 +202,7 @@ function UnlockForm() {
       const reason = (error as Error & { reason?: string })?.reason;
       setBusy(false);
       setAsking("pin");
+      if ((error as Error)?.name === "UnlockStoppedError") return;
       if (reason === "missing" || reason === "policy") setHelloReady(false);
       setMessage(reason === "cancelled" ? null : reason === "missing" ? tHello("gone") : tHello("failed"));
     }
@@ -240,8 +243,12 @@ function UnlockForm() {
     setMessage(null);
     try {
       if (await unlockWithOs()) return;
-    } catch {
+    } catch (error) {
       // The PIN below still works.
+      if ((error as Error)?.name === "UnlockStoppedError") {
+        setBusy(false);
+        return;
+      }
     }
     setBusy(false);
     setMessage(t("os_failed"));
@@ -252,9 +259,9 @@ function UnlockForm() {
     setMessage(null);
     try {
       await unlockWithPasskey();
-    } catch {
+    } catch (error) {
       setBusy(false);
-      setMessage(t("passkey_failed"));
+      if ((error as Error)?.name !== "UnlockStoppedError") setMessage(t("passkey_failed"));
     }
   };
 

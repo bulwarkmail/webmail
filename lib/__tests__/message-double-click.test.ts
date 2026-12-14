@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { doubleClickOpensWindow } from '../popout/double-click';
-import { adminPolicyPatch } from '@/stores/settings-store';
+import { adminPolicyPatch } from '@/stores/settings-policy';
 
 // #1814: "Double-click a message" opens a new window where messages can
 // open in one; the desktop app keeps its own switch.

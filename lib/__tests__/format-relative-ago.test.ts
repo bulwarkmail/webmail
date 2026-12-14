@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { formatRelativeAgo } from '../utils';
+import { formatRelativeAgo } from '../date-format';
 import { AUTO_TIME_ZONE } from '../timezone';
 import { useSettingsStore } from '@/stores/settings-store';
 

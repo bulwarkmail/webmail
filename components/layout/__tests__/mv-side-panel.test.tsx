@@ -3,11 +3,14 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { MvSidePanel } from '../mv-side-panel';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useTaskStore } from '@/stores/task-store';
+import type { CalendarTask } from '@/lib/jmap/types';
 
 describe('MvSidePanel', () => {
   beforeEach(() => {
     useCalendarStore.setState({ supportsCalendar: true, calendars: [], events: [] } as never);
     useSettingsStore.setState({ enableCalendarTasks: false } as never);
+    useTaskStore.setState({ tasks: [] } as never);
   });
 
   it('offers only the apps that are there, and opens and closes their panel', () => {
@@ -27,6 +30,25 @@ describe('MvSidePanel', () => {
     useSettingsStore.setState({ enableCalendarTasks: true } as never);
     render(<MvSidePanel />);
     expect(screen.getByRole('button', { name: 'mv_tasks' })).toBeInTheDocument();
+  });
+
+  it('shows date-only task due dates on their local calendar day', () => {
+    useSettingsStore.setState({ enableCalendarTasks: true } as never);
+    useTaskStore.setState({
+      tasks: [{
+        id: 't1',
+        '@type': 'Task',
+        title: 'Tax return',
+        calendarIds: { cal: true },
+        progress: 'needs-action',
+        priority: 0,
+        due: '2031-10-30',
+        showWithoutTime: true,
+      } as unknown as CalendarTask],
+    } as never);
+    render(<MvSidePanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'mv_tasks' }));
+    expect(screen.getByText('Oct 30, 2031')).toBeInTheDocument();
   });
 
   it('leaves the apps out with pluginsOnly', () => {

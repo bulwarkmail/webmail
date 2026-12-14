@@ -1,5 +1,5 @@
 import type { Email } from '@/lib/jmap/types';
-import type { InterfaceLayout, MvInboxType } from '@/stores/settings-store';
+import type { InterfaceLayout, MvInboxType } from '@/stores/settings-state';
 import { threadKeyFor } from '@/lib/thread-utils';
 import { compareEmails } from '@/lib/message-list-order';
 

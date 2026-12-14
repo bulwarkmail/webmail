@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, GripVertical, Plus, Star, ChevronRight, ChevronUp, ChevronDown, X, ExternalLink, AlertTriangle } from '@/components/icons';
+import { moveItem, useListReorder, type ListRowDragProps } from '@/hooks/use-list-reorder';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
@@ -13,7 +14,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useRouter } from '@/i18n/navigation';
 import { getMaxAccounts, accountRowText, accountSharesAddress } from '@/lib/account-utils';
-import { formatFileSize, cn } from '@/lib/utils';
+import { formatFileSize } from '@/lib/file-size';
+import { cn } from '@/lib/cn';
 import { toUnicodeDomain, toUnicodeEmail } from '@/lib/idn';
 import { IS_LITE } from '@/lib/lite';
 import { liteSignInMethod } from '@/lib/auth/lite-tokens';
@@ -67,8 +69,6 @@ export function AccountSettings() {
   const reorderAccounts = useAccountStore((s) => s.reorderAccounts);
   const account = useAccountStore((s) => activeAccountId ? s.getAccountById(activeAccountId) : undefined);
 
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const draggedIndexRef = useRef<number | null>(null);
 
   const quotaPercentage = quota && quota.total > 0 ? Math.min(Math.round((quota.used / quota.total) * 100), 100) : 0;
   // Every Lite sign-in ends as a token session (authMode 'oauth'): a password
@@ -79,41 +79,9 @@ export function AccountSettings() {
   const email = primaryIdentity?.email || account?.email || username;
   const max = getMaxAccounts();
 
-  const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
-    draggedIndexRef.current = index;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', String(index));
-  }, []);
-
-  const handleDragOver = useCallback((e: React.DragEvent, index: number) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setDragOverIndex(index);
-  }, []);
-
-  const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
-    e.preventDefault();
-    setDragOverIndex(null);
-    const fromIndex = draggedIndexRef.current;
-    if (fromIndex === null || fromIndex === dropIndex) return;
-    const next = accounts.map((a) => a.id);
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(dropIndex, 0, moved);
-    reorderAccounts(next);
-  }, [accounts, reorderAccounts]);
-
-  const handleDragEnd = useCallback(() => {
-    draggedIndexRef.current = null;
-    setDragOverIndex(null);
-  }, []);
-
-  const moveAccount = useCallback((from: number, to: number) => {
-    if (to < 0 || to >= accounts.length || from === to) return;
-    const next = accounts.map((a) => a.id);
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-    reorderAccounts(next);
-  }, [accounts, reorderAccounts]);
+  const reorder = useListReorder(accounts.length, useCallback((from: number, to: number) => {
+    reorderAccounts(moveItem(accounts.map((a) => a.id), from, to));
+  }, [accounts, reorderAccounts]));
 
   const handleSwitch = useCallback((id: string) => {
     if (id === activeAccountId) return;
@@ -249,17 +217,13 @@ export function AccountSettings() {
                 text={accountRowText(a, accounts)}
                 showServer={a.hasError || accountSharesAddress(a, accounts)}
                 canReorder={accounts.length > 1}
-                index={index}
                 isActive={a.id === activeAccountId}
                 isFirst={index === 0}
                 isLast={index === accounts.length - 1}
-                isDragOver={dragOverIndex === index}
-                onDragStart={handleDragStart}
-                onDragOver={handleDragOver}
-                onDrop={handleDrop}
-                onDragEnd={handleDragEnd}
-                onMoveUp={() => moveAccount(index, index - 1)}
-                onMoveDown={() => moveAccount(index, index + 1)}
+                isDragOver={reorder.dragOverIndex === index}
+                dragProps={reorder.rowProps(index)}
+                onMoveUp={() => reorder.move(index, index - 1)}
+                onMoveDown={() => reorder.move(index, index + 1)}
                 onSwitch={() => handleSwitch(a.id)}
                 onSetDefault={() => setDefaultAccount(a.id)}
                 onRemove={() => void handleRemove(a)}
@@ -345,15 +309,11 @@ interface AccountRowProps {
   showServer: boolean;
   /** Dragging and the arrows: only with two accounts or more. */
   canReorder: boolean;
-  index: number;
   isActive: boolean;
   isFirst: boolean;
   isLast: boolean;
   isDragOver: boolean;
-  onDragStart: (e: React.DragEvent, index: number) => void;
-  onDragOver: (e: React.DragEvent, index: number) => void;
-  onDrop: (e: React.DragEvent, index: number) => void;
-  onDragEnd: () => void;
+  dragProps: ListRowDragProps;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onSwitch: () => void;
@@ -376,15 +336,11 @@ function AccountRow({
   text,
   showServer,
   canReorder,
-  index,
   isActive,
   isFirst,
   isLast,
   isDragOver,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  dragProps,
   onMoveUp,
   onMoveDown,
   onSwitch,
@@ -394,11 +350,8 @@ function AccountRow({
 }: AccountRowProps) {
   return (
     <div
+      {...dragProps}
       draggable={canReorder}
-      onDragStart={(e) => onDragStart(e, index)}
-      onDragOver={(e) => onDragOver(e, index)}
-      onDrop={(e) => onDrop(e, index)}
-      onDragEnd={onDragEnd}
       className={cn(
         'flex items-center gap-3 p-3 border rounded-lg transition-colors',
         isDragOver

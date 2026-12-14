@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { writeFile } from 'node:fs/promises';
-import { detectSetupState } from '@/lib/setup/state';
-import { wizardSessionRefusal, SETUP_COOKIE } from '@/lib/setup/session';
+import { SETUP_COOKIE } from '@/lib/setup/session';
 import { configWriteErrorResponse } from '@/lib/admin/config-read-only-response';
 import { configManager } from '@/lib/admin/config-manager';
 import { setInitialAdminPassword } from '@/lib/admin/password';
@@ -13,6 +12,8 @@ import { getClientIP } from '@/lib/admin/session';
 import { logger } from '@/lib/logger';
 import { isSharedMode } from '@/lib/shared-store';
 import { adminConfigDocs } from '@/lib/admin/admin-store';
+import { setupWizardRefusal } from '@/lib/api/setup-wizard-gate';
+import { readJsonBody } from '@/lib/api/json-body';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,18 +29,11 @@ export const dynamic = 'force-dynamic';
  * Body: { adminPassword: string, lockConfig?: boolean }
  */
 export async function POST(request: NextRequest) {
-  if (detectSetupState() !== 'bootstrap') {
-    return NextResponse.json({ error: 'Setup is not active' }, { status: 404 });
-  }
-  const wizardRefused = await wizardSessionRefusal();
+  const wizardRefused = await setupWizardRefusal();
   if (wizardRefused) return wizardRefused;
 
-  let body: { adminPassword?: unknown; lockConfig?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+  const body: { adminPassword?: unknown; lockConfig?: unknown } = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
   const adminPassword =
     typeof body?.adminPassword === 'string' ? body.adminPassword : '';

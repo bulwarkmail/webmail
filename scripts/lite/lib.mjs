@@ -41,6 +41,8 @@ export const LITE_REMOVED_PATHS = [
   "app/(main)/[...rest]",
   "app/(main)/[locale]/[...rest]",
   "app/(main)/protocol",
+  "app/(main)/poll",
+  "app/(main)/book",
   "app/(main)/[locale]/popout",
   "e2e",
   "integration",
@@ -101,7 +103,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   // lib/plugin-sandbox/assistant/k.ts - api.admin.hasSession(), only called
   // by a loaded plugin; a 404 reads as "no admin session".
   "/api/admin/session",
-  // stores/settings-store.ts - settingsSyncEnabled is pinned off.
+  // stores/settings-sync.ts - settingsSyncEnabled is pinned off.
   "/api/settings",
   // lib/devices/client.ts - offline mode and its wipes aren't in Lite (no OfflineHost, IS_LITE guards in the auth store).
   "/api/devices",

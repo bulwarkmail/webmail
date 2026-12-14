@@ -8,7 +8,8 @@
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { contentHiddenFor } from '@/lib/desktop/mail-notifications';
 import type { DesktopOsSummary, DesktopOsTrayMessage } from '@/lib/desktop/types';
-import type { CalendarEvent, Email, Mailbox, StateChange } from '@/lib/jmap/types';
+import type { CalendarEvent, Email, Mailbox } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { addStoreEventListener } from '@/lib/offline/store-events';
 import { subscribePushStateChanges } from '@/lib/push-events';
@@ -18,7 +19,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { useSettingsStore, type TimeFormat } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { TimeFormat } from '@/stores/settings-state';
 
 const ROWS = 5;
 const REFRESH_DELAY_MS = 2000;

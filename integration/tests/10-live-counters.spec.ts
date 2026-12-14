@@ -6,6 +6,7 @@ import {
   login,
   addAccount,
   seedUnifiedSettings,
+  openAllAccounts,
   seedAllMailSettings,
   expandSharedFolders,
   folderCounts,
@@ -42,6 +43,7 @@ test.describe('Live unified/All-Mail counters', () => {
     await seedUnifiedSettings(page);
     await login(page, alice);
     await addAccount(page, bob); // bob active, alice in the background
+    await openAllAccounts(page);
     await expectFolderUnread(page, { name: 'unified-inbox' }, 0);
 
     // Mail lands in alice's inbox while bob is active — no focus/forceSync here.

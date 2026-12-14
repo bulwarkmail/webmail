@@ -22,8 +22,9 @@
  */
 
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
-import { jmapErrorType } from '@/lib/jmap/jmap-error';
+import { endInstant } from '@/lib/calendar-zoned-time';
+import { parseDurationParts } from '@/lib/calendar-duration';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { pointerTokenValue } from '@/lib/jmap/patch-pointer';
 import { RECURRENCE_OVERRIDE_IMMUTABLE_KEYS } from '@/lib/recurrence-overrides';
 
@@ -55,7 +56,7 @@ export const RECURRENCE_BASE_PROPERTIES = [
  * be modified on a single occurrence."). They describe the stored event, not
  * one of its instances.
  */
-export const OCCURRENCE_REJECTED_KEYS = [
+const OCCURRENCE_REJECTED_KEYS = [
   'baseEventId',
   'calendarIds',
   'isDraft',
@@ -74,7 +75,7 @@ export const OCCURRENCE_REJECTED_KEYS = [
  * id unless they equal the base event's value; 0.16.20 to 0.16.23 drop them
  * there (jmap/src/calendar_event/validate.rs, is_series_property).
  */
-export const SERIES_KEYS = [
+const SERIES_KEYS = [
   '@type',
   'method',
   'organizerCalendarAddress',
@@ -92,7 +93,7 @@ export const SERIES_KEYS = [
 ] as const;
 
 /** Per-event metadata (validate.rs, is_event_metadata): never part of one occurrence. */
-export const EVENT_METADATA_KEYS = ['id', ...OCCURRENCE_REJECTED_KEYS] as const;
+const EVENT_METADATA_KEYS = ['id', ...OCCURRENCE_REJECTED_KEYS] as const;
 
 type EventIdentity = Pick<CalendarEvent, 'id'> & Partial<Pick<CalendarEvent, 'originalId' | 'baseEventId'>>;
 
@@ -277,7 +278,7 @@ export function stableJson(value: unknown): string {
  * without a participation status, which would otherwise show the organizer as
  * not having answered their own meeting.
  */
-export function mergeOverrideParticipants(
+function mergeOverrideParticipants(
   series: CalendarEvent['participants'],
   override: CalendarEvent['participants'],
 ): CalendarEvent['participants'] {
@@ -468,13 +469,6 @@ function fillReplyStub(
   if (!occurrence.description && base.description) occurrence.description = base.description;
 }
 
-function shiftIso(from: string | null | undefined, seconds: number): string | null {
-  if (!from) return null;
-  const ms = Date.parse(from);
-  if (Number.isNaN(ms)) return null;
-  return new Date(ms + seconds * 1000).toISOString();
-}
-
 /**
  * Give expanded occurrences the base-event context the rest of the app
  * expects from an occurrence (and that the client-side expansion used to
@@ -512,9 +506,11 @@ export function hydrateRecurrenceInstances(
     fillReplyStub(hydrated, base, override);
     if (override && override.duration == null && base.duration && hydrated.duration !== base.duration) {
       hydrated.duration = base.duration;
-      const seconds = parseDurationSeconds(base.duration);
-      if (seconds !== null && !hydrated.showWithoutTime) {
-        hydrated.utcEnd = shiftIso(hydrated.utcStart, seconds) ?? hydrated.utcEnd;
+      if (!hydrated.showWithoutTime && hydrated.utcStart && parseDurationParts(base.duration)) {
+        const start = new Date(hydrated.utcStart);
+        if (!isNaN(start.getTime())) {
+          hydrated.utcEnd = endInstant(start, base.duration, hydrated.timeZone).toISOString();
+        }
       }
     }
     return hydrated;

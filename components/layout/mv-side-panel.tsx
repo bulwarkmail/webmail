@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
+import { addDays, endOfDay, format, isSameDay, parseISO, startOfDay } from "date-fns";
 import {
   CalendarEvent as CalendarIcon,
   ChevronLeft,
@@ -23,7 +23,8 @@ import { useTaskStore } from "@/stores/task-store";
 import { asListedTask } from "@/lib/calendar-tasks";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
-import { formatDateTime, cn } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
+import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
 import type { CalendarEvent } from "@/lib/jmap/types";
@@ -389,7 +390,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
             />
             <div className="min-w-0 flex-1">
               <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
-              {task.due && <div className="text-xs text-muted-foreground">{format(new Date(task.due), "PP")}</div>}
+              {task.due && <div className="text-xs text-muted-foreground">{format(parseISO(task.due), "PP")}</div>}
             </div>
           </div>
         ))}

@@ -13,6 +13,7 @@ import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compo
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { keepDiscarded, notifyDiscarded, reopenDiscarded, trashDiscardedDraft } from "@/lib/popout/discarded-undo";
 import { newPopoutId, openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SharedAccountSession } from "@/lib/popout/channel";
+import { holdPopoutReply, cancelPopoutReply } from "@/lib/outgoing/popout-reply";
 import { takeOverMoved } from "@/lib/popout/moved-undo";
 import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { commitReturnedComposer, dropReturnedComposer, offerReturnedComposer } from "@/lib/popout/return-to-main";
@@ -108,6 +109,8 @@ export function PopoutHost() {
       const sessions = shareableSessions();
       if (sessions.length === 0 || isAppLockedNow()) return;
       const sealed = await sealFor(message.publicKey, { activeAccountId: useAuthStore.getState().activeAccountId, sessions });
+      // A request whose key seals nothing gets no answer.
+      if (!sealed) return;
       channel?.post({ type: "session-answer", requestId: message.requestId, sealed });
     };
 
@@ -142,13 +145,16 @@ export function PopoutHost() {
       releaseTimers.add(timer);
     };
 
-    const takeOverSent = (notice: PopoutSentNotice) => {
+    // True when this window writes the answered flag once the hold is over.
+    const takeOverSent = (notice: PopoutSentNotice): boolean => {
+      let flagged = false;
       const translate = tRef.current;
       // Its Undo time runs in the pop-out: Scheduled here leaves it out and
       // asks again once it went (compose-p3-9). It said "Scheduled 2" for
       // minutes in the desktop app.
       const holdClient = useAuthStore.getState().client;
       if (notice.releasesAt && notice.heldSubmissionId && holdClient) {
+        flagged = holdPopoutReply(notice, holdClient);
         useEmailStore.getState().noteUndoHold(holdClient, notice.heldSubmissionId, notice.releasesAt);
       } else if (notice.releasesAt) refreshScheduledAfter(notice.releasesAt);
       if (notice.filingError) toast.warning(translate("email_composer.send_filing_warning"));
@@ -159,6 +165,7 @@ export function PopoutHost() {
       if (notice.pendingUndoSend) useEmailStore.setState({ pendingUndoSend: notice.pendingUndoSend });
       else if (!notice.queued && !notice.scheduled && !notice.filingError && !notice.rejectedRecipients) toast.success(translate("notifications.email_sent"));
       refreshList();
+      return flagged;
     };
 
     const saveRescuedDraft = async (draft: RescuedDraft): Promise<string | null> => {
@@ -200,8 +207,14 @@ export function PopoutHost() {
           break;
         case "sent":
           claimOnce(`bulwark-popout-sent:${message.requestId}`, () => {
-            channel?.post({ type: "sent-ack", requestId: message.requestId });
-            takeOverSent(message.notice);
+            // The answer says whether the flag is taken on too, so it comes
+            // after the hold is registered.
+            let flagged = false;
+            try {
+              flagged = takeOverSent(message.notice);
+            } finally {
+              channel?.post({ type: "sent-ack", requestId: message.requestId, flagged });
+            }
           });
           break;
         case "moved":
@@ -296,6 +309,7 @@ export function PopoutHost() {
           if (!closing) channel?.post({ type: "main-pong", windowId, accountIds: shareableSessions().map((session) => session.accountId) });
           break;
         case "mail-changed":
+          cancelPopoutReply(message);
           refreshList();
           break;
       }

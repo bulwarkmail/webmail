@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Quick search fired an unguarded request per keystroke: no AbortController and
 // no staleness check, so whichever response landed LAST won regardless of which
@@ -47,7 +48,7 @@ describe('quick search staleness', () => {
   beforeEach(() => {
     pending = [];
 
-    client = {
+    client = makeClientDouble({
       // Hand back a promise per call that the test settles by hand, so the
       // responses can be made to arrive out of order. Quick search goes through
       // the filtered search, which leaves the team notes out.
@@ -57,7 +58,7 @@ describe('quick search staleness', () => {
       ),
       getSomeEmails: vi.fn().mockResolvedValue([]),
       getAccountId: () => 'me',
-    } as unknown as IJMAPClient;
+    }) as unknown as IJMAPClient;
 
     useAuthStore.setState({
       activeAccountId: 'account-a',

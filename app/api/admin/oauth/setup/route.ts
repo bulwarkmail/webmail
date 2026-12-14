@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
-import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
+import { fetchJmapServerWithin } from '@/lib/stalwart/timed-fetch';
 import { isStalwartApiKey } from '@/lib/stalwart/api-key';
 import { configManager } from '@/lib/admin/config-manager';
-import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { isConfigReadOnly, ConfigReadOnlyError } from '@/lib/admin/paths';
 import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
@@ -19,12 +19,16 @@ import {
 } from '@/lib/auth/verify-budget';
 import { locales as ALL_LOCALES } from '@/i18n/routing';
 import { oauthCallbackUri } from '@/lib/oauth/callback-uri';
+import type { JmapInvocation } from '@/lib/stalwart/jmap-api';
 import {
   STALWART_SCOPE_FULL,
   STALWART_SCOPE_SECURITY,
   STALWART_SCOPE_SETTINGS,
   withStalwartScopes,
 } from '@/lib/oauth/scopes';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 const CLIENT_ID = 'bulwark-webmail';
 const CLIENT_DESCRIPTION = 'Bulwark Webmail (auto-configured)';
@@ -40,11 +44,11 @@ const STALWART_USING = ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'];
 
 interface JmapMethodCall {
   using: string[];
-  methodCalls: Array<[string, Record<string, unknown>, string]>;
+  methodCalls: JmapInvocation[];
 }
 
 interface JmapMethodResponse {
-  methodResponses?: Array<[string, Record<string, unknown>, string]>;
+  methodResponses?: JmapInvocation[];
 }
 
 type ServerCreds = Pick<StalwartCredentials, 'serverUrl' | 'authHeader' | 'trusted'> & {
@@ -62,15 +66,7 @@ async function fetchWithTimeout(
   init: Parameters<typeof fetch>[1],
   creds: Pick<ServerCreds, 'trusted' | 'typedIn'>,
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), JMAP_TIMEOUT_MS);
-  try {
-    return await fetchJmapServer(url, { ...init, signal: controller.signal }, creds.trusted, {
-      storedCredential: !creds.typedIn,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJmapServerWithin(JMAP_TIMEOUT_MS, url, init ?? {}, creds.trusted, { storedCredential: !creds.typedIn });
 }
 
 async function jmapCall(
@@ -133,12 +129,9 @@ async function getStalwartAccount(creds: ServerCreds): Promise<JmapSessionAccoun
  */
 async function adminCredentialServer(session: StalwartCredentials | null): Promise<string | null> {
   await configManager.ensureLoaded();
-  const configured = configManager.get<string>('jmapServerUrl', '')
-    || process.env.JMAP_SERVER_URL
-    || process.env.NEXT_PUBLIC_JMAP_SERVER_URL
-    || '';
+  const configured = configuredJmapServerUrl();
   if (session?.trusted) {
-    const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+    const servers = configuredJmapServers();
     const resolved = resolveTrustedJmapUrl(session.serverUrl, configured, servers);
     if (resolved) return resolved.trim().replace(/\/+$/, '');
   }
@@ -398,7 +391,9 @@ export async function POST(request: NextRequest) {
     const ip = getClientIP(request);
     const session = await getStalwartCredentials(request);
 
-    const body = await request.json() as SetupRequestBody;
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const body = json as SetupRequestBody;
     const origin = (body.origin ?? '').trim().replace(/\/+$/, '');
     if (!isValidOriginUrl(origin)) {
       return NextResponse.json(

@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Accessibility, BookOpen, HelpCircle, MessageReport, HandLoveYou } from '@/components/icons';
 import { useConfig } from '@/hooks/use-config';
 import { helpLinksFrom, type HelpLink, type HelpLinkId } from '@/lib/help-links';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 const ICONS: Record<HelpLinkId, typeof Accessibility> = {
   statement: Accessibility,

@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Az érintett fiókok számának becslése",
+    "description": "Soronként egy fiókot adj meg, utána pedig sorold fel a hozzá tartozó csoportok címeit. A címeket szóközzel vagy vesszővel válaszd el. A szöveg legfeljebb 5000 sor és 512 KiB lehet. A Bulwark csak ezt a mintát ellenőrzi a böngésződben. A szakasz bezárásakor a minta törlődik.",
+    "sample": "Fiókok és csoportok címei",
+    "estimate": "Hatás becslése",
+    "clear": "Minta törlése",
+    "cancel": "Mégse",
+    "failed": "Nem sikerült kiszámítani a hatást. Ellenőrizd a mintát, és próbáld újra.",
+    "limit": "Legfeljebb 5000 sor és 512 KiB szöveget adj meg.",
+    "duplicate": "A(z) {line}. sorban szereplő fiók többször is előfordul. Sorold fel az összes csoportját egy sorban.",
+    "invalid": "Ellenőrizd a címeket a(z) {line}. sorban. Minden sorban szerepelnie kell egy fiókcímnek, és egy sor legfeljebb 4096 karakterből állhat.",
+    "empty": "Adj meg legalább egy fiókot.",
+    "result": "A mintában szereplő {total} fiók közül {affected} esetében változnának az érvényes beállítások."
+  },
+  "guest_schedule": {
+    "loading": "Betöltés…",
+    "duration": "Időtartam: {minutes} perc. Az időpontok a következő időzóna szerint jelennek meg: {zone}.",
+    "poll": "Szavazás a megbeszélés időpontjáról",
+    "closed": "A szavazás lezárult.",
+    "unavailable": "A szavazás nem érhető el. Ellenőrizd a meghívót, vagy próbáld újra később.",
+    "deadline": "Szavazási határidő: {date}",
+    "saved": "A szavazatodat mentettük. A szavazás lezárásáig módosíthatod.",
+    "failed": "Nem sikerült menteni a szavazatodat. Ellenőrizd, hogy lehet-e még szavazni.",
+    "yes": "Megfelel",
+    "prefer": "Ezt választanám",
+    "no": "Nem felel meg",
+    "save": "Szavazat mentése",
+    "booking": "Időpontkérés",
+    "inactive": "Ez a kérés már nem aktív. Használd az eredeti hivatkozást, vagy lépj kapcsolatba a szervezővel.",
+    "limit": "Elérted a kérések megengedett számát. Próbáld újra később.",
+    "conflict": "Az időpont vagy a kérés megváltozott. Frissítsd az oldalt az aktuális lehetőségek megtekintéséhez.",
+    "invalid": "Ellenőrizd az e-mail-címedet és az időpontot.",
+    "paused": "Az oldal vagy a kérés nem érhető el. Őrizd meg ezt a hivatkozást, és kérd meg a szervezőt, hogy frissítse a foglalási oldalait.",
+    "withdrawn": "A kérést visszavontad.",
+    "offline": "Nem sikerült betölteni a kérésedet. Ellenőrizd a hivatkozást, és próbáld újra.",
+    "approved": "A szervező jóváhagyta",
+    "pending": "Jóváhagyásra vár",
+    "receipt": "Mentsd el ennek a privát oldalnak a címét, hogy ellenőrizhesd a kérésed állapotát. A hivatkozás birtokában bárki kezelheti a jóváhagyásra váró kérést.",
+    "wait": "Várd meg a naptári meghívót. Az időpont módosításához vagy lemondásához válaszolj a meghívóra.",
+    "another": "Másik időpont választása",
+    "choose": "Válaszd ki a kért időpontot",
+    "email": "E-mail-cím a meghívóhoz",
+    "approval": "A szervezőnek jóvá kell hagynia a kérésedet, mielőtt meghívót küldhet.",
+    "change": "Kérés módosítása",
+    "request": "Időpont kérése",
+    "empty": "Nincs más szabad időpont.",
+    "confirm": "Visszavonás megerősítése",
+    "withdraw": "Kérés visszavonása",
+    "refresh": "Frissítés"
+  },
   "meta_description": "Saját üzemeltetésű webmail levelezéshez, naptárhoz, névjegyekhez és fájlokhoz, JMAP alapokon",
   "login": {
     "title": "Webmail",
@@ -106,13 +156,6 @@
     "reason_max": "Kijelentkeztettünk, mert a munkamenet elérte a legnagyobb hosszát, ami {hours, plural, one {# óra} other {# óra}}.",
     "drafts_not_saved": "Egy vagy több megnyitott üzenetet nem sikerült piszkozatként menteni.",
     "seconds_left": "Még {seconds, plural, one {# másodperc} other {# másodperc}}"
-  },
-  "totp_reauth": {
-    "title": "A munkamenet lejárt",
-    "description": "A kétlépcsős kód megváltozott. A folytatáshoz adjon meg egy új kódot a hitelesítő alkalmazásból.",
-    "oauth_hint": "Hogy ez a kérés ne jelenjen meg újra, kérje meg a rendszergazdát, hogy kapcsolja be az OAuth-bejelentkezést (a Stalwart beépített OAuth-ját vagy egy külső identitásszolgáltatót).",
-    "code_label": "Hitelesítő kód",
-    "verify": "Ellenőrzés"
   },
   "ux_p3_words": {
     "appearance_description": "A(z) {appName} megjelenésének módosítása.",
@@ -519,6 +562,7 @@
     "save_pending": "Még nincs mentve. A Bulwark újra próbálkozik, amikor a szerver válaszol."
   },
   "email_viewer": {
+    "copy_link_address": "Hivatkozás címének másolása",
     "read_receipt": {
       "prompt": "A feladó olvasási visszaigazolást kért:",
       "send": "Visszaigazolás küldése",
@@ -1067,6 +1111,7 @@
     "pick_required": "Válassz besorolást",
     "required_hint": "A szervezeted besorolást ír elő.",
     "required_toast": "Küldés előtt válassz besorolást.",
+    "encryption_required": "Ez a címke titkosítást igényel. Kapcsold be az S/MIME vagy az OpenPGP titkosítást a levélszerkesztőben.",
     "quick_reply_needs_label": "Ehhez a válaszhoz besorolás kell. Itt válassz egyet, aztán küldd el.",
     "forward_needs_label": "A besorolás kötelező. Az üzenetet a szerkesztőből továbbítsd.",
     "received_hint": "A feladó levelezőprogramja állította be. Bárki megadhat besorolást, így semmit sem bizonyít."
@@ -1188,6 +1233,7 @@
     "drop_files": "Fájlok ejtése a csatoláshoz",
     "show_less": "Kevesebb mutatása",
     "send_failed": "Nem sikerült elküldeni az e-mailt",
+    "send_changed_while_sending": "Az üzenet küldés közben megváltozott. Ellenőrizze, és küldje el újra.",
     "send_timeout": "A kiszolgáló nem válaszol többé. Újraküldés előtt ellenőrizze az Elküldött mappát – az üzenet lehet, hogy már kiment.",
     "submission_quota": "A kiszolgáló túl sok elküldött üzenetről szóló bejegyzést tárol ehhez a fiókhoz. A Bulwark eltávolította, amit tudott; ha ez továbbra is előfordul, kérje meg a rendszergazdát, hogy emelje meg az e-mail-küldési korlátot.",
     "submission_limit": "A kiszolgáló elutasította az üzenet küldését, mert elért egy korlátot: {reason}",
@@ -5374,6 +5420,11 @@
       "add_title": "Cím hozzáadása",
       "more_options": "További beállítások"
     },
+    "resources": {
+      "title": "Termek és erőforrások",
+      "capacity": "Kapacitás",
+      "note": "Küldj meghívót. A foglalás a meghívó elfogadásával válik véglegessé."
+    },
     "nav_prev": "Előző",
     "nav_next": "Következő",
     "nav_open_menu": "Menü megnyitása",
@@ -7981,6 +8032,11 @@
     "failed": "A Windows Hello nem oldotta fel az alkalmazást. Írja be a PIN-kódját.",
     "gone": "A Windows Hello ezen a számítógépen már nem oldja fel az alkalmazást. Írja be a PIN-kódját."
   },
+  "appLockSealing": {
+    "classical_notice": "Néhány elem régebbi titkosítással lett zárolva, mert az alkalmazás egy része nem töltődött be. Most újra elérhetők.",
+    "pin_change_code_missing": "A PIN-kód nem változott, mert az alkalmazás egy része nem töltődött be. Ellenőrizze a kapcsolatot, és próbálja újra.",
+    "vault_busy": "Egy másik ablak éppen az alkalmazászárat használja. Próbálja újra egy pillanat múlva."
+  },
   "uxs_general": {
     "time_zone_common": "Gyakori időzónák",
     "time_zone_all": "Minden időzóna",
@@ -8695,6 +8751,15 @@
     "help": "A kiszolgáló szuperfelhasználói az adminisztrátori jelszó nélkül jelentkeznek be az adminisztrációs felületre, ahogy a fő JMAP-kiszolgáló szuperfelhasználói is. Csak olyan kiszolgálónál kapcsolja be, amelyet Ön üzemeltet."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegált hozzáférés",
+      "title": "Rendszergazdai munkamenetek",
+      "scope": "Csak a Bulwark vezérlőpult kijelölt munkamenetei zárulnak le. A levelezés és az identitásszolgáltató munkamenetei nyitva maradnak.",
+      "retry": "Frissítse a nyitott munkamenetek listáját.",
+      "ended": "Kijelentkeztetve",
+      "current": "Ez a munkamenet",
+      "active": "Utolsó aktivitás"
+    },
     "nav": {
       "groups": {
         "organisation": "Felhasználók",
@@ -8780,7 +8845,8 @@
           "push-relays": "Push-továbbítók",
           "recipient-directory": "Címzettjegyzék",
           "sidebar-apps": "Alapértelmezett oldalsáv-alkalmazások",
-          "restrictions": "Zárolt beállítások"
+          "restrictions": "Zárolt beállítások",
+          "simulation": "Szabályzat-szimuláció"
         },
         "organisation": {
           "scopes": "Tartományok és csoportok",
@@ -8819,6 +8885,7 @@
         },
         "org-calendars": {
           "company-calendars": "Céges naptárak",
+          "resources": "Termek és erőforrások",
           "free-busy": "Szabad/foglalt megosztás",
           "out-of-office": "Távollét"
         },
