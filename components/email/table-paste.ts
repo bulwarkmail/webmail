@@ -328,17 +328,36 @@ function clampLengths(property: string, value: string): string | null {
   return dropped ? null : clamped;
 }
 
+const isCssSpace = (ch: string) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
+
+/** `value` without CSS white space at its ends (a no-break space is no white space to CSS). */
+function trimCssSpace(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isCssSpace(value[start])) start++;
+  while (end > start && isCssSpace(value[end - 1])) end--;
+  return value.slice(start, end);
+}
+
+/** A value without a trailing `!important`; read from the end, not with a pattern that rescans white space. */
+function withoutImportant(value: string): string {
+  const trimmed = trimCssSpace(value);
+  return trimmed.toLowerCase().endsWith("!important") ? trimCssSpace(trimmed.slice(0, -"!important".length)) : trimmed;
+}
+
 /** One declaration if its property is allowed and its value is safe, else null. */
 function safeDeclaration(declaration: string, allowed: Set<string>): string | null {
   const colon = declaration.indexOf(":");
   if (colon <= 0) return null;
-  const property = decodeCssEscapes(declaration.slice(0, colon)).trim().toLowerCase();
-  const raw = declaration.slice(colon + 1).trim();
+  const property = trimCssSpace(decodeCssEscapes(declaration.slice(0, colon))).toLowerCase();
+  const raw = trimCssSpace(declaration.slice(colon + 1));
   // Escapes are decoded before the checks (`\75rl(` is `url(`), and the
-  // decoded value is what is kept, so no escape survives to hide one.
-  // White space the decoding keeps escaped is plain here: the value is
-  // written into a declaration of its own, where a space ends nothing.
-  const value = decodeCssEscapes(raw).replace(/\\(?:20|9|a) /g, " ").replace(/\s*!important\s*$/i, "").trim();
+  // decoded value is what is kept, so no escape survives to hide one. White
+  // space the decoding keeps escaped stays escaped, and BREAKS_OUT drops the
+  // declaration: the browser reads `width:600px\9` as no width at all. In a
+  // font name an escaped space is the same as a plain one, so it is plain.
+  const decoded = decodeCssEscapes(raw);
+  const value = withoutImportant(property === "font-family" ? decoded.replace(/\\(?:20|9|a) /g, " ") : decoded);
   if (!allowed.has(property)) return null;
   if (!value || BREAKS_OUT.test(value) || DANGEROUS_VALUE.test(value)) return null;
   if (styleHasExternalUrl(`${property}: ${value}`)) return null;

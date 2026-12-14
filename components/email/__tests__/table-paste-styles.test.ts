@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '@/lib/__tests__/helpers/linear-time';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 
@@ -204,5 +205,19 @@ describe('a font name written with an escaped space', () => {
 
   it('still drops a value that keeps a backslash', () => {
     expect(sanitizeTableStyle(String.raw`font-family:a\"b;color:#111111`) ?? '').not.toContain('font-family');
+  });
+});
+
+describe('a value with an escaped white space outside a font name', () => {
+  // The browser reads `600px\9` as a unit `px\9`: no width. Old Internet
+  // Explorer hacks like this must not become a width the browser applies.
+  it('drops the declaration, as the browser ignores it', () => {
+    expect(sanitizeTableStyle(String.raw`width:100%;width:600px\9`)).toBe('width: 100%');
+    expect(sanitizeTableStyle(String.raw`color:red\9;background-color:#fff`)).toBe('background-color: #fff');
+    expect(sanitizeTableStyle(String.raw`padding:4px\20 ;color:#111111`)).toBe('color: #111111');
+  });
+
+  it('reads !important from the end in linear time', () => {
+    expectLinear('withoutImportant', (n) => sanitizeTableStyle(`width:${' '.repeat(n)}x${' '.repeat(n)}y`), 10_000);
   });
 });
