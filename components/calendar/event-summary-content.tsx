@@ -15,6 +15,7 @@ import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { EventAttachmentsRow } from "./event-attachments";
 import { EventCategories } from "./event-detail-popover";
 import type { EventForm } from "@/components/calendar/event-modal";
+import { useSettingsStore } from "@/stores/settings-store";
 
 function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
   if (!event.recurrenceRules?.length) return null;
@@ -24,6 +25,7 @@ function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTransl
 export function EventSummaryContent({ form, event }: { form: EventForm; event: CalendarEvent }) {
   const { calendars } = form.props;
   const { t, noThirdParty, locale } = form.display;
+  const mapsProvider = useSettingsStore((s) => s.mapsProvider);
   const { rsvpMode, resolveContactName, organizerInfo } = form.permissions;
   const { eventDescription } = form.when;
   const { attachments, downloadAttachment } = form.files;
@@ -34,7 +36,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
   const meeting = findMeetingLink(event);
   const virtualLoc = meeting?.uri ?? null;
   const locationHref = locationName
-    ? (() => { const action = locationAction(locationName, meeting); if (action.kind === "url") return action.uri; return noThirdParty ? null : mapsUrl(action.query); })()
+    ? (() => { const action = locationAction(locationName, meeting); if (action.kind === "url") return action.uri; return noThirdParty ? null : mapsUrl(action.query, mapsProvider); })()
     : null;
   const viewParticipants = getParticipantList(event, { resolveName: resolveContactName });
   const recurrenceLabel = getRecurrenceLabel(event, t, locale);

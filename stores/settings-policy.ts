@@ -1,6 +1,7 @@
 import { isDensity } from '@/lib/density';
 import type { SettingsPolicy, SettingRestriction } from '@/lib/admin/types';
 import { isEventLength } from '@/lib/calendar-event-length';
+import { isMapsProvider } from '@/lib/event-links';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { UNLOCKABLE_SETTING_KEYS, isAllowedAccessibilityValue, toastDurationAtLeast } from '@/lib/accessibility-settings';
 import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
@@ -134,6 +135,7 @@ function isAllowedPolicyValue(key: string, value: unknown, restriction?: Setting
   if (key === 'density' && !isDensity(value)) return false;
   if (key === 'calendarMonthTimedEvents' && !MONTH_TIMED_EVENT_STYLES.includes(value as MonthTimedEventStyle)) return false;
   if (key === 'defaultEventLength' && !isEventLength(value)) return false;
+  if (key === 'mapsProvider' && !isMapsProvider(value)) return false;
   if (!isAllowedAccessibilityValue(key, value)) return false;
   if (restriction && typeof restriction === 'object') {
     if (Array.isArray(restriction.allowedValues) && !restriction.allowedValues.includes(value)) return false;
