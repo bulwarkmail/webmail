@@ -139,7 +139,7 @@ export function migrateUntrackedKeywords(state: Record<string, unknown>): void {
  * around and writes it back. Imports and server copies from older builds
  * still carry it and go through this too.
  */
-export function dropAttachmentPosition(state: Record<string, unknown>): void {
+function dropAttachmentPosition(state: Record<string, unknown>): void {
   delete state.attachmentPosition;
   if (Array.isArray(state.explicitSettings)) {
     state.explicitSettings = (state.explicitSettings as unknown[]).filter((key) => key !== 'attachmentPosition');
@@ -152,7 +152,7 @@ export function dropAttachmentPosition(state: Record<string, unknown>): void {
  * what System does now. Imports and server copies from older builds still
  * carry the old key and go through this too.
  */
-export function migrateAnimationsSetting(state: Record<string, unknown>): void {
+function migrateAnimationsSetting(state: Record<string, unknown>): void {
   if (typeof state.animationsEnabled === 'boolean') {
     if (state.reduceMotion === undefined) state.reduceMotion = state.animationsEnabled ? 'system' : 'on';
     delete state.animationsEnabled;
@@ -168,7 +168,7 @@ export function migrateAnimationsSetting(state: Record<string, unknown>): void {
  * they picked stays. Imports and server copies from older builds still
  * carry the beep and go through this too.
  */
-export function migrateNotificationSoundDefault(state: Record<string, unknown>): void {
+function migrateNotificationSoundDefault(state: Record<string, unknown>): void {
   if (state.notificationSoundChoice !== 'default') return;
   const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('notificationSoundChoice');
   if (!chosen) state.notificationSoundChoice = 'involved';
@@ -180,7 +180,7 @@ export function migrateNotificationSoundDefault(state: Record<string, unknown>):
  * switched on stays. Imports and server copies from older builds still
  * carry the tint and go through this too.
  */
-export function migrateTintListRowsDefault(state: Record<string, unknown>): void {
+function migrateTintListRowsDefault(state: Record<string, unknown>): void {
   if (state.tintListRowsByTag !== true) return;
   const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('tintListRowsByTag');
   if (!chosen) state.tintListRowsByTag = false;
@@ -192,7 +192,7 @@ export function migrateTintListRowsDefault(state: Record<string, unknown>): void
  * stays. Imports and server copies from older builds still carry the 0 and
  * go through this too.
  */
-export function migrateUndoSendDefault(state: Record<string, unknown>): void {
+function migrateUndoSendDefault(state: Record<string, unknown>): void {
   if (state.sendDelaySeconds !== 0) return;
   const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('sendDelaySeconds');
   if (!chosen) state.sendDelaySeconds = 5;
@@ -205,7 +205,7 @@ export function migrateUndoSendDefault(state: Record<string, unknown>): void {
  * wants an outline, so theirs stays too. Imports and server copies from
  * older builds still carry the old default and go through this too.
  */
-export function migrateFocusOutlineDefault(state: Record<string, unknown>): void {
+function migrateFocusOutlineDefault(state: Record<string, unknown>): void {
   if (state.focusRing !== 'normal' || state.focusAlwaysVisible === true) return;
   const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('focusRing');
   if (!chosen) state.focusRing = 'off';
@@ -246,7 +246,7 @@ export function migrateAttachmentKeywordsDefault(state: Record<string, unknown>)
  * from older builds go through this as well, so an older device's copy
  * doesn't switch it back off.
  */
-export function migrateTrustedSendersBookDefault(state: Record<string, unknown>): void {
+function migrateTrustedSendersBookDefault(state: Record<string, unknown>): void {
   if (!('trustedSendersAddressBook' in state) || state.trustedSendersAddressBook === true) return;
   const chosen = Array.isArray(state.explicitSettings) && state.explicitSettings.includes('trustedSendersAddressBook');
   if (!chosen || typeof state.trustedSendersAddressBook !== 'boolean') state.trustedSendersAddressBook = true;

@@ -36,16 +36,16 @@ export const MESSAGE_DOUBLE_CLICK = ['reading-pane', 'new-window'] as const;
 export type MessageDoubleClick = typeof MESSAGE_DOUBLE_CLICK[number];
 // Mountain View's inbox: Gmail's "Default" or "Unread first" (lib/unread-first.ts).
 export type MvInboxType = 'default' | 'unread-first';
-export type DeleteAction = 'trash' | 'trash-and-read' | 'permanent';
+type DeleteAction = 'trash' | 'trash-and-read' | 'permanent';
 export type ReplyMode = 'reply' | 'replyAll';
-export type SignaturePosition = 'above_quote' | 'below_quote';
+type SignaturePosition = 'above_quote' | 'below_quote';
 /** Whether the quoted messages in a reply start folded behind ••• (#1800). */
 export type ReplyQuoteDisplay = 'collapsed' | 'expanded';
 export const isReplyQuoteDisplay = (value: unknown): value is ReplyQuoteDisplay =>
   value === 'collapsed' || value === 'expanded';
 export type ReplyIdentityMatch = 'exact' | 'domain';
 /** How to handle an incoming Disposition-Notification-To (read-receipt) request. */
-export type ReadReceiptResponse = 'ask' | 'always' | 'never';
+type ReadReceiptResponse = 'ask' | 'always' | 'never';
 export type MentionAddsRecipientTo = 'to' | 'cc' | 'off';
 export type DateFormat = 'smart' | 'relative' | 'full';
 /**
@@ -59,9 +59,9 @@ export type DateLocale = 'auto' | 'iso' | 'en-GB' | 'en-US';
 export type TimeFormat = '12h' | '24h';
 export type FirstDayOfWeek = 0 | 1 | 6; // 0 = Sunday, 1 = Monday, 6 = Saturday
 /** IANA zone id that overrides the browser's, or 'auto' to follow the browser (#755). */
-export type TimeZoneSetting = 'auto' | (string & {});
-export type ExternalContentPolicy = 'ask' | 'block' | 'allow';
-export type MailAttachmentAction = 'preview' | 'download';
+type TimeZoneSetting = 'auto' | (string & {});
+type ExternalContentPolicy = 'ask' | 'block' | 'allow';
+type MailAttachmentAction = 'preview' | 'download';
 export type ToolbarPosition = 'top' | 'below-subject';
 export type ArchiveMode = 'single' | 'year' | 'month';
 export type MailLayout = 'split' | 'focus' | 'horizontal';
@@ -94,8 +94,8 @@ export function effectiveMailLayout(mailLayout: MailLayout, interfaceLayout: Int
 export type MessageSpacing = 'auto' | 'always' | 'edge';
 
 /** Font used to render text/plain email bodies. */
-export type PlainTextFont = 'mono' | 'sans';
-export type CalendarHoverPreview = 'off' | 'instant' | 'delay-500ms' | 'delay-1s' | 'delay-2s';
+type PlainTextFont = 'mono' | 'sans';
+type CalendarHoverPreview = 'off' | 'instant' | 'delay-500ms' | 'delay-1s' | 'delay-2s';
 /**
  * How the month view draws an event with a start time (#1449): a filled bar
  * like all-day events, its time and title in the calendar colour, or a dot
@@ -108,7 +108,7 @@ export type SendDelaySeconds = 0 | 5 | 10 | 30 | 60;
  * The undo send windows a setting may hold. The page offers Off, 5, 10 and
  * 30 seconds; 60 was offered before and stays valid for those who chose it.
  */
-export const SEND_DELAY_SECONDS: readonly SendDelaySeconds[] = [0, 5, 10, 30, 60];
+const SEND_DELAY_SECONDS: readonly SendDelaySeconds[] = [0, 5, 10, 30, 60];
 export const isSendDelaySeconds = (value: unknown): value is SendDelaySeconds =>
   SEND_DELAY_SECONDS.includes(value as SendDelaySeconds);
 /** The choices the settings pages offer: 60 only to someone who has it. */
@@ -165,8 +165,8 @@ export const CROSS_ACCOUNT_VIEW_KEYS = new Set<string>([
 export type HoverAction = 'delete' | 'star' | 'markRead' | 'archive' | 'tag' | 'spam';
 /** Action fired by a mobile list-row swipe. 'none' disables that direction. */
 export type SwipeAction = 'none' | 'archive' | 'delete' | 'markRead' | 'star' | 'spam';
-export type HoverActionsMode = 'inline' | 'floating';
-export type HoverActionsCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+type HoverActionsMode = 'inline' | 'floating';
+type HoverActionsCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
 
 export const ALL_HOVER_ACTIONS: { id: HoverAction; labelKey: string }[] = [
   { id: 'delete', labelKey: 'delete' },
