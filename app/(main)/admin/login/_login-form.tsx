@@ -7,10 +7,11 @@ import { AlertCircle, UserShield } from '@/components/icons';
 import { useConfig } from '@/hooks/use-config';
 import { useDocumentTitle } from '@/hooks/use-document-title';
 import { getAccountSlotsActiveFirst } from '@/lib/auth/active-account-slot';
+import { parkRedirectAfterLogin } from '@/lib/auth/parked-sign-in';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
 import { apiFetch, getPathPrefix, withBasePath } from '@/lib/browser-navigation';
 import { safeAdminNext } from '@/lib/connector/admin-next';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   /** The admin password opens the dashboard. */
@@ -94,7 +95,7 @@ export function AdminLoginForm({ passwordLogin, sso, denied = false }: Props) {
     setLeaving(true);
     const prefix = getPathPrefix();
     try {
-      sessionStorage.setItem('redirect_after_login', `${prefix}${nextAdminPath()}`);
+      parkRedirectAfterLogin(`${prefix}${nextAdminPath()}`);
       sessionStorage.setItem(ADMIN_SSO_ATTEMPT_KEY, '1');
     } catch { /* sessionStorage unavailable: the sign-in lands in the mailbox */ }
     // Next to an account that is signed in already, this one is added.

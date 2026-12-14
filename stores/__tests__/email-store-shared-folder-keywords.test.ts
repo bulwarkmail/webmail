@@ -3,7 +3,7 @@ import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 
 // Regression coverage for keyword writes (tags, $pinned, $answered/$forwarded,
 // $mdnsent) performed while viewing a shared/group mailbox DIRECTLY from the

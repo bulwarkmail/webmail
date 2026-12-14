@@ -12,7 +12,7 @@ import { JMAPClient } from '../jmap/client';
  * ordinary requests never send any of it, and the gets whose server default
  * could grow to include metadata ask for an explicit property list instead.
  * Only the Bulwark metadata adapter (lib/jmap/bulwark-metadata.ts and the
- * client's *BulwarkMetadata methods) reads and writes it, in requests of its
+ * metadata steps in lib/jmap/metadata.ts) reads and writes it, in requests of its
  * own and only after the server has answered one (organisation features).
  */
 
@@ -218,8 +218,9 @@ describe('JMAP Metadata in the request-building sources', () => {
   ];
 
   // The metadata adapter is the one place allowed to name Metadata: its own
-  // module, and the bodies of the client's *BulwarkMetadata methods.
-  const ADAPTER_FILES = new Set(['lib/jmap/bulwark-metadata.ts']);
+  // module, the metadata steps behind the client, and the bodies of the
+  // client's *BulwarkMetadata methods.
+  const ADAPTER_FILES = new Set(['lib/jmap/bulwark-metadata.ts', 'lib/jmap/metadata.ts']);
   const ADAPTER_METHOD = /^\s+(?:async\s+)?\w*BulwarkMetadata\s*\(/;
 
   function withoutAdapterMethods(source: string): string {

@@ -23,7 +23,7 @@ import {
   KEYWORD_PALETTE,
   type KeywordDefinition,
   type KeywordVisibility,
-} from '@/stores/settings-store';
+} from '@/stores/settings-keywords';
 import { findUnrecognizedKeywords } from './keyword-discovery';
 import { MAX_KEYWORD_ID_LENGTH } from './keyword-nesting';
 import { MAX_METADATA_ENTRY_BYTES, MetadataTooLargeError, metadataValueBytes } from './jmap/bulwark-metadata';

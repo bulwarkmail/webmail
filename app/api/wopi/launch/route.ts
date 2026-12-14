@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
-import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { configManager } from '@/lib/admin/config-manager';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { loginClientAddress } from '@/lib/auth/client-address';
@@ -13,6 +11,8 @@ import { getWopiFileNode, probeBlob, shareeSavesNeedRename } from '@/lib/wopi/fi
 import { mintWopiToken, wopiDocumentId, type WopiTokenPayload } from '@/lib/wopi/token';
 import { wopiBrowserBinding } from '@/lib/wopi/revocation';
 import { wopiBrowserOrigin, wopiHostBase } from '@/lib/wopi/origin';
+import { internalServerError, notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * POST /api/wopi/launch
@@ -34,11 +34,9 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
   try {
     const creds = await getStalwartCredentials(request);
-    if (!creds) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    if (!creds) return notAuthenticated();
 
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = (await readJsonBody(request)) as Record<string, unknown> | null;
     const str = (key: string): string => (typeof body?.[key] === 'string' ? (body[key] as string) : '');
     const fileId = str('fileId');
     const blobId = str('blobId');
@@ -152,7 +150,6 @@ export async function POST(request: NextRequest) {
       readOnly: !editable,
     });
   } catch (error) {
-    logger.error('WOPI launch failed', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('WOPI launch failed', error);
   }
 }

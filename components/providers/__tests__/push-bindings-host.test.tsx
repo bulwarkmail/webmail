@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { emitPushStateChange, subscribePushStateChanges } from '@/lib/push-events';
 import type { JMAPClient } from '@/lib/jmap/client';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 
 // Push was bound only inside the mail view, so the calendar page never heard
 // of changes made elsewhere (#1349). The bindings now live at the app level

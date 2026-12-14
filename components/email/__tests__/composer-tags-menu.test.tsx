@@ -84,8 +84,12 @@ vi.mock('@/stores/email-store', () => {
     typeof sel === 'function' ? sel(state) : state;
   hook.getState = () => state;
   hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useEmailStore: hook, resolveEmailBlobContext: blobContext };
+  return { useEmailStore: hook };
 });
+vi.mock('@/stores/email/routing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveEmailBlobContext: blobContext,
+}));
 
 vi.mock('@/stores/settings-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/stores/settings-store')>();

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient, RecipientsRejectedError, formatRejectedRecipients, rejectedRecipients } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { RecipientsRejectedError, formatRejectedRecipients, rejectedRecipients } from '../jmap/email-submission';
 import type { DeliveryStatus } from '../jmap/types';
 
 // #1123: Stalwart runs RCPT TO while creating the EmailSubmission. A refused

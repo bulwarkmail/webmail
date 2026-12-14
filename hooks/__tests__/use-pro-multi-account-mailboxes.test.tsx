@@ -6,7 +6,8 @@ vi.mock('@/hooks/use-is-embedded', () => ({ useIsEmbedded: () => false }));
 import { useProMultiAccountMailboxes } from '@/hooks/use-pro-multi-account-mailboxes';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { invalidateUnifiedMailboxes, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emitPushStateChange } from '@/lib/push-events';
 

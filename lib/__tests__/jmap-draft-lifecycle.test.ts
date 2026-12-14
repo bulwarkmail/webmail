@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { JMAPClient, SendUnconfirmedError } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { SendUnconfirmedError } from '../jmap/email-submission';
 
 /**
  * #849: replacing a draft (autosave, send) used to bundle the destroy of the

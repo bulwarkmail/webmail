@@ -4,7 +4,7 @@ import { EventModal } from '../event-modal';
 import { useSettingsStore } from '@/stores/settings-store';
 import { AUTO_TIME_ZONE, fromDisplayDate } from '@/lib/timezone';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
-import type { EventEditorState } from '@/lib/recurrence-scope-edit';
+import type { EventEditorState } from '@/lib/recurrence-series-changes';
 
 // pim-2: an edit kept the event's time but moved it into the user's zone
 // (every save wrote timeZone: <user's zone>), and there was no way to put an
@@ -143,6 +143,23 @@ describe('the event editor keeps the event in its own time zone (pim-2)', () => 
     render(<EventModal event={newYork} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByTestId('event-zone-times').textContent)
       .toBe('zone_times:{"times":"10:00–11:00","zone":"New York","local":"16:00–17:00"}');
+  });
+
+  it('keeps the summary time range in start-to-end order in a right-to-left layout', () => {
+    const original = useSettingsStore.getState().timeFormat;
+    useSettingsStore.setState({ timeFormat: '24h' });
+    try {
+      const event = { ...newYork, timeZone: 'Europe/Berlin' } as CalendarEvent;
+      const { container } = render(
+        <div dir="rtl">
+          <EventModal event={event} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />
+        </div>,
+      );
+      expect(container.textContent).toContain('16:00 \u2013 17:00');
+      expect(container.querySelector('bdi[dir="ltr"]')?.textContent).toBe('16:00 \u2013 17:00');
+    } finally {
+      useSettingsStore.setState({ timeFormat: original });
+    }
   });
 
   it('shows no zone line for an event on the user clock', () => {

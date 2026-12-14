@@ -5,6 +5,7 @@ import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // #1264: refreshing the open folder re-queries it with the active category
 // tab's filter, as the first load and pagination do. Without it the refresh
@@ -22,11 +23,11 @@ function email(id: string, receivedAt: string): Email {
 }
 
 function client(rows: Email[]) {
-  return {
+  return makeClientDouble({
     getEmails: vi.fn(async () => ({ emails: rows, total: rows.length, hasMore: false, state: 's' })),
     getThreads: vi.fn(async () => []),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 describe('refreshing a folder with a category tab open (#1264)', () => {
@@ -67,13 +68,13 @@ describe('refreshing a folder with a category tab open (#1264)', () => {
     const receipt = email('receipt', '2026-10-01T00:00:00Z');
     useEmailStore.setState({ emails: [receipt], totalEmails: 1 });
     // A server that honours the filter answers with the tab's own mail only.
-    const c = {
+    const c = makeClientDouble({
       ...client([]),
       getEmails: vi.fn(async (...args: unknown[]) => {
         const rows = args[6] ? [receipt] : [email('newsletter', '2026-10-15T00:00:00Z'), receipt];
         return { emails: rows, total: rows.length, hasMore: false, state: 's' };
       }),
-    } as unknown as IJMAPClient;
+    }) as unknown as IJMAPClient;
     await useEmailStore.getState().refreshCurrentMailbox(c);
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['receipt']);
     expect(useEmailStore.getState().newEmailNotification).toBeNull();
@@ -83,14 +84,14 @@ describe('refreshing a folder with a category tab open (#1264)', () => {
     useMessageListTabsStore.getState().setActiveTab('receipts', 'inbox');
     const receipt = email('receipt', '2026-10-01T00:00:00Z');
     const newsletter = email('newsletter', '2026-10-15T00:00:00Z');
-    const c = {
+    const c = makeClientDouble({
       ...client([]),
       getEmails: vi.fn(async (...args: unknown[]) => {
         const rows = args[6] ? [receipt] : [newsletter, receipt];
         return { emails: rows, total: rows.length, hasMore: false, state: 's' };
       }),
       getEmailChanges: vi.fn(async () => ({ created: [], updated: [], destroyed: [], newState: 's', hasMoreChanges: false })),
-    } as unknown as IJMAPClient;
+    }) as unknown as IJMAPClient;
     await useEmailStore.getState().refreshCurrentMailbox(c);
     expect(useEmailStore.getState().emailListSync).toBeNull();
 

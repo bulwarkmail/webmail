@@ -73,6 +73,15 @@ describe('Report phishing from a Pro message tab while another account\'s folder
     useSettingsStore.setState(initial.settings);
   });
 
+  it('counts an unconfirmed report separately and leaves the message in place', async () => {
+    const { sendPhishingReport } = await import('@/lib/phishing-report');
+    const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
+    vi.mocked(sendPhishingReport).mockRejectedValueOnce(new SendUnconfirmedError());
+    const email = stampProSource(message('OWN private note', 'a'), { client: client as never, accountId: OWN }, 'login-a');
+    expect(await reportEmailsAsPhishing([email])).toMatchObject({ unconfirmed: [email], failed: [], reported: [], moved: [] });
+    expect(client.markAsSpam).not.toHaveBeenCalled();
+  });
+
   it('reports and moves the own message, not the team message', async () => {
     // What the tab holds: read through the active login from its own account.
     const tabEmail = stampProSource(message('OWN private note', 'a'), { client: client as never, accountId: OWN }, 'login-a');

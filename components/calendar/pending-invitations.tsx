@@ -7,12 +7,12 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { resolveTimeZone } from "@/lib/timezone";
-import { formatEventSummary, formatInvitationSchedule } from "@/lib/calendar-invitation";
+import { formatEventSummary, formatInvitationSchedule } from "@/lib/calendar-invitation-schedule";
 import { eventOrganizer, getUserParticipantId } from "@/lib/calendar-participants";
 import { fetchUpcomingEvents, pendingInvitations } from "@/lib/calendar-pending-invitations";
 import type { RsvpStatus } from "@/lib/calendar-rsvp";
 import type { CalendarEvent } from "@/lib/jmap/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 interface PendingInvitationsProps {
   /** The user's addresses for the account an event is in. */

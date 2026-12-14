@@ -6,7 +6,7 @@ import Text from '@tiptap/extension-text';
 import type { Editor as ReactEditor } from '@tiptap/react';
 
 import { QuotedHtml, buildQuotedHtmlBlock, serializeEditorContent } from '../quoted-html';
-import { parkRemoteResources, restoreRemoteResources } from '@/lib/email-sanitization';
+import { parkRemoteResources, restoreRemoteResources } from '@/lib/email-external-resources';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { decodeRemoteUrl } from '@/lib/remote-content-proxy';

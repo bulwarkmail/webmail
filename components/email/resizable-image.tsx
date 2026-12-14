@@ -6,7 +6,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
 import { useRemoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
-import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-sanitization";
+import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
 import { proxiedResourceUrl } from "@/lib/remote-content-proxy";
 
 export interface ResizableImageOptions {

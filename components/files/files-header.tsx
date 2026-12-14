@@ -12,7 +12,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuCheckIte
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
 import { useShowFolderOnScreen } from "@/components/files-sync/files-sync-item";
 import { useFileStore } from "@/stores/file-store";

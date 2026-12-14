@@ -373,6 +373,10 @@ describe("parseRecipientList / formatRecipientList", () => {
     expect(parseRecipientList(serialized)).toEqual(list);
   });
 
+  it("trims the inside of a quoted display name", () => {
+    expect(parseRecipientList('"  Doo, John  " <john@doo.org>')).toEqual([{ name: "Doo, John", email: "john@doo.org" }]);
+  });
+
   it("parses an empty string to an empty array", () => {
     expect(parseRecipientList("")).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import type { Email } from '@/lib/jmap/types';
 import type { StructuredCard } from '@/lib/structured-mail';
-import type { EmailBlobContext } from '@/stores/email-store';
+import type { EmailBlobContext } from '@/stores/email/types';
 import { pkpassSource } from './pkpass-source';
 
 /**

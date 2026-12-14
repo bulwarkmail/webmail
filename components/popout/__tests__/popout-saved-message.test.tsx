@@ -55,6 +55,7 @@ const PARSED = {
 } as unknown as Email;
 
 let client: {
+  hasClientFeature: (feature: string) => boolean;
   parseEmailBlob: ReturnType<typeof vi.fn>;
   fetchBlob: ReturnType<typeof vi.fn>;
   importRawEmail: ReturnType<typeof vi.fn>;
@@ -76,6 +77,7 @@ beforeEach(() => {
   FakeBroadcastChannel.reset();
   vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
   client = {
+    hasClientFeature: (feature: string) => feature === 'parseEmailBlob',
     parseEmailBlob: vi.fn(async () => PARSED),
     fetchBlob: vi.fn(async () => new Blob(['Subject: From a file\r\n\r\nHello'])),
     importRawEmail: vi.fn(async () => 'new-id'),

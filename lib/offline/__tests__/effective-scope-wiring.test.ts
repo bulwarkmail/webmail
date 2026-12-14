@@ -16,8 +16,6 @@ import {
   disableOffline,
   enableOffline,
   enforcePolicy,
-  offlineActive,
-  offlineAllowed,
   refreshQueueState,
   refreshUsage,
   registerOfflineHooks,
@@ -28,6 +26,7 @@ import {
   wipeEverything,
   type OfflineNotice,
 } from '../offline-mode';
+import { offlineActive, offlineAllowed } from '../availability';
 import { clearEvicted, markEvicted, OFFLINE_HEALTH_KEY, useOfflineStore, writeEnabled, writeHealth } from '../state';
 
 const NOW = Date.now();

@@ -4,7 +4,9 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { ContactCard, Email } from "@/lib/jmap/types";
 import type { EmailReadView } from "@/lib/plugin-types";
-import { cn, formatDateTime, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/date-format";
+import { formatFileSize } from "@/lib/file-size";
 import { getSecurityStatus, getSenderVerification, isImportedMessage, type extractListHeaders } from "@/lib/email-headers";
 import { AlertTriangle, ShieldCheck, ChevronDown, ChevronUp, ShieldAlert, CheckCircle, CircleDashed } from "@/components/icons";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
@@ -13,23 +15,43 @@ import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { ReceivedLabelChip } from "./received-label-chip";
 import { RecipientPopover } from "./recipient-popover";
+import { parseSubAddress } from "@/lib/sub-addressing";
+import { useSettingsStore } from "@/stores/settings-store";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type ViewContact = (contact: ContactCard | null, email: string) => void;
 
+/**
+ * Whether a recipient is the signed-in user: their address, or it with a
+ * sub-address tag (user+tag@domain, with the delimiter of Settings >
+ * Sub-addressing). A login without a domain matches by its name alone.
+ */
+export function isOwnAddress(address: string, me: string | undefined, delimiter: string): boolean {
+  if (!me) return false;
+  const own = me.toLowerCase();
+  const candidate = address.toLowerCase();
+  if (candidate === own) return true;
+  const { baseUser, tag, domain } = parseSubAddress(candidate, delimiter);
+  if (tag === null) return false;
+  return own.includes('@') ? `${baseUser}@${domain}` === own : baseUser === own;
+}
+
+function useIsMe(currentUserEmail: string | undefined) {
+  const delimiter = useSettingsStore((state) => state.subAddressDelimiter);
+  return (address: string) => isOwnAddress(address, currentUserEmail, delimiter);
+}
+
 // Helper to render clickable recipient elements with popovers
-export function renderClickableRecipients(
+function renderClickableRecipients(
   recipients: Array<{ name?: string; email: string }>,
-  currentUserEmail: string | undefined,
+  isOwn: (address: string) => boolean,
   t: Translate,
   onViewContact?: ViewContact,
   maxVisible: number = 2
 ) {
   const visible = recipients.slice(0, maxVisible);
   return visible.map((r, index) => {
-    const isMe = currentUserEmail &&
-      (r.email.toLowerCase() === currentUserEmail.toLowerCase() ||
-       r.email.toLowerCase().startsWith(currentUserEmail.toLowerCase().split('@')[0] + '+'));
+    const isMe = isOwn(r.email);
 
     return (
       <span key={r.email + index} className="inline-flex items-center">
@@ -93,6 +115,7 @@ export function MessageRecipientsLine({
   className?: string;
 }) {
   const t = useTranslations('email_viewer');
+  const isOwn = useIsMe(currentUserEmail);
 
   // The phone never wraps a recipient over several lines: To shows two and
   // CC two, each with a clickable count of the rest. The count and the
@@ -101,10 +124,6 @@ export function MessageRecipientsLine({
   if (phone) {
     const to = email.to ?? [];
     const cc = email.cc ?? [];
-    const isMe = (address: string) => !!currentUserEmail && (
-      address.toLowerCase() === currentUserEmail.toLowerCase() ||
-      address.toLowerCase().startsWith(currentUserEmail.toLowerCase().split('@')[0] + '+')
-    );
     // The second name keeps a floor of room ("Bob" stays whole beside a
     // long first name); the rest of the line is split by content, so a
     // short first name leaves a long address in second place all it needs.
@@ -112,7 +131,7 @@ export function MessageRecipientsLine({
       <RecipientPopover
         name={r.name}
         email={r.email}
-        displayLabel={isMe(r.email) ? t('recipient_me') : undefined}
+        displayLabel={isOwn(r.email) ? t('recipient_me') : undefined}
         onViewContact={onViewContact}
         className={cn("text-sm min-w-0 truncate", second && "min-w-[2.5rem]")}
       />
@@ -189,7 +208,7 @@ export function MessageRecipientsLine({
       {email.to && email.to.length > 0 && (
         <>
           <span>{t('recipient_to_prefix')}</span>
-          {renderClickableRecipients(email.to, currentUserEmail, t, onViewContact)}
+          {renderClickableRecipients(email.to, isOwn, t, onViewContact)}
           {email.to.length > 2 && (
             <button
               type="button"
@@ -205,7 +224,7 @@ export function MessageRecipientsLine({
         <>
           <span className="text-muted-foreground">|</span>
           <span>{t('cc')}:</span>
-          {renderClickableRecipients(email.cc, currentUserEmail, t, onViewContact)}
+          {renderClickableRecipients(email.cc, isOwn, t, onViewContact)}
           {email.cc.length > 2 && (
             <button
               type="button"
@@ -221,7 +240,7 @@ export function MessageRecipientsLine({
         <>
           <span className="text-muted-foreground">|</span>
           <span>{t('bcc')}:</span>
-          {renderClickableRecipients(email.bcc, currentUserEmail, t, onViewContact)}
+          {renderClickableRecipients(email.bcc, isOwn, t, onViewContact)}
           {email.bcc.length > 2 && (
             <span className="text-muted-foreground">+{email.bcc.length - 2}</span>
           )}
@@ -259,6 +278,61 @@ export function DetailsCategorySlot({ email, category }: { email: EmailReadView 
   return <PluginSlot name="email-details-section" className="mt-2 empty:mt-0" extraProps={props} />;
 }
 
+/** The small heading over each block of the details panel. */
+function SectionHeader({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
+      {children}
+    </div>
+  );
+}
+
+/** One label and value of a details block's list. */
+function Row({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) {
+  return (
+    <>
+      <dt className="text-muted-foreground text-xs @sm:pt-1">{label}</dt>
+      <dd className={cn(
+        "text-sm text-foreground min-w-0 break-words",
+        mono && "font-mono text-xs",
+      )}>{children}</dd>
+    </>
+  );
+}
+
+/** One row of the sign-in results list: mark, check name, result and detail. */
+function AuthRow({ icon, name, value, extra, tooltip }: { icon: React.ReactNode; name: string; value: React.ReactNode; extra?: React.ReactNode; tooltip?: string }) {
+  return (
+    <li className={cn("contents", tooltip && "[&>*]:cursor-help")} title={tooltip}>
+      <span aria-hidden="true">{icon}</span>
+      <span className="font-medium text-foreground whitespace-nowrap">{name}</span>
+      <span className="whitespace-nowrap">{value}</span>
+      <span className="text-muted-foreground truncate min-w-0" title={typeof extra === 'string' ? extra : undefined}>{extra}</span>
+    </li>
+  );
+}
+
+/** One authentication result (SPF, DKIM, DMARC, iprev), marked by how it came out. */
+function AuthChip({ name, result, resultLabel, extra, tooltip }: { name: string; result?: string; resultLabel: string; extra?: React.ReactNode; tooltip?: string }) {
+  if (!result) return null;
+  const status = getSecurityStatus(result);
+  const Icon = status.icon === 'check' ? CheckCircle
+    : status.icon === 'x' ? AlertTriangle
+    : status.icon === 'alert' ? AlertTriangle
+    : CircleDashed;
+  // One plain row: the mark's shape (check, cross, warning, dash) and the
+  // result word say pass or fail, the colour only repeats it.
+  return (
+    <AuthRow
+      icon={<Icon className={cn("w-4 h-4", status.color)} />}
+      name={name}
+      value={<span className={status.color}>{resultLabel}</span>}
+      extra={extra}
+      tooltip={tooltip}
+    />
+  );
+}
+
 /**
  * A message's details: sender and recipients, the server's checks
  * (SPF, DKIM, DMARC, spam score), ids, size and mailing list. The open
@@ -289,6 +363,7 @@ export function MessageDetailsPanel({
   className?: string;
 }) {
   const t = useTranslations('email_viewer');
+  const isOwn = useIsMe(currentUserEmail);
   const sender = email.from?.[0];
   const { verification: senderVerification, label: senderVerificationLabel, message: senderVerificationMessage } = senderCheckText(email, t);
   const translateAuthResult = (result?: string) => {
@@ -338,48 +413,6 @@ export function MessageDetailsPanel({
   // Only the receiving server's results, never an imported file's (#1740).
   const auth = isImportedMessage(email) ? undefined : email.authenticationResults;
   const topMimeType = email.bodyStructure?.type;
-  const SectionHeader = ({ children }: { children: React.ReactNode }) => (
-    <div className="text-[0.6875rem] font-semibold text-muted-foreground mb-1.5">
-      {children}
-    </div>
-  );
-  const Row = ({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) => (
-    <>
-      <dt className="text-muted-foreground text-xs @sm:pt-1">{label}</dt>
-      <dd className={cn(
-        "text-sm text-foreground min-w-0 break-words",
-        mono && "font-mono text-xs",
-      )}>{children}</dd>
-    </>
-  );
-  const AuthRow = ({ icon, name, value, extra, tooltip }: { icon: React.ReactNode; name: string; value: React.ReactNode; extra?: React.ReactNode; tooltip?: string }) => (
-    <li className={cn("contents", tooltip && "[&>*]:cursor-help")} title={tooltip}>
-      <span aria-hidden="true">{icon}</span>
-      <span className="font-medium text-foreground whitespace-nowrap">{name}</span>
-      <span className="whitespace-nowrap">{value}</span>
-      <span className="text-muted-foreground truncate min-w-0" title={typeof extra === 'string' ? extra : undefined}>{extra}</span>
-    </li>
-  );
-  const AuthChip = ({ name, result, extra, tooltip }: { name: string; result?: string; extra?: React.ReactNode; tooltip?: string }) => {
-    if (!result) return null;
-    const status = getSecurityStatus(result);
-    const Icon = status.icon === 'check' ? CheckCircle
-      : status.icon === 'x' ? AlertTriangle
-      : status.icon === 'alert' ? AlertTriangle
-      : CircleDashed;
-    // One plain row: the mark's shape (check, cross, warning, dash) and the
-    // result word say pass or fail, the colour only repeats it.
-    return (
-      <AuthRow
-        icon={<Icon className={cn("w-4 h-4", status.color)} />}
-        name={name}
-        value={<span className={status.color}>{translateAuthResult(result)}</span>}
-        extra={extra}
-        tooltip={tooltip}
-      />
-    );
-  };
-
   const hasIdentifiers = !!(email.messageId || email.inReplyTo?.length || email.references?.length || email.threadId);
   const hasListInfo = !!(listHeaders?.listId || listHeaders?.listUnsubscribe || listHeaders?.listHelp || listHeaders?.listPost);
   const hasAuthSection = !!(auth?.spf || auth?.dkim || auth?.dmarc || auth?.iprev || email.spamScore !== undefined || email.spamLLM);
@@ -452,21 +485,21 @@ export function MessageDetailsPanel({
             {email.to && email.to.length > 0 && (
               <Row label={t('to')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {renderClickableRecipients(email.to, currentUserEmail, t, onViewContact, 100)}
+                  {renderClickableRecipients(email.to, isOwn, t, onViewContact, 100)}
                 </div>
               </Row>
             )}
             {email.cc && email.cc.length > 0 && (
               <Row label={t('cc')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {renderClickableRecipients(email.cc, currentUserEmail, t, onViewContact, 100)}
+                  {renderClickableRecipients(email.cc, isOwn, t, onViewContact, 100)}
                 </div>
               </Row>
             )}
             {email.bcc && email.bcc.length > 0 && (
               <Row label={t('bcc')}>
                 <div className="flex flex-wrap items-center gap-1">
-                  {renderClickableRecipients(email.bcc, currentUserEmail, t, onViewContact, 100)}
+                  {renderClickableRecipients(email.bcc, isOwn, t, onViewContact, 100)}
                 </div>
               </Row>
             )}
@@ -505,19 +538,20 @@ export function MessageDetailsPanel({
                   <AuthChip
                     name="SPF"
                     result={auth.spf.result}
+                    resultLabel={translateAuthResult(auth.spf.result)}
                     extra={auth.spf.domain}
                     tooltip={breakdown ? `${t('authentication.tooltip_spf')}\n\n${breakdown}` : t('authentication.tooltip_spf')}
                   />
                 );
               })()}
               {auth?.dkim && (
-                <AuthChip name="DKIM" result={auth.dkim.result} extra={auth.dkim.domain} tooltip={t('authentication.tooltip_dkim')} />
+                <AuthChip name="DKIM" result={auth.dkim.result} resultLabel={translateAuthResult(auth.dkim.result)} extra={auth.dkim.domain} tooltip={t('authentication.tooltip_dkim')} />
               )}
               {auth?.dmarc && (
-                <AuthChip name="DMARC" result={auth.dmarc.result} extra={auth.dmarc.policy ? `${t('authentication.policy').toLowerCase()}: ${auth.dmarc.policy}` : undefined} tooltip={t('authentication.tooltip_dmarc')} />
+                <AuthChip name="DMARC" result={auth.dmarc.result} resultLabel={translateAuthResult(auth.dmarc.result)} extra={auth.dmarc.policy ? `${t('authentication.policy').toLowerCase()}: ${auth.dmarc.policy}` : undefined} tooltip={t('authentication.tooltip_dmarc')} />
               )}
               {auth?.iprev && (
-                <AuthChip name={t('details.iprev')} result={auth.iprev.result} extra={auth.iprev.ip} />
+                <AuthChip name={t('details.iprev')} result={auth.iprev.result} resultLabel={translateAuthResult(auth.iprev.result)} extra={auth.iprev.ip} />
               )}
               {email.spamScore !== undefined && (() => {
                 const spamColor = email.spamScore > 5 ? "text-red-700 dark:text-red-400" :

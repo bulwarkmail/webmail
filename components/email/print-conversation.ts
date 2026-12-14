@@ -1,8 +1,10 @@
 import type { Email } from "@/lib/jmap/types";
-import type { EmailBlobContext } from "@/stores/email-store";
+import type { EmailBlobContext } from "@/stores/email/types";
 import { collectReferencedCids, normalizeCid, rewriteCidReferences } from "@/lib/attachment-visibility";
 import { getPlainTextBody, getRenderableHtmlBody } from "@/lib/email-body-selection";
-import { plainTextToSafeHtml, sanitizeEmailBodyForIframe, TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-sanitization";
+import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
+import { TRANSPARENT_BLOCKED_PIXEL } from "@/lib/email-external-resources";
+import { plainTextToSafeHtml } from "@/lib/email-text";
 import { imageDataUrl } from "@/lib/file-preview";
 import { htmlToReadableText } from "@/lib/html-to-readable-text";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
@@ -10,6 +12,7 @@ import { phishingMarkedNow } from "@/hooks/use-phishing-report";
 import { buildMessagePrintFields, type MessagePrintSource } from "./message-print-fields";
 import type { MessagePrintFields } from "./message-print";
 import { conversationVisibleAttachments } from "./thread-conversation-view";
+import { conversationPrintSource } from "./conversation-print";
 
 interface ConversationPrintOptions extends Pick<MessagePrintSource, 'timeFormat' | 'noSubject' | 'unknownSender'> {
   messages: readonly Email[];
@@ -71,17 +74,21 @@ export async function prepareConversationPrint(options: ConversationPrintOptions
       throw new Error('Conversation message body unavailable');
     }
     const email = { ...member, ...body, sourceClientAccountId: member.sourceClientAccountId, sourceAccountId: member.sourceAccountId };
-    const rawHtml = getRenderableHtmlBody(email);
+    // A message on screen with a winmail.dat's or an attached message's body
+    // in place of its own prints that body; the others print their own.
+    // Either goes through the same sanitizer and remote-content rule.
+    const decoded = conversationPrintSource(member.id)?.decoded ?? null;
+    const rawHtml = decoded ? decoded.html : getRenderableHtmlBody(email);
     const isHtml = !!rawHtml && !plainView;
     let html = isHtml
-      ? sanitizeEmailBodyForIframe(await inlineImages(rawHtml, email, source), externalBlocked, remoteProxyBase).html
-      : plainTextToSafeHtml(getPlainTextBody(email, !!rawHtml)
+      ? sanitizeEmailBodyForIframe(decoded ? rawHtml : await inlineImages(rawHtml, email, source), externalBlocked, remoteProxyBase).html
+      : plainTextToSafeHtml((decoded ? decoded.text : getPlainTextBody(email, !!rawHtml))
         || (rawHtml ? htmlToReadableText(sanitizeEmailBodyForIframe(rawHtml, true).html) : ''));
     if (phishingMarkedNow(email)) html = turnOffLinks(html, options.linksOffText);
 
     fields.push(buildMessagePrintFields({
       email, html, isHtml,
-      attachments: conversationVisibleAttachments(email, options.hideInlineImages, plainView),
+      attachments: decoded ? decoded.attachments : conversationVisibleAttachments(email, options.hideInlineImages, plainView),
       timeFormat, noSubject, unknownSender,
     }));
   }

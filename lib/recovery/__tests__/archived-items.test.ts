@@ -11,7 +11,7 @@ import {
   visibleArchivedItems,
   type ArchiveIo,
 } from '../archived-items';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { ACCOUNT, ARCHIVED_FILE, LICENSE_REFUSAL, archivedEmail, bigArchive, fakeArchiveServer } from './fixtures';
 
 const NOW = Date.parse('2026-10-28T12:00:00Z');

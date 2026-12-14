@@ -1,4 +1,5 @@
-import { effectiveMailLayout, useSettingsStore, type InterfaceLayout, type MailLayout } from '@/stores/settings-store';
+import { effectiveMailLayout, type InterfaceLayout, type MailLayout } from '@/stores/settings-state';
+import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 
 const KEY = 'returnToListAfterAction';

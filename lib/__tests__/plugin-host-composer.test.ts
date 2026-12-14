@@ -147,6 +147,18 @@ describe('api.composer', () => {
     expect(handle.calls[1][1]).toContain('Hi');
   });
 
+  it('hands the editor no style that loads from another origin', async () => {
+    const handle = fakeHandle();
+    const { id } = registerComposer(handle);
+    const html = '<p style="color:red;background:url(https://elsewhere.example/a.png)">Hi</p>';
+    await call(WRITE, 'composer.replaceBody', id, { html });
+    await call(WRITE, 'composer.replaceSelection', id, { html });
+    for (const [, sent] of handle.calls) {
+      expect(sent).not.toContain('elsewhere.example');
+      expect(sent).toContain('color:red');
+    }
+  });
+
   it('keeps lists, quotes and headings a plugin sends as HTML', async () => {
     const handle = fakeHandle();
     const { id } = registerComposer(handle);
