@@ -42,7 +42,7 @@ import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions } from '@/lib/wopi/discovery';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { fetchJmapSession, postJmap } from '@/lib/stalwart/jmap-api';
-import { shareeSavesNeedRename, updateFileNodeBlob } from '@/lib/wopi/files';
+import { updateFileNodeBlob } from '@/lib/wopi/files';
 import { mintWopiToken, wopiDocumentId } from '@/lib/wopi/token';
 import { endlessResponse } from './helpers/endless-body';
 
@@ -76,14 +76,15 @@ interface FakeNode {
 
 type MethodCall = [string, Record<string, unknown>, string];
 
-let version: '0.16' | '1.0';
+// Off: the server answers `updated: {id: null}` instead of echoing the stamp.
+let echoesModified: boolean;
 let drives: Record<string, Record<string, FakeNode>>;
 // Accounts the user is a member of: their own, and a group drive if a test adds one.
 let memberOf: Set<string>;
 let sent: MethodCall[];
 
-const filenodeAccount = (depth: number | null = version === '1.0' ? 64 : null) => ({
-  accountCapabilities: { 'urn:ietf:params:jmap:filenode': { maxFileNodeDepth: depth, maxSizeFileNodeName: 255 } },
+const filenodeAccount = () => ({
+  accountCapabilities: { 'urn:ietf:params:jmap:filenode': { maxFileNodeDepth: 64, maxSizeFileNodeName: 255 } },
 });
 
 const node = (id: string, rights = ALL_RIGHTS): FakeNode => ({
@@ -93,11 +94,9 @@ const node = (id: string, rights = ALL_RIGHTS): FakeNode => ({
 /**
  * FileNode/get and FileNode/set the way Stalwart answers them. A blob can
  * only be used by members of the account it was uploaded into (Stalwart's
- * `has_access_blob`, the same on 0.16 and 1.0). A sharee needs
- * mayModifyContent for a content update on 1.0, and mayRename (the Modify
- * right) for any update on 0.16. 1.0 stamps `modified` on a content update
- * only when the patch asks for it and echoes it in `updated`; 0.16.6+ always
- * bump it and answer `updated: {id: null}`.
+ * `has_access_blob`). A sharee needs mayModifyContent for a content update.
+ * Stalwart stamps `modified` on a content update only when the patch asks
+ * for it and echoes it in `updated`.
  */
 function fakeJmapServer() {
   (postJmap as Mock).mockImplementation(async (_url: string, _auth: string, body: string) => {
@@ -122,21 +121,16 @@ function fakeJmapServer() {
             continue;
           }
           const target = drive[id];
-          if (sharee && version === '0.16' && !target.myRights.mayRename) {
-            notUpdated[id] = { type: 'forbidden', description: 'You are not allowed to modify this file node.' };
-            continue;
-          }
-          if (sharee && version === '1.0' && !target.myRights.mayModifyContent) {
+          if (sharee && !target.myRights.mayModifyContent) {
             notUpdated[id] = { type: 'forbidden', description: 'You are not allowed to modify the content of this file node.' };
             continue;
           }
           target.blobId = patch.blobId;
           target.size = 5;
-          if (version === '1.0') {
-            if (patch.modified === null) target.modified = SAVED;
+          if (patch.modified === null) target.modified = SAVED;
+          if (echoesModified) {
             updated[id] = { changed: SAVED, size: 5, ...(patch.modified === null ? { modified: SAVED } : {}) };
           } else {
-            target.modified = SAVED;
             updated[id] = null;
           }
         }
@@ -190,7 +184,7 @@ const setCalls = () => sent.filter(([method]) => method === 'FileNode/set').map(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  version = '1.0';
+  echoesModified = true;
   drives = { [OWN]: { f1: node('f1') }, [OWNER]: {} };
   memberOf = new Set([OWN]);
   sent = [];
@@ -205,7 +199,6 @@ beforeEach(() => {
   (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
   (fetchJmapSession as Mock).mockImplementation(async () => ({
     primaryAccounts: { 'urn:ietf:params:jmap:mail': OWN, 'urn:ietf:params:jmap:filenode': OWN },
-    // 1.0 advertises maxFileNodeDepth 64, 0.16 null, on the shared account too.
     accounts: { [OWN]: filenodeAccount(), [OWNER]: filenodeAccount() },
     downloadUrl: 'https://public.example.com/jmap/download/{accountId}/{blobId}/{name}?accept={type}',
     uploadUrl: 'https://public.example.com/jmap/upload/{accountId}/',
@@ -221,7 +214,7 @@ beforeEach(() => {
 });
 
 describe('WOPI PutFile for a Files node', () => {
-  it('asks the server to stamp `modified` and reports the time it echoes on Stalwart 1.0', async () => {
+  it('asks the server to stamp `modified` and reports the time it echoes', async () => {
     const { data } = await launchFile({ fileId: 'f1' });
     const res = await save(editorCall(data));
 
@@ -230,8 +223,7 @@ describe('WOPI PutFile for a Files node', () => {
     expect(drives[OWN].f1.modified).toBe(SAVED);
   });
 
-  it('uploads the save with the media type Stalwart 1.0.0 lists as mediaType', async () => {
-    // 1.0.0 (File Storage draft 18) has no `type`; 0.16 has no `mediaType`.
+  it('uploads the save with the media type Stalwart lists as mediaType', async () => {
     const { type, ...rest } = drives[OWN].f1;
     drives[OWN].f1 = { ...rest, '@type': 'File', mediaType: type } as unknown as FakeNode;
     const { data } = await launchFile({ fileId: 'f1' });
@@ -240,11 +232,11 @@ describe('WOPI PutFile for a Files node', () => {
     const upload = (fetchJmapServer as Mock).mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
     expect((upload?.[1] as RequestInit).headers).toMatchObject({ 'Content-Type': DOCX });
     const get = sent.find(([method]) => method === 'FileNode/get');
-    expect(get?.[1].properties).toEqual(expect.arrayContaining(['type', 'mediaType']));
+    expect(get?.[1].properties).toEqual(expect.arrayContaining(['mediaType']));
   });
 
-  it('reads the new `modified` back when the server answers `updated: null` on 0.16', async () => {
-    version = '0.16';
+  it('reads the new `modified` back when the server answers `updated: null`', async () => {
+    echoesModified = false;
     const { data } = await launchFile({ fileId: 'f1' });
     const res = await save(editorCall(data));
 
@@ -254,7 +246,7 @@ describe('WOPI PutFile for a Files node', () => {
     expect(request.slice(-2)).toEqual(['FileNode/set', 'FileNode/get']);
   });
 
-  it('takes the stamp from `updated` without the get on Stalwart 1.0', async () => {
+  it('takes the stamp from `updated` without the get', async () => {
     (postJmap as Mock).mockResolvedValueOnce(new Response(JSON.stringify({
       methodResponses: [
         ['FileNode/set', { updated: { f1: { changed: SAVED, size: 5, modified: SAVED } } }, 's0'],
@@ -345,28 +337,8 @@ describe('WOPI for a node in a shared drive', () => {
   // A share with the content right but not the rename right.
   const CONTENT_ONLY = { ...ALL_RIGHTS, mayRename: false, mayAddChildren: false, mayDelete: false, mayShare: false };
 
-  it('opens read-only on 0.16 for a sharee who may change the content but not rename, since 0.16 refuses that save', async () => {
-    version = '0.16';
+  it('opens editable for a sharee with the content right alone', async () => {
     drives[OWNER].n5.myRights = CONTENT_ONLY;
-    const { data } = await launchFile({ fileId: 'n5', accountId: OWNER });
-    expect(data.readOnly).toBe(true);
-
-    // What an editable token would have run into on every save.
-    const editable = mintEditableToken(OWNER, 'n5', OWN);
-    expect((await save(editable)).status).toBe(500);
-    expect(setCalls()).toEqual([{ accountId: OWNER, update: { n5: { blobId: `G-${OWN}-1`, modified: null } } }]);
-  });
-
-  it('opens editable on Stalwart 1.0 for a sharee with the content right alone', async () => {
-    drives[OWNER].n5.myRights = CONTENT_ONLY;
-    const { data } = await launchFile({ fileId: 'n5', accountId: OWNER });
-    expect(data.readOnly).toBe(false);
-    expect(await save(editorCall(data))).toEqual({ status: 200, data: { LastModifiedTime: SAVED } });
-  });
-
-  it('opens editable on 0.16 once the sharee may rename too', async () => {
-    version = '0.16';
-    drives[OWNER].n5.myRights = { ...CONTENT_ONLY, mayRename: true };
     const { data } = await launchFile({ fileId: 'n5', accountId: OWNER });
     expect(data.readOnly).toBe(false);
     expect(await save(editorCall(data))).toEqual({ status: 200, data: { LastModifiedTime: SAVED } });
@@ -379,18 +351,6 @@ describe('WOPI for a node in a shared drive', () => {
     expect(res.status).toBe(200);
     expect(uploads()).toEqual([`${SERVER}/jmap/upload/${OWNER}/`]);
     expect(setCalls()).toEqual([{ accountId: OWNER, update: { n5: { blobId: `G-${OWNER}-1`, modified: null } } }]);
-  });
-});
-
-describe('shareeSavesNeedRename', () => {
-  it('asks a sharee for mayRename on 0.16 only, told apart by maxFileNodeDepth', () => {
-    const session = (shared: object) => ({ accounts: { [OWN]: filenodeAccount(64), [OWNER]: shared } });
-    expect(shareeSavesNeedRename({ accounts: { [OWN]: filenodeAccount(null), [OWNER]: filenodeAccount(null) } }, OWNER, OWN)).toBe(true);
-    expect(shareeSavesNeedRename(session(filenodeAccount(64)), OWNER, OWN)).toBe(false);
-    // A shared account that lists no filenode capability goes by the user's own.
-    expect(shareeSavesNeedRename(session({}), OWNER, OWN)).toBe(false);
-    // Without a session, the stricter rule: better read-only than an editor that can't save.
-    expect(shareeSavesNeedRename(null, OWNER, OWN)).toBe(true);
   });
 });
 
