@@ -5,7 +5,7 @@
 
 import type { Email } from '@/lib/jmap/types';
 import { isServerSetKeyword } from '@/lib/jmap/server-keywords';
-import { formatFileSize } from '@/lib/utils';
+import { formatFileSize } from '@/lib/file-size';
 
 export function generateEmailSource(email: Email): string {
   let source = '';

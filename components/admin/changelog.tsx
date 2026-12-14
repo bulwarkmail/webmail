@@ -1,7 +1,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { AlertTriangle } from '@/components/icons';
 import { parseChangelog, type Inline } from '@/lib/admin/changelog-markdown';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Badge } from './badge';
 
 export interface ChangelogFlags {

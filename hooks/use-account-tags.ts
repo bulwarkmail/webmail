@@ -6,7 +6,8 @@ import { groupAccountTags } from "@/lib/shared-tags";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { useSettingsStore, type KeywordDefinition } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 import {
   loadSharedTags,
   sharedTagsKey,

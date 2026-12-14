@@ -61,3 +61,12 @@ export function interpolate(text: string, vars?: Record<string, string | number>
   for (const [k, v] of Object.entries(vars)) out = out.split('{' + k + '}').join(String(v));
   return out;
 }
+
+/**
+ * A plugin's name in `locale`, for its entry in Settings: the entry its own
+ * translations (manifest `locales`) have under the name, like a
+ * `settingsSchema` label, else the name as it is.
+ */
+export function pluginName(plugin: { name: string; locales?: LocaleTables }, locale: string): string {
+  return (plugin.locales && lookup(plugin.locales, locale, plugin.name)?.trim()) || plugin.name;
+}

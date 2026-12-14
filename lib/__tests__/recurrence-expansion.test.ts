@@ -815,3 +815,25 @@ describe('seriesOccursAt', () => {
     expect(seriesOccursAt('2026-12-09T00:00:00', [rule({ frequency: 'weekly' })], '2026-12-23T00:00:00')).toBe(true);
   });
 });
+
+describe('nominal days on recurring events', () => {
+  const event = makeEvent({
+    start: '2026-03-21T12:00:00',
+    duration: 'P1D',
+    timeZone: 'Europe/Berlin',
+    utcStart: '2026-03-21T11:00:00Z',
+    utcEnd: '2026-03-22T11:00:00Z',
+    recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'weekly' })],
+  });
+
+  it('ends a day-long occurrence at the same local hour across the spring transition', () => {
+    const [occurrence] = expand(event, '2026-03-28T00:00:00', '2026-03-29T00:00:00');
+    expect(occurrence.utcEnd).toBe('2026-03-29T10:00:00.000Z');
+  });
+
+  it('computes end alarms in the event zone when utcEnd is absent', () => {
+    const start = makeEvent({ start: '2026-03-28T12:00:00', utcStart: '2026-03-28T11:00:00Z', duration: event.duration, timeZone: event.timeZone });
+    expect(computeFireTime(start, { '@type': 'OffsetTrigger', relativeTo: 'end', offset: 'PT0S' }))
+      .toBe(Date.parse('2026-03-29T10:00:00Z'));
+  });
+});

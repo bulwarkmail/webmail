@@ -1,6 +1,6 @@
-import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
+import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '@/lib/jmap/email-submission';
 import { RequestTimeoutError } from '@/lib/jmap/core/errors';
-import { RescheduleRestoredError } from '@/lib/jmap/reschedule-error';
+import { RescheduleDroppedError, RescheduleRestoredError } from '@/lib/jmap/reschedule-error';
 import type { RejectedRecipient } from '@/lib/jmap/types';
 
 type Translate = (key: string, values?: Record<string, string>) => string;
@@ -31,7 +31,8 @@ export class SendCancelledCleanupError extends Error {
  *   sending limit, so its own description goes with a generic sentence;
  * - a timeout, which is not a clean failure: the submission may have reached
  *   the server and gone out, with only the answer lost. Saying "send failed"
- *   would invite a re-send and a duplicate, so point at Sent instead (#702);
+ *   would invite a re-send and a duplicate, so point at Sent instead (#702).
+ *   The same goes for any send that ended unconfirmed;
  * - a hold beyond the server's limit;
  * - every recipient refused: the server took the submission, so nothing
  *   else would say that the message went nowhere. Its reply per address
@@ -43,7 +44,7 @@ export function sendFailureMessage(error: unknown, t: Translate): string {
       ? t('submission_quota')
       : t('submission_limit', { reason: error.description || error.jmapType });
   }
-  if (error instanceof RequestTimeoutError) return t('send_timeout');
+  if (error instanceof RequestTimeoutError || error instanceof SendUnconfirmedError) return t('send_timeout');
   if (error instanceof ScheduleTooLateError) return t('schedule_send_too_late');
   if (error instanceof RecipientsRejectedError) {
     return t('recipients_refused', { recipients: formatRejectedRecipients(error.recipients) });
@@ -69,6 +70,15 @@ export function rescheduleFailureToast(
 ): { title: string; message?: string } {
   if (error instanceof NoLongerScheduledError) {
     return { title: tViewer(error.sent ? 'already_sent' : 'no_longer_scheduled') };
+  }
+  // The original was canceled and nothing replaced it: not sent, and back in
+  // Drafts unless that move failed too.
+  if (error instanceof RescheduleDroppedError) {
+    if (!error.inDrafts) return { title: tViewer('send_cancelled_restore_failed') };
+    const reason = error.reason instanceof SubmissionQuotaError || error.reason instanceof RecipientsRejectedError
+      ? sendFailureMessage(error.reason, tComposer)
+      : undefined;
+    return { title: tViewer('no_longer_scheduled'), ...(reason ? { message: reason } : {}) };
   }
   const stillScheduled = scheduledAt ? tViewer('still_scheduled_at', { date: scheduledAt }) : tViewer('still_scheduled');
   if (error instanceof SubmissionQuotaError) {

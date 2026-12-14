@@ -162,15 +162,6 @@ export function jmapMailboxIdOf(account: UnifiedAccountClient, mailbox: Mailbox)
 }
 
 /**
- * The condition that leaves an account's Trash and Junk out of a folder-less
- * search, or null when the account has neither folder.
- */
-export function trashAndJunkExclusion(account: UnifiedAccountClient): Record<string, unknown> | null {
-  const ids = trashAndJunkIds(account);
-  return ids.length > 0 ? { inMailboxOtherThan: ids } : null;
-}
-
-/**
  * A query without a folder (search, tag views, "All mail" search, global
  * search) for this account: `filter` AND never a team note
  * (lib/team-mailboxes/hidden-folders.ts), AND not in Trash or Junk when
@@ -185,7 +176,7 @@ export function withFolderlessExclusion(
 ): Record<string, unknown> {
   const out = andFilters(filter, { notKeyword: NOTE_KEYWORD });
   const ids = [
-    ...(account.client.hiddenMailboxIds?.(account.jmapAccountId) ?? []),
+    ...account.client.hiddenMailboxIds(account.jmapAccountId),
     ...(excludeTrashAndJunk ? trashAndJunkIds(account) : []),
   ];
   return ids.length > 0 ? andFilters(out, { inMailboxOtherThan: ids }) : out;
@@ -746,7 +737,7 @@ export function connectedAccountsGrew(previous: string | null, current: string):
 
 /** The server a client talks to, compared without case or a trailing slash. */
 export function unifiedServerKey(client: Pick<IJMAPClient, 'getServerUrl'> | undefined): string {
-  return (client?.getServerUrl?.() ?? '').trim().replace(/\/+$/, '').toLowerCase();
+  return (client?.getServerUrl() ?? '').trim().replace(/\/+$/, '').toLowerCase();
 }
 
 /**

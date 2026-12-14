@@ -6,7 +6,7 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { SettingsSection, ToggleSwitch } from './settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { AlertTriangle, Puzzle, Lock, Upload, Trash2, Loader2, UserShield } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';

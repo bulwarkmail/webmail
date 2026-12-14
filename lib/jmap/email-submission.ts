@@ -3,13 +3,14 @@
  * what a send request's answer says, the errors a send ends in, and which
  * submission records may go.
  */
+import { call, type Call } from "./core/batch";
 import { answerFor } from './core/calls';
 import type { JmapErrorInfo } from './core/errors';
-import type { JmapMethodCall, JmapResponse } from './core/protocol';
+import type { JmapResponse } from './core/protocol';
 import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, RejectedRecipient } from './types';
 import type { MessagePriority } from '@/lib/message-priority';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 
 /** A scheduled send later than the server's hold limit. */
 export class ScheduleTooLateError extends Error {
@@ -134,12 +135,12 @@ const DELIVERY_STATUS_CALL_ID = 'deliveryStatus';
  * A creation-id reference (RFC 8620 §5.3), not a `#ids` result reference:
  * Stalwart does not evaluate result references into /set responses.
  */
-export function deliveryStatusCall(accountId: string, creationId: string): JmapMethodCall {
-  return ['EmailSubmission/get', {
+export function deliveryStatusCall(accountId: string, creationId: string): Call {
+  return call('EmailSubmission/get', {
     accountId,
     ids: [`#${creationId}`],
     properties: ['deliveryStatus'],
-  }, DELIVERY_STATUS_CALL_ID];
+  }, DELIVERY_STATUS_CALL_ID);
 }
 
 /**
@@ -192,14 +193,45 @@ export class RecipientsRejectedError extends Error {
 }
 
 /**
- * The send request came back without an EmailSubmission: nothing confirms the
- * message left, and it may still have. The draft is kept.
+ * The send request came back without an EmailSubmission, or without an answer
+ * at all: nothing confirms the message left, and it may still have. The draft
+ * is kept. `reason` is the failure that cost the answer, when there was one.
  */
 export class SendUnconfirmedError extends Error {
-  constructor() {
-    super('Send confirmation was not received. Check Sent before sending again. Your draft has been kept.');
+  constructor(readonly keepsCopy = true, readonly reason?: unknown) {
+    super(keepsCopy
+      ? 'Send confirmation was not received. Check Sent before sending again. Your draft has been kept.'
+      : 'Send confirmation was not received.');
     this.name = 'SendUnconfirmedError';
   }
+}
+
+// Refusals that come before anything runs: the client never sent the request
+// (offline, still waiting out a rate limit, a login it won't try again), or
+// the server turned it away as a whole.
+const NEVER_RAN = new Set(['OfflineUnavailableError', 'SendNotStartedError', 'RateLimitError', 'CredentialsRefusedError', 'AccountUnavailableError']);
+
+/**
+ * Whether a request that failed without an answer certainly never ran on the
+ * server: one the client refused to send, or a 4xx for the request as a whole
+ * (JMAP's request-level errors, a 429, a 401). Everything else may come after
+ * the server took it: a dropped connection, a timeout, a 5xx from the server
+ * or a proxy in front of it, an answer that isn't JSON. fetch() rejects with
+ * the same TypeError for a connection refused before the request left (DNS,
+ * no route) and one dropped after it, so that one counts as "may have".
+ */
+export function requestNeverRan(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (NEVER_RAN.has(error.name)) return true;
+  return error.name !== 'GatewayError' && /^Request failed: 4\d\d\b/.test(error.message);
+}
+
+/**
+ * What a send request that failed without an answer ends in: the error itself
+ * when nothing ran, else SendUnconfirmedError with it as the reason.
+ */
+export function submissionFailure(error: unknown, keepsCopy = true): unknown {
+  return requestNeverRan(error) ? error : new SendUnconfirmedError(keepsCopy, error);
 }
 
 /** The SetError an EmailSubmission/set create came back with, if it failed that way. */
@@ -208,8 +240,8 @@ export function submissionCreateError(response: JmapResponse, creationId: string
     ?.find(([name]) => name === 'EmailSubmission/set')?.[1]?.notCreated?.[creationId];
 }
 
-export function submissionDestroyCall(ids: string[], accountId: string, callId: string): JmapMethodCall {
-  return ['EmailSubmission/set', { accountId, destroy: ids }, callId];
+export function submissionDestroyCall(ids: string[], accountId: string, callId: string): Call {
+  return call('EmailSubmission/set', { accountId, destroy: ids }, callId);
 }
 
 /**
@@ -302,7 +334,7 @@ export function generateMessageId(fromEmail: string): string {
   // FTM fix (2026-08-22): crypto.randomUUID() only exists in SECURE contexts (https/localhost).
   // On a plain-http LAN origin it is undefined, so this line threw AFTER the draft was saved and
   // BEFORE EmailSubmission/set — send silently failed with drafts piling up. generateUUID() from
-  // lib/utils falls back to crypto.getRandomValues, which insecure contexts do provide.
+  // lib/uuid falls back to crypto.getRandomValues, which insecure contexts do provide.
   return `${Date.now().toString(36)}.${generateUUID()}@${domain}`;
 }
 

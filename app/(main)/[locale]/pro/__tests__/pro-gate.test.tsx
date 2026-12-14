@@ -30,8 +30,9 @@ vi.mock('@/stores/auth-store', () => {
     (selector: (s: typeof auth.state) => unknown) => selector(auth.state),
     { subscribe: () => () => {}, getState: () => auth.state },
   );
-  return { useAuthStore, redirectToLogin: vi.fn() };
+  return { useAuthStore };
 });
+vi.mock('@/stores/auth/login-redirect', () => ({ redirectToLogin: vi.fn() }));
 
 // The apps the panes host and the shell's dialogs are not under test.
 vi.mock('@/components/mail/mail-app', () => ({ MailApp: () => <div data-testid="mail-app" /> }));

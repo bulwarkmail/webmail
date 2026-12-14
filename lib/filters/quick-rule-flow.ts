@@ -1,5 +1,5 @@
 import type { FilterRule } from '@/lib/jmap/sieve-types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { buildSettingsPath } from '@/lib/deep-links';
 import { keywordPointer, pointerToken } from '@/lib/jmap/patch-pointer';
 import { toast } from '@/stores/toast-store';

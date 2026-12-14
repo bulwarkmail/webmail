@@ -5,21 +5,22 @@
  * reading back the delivery status, learning the hold limit from a refused
  * schedule, and pruning submission records to stay under its quota.
  */
+import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { isLocalBlobId } from '@/lib/store/outbox/items';
 import { UNDO_HOLD_MARGIN_SECONDS, undoDelaySeconds } from '@/lib/outgoing/undo-delay';
 import type { Email, Mailbox, Identity, EmailAddress, DeliveryStatus, EmailSubmission, RejectedRecipient, ScheduledEmail, SendEmailResult } from "./types";
-import type { UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
+import type { RawSubmissionOptions, UploadedEmailImport, UploadedEmailImportResult } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import { sanitizeDisplayName, splitMailbox } from "@/lib/rfc5322-mailbox";
 import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
-import { RescheduleRestoredError } from "./reschedule-error";
+import { RescheduleDroppedError, RescheduleRestoredError } from "./reschedule-error";
 import { isStandInId } from "./stand-in-ids";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import * as submissions from "./core/submission";
-import { type JmapMethodCall, type JmapResponse } from "./core/protocol";
+import { type JmapResponse } from "./core/protocol";
 import { answerAt, answerFor, assertQuerySucceeded, methodErrorOf, resultOf } from "./core/calls";
 import { emailMatchesLogin, sortIdentities } from "@/lib/identity-order";
 import { getOfflineHooks } from "./offline-hooks";
@@ -32,8 +33,28 @@ import { draftLabelProperty } from "@/lib/classification/labels";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
-import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, STALWART_ADVERTISED_MAX_DELAYED_SEND, STALWART_DEFAULT_MAX_HOLD, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, ScheduleTooLateError, SendUnconfirmedError, type SubmissionCapability, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, parseHoldLimit, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { mailboxIdsReplacement } from "./mailbox-wire";
+
+/** A submission request's answer, or what its failure means for the send (submissionFailure). */
+async function submitting(request: Promise<JmapResponse>): Promise<JmapResponse> {
+  try {
+    return await request;
+  } catch (error) {
+    throw submissionFailure(error);
+  }
+}
+
+/** How long a reschedule waits before reading back a lost replacement a second time. */
+export const REPLACEMENT_REREAD_MS = 5000;
+
+/** A replacement submission whose answer was lost, and that the server shows no trace of. */
+class ReplacementAbsentError extends Error {
+  constructor() {
+    super('The server has no replacement submission');
+    this.name = 'ReplacementAbsentError';
+  }
+}
 
 export class SubmissionSteps {
   constructor(private readonly c: ClientHost) {}
@@ -77,14 +98,17 @@ export class SubmissionSteps {
     // A draft for a group identity belongs in the group's Drafts, like its
     // Sent copy (#1090).
     const draftAccountId = options?.accountId ?? await this.resolveSendAccountId(fromEmail);
-    const mailboxResponse = await this.c.transport.request([["Mailbox/get", { accountId: draftAccountId }, "0"]]);
-    const mailboxes = (answerAt(mailboxResponse)?.[1]?.list || []) as Mailbox[];
+    const mailboxResponse = await invoke(this.c.transport,
+      call("Mailbox/get", { accountId: draftAccountId }),
+      { onError: 'empty', empty: undefined },
+    );
+    const mailboxes = (mailboxResponse?.list || []) as Mailbox[];
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     if (!draftsMailbox) {
       throw new Error('No drafts mailbox found');
     }
 
-    attachments = await this.withPartsOfFlushedDraft(attachments, draftId, options?.previousDraftAccountId);
+    attachments = await this.#withPartsOfFlushedDraft(attachments, draftId, options?.previousDraftAccountId);
 
     // Files attached offline go up now if the server answers. If it doesn't,
     // the draft stays on the device with them, as when offline.
@@ -180,7 +204,7 @@ export class SubmissionSteps {
     // A part that died with the message it belonged to: its file is in the draft
     // under another id now. Once, with the parts the draft has.
     if (draftId && answerAt(response)?.[1]?.notCreated?.[emailId]?.type === 'blobNotFound') {
-      const fresh = await this.withPartsOfDraft(attachments, draftId, options?.previousDraftAccountId);
+      const fresh = await this.#withPartsOfDraft(attachments, draftId, options?.previousDraftAccountId);
       if (fresh !== attachments) {
         attachments = fresh;
         putParts(fresh);
@@ -207,8 +231,8 @@ export class SubmissionSteps {
             // A version saved on the device replaces the old one when it
             // reaches the server, not before: the old one stays there until then.
             const onDevice = isStandInId(newDraftId);
-            const destroyResponse = await this.c.transport.request([
-              ["Email/set", { accountId: options?.previousDraftAccountId || this.c.accountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId } : {}) }, "0"],
+            const destroyResponse = await sendBatch(this.c.transport, [
+              call("Email/set", { accountId: options?.previousDraftAccountId || this.c.accountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId } : {}) }),
             ], undefined, onDevice ? { deviceOnly: true } : undefined);
             const destroyResult = answerAt(destroyResponse)?.[1];
             if (destroyResult?.notDestroyed) {
@@ -227,12 +251,17 @@ export class SubmissionSteps {
     throw new Error('Failed to save draft');
   }
   /** `attachments` pointed at the parts the draft has now. The same list when nothing changes. */
-  private async withPartsOfDraft<T extends { blobId: string; name: string; size?: number }>(attachments: T[] | undefined, draftId: string, accountId: string | undefined): Promise<T[] | undefined> {
+  async #withPartsOfDraft<T extends { blobId: string; name: string; size?: number }>(attachments: T[] | undefined, draftId: string, accountId: string | undefined): Promise<T[] | undefined> {
     if (!attachments?.some((attachment) => !isLocalBlobId(attachment.blobId))) return attachments;
     let email: Pick<Email, "attachments" | "textBody" | "htmlBody"> | undefined;
     try {
-      const response = await this.c.transport.request([["Email/get", { accountId: accountId || this.c.accountId, ids: [draftId], properties: ["attachments", "textBody", "htmlBody"] }, "0"]]);
-      email = answerAt(response)?.[1]?.list?.[0];
+      const response = await invoke(this.c.transport,
+        call("Email/get", {
+          accountId: accountId || this.c.accountId, ids: [draftId], properties: ["attachments", "textBody", "htmlBody"]
+        }),
+        { onError: 'empty', empty: undefined },
+      );
+      email = response?.list?.[0];
     } catch (error) {
       debug.warn('email', 'Could not read the parts of the draft:', error);
     }
@@ -245,11 +274,11 @@ export class SubmissionSteps {
    * A stand-in that has reached the server: the draft was created anew there, so
    * parts the page got from an older version may be gone.
    */
-  private async withPartsOfFlushedDraft<T extends { blobId: string; name: string; size?: number }>(attachments: T[] | undefined, draftId: string | undefined, accountId: string | undefined): Promise<T[] | undefined> {
+  async #withPartsOfFlushedDraft<T extends { blobId: string; name: string; size?: number }>(attachments: T[] | undefined, draftId: string | undefined, accountId: string | undefined): Promise<T[] | undefined> {
     const offline = getOfflineHooks();
     if (!draftId || !isStandInId(draftId) || !offline?.resolveStandIns || this.c.offlineOnly || offline.skipNetwork(this.c.api)) return attachments;
     const resolved = await offline.resolveStandIns(this.c.api, [draftId]);
-    return resolved[draftId] ? this.withPartsOfDraft(attachments, draftId, accountId) : attachments;
+    return resolved[draftId] ? this.#withPartsOfDraft(attachments, draftId, accountId) : attachments;
   }
   async sendEmail(
     to: string[],
@@ -271,18 +300,19 @@ export class SubmissionSteps {
     // one (see createDraft). `messageId` and `existingCopyId` come from the
     // offline outbox: a Message-ID fixed when the message was queued, and the
     // copy already on the server that only needs submitting (lib/store/outbox/dedupe.ts).
-    options?: SubmissionSendOptions & { draftAccountId?: string; messageId?: string; existingCopyId?: string; partsRepointed?: boolean }
+    options?: SubmissionSendOptions & { messageId?: string; existingCopyId?: string; partsRepointed?: boolean }
   ): Promise<SendEmailResult> {
-    const holdForSeconds = delayedUntil ? this.validateDelayedUntil(delayedUntil) : undefined;
+    const holdForSeconds = delayedUntil ? this.#validateDelayedUntil(delayedUntil) : undefined;
     if (!options?.partsRepointed && !options?.existingCopyId) {
-      attachments = await this.beforeSubmission(() => this.withPartsOfFlushedDraft(attachments, draftId, options?.draftAccountId));
+      attachments = await this.#beforeSubmission(() => this.#withPartsOfFlushedDraft(attachments, draftId, options?.draftAccountId));
     }
     const emailId = `send-${Date.now()}`;
-    const targetAccountId = await this.beforeSubmission(() => this.resolveSendAccountId(fromEmail));
-    const mboxResp = await this.beforeSubmission(() => this.c.transport.request([
-      ["Mailbox/get", { accountId: targetAccountId, properties: ["id", "role"] }, "0"]
-    ]));
-    const mailboxes = (answerAt(mboxResp)?.[1]?.list || []) as Mailbox[];
+    const targetAccountId = await this.#beforeSubmission(() => this.resolveSendAccountId(fromEmail));
+    const mboxResp = await this.#beforeSubmission(() => invoke(this.c.transport,
+      call("Mailbox/get", { accountId: targetAccountId, properties: ["id", "role"] }),
+      { onError: 'empty', empty: undefined },
+    ));
+    const mailboxes = (mboxResp?.list || []) as Mailbox[];
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
     if (!sentMailbox) {
       throw new Error('No sent mailbox found');
@@ -298,21 +328,22 @@ export class SubmissionSteps {
     let identityEmail: string | undefined;
     let identityName: string | undefined;
     {
-      const identityResponse = await this.beforeSubmission(() => this.c.transport.request([
-        ["Identity/get", { accountId: targetAccountId }, "0"]
-      ]));
+      const identityResponse = await this.#beforeSubmission(() => invoke(this.c.transport,
+        call("Identity/get", { accountId: targetAccountId }),
+        { onError: 'empty', empty: undefined },
+      ));
 
       if (!finalIdentityId) {
         finalIdentityId = targetAccountId;
       }
-      const identityResult = resultOf(answerAt(identityResponse), "Identity/get");
-      if (identityResult) {
+
+      if (identityResponse) {
         // In the user's order, not the server's: Stalwart 1.0 lists a group's
         // identity before the member's own, and a send that names no sender
         // (a List-Unsubscribe mailto: from the unified view) would go out
         // from the group's address.
         const identities = sortIdentities(
-          (identityResult.list || []) as Identity[],
+          (identityResponse.list || []) as Identity[],
           this.c.username,
         );
         if (identities.length > 0) {
@@ -431,7 +462,7 @@ export class SubmissionSteps {
       }
     }
 
-    const methodCalls: JmapMethodCall[] = [];
+    const methodCalls: Call[] = [];
 
     // Use onSuccessUpdateEmail to move from Drafts to Sent after submission.
     // This ensures SMTP send happens before the email lands in Sent, avoiding
@@ -483,21 +514,21 @@ export class SubmissionSteps {
     // deleted the user's only copy of the message.
     const existingCopyId = options?.existingCopyId;
     if (!existingCopyId) {
-      methodCalls.push(["Email/set", {
+      methodCalls.push(call("Email/set", {
         accountId: targetAccountId,
         create: { [emailId]: emailCreate },
-      }, "0"]);
+      }));
     }
-    methodCalls.push(["EmailSubmission/set", {
+    methodCalls.push(call("EmailSubmission/set", {
       accountId: submissionAccountId,
       create: buildSubmissionCreate(existingCopyId ?? `#${emailId}`, firstMailFrom),
       ...onSuccess,
-    }, "1"]);
+    }, "1"));
     // Which recipients the server took. A refused one is lost without a
     // bounce while the create succeeds and files the message in Sent.
     methodCalls.push(deliveryStatusCall(submissionAccountId, "1"));
 
-    let response = await this.submissionRequest(methodCalls);
+    let response = await this.#submissionRequest(methodCalls);
 
     // The message exists in Drafts from here on, sent or not. Two refusals of
     // the submission can be worked around by submitting that copy once more:
@@ -517,7 +548,7 @@ export class SubmissionSteps {
       if (!draftCopyId || !refusal) break;
       if (refusal.type === 'overQuota' && !madeRoom) {
         madeRoom = true;
-        await this.makeRoomForSubmission(submissionAccountId);
+        await this.#makeRoomForSubmission(submissionAccountId);
       } else if (
         (refusal.type === 'forbiddenMailFrom' || refusal.type === 'forbiddenFrom') &&
         // Stalwart refuses a hold beyond its limit as forbiddenMailFrom too:
@@ -530,11 +561,11 @@ export class SubmissionSteps {
       } else {
         break;
       }
-      const retry = await this.c.transport.request([["EmailSubmission/set", {
+      const retry = await this.#submissionRequest([call("EmailSubmission/set", {
         accountId: submissionAccountId,
         create: buildSubmissionCreate(draftCopyId, mailFrom),
         ...onSuccess,
-      }, "1"], deliveryStatusCall(submissionAccountId, "1")], undefined, { networkOnly: true });
+      }, "1"), deliveryStatusCall(submissionAccountId, "1")]);
       response = {
         ...retry,
         methodResponses: [
@@ -569,11 +600,11 @@ export class SubmissionSteps {
       && !this.c.api.hasAccountCapability('urn:stalwart:jmap', submissionAccountId);
     if (failure) {
       console.error('[sendEmail] JMAP method error:', failure);
-      await this.discardUnsentCopy(draftCopyId, targetAccountId);
+      await this.#discardUnsentCopy(draftCopyId, targetAccountId);
       // A part that died with its message: nothing went out, so once more with
       // the parts the draft has now.
       if (failure.type === 'blobNotFound' && draftId && !options?.partsRepointed) {
-        const fresh = await this.withPartsOfDraft(attachments, draftId, options?.draftAccountId);
+        const fresh = await this.#withPartsOfDraft(attachments, draftId, options?.draftAccountId);
         if (fresh !== attachments) {
           return this.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName, htmlBody, fresh, inReplyTo, references, delayedUntil, envelopeMailFrom, { ...options, partsRepointed: true });
         }
@@ -607,10 +638,10 @@ export class SubmissionSteps {
           // Nothing was sent, so the copy made for this attempt goes; the
           // user's own draft (`draftId`) stays. Each attempt makes a new copy,
           // so keeping them piled up duplicates in Drafts.
-          await this.discardUnsentCopy(draftCopyId, targetAccountId);
+          await this.#discardUnsentCopy(draftCopyId, targetAccountId);
           this.throwIfHoldTooLong(firstError);
           if (methodName === 'EmailSubmission/set' && firstError?.type === 'overQuota') {
-            throw this.submissionQuotaError(firstError.description, submissionAccountId);
+            throw this.#submissionQuotaError(firstError.description, submissionAccountId);
           }
           const propsHint = firstError?.properties?.length
             ? ` (properties: ${firstError.properties.join(', ')})`
@@ -670,7 +701,7 @@ export class SubmissionSteps {
     const { rejected, all: noneAccepted } = rejectedRecipients(statusReadBack.deliveryStatus);
     if (noneAccepted) {
       console.error('[sendEmail] every recipient refused:', JSON.stringify(rejected));
-      await this.discardUnsentCopy(createdEmailId ?? draftCopyId, targetAccountId);
+      await this.#discardUnsentCopy(createdEmailId ?? draftCopyId, targetAccountId);
       if (this.c.api.hasAccountCapability('urn:stalwart:jmap', submissionAccountId)) {
         await this.destroyEmailSubmissions([emailSubmissionId], submissionAccountId);
       }
@@ -700,13 +731,13 @@ export class SubmissionSteps {
       const recordAlongside = submissionToDestroy && !isStandInId(draftId) ? submissionToDestroy : undefined;
       if (submissionToDestroy && !recordAlongside) await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
       try {
-        const cleanupCalls: JmapMethodCall[] = [
-          ["Email/set", { accountId: options?.draftAccountId || this.c.accountId, destroy: [draftId] }, "0"],
+        const cleanupCalls: Call[] = [
+          call("Email/set", { accountId: options?.draftAccountId || this.c.accountId, destroy: [draftId] }),
         ];
         if (recordAlongside) {
           cleanupCalls.push(submissionDestroyCall([recordAlongside], submissionAccountId, "1"));
         }
-        const destroyResponse = await this.c.transport.request(cleanupCalls);
+        const destroyResponse = await sendBatch(this.c.transport, cleanupCalls);
         const destroyResult = answerFor(destroyResponse, "0")?.[1];
         if (destroyResult?.notDestroyed && Object.keys(destroyResult.notDestroyed).length) {
           console.error('[sendEmail] old draft cleanup notDestroyed:', JSON.stringify(destroyResult.notDestroyed, null, 2));
@@ -723,7 +754,7 @@ export class SubmissionSteps {
     }
 
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
-      serverSendAt = await this.getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
+      serverSendAt = await this.#getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
     }
 
     // Some recipients refused: the others get the message, the caller says
@@ -773,8 +804,8 @@ export class SubmissionSteps {
     if (!emailId) throw new Error('MDN import failed');
 
     const subId = `mdnsub-${Date.now()}`;
-    const submit = () => this.c.transport.request([
-      ["EmailSubmission/set", {
+    const submit = () => submitting(sendBatch(this.c.transport, [
+      call("EmailSubmission/set", {
         accountId: targetAccountId,
         create: {
           [subId]: {
@@ -786,26 +817,27 @@ export class SubmissionSteps {
             },
           },
         },
-      }, "0"],
-    ]);
+      }),
+    ]));
     let response = await submit();
     if (submissionCreateError(response, subId)?.type === 'overQuota') {
-      await this.makeRoomForSubmission(targetAccountId, { automatic: params.automatic });
+      await this.#makeRoomForSubmission(targetAccountId, { automatic: params.automatic });
       response = await submit();
     }
-    const [name, result] = answerAt(response) ?? [];
+    const [name, result] = answerFor(response, '0') ?? [];
     const error: JmapErrorInfo | undefined = name === 'error' ? result : result?.notCreated?.[subId];
     if (error) {
       // Nothing went out: take the receipt back out of Sent, where it would
       // pass for a sent one.
-      await this.discardUnsentCopy(emailId, targetAccountId);
-      if (name === 'EmailSubmission/set' && error.type === 'overQuota') throw this.submissionQuotaError(error.description, targetAccountId);
+      await this.#discardUnsentCopy(emailId, targetAccountId);
+      if (name === 'EmailSubmission/set' && error.type === 'overQuota') throw this.#submissionQuotaError(error.description, targetAccountId);
       throw jmapError(`MDN submission failed: ${error.description || error.type || 'unknown'}`, error);
     }
-    await this.destroyImmediateSubmission(result?.created?.[subId]?.id, targetAccountId);
+    if (name !== 'EmailSubmission/set' || !result?.created?.[subId]?.id) throw new SendUnconfirmedError();
+    await this.#destroyImmediateSubmission(result?.created?.[subId]?.id, targetAccountId);
   }
   getMaxDelayedSend(accountId?: string): number {
-    const maxDelayedSend = this.getSubmissionCapability(accountId)?.maxDelayedSend;
+    const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
     if (typeof maxDelayedSend !== 'number' || maxDelayedSend <= 0) return 0;
     if (this.learnedMaxDelayedSend !== null) return Math.min(maxDelayedSend, this.learnedMaxDelayedSend);
     if (
@@ -827,15 +859,15 @@ export class SubmissionSteps {
     throw new ScheduleTooLateError(limit);
   }
   hasDelayedSend(accountId?: string): boolean {
-    const submissionCapability = this.getSubmissionCapability(accountId);
+    const submissionCapability = this.#getSubmissionCapability(accountId);
     const submissionExtensions = submissionCapability?.submissionExtensions;
-    const hasFutureRelease = this.hasSubmissionExtension(submissionExtensions, 'FUTURERELEASE');
+    const hasFutureRelease = this.#hasSubmissionExtension(submissionExtensions, 'FUTURERELEASE');
 
     return !!submissionCapability
       && hasFutureRelease
       && this.getMaxDelayedSend(accountId) > 0;
   }
-  private validateDelayedUntil(delayedUntil: string, accountId?: string): number {
+  #validateDelayedUntil(delayedUntil: string, accountId?: string): number {
     // An Undo delay counts from now, however long the questions before the
     // send took (lib/outgoing/undo-delay.ts).
     const undoSeconds = undoDelaySeconds(delayedUntil);
@@ -863,13 +895,13 @@ export class SubmissionSteps {
     }
     return Math.ceil((time - now) / 1000);
   }
-  private async getEmailSubmissionSendAt(submissionId: string, accountId?: string): Promise<string | undefined> {
+  async #getEmailSubmissionSendAt(submissionId: string, accountId?: string): Promise<string | undefined> {
     // Read back after the submission: the message is on its way whatever
     // happens here, so a failure (the network gone a moment later) must
     // never turn the send into a failed one (#523).
     try {
       const result = await submissions.getEmailSubmissions<{ sendAt?: string }, null>(this.c.transport,
-        accountId ?? await this.resolveSubmissionAccountId(submissionId), [submissionId], ['sendAt', 'undoStatus'],
+        accountId ?? await this.#resolveSubmissionAccountId(submissionId), [submissionId], ['sendAt', 'undoStatus'],
         { onError: 'empty', empty: null });
       const submission = result?.list?.[0];
       return submission?.sendAt;
@@ -883,7 +915,7 @@ export class SubmissionSteps {
    * network nothing has left, which the offline outbox has to know to try
    * again instead of marking the message "may have gone out" (#523).
    */
-  private async beforeSubmission<T>(step: () => Promise<T>): Promise<T> {
+  async #beforeSubmission<T>(step: () => Promise<T>): Promise<T> {
     try {
       return await step();
     } catch (error) {
@@ -894,18 +926,19 @@ export class SubmissionSteps {
   /**
    * The request that sends: only a refusal without touching the network means
    * it didn't start. The device never answers it: the send may be on its way.
+   * A failure the server may have come after is unconfirmed (submissionFailure).
    */
-  private async submissionRequest(methodCalls: JmapMethodCall[]): Promise<JmapResponse> {
+  async #submissionRequest(methodCalls: Call[], keepsCopy = true): Promise<JmapResponse> {
     try {
-      return await this.c.transport.request(methodCalls, undefined, { networkOnly: true });
+      return await sendBatch(this.c.transport, methodCalls, undefined, { networkOnly: true });
     } catch (error) {
       if (error instanceof Error && error.name === 'OfflineUnavailableError') throw new SendNotStartedError(error);
-      throw error;
+      throw submissionFailure(error, keepsCopy);
     }
   }
-  private async getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined> {
+  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined> {
     const result = await submissions.getEmailSubmissions<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }, null>(this.c.transport,
-      accountId ?? await this.resolveSubmissionAccountId(submissionId), [submissionId], ['identityId', 'envelope', 'sendAt'],
+      accountId ?? await this.#resolveSubmissionAccountId(submissionId), [submissionId], ['identityId', 'envelope', 'sendAt'],
       { onError: 'empty', empty: null });
     return result?.list?.[0];
   }
@@ -946,8 +979,7 @@ export class SubmissionSteps {
       identitiesByAccount = cached.identitiesByAccount;
     } else {
       try {
-        const response = await this.c.transport.request(
-          candidates.map((id, i) => ["Identity/get", { accountId: id }, String(i)] as JmapMethodCall),
+        const response = await sendBatch(this.c.transport, candidates.map((id, i) => call("Identity/get", { accountId: id }, String(i))),
           ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:submission"],
         );
         identitiesByAccount = candidates.map((id, i) => {
@@ -995,7 +1027,7 @@ export class SubmissionSteps {
    * it entirely: the message stays pending on the server and goes out at
    * sendAt, but the UI cannot list, cancel or reschedule it. See #874.
    */
-  private getSubmissionAccountIds(): string[] {
+  #getSubmissionAccountIds(): string[] {
     const ids: string[] = [];
     const primary = this.getSubmissionAccountId();
     if (primary) ids.push(primary);
@@ -1011,8 +1043,8 @@ export class SubmissionSteps {
    * account, which answers `notFound`. Resolved by asking each submission
    * account in turn, primary first.
    */
-  private async resolveSubmissionAccountId(submissionId: string): Promise<string> {
-    const accountIds = this.getSubmissionAccountIds();
+  async #resolveSubmissionAccountId(submissionId: string): Promise<string> {
+    const accountIds = this.#getSubmissionAccountIds();
     if (accountIds.length <= 1) return accountIds[0] ?? this.getSubmissionAccountId();
     for (const accountId of accountIds) {
       try {
@@ -1027,7 +1059,7 @@ export class SubmissionSteps {
     }
     return this.getSubmissionAccountId();
   }
-  private getSubmissionCapability(accountId?: string): SubmissionCapability | undefined {
+  #getSubmissionCapability(accountId?: string): SubmissionCapability | undefined {
     const submissionAccountId = this.getSubmissionAccountId(accountId);
     return this.c.session?.accounts?.[submissionAccountId]?.accountCapabilities?.['urn:ietf:params:jmap:submission'] as SubmissionCapability | undefined;
   }
@@ -1036,9 +1068,9 @@ export class SubmissionSteps {
    * §1.3 `submissionExtensions`), e.g. "DSN" or "REQUIRETLS".
    */
   supportsSubmissionExtension(extension: string, accountId?: string): boolean {
-    return this.hasSubmissionExtension(this.getSubmissionCapability(accountId)?.submissionExtensions, extension);
+    return this.#hasSubmissionExtension(this.#getSubmissionCapability(accountId)?.submissionExtensions, extension);
   }
-  private hasSubmissionExtension(submissionExtensions: unknown, extension: string): boolean {
+  #hasSubmissionExtension(submissionExtensions: unknown, extension: string): boolean {
     const target = extension.toUpperCase();
     if (Array.isArray(submissionExtensions)) {
       return submissionExtensions.some(item => typeof item === 'string' && item.toUpperCase() === target);
@@ -1066,21 +1098,22 @@ export class SubmissionSteps {
     // source's over — otherwise the moved message shows up as unread. All of
     // them: Stalwart 1.0 also takes the copy's `$hasattachment` /
     // `$hasnoattachment`, and with them its hasAttachment, only from here.
-    const srcResp = await this.c.transport.request([
-      ["Email/get", { accountId: fromAccountId, ids: [emailId], properties: ["keywords"] }, "0"],
-    ]);
-    const keywords = answerAt(srcResp)?.[1]?.list?.[0]?.keywords ?? {};
+    const srcResp = await invoke(this.c.transport,
+      call("Email/get", { accountId: fromAccountId, ids: [emailId], properties: ["keywords"] }),
+      { onError: 'empty', empty: undefined },
+    );
+    const keywords = srcResp?.list?.[0]?.keywords ?? {};
 
     // No onSuccessDestroyOriginal: Stalwart before 0.16.15 destroys the wrong
     // id with it (support.stalw.art #1150), and from 0.16.15 it destroys the
     // source even when the copy failed (over quota, not found), so a failed
     // move lost the message. Destroy the source only once the copy exists.
-    const response = await this.c.transport.request([
-      ["Email/copy", {
+    const response = await sendBatch(this.c.transport, [
+      call("Email/copy", {
         fromAccountId,
         accountId: toAccountId,
         create: { c: { id: emailId, mailboxIds: { [destMailboxId]: true }, keywords } },
-      }, "0"],
+      }),
     ]);
     const [name, res] = answerAt(response) ?? [];
     if (name === "error") {
@@ -1115,8 +1148,8 @@ export class SubmissionSteps {
     const { blobId } = await this.c.api.uploadBlob(file, targetAccountId);
 
     // Then import via Email/import
-    const response = await this.c.transport.request([
-      ['Email/import', {
+    const response = await sendBatch(this.c.transport, [
+      call('Email/import', {
         accountId: targetAccountId,
         emails: {
           'smime-import': {
@@ -1126,7 +1159,7 @@ export class SubmissionSteps {
             ...(receivedAt ? { receivedAt } : {}),
           },
         },
-      }, '0'],
+      }),
     ]);
 
     const importResult = answerAt(response)?.[1];
@@ -1154,8 +1187,8 @@ export class SubmissionSteps {
       };
     });
     // networkOnly: an import has to reach the server. Nothing on this device can answer for it.
-    const response = await this.c.transport.request([
-      ['Email/import', { accountId: targetAccountId, emails }, '0'],
+    const response = await sendBatch(this.c.transport, [
+      call('Email/import', { accountId: targetAccountId, emails }),
     ], undefined, { transfer: true, networkOnly: true });
     const [name, result] = answerAt(response) ?? [];
     if (name !== 'Email/import') {
@@ -1171,28 +1204,32 @@ export class SubmissionSteps {
   /** Submit an already-imported email for delivery. */
   async submitEmail(emailId: string, identityId: string): Promise<void> {
     const submissionAccountId = this.getSubmissionAccountId();
-    const submit = () => this.c.transport.request([
-      ['EmailSubmission/set', {
+    const submit = () => submitting(sendBatch(this.c.transport, [
+      call('EmailSubmission/set', {
         accountId: submissionAccountId,
         create: { 'smime-submit': { emailId, identityId } },
-      }, '0'],
-    ]);
+      }),
+    ]));
     let response = await submit();
     if (submissionCreateError(response, 'smime-submit')?.type === 'overQuota') {
-      await this.makeRoomForSubmission(submissionAccountId);
+      await this.#makeRoomForSubmission(submissionAccountId);
       response = await submit();
     }
 
-    const refused = methodErrorOf(answerAt(response));
+    const answer = answerFor(response, '0');
+    const refused = methodErrorOf(answer);
     if (refused) throw jmapError(refused.description || refused.type || 'Failed to submit email', refused);
-    if (!answerAt(response)) throw new Error('Failed to submit email: no response');
-    const result = answerAt(response)?.[1];
+    if (!answer) throw new Error('Failed to submit email: no response');
+    const result = resultOf(answer, 'EmailSubmission/set');
     if (result?.notCreated?.['smime-submit']) {
       const err = result.notCreated['smime-submit'];
-      if (err.type === 'overQuota') throw this.submissionQuotaError(err.description, submissionAccountId);
+      if (err.type === 'overQuota') throw this.#submissionQuotaError(err.description, submissionAccountId);
       throw new Error(err.description || err.type || 'Failed to submit email');
     }
-    await this.destroyImmediateSubmission(result?.created?.['smime-submit']?.id, submissionAccountId);
+    // Only the created submission says it went.
+    const submissionId = result?.created?.['smime-submit']?.id as string | undefined;
+    if (!submissionId) throw new SendUnconfirmedError();
+    await this.#destroyImmediateSubmission(submissionId, submissionAccountId);
   }
   /**
    * Import a raw S/MIME PGP/MIME message, move it to the Sent mailbox, and submit it.
@@ -1208,25 +1245,25 @@ export class SubmissionSteps {
     /** The offline outbox found this message's copy on the server: submit that one. */
     existingCopyId?: string,
     /** Delivery notifications and required TLS, as the composer set them for the send a plugin completes. */
-    submission?: Pick<SubmissionSendOptions, 'requestDsn' | 'requireTls'>,
+    submission?: RawSubmissionOptions,
   ): Promise<SendEmailResult> {
-    const holdForSeconds = delayedUntil ? this.validateDelayedUntil(delayedUntil) : undefined;
+    const holdForSeconds = delayedUntil ? this.#validateDelayedUntil(delayedUntil) : undefined;
     // Upload the raw message
     const file = new File([blob], 'message.eml', { type: 'message/rfc822' });
-    const blobId = existingCopyId ? undefined : (await this.beforeSubmission(() => this.c.api.uploadBlob(file))).blobId;
+    const blobId = existingCopyId ? undefined : (await this.#beforeSubmission(() => this.c.api.uploadBlob(file))).blobId;
 
     // Import into Drafts first, then move to Sent after submission succeeds.
     // This avoids encrypt-on-append affecting the SMTP send. See #188.
     const importMailboxId = draftMailboxId || sentMailboxId;
-    const identities = await this.beforeSubmission(() => this.c.api.getIdentities());
+    const identities = await this.#beforeSubmission(() => this.c.api.getIdentities());
     const identity = identities.find(item => item.id === identityId);
     const envelope = createDelayedSubmissionEnvelope(identity?.email || this.c.username, holdForSeconds, envelopeRecipients, submission);
     // These raw/S-MIME paths submit through the primary submission account, so
     // report that as the owning account rather than leaving it unset.
     const submissionAccountId = this.getSubmissionAccountId();
 
-    const { emailId, submissionId: emailSubmissionId, sendAt, rejected } = await this.importAndSubmitRaw(
-      existingCopyId ? null : ['Email/import', {
+    const { emailId, submissionId: emailSubmissionId, sendAt, rejected } = await this.#importAndSubmitRaw(
+      existingCopyId ? null : call('Email/import', {
         accountId: this.c.accountId,
         emails: {
           'raw-import': {
@@ -1235,7 +1272,7 @@ export class SubmissionSteps {
             keywords: draftMailboxId ? { [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true } : { [KEYWORD_SEEN]: true },
           },
         },
-      }, '0'],
+      }),
       existingCopyId ?? 'raw-import',
       submissionAccountId,
       (submitEmailId) => ({
@@ -1261,9 +1298,9 @@ export class SubmissionSteps {
     let serverSendAt = sendAt;
 
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
-      serverSendAt = await this.getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
+      serverSendAt = await this.#getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
     }
-    await this.destroyImmediateSubmission(emailSubmissionId, submissionAccountId, delayedUntil);
+    await this.#destroyImmediateSubmission(emailSubmissionId, submissionAccountId, delayedUntil);
 
     const rejectedRecipientsResult = rejected.length ? rejected : undefined;
     return delayedUntil
@@ -1281,28 +1318,28 @@ export class SubmissionSteps {
     /** The offline outbox found this message's copy on the server: submit that one. */
     existingCopyId?: string,
     /** As on sendRawEmail. */
-    submission?: Pick<SubmissionSendOptions, 'requestDsn' | 'requireTls'>,
+    submission?: RawSubmissionOptions,
   ): Promise<SendEmailResult> {
-    const mailboxes = await this.beforeSubmission(() => this.c.api.getMailboxes());
+    const mailboxes = await this.#beforeSubmission(() => this.c.api.getMailboxes());
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     if (!draftsMailbox) {
           throw new Error('Drafts mailbox not found');
         }
 
-    const holdForSeconds = delayedUntil ? this.validateDelayedUntil(delayedUntil) : undefined;
-    
-    const file = new File([blob], 'message.eml', { type: 'message/rfc822' });
-    const blobId = existingCopyId ? undefined : (await this.beforeSubmission(() => this.c.api.uploadBlob(file))).blobId;
+    const holdForSeconds = delayedUntil ? this.#validateDelayedUntil(delayedUntil) : undefined;
 
-    const identities = await this.beforeSubmission(() => this.c.api.getIdentities());
+    const file = new File([blob], 'message.eml', { type: 'message/rfc822' });
+    const blobId = existingCopyId ? undefined : (await this.#beforeSubmission(() => this.c.api.uploadBlob(file))).blobId;
+
+    const identities = await this.#beforeSubmission(() => this.c.api.getIdentities());
     const identity = identities.find(item => item.id === identityId);
     const envelope = createDelayedSubmissionEnvelope(identity?.email || this.c.username, holdForSeconds, envelopeRecipients, submission);
     const submissionAccountId = this.getSubmissionAccountId();
 
     //Temporarily import the raw email into Drafts to satisfy JMAP's requirement that an EmailSubmission references an existing Email.
     // The Email will be destroyed after submission.
-    const { submissionId: emailSubmissionId, sendAt, rejected } = await this.importAndSubmitRaw(
-      existingCopyId ? null : ['Email/import', {
+    const { submissionId: emailSubmissionId, sendAt, rejected } = await this.#importAndSubmitRaw(
+      existingCopyId ? null : call('Email/import', {
         accountId: this.c.accountId,
         emails: {
           'temp-submit': {
@@ -1311,7 +1348,7 @@ export class SubmissionSteps {
             keywords: { [KEYWORD_DRAFT]: true },
           },
         },
-      }, '0'],
+      }),
       existingCopyId ?? 'temp-submit',
       submissionAccountId,
       (submitEmailId) => ({
@@ -1331,9 +1368,9 @@ export class SubmissionSteps {
     let serverSendAt = sendAt;
 
     if (delayedUntil && emailSubmissionId && !serverSendAt) {
-      serverSendAt = await this.getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
+      serverSendAt = await this.#getEmailSubmissionSendAt(emailSubmissionId, submissionAccountId);
     }
-    await this.destroyImmediateSubmission(emailSubmissionId, submissionAccountId, delayedUntil);
+    await this.#destroyImmediateSubmission(emailSubmissionId, submissionAccountId, delayedUntil);
 
     const rejectedRecipientsResult = rejected.length ? rejected : undefined;
     return delayedUntil
@@ -1351,28 +1388,30 @@ export class SubmissionSteps {
    * back as `rejected`. Without `importCall`, `importCreationId` is the id of a
    * copy already on the server.
    */
-  private async importAndSubmitRaw(
-    importCall: JmapMethodCall | null,
+  async #importAndSubmitRaw(
+    importCall: Call | null,
     importCreationId: string,
     submissionAccountId: string,
     submissionSet: (emailId: string) => Record<string, unknown>,
     failureMessage: string,
   ): Promise<{ emailId?: string; submissionId?: string; sendAt?: string; rejected: RejectedRecipient[] }> {
     const firstSet = submissionSet(importCall ? `#${importCreationId}` : importCreationId);
-    let response = await this.submissionRequest([
+    // A submitted temporary import is destroyed with it: no copy stays.
+    const keepsCopy = !firstSet.onSuccessDestroyEmail;
+    let response = await this.#submissionRequest([
       ...(importCall ? [importCall] : []),
-      ['EmailSubmission/set', firstSet, '1'],
+      call('EmailSubmission/set', firstSet, '1'),
       deliveryStatusCall(submissionAccountId, 'raw-submit'),
-    ]);
+    ], keepsCopy);
     const importedId = importCall
       ? response.methodResponses?.find(([name]) => name === 'Email/import')?.[1]?.created?.[importCreationId]?.id as string | undefined
       : importCreationId;
     if (importedId && submissionCreateError(response, 'raw-submit')?.type === 'overQuota') {
-      await this.makeRoomForSubmission(submissionAccountId);
-      const retry = await this.c.transport.request([
-        ['EmailSubmission/set', submissionSet(importedId), '1'],
+      await this.#makeRoomForSubmission(submissionAccountId);
+      const retry = await this.#submissionRequest([
+        call('EmailSubmission/set', submissionSet(importedId), '1'),
         deliveryStatusCall(submissionAccountId, 'raw-submit'),
-      ], undefined, { networkOnly: true });
+      ], keepsCopy);
       response = {
         ...retry,
         methodResponses: [
@@ -1386,19 +1425,21 @@ export class SubmissionSteps {
 
     const { failure } = sendMethodErrors(response.methodResponses);
     if (failure) {
-      await this.discardUnsentCopy(importedId, this.c.accountId);
+      await this.#discardUnsentCopy(importedId, this.c.accountId);
       throw jmapError(failure.description || `Failed: ${failure.type}`, failure);
     }
     let submissionId: string | undefined;
     let sendAt: string | undefined;
-    for (const [methodName, result] of response.methodResponses ?? []) {
-      const r = result as { notCreated?: Record<string, JmapErrorInfo> };
-      const firstErr = Object.values(r.notCreated ?? {})[0];
+    for (const [methodName, result, callId] of response.methodResponses ?? []) {
+      if (methodName === 'EmailSubmission/set' && callId !== '1') continue;
+      // Only the refusals of this send's own import and submission count.
+      const key = methodName === 'EmailSubmission/set' ? 'raw-submit' : methodName === 'Email/import' && importCall ? importCreationId : undefined;
+      const firstErr = key ? (result as { notCreated?: Record<string, JmapErrorInfo> }).notCreated?.[key] : undefined;
       if (firstErr) {
-        await this.discardUnsentCopy(importedId, this.c.accountId);
+        await this.#discardUnsentCopy(importedId, this.c.accountId);
         this.throwIfHoldTooLong(firstErr);
         if (methodName === 'EmailSubmission/set' && firstErr?.type === 'overQuota') {
-          throw this.submissionQuotaError(firstErr.description, submissionAccountId);
+          throw this.#submissionQuotaError(firstErr.description, submissionAccountId);
         }
         throw jmapError(firstErr?.description || firstErr?.type || failureMessage, firstErr);
       }
@@ -1409,12 +1450,14 @@ export class SubmissionSteps {
       }
     }
 
+    if (!submissionId) throw new SendUnconfirmedError(keepsCopy);
+
     // Every recipient refused: nothing was queued, but the import was filed
     // as sent (or, for a temporary one, already destroyed). Take it back
     // out and fail the send; the record can neither go out nor be cancelled.
     const { rejected, all: noneAccepted } = rejectedRecipients(statusReadBack.deliveryStatus);
     if (noneAccepted) {
-      if (!firstSet.onSuccessDestroyEmail) await this.discardUnsentCopy(importedId, this.c.accountId);
+      if (!firstSet.onSuccessDestroyEmail) await this.#discardUnsentCopy(importedId, this.c.accountId);
       if (submissionId && this.c.api.hasAccountCapability('urn:stalwart:jmap', submissionAccountId)) {
         await this.destroyEmailSubmissions([submissionId], submissionAccountId);
       }
@@ -1427,7 +1470,7 @@ export class SubmissionSteps {
    * does (see there): gated on Stalwart and on the request, never on the
    * undoStatus the create returned.
    */
-  private async destroyImmediateSubmission(submissionId: string | undefined, accountId: string, delayedUntil?: string): Promise<void> {
+  async #destroyImmediateSubmission(submissionId: string | undefined, accountId: string, delayedUntil?: string): Promise<void> {
     if (delayedUntil || !submissionId || !this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)) return;
     // After the message left: a failure here leaves a record, not a failed send.
     try {
@@ -1440,7 +1483,7 @@ export class SubmissionSteps {
     // Scheduled mail composed from a shared identity lives in the shared
     // account, so gate on *any* reachable submission account supporting
     // delayed send rather than only the primary one.
-    const submissionAccountIds = this.getSubmissionAccountIds()
+    const submissionAccountIds = this.#getSubmissionAccountIds()
       .filter(accountId => this.hasDelayedSend(accountId));
     if (submissionAccountIds.length === 0) {
       return { emails: [], hasMore: false, total: 0, nextPosition: position };
@@ -1465,29 +1508,29 @@ export class SubmissionSteps {
           // stopped after the first page, and since the query lists records
           // oldest sendAt first, mail scheduled furthest ahead dropped off the
           // list once the three-day window held more than a page of records.
-          const queryResponse = await this.c.transport.request([
-            ['EmailSubmission/query', {
+          const query = await invoke(this.c.transport,
+            call('EmailSubmission/query', {
               accountId: submissionAccountId,
               limit: pageSize,
               position: rawPosition,
               calculateTotal: true,
-            }, '0'],
-          ]);
-
-          const query = answerAt(queryResponse)?.[1] as { ids?: string[]; total?: number; position?: number } | undefined;
+            }),
+            { onError: 'empty', empty: undefined },
+          );
           const ids = query?.ids ?? [];
           rawTotal = query?.total ?? rawPosition + ids.length;
           if (ids.length === 0) break;
 
-          const submissionResponse = await this.c.transport.request([
-            ['EmailSubmission/get', {
+          const submissionResponse = await invoke(this.c.transport,
+            call('EmailSubmission/get', {
               accountId: submissionAccountId,
               ids,
               properties: ['id', 'emailId', 'identityId', 'threadId', 'sendAt', 'undoStatus', 'deliveryStatus'],
-            }, '0'],
-          ]);
+            }),
+            { onError: 'empty', empty: undefined },
+          );
 
-          const pending = ((answerAt(submissionResponse)?.[1]?.list ?? []) as EmailSubmission[])
+          const pending = ((submissionResponse?.list ?? []) as EmailSubmission[])
             .filter(submission => {
               if (submission.undoStatus !== 'pending' || !submission.sendAt) return false;
               const sendAtTime = new Date(submission.sendAt).getTime();
@@ -1536,8 +1579,8 @@ export class SubmissionSteps {
 
     const emailsByAccount = new Map<string, Map<string, Email>>();
     for (const [accountId, ids] of emailIdsByAccount) {
-      const emailResponse = await this.c.transport.request([
-        ['Email/get', {
+      const emailResponse = await invoke(this.c.transport,
+        call('Email/get', {
           accountId,
           ids,
           properties: [
@@ -1549,9 +1592,10 @@ export class SubmissionSteps {
           fetchHTMLBodyValues: true,
           fetchAllBodyValues: true,
           maxBodyValueBytes: 256000,
-        }, '0'],
-      ]);
-      const fetchedEmails = (answerAt(emailResponse)?.[1]?.list ?? []) as Email[];
+        }),
+        { onError: 'empty', empty: undefined },
+      );
+      const fetchedEmails = (emailResponse?.list ?? []) as Email[];
       await this.c.refetchTruncatedBodyValues(fetchedEmails, accountId);
       for (const email of fetchedEmails) addBodyMediaToAttachments(email);
       emailsByAccount.set(accountId, new Map(fetchedEmails.map(email => [email.id, email])));
@@ -1587,17 +1631,14 @@ export class SubmissionSteps {
     // A submission created from a shared identity belongs to the shared
     // account; cancelling it through the primary account answers `notFound`
     // and the message would still go out. See #874.
-    const submissionAccountId = accountId ?? await this.resolveSubmissionAccountId(submissionId);
-    const response = await this.c.transport.request([
-      ['EmailSubmission/set', {
+    const submissionAccountId = accountId ?? await this.#resolveSubmissionAccountId(submissionId);
+    const result = await invoke(this.c.transport,
+      call('EmailSubmission/set', {
         accountId: submissionAccountId,
         update: { [submissionId]: { undoStatus: 'canceled' } },
-      }, '0'],
-    ]);
-    const [name, result] = answerAt(response) ?? [];
-    if (name === 'error') {
-      throw jmapError(result?.description || result?.type || 'Failed to cancel scheduled send', result);
-    }
+      }),
+      { onError: 'throw', message: "Failed to cancel scheduled send", serverReason: true, jmap: true },
+    );
     const error = result?.notUpdated?.[submissionId];
     if (error) {
       throw jmapError(error.description || error.type || 'Failed to cancel scheduled send', error);
@@ -1606,21 +1647,22 @@ export class SubmissionSteps {
     // Destroyed in a request of its own, and only once the cancel is
     // confirmed: had the two gone together and the cancel failed, the mail
     // would still be queued with no record left to cancel it through.
-    if (result?.updated && submissionId in result.updated) {
-      await this.destroyEmailSubmissions([submissionId], submissionAccountId);
+    if (!Object.hasOwn(result?.updated ?? {}, submissionId)) {
+      throw new Error('Failed to cancel scheduled send: no response');
     }
+    await this.destroyEmailSubmissions([submissionId], submissionAccountId);
   }
   async rescheduleEmailSubmission(submissionId: string, emailId: string, identityId: string, delayedUntil: string, accountId?: string): Promise<SendEmailResult> {
     // Keep the replacement in the same account as the original: a shared
     // submission rescheduled through the primary account would be recreated
     // in the wrong account (and the original left running). See #874.
-    const submissionAccountId = accountId ?? await this.resolveSubmissionAccountId(submissionId);
-    const holdForSeconds = this.validateDelayedUntil(delayedUntil, submissionAccountId);
+    const submissionAccountId = accountId ?? await this.#resolveSubmissionAccountId(submissionId);
+    const holdForSeconds = this.#validateDelayedUntil(delayedUntil, submissionAccountId);
     const holdUntil = Date.now() + holdForSeconds * 1000;
     const mailboxes = await this.c.api.getMailboxes(submissionAccountId);
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
-    const original = await this.getEmailSubmissionForReschedule(submissionId, submissionAccountId);
+    const original = await this.#getEmailSubmissionForReschedule(submissionId, submissionAccountId);
     // The original's identity is one of the submission account's. The caller's
     // may be the composer's, from the login's own account: for a group
     // identity's message that id names nothing in the group account, or
@@ -1632,10 +1674,11 @@ export class SubmissionSteps {
     // user's own address into MAIL FROM of the replacement.
     let identity: Identity | undefined;
     try {
-      const identityResponse = await this.c.transport.request([
-        ['Identity/get', { accountId: submissionAccountId, ids: [submissionIdentityId], properties: ['id', 'email'] }, '0'],
-      ]);
-      identity = ((answerAt(identityResponse)?.[1]?.list ?? []) as Identity[])
+      const identityResponse = await invoke(this.c.transport,
+        call('Identity/get', { accountId: submissionAccountId, ids: [submissionIdentityId], properties: ['id', 'email'] }),
+        { onError: 'empty', empty: undefined },
+      );
+      identity = ((identityResponse?.list ?? []) as Identity[])
         .find(item => item.id === submissionIdentityId);
     } catch (error) {
       console.error('Failed to get identity for reschedule:', error);
@@ -1648,15 +1691,51 @@ export class SubmissionSteps {
     const fromEmail = identity?.email || this.c.username;
 
     type Created = { id: string; sendAt?: string; deliveryStatus?: Record<string, DeliveryStatus> };
+    // A server can apply the write and lose only its answer. Query the owner,
+    // and check the returned email too (some servers ignore filters). The
+    // replacement may be pending or, after "Send now" (held for a second),
+    // gone out already. Null: the server answered and has none. A read that
+    // fails or doesn't add up leaves it open.
+    const readReplacement = async (): Promise<Created | null> => {
+      const response = await sendBatch(this.c.transport, [
+        call('EmailSubmission/query', { accountId: submissionAccountId, filter: { emailIds: [emailId] }, calculateTotal: true }),
+        call('EmailSubmission/get', {
+          accountId: submissionAccountId,
+          '#ids': { resultOf: '0', name: 'EmailSubmission/query', path: '/ids' },
+          properties: ['id', 'emailId', 'identityId', 'sendAt', 'undoStatus', 'deliveryStatus'],
+        }, '1'),
+      ], undefined, { networkOnly: true }).catch(() => undefined);
+      const query = resultOf(answerFor(response, '0'), 'EmailSubmission/query');
+      const list = resultOf(answerFor(response, '1'), 'EmailSubmission/get')?.list as EmailSubmission[] | undefined;
+      if (!query?.ids || !list || query.ids.length !== list.length || (query.total != null && query.total !== list.length)
+        || list.some(item => !query.ids.includes(item.id))) throw new SendUnconfirmedError();
+      const matches = list.filter(item => item.id && item.id !== submissionId && item.emailId === emailId
+        && item.identityId === submissionIdentityId && (item.undoStatus === 'pending' || item.undoStatus === 'final') && item.sendAt);
+      if (matches.length === 0) return null;
+      if (matches.length !== 1) throw new SendUnconfirmedError();
+      return { ...matches[0], sendAt: matches[0].sendAt ?? undefined };
+    };
+    // `requestFailed`: the connection failed, not just the answer's content.
+    // A slow server may still be working on that request when the first read
+    // arrives, so "none" is believed only when a second read agrees.
+    const lostAnswer = async (requestFailed: boolean): Promise<Created> => {
+      let found = await readReplacement();
+      if (!found && requestFailed) {
+        await new Promise(resolve => setTimeout(resolve, REPLACEMENT_REREAD_MS));
+        found = await readReplacement();
+      }
+      if (!found) throw new ReplacementAbsentError();
+      return found;
+    };
     // `until`: when the submission goes out (ms); absent, at once.
     const createSubmission = async (until: number | undefined): Promise<Created> => {
       // HOLDFOR counts from when the server takes the request, so a retry
       // after making room takes the time spent off it.
       const holdFor = () => until === undefined ? undefined : Math.max(1, Math.ceil((until - Date.now()) / 1000));
-      const send = () => {
+      const send = async () => {
         const envelope = rescheduledEnvelope(fromEmail, holdFor(), existingEnvelope, envelopeRecipients);
-        return this.c.transport.request([
-          ['EmailSubmission/set', {
+        return sendBatch(this.c.transport, [
+          call('EmailSubmission/set', {
             accountId: submissionAccountId,
             create: { replacement: { emailId, identityId: submissionIdentityId, ...(envelope ? { envelope } : {}) } },
             ...(draftsMailbox && sentMailbox ? {
@@ -1667,33 +1746,40 @@ export class SubmissionSteps {
                 },
               },
             } : {}),
-          }, '0'],
+          }),
           deliveryStatusCall(submissionAccountId, 'replacement'),
         ]);
       };
-      let response = await send();
-      if (submissionCreateError(response, 'replacement')?.type === 'overQuota') {
-        await this.makeRoomForSubmission(submissionAccountId);
-        response = await send();
+      // A request refused before it ran made nothing: a plain failure, so the
+      // original is put back. Any other failure may have made the replacement.
+      const answerOrLost = (error: unknown) => {
+        if (requestNeverRan(error)) throw error;
+        return undefined;
+      };
+      let response = await send().catch(answerOrLost);
+      if (!response) return lostAnswer(true);
+      if (resultOf(answerFor(response, '0'), 'EmailSubmission/set')?.notCreated?.replacement?.type === 'overQuota') {
+        await this.#makeRoomForSubmission(submissionAccountId);
+        response = await send().catch(answerOrLost);
+        if (!response) return lostAnswer(true);
       }
       const statusReadBack = takeDeliveryStatus(response);
       // Only the submission call counts: the implied Email/set from
       // onSuccessUpdateEmail can fail while the submission was created.
-      const methodError = methodErrorOf(answerAt(statusReadBack.response));
+      const answer = answerFor(statusReadBack.response, '0');
+      const methodError = methodErrorOf(answer);
       if (methodError) {
         throw jmapError(methodError.description || methodError.type || 'Failed to reschedule email', methodError);
       }
-      const result = answerAt(statusReadBack.response)?.[1];
+      const result = resultOf(answer, 'EmailSubmission/set');
       const createError = result?.notCreated?.replacement;
       if (createError) {
-        if (createError.type === 'overQuota') throw this.submissionQuotaError(createError.description, submissionAccountId);
+        if (createError.type === 'overQuota') throw this.#submissionQuotaError(createError.description, submissionAccountId);
         this.throwIfHoldTooLong(createError);
         throw jmapError(createError.description || createError.type || 'Failed to reschedule email', createError);
       }
       const id = result?.created?.replacement?.id;
-      if (!id) {
-        throw new Error('Server did not return a replacement scheduled send ID');
-      }
+      if (!id) return lostAnswer(false);
       return { id, sendAt: result?.created?.replacement?.sendAt, deliveryStatus: statusReadBack.deliveryStatus };
     };
 
@@ -1706,7 +1792,7 @@ export class SubmissionSteps {
     try {
       await this.cancelEmailSubmission(submissionId, submissionAccountId);
     } catch (error) {
-      const status = await this.getSubmissionStatus(submissionId, submissionAccountId).catch(() => undefined);
+      const status = await this.#getSubmissionStatus(submissionId, submissionAccountId).catch(() => undefined);
       if (status === 'final' || status === 'canceled') throw new NoLongerScheduledError(status === 'final');
       throw error;
     }
@@ -1732,34 +1818,42 @@ export class SubmissionSteps {
       const refused = await withdrawIfDead(replacement);
       if (refused) throw new RecipientsRejectedError(refused);
     } catch (error) {
+      if (error instanceof SendUnconfirmedError) throw error;
       const message = error instanceof Error ? error.message : 'Failed to reschedule email';
       // Put the original back at its old time. HOLDFOR with the seconds that
       // are left, not HOLDUNTIL: servers disagree on the HOLDUNTIL value format
       // (RFC 3339 vs Unix seconds), every FUTURERELEASE server takes HOLDFOR.
+      // Not after a replacement whose answer was lost: that the server shows
+      // none does not prove the request will never land, and a restore next to
+      // it would send the message twice.
       const originalTime = original?.sendAt ? new Date(original.sendAt).getTime() : NaN;
       let restored: Created | undefined;
-      try {
-        restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
-      } catch (restoreError) {
-        console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
+      if (!(error instanceof ReplacementAbsentError)) {
+        try {
+          restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
+        } catch (restoreError) {
+          if (restoreError instanceof SendUnconfirmedError) throw restoreError;
+          console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
+        }
       }
       if (restored && !(await withdrawIfDead(restored).catch(() => null))) {
         throw new RescheduleRestoredError(message, restored.id, restored.sendAt || original?.sendAt, error);
       }
       // Neither went through: the message is not scheduled any more. Make sure
       // it sits in Drafts rather than in Sent looking like it went out.
+      let inDrafts = false;
       if (draftsMailbox) {
         try {
           await this.restoreEmailToDraft(emailId, draftsMailbox.id, sentMailbox?.id, submissionAccountId);
+          inDrafts = true;
         } catch (draftError) {
           console.error('Failed to move the message back to Drafts after reschedule failure:', draftError);
         }
       }
-      if (error instanceof RecipientsRejectedError || error instanceof SubmissionQuotaError) throw error;
-      throw new Error(`Reschedule failed and the message is no longer scheduled: ${message}`);
+      throw new RescheduleDroppedError(message, inDrafts, error);
     }
     const rejected = rejectedRecipients(replacement.deliveryStatus).rejected;
-    const finalSendAt = replacement.sendAt || await this.getEmailSubmissionSendAt(replacement.id, submissionAccountId);
+    const finalSendAt = replacement.sendAt || await this.#getEmailSubmissionSendAt(replacement.id, submissionAccountId);
     return {
       scheduled: true, emailId, emailSubmissionId: replacement.id, sendAt: finalSendAt,
       ...(rejected.length > 0 ? { rejectedRecipients: rejected } : {}),
@@ -1782,19 +1876,19 @@ export class SubmissionSteps {
       [keywordPointer(KEYWORD_DRAFT)]: true,
       [keywordPointer(KEYWORD_SEEN)]: true,
     };
-    const response = await this.c.transport.request([
-      ['Email/set', {
+    const result = await invoke(this.c.transport,
+      call('Email/set', {
         accountId: accountId || this.c.accountId,
         update: { [emailId]: update },
-      }, '0'],
-    ]);
-    const [name, result] = answerAt(response) ?? [];
-    if (name === 'error') {
-      throw jmapError(result?.description || result?.type || 'Failed to restore email to drafts', result);
-    }
+      }),
+      { onError: 'throw', message: "Failed to restore email to drafts", serverReason: true, jmap: true },
+    );
     const error = result?.notUpdated?.[emailId];
     if (error) {
       throw jmapSetError(error.description || error.type || 'Failed to restore email to drafts', error);
+    }
+    if (!Object.hasOwn(result?.updated ?? {}, emailId)) {
+      throw new Error('Failed to restore email to drafts: no response');
     }
   }
   // ── EmailSubmission records ───────────────────────────────────────
@@ -1819,7 +1913,7 @@ export class SubmissionSteps {
     const destroyed: string[] = [];
     for (const batch of batched([...new Set(ids)], this.c.api.getMaxObjectsInSet())) {
       try {
-        const response = await this.c.transport.request([submissionDestroyCall(batch, submissionAccountId, '0')]);
+        const response = await sendBatch(this.c.transport, [submissionDestroyCall(batch, submissionAccountId, '0')]);
         destroyed.push(...readSubmissionDestroy(response, '0'));
       } catch (error) {
         console.warn('[EmailSubmission] destroy failed:', error);
@@ -1840,18 +1934,18 @@ export class SubmissionSteps {
    */
   async pruneEmailSubmissions(options: { force?: boolean } = {}): Promise<number> {
     let destroyed = 0;
-    for (const accountId of this.getSubmissionAccountIds()) {
-      destroyed += await this.pruneSubmissionAccount(accountId, options.force ?? false);
+    for (const accountId of this.#getSubmissionAccountIds()) {
+      destroyed += await this.#pruneSubmissionAccount(accountId, options.force ?? false);
     }
     return destroyed;
   }
-  private async pruneSubmissionAccount(accountId: string, force: boolean): Promise<number> {
+  async #pruneSubmissionAccount(accountId: string, force: boolean): Promise<number> {
     const now = Date.now();
     const lastRun = this.submissionPrunedAt.get(accountId);
     if (!force && lastRun !== undefined && now - lastRun < SUBMISSION_PRUNE_INTERVAL_MS) return 0;
     this.submissionPrunedAt.set(accountId, now);
     try {
-      const prunable = await this.findPrunableSubmissions(accountId, now);
+      const prunable = await this.#findPrunableSubmissions(accountId, now);
       if (prunable.length === 0) return 0;
       return (await this.destroyEmailSubmissions(prunable, accountId)).length;
     } catch (error) {
@@ -1872,30 +1966,30 @@ export class SubmissionSteps {
    * Page through the records the query can see that might go - past sendAt
    * or canceled, a superset either way - and let EmailSubmission/get decide.
    */
-  private async findPrunableSubmissions(accountId: string, now: number): Promise<string[]> {
+  async #findPrunableSubmissions(accountId: string, now: number): Promise<string[]> {
     const pageSize = Math.min(500, this.c.api.getMaxObjectsInGet());
     const before = new Date(now).toISOString().replace(/\.\d{3}Z$/, 'Z');
     const prunable: string[] = [];
     let position = 0;
     for (let page = 0; page < SUBMISSION_SCAN_MAX_PAGES; page++) {
-      const response = await this.c.transport.request([
-        ['EmailSubmission/query', {
+      const response = await sendBatch(this.c.transport, [
+        call('EmailSubmission/query', {
           accountId,
           filter: { operator: 'OR', conditions: [{ before }, { undoStatus: 'canceled' }] },
           position,
           limit: pageSize,
           calculateTotal: true,
-        }, '0'],
-        ['EmailSubmission/get', {
+        }),
+        call('EmailSubmission/get', {
           accountId,
           '#ids': { resultOf: '0', name: 'EmailSubmission/query', path: '/ids' },
           properties: ['id', 'sendAt', 'undoStatus'],
-        }, '1'],
+        }, '1'),
       ]);
       assertQuerySucceeded(response, 'EmailSubmission/query');
       const query = answerAt(response)?.[1] as { ids?: string[]; total?: number };
       const ids = query.ids ?? [];
-      prunable.push(...prunableSubmissionIds(this.submissionGetList(response, '1'), now));
+      prunable.push(...prunableSubmissionIds(this.#submissionGetList(response, '1'), now));
       position += ids.length;
       const done = typeof query.total === 'number' ? position >= query.total : ids.length < pageSize;
       if (ids.length === 0 || done) break;
@@ -1903,7 +1997,7 @@ export class SubmissionSteps {
     return prunable;
   }
   /** The list of an EmailSubmission/get response; throws when the get failed. */
-  private submissionGetList(response: JmapResponse, callId: string): Array<Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'>> {
+  #submissionGetList(response: JmapResponse, callId: string): Array<Pick<EmailSubmission, 'id' | 'sendAt' | 'undoStatus'>> {
     const [name, result] = answerFor(response, callId) ?? [];
     if (name !== 'EmailSubmission/get') {
       throw jmapError(`EmailSubmission/get failed: ${result?.description || result?.type || 'unknown error'}`, result);
@@ -1915,11 +2009,11 @@ export class SubmissionSteps {
    * Stalwart works out from its queue; undefined once the record is gone.
    * Throws when the get fails.
    */
-  private async getSubmissionStatus(submissionId: string, accountId: string): Promise<EmailSubmission['undoStatus'] | undefined> {
-    const response = await this.c.transport.request([
-      ['EmailSubmission/get', { accountId, ids: [submissionId], properties: ['id', 'undoStatus'] }, '0'],
+  async #getSubmissionStatus(submissionId: string, accountId: string): Promise<EmailSubmission['undoStatus'] | undefined> {
+    const response = await sendBatch(this.c.transport, [
+      call('EmailSubmission/get', { accountId, ids: [submissionId], properties: ['id', 'undoStatus'] }),
     ]);
-    return this.submissionGetList(response, '0').find((submission) => submission.id === submissionId)?.undoStatus;
+    return this.#submissionGetList(response, '0').find((submission) => submission.id === submissionId)?.undoStatus;
   }
   /**
    * Make room after an EmailSubmission/set create came back overQuota. Prunes
@@ -1940,7 +2034,7 @@ export class SubmissionSteps {
    * mail, undo-send holds - can go once their message is out, and until the
    * next search every send would fail with "ask your administrator".
    */
-  private async makeRoomForSubmission(accountId: string, options: { automatic?: boolean } = {}): Promise<void> {
+  async #makeRoomForSubmission(accountId: string, options: { automatic?: boolean } = {}): Promise<void> {
     const recheckAt = this.submissionRoomRecheckAt.get(accountId);
     if (options.automatic && recheckAt !== undefined && Date.now() < recheckAt) return;
     const now = Date.now();
@@ -1958,24 +2052,24 @@ export class SubmissionSteps {
         console.warn(`[EmailSubmission] looking up ${what} of ${accountId} failed:`, error);
       }
     };
-    await prune(() => this.findPrunableSubmissions(accountId, now), 'recent submissions');
+    await prune(() => this.#findPrunableSubmissions(accountId, now), 'recent submissions');
     if (freed === 0 && this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)) {
-      await prune(() => this.findOlderPrunableSubmissions(accountId), 'older submissions');
+      await prune(() => this.#findOlderPrunableSubmissions(accountId), 'older submissions');
     }
     // A failed lookup proves nothing, so only an answer of "nothing" counts.
     if (complete && found === 0) this.submissionRoomRecheckAt.set(accountId, Date.now() + SUBMISSION_ROOM_RECHECK_MS);
     else this.submissionRoomRecheckAt.delete(accountId);
   }
   /** The records in the account's change log that can go (see submissionIdsFromChangeLog). */
-  private async findOlderPrunableSubmissions(accountId: string): Promise<string[]> {
-    const ids = await this.submissionIdsFromChangeLog(accountId);
+  async #findOlderPrunableSubmissions(accountId: string): Promise<string[]> {
+    const ids = await this.#submissionIdsFromChangeLog(accountId);
     const now = Date.now();
     const prunable: string[] = [];
     for (const batch of batched(ids, Math.min(500, this.c.api.getMaxObjectsInGet()))) {
-      const response = await this.c.transport.request([
-        ['EmailSubmission/get', { accountId, ids: batch, properties: ['id', 'sendAt', 'undoStatus'] }, '0'],
+      const response = await sendBatch(this.c.transport, [
+        call('EmailSubmission/get', { accountId, ids: batch, properties: ['id', 'sendAt', 'undoStatus'] }),
       ]);
-      prunable.push(...prunableSubmissionIds(this.submissionGetList(response, '0'), now));
+      prunable.push(...prunableSubmissionIds(this.#submissionGetList(response, '0'), now));
     }
     return prunable;
   }
@@ -1984,7 +2078,7 @@ export class SubmissionSteps {
    * sinceState "n" as its initial state and answers with the whole log, with
    * a record created and destroyed within it left out.
    */
-  private async submissionIdsFromChangeLog(accountId: string): Promise<string[]> {
+  async #submissionIdsFromChangeLog(accountId: string): Promise<string[]> {
     const ids = new Set<string>();
     let sinceState = 'n';
     for (let page = 0; page < SUBMISSION_SCAN_MAX_PAGES; page++) {
@@ -2003,7 +2097,7 @@ export class SubmissionSteps {
    * duplicate per attempt (in Drafts). Best effort: the send error is what
    * the caller reports.
    */
-  private async discardUnsentCopy(emailId: string | undefined, accountId: string): Promise<void> {
+  async #discardUnsentCopy(emailId: string | undefined, accountId: string): Promise<void> {
     if (!emailId) return;
     try {
       await this.c.api.deleteEmail(emailId, accountId);
@@ -2017,7 +2111,7 @@ export class SubmissionSteps {
    * submission records, which only an administrator can raise once the
    * prune freed nothing.
    */
-  private submissionQuotaError(description: string | undefined, accountId: string): SubmissionQuotaError {
+  #submissionQuotaError(description: string | undefined, accountId: string): SubmissionQuotaError {
     return new SubmissionQuotaError(description, this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId));
   }
 }

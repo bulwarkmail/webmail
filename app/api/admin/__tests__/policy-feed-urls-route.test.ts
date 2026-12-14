@@ -25,7 +25,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
     ensureLoaded: async () => {},
     getPolicy: () => ({
       restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-      forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+      forceEnabledPlugins: [], forceEnabledThemes: [],
       organisation: { calendars: { feeds: [FEED], freeBusyGroup: '' } },
       scopes: [{ id: 'team', label: 'Team', match: { domains: ['example.org'] }, policy: { organisation: { calendars: { feeds: [TEAM_FEED] } } } }],
     }),

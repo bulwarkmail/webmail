@@ -669,6 +669,9 @@ class ConfigManager {
     policy.restrictions = sanitizeRestrictions(policy.restrictions);
     policy.organisation = sanitizeOrganisationPolicy(policy.organisation);
     policy.scopes = sanitizeScopes(policy.scopes);
+    // Every policy.json saved by 1.22 and older carries an approvedPlugins list
+    // nothing reads; approvals are per package (lib/admin/plugin-approvals.ts).
+    delete (policy as { approvedPlugins?: unknown }).approvedPlugins;
     policy.directorySameDomainOnly = policy.directorySameDomainOnly === true;
     policy.directoryHiddenLocalparts = [...new Set(
       (Array.isArray(policy.directoryHiddenLocalparts) ? policy.directoryHiddenLocalparts : [])

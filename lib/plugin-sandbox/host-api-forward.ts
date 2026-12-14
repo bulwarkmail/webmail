@@ -16,6 +16,9 @@
 //   the organisation requires one and there is neither, nothing is sent.
 
 import type { EmailForwardResult, InstalledPlugin, OutgoingEmail } from '../plugin-types';
+import type { ApiMethods } from './api-method';
+import { awaitDialog } from './host-dialog';
+import { doEmailUpdateKeywords } from './host-api-keywords';
 import type { Attachment, Email } from '../jmap/types';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -283,3 +286,20 @@ export async function doEmailForward(
     scheduledFor: result.scheduled && result.sendAt ? result.sendAt : null,
   };
 }
+
+export const FORWARD_METHODS: ApiMethods = {
+  // Forward a message with its attachments, without the composer. The
+  // host asks the user before the first forward to each address.
+  'email.forward': {
+    permission: 'email:forward',
+    run: (plugin, args) => doEmailForward(plugin, args[0], args[1], {
+      confirm: (input) => awaitDialog({ pluginId: plugin.id, kind: 'confirm', ...input }),
+      // Read too, as when the user forwards it (#1756).
+      markForwarded: (emailId, accountId) => doEmailUpdateKeywords(
+        emailId,
+        useSettingsStore.getState().markReadOnReply !== false ? { $forwarded: true, $seen: true } : { $forwarded: true },
+        accountId,
+      ),
+    }),
+  },
+};

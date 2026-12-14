@@ -20,7 +20,6 @@ const POLICY = {
   defaults: {},
   themePolicy: { allowUserThemes: true },
   forceEnabledPlugins: ['bulwark-gpg'],
-  approvedPlugins: ['quick-notes'],
   forceEnabledThemes: [],
   pushRelays: [{ label: 'Internal', url: 'https://relay.corp.example' }],
   pushRelayUrl: 'https://relay.corp.example',
@@ -119,7 +118,7 @@ describe('endpoints for visitors who are not signed in', () => {
     const body = await res.json();
     expect(body.themePolicy).toEqual(POLICY.themePolicy);
     expect(body).toMatchObject({
-      forceEnabledPlugins: [], approvedPlugins: [], pushRelays: [], pushRelayUrl: '', defaultSidebarApps: [],
+      forceEnabledPlugins: [], pushRelays: [], pushRelayUrl: '', defaultSidebarApps: [],
       directorySameDomainOnly: false, directoryHiddenLocalparts: [],
     });
 

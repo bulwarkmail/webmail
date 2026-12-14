@@ -5,7 +5,7 @@ import { SettingsSection } from '@/components/settings/settings-section';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { Button } from '@/components/ui/button';
 import { inputClass } from '@/components/admin/config-items';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { sanitizeResources, type CalendarResource } from '@/lib/admin/organisation-policy';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';

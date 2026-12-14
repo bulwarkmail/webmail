@@ -11,11 +11,13 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { SettingsSection, SettingItem, ToggleSwitch } from "./settings-section";
 import { IconPicker } from "@/components/layout/icon-picker";
-import { useSettingsStore, type SidebarApp } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { SidebarApp } from "@/stores/settings-state";
 import { useManagedSidebarApps } from "@/hooks/use-resolved-sidebar-apps";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { cn, generateUUID } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { generateUUID } from "@/lib/uuid";
 
 interface SidebarAppFormData {
   name: string;

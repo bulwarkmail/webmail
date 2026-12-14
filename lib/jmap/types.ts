@@ -1,3 +1,4 @@
+import type { JmapShareNotification } from './core/notifications';
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
 import type { JmapFileNode, JmapFileNodeFilter, JmapFileNodeRights, JmapFileNodeType } from './core/files';
@@ -551,22 +552,7 @@ export interface CalendarEventNotification extends JmapCalendarEventNotification
 
 export type CalendarEventFilter = JmapCalendarEventFilter;
 
-/**
- * A ShareNotification (RFC 9670 §3): someone changed this user's rights on
- * one of their collections. `oldRights` null = newly shared, `newRights`
- * null = access revoked.
- */
-export interface ShareNotification {
-  id: string;
-  created: string;
-  changedBy: { name: string; email: string | null; principalId: string | null };
-  objectType: 'Mailbox' | 'Calendar' | 'AddressBook' | 'FileNode' | string;
-  objectAccountId: string;
-  objectId: string;
-  name: string;
-  oldRights: Record<string, boolean> | null;
-  newRights: Record<string, boolean> | null;
-}
+export type ShareNotification = JmapShareNotification;
 
 // For tracking last known states
 /**

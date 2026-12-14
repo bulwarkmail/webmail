@@ -3,10 +3,10 @@
 import type React from "react";
 import { Archive, CheckSquare, MailOpen, MoreVertical, ShieldAlert, Square, Star, Trash2 } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { generateAvatarColor } from "@/lib/account-utils";
 import type { Email } from "@/lib/jmap/types";
-import type { SwipeAction } from "@/stores/settings-store";
+import type { SwipeAction } from "@/stores/settings-state";
 import type { AccountEntry } from "@/stores/account-store";
 import { useSwipeActions } from "@/hooks/use-swipe-actions";
 import { usePluginSender } from "@/hooks/use-plugin-sender";

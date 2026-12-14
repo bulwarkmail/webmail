@@ -44,13 +44,13 @@ export class PrincipalSteps {
     const all: Principal[] = [];
     try {
       for (let position = 0; position < MAX_PRINCIPALS;) {
-        const page = await this.queryPrincipals(accountId, { position, limit: pageSize });
+        const page = await this.#queryPrincipals(accountId, { position, limit: pageSize });
         if (!page.ok) {
           const { error } = page;
           if (options?.throwOnError) throw new PrincipalsRequestError(error?.type ?? null, error?.description);
           if (page.forbidden) {
             return {
-              principals: await this.getKnownPrincipals(accountId),
+              principals: await this.#getKnownPrincipals(accountId),
               status: "restricted",
               ...(page.directoryQueriesOff ? { directoryQueriesOff: true } : {}),
             };
@@ -81,7 +81,7 @@ export class PrincipalSteps {
    * says why: `forbidden`, and `directoryQueriesOff` when Stalwart 1.0 says
    * the administrator turned directory queries off.
    */
-  private async queryPrincipals(
+  async #queryPrincipals(
     accountId: string,
     args: { filter?: Record<string, unknown>; position?: number; limit: number },
   ): Promise<
@@ -105,7 +105,7 @@ export class PrincipalSteps {
    * account, their groups and the accounts that shared something with them.
    * Empty when that is refused too.
    */
-  private async getKnownPrincipals(accountId: string): Promise<Principal[]> {
+  async #getKnownPrincipals(accountId: string): Promise<Principal[]> {
     try {
       const result = await principals.getPrincipals(this.c.transport, accountId, null, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
       return (result?.list ?? []).map((p) => ({ ...p, accountId }));
@@ -214,7 +214,7 @@ export class PrincipalSteps {
     if (!this.c.api.supportsPrincipals()) return { principal: null, status: "error" };
     const wanted = email.trim().toLowerCase();
     try {
-      const page = await this.queryPrincipals(this.c.accountId, { filter: { email: wanted }, limit: 10 });
+      const page = await this.#queryPrincipals(this.c.accountId, { filter: { email: wanted }, limit: 10 });
       if (!page.ok) {
         if (page.forbidden) return { principal: null, status: "forbidden", ...(page.directoryQueriesOff ? { directoryQueriesOff: true } : {}) };
         return { principal: null, status: "error" };

@@ -26,7 +26,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
     get: (key: string, fallback: unknown) => (key in config.values ? config.values[key] : fallback),
     getPolicy: () => ({
       restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-      forceEnabledPlugins: ['acme-crm'], approvedPlugins: [], forceEnabledThemes: [], scopes: [],
+      forceEnabledPlugins: ['acme-crm'], forceEnabledThemes: [], scopes: [],
     }),
     getPolicyWithVersion() { return { policy: this.getPolicy(), version: 'v1' }; },
   },

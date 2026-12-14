@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { BadgeCheck } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { IS_LITE } from '@/lib/lite';
 import { withBasePath } from '@/lib/browser-navigation';
 import { senderFaviconsAllowed } from '@/lib/outgoing-hosts';

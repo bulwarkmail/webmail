@@ -572,6 +572,17 @@ describe('auth-store in the static Lite build', () => {
       expect(sessionStorage.getItem('bulwark-lite:access:0')).not.toBeNull();
     });
 
+    it('records "remember me" as the login page parked it with the flow', async () => {
+      providerFetch();
+      saveLiteOAuthFlow({ tokenEndpoint: PROVIDER_TOKEN, clientId: 'app-client', redirectUri: REDIRECT, persistent: false });
+
+      expect(await useAuthStore.getState().loginWithOAuth(SERVER, 'CODE', 'VERIFIER', REDIRECT)).toBe(true);
+
+      const accountId = useAuthStore.getState().activeAccountId!;
+      expect(useAccountStore.getState().getAccountById(accountId)?.rememberMe).toBe(false);
+      expect(useAuthStore.getState().rememberMe).toBe(false);
+    });
+
     it('refuses a callback it did not start', async () => {
       const calls = providerFetch();
 

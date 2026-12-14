@@ -6,14 +6,13 @@ import { accountDisplayLabel } from "@/lib/account-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { useIdentityStore } from "@/stores/identity-store";
 import type { Identity } from "@/lib/jmap/types";
+import { buildCrossAccountIdPrefix, splitLoginId } from "@/lib/cross-account-ids";
 
 interface AccountIdentityGroup {
   localAccountId: string;
   accountLabel: string;
   identities: Identity[];
 }
-
-const CROSS_ACCOUNT_IDENTITY_DELIMITER = '::';
 
 // Identities last fetched per non-active account, shared by every mounted
 // instance. mail-app keeps one mounted, so a composer opened later starts with
@@ -33,12 +32,8 @@ export function cachedRemoteIdentities(): Identity[] {
 }
 
 export function stripCrossAccountIdentityPrefix(id: string): { localAccountId: string | null; rawId: string } {
-  const idx = id.indexOf(CROSS_ACCOUNT_IDENTITY_DELIMITER);
-  if (idx < 0) return { localAccountId: null, rawId: id };
-  return {
-    localAccountId: id.slice(0, idx),
-    rawId: id.slice(idx + CROSS_ACCOUNT_IDENTITY_DELIMITER.length),
-  };
+  const { localAccountId, raw } = splitLoginId(id);
+  return { localAccountId, rawId: raw };
 }
 
 /**
@@ -147,7 +142,7 @@ export function useProMultiAccountIdentities(): {
       accountLabel: label,
       identities: list.map((id) => ({
         ...id,
-        id: `${accountId}${CROSS_ACCOUNT_IDENTITY_DELIMITER}${id.id}`,
+        id: `${buildCrossAccountIdPrefix(accountId)}${id.id}`,
         localAccountId: accountId,
         accountName: label,
       })),

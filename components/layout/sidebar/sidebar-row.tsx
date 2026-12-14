@@ -13,7 +13,7 @@ import {
   BellOff,
   MoreVertical,
 } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from "@/components/boot-skeleton/mail-skeleton";
 import {
 } from "@/lib/keyword-nesting";

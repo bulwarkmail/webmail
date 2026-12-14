@@ -3,6 +3,7 @@ import { setForThisLogin } from "@/stores/email/list-requests";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
+import { jmapErrorFailedIds } from "@/lib/jmap/core/errors";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { applyBatchMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
@@ -30,7 +31,16 @@ export async function markReadAskingPlugins(
   const emailIds = unread.map(e => String(e.id));
   if (emailIds.length === 0) return 0;
   if (asks && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds, read: true }))) return null;
-  await client.batchMarkAsRead(emailIds, true, accountId);
+  try {
+    await client.batchMarkAsRead(emailIds, true, accountId);
+  } catch (error) {
+    // The pages written before the failure stay read: plugins hear of those.
+    const failedIds = jmapErrorFailedIds(error);
+    const failed = failedIds ? new Set(failedIds) : null;
+    const written = failed ? emailIds.filter(id => !failed.has(id)) : [];
+    if (written.length > 0) void emailHooks.onEmailReadStateChange.emit({ emailIds: written, read: true });
+    throw error;
+  }
   void emailHooks.onEmailReadStateChange.emit({ emailIds, read: true });
   return emailIds.length;
 }

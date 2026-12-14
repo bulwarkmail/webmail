@@ -13,7 +13,8 @@ import {
   type OrganisationPolicy,
 } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
-import { cn, generateUUID } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';

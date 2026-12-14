@@ -19,7 +19,7 @@ const SEALED = {
   session: 'oqq62ZyE4SSXHX351o4wBoDx+rQxRQFlcoY40lYwHKexWXOzr8gQGo111+BkYEYKS3eKVxMVgLYCgLLd2P3MLnTeJPo9nbpA5l9+Dh6RNuqJhvGYReuanPTE25eQpK43Z3pU5lTBU3Lw+ip5RzNoBF1Yq55rCtiY1is2lNxFm//H/07qBDEzZut/MxRtSFNGZsC+uA5Lt1SghDw3g9V+nMTviKapyH9EEfOSpC7DhVehjG60sC6XRpPRDfKi7Q==',
   tokenSession: 'pFCDpuLq5AKYSOfKv4eqcwks1PztpQ5/BdHpuWUuawa2GVcbTREziXR25MnfEkJsSJid4FM9BVD/KZPozXOaUlIgnskf2HrJ+APx4I6K5m2bKK43ph6rKpsbsgPvpaDrQpQ3bnibTc8vFeagsRudu6Ic6vPGGOmKJ70CN5BmMZ31uhhV',
   payload: 'TWhtFDW+tZ1eNX2DKAjjJIsIHXxC9YeUEnu1wvy6djCwylekJwK6wQYRegjiDDO0ae2wqTyRx0mInYvUrmjx9asf',
-  // Sealed without a purpose, the way payloads were before purposes were bound.
+  // Sealed without a purpose, the way payloads were before 1.10.0 bound one.
   legacyPayload: 'K94eCAysOUF/RKHuj5XS/G2a237R2rjzj7YxRSxmLOa6WEp7lymvC612CQl3djlGTJSlrA==',
   admin: 'WnyWUDMVjJHZan0HfCZ+Csm3TrjnyJfiC0tj3Yi5LWDNm7cH87Wl5U2fUQvDju8Kn9T1ghWnt98pSsw6QwEDtHAP38R7G38WJML8N1DvOvb7seyR4tmTdb7BbDv/86L9eCQff/L+7ErVAOZZA+3S7Sk3H8iZu9prsfEFunS9',
   device: 'QrCLcozqJIVWtQDHvdJoREmGSmihuQ5/RbmYpUyrvW4ZioWk12IC0SXJSoovVO1yhOEfNk6HU8xOeuEqt4fCU6Ml8x9rjCdKPr086QdbajFT2Adccq9PJWhEiE+GDapEXA==',
@@ -65,8 +65,8 @@ describe('values sealed by earlier versions', () => {
     expect(decryptPayload(SEALED.payload, 'pair-reauth')).toBeNull();
   });
 
-  it('opens a payload sealed before purposes were bound', () => {
-    expect(decryptPayload(SEALED.legacyPayload, 'wopi-token')).toEqual({ t: 'wopi', file: 'f1' });
+  it('reads a payload sealed before purposes were bound (before 1.10.0) as absent', () => {
+    expect(decryptPayload(SEALED.legacyPayload, 'wopi-token')).toBeNull();
     expect(decryptPayload(SEALED.legacyPayload, 'session-context')).toBeNull();
   });
 

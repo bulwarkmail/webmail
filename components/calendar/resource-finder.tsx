@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePolicyStore } from '@/stores/policy-store';
 import type { CalendarResource } from '@/lib/admin/organisation-policy';
-import type { EditorAttendee } from '@/lib/recurrence-scope-edit';
+import type { EditorAttendee } from '@/lib/recurrence-series-changes';
 import { useAttendeeAvailability } from './participant-availability';
 
 interface Props {

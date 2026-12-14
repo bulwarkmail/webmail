@@ -88,7 +88,8 @@ export function plainTextBodyWithoutSignature(
   }
   return normalized
     .slice(0, normalized.length - plainTextSignature.length)
-    .replace(/\n*(?:-- ?)?\n*$/, '');
+    // The separator only as a line of its own: "B--" ends the user's text.
+    .replace(/(?:(?:^|\n+)-- ?)?\n*$/, '');
 }
 
 /**

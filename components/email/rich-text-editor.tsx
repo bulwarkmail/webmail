@@ -37,7 +37,7 @@ import { styledBlockAttributes } from "@/components/email/styled-block-attribute
 import { RecipientMention, RecipientMentionList, type RecipientMentionListHandle } from "@/components/email/recipient-mention";
 import { MentionChipCard, setMentionRecipients } from "@/components/email/mention-chip";
 import { mentionSuggestions, type MentionCandidate, type MentionContact } from "@/lib/recipient-mentions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { getMarkRange } from "@tiptap/core";
 import { LinkDialog, withLinkScheme } from "@/components/email/link-dialog";

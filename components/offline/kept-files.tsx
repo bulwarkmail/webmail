@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { formatFileSize } from '@/lib/utils';
+import { formatFileSize } from '@/lib/file-size';
 import { useKeptFiles } from '@/hooks/use-kept-files';
 
 /** The files this account keeps until told otherwise, in Settings > Offline. */

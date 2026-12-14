@@ -19,7 +19,7 @@ import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { isClientOnScreen, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { isClientOnScreen, loginClient, mailboxesInView, resolveActionClient, resolveActionMailboxes, resolveMailboxAccountTarget, resolveMailboxMutationContext, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -134,6 +134,35 @@ async function settlePartialEmpty(empty: FolderEmpty, error: IncompleteDeleteErr
 }
 
 export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'setMailboxes' | 'setAccountMailboxes' | 'clearAccountMailboxes' | 'setViewingAccount' | 'selectAccountMailbox' | 'fetchAccountMailboxes' | 'selectMailbox' | 'fetchMailboxes' | 'applyMailboxDelta' | 'createMailbox' | 'renameMailbox' | 'deleteMailbox' | 'setMailboxSubscribed' | 'setMailboxRole' | 'reorderMailboxes' | 'moveMailbox' | 'moveMailboxes' | 'emptyMailbox' | 'markAllMailboxesAsRead' | 'markMailboxAsRead' | 'setQuota' | 'fetchQuota'> {
+  // A later query can fail after earlier pages were written. A skipped
+  // refresh would leave the old counts indefinitely. Keep the write error
+  // even when a background read fails too.
+  async function markReadInView(client: IJMAPClient, write: () => Promise<number | null>, mailboxId?: string) {
+    const current = captureEmailListView();
+    const { selectedMailbox, selectedKeyword, isUnifiedView, viewingAccountId } = get();
+    // The folder itself, or another view (a tag, the unified inbox, another
+    // folder) that may show the same messages.
+    const showsFolder = !!selectedMailbox && !selectedKeyword && !isUnifiedView && (!mailboxId || selectedMailbox === mailboxId);
+    try {
+      return await write();
+    } catch (error) {
+      if (current()) {
+        const refresh = async () => {
+          if (viewingAccountId) await get().fetchAccountMailboxes(resolveActionClient(client), viewingAccountId);
+          else await get().fetchMailboxes(client);
+        };
+        await Promise.allSettled([
+          refresh(),
+          get().fetchTagCounts(client),
+          showsFolder
+            ? get().fetchEmails(client, selectedMailbox, { background: true }) : get().refreshCurrentMailbox(client),
+        ]);
+        if (current()) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
+      }
+      throw error;
+    }
+  }
+
   return {
     setMailboxes: (mailboxes) => set({ mailboxes }),
 
@@ -205,6 +234,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const mailboxes = hasOwnLogin
           ? await client.getMailboxes()
           : await client.getMailboxes(accountId);
+        // Signed out meanwhile: the list is that session's, not the next one's.
+        // The login reading it is the account's own, or the one named for it.
+        const login = hasOwnLogin ? accountId : clientAccountId;
+        if (login && loginClient(login) !== client) return;
         // Re-check the cache after the await to avoid stomping a more recent
         // fetch that finished while this one was in flight.
         set((state) => ({
@@ -264,11 +297,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       const isInitialLoad = get().mailboxes.length === 0;
       if (isInitialLoad) set({ isLoading: true, error: null });
       try {
-        // Prefer the state-reporting variant so a later Mailbox push can be
-        // resolved as a delta (applyMailboxDelta) instead of this full refetch.
-        const fetched = client.getAllMailboxesWithState
-          ? await client.getAllMailboxesWithState()
-          : { mailboxes: await client.getAllMailboxes(), states: {} };
+        // With their states, so a later Mailbox push can be resolved as a
+        // delta (applyMailboxDelta) instead of this full refetch.
+        const fetched = await client.getAllMailboxesWithState();
         if (stale()) return;
         const mailboxes = fetched.mailboxes;
 
@@ -341,7 +372,6 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       if (!isClientOnScreen(client)) return false;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      if (!client.getMailboxChanges || !client.getMailboxesByIds) return false;
       const states = { ...get().mailboxSyncStates };
       let mailboxes = get().mailboxes;
       if (mailboxes.length === 0) return false;
@@ -362,7 +392,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // hidden-folders.ts). Every note written changes its counters; without
         // this each note would look like an unknown folder and refetch every
         // folder tree.
-        const hidden = new Set(client.hiddenMailboxIds?.(acct) ?? []);
+        const hidden = new Set(client.hiddenMailboxIds(acct));
         const updated = delta.updated.filter((id) => !hidden.has(id));
         const destroyed = delta.destroyed.filter((id) => !hidden.has(id));
         // Folders created or destroyed change the tree shape (parents,
@@ -818,11 +848,10 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     markAllMailboxesAsRead: async (client) => {
-      return markReadAskingPlugins(client, {}, undefined, (actionClient) => actionClient.markAllAsRead());
+      return markReadInView(client, () => markReadAskingPlugins(client, {}, undefined, actionClient => actionClient.markAllAsRead()));
     },
 
-    markMailboxAsRead: async (client, mailboxId) => {
-      try {
+    markMailboxAsRead: async (client, mailboxId) => markReadInView(client, async () => {
         const mailbox = resolveActionMailboxes().find(mb => mb.id === mailboxId);
         const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
         const jmapMailboxId = mailbox?.originalId || mailboxId;
@@ -857,11 +886,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         void get().fetchTagCounts(client);
 
         return count;
-      } catch (error) {
-        set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
-        throw error;
-      }
-    },
+    }, mailboxId),
 
     setQuota: (quota) => set({ quota }),
 

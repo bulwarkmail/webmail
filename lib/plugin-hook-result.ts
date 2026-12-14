@@ -4,7 +4,8 @@
 // changed in place has no effect: plugin handlers run in a sandboxed iframe
 // and receive a copy.
 
-import { uiHooks, type HookBus } from './plugin-hooks';
+import { uiHooks } from './plugin-hooks';
+import type { HookBus } from './plugin-hook-bus';
 import type { ExternalLinkContext } from './plugin-types';
 import { isOpenableLinkHref } from './email-links';
 

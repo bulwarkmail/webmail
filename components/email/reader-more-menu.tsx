@@ -5,7 +5,7 @@ import { type UseContextMenuReturn } from "@/hooks/use-context-menu";
 import { EmailContextMenu } from "./email-context-menu";
 import { useMessageActionList, type MessageActionOptions, type MessageSubmenuKey } from "./message-actions";
 import { useCopyToAccount } from "@/hooks/use-message-file-actions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { buildMoveMenu, type MoveMenuModel } from "@/lib/move-menu";
 import { TagPicker } from "./tag-picker";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";

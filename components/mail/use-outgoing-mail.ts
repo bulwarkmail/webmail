@@ -1,5 +1,6 @@
 "use client";
 
+import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
@@ -11,17 +12,18 @@ import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { isUndoWindow } from "@/lib/held-send";
-import { planArchiveAfterReply, runArchiveAfterReply, type ArchiveAfterReply } from "@/lib/archive-after-reply";
+import { heldSendKey, markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
-import { cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
+import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
+import { confirmUndo, onUndoConfirmed, undoFailureToast } from "@/lib/outgoing/undo";
+import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { runUndoSendCountdown, startSendProgress, UNDO_TOAST_SLACK_MS, undoEndsAt } from "@/lib/outgoing/send-progress-toast";
-import { RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
-import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
-import { toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
+import { RescheduleDroppedError, RescheduleRestoredError } from "@/lib/jmap/reschedule-error";
+import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
-import { announceSent, cancelAnnouncedSend, releaseAnnouncedSend } from "@/lib/plugin-after-send";
+import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
 import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
@@ -35,7 +37,8 @@ import { loadEnglishMessages } from "@/i18n/english-catalog";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { clientForLogin, loginClientOf } from "@/lib/login-client";
 import { emailKeyFor } from "@/lib/thread-utils";
-import { formatDateTime, getMailboxPath } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { debug } from "@/lib/debug";
 import { whenPolicySettled } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -45,16 +48,6 @@ import { useOfflineStore } from "@/lib/offline/state";
 import { emailWriteSource } from "@/stores/email/routing";
 import type { EmailWriteSource, PendingUndoSend } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
-
-/** What waits with a send in its Undo window (mail-p2-8). */
-type HeldSendExtras = {
-  emailId?: string;
-  /** Marks the answered message; runs once the message really goes. */
-  answer?: () => Promise<void>;
-  origin?:
-    | { kind: 'quick-reply'; emailId: string; text: string }
-    | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
-};
 
 interface OutgoingMailOptions {
   client: IJMAPClient | null;
@@ -105,8 +98,8 @@ export function useOutgoingMail({
   const tCommon = useTranslations('common');
   const tComposer = useTranslations('email_composer');
   const tViewer = useTranslations('email_viewer');
-  const undo = undoLabels(useTranslations('notifications'));
-  const lastUndoToastSubmissionRef = useRef<string | null>(null);
+  const settleReply = useReplySettlement();
+  const lastUndoToastKeyRef = useRef<string | null>(null);
   const {
     selectEmail, sendEmail, refreshScheduledMetadata, fetchScheduledEmails, refreshCurrentMailbox,
     rescheduleScheduledEmail, cancelScheduledEmailForEdit, cancelUndoSend, clearPendingUndoSend,
@@ -142,7 +135,7 @@ export function useOutgoingMail({
   };
 
   const toastCancelFailure = (error: unknown, cancelFailedTitle: string) => {
-    const { title, message } = cancelFailureToast(error, tViewer, cancelFailedTitle);
+    const { title, message } = undoFailureToast(error, tViewer, cancelFailedTitle);
     toast.error(title, message ? { message } : undefined);
   };
 
@@ -213,64 +206,6 @@ export function useOutgoingMail({
     });
   };
 
-  // A send in its Undo window (mail-p2-8): what waits until it really goes
-  // (the answered flag), and where Undo puts it back. Keyed by submission.
-  const heldSendsRef = useRef(new Map<string, HeldSendExtras>());
-  const releaseHeldSend = (submissionId: string) => {
-    const held = heldSendsRef.current.get(submissionId);
-    if (!held) return;
-    heldSendsRef.current.delete(submissionId);
-    void held.answer?.();
-  };
-  // "Archive after replying", once the reply has gone, with Undo in its toast.
-  // No "Confirm before archiving": the user asked for it with the setting,
-  // and after an Undo window the dialog would come up in the middle of
-  // whatever they do by then.
-  const archiveAfterReply = async (plan: ArchiveAfterReply) => {
-    try {
-      const restore = await runArchiveAfterReply(plan, useAuthStore.getState().client);
-      if (restore) toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(plan.client, restore, undo));
-    } catch (error) {
-      debug.error('Archive after replying failed:', error);
-      toast.error(t('notifications.error_archiving'), error instanceof Error ? error.message : undefined);
-    }
-  };
-  /** True when the send waits in its Undo window; `extras` then wait with it. */
-  const holdSend = (result: SendEmailResult, extras: Omit<HeldSendExtras, 'emailId'>): boolean => {
-    if (!result.scheduled || !result.emailSubmissionId || !isUndoWindow(result.sendAt)) return false;
-    const submissionId = result.emailSubmissionId;
-    heldSendsRef.current.set(submissionId, { ...extras, emailId: result.emailId });
-    const remainingMs = Math.max(Date.parse(result.sendAt!) - Date.now(), 0);
-    setTimeout(() => releaseHeldSend(submissionId), remainingMs);
-    return true;
-  };
-  // Flags the message a reply or forward answered, in that message's own
-  // account, so the flag lands on shared and group mail too (#281).
-  const markOriginal = async (emailId: string, keyword: '$answered' | '$forwarded', source: EmailWriteSource | undefined) => {
-    if (!client) return;
-    try {
-      await useEmailStore.getState().markEmailKeyword(client, emailId, keyword, source);
-    } catch (e) {
-      debug.error(`Failed to set ${keyword} keyword:`, e);
-    }
-  };
-  // What waits for a reply to really go (mail-p2-8): `answer` (the flag),
-  // then "Archive after replying". Before the scheduled return, so a delayed
-  // send is flagged too (#985); in its Undo window it waits with the send.
-  const settleReply = async (
-    result: SendEmailResult,
-    answer: () => Promise<void>,
-    archivePlan: ArchiveAfterReply | null,
-    origin: HeldSendExtras['origin'],
-  ) => {
-    // Kept in the offline outbox: the reply hasn't gone, so the original stays.
-    if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
-    const settle = async () => {
-      await answer();
-      if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
-    };
-    if (!holdSend(result, { answer: settle, origin })) await settle();
-  };
   // The answered message's own conversation, read again by the login and
   // account the reply was written to (refreshRepliedThread), so it shows the reply.
   const refreshAnsweredConversation = async (emailId: string | undefined, source: EmailWriteSource | undefined) => {
@@ -322,12 +257,17 @@ export function useOutgoingMail({
     return true;
   };
 
+  const pendingUndoKey = pendingUndoSend ? heldSendKey(pendingUndoSend) : null;
   useEffect(() => {
     if (!pendingUndoSend || !client) return;
-    if (lastUndoToastSubmissionRef.current === pendingUndoSend.submissionId) return;
+    if (lastUndoToastKeyRef.current === pendingUndoKey) return;
 
-    lastUndoToastSubmissionRef.current = pendingUndoSend.submissionId;
+    lastUndoToastKeyRef.current = pendingUndoKey;
     const pending = pendingUndoSend;
+    const stillPending = () => {
+      const current = useEmailStore.getState().pendingUndoSend;
+      return current && heldSendKey(current) === pendingUndoKey ? current : null;
+    };
     // The submission lives on the account that owns the sending identity,
     // which is not always the active one in the multi-account shell (#461).
     // Never another login, also not once that one is gone: the submission id
@@ -354,6 +294,7 @@ export function useOutgoingMail({
 
     // A message scheduled for later says when it goes, and offers Cancel
     // where a send-delay window offers Undo send.
+    let stopCountdown: (() => void) | undefined;
     const undoToastId = toast.success(isUndoWindow
       ? t('email_viewer.sending_in', { seconds: Math.ceil(undoDurationMs / 1000) })
       : t('compose_send.scheduled_for', { when: formatScheduledSendAt(pending.sendAt, useSettingsStore.getState().timeFormat) }), {
@@ -367,6 +308,8 @@ export function useOutgoingMail({
               if (!undoClient) return refuseSignedOut();
               void (async () => {
                 try {
+                  stopCountdown?.();
+                  pauseHeldSend(undoClient, pending, true);
                   const result = await undoClient.rescheduleEmailSubmission(
                     pending.submissionId,
                     pending.emailId!,
@@ -376,21 +319,31 @@ export function useOutgoingMail({
                     pending.submissionAccountId,
                   );
                   clearPendingUndoSend();
-                  releaseHeldSend(pending.submissionId);
+                  releaseHeldSend(undoClient, pending);
                   // The recipients are checked again for the release.
                   const refused = partlyRefusedWarning(result, tComposer);
                   if (refused) toast.warning(refused);
-                  releaseAnnouncedSend(pending.submissionId);
                   if (isScheduledView) await fetchScheduledEmails(client);
                 } catch (error) {
                   console.error('Failed to send now:', error);
                   // The original was put back under a new id: show the undo
                   // toast again for that one so Undo still cancels it.
                   if (error instanceof RescheduleRestoredError) {
-                    const current = useEmailStore.getState().pendingUndoSend;
-                    if (current?.submissionId === pending.submissionId) {
+                    replaceHeldSend(undoClient, pending, error.restoredSubmissionId, error.restoredSendAt || pending.sendAt);
+                    const current = stillPending();
+                    if (current) {
                       useEmailStore.setState({ pendingUndoSend: { ...current, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || current.sendAt } });
                     }
+                  } else if (error instanceof SendUnconfirmedError) {
+                    takeHeldSend(undoClient, pending);
+                    if (stillPending()) clearPendingUndoSend();
+                    toast.warning(tComposer('send_timeout'));
+                    return;
+                  } else if (error instanceof RescheduleDroppedError) {
+                    takeHeldSend(undoClient, pending);
+                    if (useEmailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
+                  } else {
+                    pauseHeldSend(undoClient, pending, false);
                   }
                   const { title, message } = rescheduleFailureToast(error, tViewer, tComposer, scheduledTime(pending.sendAt));
                   toast.error(title, message ? { message } : undefined);
@@ -404,22 +357,25 @@ export function useOutgoingMail({
         onClick: () => {
           if (!undoClient) return refuseSignedOut();
           void (async () => {
+            stopCountdown?.();
+            const held = heldSend(undoClient, pending);
+            onUndoConfirmed(pending, () => {
+              takeHeldSend(undoClient, pending);
+              dropEcho(pending.emailId);
+            });
             let restored: Awaited<ReturnType<typeof cancelUndoSend>>;
             try {
               restored = await cancelUndoSend(undoClient, pending);
             } catch (error) {
               console.error('Failed to undo scheduled send:', error);
+              if (error instanceof SendCancelledCleanupError) confirmUndo(pending);
               toastCancelFailure(error, t('email_viewer.undo_send_failed'));
               return;
             }
             // The send is undone; opening the draft or refreshing the list
             // failing is no reason to say otherwise.
-            const held = heldSendsRef.current.get(pending.submissionId);
-            heldSendsRef.current.delete(pending.submissionId);
-            dropEcho(pending.emailId);
+            confirmUndo(pending);
             try {
-              // Never left the server: plugins don't hear about it.
-              cancelAnnouncedSend(pending.submissionId);
               if (!pending.isSmime && await restoreUndoneSend(held, restored, pending, undoLogin, undoClient)) {
                 // Back where it was written.
               } else if (restored && !pending.isSmime) {
@@ -441,7 +397,7 @@ export function useOutgoingMail({
       const sentId = pending.emailId;
       const viewable = sentId && undoClient === client;
       const ownerAccountId = pending.submissionAccountId && pending.submissionAccountId !== client.getAccountId() ? pending.submissionAccountId : undefined;
-      runUndoSendCountdown(undoToastId, {
+      stopCountdown = runUndoSendCountdown(undoToastId, {
         sendAt: Date.parse(pending.sendAt),
         undoEndsAt: shownAt + undoDurationMs,
         maxSeconds: sendDelaySeconds,
@@ -454,10 +410,7 @@ export function useOutgoingMail({
     }
 
     const timer = setTimeout(() => {
-      const current = useEmailStore.getState().pendingUndoSend;
-      if (current?.submissionId === pending.submissionId) {
-        clearPendingUndoSend();
-      }
+      if (stillPending()) clearPendingUndoSend();
     }, undoDurationMs);
     // Not scheduled mail: Scheduled leaves it out, and asks again once the
     // server let it go (compose-p3-9). Not undone with the effect: clearing
@@ -468,9 +421,9 @@ export function useOutgoingMail({
 
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoSend?.submissionId, sendDelaySeconds, t, tComposer, tViewer]);
+  }, [cancelUndoSend, clearPendingUndoSend, client, fetchScheduledEmails, isScheduledView, pendingUndoKey, sendDelaySeconds, t, tComposer, tViewer]);
 
-  const handleEmailSend = async (data: ComposerMessage & { composerId?: string; fileInMailboxId?: string }, composerState?: ComposerDraftData) => {
+  const handleEmailSend = async (data: ComposerMessage, composerState?: ComposerDraftData) => {
     // Nothing is sent: the composer keeps what only goes once the mail is out.
     if (!client) return false;
 
@@ -510,7 +463,7 @@ export function useOutgoingMail({
 
       const result = await sendComposerMessage(sendEmail, sendClient, data);
       submitted = true;
-      announceSent(result, data);
+      announceSent(result, data, sendClient);
       // "Sent" with View. A delayed or scheduled send gets the undo toast, and
       // a filing error, a refused recipient or the offline outbox say so themselves.
       if (result.scheduled || result.filingError || result.rejectedRecipients?.length || result.queued) {
@@ -561,10 +514,7 @@ export function useOutgoingMail({
       // In the Undo window the flag waits until the message really goes, and
       // Undo brings the composer back as it was, where it was (mail-p2-8).
       const answeredSource = answeredEmailSource;
-      const markAnswered = async () => {
-        if (!originalEmailId || !(effectiveMode === 'reply' || effectiveMode === 'replyAll' || effectiveMode === 'forward')) return;
-        await markOriginal(originalEmailId, effectiveMode === 'forward' ? '$forwarded' : '$answered', answeredSource);
-      };
+      const keyword = replyKeyword(effectiveMode);
       // "File in folder": the reply goes into the folder too, and the
       // original moves there. Like the flag, only once the message has gone.
       const fileFolder = data.fileInMailboxId ? composerFileTargets?.find(m => m.id === data.fileInMailboxId) : undefined;
@@ -612,8 +562,8 @@ export function useOutgoingMail({
         client: clientForLogin(answeredSource?.clientAccountId, client),
         accountId: answeredSource?.accountId,
       });
-      await settleReply(result, async () => {
-        await markAnswered();
+      await settleReply(sendClient, result, async () => {
+        if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource);
         await fileWithOriginal();
       }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
@@ -698,9 +648,7 @@ export function useOutgoingMail({
     // so fall back to the primary's - the composer does the same
     // (`signatureIdentity`). Without it, quick-replying from a shared mailbox
     // silently drops the user's signature.
-    const signatureIdentity = (sendingIdentity?.htmlSignature || sendingIdentity?.textSignature)
-      ? sendingIdentity
-      : primaryIdentity;
+    const signatureIdentity = withSignatureContent(hasSignature(sendingIdentity) ? sendingIdentity : primaryIdentity);
     // The classification label (enterprise pack): the original's, else the
     // default. A required label with neither: the full composer, with the
     // typed text, to pick one. Nothing is asked or sent before that.
@@ -864,7 +812,7 @@ export function useOutgoingMail({
       client: clientForLogin(originalSource.clientAccountId, client),
       accountId: originalSource.accountId,
     });
-    await settleReply(result, () => markOriginal(originalEmailId, '$answered', originalSource), archivePlan,
+    await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource), archivePlan,
       { kind: 'quick-reply', emailId: originalEmailId, text: body });
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,

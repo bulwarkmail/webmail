@@ -157,13 +157,6 @@
     "drafts_not_saved": "Non è stato possibile salvare come bozze uno o più messaggi aperti.",
     "seconds_left": "{seconds, plural, one {Manca # secondo} other {Mancano # secondi}}"
   },
-  "totp_reauth": {
-    "title": "Sessione scaduta",
-    "description": "Il codice a due fattori è cambiato. Inserisci un nuovo codice dall'app di autenticazione per continuare.",
-    "oauth_hint": "Per non ricevere più questa richiesta, chiedi all'amministratore di attivare l'accesso con OAuth (l'OAuth integrato di Stalwart o un provider di identità esterno).",
-    "code_label": "Codice di autenticazione",
-    "verify": "Verifica"
-  },
   "ux_p3_words": {
     "appearance_description": "Cambia l'aspetto di {appName}.",
     "text_size_app": "Ridimensiona tutto il testo dell'app. 100% è la dimensione normale.",
@@ -1235,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" supera la dimensione consentita dal server ({max} per file)",
     "attachments_total_too_large": "Gli allegati supererebbero il limite del server di {max} per messaggio",
     "send_failed": "Invio dell'e-mail non riuscito",
+    "send_changed_while_sending": "Il messaggio è cambiato durante l'invio. Controllalo e invialo di nuovo.",
     "smime_sign_on": "Firma S/MIME attivata",
     "smime_sign_off": "Firma S/MIME disattivata",
     "smime_encrypt_on": "Cifratura S/MIME attivata",

@@ -1,0 +1,167 @@
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { Calendar, CalendarTask } from '@/lib/jmap/types';
+import { createRecurrenceRule } from '@/lib/recurrence-rule';
+import { requestOpenTask } from '@/lib/plugin-sandbox/open-task';
+import type { InstalledPlugin } from '@/lib/plugin-types';
+import { useCalendarStore } from '@/stores/calendar-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { useTaskStore } from '@/stores/task-store';
+import { useAccountStore } from '@/stores/account-store';
+
+vi.mock('@/hooks/use-media-query', () => ({
+  useIsMobile: () => false,
+  useIsDesktop: () => true,
+  useIsFullDesktop: () => true,
+  useIsTablet: () => false,
+  useMediaQuery: () => false,
+}));
+vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+vi.mock('@/components/layout/sidebar-apps-modal', () => ({ SidebarAppsModal: () => null }));
+vi.mock('@/components/layout/inline-app-view', () => ({ InlineAppView: () => null }));
+vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
+vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: () => null }));
+vi.mock('@/hooks/use-refresh-gesture', () => ({ useRefreshGesture: () => ({ indicator: null }) }));
+vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: () => {} }));
+vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
+vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
+
+import { CalendarApp } from '../calendar-app';
+
+vi.setConfig({ testTimeout: 30000 });
+
+const RIGHTS = {
+  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
+  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
+};
+
+const calendars = [{
+  id: 'tasks-cal', name: 'Tasks', color: '#123456', isDefault: true, isTasksOnly: true, sortOrder: 0,
+  description: null, isSubscribed: true, isVisible: true, includeInAvailability: 'all',
+  defaultAlertsWithTime: null, defaultAlertsWithoutTime: null, timeZone: null, shareWith: null, myRights: RIGHTS,
+}] as unknown as Calendar[];
+
+// Weekly series with start != due and prior occurrences excluded/completed:
+// next open occurrence is recurrenceId 2026-11-14T00:00:00 (due 2026-11-15).
+const recurringTask = {
+  id: 'r2n',
+  uid: 'uid-r2n',
+  '@type': 'Task',
+  calendarIds: { 'tasks-cal': true },
+  title: 'Long run',
+  description: '',
+  start: '2026-10-31T00:00:00',
+  due: '2026-11-01T00:00:00',
+  showWithoutTime: true,
+  progress: 'needs-action',
+  priority: 0,
+  recurrenceRules: [createRecurrenceRule('weekly')],
+  recurrenceOverrides: {
+    '2026-10-31T00:00:00': { excluded: true },
+    '2026-11-07T00:00:00': { progress: 'completed' },
+  },
+} as unknown as CalendarTask;
+
+const plugin = {
+  id: 'task-list-plugin',
+  managed: true,
+  permissions: ['ui:tasks'],
+} as unknown as InstalledPlugin;
+
+let updateTask: ReturnType<typeof vi.fn>;
+let deleteTask: ReturnType<typeof vi.fn>;
+let client: Record<string, unknown>;
+
+beforeEach(() => {
+  updateTask = vi.fn().mockResolvedValue(true);
+  deleteTask = vi.fn().mockResolvedValue(true);
+  client = {
+    getAccountId: () => 'acc',
+    getCalendarsAccountId: () => 'acc',
+    getMaxParticipantsPerEvent: () => null,
+    supportsCalendars: () => true,
+    queryCalendarEvents: vi.fn().mockResolvedValue([]),
+    getCalendarTasks: vi.fn().mockResolvedValue([recurringTask]),
+    getCalendarTask: vi.fn().mockResolvedValue(recurringTask),
+  };
+  useAuthStore.setState({
+    isAuthenticated: true, client: client as never, isLoading: false, activeAccountId: 'acc', username: 'me@example.com',
+    getClientForAccount: (() => undefined) as never,
+  } as never);
+  useAccountStore.setState({
+    accounts: [{ id: 'acc', email: 'me@example.com', username: 'me@example.com' }],
+    activeAccountId: 'acc',
+  } as never);
+  useCalendarStore.setState({
+    calendars, events: [], supportsCalendar: true, selectedCalendarIds: ['tasks-cal'], viewMode: 'tasks',
+    selectedDate: new Date(2026, 10, 14), dateRange: { start: '2026-11-01T00:00:00', end: '2026-11-30T23:59:59' },
+    isLoading: false, isLoadingEvents: false, error: null,
+    fetchCalendars: vi.fn(), fetchEvents: vi.fn(), refreshAllSubscriptions: vi.fn(),
+    createEvent: vi.fn(), updateEvent: vi.fn(), deleteEvent: vi.fn(), rsvpEvent: vi.fn(),
+  } as never);
+  useSettingsStore.setState({ calendarHoverPreview: 'instant', enableCalendarTasks: true, proInterface: false } as never);
+  useTaskStore.setState({
+    tasks: [recurringTask],
+    isLoading: false,
+    fetchTasks: vi.fn(),
+    createTask: vi.fn().mockResolvedValue(null),
+    updateTask,
+    deleteTask,
+    toggleTaskComplete: vi.fn().mockResolvedValue(true),
+  } as never);
+});
+
+async function confirmDeleteThisTask() {
+  fireEvent.click(await screen.findByText('this_task'));
+  const confirm = (await screen.findAllByText('delete')).find((el) => el.closest('button'));
+  await act(async () => { fireEvent.click(confirm!.closest('button')!); });
+}
+
+describe('CalendarApp task list recurring scope handling', () => {
+  it('opens the next open occurrence in the editor and excludes that occurrence on "This task only" delete', async () => {
+    render(<CalendarApp surface="tasks" />);
+    const titleBtn = (await screen.findByText('Long run')).closest('button')!;
+    fireEvent.click(titleBtn);
+
+    const dueInput = await screen.findByDisplayValue('2026-11-15');
+    expect(dueInput).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.delete' }));
+    await confirmDeleteThisTask();
+
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+    expect(updateTask).toHaveBeenCalledWith(client, 'r2n', {
+      'recurrenceOverrides/2026-11-14T00:00:00': { excluded: true },
+    });
+    expect(deleteTask).not.toHaveBeenCalled();
+  });
+
+  it('asks for the recurrence scope on Delete key instead of deleting the whole series', async () => {
+    render(<CalendarApp surface="tasks" />);
+    const titleBtn = (await screen.findByText('Long run')).closest('button')!;
+    titleBtn.focus();
+    fireEvent.keyDown(titleBtn, { key: 'Delete' });
+
+    expect(deleteTask).not.toHaveBeenCalled();
+    await confirmDeleteThisTask();
+
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+    expect(updateTask).toHaveBeenCalledWith(client, 'r2n', {
+      'recurrenceOverrides/2026-11-14T00:00:00': { excluded: true },
+    });
+    expect(deleteTask).not.toHaveBeenCalled();
+  });
+
+  it('opens the next open occurrence when a plugin calls api.ui.openTask', async () => {
+    render(<CalendarApp surface="tasks" />);
+    await screen.findByText('Long run');
+
+    act(() => {
+      expect(requestOpenTask(plugin, 'r2n')).toBe(true);
+    });
+
+    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+  });
+});

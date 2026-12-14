@@ -3,6 +3,11 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import React from 'react';
 import { EmailComposer, type ComposerDraftData } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import { DEFAULT_POLICY } from '@/lib/admin/types';
+import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { LABEL_PRESETS } from '@/lib/classification/presets';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { buildQuoteHeader } from '@/lib/quote-header';
 import type { EmailTemplate } from '@/lib/template-types';
 
@@ -18,6 +23,10 @@ import type { EmailTemplate } from '@/lib/template-types';
 vi.mock('@/components/email/rich-text-editor', () => ({
   RichTextEditor: ({ content }: { content: string }) =>
     React.createElement('div', { 'data-testid': 'rich-text-editor', 'data-html': content }),
+}));
+vi.mock('@/components/email/tag-picker', () => ({
+  TagPicker: ({ onToggle }: { onToggle: (id: string) => void }) =>
+    <button type="button" onClick={() => onToggle('red')}>Red tag</button>,
 }));
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/components/identity/sub-address-helper', () => ({ SubAddressHelper: () => null }));
@@ -53,8 +62,8 @@ vi.mock('next-intl', () => {
 });
 
 // A fixed date string, whatever the machine's zone and locale.
-vi.mock('@/lib/utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/utils')>()),
+vi.mock('@/lib/date-format', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/date-format')>()),
   formatDateTime: (date: Date | string) => `DATE(${typeof date === 'string' ? date : date.toISOString()})`,
 }));
 
@@ -602,6 +611,23 @@ describe('an identity whose HTML signature is blank', () => {
     identities.list = [BLANK_HTML];
   });
 
+  it.each([' <br> ', '<p></p>', '<div>&nbsp;</div>'])('uses text when %s is all the HTML contains', async (htmlSignature) => {
+    identities.list = [{ ...BLANK_HTML, htmlSignature }];
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).toMatch(/<br><br>-- <br>Plain &lt;sig&gt;$/);
+  });
+
+  it('does not embed a delimiter for an empty paragraph', async () => {
+    identities.list = [{ ...ME, htmlSignature: '<p><br></p>', textSignature: '' }];
+    const onSend = vi.fn();
+    render(<EmailComposer onSend={onSend} prefill={{ to: ['bob@example.com'] }} initialDraftText="Hi" />);
+    const message = await sent(onSend);
+    expect(message.htmlBody).not.toContain('data-signature-block');
+    expect(message.body).toBe('Hi');
+  });
+
   it('signs a reply with its text signature at send, as the plain-text part does', async () => {
     const onSend = vi.fn();
     render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} onSend={onSend} />);
@@ -688,5 +714,321 @@ describe('a forward of a message marked as phishing', () => {
     expect(handedOver.attachments).toEqual([
       expect.objectContaining({ blobId: 'blob-report', editBlocked: true }),
     ]);
+  });
+});
+
+describe('signature above the quote across format switches (#2094)', () => {
+  beforeEach(() => {
+    sendClient();
+    settings.state.signaturePosition = 'above_quote';
+  });
+
+  function toggle() {
+    if (!screen.queryByTestId('composer-format-toggle')) fireEvent.click(screen.getByTestId('composer-options-menu'));
+    fireEvent.click(screen.getByTestId('composer-format-toggle'));
+  }
+
+  it.each(['replyAll', 'forward'] as const)('keeps the signature before the %s header and restores its marker', async mode => {
+    const onSend = vi.fn();
+    const header = mode === 'forward' ? 'forwarded_separator' : 'reply_line';
+    const marker = mode === 'forward' ? 'data-forward-header' : 'data-reply-quote-start';
+    render(<EmailComposer mode={mode} replyTo={ORIGINAL} prefill={{ to: ['bob@example.com'] }} initialDraftText="Answer" onSend={onSend} />);
+    toggle();
+    const plain = document.querySelector('textarea')!;
+    expect(plain.value).toContain('Answer');
+    expect(plain.value).toContain('Best,');
+    expect(plain.value.indexOf('Best,')).toBeLessThan(plain.value.indexOf(header));
+    fireEvent.change(plain, { target: { value: plain.value.replace('Answer', 'Edited') } });
+    toggle();
+    const html = (await sent(onSend)).htmlBody as string;
+    expect(html).toContain('Edited');
+    expect(html.match(/Best,/g)).toHaveLength(1);
+    expect(html).toContain(marker);
+    expect(html.indexOf('Best,')).toBeLessThan(html.indexOf(marker));
+    expect(html.indexOf(marker)).toBeLessThan(html.indexOf('data-quoted-html'));
+  });
+
+  it('marks a plain original for folding without restoring an edited quote', async () => {
+    settings.state.plainTextMode = true;
+    const onSend = vi.fn();
+    render(<EmailComposer mode="reply" replyTo={PLAIN_ORIGINAL} initialDraftText="Answer" onSend={onSend} />);
+    const plain = document.querySelector('textarea')!;
+    fireEvent.change(plain, { target: { value: plain.value.replace('Line one', 'Edited quote') } });
+    toggle();
+    const html = (await sent(onSend)).htmlBody as string;
+    expect(html).toMatch(/Best,[\s\S]*data-reply-quote-start[^>]*>[^]*?<\/p><blockquote>/);
+    expect(html).toContain('Edited quote');
+  });
+});
+
+it('keeps the signature next to its delimiter in the text part without changing authored spacing', async () => {
+  sendClient();
+  const onSend = vi.fn();
+  render(<EmailComposer onSend={onSend} initialDraftText={'Hello\n\n-- \n\nKeep this gap'} prefill={{ to: ['bob@example.com'] }} />);
+  const message = await sent(onSend);
+  expect(message.body).toContain('Hello\n\n-- \n\nKeep this gap');
+  expect(message.body).toContain('Keep this gap\n\n-- \nBest,');
+});
+
+describe('draft save timing', () => {
+  const change = (value: string) => fireEvent.change(screen.getByTestId('composer-subject'), { target: { value } });
+  const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const reopened: ComposerDraftData = {
+    to: 'bob@example.com', cc: '', bcc: '', showCc: false, showBcc: false, subject: 'Existing subject',
+    body: '<p>Draft text</p>', mode: 'compose', draftId: 'old', selectedIdentityId: 'id-me', subAddressTag: '',
+  };
+
+  function unsignedDraft() {
+    identities.list = [ME, TEAM].map(({ id, name, email }) => ({ id, name, email }));
+    return draftClient();
+  }
+
+  it('saves the identity picked during debounce and tells the plugin and next host the same identity', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const emit = vi.spyOn(emailHooks.onDraftChange, 'emit');
+    try {
+      const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+      change('Edited');
+      await tick(500);
+      fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+      await tick(4000);
+      view.unmount();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect.soft(save.mock.calls[0].slice(5, 8)).toEqual([TEAM.id, TEAM.email, 'old']);
+      expect.soft(save.mock.calls[0][9]).toBe(TEAM.name);
+      expect.soft(emit).toHaveBeenLastCalledWith(expect.objectContaining({ identityId: TEAM.id }));
+      expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+        selectedIdentityId: TEAM.id, draftId: 'draft-new', subject: 'Edited', unsaved: false,
+      }));
+    } finally {
+      emit.mockRestore();
+    }
+  });
+
+  it('schedules a save for just an identity pick and tracks the pending edit on handoff', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(1);
+    expect.soft(save.mock.calls[0]?.[5]).toBe(TEAM.id);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: ME.id } });
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ selectedIdentityId: ME.id, unsaved: true }));
+  });
+
+  it('saves the latest From override and saves again for only its display name', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={{
+      ...reopened, fromOverrideEnabled: true, fromOverrideEmail: 'first@example.org', fromOverrideName: 'First',
+    }} onSaveState={onSaveState} />);
+    change('Edited');
+    await tick(500);
+    fireEvent.change(screen.getByLabelText('from_override.email_label'), { target: { value: 'second@example.org' } });
+    await tick(2000);
+    expect.soft(save.mock.calls[0]?.[6]).toBe('second@example.org');
+    fireEvent.change(screen.getByLabelText('from_override.name_label'), { target: { value: 'Second' } });
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1]?.[9]).toBe('Second');
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+      fromOverrideEmail: 'second@example.org', fromOverrideName: 'Second', unsaved: false,
+    }));
+  });
+
+  // review-composer-3 finding 8.
+  it('writes nothing when the opening identity is picked again before the first save', async () => {
+    const save = unsignedDraft();
+    render(<EmailComposer initialData={reopened} />);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: ME.id } });
+    await tick(20_000);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  // review-composer-3 finding 7.
+  it('saves a custom sender turned on again right before closing', async () => {
+    const save = unsignedDraft();
+    const onClose = vi.fn();
+    const requestCloseRef = { current: null as null | (() => void) };
+    render(<EmailComposer initialData={{
+      ...reopened, fromOverrideEnabled: true, fromOverrideEmail: 'other@example.org', fromOverrideName: 'Other',
+    }} onClose={onClose} requestCloseRef={requestCloseRef} />);
+    fireEvent.click(screen.getByTitle('from_override.toggle_tooltip'));
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][6]).toBe(ME.email);
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: '__edit_sender' } });
+    expect(screen.getByLabelText('from_override.email_label')).toHaveValue('other@example.org');
+    act(() => requestCloseRef.current?.());
+    await tick(0);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][6]).toBe('other@example.org');
+    expect(save.mock.calls[1][7]).toBe('draft-new');
+  });
+
+  it('reads the latest edit and replacement id when a queued save starts', async () => {
+    let finish!: (id: string) => void;
+    const save = unsignedDraft().mockReturnValueOnce(new Promise<string>(resolve => { finish = resolve; }));
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+    change('First');
+    await tick(2000);
+    change('Queued');
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(1);
+    change('Latest');
+    fireEvent.change(screen.getByTestId('composer-from'), { target: { value: TEAM.id } });
+    await act(async () => { finish('first-id'); });
+    await tick(0);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1][1]).toBe('Latest');
+    expect.soft(save.mock.calls[1].slice(5, 8)).toEqual([TEAM.id, TEAM.email, 'first-id']);
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+      subject: 'Latest', selectedIdentityId: TEAM.id, draftId: 'draft-new', unsaved: false,
+    }));
+  });
+
+  function pickOption(id: string) {
+    if (!screen.queryByTestId(id)) fireEvent.click(screen.getByTestId('composer-options-menu'));
+    fireEvent.click(screen.getByTestId(id));
+  }
+
+  it('saves a tag picked after autosave and sends the same keywords for rescue', async () => {
+    const save = unsignedDraft();
+    const rescueDraft = vi.fn(() => true);
+    render(<EmailComposer initialData={reopened} ownWindow={{ rescueDraft }} />);
+    change('Edited');
+    await tick(2000);
+    fireEvent.click(screen.getByTestId('composer-tags-menu'));
+    fireEvent.click(screen.getByText('Red tag'));
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1]?.[13]?.keywords).toEqual(['$label:red']);
+    change('Unsaved');
+    fireEvent(window, new Event('beforeunload', { cancelable: true }));
+    expect(rescueDraft).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ keywords: ['$label:red'] }),
+      state: expect.objectContaining({ tags: ['red'] }),
+    }));
+  });
+
+  it('saves just a classification change after an earlier save', async () => {
+    const save = unsignedDraft();
+    const previous = usePolicyStore.getState();
+    const labels = { ...DEFAULT_ORGANISATION_POLICY.labels, list: LABEL_PRESETS[0].list, defaultId: 'public' };
+    usePolicyStore.setState({
+      loaded: true,
+      policy: { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, labels } },
+    });
+    try {
+      const view = render(<EmailComposer initialData={reopened} />);
+      change('Edited');
+      await tick(2000);
+      expect(save.mock.calls[0][13].classification).toBe('public');
+      pickOption('composer-options-label-confidential');
+      await tick(2000);
+      expect.soft(save).toHaveBeenCalledTimes(2);
+      expect(save.mock.calls[1]?.[13].classification).toBe('confidential');
+      view.unmount();
+    } finally {
+      usePolicyStore.setState(previous);
+    }
+  });
+
+  it('saves priority when it returns to the opening value after a replacement', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState} />);
+    pickOption('composer-priority-high');
+    await tick(2000);
+    expect(save.mock.calls[0][13].priority).toBe('high');
+    pickOption('composer-priority-normal');
+    await tick(2000);
+    expect.soft(save).toHaveBeenCalledTimes(2);
+    expect.soft(save.mock.calls[1]?.[13].priority).toBe('normal');
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ priority: 'normal', unsaved: false }));
+  });
+
+  it('hands off the replaced draft id even if the host unmounts immediately on save', async () => {
+    const save = unsignedDraft();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer initialData={reopened} onSaveState={onSaveState}
+      ownWindow={{ onDraftSaved: () => view.unmount() }} />);
+    change('Edited');
+    await tick(2000);
+    expect(save).toHaveBeenCalledOnce();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({
+      subject: 'Edited', draftId: 'draft-new', draftLocalAccountId: 'acct-A', unsaved: false,
+    }));
+  });
+
+  it('saves two seconds after the last edit and replaces the id from the preceding save', async () => {
+    const save = draftClient().mockResolvedValueOnce('first').mockResolvedValueOnce('second');
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer onSaveState={onSaveState} />);
+    change('one');
+    await tick(1900);
+    change('two');
+    await tick(1999);
+    expect(save).not.toHaveBeenCalled();
+    await tick(1);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toBe('two');
+    change('three');
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][7]).toBe('first');
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ draftId: 'second', subject: 'three' }));
+  });
+
+  it('hands pending edits to the next host on unmount and cancels the server timer', async () => {
+    const save = draftClient();
+    const onSaveState = vi.fn();
+    const view = render(<EmailComposer onSaveState={onSaveState} />);
+    change('pending');
+    await tick(1999);
+    view.unmount();
+    expect(onSaveState).toHaveBeenCalledWith(expect.objectContaining({ subject: 'pending', unsaved: true }));
+    await tick(3000);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('flushes a pending save on page unload', async () => {
+    const save = draftClient();
+    render(<EmailComposer />);
+    change('last edit');
+    await tick(100);
+    fireEvent(window, new Event('beforeunload', { cancelable: true }));
+    await tick(0);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][1]).toBe('last edit');
+  });
+
+  it('hands off the unsaved pop-out draft with its latest id before unload', async () => {
+    const save = draftClient();
+    const rescueDraft = vi.fn(() => true);
+    const view = render(<EmailComposer ownWindow={{ rescueDraft }} />);
+    change('save');
+    await tick(2000);
+    change('rescue');
+    const event = new Event('beforeunload', { cancelable: true });
+    fireEvent(window, event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(rescueDraft).toHaveBeenCalledWith(expect.objectContaining({ subject: 'rescue', draftId: 'draft-new' }));
+    view.unmount();
+    await tick(2000);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });
