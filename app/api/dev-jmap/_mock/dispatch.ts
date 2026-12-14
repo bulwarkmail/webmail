@@ -114,7 +114,7 @@ export async function answerMethodCalls(methodCalls: Array<[string, MethodArgs, 
     const args = i < resolved.length ? resolved[i][1] : methodCalls[i][1];
 
     const tooLarge = tooLargeFor(method, args, callId);
-    const handler = METHOD_HANDLERS[method];
+    const handler = Object.hasOwn(METHOD_HANDLERS, method) ? METHOD_HANDLERS[method] : undefined;
     if (tooLarge) {
       responses.push(tooLarge);
     } else if (handler) {
