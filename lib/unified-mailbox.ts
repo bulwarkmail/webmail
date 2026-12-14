@@ -185,7 +185,7 @@ export function withFolderlessExclusion(
 ): Record<string, unknown> {
   const out = andFilters(filter, { notKeyword: NOTE_KEYWORD });
   const ids = [
-    ...(account.client.hiddenMailboxIds?.(account.jmapAccountId) ?? []),
+    ...account.client.hiddenMailboxIds(account.jmapAccountId),
     ...(excludeTrashAndJunk ? trashAndJunkIds(account) : []),
   ];
   return ids.length > 0 ? andFilters(out, { inMailboxOtherThan: ids }) : out;
@@ -746,7 +746,7 @@ export function connectedAccountsGrew(previous: string | null, current: string):
 
 /** The server a client talks to, compared without case or a trailing slash. */
 export function unifiedServerKey(client: Pick<IJMAPClient, 'getServerUrl'> | undefined): string {
-  return (client?.getServerUrl?.() ?? '').trim().replace(/\/+$/, '').toLowerCase();
+  return (client?.getServerUrl() ?? '').trim().replace(/\/+$/, '').toLowerCase();
 }
 
 /**

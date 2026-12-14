@@ -269,7 +269,7 @@ async function catchUpShownRows(load: FolderLoad, remembered: FolderList | undef
   // The boot snapshot carries no conversation sizes.
   if (get().threadEmailCounts.size === 0) void get().fetchThreadEmailCounts(client);
   // Nor the drafts' conversations (#1798).
-  if (!remembered?.draftThreads && effectiveClient.getDraftThreads) {
+  if (!remembered?.draftThreads) {
     void effectiveClient.getDraftThreads(accountId).then((drafts) => {
       if (drafts && isCurrentView()) set(draftThreadsPatch(drafts));
     }).catch(() => {});
@@ -310,7 +310,7 @@ async function fetchFolderFirstPage(load: FolderLoad, set: StoreSet, get: StoreG
     hasMoreEmails: result.hasMore,
     totalEmails: result.total,
     listOrder: order,
-    listKeepsServerTextOrder: effectiveClient.keepsServerTextOrder?.(accountId) ?? false,
+    listKeepsServerTextOrder: effectiveClient.keepsServerTextOrder(accountId),
     emailListSync,
     // Clear thread caches since the email list was fully replaced
     threadEmailsCache: new Map(),

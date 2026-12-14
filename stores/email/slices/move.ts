@@ -95,7 +95,7 @@ async function transferFromSource(transfer: AccountTransfer, sourceAccountId: st
     });
     return emailId;
   }));
-  const sourceAccount = sourceJmapAccountId ?? sourceClient.getAccountId?.();
+  const sourceAccount = sourceJmapAccountId ?? sourceClient.getAccountId();
   results.forEach((result, i) => {
     const emailId = emailIds[i];
     if (result.status === 'fulfilled') {

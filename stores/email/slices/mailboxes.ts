@@ -391,7 +391,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // hidden-folders.ts). Every note written changes its counters; without
         // this each note would look like an unknown folder and refetch every
         // folder tree.
-        const hidden = new Set(client.hiddenMailboxIds?.(acct) ?? []);
+        const hidden = new Set(client.hiddenMailboxIds(acct));
         const updated = delta.updated.filter((id) => !hidden.has(id));
         const destroyed = delta.destroyed.filter((id) => !hidden.has(id));
         // Folders created or destroyed change the tree shape (parents,

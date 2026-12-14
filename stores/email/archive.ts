@@ -78,7 +78,7 @@ export async function ensureArchiveMailbox(opts: {
 
   const viewMailbox = opts.mailboxes.find(m => m.id === opts.selectedMailboxId);
   const scopeId = opts.accountId ?? (viewMailbox?.isShared ? viewMailbox.accountId : undefined);
-  const mailCapability = opts.client.getAccountCapability?.('urn:ietf:params:jmap:mail', scopeId) as
+  const mailCapability = opts.client.getAccountCapability('urn:ietf:params:jmap:mail', scopeId) as
     { mayCreateTopLevelMailbox?: boolean } | undefined;
   // Only an explicit account-level denial prevents creating the root Archive.
   // Existing Archives (and their year/month child folders) are unaffected.
