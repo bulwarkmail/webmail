@@ -43,6 +43,52 @@ type SettingsBlobActions = Pick<SettingsState, 'exportSettings' | 'importSetting
 // The settings blob: what an export file and a push to the server carry,
 // and how one is taken in.
 
+const SKIP = Symbol('skip');
+
+/**
+ * A blob's value for one setting as this build keeps it, or SKIP when it
+ * can't take it and the current value stays.
+ */
+function importedValue(key: string, value: unknown): unknown {
+  if (key === 'subAddressDelimiter' && !isValidSubAddressDelimiter(value as string)) return SKIP;
+  if (key === 'sendDelaySeconds' && !isSendDelaySeconds(value)) return 0;
+  // An enum the page doesn't know (an older or newer export, a
+  // hand-edited file) keeps the current value.
+  if (!isAllowedAccessibilityValue(key, value)) return SKIP;
+  if (key === 'defaultEventLength' && !isEventLength(value)) return SKIP;
+  if (key === 'density' && !isDensity(value)) return SKIP;
+  // Validity of the zone id itself is checked at use time
+  // (lib/timezone resolveTimeZone falls back to the browser zone),
+  // so only reject non-strings here.
+  if (key === 'timeZone' && typeof value !== 'string') return SKIP;
+  // Ignore a legacy global allMailFolderIds (string[] | null) or any
+  // non-record value - this build keys it per account.
+  if (key === 'allMailFolderIds' && !isPlainRecord(value)) return SKIP;
+  // Per-account map (accountId -> identityId); ignore any legacy
+  // global/non-record value rather than corrupting the map.
+  if (key === 'preferredIdentityIds' && !isPlainRecord(value)) return SKIP;
+  if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen') return booleanRecord(value);
+  if (key === 'writingLanguage' && !isWritingLanguage(value)) return SKIP;
+  if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isPlainRecord(value)) return SKIP;
+  if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeVisibilityChoices(value) : SKIP;
+  if (key === 'savedSearches') return sanitizeSavedSearches(value);
+  if (key === 'favoriteFolders') return isPlainRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
+  if (key === 'signatureDetails') return sanitizeSignatureDetails(value);
+  if (key === 'notificationMutes') return normalizeNotificationMutes(value);
+  if (key === 'filesSettings') return normalizeFilesSettings(value);
+  // The list order is sent to the server as a sort array, so an
+  // unknown criterion from a newer/older client must never get
+  // through (an unsupportedSort refusal empties the folder).
+  if (key === 'messageListOrder') return sanitizeSortLevels(value);
+  if (key === 'messageListOrderScope' && value !== 'inbox' && value !== 'all') return SKIP;
+  if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(value)) return SKIP;
+  if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return SKIP;
+  if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return SKIP;
+  // Anything but a real true must not turn on deleting junk for good.
+  if (key === 'permanentlyDeleteJunk' && typeof value !== 'boolean') return SKIP;
+  return value;
+}
+
 export function createSettingsBlobActions(set: SetSettings, get: GetSettings, deps: SettingsActionDeps): SettingsBlobActions {
   const { applyAdminPolicyPatch, applyVisualSettings } = deps;
 
@@ -302,134 +348,38 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         imported.push(key);
       };
       Object.keys(settings).forEach((key) => {
-        if (hasOwn(DEFAULT_SETTINGS, key)) {
-          // Merged below, once it is known which settings were taken over.
-          if (key === 'explicitSettings') {
-            return;
+        // explicitSettings is merged below, once it is known which settings were taken over.
+        if (!hasOwn(DEFAULT_SETTINGS, key) || key === 'explicitSettings') return;
+        const perAccountMap = fromServer && PER_ACCOUNT_MAP_KEYS.has(key);
+        if (keepsLocal(key) && !perAccountMap) return;
+        const value = importedValue(key, settings[key]);
+        if (value === SKIP) return;
+        if (DEVICE_LOCAL_SETTING_KEYS.has(key)) return;
+        if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) return;
+        // Per-account maps (accountId -> value) live in every account's
+        // synced settings blob, so a per-account server load must NOT
+        // replace the whole map - each account's server is authoritative
+        // only for its OWN entry. Merging preserves the other accounts'
+        // local values; without this the last account to load clobbers
+        // the map and the composer picks another account's default sender
+        // (login-order dependent). File imports (no serverAccountId)
+        // still replace wholesale.
+        if (perAccountMap && opts?.serverAccountId) {
+          const existing = (get() as unknown as Record<string, unknown>)[key];
+          const merged: Record<string, unknown> = isPlainRecord(existing) ? { ...existing } : {};
+          const incoming = value as Record<string, unknown>;
+          // A map changed here that the server never got keeps this
+          // device's entry, and only fills one it lacks.
+          const localWins = keepsLocal(key);
+          if (Object.prototype.hasOwnProperty.call(incoming, opts.serverAccountId) &&
+              !(localWins && Object.prototype.hasOwnProperty.call(merged, opts.serverAccountId))) {
+            merged[opts.serverAccountId] = incoming[opts.serverAccountId];
           }
-          const perAccountMap = Boolean(opts?.serverAccountId) && PER_ACCOUNT_MAP_KEYS.has(key);
-          if (keepsLocal(key) && !perAccountMap) {
-            return;
-          }
-          if (key === 'subAddressDelimiter' && !isValidSubAddressDelimiter(settings[key])) {
-            return;
-          }
-          if (key === 'sendDelaySeconds' && !isSendDelaySeconds(settings[key])) {
-            put(key, { sendDelaySeconds: 0 });
-            return;
-          }
-          // An enum the page doesn't know (an older or newer export, a
-          // hand-edited file) keeps the current value.
-          if (!isAllowedAccessibilityValue(key, settings[key])) {
-            return;
-          }
-          if (key === 'defaultEventLength' && !isEventLength(settings[key])) {
-            return;
-          }
-          if (key === 'density' && !isDensity(settings[key])) {
-            return;
-          }
-          // Validity of the zone id itself is checked at use time
-          // (lib/timezone resolveTimeZone falls back to the browser zone),
-          // so only reject non-strings here.
-          if (key === 'timeZone' && typeof settings[key] !== 'string') {
-            return;
-          }
-          // Ignore a legacy global allMailFolderIds (string[] | null) or any
-          // non-record value - this build keys it per account.
-          if (key === 'allMailFolderIds' && !isPlainRecord(settings[key])) {
-            return;
-          }
-          // Per-account map (accountId -> identityId); ignore any legacy
-          // global/non-record value rather than corrupting the map.
-          if (key === 'preferredIdentityIds' && !isPlainRecord(settings[key])) {
-            return;
-          }
-          if (key === 'proofreadingPlugins' || key === 'proofreadingNoticeSeen') {
-            put(key, { [key]: booleanRecord(settings[key]) });
-            return;
-          }
-          if (key === 'writingLanguage' && !isWritingLanguage(settings[key])) {
-            return;
-          }
-          if ((key === 'hiddenSharedMailAccounts' || key === 'sharedMailAccountOrder' || key === 'unifiedExcludedSharedAccounts' || key === 'replyOnlyIdentities' || key === 'signatureSources') && !isPlainRecord(settings[key])) {
-            return;
-          }
-          if (key === 'calendarVisibility') {
-            if (!isPlainRecord(settings[key])) return;
-            settings[key] = sanitizeVisibilityChoices(settings[key]);
-          }
-          if (key === 'savedSearches') settings[key] = sanitizeSavedSearches(settings[key]);
-          if (key === 'favoriteFolders') {
-            if (!isPlainRecord(settings[key])) return;
-            settings[key] = sanitizeFavoriteFolders(settings[key]);
-          }
-          if (key === 'signatureDetails') {
-            put(key, { signatureDetails: sanitizeSignatureDetails(settings[key]) });
-            return;
-          }
-          if (key === 'notificationMutes') {
-            put(key, { notificationMutes: normalizeNotificationMutes(settings[key]) });
-            return;
-          }
-          if (key === 'filesSettings') {
-            put(key, { filesSettings: normalizeFilesSettings(settings[key]) });
-            return;
-          }
-          // The list order is sent to the server as a sort array, so an
-          // unknown criterion from a newer/older client must never get
-          // through (an unsupportedSort refusal empties the folder).
-          if (key === 'messageListOrder') {
-            put(key, { messageListOrder: sanitizeSortLevels(settings[key]) });
-            return;
-          }
-          if (key === 'messageListOrderScope' && settings[key] !== 'inbox' && settings[key] !== 'all') {
-            return;
-          }
-          if (key === 'mvUnreadSectionSize' && !isUnreadSectionSize(settings[key])) {
-            return;
-          }
-          if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(settings[key])) {
-            return;
-          }
-          if (key === 'searchDefaultScope' && !isSearchDefaultScope(settings[key])) {
-            return;
-          }
-          // Anything but a real true must not turn on deleting junk for good.
-          if (key === 'permanentlyDeleteJunk' && typeof settings[key] !== 'boolean') {
-            return;
-          }
-          if (DEVICE_LOCAL_SETTING_KEYS.has(key)) {
-            return;
-          }
-          if (opts?.keepCrossAccountViews && CROSS_ACCOUNT_VIEW_KEYS.has(key)) {
-            return;
-          }
-          // Per-account maps (accountId -> value) live in every account's
-          // synced settings blob, so a per-account server load must NOT
-          // replace the whole map - each account's server is authoritative
-          // only for its OWN entry. Merging preserves the other accounts'
-          // local values; without this the last account to load clobbers
-          // the map and the composer picks another account's default sender
-          // (login-order dependent). File imports (no serverAccountId)
-          // still replace wholesale.
-          if (perAccountMap && opts?.serverAccountId) {
-            const existing = (get() as unknown as Record<string, unknown>)[key];
-            const merged: Record<string, unknown> = isPlainRecord(existing) ? { ...existing } : {};
-            const incoming = settings[key] as Record<string, unknown>;
-            // A map changed here that the server never got keeps this
-            // device's entry, and only fills one it lacks.
-            const localWins = keepsLocal(key);
-            if (Object.prototype.hasOwnProperty.call(incoming, opts.serverAccountId) &&
-                !(localWins && Object.prototype.hasOwnProperty.call(merged, opts.serverAccountId))) {
-              merged[opts.serverAccountId] = incoming[opts.serverAccountId];
-            }
-            if (localWins) set({ [key]: merged } as Partial<SettingsState>);
-            else put(key, { [key]: merged });
-            return;
-          }
-          put(key, { [key]: settings[key] });
+          if (localWins) set({ [key]: merged } as Partial<SettingsState>);
+          else put(key, { [key]: merged });
+          return;
         }
+        put(key, { [key]: value });
       });
 
       // Which settings the user chose (#1248): for every setting taken
