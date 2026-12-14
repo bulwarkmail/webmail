@@ -157,13 +157,6 @@
     "drafts_not_saved": "Ühte või mitut avatud kirja ei õnnestunud mustandina salvestada.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekundit}} jäänud"
   },
-  "totp_reauth": {
-    "title": "Seanss on aegunud",
-    "description": "Teie kaheastmelise tuvastuse kood on muutunud. Jätkamiseks sisestage autentimisrakendusest uus kood.",
-    "oauth_hint": "Et see küsimus ei korduks, paluge administraatoril lülitada sisse OAuth-sisselogimine (Stalwarti sisseehitatud OAuth või väline identiteedipakkuja).",
-    "code_label": "Autentimiskood",
-    "verify": "Kinnita"
-  },
   "ux_p3_words": {
     "appearance_description": "Muuda rakenduse {appName} välimust.",
     "text_size_app": "Muudab kogu rakenduse teksti suurust. 100% on tavaline suurus.",

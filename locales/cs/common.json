@@ -157,13 +157,6 @@
     "drafts_not_saved": "Jednu nebo více otevřených zpráv se nepodařilo uložit jako koncept.",
     "seconds_left": "{seconds, plural, one {Zbývá # sekunda} few {Zbývají # sekundy} many {Zbývá # sekundy} other {Zbývá # sekund}}"
   },
-  "totp_reauth": {
-    "title": "Relace vypršela",
-    "description": "Váš dvoufázový kód se změnil. Pro pokračování zadejte nový kód z ověřovací aplikace.",
-    "oauth_hint": "Aby se tato výzva neopakovala, požádejte správce o zapnutí přihlašování přes OAuth (vestavěné OAuth ve Stalwartu nebo externího poskytovatele identity).",
-    "code_label": "Ověřovací kód",
-    "verify": "Ověřit"
-  },
   "ux_p3_words": {
     "appearance_description": "Změňte vzhled aplikace {appName}.",
     "text_size_app": "Mění velikost veškerého textu v aplikaci. 100 % je běžná velikost.",

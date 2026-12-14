@@ -157,13 +157,6 @@
     "drafts_not_saved": "開いているメッセージの一部を下書きとして保存できませんでした。",
     "seconds_left": "残り{seconds, plural, other {#秒}}"
   },
-  "totp_reauth": {
-    "title": "セッションの有効期限が切れました",
-    "description": "2 段階認証コードが変わりました。続けるには、認証アプリの新しいコードを入力してください。",
-    "oauth_hint": "この確認を繰り返さないようにするには、OAuth によるサインイン（Stalwart の組み込み OAuth または外部の ID プロバイダー）を有効にするよう管理者に依頼してください。",
-    "code_label": "認証コード",
-    "verify": "確認"
-  },
   "ux_p3_words": {
     "appearance_description": "{appName} の見た目を変更します。",
     "text_size_app": "アプリのすべての文字の大きさを変えます。100% が標準の大きさです。",

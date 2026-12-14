@@ -157,13 +157,6 @@
     "drafts_not_saved": "有一封或多封打开的邮件未能保存为草稿。",
     "seconds_left": "还剩 {seconds, plural, other {# 秒}}"
   },
-  "totp_reauth": {
-    "title": "会话已过期",
-    "description": "您的两步验证码已更新。请输入身份验证器应用中的新验证码以继续。",
-    "oauth_hint": "如不想再看到此提示，请让管理员启用 OAuth 登录（Stalwart 内置的 OAuth 或外部身份提供商）。",
-    "code_label": "验证码",
-    "verify": "验证"
-  },
   "ux_p3_words": {
     "appearance_description": "更改 {appName} 的外观。",
     "text_size_app": "缩放应用中的所有文字。100% 为正常大小。",

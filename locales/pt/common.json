@@ -157,13 +157,6 @@
     "drafts_not_saved": "Uma ou mais mensagens abertas não puderam ser salvas como rascunhos.",
     "seconds_left": "{seconds, plural, one {Falta # segundo} other {Faltam # segundos}}"
   },
-  "totp_reauth": {
-    "title": "Sessão expirada",
-    "description": "Seu código de verificação em duas etapas mudou. Digite um novo código do seu app autenticador para continuar.",
-    "oauth_hint": "Para não ver mais este pedido, peça ao administrador que ative o login com OAuth (o OAuth integrado do Stalwart ou um provedor de identidade externo).",
-    "code_label": "Código de autenticação",
-    "verify": "Verificar"
-  },
   "ux_p3_words": {
     "appearance_description": "Altere a aparência do {appName}.",
     "text_size_app": "Ajusta o tamanho de todo o texto do aplicativo. 100% é o tamanho normal.",
