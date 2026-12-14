@@ -3,7 +3,7 @@ import {
   buildFolderRef,
   resolveFolderRef,
   isFolderLinkOpen,
-  pathNamesMailFolder,
+  mailFolderRefFromPath,
   buildMailPath,
   mailDeepLinkPath,
   parseMailPath,
@@ -104,9 +104,34 @@ describe('mail folder references', () => {
     expect(buildFolderRef('c', MAILBOXES)).toBe('c');
   });
 
-  it('keeps the raw id for shared folders so they don\'t claim the role alias', () => {
-    expect(buildFolderRef('shared-a', MAILBOXES)).toBe('shared-a');
-    expect(resolveFolderRef('inbox', MAILBOXES)).toBe('a');
+  it('addresses shared folders by role or bare id plus their owner', () => {
+    const folders = [
+      ...MAILBOXES,
+      mailbox({ id: 'ca:a', originalId: 'a', role: 'inbox', name: 'Inbox', isShared: true, accountId: 'ca' }),
+      mailbox({ id: 'ca:x', originalId: 'x', name: 'Projects', isShared: true, accountId: 'ca' }),
+    ];
+    const inbox = buildMailPath({ mailboxId: 'ca:a', emailId: null, threadId: null }, folders);
+    expect(inbox).toBe('/mail/folder/inbox?owner=ca');
+    expect(buildMailPath({ mailboxId: 'ca:x', emailId: null, threadId: null }, folders)).toBe('/mail/folder/x?owner=ca');
+    expect(buildMailPath({ mailboxId: 'a', emailId: null, threadId: null }, folders)).toBe('/mail/folder/inbox');
+
+    const back = (path: string) => {
+      const [pathname, query] = path.split('?');
+      const link = parseMailPath(pathname.split('/').slice(2), new URLSearchParams(query));
+      if (link?.kind !== 'folder') throw new Error('Expected folder link');
+      return resolveFolderRef(link.ref, folders, link.ownerAccountId);
+    };
+    expect(back(inbox)).toBe('ca:a');
+    expect(back('/mail/folder/x?owner=ca')).toBe('ca:x');
+    expect(back('/mail/folder/inbox')).toBe('a');
+    // Addresses written before keep opening the folder.
+    expect(back('/mail/folder/ca%3Aa')).toBe('ca:a');
+  });
+
+  it('names the login next to the owner for a Pro folder tab', () => {
+    const folders = [mailbox({ id: 'ca:a', originalId: 'a', role: 'inbox', isShared: true, accountId: 'ca' })];
+    expect(buildMailPath({ mailboxId: 'ca:a', emailId: null, threadId: null, loginId: 'bob@x' }, folders))
+      .toBe('/mail/folder/inbox?account=bob%40x&owner=ca');
   });
 
   it('aliases the virtual unified, cross-account and scheduled views', () => {
@@ -160,16 +185,17 @@ describe('isFolderLinkOpen', () => {
   });
 });
 
-describe('pathNamesMailFolder', () => {
-  it('spots a folder link behind any mount and locale prefix', () => {
-    expect(pathNamesMailFolder('/mail/folder/trash')).toBe(true);
-    expect(pathNamesMailFolder('/en/mail/folder/inbox')).toBe(true);
-    expect(pathNamesMailFolder('/webmail/de/mail/folder/Mxyz/')).toBe(true);
+describe('mailFolderRefFromPath', () => {
+  it('reads the folder of a folder link behind any mount and locale prefix', () => {
+    expect(mailFolderRefFromPath('/mail/folder/trash')).toBe('trash');
+    expect(mailFolderRefFromPath('/en/mail/folder/inbox')).toBe('inbox');
+    expect(mailFolderRefFromPath('/webmail/de/mail/folder/Mxyz/')).toBe('Mxyz');
+    expect(mailFolderRefFromPath('/de/mail/folder/Projects%20ACME')).toBe('Projects%20ACME');
   });
 
-  it('is false for the bare app, other mail links and other surfaces', () => {
+  it('is null for the bare app, other mail links and other surfaces', () => {
     for (const path of ['/', '/en', '/en/mail', '/mail/folder/', '/en/mail/message/m1', '/en/calendar', '/email/folder/x']) {
-      expect(pathNamesMailFolder(path), path).toBe(false);
+      expect(mailFolderRefFromPath(path), path).toBeNull();
     }
   });
 });

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Email } from "@/lib/jmap/types";
-import type { EmailBlobContext } from "@/stores/email-store";
+import type { EmailBlobContext } from "@/stores/email/types";
 import { emailHooks } from "@/lib/plugin-hooks";
 
 export interface ViewConversation {

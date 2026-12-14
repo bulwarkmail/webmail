@@ -9,6 +9,9 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
+import { RescheduleDroppedError } from '@/lib/jmap/reschedule-error';
+import { heldSend, holdSend, resetHeldSends } from '@/lib/outgoing/held-registry';
 
 // The Undo send toast outlived the send-delay window: hovering paused it, and
 // a click after the release failed without a word.
@@ -147,6 +150,32 @@ describe('undo send toast', () => {
     expect(toast.secondaryAction?.label).toBe('email_viewer.send_now');
   });
 
+  // "Send now" cancels the original and creates a replacement. When nothing
+  // is known of the replacement, or the server shows none, the held send
+  // must not later flag, archive or announce the message as sent.
+  it.each([
+    ['unconfirmed', () => new SendUnconfirmedError(), 'warning', 'send_timeout'],
+    ['not replaced', () => new RescheduleDroppedError('lost', true), 'error', 'no_longer_scheduled'],
+  ] as const)('drops the held send when Send now ends %s', async (_, outcome, type, title) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = useAuthStore.getState().client as unknown as Record<string, unknown>;
+    client.rescheduleEmailSubmission = vi.fn().mockRejectedValue(outcome());
+    const answer = vi.fn(async () => {});
+    render(<MailApp />);
+    sendDelayedBy(3 * 86_400_000);
+    const pending = useEmailStore.getState().pendingUndoSend!;
+    holdSend(client as never, { scheduled: true, emailSubmissionId: pending.submissionId, sendAt: new Date(Date.now() + 60_000).toISOString() } as never, { answer });
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.secondaryAction?.label === 'email_viewer.send_now')).toBe(true));
+
+    act(() => { useToastStore.getState().toasts.find((t) => t.secondaryAction?.label === 'email_viewer.send_now')!.secondaryAction!.onClick(); });
+
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.type === type && t.title === title)).toBe(true));
+    expect(heldSend(client as never, pending)).toBeUndefined();
+    expect(useEmailStore.getState().pendingUndoSend).toBeNull();
+    expect(answer).not.toHaveBeenCalled();
+    resetHeldSends();
+  });
+
   it('says so when the undo comes too late', async () => {
     cancelUndoSend.mockRejectedValue(new Error('The requested message is no longer in the queue.'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -157,6 +186,27 @@ describe('undo send toast', () => {
     act(() => { undoToast()!.action!.onClick(); });
 
     await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.type === 'error' && t.title === 'email_viewer.undo_send_failed')).toBe(true));
+  });
+
+  // review-composer-2 finding 6: the same submission id under another JMAP
+  // owner is another send, with an Undo of its own.
+  it('offers Undo for a second send whose submission id repeats under another owner', async () => {
+    render(<MailApp />);
+    const held = (owner: string) => act(() => {
+      useEmailStore.setState({
+        pendingUndoSend: {
+          submissionId: 'sub-1', emailId: 'email-1', identityId: 'id-1', submissionAccountId: owner,
+          sendAt: new Date(Date.now() + 10_000).toISOString(), isSmime: false,
+        },
+      } as never);
+    });
+    held('acc');
+    await waitFor(() => expect(undoToast()).toBeDefined());
+    held('team');
+    const undoToasts = () => useToastStore.getState().toasts.filter((t) => t.action?.label === 'email_viewer.undo_send');
+    await waitFor(() => expect(undoToasts()).toHaveLength(2));
+    act(() => { undoToasts()[1].action!.onClick(); });
+    await waitFor(() => expect(cancelUndoSend).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ submissionAccountId: 'team' })));
   });
 
   // Sent through login B, which is signed out before Undo is clicked. The

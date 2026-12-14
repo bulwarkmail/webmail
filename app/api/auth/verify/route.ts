@@ -4,14 +4,14 @@ import { loggableError } from '@/lib/oauth/answer-summary';
 import { JmapAuthVerificationError, verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
-import { isPublicHttpUrl } from '@/lib/security/url-guard';
-import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { pinUpstreamJmapUrl } from '@/lib/stalwart/upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { reserveVerifyProbe, type BudgetRefund } from '@/lib/auth/verify-budget';
 import { isStoreUnavailable } from '@/lib/auth/store-unavailable';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * Server-side credential pre-check for the login form (#969): a password
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const serverUrl = body?.serverUrl;
     const username = body?.username;
     const password = body?.password;
@@ -65,26 +65,9 @@ export async function POST(request: NextRequest) {
 
     // Same upstream pinning as /api/auth/session: an unauthenticated caller
     // must not be able to point this route at arbitrary internal hosts.
-    const configuredServerUrl =
-      configManager.get<string>('jmapServerUrl', '') ||
-      process.env.JMAP_SERVER_URL ||
-      process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-      '';
-    const allowCustomEndpoint = configManager.get<boolean>('allowCustomJmapEndpoint', false);
-    const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
-    const trustedUrl = resolveTrustedJmapUrl(serverUrl, configuredServerUrl, serverList);
-
-    let upstreamUrl: string;
-    let upstreamTrusted: boolean;
-    if (trustedUrl) {
-      upstreamUrl = trustedUrl;
-      upstreamTrusted = true;
-    } else if (allowCustomEndpoint && (await isPublicHttpUrl(serverUrl))) {
-      upstreamUrl = serverUrl;
-      upstreamTrusted = false;
-    } else {
-      return respond('inconclusive');
-    }
+    const pinned = await pinUpstreamJmapUrl(serverUrl);
+    if ('refused' in pinned) return respond('inconclusive');
+    const { url: upstreamUrl, trusted: upstreamTrusted } = pinned;
 
     // A server that is only an extra account needs a sign-in elsewhere in
     // this browser; its first credential check carries the login grant (#1687).

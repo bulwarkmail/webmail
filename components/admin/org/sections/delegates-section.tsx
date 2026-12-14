@@ -18,7 +18,7 @@ export function DelegatesSection({ draft }: { draft: OrgPolicyDraft }) {
     <SettingsSection
       id="delegates"
       title={nav.section('org-sharing', 'delegates')}
-      description="Users can give a colleague read or read and write access to their mail folders, calendars and address books in one step, under Settings > Sharing. Stalwart doesn't let delegates send as the user; for an address several people send from, set up a shared mailbox."
+      description="Users can give a colleague access to their mail, calendars and address books in one step."
     >
       <RestrictionRow draft={draft} def={DELEGATION} />
       <RestrictionRow draft={draft} def={SHARING_RIGHTS} />
@@ -28,8 +28,7 @@ export function DelegatesSection({ draft }: { draft: OrgPolicyDraft }) {
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Both limit what Bulwark offers. Stalwart doesn&apos;t enforce them, so users can still share through other clients. Shared
-        mailboxes of groups are yours to manage in Stalwart.
+        Both only limit what Bulwark offers: other apps can still share.
       </p>
     </SettingsSection>
   );

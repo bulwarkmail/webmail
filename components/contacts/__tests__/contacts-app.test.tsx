@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -42,6 +42,7 @@ function getRegisteredGroups(): CommandGroup[] {
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
 
 export const alice: ContactCard = {
@@ -161,18 +162,18 @@ describe('ContactsApp', () => {
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));
     fireEvent.click(screen.getByRole('button', { name: /detail.edit|edit/ }));
-    fireEvent.change(screen.getByPlaceholderText('middle_name'), { target: { value: 'Marie' } });
+    fireEvent.change(screen.getByPlaceholderText('surname'), { target: { value: 'Marie' } });
 
     fireEvent.click(screen.getByText('Bob Jones'));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('form.discard_title')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'form.keep_editing' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByPlaceholderText('middle_name')).toHaveValue('Marie');
+    expect(screen.getByPlaceholderText('surname')).toHaveValue('Marie');
 
     fireEvent.click(screen.getByText('Bob Jones'));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'form.discard' }));
-    await waitFor(() => expect(screen.queryByPlaceholderText('middle_name')).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText('surname')).toBeNull());
     expect(useContactStore.getState().selectedContactId).toBe('c-bob');
   });
 
@@ -195,7 +196,7 @@ describe('ContactsApp', () => {
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));
     fireEvent.click(screen.getByRole('button', { name: /detail.edit|edit/ }));
-    fireEvent.change(screen.getByPlaceholderText('middle_name'), { target: { value: 'Marie' } });
+    fireEvent.change(screen.getByPlaceholderText('surname'), { target: { value: 'Marie' } });
 
     // A rail link wired as the real one is: interceptLeave first.
     const navigated = vi.fn();
@@ -280,13 +281,39 @@ describe('ContactsApp', () => {
     await waitFor(() => expect(useContactStore.getState().contacts.find((c) => c.id === 'c-alice')?.keywords?.Friends).toBe(true));
   });
 
+  it('says a category rename failed when some contacts kept the old name', async () => {
+    const tagged = { ...alice, keywords: { Friends: true } };
+    renderContacts([tagged, { ...bob, keywords: { Friends: true } }]);
+    const realRename = useContactStore.getState().renameKeyword;
+    const renameKeyword = vi.fn(async () => ({ renamed: ['c-alice'], notRenamed: ['c-bob'] }));
+    act(() => { useContactStore.setState({ renameKeyword }); });
+    onTestFinished(() => {
+      act(() => {
+        useContactStore.setState({ renameKeyword: realRename });
+        useToastStore.setState({ toasts: [] });
+        // The error toast is kept in the notification center: the next phone header would count it.
+        useNotificationCenterStore.getState().clear();
+      });
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'row_actions' }));
+    fireEvent.click(screen.getByText('rename_category'));
+    const field = screen.getByDisplayValue('Friends');
+    fireEvent.change(field, { target: { value: 'Pals' } });
+    fireEvent.submit(field.closest('form')!);
+
+    await waitFor(() => expect(renameKeyword).toHaveBeenCalledWith(null, 'Friends', 'Pals'));
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('category_rename_failed'));
+    expect(useToastStore.getState().toasts.some((toast) => toast.title === 'category_renamed')).toBe(false);
+  });
+
   it('has a create button on the phone, as Mail and Files do', () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('width <') })) as typeof window.matchMedia;
     try {
       renderContacts();
       fireEvent.click(screen.getByRole('button', { name: 'create_new' }));
-      expect(screen.getByPlaceholderText('middle_name')).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('surname')).toBeInTheDocument();
     } finally {
       window.matchMedia = matchMedia;
     }
@@ -308,7 +335,7 @@ describe('ContactsApp', () => {
     const contacts = groups.find((g) => g.label === 'contacts');
     expect(contacts?.commands.map((c) => c.label)).toEqual(expect.arrayContaining(['create_new', 'import.title', 'groups.create']));
     act(() => { contacts!.commands.find((c) => c.id === 'new-contact')!.run(); });
-    expect(screen.getByPlaceholderText('middle_name')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('surname')).toBeInTheDocument();
   });
 
   it('puts New group and Import in the phone header menu', () => {

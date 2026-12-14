@@ -9,7 +9,8 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { dispatchApiCall, MAX_PLUGIN_FETCH_BYTES } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { MAX_PLUGIN_FETCH_BYTES } from '../plugin-sandbox/host-api-input';
 
 function plugin(perms: string[]): InstalledPlugin {
   return {

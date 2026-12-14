@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Rekn ut kor mange kontoar som kan bli påverka",
+    "description": "Skriv éin konto per linje, følgd av adressene til gruppene kontoen høyrer til. Skil adressene med mellomrom eller komma. Du kan bruke opptil 5 000 linjer og 512 KiB tekst. Bulwark sjekkar berre dette utvalet i nettlesaren din. Utvalet blir sletta når du lukkar denne delen.",
+    "sample": "Konto- og gruppeadresser",
+    "estimate": "Vurder verknaden",
+    "clear": "Tøm utvalet",
+    "cancel": "Avbryt",
+    "failed": "Klarte ikkje å rekne ut verknaden. Sjekk utvalet og prøv på nytt.",
+    "limit": "Bruk høgst 5 000 linjer og 512 KiB tekst.",
+    "duplicate": "Kontoen på linje {line} står oppført fleire gonger. Samle gruppene på éi linje.",
+    "invalid": "Sjekk adressene på linje {line}. Kvar linje må innehalde ei kontoadresse og kan ha opptil 4 096 teikn.",
+    "empty": "Oppgi minst éin konto.",
+    "result": "Dei gjeldande innstillingane ville ha endra seg for {affected} av {total} kontoar i utvalet."
+  },
+  "guest_schedule": {
+    "loading": "Lastar inn…",
+    "duration": "{minutes} min. Tidspunkta blir viste i tidssona {zone}.",
+    "poll": "Røysting om møtetidspunkt",
+    "closed": "Røystinga er avslutta.",
+    "unavailable": "Røystinga er ikkje tilgjengeleg. Sjekk invitasjonen eller prøv att seinare.",
+    "deadline": "Røystefrist: {date}",
+    "saved": "Røysta er lagra. Du kan endre henne fram til røystinga er over.",
+    "failed": "Klarte ikkje å lagre røysta. Sjekk om røystinga framleis er open.",
+    "yes": "Kan delta",
+    "prefer": "Føretrekkjer dette tidspunktet",
+    "no": "Kan ikkje delta",
+    "save": "Lagre røyst",
+    "booking": "Førespurnad om avtale",
+    "inactive": "Denne førespurnaden er ikkje lenger aktiv. Bruk den opphavlege lenkja eller kontakt arrangøren.",
+    "limit": "Grensa for talet på førespurnader er nådd. Prøv att seinare.",
+    "conflict": "Tidspunktet eller førespurnaden er endra. Oppdater sida for å sjå dei nyaste alternativa.",
+    "invalid": "Sjekk e-postadressa di og tidspunktet.",
+    "paused": "Sida eller førespurnaden er ikkje tilgjengeleg. Ta vare på lenkja og be arrangøren om å oppdatere bestillingssidene sine.",
+    "withdrawn": "Førespurnaden er trekt tilbake.",
+    "offline": "Klarte ikkje å laste inn førespurnaden. Sjekk lenkja og prøv på nytt.",
+    "approved": "Godkjend av arrangøren",
+    "pending": "Ventar på godkjenning",
+    "receipt": "Lagre adressa til denne private sida for å følgje med på førespurnaden din. Alle med lenkja kan handtere ein førespurnad som ventar på godkjenning.",
+    "wait": "Vent på kalenderinvitasjonen. Svar på invitasjonen for å endre eller avlyse avtalen.",
+    "another": "Vel eit anna tidspunkt",
+    "choose": "Vel tidspunktet du vil be om",
+    "email": "E-postadresse for invitasjonen",
+    "approval": "Arrangøren må godkjenne førespurnaden før du får ein invitasjon.",
+    "change": "Endre førespurnad",
+    "request": "Be om ein avtale",
+    "empty": "Ingen andre tider er ledige.",
+    "confirm": "Stadfest tilbaketrekking",
+    "withdraw": "Trekk førespurnaden tilbake",
+    "refresh": "Oppdater"
+  },
   "meta_description": "Sjølvhosta nettpost for e-post, kalender, kontaktar og filer, bygd på JMAP",
   "login": {
     "title": "Nettpost",
@@ -50,19 +100,7 @@
     "or": "eller",
     "sign_in_sso": "Logg inn med SSO",
     "add_account_title": "Legg til konto",
-    "add_account_subtitle": "Logg inn med ein annan konto",
     "subtitle": "Logg inn på kontoen din",
-    "version": {
-      "details": "Versjonsdetaljar",
-      "version_line": "Versjon: {value}",
-      "build_line": "Bygg: {value}",
-      "latest_line": "Nyaste: {value}",
-      "copy": "Kopier versjonsinformasjon",
-      "security_update": "Sikkerheitsoppdatering tilgjengeleg",
-      "unsupported": "Versjonen er ikkje lenger støtta",
-      "new_version": "Ny versjon tilgjengeleg",
-      "release_notes": "Utgjevingsnotat"
-    },
     "cancel": "Avbryt",
     "website": "Nettstad",
     "imprint": "Juridisk informasjon",
@@ -118,13 +156,6 @@
     "reason_max": "Du vart logga ut fordi økta nådde maksimal lengd på {hours, plural, one {# time} other {# timar}}.",
     "drafts_not_saved": "Ei eller fleire opne meldingar kunne ikkje lagrast som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekund}} att"
-  },
-  "totp_reauth": {
-    "title": "Økta er utgått",
-    "description": "Tofaktorkoden din er endra. Skriv inn ein ny kode frå autentiseringsappen for å halde fram.",
-    "oauth_hint": "Be administratoren om å slå på innlogging med OAuth (den innebygde OAuth-støtta i Stalwart eller ein ekstern identitetsleverandør), så slepp du denne førespurnaden.",
-    "code_label": "Autentiseringskode",
-    "verify": "Stadfest"
   },
   "ux_p3_words": {
     "appearance_description": "Endre korleis {appName} ser ut.",
@@ -357,8 +388,6 @@
     "show_popular": "Populære",
     "show_all": "Alle",
     "no_icons_found": "Fann ingen ikon",
-    "inline_badge": "Sidefelt",
-    "tab_badge": "Fane",
     "show_on_mobile": "Vis på mobil"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} samtalar",
     "no_conversations": "Ingen samtalar",
     "loading_more": "Lastar inn fleire e-postar...",
-    "no_more_emails": "Ingen fleire e-postar å laste inn",
     "batch_actions": {
       "select": "Vel e-postar",
       "select_row": "Vel {sender}: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Ikkje lagra enno. Bulwark prøver igjen når tenaren svarar."
   },
   "email_viewer": {
+    "copy_link_address": "Kopier lenkjeadresse",
     "read_receipt": {
       "prompt": "Avsendaren bad om å verte varsla når du opnar denne meldinga.",
       "send": "Send lesekvittering",
@@ -1082,6 +1111,7 @@
     "pick_required": "Vel ein merkelapp",
     "required_hint": "Organisasjonen din krev ein merkelapp.",
     "required_toast": "Vel ein klassifiseringsmerkelapp før du sender.",
+    "encryption_required": "Denne etiketten krev kryptering. Slå på S/MIME eller OpenPGP i skrivevindauget.",
     "quick_reply_needs_label": "Dette svaret treng ein klassifiseringsmerkelapp. Vel ein her, og send deretter.",
     "forward_needs_label": "Ein klassifiseringsmerkelapp er påkravd. Vidaresend meldinga frå skrivevindauget.",
     "received_hint": "Sett av e-postprogrammet til avsendaren. Kven som helst kan setje ein merkelapp, så han bevisar ingenting."
@@ -1167,6 +1197,8 @@
     "attach_from_device": "Last opp frå denne eininga",
     "templates_menu": "Malar",
     "insert_template": "Set inn mal …",
+    "signature": "Signatur",
+    "insert_signature": "Set inn signatur",
     "options": "Val",
     "tags": "Etikettar",
     "option_plain_text": "Ren tekst",
@@ -1202,6 +1234,7 @@
     "drop_files": "Slepp filer for å leggje dei ved",
     "show_less": "Vis mindre",
     "send_failed": "Klarte ikkje sende e-posten",
+    "send_changed_while_sending": "Meldinga vart endra medan ho vart send. Sjekk ho og send ho på nytt.",
     "send_offline": "Du ser ut til å vere fråkopla. Meldinga ligg her enno, send ho på nytt når du er på nett igjen.",
     "archive_after_reply_queued": "Meldinga di blir send når du er på nett igjen. Originalen blir verande i innboksen.",
     "send_timeout": "Tenaren slutta å svare. Sjekk Sendt-mappa før du sender på nytt — meldinga kan ha gått ut.",
@@ -1416,7 +1449,6 @@
   "compose_dock": {
     "open_draft": "Opne",
     "reply_type": "Svartype: {kind}",
-    "resize_reply": "Endra storleiken på svaret",
     "fields_menu": "Fleire felt"
   },
   "confirm_dialog": {
@@ -1491,15 +1523,6 @@
     "email_tagged": "E-post merkt med etikett",
     "emails_tagged": "{count} e-postar merkte med etikett",
     "tag_failed": "Merkinga feila",
-    "identity_created": "Identitet oppretta",
-    "identity_updated": "Identitet oppdatert",
-    "identity_deleted": "Identitet sletta",
-    "identity_set_primary": "Primæridentitet oppdatert",
-    "identity_create_failed": "Klarte ikkje opprette identitet: {error}",
-    "identity_update_failed": "Klarte ikkje oppdatere identitet: {error}",
-    "identity_delete_failed": "Klarte ikkje slette identitet: {error}",
-    "identity_unauthorized": "Du har ikkje løyve til å sende frå denne e-postadressa",
-    "identity_not_found": "Fann ikkje identiteten",
     "vacation_saved": "Fråværsinnstillingane er lagra",
     "vacation_save_failed": "Klarte ikkje lagre fråværsinnstillingane",
     "filters_saved": "Filter lagra",
@@ -1824,16 +1847,8 @@
         "description": "Gøym kontovelgaren øvst i mappesidefeltet. Du kan framleis byte konto frå navigasjonsfeltet nedst."
       },
       "sidebar_account_switcher": {
-        "label": "Kontobytar øvst i sidefeltet",
-        "description": "Vis kontobytaren over mappene og den runde Skriv-knappen over meldingslista. Slå av for å setje Skriv over mappene i staden."
-      },
-      "compose_placement": {
-        "label": "Skriv-knappen",
-        "description": "Kvar Skriv-knappen er på ei datamaskin. På telefonen ligg han alltid over meldingslista.",
-        "floating": "Over meldingslista",
-        "sidebar": "Øvst i mappefeltet",
-        "rail": "Øvst i navigasjonsfeltet"
-      },
+        "label": "Kontobytar øvst i sidefeltet"
+      },
       "show_rail_account_list": {
         "label": "Vis kontoavatarar i navigasjonsfeltet",
         "description": "Vis enkeltkontoar som sirklar nedst i navigasjonsfeltet for rask byting, med ein utloggingsknapp under."
@@ -2242,7 +2257,7 @@
       },
       "reply_under_message": {
         "label": "Svar under meldinga",
-        "description": "Eit svar eller ei vidaresending opnar seg under meldinga si, som held seg leseleg over. Når dette er slått av, fyller det heile leseflata, som ei ny melding."
+        "description": "Eit svar eller ei vidaresending opnar seg under meldinga si, som vert falda saman til éi linje over. Når dette er slått av, fyller det heile leseflata, som ei ny melding."
       },
       "quick_reply": {
         "label": "Raskt svar",
@@ -2310,6 +2325,10 @@
       "always_collapse_quotes": {
         "label": "Slå alltid saman sitert tekst",
         "description": "Gøymer sitert tekst bak •••, også når det kjem eit svar eller ein signatur etter han. Når dette er av, blir berre eit sitat på slutten av ei melding slått saman."
+      },
+      "show_conversation": {
+        "label": "Vis heile samtalen",
+        "description": "Opnar ei melding saman med dei andre meldingane i samtalen. Når dette er av, blir berre meldinga du opnar vist."
       },
       "external_content": {
         "label": "Eksternt innhald",
@@ -2552,9 +2571,6 @@
         "title": "Delt med meg",
         "description": "Gruppe- og delte kontoar du kan administrere. Vel éin for å redigere filtera, fråværssvaret, kalenderane og kontaktane hans.",
         "shared_label": "Delt konto"
-      },
-      "sections": {
-        "addresses": "E-postadresser"
       }
     },
     "scoped": {
@@ -2787,19 +2803,9 @@
       }
     },
     "identities": {
-      "description": "Administrer e-postadressene du kan sende frå",
-      "identities_count": {
-        "label": "Identitetane dine",
-        "description": "E-postadresser som er sette opp for sending",
-        "count_zero": "Ingen identitetar",
-        "count_one": "1 identitet",
-        "count_other": "{count} identitetar"
-      },
-      "manage": "Administrer identitetar",
       "sub_addressing": {
         "label": "Underadressering",
-        "description": "Bruk etikettar som brukar+etikett@domene.com for å organisere innkomande e-post",
-        "learn_more": "Les meir"
+        "description": "Bruk etikettar som brukar+etikett@domene.com for å organisere innkomande e-post"
       }
     },
     "vacation": {
@@ -3206,7 +3212,6 @@
         "stop": "Ikkje bruk seinare reglar"
       },
       "move_to_folder": "Vel mappe",
-      "copy_to_folder": "Vel mappe",
       "forward_to": "Vidaresend til e-postadresse",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Behald ein kopi",
@@ -3214,23 +3219,15 @@
       "forward_unavailable": "Denne tenaren tillèt ikkje vidaresending. Vidaresendingshandlingar i filterreglar har ingen effekt.",
       "reject_message": "Avvisingsmelding",
       "reject_placeholder": "E-posten din er avvist",
-      "label_name": "Etikettnamn",
       "label_placeholder": "Vel etikett",
       "header_name": "Namn på hovud",
       "condition_value": "Vilkårsverdi",
       "header_placeholder": "t.d. X-Mailing-List",
       "size_bytes": "Storleik i byte",
-      "system_managed": "Systemstyrt regel",
       "opaque_warning": "Dette skriptet vart redigert utanfor den visuelle byggjaren. Berre rå Sieve-redigering er tilgjengeleg.",
       "open_sieve_editor": "Opne rå Sieve-redigering",
       "fetch_error": "Klarte ikkje laste inn filtera",
-      "expanded_view": "Utvida visning",
-      "show_rule_details": "Vis vilkåra og handlingane til kvar regel",
-      "expanded_view_description": "Vis filterreglar med detaljerte vilkårs- og handlingsblokker",
-      "if": "Viss",
       "then": "Då",
-      "match_all_conditions": "alle samsvarar",
-      "match_any_condition": "eitt samsvarar",
       "and": "og",
       "or": "eller",
       "cancel": "Avbryt",
@@ -3250,11 +3247,6 @@
       "validation_action_reject": "Skriv inn avvisingsmeldinga",
       "validation_header_name": "Namn på hovud kan berre innehalde bokstavane A-Z, siffer, bindestrekar og understrekar",
       "validation_regex": "Dette regulære uttrykket er ikkje gyldig",
-      "templates_section": "Start frå mal",
-      "template_newsletters": "Flytt nyhendebrev til mappe",
-      "template_receipts": "Arkiver kvitteringar automatisk",
-      "template_important": "Merk viktige e-postar",
-      "template_notifications": "Filtrer varsel",
       "sieve_editor": {
         "title": "Sieve-skriptredigering",
         "warning": "Å redigere det rå Sieve-skriptet kan øydelegge den visuelle regelredigeringa. Endringar her overstyrer den visuelle byggjaren.",
@@ -3269,11 +3261,11 @@
         "overwrite_message": "Dette skriptet inneheld ikkje lenger reglane du laga i den visuelle byggjaren. Viss du lagrar det, vert dei erstatta, og dette kan ikkje angrast.",
         "validation_failed": "Valideringsførespurnaden feila"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# vilkår} other {# vilkår}}",
-        "actions_count": "{count, plural, one {# handling} other {# handlingar}}"
-      },
-      "origin_external": "Ekstern",
+      "and_more": "og {count} til",
+      "script_rule": "Skrive som skript",
+      "made_elsewhere": "Laga i ein annan app",
+      "show_script": "Vis skript",
+      "script_mode_title": "Filtera dine er eit skript",
       "managed_by_tooltip": "Styrt av {source}. Rediger han i den appen, eller bruk den rå Sieve-redigeringa.",
       "server_rules": "Serverreglar",
       "server_rules_description": "E-postleverandøren din har lagt dei til. Dei køyrer før filtera dine og kan ikkje endrast her.",
@@ -3294,7 +3286,6 @@
       "suggest_cc": "Kopi {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Datoperiode",
       "period_start": "Startdato",
       "period_end": "Sluttdato",
       "validation_period_order": "Sluttdatoen må vere etter startdatoen",
@@ -3340,7 +3331,28 @@
         "trash_confirm": "{count, plural, one {Dette flyttar # eksisterande melding til papirkorga.} other {Dette flyttar # eksisterande meldingar til papirkorga.}}",
         "trash_confirm_partial": "{count, plural, =0 {Dette flyttar alle eksisterande meldingar som regelen passar på, til papirkorga.} other {Dette flyttar #+ eksisterande meldingar til papirkorga.}}",
         "trash_button": "Lagre og flytt til papirkorga",
-        "delivered_to_new_only": "Denne regelen verkar berre på ny e-post. Levert e-post tek ikkje vare på adressa han vart levert til."
+        "delivered_to_new_only": "Denne regelen verkar berre på ny e-post. Levert e-post tek ikkje vare på adressa han vart levert til.",
+        "pick_question": "Kva skal skje med noko av den nye e-posten din?",
+        "intent_move": "Flytt e-post til ei mappe",
+        "intent_move_hint": "Som nyheitsbrev til Nyheitsbrev",
+        "intent_tag": "Merk e-post om eit emne",
+        "intent_tag_hint": "Etter ord i emnefeltet",
+        "intent_star": "Stjernemerk e-post frå ein viktig person",
+        "intent_star_hint": "Så han skil seg ut i lista",
+        "intent_read": "Merk e-post som lesen",
+        "intent_read_hint": "Han kjem fram utan å telje som ny",
+        "intent_forward": "Vidaresend e-post til ei anna adresse",
+        "intent_forward_hint": "Med eller utan ein kopi",
+        "intent_delete": "Slett e-post frå ein avsendar",
+        "intent_delete_hint": "Han hamnar i papirkorga, ikkje i innboksen",
+        "intent_other": "Noko anna",
+        "intent_other_hint": "Kombiner dine eigne vilkår og handlingar",
+        "what_happens": "Kva skjer",
+        "which_mail": "Kva e-post",
+        "add_action": "Legg til ei handling",
+        "remove_action": "Fjern {action}",
+        "more_options": "Fleire val",
+        "back": "Tilbake"
       }
     },
     "templates": {
@@ -3897,7 +3909,6 @@
   },
   "setup": {
     "title": "Oppsett av Bulwark Webmail",
-    "subtitle": "Set opp nettpost-instansen din frå nettlesaren.",
     "loading": "Lastar …",
     "back": "Tilbake",
     "next": "Neste",
@@ -3905,18 +3916,24 @@
     "show": "Vis",
     "hide": "Gøym",
     "remove": "Fjern",
-    "on": "På",
-    "off": "Av",
     "dismiss": "Lukk",
     "unknown_error": "Ukjend feil",
     "steps": {
-      "welcome": "Velkomen",
-      "server": "Tenar",
+      "server": "E-postserver",
       "auth": "Innlogging",
-      "security": "Tryggleik",
-      "logging": "Logging",
-      "branding": "Profilering",
-      "review": "Gjennomgang"
+      "password": "Administratorpassord"
+    },
+    "more": {
+      "title": "Fleire innstillingar",
+      "secret_own": "Eigen øktløyndom",
+      "logs": "loggar som {format} frå {level}",
+      "branding_default": "Bulwark-profil",
+      "branding_custom": "eigen profil",
+      "sync_off": "synkronisering av innstillingar av",
+      "telemetry_on": "bruksstatistikk på",
+      "locked": "konfigurasjon låst",
+      "save_failed": "Kunne ikkje lagre {section}: {reason}",
+      "secret_too_short": "Øktløyndomen må ha minst {count} teikn. Lag han på nytt eller lim inn ein lengre."
     },
     "read_only": {
       "title": "Oppsettet er skrivebeskytta",
@@ -3926,8 +3943,8 @@
       "title": "Alt er klart",
       "body": "{appName} er sett opp og klar til bruk.",
       "admin_sign_in": "Logg inn på administrasjonspanelet",
-      "webmail_login": "Opne innlogginga til nettposten",
-      "redirecting": "Sender deg til administrasjonspanelet …"
+      "open_admin": "Opne administrasjonspanelet",
+      "webmail_login": "Opne innlogginga til nettposten"
     },
     "already": {
       "title": "Oppsettet er alt fullført",
@@ -3940,7 +3957,7 @@
       "continue_http": "Fortset over HTTP"
     },
     "errors": {
-      "token_expired": "Det oppsettstokenet er ikkje gyldig lenger. Start containeren på nytt for å få eit nytt frå loggane.",
+      "token_expired": "Det tokenet stemmer ikkje. Kopier det på nytt frå containerloggane, frå linja som byrjar med \"Token:\". Eit token varer éin time; etter det må du starte containeren på nytt for å få eit nytt.",
       "session_expired": "Veiviserøkta di er utgått. Lim inn oppsettstokenet på nytt for å halde fram.",
       "token_required": "Lim inn oppsettstokenet som er skrive ut i containerloggane, for å halde fram.",
       "already_finished": "Oppsettet er alt fullført. Last inn sida på nytt for å logge inn.",
@@ -3958,7 +3975,6 @@
       "continue": "Hald fram"
     },
     "server": {
-      "title": "Tenar",
       "subtitle": "Der e-posten din ligg.",
       "app_name": "Programnamn",
       "url_label": "URL til JMAP-tenaren",
@@ -3969,6 +3985,13 @@
       "probe_not_jmap": "Vi nådde tenaren, men han ser ikkje ut som eit JMAP-endepunkt.",
       "probe_invalid": "Den URL-en er ikkje gyldig. Pass på at han startar med http:// eller https://.",
       "probe_unreachable": "Klarte ikkje kople til den adressa. Sjekk URL-en og at tenaren er på nett.",
+      "unreachable_dns": "Fann ikkje {host}. Sjekk stavemåten og at DNS-oppføringa finst.",
+      "unreachable_refused": "{host} avviste tilkoplinga. Sjekk porten og at e-postserveren køyrer.",
+      "unreachable_refused_local": "Ingenting svarar på {host}. I Docker er localhost sjølve Bulwark-containeren: bruk vertsnamnet eller tenestenamnet til e-postserveren.",
+      "unreachable_timeout": "{host} svarte ikkje innan 5 sekund. Sjekk adressa og at ingen brannmur blokkerer denne serveren.",
+      "unreachable_tls": "TLS-sertifikatet til {host} er ikkje klarert. Bruk eit sertifikat frå ein offentleg CA, eller legg til din eigen CA med NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} er ein port for ein annan protokoll, som IMAP eller SMTP. JMAP går over HTTPS, vanlegvis på port 443.",
+      "unreachable_redirect": "{host} vidaresender til ein annan vert. Skriv inn adressa det blir vidaresendt til.",
       "not_jmap_hint": "Dette kan skje når ein reverse proxy rutar JMAP separat på same domene. Elles tyder det vanlegvis at URL-en er feil.",
       "not_jmap_confirm": "Eg er sikker på at dette er rett URL, hald fram likevel.",
       "http_title": "Denne URL-en brukar vanleg HTTP.",
@@ -3999,7 +4022,6 @@
       "stalwart_hint": "Legg til sida Tryggleik (passord, tofaktorautentisering og appassord) og gjenoppretting av sletta element. Trygt å slå på på andre tenarar."
     },
     "auth": {
-      "title": "Autentisering",
       "subtitle": "Vanleg innlogging er alltid tilgjengeleg. OAuth/OIDC er valfritt.",
       "oauth": "Slå på OAuth2 / OpenID Connect",
       "oauth_only": "Berre OAuth (gøym passordskjemaet)",
@@ -4008,7 +4030,14 @@
       "client_secret_hint": "La stå tomt for offentlege klientar som berre brukar PKCE.",
       "client_secret_placeholder": "Lim inn hemmelegheita",
       "issuer": "URL til OAuth-utstedaren",
-      "issuer_hint": "For eksterne identitetsleverandørar (Keycloak, Authentik, Entra ID osv.)."
+      "issuer_hint": "For eksterne identitetsleverandørar (Keycloak, Authentik, Entra ID osv.).",
+      "redirect_uris": "Omdirigerings-URI-ar",
+      "redirect_uris_hint": "Registrer dei hos identitetsleverandøren. Innlogginga brukar den for språket til brukaren.",
+      "redirect_uris_show_all": "Vis alle {count}",
+      "copy": "Kopier",
+      "copy_uri": "Kopier {uri}",
+      "copied": "Kopiert",
+      "copy_failed": "Nettlesaren tillèt ikkje kopiering her. Adressa er merkt: trykk Ctrl+C."
     },
     "security": {
       "title": "Tryggleik og økter",
@@ -4059,39 +4088,6 @@
       "url_placeholder": "https://… eller /branding/file.svg"
     },
     "review": {
-      "title": "Nesten ferdig",
-      "subtitle": "Gå gjennom innstillingane dine, vel eit administratorpassord og bruk dei.",
-      "server": "Tenar",
-      "app_name": "Programnamn",
-      "jmap_server": "JMAP-tenar",
-      "additional": "Ekstra tenarar",
-      "additional_count": "{count} sette opp",
-      "additional_auto_pick": "{count} sette opp · valde etter domene",
-      "stalwart": "Stalwart-funksjonar",
-      "auth": "Autentisering",
-      "method": "Metode",
-      "oauth_only": "Berre OAuth",
-      "password_oauth": "Passord + OAuth",
-      "password_only": "Berre passord",
-      "client_id": "OAuth-klient-ID",
-      "security": "Tryggleik",
-      "secret": "Øktnøkkel",
-      "configured": "Sett opp",
-      "not_set": "Ikkje sett",
-      "remember_me": "Hugs meg",
-      "available": "Tilgjengeleg",
-      "disabled": "Slått av",
-      "sync": "Synkronisering av innstillingar",
-      "needs_secret": "Treng ein øktnøkkel",
-      "telemetry": "Anonym telemetri",
-      "logging": "Logging",
-      "format": "Format",
-      "level": "Nivå",
-      "branding": "Profilering",
-      "customizations": "Tilpassingar",
-      "custom_assets": "Eigne ressursar er sette opp",
-      "defaults": "Brukar standardverdiar",
-      "company": "Namn på verksemda",
       "password_title": "Vel eit administratorpassord",
       "password_hint": "Du brukar dette for å logge inn på <code>{path}</code>. Minst 8 teikn.",
       "new_password": "Nytt passord",
@@ -4390,45 +4386,13 @@
     "back_to_reply": "Tilbake til svaret ditt"
   },
   "identities": {
-    "modal_title": "Administrer sendeidentitetar",
-    "create_new": "Ny identitet",
-    "edit_identity": "Rediger identitet",
-    "delete_confirm": "Slette denne identiteten? Dette kan ikkje angrast.",
-    "cannot_delete": "Denne identiteten kan ikkje slettast",
-    "primary_identity": "Primær",
-    "set_as_primary": "Set som primær",
-    "no_identities": "Fann ingen identitetar",
-    "display": {
-      "reply_to": "Reply-To:",
-      "bcc": "BCC:",
-      "signature": "Signatur:",
-      "preview": "Førehandsvising:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ugyldige e-postadresser: {emails}",
-      "unknown_error": "Ukjend feil"
+      "invalid_emails": "Ugyldige e-postadresser: {emails}"
     },
     "form": {
-      "name_label": "Visingsnamn",
-      "name_placeholder": "t.d. Jobb-e-post, Privat",
-      "name_required": "Namn er påkravd",
       "email_label": "E-postadresse",
       "email_placeholder": "din.epost@example.com",
-      "email_required": "E-postadresse er påkravd",
-      "email_invalid": "Skriv inn ei gyldig e-postadresse",
-      "email_immutable": "E-postadressa kan ikkje endrast etter at ho er oppretta",
-      "reply_to_label": "Reply-To (valfritt)",
-      "reply_to_placeholder": "anna@example.com",
-      "bcc_label": "Automatisk BCC (valfritt)",
-      "bcc_placeholder": "arkiv@example.com",
-      "text_signature_label": "Tekstsignatur",
-      "html_signature_label": "HTML-signatur",
-      "signature_byte_counter": "{bytes} / {max} byte",
-      "signature_byte_limit_reached": "Grensa på tenaren er nådd",
-      "save": "Lagre",
-      "cancel": "Avbryt",
-      "creating": "Opprettar...",
-      "updating": "Oppdaterer..."
+      "cancel": "Avbryt"
     },
     "sub_address": {
       "button_tooltip": "Bruk underadresse",
@@ -4453,9 +4417,7 @@
       "identity_name": "Sendt med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Slett",
-    "delete_confirm_title": "Slette identiteten?"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Vert lagd til når du sender",
@@ -4785,13 +4747,10 @@
     "form": {
       "create_title": "Ny kontakt",
       "edit_title": "Rediger kontakt",
-      "section_address_book": "Adressebok",
       "select_address_book": "Vel ei adressebok …",
-      "section_identity": "Namn og identitet",
       "contact_type": "Kontakttype",
       "type_person": "Person",
       "type_organization": "Organisasjon",
-      "section_work": "Arbeid og organisasjon",
       "prefix": "Tittel føre namnet",
       "prefix_placeholder": "Dr., hr., fru",
       "given_name": "Fornamn",
@@ -4823,8 +4782,9 @@
       "job_title_placeholder": "t.d. Programvareutviklar",
       "role": "Rolle",
       "role_placeholder": "t.d. Teamleiar",
-      "addresses": "Adresser",
       "add_address": "Legg til adresse",
+      "address": "Adresse",
+      "save_to": "Lagre i",
       "street": "Gate",
       "city": "Stad",
       "region": "Fylke / region",
@@ -4857,7 +4817,6 @@
       "category_add": "Legg til",
       "note": "Notat",
       "note_placeholder": "Legg til eit notat...",
-      "gender": "Kjønn",
       "gender_sex": "Biologisk kjønn",
       "gender_male": "Mann",
       "gender_female": "Kvinne",
@@ -4866,7 +4825,6 @@
       "gender_unknown": "Ukjend",
       "gender_identity": "Kjønnsidentitet",
       "gender_identity_placeholder": "Kjønnsidentitet...",
-      "calendar": "Kalender",
       "calendar_uri": "Kalender-URL",
       "scheduling_uri": "Planleggings-URL",
       "freebusy_uri": "Ledig/oppteken-URL",
@@ -4892,7 +4850,6 @@
       "delete": "Slett",
       "upload_photo": "Last opp bilete",
       "remove_photo": "Fjern bilete",
-      "photo_hint": "JPG eller PNG, opptil 10 MB. Vert skalert.",
       "photo_too_large": "Biletet er for stort (maks 10 MB)",
       "photo_invalid": "Ugyldig biletfil",
       "change_photo": "Endre",
@@ -4950,7 +4907,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 vald} other {# valde}}",
       "select_all": "Vel alle",
-      "delete": "Slett",
       "delete_confirm": "Slette {count, plural, one {1 kontakt} other {# kontaktar}}?",
       "deleted": "{count, plural, one {1 kontakt sletta} other {# kontaktar sletta}}",
       "add_to_group": "Legg til i gruppe",
@@ -4959,7 +4915,6 @@
       "adding_contacts": "Legg til {count, plural, one {1 kontakt} other {# kontaktar}}",
       "moving_contacts": "Flyttar {count, plural, one {1 kontakt} other {# kontaktar}}",
       "added_to_group": "Kontaktar lagde til i gruppa",
-      "export": "Eksporter",
       "clear": "Fjern val"
     },
     "toast": {
@@ -5130,11 +5085,12 @@
       "description": "Skildring",
       "location": "Stad",
       "meeting_link": "Møtelenkje",
+      "title_example": "Teamlunsj",
+      "location_example": "Hovudkontoret, rom 2",
       "start_date": "Startdato",
       "end_date": "Sluttdato",
       "start_time": "Starttid",
       "end_time": "Sluttid",
-      "all_day_event": "Heildagshending",
       "calendar_select": "Kalender",
       "show_as": "Vis som",
       "show_as_busy": "Oppteken",
@@ -5160,11 +5116,12 @@
       "cancel": "Avbryt",
       "color": "Farge",
       "expand": "Utvid",
-      "restore_size": "Gjenopprett storleik"
+      "restore_size": "Gjenopprett storleik",
+      "find_a_time": "Finn eit tidspunkt",
+      "description_example": "Agenda, lenkjer, notat"
     },
     "participants": {
       "availability": {
-        "title": "Tilgjenge",
         "free": "Ledig",
         "busy": "Oppteken",
         "tentative": "Førebels",
@@ -5172,7 +5129,9 @@
         "unknown": "Ikkje ein brukar på denne tenaren",
         "error": "Klarte ikkje sjekke",
         "checking": "Sjekkar …",
-        "unavailable_on_server": "Ledig/oppteken er ikkje tilgjengeleg på denne tenaren"
+        "unavailable_on_server": "Ledig/oppteken er ikkje tilgjengeleg på denne tenaren",
+        "busy_at": "Oppteken {time}",
+        "tentative_at": "Førebels {time}"
       },
       "title": "Deltakarar",
       "add": "Legg til deltakar",
@@ -5188,11 +5147,10 @@
       "needs_action": "Treng handling",
       "remove": "Fjern",
       "edit": "Rediger",
-      "email_placeholder": "Legg til e-postadresse eller søk i kontaktar",
+      "email_placeholder": "Namn eller e-postadresse",
       "send_invitations": "Send invitasjonar til deltakarane",
       "status_summary": "{accepted} har godteke, {pending} ventar",
       "invited_by": "Invitasjon frå {name}",
-      "respond_below": "Svar med knappane nedanfor",
       "rsvp_label": "Svaret ditt",
       "cancel_notification": "Deltakarane får beskjed om avlysinga",
       "you_organizer": "Du er arrangøren",
@@ -5470,6 +5428,11 @@
       "add_title": "Legg til tittel",
       "more_options": "Fleire val"
     },
+    "resources": {
+      "title": "Rom og ressursar",
+      "capacity": "Kapasitet",
+      "note": "Send invitasjonen. Reservasjonen blir stadfesta når ressursen godtek han."
+    },
     "nav_prev": "Førre",
     "nav_next": "Neste",
     "nav_open_menu": "Opne menyen",
@@ -5714,7 +5677,7 @@
     "caldav_title": "Adresse for andre appar (CalDAV)",
     "caldav_hint": "Legg til denne adressa i Thunderbird, Apple Calendar eller DAVx⁵ for å synkronisere kalendrane dine.",
     "caldav_shared_by": "Delt av {name}:",
-    "freebusy_description": "Den du deler med, ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Føreslå tider brukar det."
+    "freebusy_description": "Den du deler med, ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Finn eit tidspunkt brukar det."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -5828,7 +5791,7 @@
     "error": "Klarte ikkje dele ledig/oppteken for deg. Prøv igjen.",
     "group_label": "Gruppe",
     "title": "Ledig/oppteken",
-    "description": "Kollegaer i gruppa ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Føreslå tider brukar det."
+    "description": "Kollegaer i gruppa ser når du er oppteken, ikkje kva hendingane dine er. Funksjonen Finn eit tidspunkt brukar det."
   },
   "ux_pim_cimport": {
     "file_hint": "Klikk for å velje ei vCard- eller CSV-fil",
@@ -5913,42 +5876,33 @@
     "undo_failed": "Samanslåinga kunne ikkje angrast fullstendig."
   },
   "find_time": {
-    "suggest": "Føreslå tider",
     "searching": "Leitar etter ledige tider",
-    "slots_title": "Ledig for alle Bulwark kunne sjekke",
     "slot": "{day}, {start} til {end}",
     "none": "Ingen ledig tid dei neste 10 arbeidsdagane.",
-    "picked": "Hendinga er flytta til {slot}",
     "rate_limited": "For mange oppslag det siste minuttet. Prøv igjen om eit minutt.",
     "unavailable": "Ledig/oppteken er ikkje tilgjengeleg på denne tenaren, så Bulwark kan ikkje føreslå tider.",
-    "not_checked": "Ikkje sjekka:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "utanfor organisasjonen din",
     "reason_unknown": "opptekne tider er ukjende",
     "reason_not_found": "finst ikkje på denne tenaren",
     "reason_error": "kunne ikkje sjekkast",
     "unknown_note": "Bulwark ser berre opptekne tider i kalendrar som er delte med deg. For desse personane kan han ikkje skilje ledig frå ikkje delt.",
     "directory_off": "Bulwark kan ikkje slå opp folk på denne tenaren. Administratoren din kan slå på katalogspørringar i Stalwart.",
-    "not_looked_up": "Klarte ikkje slå opp denne adressa",
-    "found": "Ledige tider funne: {count}",
-    "optional_ignored": "Opptekne tider for valfrie deltakarar vert ikkje rekna med."
+    "not_looked_up": "Klarte ikkje slå opp denne adressa"
   },
   "scheduling_assistant": {
-    "open": "Tilgjenge…",
     "title": "Tilgjenge",
-    "description": "Klikk i rutenettet eller dra hendinga for å flytte henne. Dra i slutten for å endre lengda.",
-    "previous_day": "Førre dag",
-    "next_day": "Neste dag",
     "you": "Deg",
-    "everyone": "Alle deltakarar",
-    "optional": "Valfri",
     "event": "Hending: {time}",
     "keyboard_hint": "Piltastane flyttar hendinga 15 minutt. Med Shift endrar dei lengda.",
-    "use_time": "Bruk dette tidspunktet",
     "loading": "Hentar opptekne tider…",
-    "outside_hours": "Utanfor arbeidstida",
-    "everyone_free": "Alle ledige",
-    "not_checked": "Ukjend"
+    "you_busy": "Du er oppteken {time}.",
+    "you_maybe": "Du er kanskje oppteken {time}.",
+    "person_busy": "{name} er oppteken {time}.",
+    "person_maybe": "{name} er kanskje oppteken {time}.",
+    "all_free": "Alle er ledige på dette tidspunktet.",
+    "free_at": "Alle er ledige kl. <times></times>.",
+    "none_free": "Det finst ikkje noko tidspunkt denne dagen der alle er ledige.",
+    "find_next": "Finn neste ledige tidspunkt"
   },
   "share_notifications": {
     "someone": "Nokon",
@@ -6329,6 +6283,7 @@
     "migration_title": "Oppdaterer filene dine …",
     "migration_description": "Ordnar mapper og filer i rett struktur. Dette skjer berre éin gong.",
     "new": "Ny",
+    "upload": "Last opp",
     "my_files": "Filene mine",
     "folders": "Mapper",
     "files_heading": "Filer",
@@ -6340,7 +6295,6 @@
     "sidebar_hint": "Stjernemerk mapper og opne filer for å finne dei her.",
     "breadcrumbs": "Mappesti",
     "show_path": "Vis gøymde mapper i stien",
-    "selection_actions": "Handlingar for valde element",
     "selected_count": "{count, plural, one {1 vald} other {# valde}}",
     "clear_selection": "Fjern val",
     "select_all": "Vel alle",
@@ -7021,7 +6975,7 @@
   "connector_link": {
     "opening": "Opnar …",
     "unknown_title": "Denne lenkja er nyare enn denne {name}",
-    "unknown_body": "Ho opnar noko versjon {version} ikkje kjenner til. Å oppdatere {name} bør lære han det.",
+    "unknown_body": "Ho opnar noko denne versjonen ikkje kjenner til. Å oppdatere {name} bør lære han det.",
     "malformed_title": "Den lenkja er ikkje heilt rett",
     "malformed_body": "Ho ber om {label}, men {param} manglar eller er feil forma. Ingenting vart opna.",
     "open_app": "Opne {name}"
@@ -7558,6 +7512,9 @@
     "title": "Kommando-palett",
     "open": "Opne kommando-paletten",
     "placeholder": "Skriv inn ein kommando",
+    "placeholder_folders": "Skriv ein kommando eller ei mappe",
+    "group_general": "Generelt",
+    "in_place": "i {name}",
     "no_results": "Ingen treffande kommandoar",
     "go_to": "Gå til {name}",
     "go_to_settings_page": "Gå til {name} innstillingar",
@@ -8083,6 +8040,11 @@
     "failed": "Windows Hello låste ikkje opp appen. Skriv inn PIN-koden din.",
     "gone": "Windows Hello låser ikkje lenger opp appen på denne datamaskina. Skriv inn PIN-koden din."
   },
+  "appLockSealing": {
+    "classical_notice": "Nokre element vart låste med eldre kryptering fordi ein del av appen ikkje kunne lastast inn. Dei er opne igjen no.",
+    "pin_change_code_missing": "PIN-koden vart ikkje endra fordi ein del av appen ikkje kunne lastast inn. Sjekk tilkoplinga og prøv igjen.",
+    "vault_busy": "Eit anna vindauge brukar applåsen. Prøv igjen om litt."
+  },
   "uxs_general": {
     "time_zone_common": "Vanlege tidssoner",
     "time_zone_all": "Alle tidssoner",
@@ -8107,33 +8069,39 @@
     },
     "addresses": {
       "description": "Adressene du kan sende frå, kvar med sitt eige namn og signatur.",
-      "label": "Dine adresser",
-      "count": "{count, plural, =0 {Ingen adresser enno} one {# adresse} other {# adresser}}",
-      "manage": "Rediger adresser …",
-      "modal_title": "E-postadressene dine",
+      "title": "Adresser og signaturar",
+      "offer_label": "Bruk for ny e-post",
+      "offer_hint": "Av: berre brukt til å svare på e-post send til denne adressa.",
+      "reply_to": "Svaradresse",
+      "reply_to_placeholder": "Same som avsendar",
+      "bcc": "Alltid blindkopi til",
+      "bcc_placeholder": "Ingen",
+      "default_label": "Standardadresse",
+      "default_is": "Dette er standardadressa di",
+      "default_set": "Gjer til standard",
+      "delete": "Slett adresse",
+      "delete_message": "Du kan ikkje lenger sende frå {address}.",
+      "cannot_delete": "Tenaren styrer denne adressa. Ho kan ikkje slettast.",
+      "delete_failed": "Adressa kunne ikkje slettast. Prøv igjen.",
+      "add_failed": "Adressa kunne ikkje leggjast til. {reason}",
+      "save_failed": "Endringa kunne ikkje lagrast. Prøv igjen.",
+      "filter": "Filtrer adresser",
+      "none": "Det finst enno inga adresse å sende frå.",
       "add": "Legg til adresse",
-      "edit": "Rediger adresse",
       "added": "Adresse lagt til.",
       "saved": "Adresse lagra.",
       "deleted": "Adresse sletta.",
-      "delete_title": "Slett denne adressa?",
-      "offer_new_mail": "Tilby for ny e-post. Av: berre brukt til å svare på e-post send til denne adressa.",
-      "offer_new_mail_named": "Tilby {address} for ny e-post"
+      "delete_title": "Slett denne adressa?"
     },
     "signatures": {
       "title": "Signaturar",
-      "description": "Lagt til på slutten av meldingane du skriv. Kvar adresse har si eiga eller brukar signaturen til ei anna adresse.",
+      "link_description": "Kvar adresse har sin eigen signatur, på Konto-sida.",
       "saved": "Signatur lagra.",
       "error": "Signaturen kunne ikkje lagrast. Prøv på nytt.",
-      "no_addresses": "Det finst enno inga adresse å sende frå.",
       "use_label": "Signatur",
       "own": "Si eiga signatur",
       "same_as": "Same som {address}",
-      "shared_note": "Brukar signaturen til {address}. Rediger han der.",
-      "edit": "Rediger",
-      "done": "Ferdig",
-      "filter": "Filtrer adresser",
-      "empty": "Ingen signatur"
+      "shared_note": "Brukar signaturen til {address}. Rediger han der."
     },
     "search": {
       "addresses": "identitet identitetar alias alias avsendar avsendar adresse frå adresse frå namn",
@@ -8791,6 +8759,15 @@
     "help": "Superbrukarar på denne tenaren loggar inn på administrasjonspanelet utan administratorpassordet, slik som dei på hovud-JMAP-tenaren. Slå det berre på for ein tenar du driv sjølv."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegert tilgang",
+      "title": "Administratorøkter",
+      "scope": "Berre dei valde øktene i kontrollpanelet til Bulwark vert avslutta. Øktene på e-posttenaren og hos identitetsleverandøren held fram.",
+      "retry": "Oppdater for å sjå opne økter.",
+      "ended": "Logga ut",
+      "current": "Denne økta",
+      "active": "Sist aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brukarar",
@@ -8798,7 +8775,6 @@
         "system": "System"
       },
       "labels": {
-        "dashboard": "Oversikt",
         "settings": "Tenar",
         "auth": "Autentisering",
         "branding": "Merkevare",
@@ -8824,7 +8800,6 @@
         "logs": "Revisjonslogg"
       },
       "descriptions": {
-        "dashboard": "Kva denne Bulwark køyrer, og kva som krev merksemd",
         "settings": "Korleis denne Bulwark koplar til, og kva innloggingssida tilbyr",
         "auth": "OAuth, eingongspålogging, administratortilgang og økttryggleik",
         "branding": "Logoar, fargar og firmaopplysningar, per domene ved behov",
@@ -8878,7 +8853,8 @@
           "push-relays": "Push-relé",
           "recipient-directory": "Mottakarkatalog",
           "sidebar-apps": "Standardappar i sidepanelet",
-          "restrictions": "Låste innstillingar"
+          "restrictions": "Låste innstillingar",
+          "simulation": "Simulering av retningslinjer"
         },
         "organisation": {
           "scopes": "Domene og grupper",
@@ -8917,6 +8893,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendrar",
+          "resources": "Rom og ressursar",
           "free-busy": "Deling av ledig/oppteken",
           "out-of-office": "Fråvær"
         },
@@ -8974,7 +8951,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY er sett, så du kan sjå innstillingane her, men ikkje lagre endringar. Endre dei i staden i dei monterte konfigurasjonsfilene eller i miljøet.",
       "pending_approvals": "{count, plural, one {# programtillegg ventar på godkjenning} other {# programtillegg ventar på godkjenning}}",
       "loading_panel": "Lastar administrasjonspanelet…",
-      "auth_failed": "Administratorautentiseringa feila"
+      "auth_failed": "Administratorautentiseringa feila",
+      "state_not_set": "Ikkje sett",
+      "state_password": "Passord",
+      "state_none": "Ingen",
+      "state_servers": "{count, plural, one {# server} other {# serverar}}",
+      "state_waiting": "{count} ventar",
+      "state_expired": "Gått ut",
+      "state_days_left": "{count, plural, one {# dag att} other {# dagar att}}",
+      "state_invalid": "Ugyldig",
+      "attention_jmap_title": "Ingen kan logge inn enno",
+      "attention_jmap_body": "Skriv inn URL-en til JMAP-serveren nedanfor. Det er adressa til Stalwart- eller ein annan JMAP-server.",
+      "state_up_to_date": "Oppdatert",
+      "state_update": "v{version} er tilgjengeleg",
+      "attention_session_secret": "SESSION_SECRET er ikkje sett eller brukar ein standardverdi. Øktene er ikkje trygge.",
+      "attention_admin_password": "ADMIN_PASSWORD er framleis sett i miljøvariablane. Fjern han no som hashen er trygt lagra.",
+      "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
+      "licence_expired": "utgått",
+      "licence_ends_in": "{count, plural, one {går ut om # dag} other {går ut om # dagar}}",
+      "licence_over": "{count, plural, one {# brukar fleire enn lisensiert} other {# brukarar fleire enn lisensiert}}",
+      "licence_sync_failed": "siste synkronisering mislukkast"
     },
     "common": {
       "revert": "Tilbakestill til standard",
@@ -8985,42 +8981,6 @@
       "unsaved_changes": "Ulagra endringar",
       "discard": "Forkast",
       "save_changes": "Lagre endringar"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET er ikkje sett eller brukar ein standardverdi. Øktene er ikkje trygge.",
-      "warning_admin_password": "ADMIN_PASSWORD er framleis sett i miljøvariablane. Fjern han no som hashen er trygt lagra.",
-      "accounts": "Kontoar",
-      "active_this_week": "{count} aktive denne veka",
-      "plugins": "Programtillegg",
-      "awaiting_approval": "{count} ventar på godkjenning",
-      "themes": "Tema",
-      "version": "Versjon",
-      "up_to_date": "Oppdatert",
-      "update_available": "v{version} er tilgjengeleg",
-      "server": "Tenar",
-      "application": "Applikasjon",
-      "storage": "Lagring",
-      "storage_local": "Lokale filer på denne tenaren",
-      "storage_unreachable": "Delt lager, lageret er ikkje tilgjengeleg",
-      "storage_shared": "{count, plural, one {Delt lager, # instans melde seg i løpet av siste minutt} other {Delt lager, # instansar melde seg i løpet av siste minutt}}",
-      "jmap_server": "JMAP-tenar",
-      "last_login": "Siste administratorinnlogging",
-      "never": "Aldri",
-      "settings_sync": "Synkronisering av innstillingar",
-      "settings_sync_description": "Synkroniser brukarinnstillingar på tvers av einingar",
-      "oauth": "OAuth",
-      "oauth_description": "Leverandør for OAuth-autentisering",
-      "stalwart": "Stalwart-integrasjon",
-      "stalwart_description": "Funksjonar i Stalwart-e-posttenaren",
-      "recent_activity": "Nyleg aktivitet",
-      "no_activity": "Ingen aktivitet registrert enno",
-      "all_entries": "Alle oppføringar",
-      "licence_attention": "Lisens: {parts}. Ingenting blir slått av.",
-      "licence_expired": "utgått",
-      "licence_ends_in": "{count, plural, one {går ut om # dag} other {går ut om # dagar}}",
-      "licence_over": "{count, plural, one {# brukar fleire enn lisensiert} other {# brukarar fleire enn lisensiert}}",
-      "licence_sync_failed": "siste synkronisering mislukkast",
-      "open_licence": "Opne lisens"
     },
     "org": {
       "applies_to": "Gjeld for",

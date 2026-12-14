@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { CurrentPinField, NewPinFields, newPinReady } from "@/components/app-lock/pin-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { ChevronDown } from "@/components/icons";
 import { useConfig } from "@/hooks/use-config";
 import {
   addOsUnlock,
@@ -50,6 +51,7 @@ export function AppLockSettings() {
   const tEdit = useTranslations("desktopEdit");
   const tGeneral = useTranslations("uxs_general");
   const tHello = useTranslations("appLockHello");
+  const tSealing = useTranslations("appLockSealing");
   // The desktop app has windows, no tabs.
   const desktop = useIsDesktopApp();
   const { appName } = useConfig();
@@ -89,6 +91,8 @@ export function AppLockSettings() {
     if (name === "PinBlockedError") return t("blocked_later");
     if (name === "PasskeyNoPrfError") return t("passkey_no_prf");
     if (name === "ObviousPinError") return t("pin_obvious");
+    if (name === "SealingCodeMissingError") return tSealing("pin_change_code_missing");
+    if (name === "VaultBusyError") return tSealing("vault_busy");
     if (name === "HelloError") {
       const reason = (failure as Error & { reason?: string }).reason;
       if (reason === "cancelled") return tHello("cancelled");
@@ -98,6 +102,11 @@ export function AppLockSettings() {
       return tHello("enable_failed");
     }
     return t("save_failed");
+  };
+
+  /** A removal outside a dialog: only a busy vault is worth a word, the rest shows in the switch. */
+  const sayIfBusy = (failure: unknown) => {
+    if ((failure as Error)?.name === "VaultBusyError") toast.error(tSealing("vault_busy"));
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -166,14 +175,18 @@ export function AppLockSettings() {
             checked={hello.on}
             onChange={(next) => {
               if (next) setPending("hello");
-              else void disableHello().catch(() => {}).then(refreshMethods);
+              else void disableHello().catch(sayIfBusy).then(refreshMethods);
             }}
             testId="app-lock-hello-switch"
           />
         </SettingItem>
       )}
-      <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer select-none text-foreground">{tGeneral("app_lock_protects_toggle")}</summary>
+      <details className="group text-xs text-muted-foreground">
+        {/* The same chevron and weight as the other show-more links, not the browser's triangle. */}
+        <summary className="inline-flex cursor-pointer select-none items-center list-none font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="w-3.5 h-3.5 me-1 transition-transform group-open:rotate-180" />
+          {tGeneral("app_lock_protects_toggle")}
+        </summary>
         <p className="mt-1" data-testid="app-lock-protects">{t("protects_desc")}</p>
         {hello.shown && <p className="mt-1" data-testid="app-lock-protects-hello">{tHello("protects")}</p>}
       </details>
@@ -216,7 +229,7 @@ export function AppLockSettings() {
           {passkeysPossible() && (
             <SettingItem label={t("passkey_label")} description={t("passkey_desc")}>
               {passkey ? (
-                <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => void removePasskey().then(refreshMethods)}>{t("passkey_remove")}</Button>
+                <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => void removePasskey().catch(sayIfBusy).then(refreshMethods)}>{t("passkey_remove")}</Button>
               ) : (
                 <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => setPending("passkey")} data-testid="app-lock-add-passkey">{t("passkey_add")}</Button>
               )}

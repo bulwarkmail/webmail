@@ -77,6 +77,15 @@ describe('signature-utils', () => {
       expect(plainTextBodyWithoutSignature(saved, identity)).toBe('Hello Mr.');
     });
 
+    it('keeps hyphens that end the last line the user wrote', () => {
+      for (const text of ['B--', 'Hello\n----------', 'See you -- ']) {
+        const saved = appendPlainTextSignature(text, identity, { separator: false });
+        expect(plainTextBodyWithoutSignature(saved, identity)).toBe(text.trimEnd());
+      }
+      const separated = appendPlainTextSignature('Hello\n----------', identity);
+      expect(plainTextBodyWithoutSignature(separated, identity)).toBe('Hello\n----------');
+    });
+
     it('leaves a body that does not end with the signature untouched', () => {
       expect(plainTextBodyWithoutSignature('Hello Mr.', identity)).toBe('Hello Mr.');
     });

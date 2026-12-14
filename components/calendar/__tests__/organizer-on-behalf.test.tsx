@@ -9,11 +9,6 @@ import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/ty
 // owner's participant has sentBy the delegate. Stalwart 1.0.3 sends the
 // invitations from the owner with ORGANIZER;SENT-BY (reporter's live test).
 
-vi.mock('../participant-availability', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../participant-availability')>()),
-  ParticipantAvailability: () => null,
-}));
-
 afterEach(cleanup);
 
 const rights = {
@@ -84,6 +79,9 @@ describe('the Organizer choice in the event editor', () => {
     const field = screen.getByPlaceholderText('email_placeholder');
     fireEvent.change(field, { target: { value: 'guest@example.net' } });
     fireEvent.keyDown(field, { key: 'Enter' });
+    // The choice sits under More options.
+    const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
+    if (more) fireEvent.click(more);
     const choice = screen.queryByLabelText('participants.organizer') as HTMLSelectElement | null;
     if (pick) fireEvent.change(choice!, { target: { value: pick } });
     fireEvent.click(screen.getByText('form.save'));

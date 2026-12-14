@@ -1,10 +1,11 @@
 "use client";
 
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
-import { useTranslations, useMessages } from 'next-intl';
+import { useTranslations, useMessages, useLocale } from 'next-intl';
 import {
   ArrowLeft,
   ChevronRight,
@@ -55,12 +56,14 @@ import { RECOVERY_SETTINGS_TAB } from '@/lib/recovery/archived-items';
 import { useRestriction } from '@/hooks/use-restriction';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { offersForSlot as pluginOffersForSlot, subscribe as pluginRegistrySubscribe, get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
+import { pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
 import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
 import { useDeepLinkUrl } from '@/hooks/use-deep-link-url';
 import { useProInterfaceActive } from '@/components/pro/pro-interface-redirect';
-import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAuthGate } from '@/hooks/use-auth-gate';
 import { useEmailStore } from '@/stores/email-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
@@ -80,7 +83,7 @@ import { ResizeHandle } from '@/components/layout/resize-handle';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';
 import { usePolicyStore } from '@/stores/policy-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import {
   type SettingsSearchEntry,
   type SettingsSearchTab,
@@ -276,12 +279,11 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const tDelegates = useTranslations('delegates');
   const tPalette = useTranslations('command_palette');
   const skeletonLabels = useSkeletonLabels();
-  const { client, isAuthenticated, logout, checkAuth, isLoading: authLoading } = useAuthStore();
+  const { client, isAuthenticated, logout } = useAuthStore();
   const { showAppsModal, inlineApp, handleManageApps, handleInlineApp, closeInlineApp, closeAppsModal } = useSidebarApps();
   const isEmbedded = useIsEmbedded();
   // Mountain View's desktop chrome: its top bar in place of the left rail.
   const mvShell = useMountainViewShell(isEmbedded);
-  const [initialCheckDone, setInitialCheckDone] = useState(() => useAuthStore.getState().isAuthenticated && !!useAuthStore.getState().client);
   const { quota, isPushConnected } = useEmailStore();
   const { stalwartFeaturesEnabled, appName: configAppName } = useConfig();
   const appName = productName(configAppName);
@@ -326,6 +328,12 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   );
   const pluginPageIds = useMemo(() => new Set(pluginPageOffers.map((offer) => offer.pluginId)), [pluginPageOffers]);
   const pluginSectionIds = useMemo(() => new Set(pluginSettingsOffers.map((offer) => offer.pluginId)), [pluginSettingsOffers]);
+  // A plugin's entry carries its name, translated when its locales have it.
+  const locale = useLocale();
+  const pluginTabLabel = (pluginId: string): string => {
+    const active = getActivePlugin(pluginId);
+    return (active && pluginName(active.plugin, locale)) || pluginId;
+  };
   // Consume the one-shot deep-link key so a section gear only steers this one
   // open, never the persisted default for future Settings-button clicks.
   useEffect(() => {
@@ -466,30 +474,14 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown]);
 
   // Sidebar resize state
-  const [settingsSidebarWidth, setSettingsSidebarWidth] = useState(() => {
-    try { const v = localStorage.getItem('settings-sidebar-width'); return v ? Number(v) : 256; } catch { return 256; }
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartWidth = useRef(256);
+  const sidebarPane = usePaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);
   const attachMobileList = useCallback((el: HTMLElement | null) => {
     if (el) el.scrollTop = mobileListScrollTop.current;
   }, []);
 
-  // Check auth on mount – skip when already authenticated so that navigating
-  // between routes doesn't retrigger checkAuth's transient `{ client: null,
-  // isLoading: true }` reset, which was flashing the spinner on every nav.
-  useEffect(() => {
-    const state = useAuthStore.getState();
-    if (state.isAuthenticated && state.client) {
-      setInitialCheckDone(true);
-      return;
-    }
-    checkAuth().finally(() => {
-      setInitialCheckDone(true);
-    });
-  }, [checkAuth]);
+  useAuthGate();
 
   // Listen for tab change events from child components (with legacy
   // migration). The detail is a tab id, or `{ tab, section }` to land on one
@@ -546,12 +538,6 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // leaks into the next visit or another session.
   useEffect(() => () => clearManagedAccount(), [clearManagedAccount]);
 
-  useEffect(() => {
-    if (initialCheckDone && !isAuthenticated && !authLoading) {
-      saveRedirectAfterLogin();
-      redirectToLogin();
-    }
-  }, [initialCheckDone, isAuthenticated, authLoading]);
 
   // Sync the mobile submenu view with browser history so the system back
   // button (or gesture) returns to the settings list before exiting /settings.
@@ -788,14 +774,14 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     // with both gets the page entry only, with the section on its page.
     ...pluginPageOffers.map((offer): TabDef => ({
       id: `${PLUGIN_PAGE_PREFIX}${offer.pluginId}` as PluginPageTabId,
-      label: getActivePlugin(offer.pluginId)?.plugin.name || offer.pluginId,
+      label: pluginTabLabel(offer.pluginId),
       icon: Puzzle,
       group: 'apps',
       sub: true,
     })),
     ...pluginSettingsOffers.filter((offer) => !pluginPageIds.has(offer.pluginId)).map((offer): TabDef => ({
       id: `plugin:${offer.pluginId}` as PluginTabId,
-      label: getActivePlugin(offer.pluginId)?.plugin.name ?? offer.pluginId,
+      label: pluginTabLabel(offer.pluginId),
       icon: Puzzle,
       group: 'apps',
       sub: true,
@@ -922,6 +908,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     tSidebar('settings'),
     visibleTabs.map((tab) => ({
       id: `go-${tab.id}`,
+      kind: 'place' as const,
       label: APP_SETTINGS_TABS.has(tab.id)
         ? tPalette('go_to_settings_page', { name: tab.label })
         : tPalette('go_to', { name: tab.label }),
@@ -1240,9 +1227,9 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
           "border-e border-border bg-secondary flex flex-col",
           // A compact desktop keeps more of its width for the page.
           "max-lg:max-w-52",
-          !isResizing && "transition-[width] duration-300"
+          !sidebarPane.isResizing && "transition-[width] duration-300"
         )}
-        style={{ width: `${settingsSidebarWidth}px` }}
+        style={{ width: `${sidebarPane.width}px` }}
       >
         {!proInterface && (
           // Same h-14 box as the mail sidebar's account switcher, so the apps line up.
@@ -1342,16 +1329,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
 
       <ResizeHandle
         pane="sidebar"
-        value={settingsSidebarWidth}
-        min={180}
-        max={400}
-        onResizeStart={() => { dragStartWidth.current = settingsSidebarWidth; setIsResizing(true); }}
-        onResize={(delta) => setSettingsSidebarWidth(Math.max(180, Math.min(400, dragStartWidth.current + delta)))}
-        onResizeEnd={() => {
-          setIsResizing(false);
-          localStorage.setItem('settings-sidebar-width', String(settingsSidebarWidth));
-        }}
-        onDoubleClick={() => { setSettingsSidebarWidth(256); localStorage.setItem('settings-sidebar-width', '256'); }}
+        {...sidebarPane.handleProps}
       />
 
       {/* The page under a row with its name and the plugin side panel's

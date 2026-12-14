@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useCalendarStore, reconcileSelectedIds } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import { reconcileSelectedIds } from '@/stores/calendar/slices/visibility';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar } from '@/lib/jmap/types';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';

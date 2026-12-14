@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useSettingsStore, migrateSettings, migrateAttachmentKeywordsDefault } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { migrateSettings, migrateAttachmentKeywordsDefault } from '../settings-migrations';
 
 // #1672: common German phrasings ("in der Anlage", "beigefügt", ...) didn't
 // trigger the attachment reminder.

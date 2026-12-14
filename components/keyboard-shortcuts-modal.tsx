@@ -17,7 +17,7 @@ import {
 import { isApplePlatform, shortcutAlternatives } from "@/lib/shortcut-keys";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { useSettingsStore } from "@/stores/settings-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { usePathname } from "@/i18n/navigation";
 import { useTour } from "@/components/tour/tour-provider";
 import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";

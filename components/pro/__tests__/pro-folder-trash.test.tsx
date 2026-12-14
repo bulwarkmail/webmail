@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { rememberedTrashOrigin } from '@/lib/trash-origin';
@@ -48,7 +49,7 @@ let read: ReturnType<typeof deferred<void>>;
 let restore: ReturnType<typeof deferred<void>>;
 let clients: ReturnType<typeof makeClient>[];
 function makeClient(owner = 'owner') {
-  return {
+  return makeClientDouble({
     getAccountId: () => owner, getSieveAccountId: () => null, getUsername: () => 'reader@example.invalid',
     getEmails: vi.fn(async (mailbox?: string, account?: string) => {
       const id = account && account !== owner ? `${account}:${mailbox}` : mailbox;
@@ -69,7 +70,7 @@ function makeClient(owner = 'owner') {
     }),
     deleteEmail: vi.fn(async () => { throw new Error('Permanent delete forbidden'); }),
     batchDeleteEmails: vi.fn(async () => { throw new Error('Permanent batch delete forbidden'); }),
-  };
+  });
 }
 let client: ReturnType<typeof makeClient>;
 const spyOnErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});

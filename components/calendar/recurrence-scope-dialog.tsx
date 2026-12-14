@@ -2,10 +2,9 @@
 
 import { useState, useId } from "react";
 import { useTranslations } from "next-intl";
-import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { ModalShell } from "@/components/ui/modal-shell";
 import { Button } from "@/components/ui/button";
 import { Repeat, Trash2 } from "@/components/icons";
-import { ModalWindow } from "@/components/ui/dialog-surface";
 
 export type RecurrenceEditScope = "this" | "this_and_future" | "all";
 
@@ -40,11 +39,6 @@ export function RecurrenceScopeDialog({
   const id = useId();
   const [selected, setSelected] = useState<RecurrenceEditScope>("this");
 
-  const dialogRef = useFocusTrap({
-    isActive: isOpen,
-    onEscape: onClose,
-    restoreFocus: true,
-  });
 
   if (!isOpen) return null;
 
@@ -66,78 +60,74 @@ export function RecurrenceScopeDialog({
     : isRsvp ? t("rsvp_title") : t(isTask ? "edit_task_title" : "edit_title");
 
   return (
-    <ModalWindow title={title} onClose={onClose}>
-      <div data-modal-backdrop="" className="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center z-[60] p-4 animate-in fade-in duration-150">
-        <div
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`${id}-title`}
-          aria-describedby={`${id}-desc`}
-          className="bg-background border border-border rounded-lg shadow-xl w-full max-w-sm animate-in zoom-in-95 duration-200"
-        >
-          <div className="p-6">
-            <div className="flex items-start gap-3 mb-4">
-              <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-                isDelete ? "bg-destructive/10" : "bg-primary/10"
-              }`}>
-                {isDelete ? (
-                  <Trash2 className="w-5 h-5 text-destructive" />
-                ) : (
-                  <Repeat className="w-5 h-5 text-primary" />
-                )}
-              </div>
-              <div>
-                <h2 id={`${id}-title`} className="text-lg font-semibold">
-                  {title}
-                </h2>
-                {/* A delete says what goes with the chosen scope, and that it is for good. */}
-                <p id={`${id}-desc`} className="text-sm text-muted-foreground mt-1" aria-live="polite">
-                  {isDelete
-                    ? t(DELETE_MESSAGES[choice], { title: eventTitle })
-                    : isRsvp ? t("rsvp_description") : t(isTask ? "task_description" : "description")}
-                </p>
-                {note && <p className="text-sm text-muted-foreground mt-1">{note}</p>}
-              </div>
-            </div>
-
-            <div className="space-y-2" role="radiogroup" aria-labelledby={`${id}-title`}>
-              {options.map((option) => (
-                <label
-                  key={option.value}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer transition-colors ${
-                    choice === option.value
-                      ? "bg-primary/10 border border-primary/30"
-                      : "hover:bg-muted border border-transparent"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`${id}-scope`}
-                    value={option.value}
-                    checked={choice === option.value}
-                    onChange={() => setSelected(option.value)}
-                    className="accent-primary"
-                  />
-                  <span className="text-sm">{option.label}</span>
-                </label>
-              ))}
-            </div>
+    <ModalShell
+      title={title}
+      onClose={onClose}
+      labelledBy={`${id}-title`}
+      describedBy={`${id}-desc`}
+      backdropClassName="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center z-[60] p-4 animate-in fade-in duration-150"
+      className="bg-background border border-border rounded-lg shadow-xl w-full max-w-sm animate-in zoom-in-95 duration-200"
+    >
+      <div className="p-6">
+        <div className="flex items-start gap-3 mb-4">
+          <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
+            isDelete ? "bg-destructive/10" : "bg-primary/10"
+          }`}>
+            {isDelete ? (
+              <Trash2 className="w-5 h-5 text-destructive" />
+            ) : (
+              <Repeat className="w-5 h-5 text-primary" />
+            )}
           </div>
-
-          <div className="flex items-center justify-end gap-3 px-6 pb-6">
-            <Button variant="outline" onClick={onClose}>
-              {t("cancel")}
-            </Button>
-            <Button
-              variant={isDelete ? "destructive" : "default"}
-              onClick={() => onSelect(choice)}
-            >
-              {isDelete ? t("delete") : isRsvp ? t("respond") : t("save")}
-            </Button>
+          <div>
+            <h2 id={`${id}-title`} className="text-lg font-semibold">
+              {title}
+            </h2>
+            {/* A delete says what goes with the chosen scope, and that it is for good. */}
+            <p id={`${id}-desc`} className="text-sm text-muted-foreground mt-1" aria-live="polite">
+              {isDelete
+                ? t(DELETE_MESSAGES[choice], { title: eventTitle })
+                : isRsvp ? t("rsvp_description") : t(isTask ? "task_description" : "description")}
+            </p>
+            {note && <p className="text-sm text-muted-foreground mt-1">{note}</p>}
           </div>
         </div>
+
+        <div className="space-y-2" role="radiogroup" aria-labelledby={`${id}-title`}>
+          {options.map((option) => (
+            <label
+              key={option.value}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer transition-colors ${
+                choice === option.value
+                  ? "bg-primary/10 border border-primary/30"
+                  : "hover:bg-muted border border-transparent"
+              }`}
+            >
+              <input
+                type="radio"
+                name={`${id}-scope`}
+                value={option.value}
+                checked={choice === option.value}
+                onChange={() => setSelected(option.value)}
+                className="accent-primary"
+              />
+              <span className="text-sm">{option.label}</span>
+            </label>
+          ))}
+        </div>
       </div>
-    </ModalWindow>
+
+      <div className="flex items-center justify-end gap-3 px-6 pb-6">
+        <Button variant="outline" onClick={onClose}>
+          {t("cancel")}
+        </Button>
+        <Button
+          variant={isDelete ? "destructive" : "default"}
+          onClick={() => onSelect(choice)}
+        >
+          {isDelete ? t("delete") : isRsvp ? t("respond") : t("save")}
+        </Button>
+      </div>
+    </ModalShell>
   );
 }

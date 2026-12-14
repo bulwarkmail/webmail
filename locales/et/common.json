@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Hinda mõjutatud kontode arvu",
+    "description": "Sisesta igale reale üks konto ja selle järele konto rühmade aadressid. Eralda aadressid tühikute või komadega. Lubatud on kuni 5000 rida ja 512 KiB teksti. Bulwark kontrollib sinu brauseris ainult seda valimit. Jaotise sulgemisel valim kustutatakse.",
+    "sample": "Kontode ja rühmade aadressid",
+    "estimate": "Hinda mõju",
+    "clear": "Tühjenda valim",
+    "cancel": "Tühista",
+    "failed": "Mõju ei õnnestunud arvutada. Kontrolli valimit ja proovi uuesti.",
+    "limit": "Kasuta kuni 5000 rida ja 512 KiB teksti.",
+    "duplicate": "Real {line} olev konto kordub. Koonda selle rühmad ühele reale.",
+    "invalid": "Kontrolli aadresse real {line}. Igal real peab olema konto aadress ja kuni 4096 tähemärki.",
+    "empty": "Sisesta vähemalt üks konto.",
+    "result": "Valimi {total} kontost muutuksid kehtivad sätted {affected} kontol."
+  },
+  "guest_schedule": {
+    "loading": "Laadimine…",
+    "duration": "{minutes} min. Aegu kuvatakse ajavööndis {zone}.",
+    "poll": "Koosoleku aja küsitlus",
+    "closed": "Hääletamine on lõppenud.",
+    "unavailable": "Küsitlus pole saadaval. Kontrolli kutset või proovi hiljem uuesti.",
+    "deadline": "Hääletamise tähtaeg: {date}",
+    "saved": "Hääl on salvestatud. Saad seda muuta kuni hääletamise lõpuni.",
+    "failed": "Häält ei õnnestunud salvestada. Kontrolli, kas küsitlus on veel avatud.",
+    "yes": "Sobib",
+    "prefer": "Eelistan",
+    "no": "Ei sobi",
+    "save": "Salvesta hääl",
+    "booking": "Kohtumise taotlus",
+    "inactive": "See taotlus pole enam aktiivne. Kasuta algset linki või võta ühendust korraldajaga.",
+    "limit": "Taotluste piirarv on täis. Proovi hiljem uuesti.",
+    "conflict": "Aeg või taotlus on muutunud. Uusimate valikute nägemiseks värskenda lehte.",
+    "invalid": "Kontrolli oma e-posti aadressi ja kellaaega.",
+    "paused": "Leht või taotlus pole saadaval. Hoia link alles ja palu korraldajal broneerimislehti värskendada.",
+    "withdrawn": "Taotlus on tagasi võetud.",
+    "offline": "Taotlust ei õnnestunud laadida. Kontrolli linki ja proovi uuesti.",
+    "approved": "Korraldaja on taotluse kinnitanud",
+    "pending": "Ootab kinnitamist",
+    "receipt": "Salvesta selle privaatse lehe aadress, et saaksid oma taotlust vaadata. Igaüks, kellel on link, saab ootel taotlust hallata.",
+    "wait": "Oota kalendrikutset. Kohtumise muutmiseks või tühistamiseks vasta kutsele.",
+    "another": "Vali muu aeg",
+    "choose": "Vali aeg, mida soovid taotleda",
+    "email": "E-posti aadress kutse saatmiseks",
+    "approval": "Korraldaja peab enne kutse saatmist sinu taotluse kinnitama.",
+    "change": "Muuda taotlust",
+    "request": "Taotle kohtumist",
+    "empty": "Muid vabu aegu pole.",
+    "confirm": "Kinnita tagasivõtmine",
+    "withdraw": "Võta taotlus tagasi",
+    "refresh": "Värskenda"
+  },
   "meta_description": "Isehostitav veebipost e-kirjade, kalendri, kontaktide ja failide jaoks, põhineb JMAP-il",
   "login": {
     "title": "Veebipost",
@@ -50,19 +100,7 @@
     "or": "või",
     "sign_in_sso": "Logi sisse SSO-ga",
     "add_account_title": "Lisa konto",
-    "add_account_subtitle": "Logi sisse teise kontoga",
     "subtitle": "Logige oma kontole sisse",
-    "version": {
-      "details": "Versiooni üksikasjad",
-      "version_line": "Versioon: {value}",
-      "build_line": "Järk: {value}",
-      "latest_line": "Uusim: {value}",
-      "copy": "Kopeeri versiooniteave",
-      "security_update": "Saadaval on turvavärskendus",
-      "unsupported": "Seda versiooni enam ei toetata",
-      "new_version": "Saadaval on uus versioon",
-      "release_notes": "Väljalaskemärkmed"
-    },
     "cancel": "Tühista",
     "website": "Veebileht",
     "imprint": "Väljaandja andmed",
@@ -118,13 +156,6 @@
     "reason_max": "Sind logiti välja, sest seanss jõudis maksimaalse pikkuseni: {hours, plural, one {# tund} other {# tundi}}.",
     "drafts_not_saved": "Ühte või mitut avatud kirja ei õnnestunud mustandina salvestada.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekundit}} jäänud"
-  },
-  "totp_reauth": {
-    "title": "Seanss on aegunud",
-    "description": "Teie kaheastmelise tuvastuse kood on muutunud. Jätkamiseks sisestage autentimisrakendusest uus kood.",
-    "oauth_hint": "Et see küsimus ei korduks, paluge administraatoril lülitada sisse OAuth-sisselogimine (Stalwarti sisseehitatud OAuth või väline identiteedipakkuja).",
-    "code_label": "Autentimiskood",
-    "verify": "Kinnita"
   },
   "ux_p3_words": {
     "appearance_description": "Muuda rakenduse {appName} välimust.",
@@ -357,8 +388,6 @@
     "show_popular": "Populaarsed",
     "show_all": "Kõik",
     "no_icons_found": "Ikoone ei leitud",
-    "inline_badge": "Samas aknas",
-    "tab_badge": "Vahekaart",
     "show_on_mobile": "Näita mobiilis"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} vestlust",
     "no_conversations": "Vestlusi pole",
     "loading_more": "Laen rohkem kirju...",
-    "no_more_emails": "Rohkem kirju pole laadida",
     "batch_actions": {
       "select": "Vali kirjad",
       "select_row": "Vali {sender}: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Pole veel salvestatud. Bulwark proovib uuesti, kui server vastab."
   },
   "email_viewer": {
+    "copy_link_address": "Kopeeri lingi aadress",
     "read_receipt": {
       "prompt": "Saatja soovib teadet, kui avad selle kirja.",
       "send": "Saada kinnitus",
@@ -1082,6 +1111,7 @@
     "pick_required": "Vali klassifikatsioon",
     "required_hint": "Sinu organisatsioon nõuab klassifikatsiooni.",
     "required_toast": "Vali enne saatmist klassifikatsioon.",
+    "encryption_required": "See silt nõuab krüptimist. Lülita kirja koostamisel sisse S/MIME või OpenPGP.",
     "quick_reply_needs_label": "See vastus vajab klassifikatsiooni. Vali see siin ja saada siis.",
     "forward_needs_label": "Klassifikatsioon on nõutud. Saada kiri edasi kirjakoostajast.",
     "received_hint": "Selle määras saatja meiliprogramm. Klassifikatsiooni võib määrata igaüks, seega ei tõesta see midagi."
@@ -1167,6 +1197,8 @@
     "attach_from_device": "Laadi üles sellest seadmest",
     "templates_menu": "Mallid",
     "insert_template": "Lisa mall…",
+    "signature": "Allkiri",
+    "insert_signature": "Lisa allkiri",
     "options": "Valikud",
     "tags": "Sildid",
     "option_plain_text": "Lihttekst",
@@ -1202,6 +1234,7 @@
     "drop_files": "Manustamiseks lohista failid siia",
     "show_less": "Näita vähem",
     "send_failed": "Kirja saatmine ebaõnnestus",
+    "send_changed_while_sending": "Sõnum muutus saatmise ajal. Kontrolli seda ja saada uuesti.",
     "send_offline": "Paistab, et oled võrgust väljas. Kiri on alles, saada see uuesti, kui oled taas ühenduses.",
     "archive_after_reply_queued": "Kiri saadetakse, kui oled taas võrgus. Algne kiri jääb postkasti.",
     "send_timeout": "Server lakkas vastamast. Enne uuesti saatmist kontrolli oma saadetud kirjade kausta — sõnum võis siiski välja minna.",
@@ -1408,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "Ava",
     "reply_type": "Vastuse liik: {kind}",
-    "resize_reply": "Muuda vastuse suurust",
     "fields_menu": "Rohkem välju"
   },
   "confirm_dialog": {
@@ -1483,15 +1515,6 @@
     "email_tagged": "E-kiri märgistati",
     "emails_tagged": "{count} e-kirja märgistati",
     "tag_failed": "Märgistamine ebaõnnestus",
-    "identity_created": "Identiteet loodud",
-    "identity_updated": "Identiteet uuendatud",
-    "identity_deleted": "Identiteet kustutati",
-    "identity_set_primary": "Peamine identiteet uuendati",
-    "identity_create_failed": "Identiteedi loomine ebaõnnestus: {error}",
-    "identity_update_failed": "Identiteedi uuendamine ebaõnnestus: {error}",
-    "identity_delete_failed": "Identiteedi kustutamine ebaõnnestus: {error}",
-    "identity_unauthorized": "Sul ei ole õigust sellelt e-posti aadressilt saata",
-    "identity_not_found": "Identiteeti ei leitud",
     "vacation_saved": "Puhkusevastaja seaded salvestati",
     "vacation_save_failed": "Puhkusevastaja seadete salvestamine ebaõnnestus",
     "filters_saved": "Filtrid salvestatud",
@@ -1816,15 +1839,7 @@
         "description": "Peida kontovaliku menüü kaustade külgriba ülaosast. Kontosid saab endiselt vahetada alumiselt navigeerimisribalt."
       },
       "sidebar_account_switcher": {
-        "label": "Kontovahetaja külgriba ülaosas",
-        "description": "Näita kontovahetajat kaustade kohal ja ümmargust nuppu Koosta kirjade loendi kohal. Lülita see välja, et nupp Koosta oleks hoopis kaustade kohal."
-      },
-      "compose_placement": {
-        "label": "Nupp Koosta",
-        "description": "Kus nupp Koosta arvutis asub. Telefonis on see alati kirjade loendi kohal.",
-        "floating": "Kirjade loendi kohal",
-        "sidebar": "Kaustade riba ülaosas",
-        "rail": "Navigeerimisriba ülaosas"
+        "label": "Kontovahetaja külgriba ülaosas"
       },
       "show_rail_account_list": {
         "label": "Näita kontode avatare navigeerimisribal",
@@ -2234,7 +2249,7 @@
       },
       "reply_under_message": {
         "label": "Vastused kirja all",
-        "description": "Vastus või edasisaatmine avaneb oma kirja all ja kiri jääb selle kohal loetavaks. Väljalülitatuna täidab see uue kirja kombel kogu lugemispaani."
+        "description": "Vastus või edasisaatmine avaneb oma kirja all ja kiri volditakse selle kohal üheks reaks. Väljalülitatuna täidab see uue kirja kombel kogu lugemispaani."
       },
       "quick_reply": {
         "label": "Kiirvastus",
@@ -2302,6 +2317,10 @@
       "always_collapse_quotes": {
         "label": "Ahenda tsiteeritud tekst alati",
         "description": "Peidab tsiteeritud teksti ••• taha ka siis, kui sellele järgneb vastus või allkiri. Kui see on välja lülitatud, ahendatakse ainult kirja lõpus olev tsitaat."
+      },
+      "show_conversation": {
+        "label": "Näita kogu vestlust",
+        "description": "Avab kirja koos vestluse teiste kirjadega. Kui see on välja lülitatud, näidatakse ainult avatud kirja."
       },
       "external_content": {
         "label": "Väline sisu",
@@ -2544,9 +2563,6 @@
         "title": "Minuga jagatud",
         "description": "Grupi- ja jagatud kontod, mida saad hallata. Vali üks, et muuta selle filtreid, puhkusevastust, kalendreid ja kontakte.",
         "shared_label": "Jagatud konto"
-      },
-      "sections": {
-        "addresses": "E-posti aadressid"
       }
     },
     "scoped": {
@@ -2779,19 +2795,9 @@
       }
     },
     "identities": {
-      "description": "Halda e-posti aadresse, millelt saad kirju saata",
-      "identities_count": {
-        "label": "Sinu identiteedid",
-        "description": "Saatmiseks seadistatud e-posti aadressid",
-        "count_zero": "Identiteete pole",
-        "count_one": "1 identiteet",
-        "count_other": "{count} identiteeti"
-      },
-      "manage": "Halda identiteete",
       "sub_addressing": {
         "label": "Alamaadressimine",
-        "description": "Kasuta silte, näiteks user+tag@domain.com, sisenevate kirjade korraldamiseks",
-        "learn_more": "Loe lähemalt"
+        "description": "Kasuta silte, näiteks user+tag@domain.com, sisenevate kirjade korraldamiseks"
       }
     },
     "vacation": {
@@ -3198,7 +3204,6 @@
         "stop": "Ära rakenda järgmisi reegleid"
       },
       "move_to_folder": "Vali kaust",
-      "copy_to_folder": "Vali kaust",
       "forward_to": "Suuna edasi e-posti aadressile",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Hoia koopia",
@@ -3206,23 +3211,15 @@
       "forward_unavailable": "See server ei luba edastamist. Filtrireeglite edastustoimingutel pole mõju.",
       "reject_message": "Tagasilükkamise sõnum",
       "reject_placeholder": "Sinu kiri on tagasi lükatud",
-      "label_name": "Sildi nimi",
       "label_placeholder": "Vali silt",
       "header_name": "Päise nimi",
       "condition_value": "Tingimuse väärtus",
       "header_placeholder": "nt X-Mailing-List",
       "size_bytes": "Suurus baitides",
-      "system_managed": "Süsteemi hallatav reegel",
       "opaque_warning": "See skript on muudetud väljaspool visuaalset koostajat. Saadaval on ainult Sieve lähtekoodi redigeerimine.",
       "open_sieve_editor": "Ava Sieve lähtekoodi redaktor",
       "fetch_error": "Filtrite laadimine ebaõnnestus",
-      "expanded_view": "Laiendatud vaade",
-      "show_rule_details": "Näita iga reegli tingimusi ja toiminguid",
-      "expanded_view_description": "Näita filtrireegleid koos üksikasjalike tingimuste ja tegevuste plokkidega",
-      "if": "Kui",
       "then": "Siis",
-      "match_all_conditions": "kõik vastavad",
-      "match_any_condition": "mistahes vastab",
       "and": "ja",
       "or": "või",
       "cancel": "Tühista",
@@ -3242,11 +3239,6 @@
       "validation_action_reject": "Sisesta tagasilükkamise sõnum",
       "validation_header_name": "Päise nimes võivad olla ainult tähed A-Z, numbrid, sidekriipsud ja allkriipsud",
       "validation_regex": "See regulaaravaldis ei ole kehtiv",
-      "templates_section": "Alusta mallist",
-      "template_newsletters": "Liiguta uudiskirjad kausta",
-      "template_receipts": "Arhiveeri kviitungid automaatselt",
-      "template_important": "Märgi olulised kirjad",
-      "template_notifications": "Filtreeri teavitused",
       "sieve_editor": {
         "title": "Sieve skripti redaktor",
         "warning": "Sieve lähtekoodi muutmine võib visuaalse reeglite redigeerimise katki teha. Siin tehtud muudatused tühistavad visuaalse koostaja.",
@@ -3261,11 +3253,11 @@
         "overwrite_message": "See skript ei sisalda enam visuaalses redaktoris loodud reegleid. Salvestamine asendab need ja seda ei saa tagasi võtta.",
         "validation_failed": "Valideerimispäring ebaõnnestus"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# tingimus} other {# tingimust}}",
-        "actions_count": "{count, plural, one {# tegevus} other {# tegevust}}"
-      },
-      "origin_external": "Väline",
+      "and_more": "ja veel {count}",
+      "script_rule": "Kirjutatud skriptina",
+      "made_elsewhere": "Tehtud teises rakenduses",
+      "show_script": "Näita skripti",
+      "script_mode_title": "Sinu filtrid on skript",
       "managed_by_tooltip": "Hallatud {source} poolt. Muuda seda vastavas rakenduses või kasuta Sieve lähtekoodi redaktorit.",
       "server_rules": "Serveri reeglid",
       "server_rules_description": "Need lisas sinu e-posti teenuse pakkuja. Need käivituvad enne sinu filtreid ja neid ei saa siin muuta.",
@@ -3286,7 +3278,6 @@
       "suggest_cc": "Koopia: {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Ajavahemik",
       "period_start": "Alguskuupäev",
       "period_end": "Lõppkuupäev",
       "validation_period_order": "Lõppkuupäev peab olema pärast alguskuupäeva",
@@ -3332,7 +3323,28 @@
         "trash_confirm": "{count, plural, one {See teisaldab # olemasoleva kirja prügikasti.} other {See teisaldab # olemasolevat kirja prügikasti.}}",
         "trash_confirm_partial": "{count, plural, =0 {See teisaldab prügikasti kõik olemasolevad kirjad, mis reegliga sobivad.} other {See teisaldab #+ olemasolevat kirja prügikasti.}}",
         "trash_button": "Salvesta ja teisalda prügikasti",
-        "delivered_to_new_only": "See reegel toimib ainult uute kirjade puhul. Kohale toimetatud kiri ei säilita aadressi, kuhu see toimetati."
+        "delivered_to_new_only": "See reegel toimib ainult uute kirjade puhul. Kohale toimetatud kiri ei säilita aadressi, kuhu see toimetati.",
+        "pick_question": "Mis peaks osa sinu uute kirjadega juhtuma?",
+        "intent_move": "Teisalda kirjad kausta",
+        "intent_move_hint": "Näiteks uudiskirjad kausta Uudiskirjad",
+        "intent_tag": "Märgista teema kirjad",
+        "intent_tag_hint": "Teema sõnade järgi",
+        "intent_star": "Tähista olulise inimese kirjad tärniga",
+        "intent_star_hint": "Et need loendis silma paistaksid",
+        "intent_read": "Märgi kirjad loetuks",
+        "intent_read_hint": "Need saabuvad, kuid ei loe uuena",
+        "intent_forward": "Suuna kirjad teisele aadressile",
+        "intent_forward_hint": "Koopiaga või ilma",
+        "intent_delete": "Kustuta saatja kirjad",
+        "intent_delete_hint": "Need lähevad prügikasti, mitte postkasti",
+        "intent_other": "Midagi muud",
+        "intent_other_hint": "Kombineeri oma tingimusi ja toiminguid",
+        "what_happens": "Mis juhtub",
+        "which_mail": "Millised kirjad",
+        "add_action": "Lisa toiming",
+        "remove_action": "Eemalda: {action}",
+        "more_options": "Rohkem valikuid",
+        "back": "Tagasi"
       }
     },
     "templates": {
@@ -3889,7 +3901,6 @@
   },
   "setup": {
     "title": "Bulwark Webmaili seadistamine",
-    "subtitle": "Seadista oma veebipostiteenus brauseris.",
     "loading": "Laadimine…",
     "back": "Tagasi",
     "next": "Edasi",
@@ -3897,18 +3908,24 @@
     "show": "Näita",
     "hide": "Peida",
     "remove": "Eemalda",
-    "on": "Sees",
-    "off": "Väljas",
     "dismiss": "Sulge",
     "unknown_error": "Tundmatu viga",
     "steps": {
-      "welcome": "Tere tulemast",
-      "server": "Server",
+      "server": "E-posti server",
       "auth": "Sisselogimine",
-      "security": "Turvalisus",
-      "logging": "Logimine",
-      "branding": "Kujundus",
-      "review": "Ülevaade"
+      "password": "Administraatori parool"
+    },
+    "more": {
+      "title": "Rohkem seadeid",
+      "secret_own": "Oma seansi saladus",
+      "logs": "logid {format}-vormingus alates tasemest {level}",
+      "branding_default": "Bulwarki kujundus",
+      "branding_custom": "oma kujundus",
+      "sync_off": "seadete sünkroonimine väljas",
+      "telemetry_on": "kasutusstatistika sees",
+      "locked": "seadistus lukustatud",
+      "save_failed": "{section} salvestamine ebaõnnestus: {reason}",
+      "secret_too_short": "Seansi saladus peab olema vähemalt {count} märki. Looge uus või kleepige pikem."
     },
     "read_only": {
       "title": "Seadistus on kirjutuskaitstud",
@@ -3918,8 +3935,8 @@
       "title": "Kõik on valmis",
       "body": "{appName} on seadistatud ja kasutusvalmis.",
       "admin_sign_in": "Logi sisse halduspaneeli",
-      "webmail_login": "Ava veebiposti sisselogimine",
-      "redirecting": "Suuname sind halduspaneeli…"
+      "open_admin": "Ava halduspaneel",
+      "webmail_login": "Ava veebiposti sisselogimine"
     },
     "already": {
       "title": "Seadistamine on juba lõpetatud",
@@ -3932,7 +3949,7 @@
       "continue_http": "Jätka HTTP kaudu"
     },
     "errors": {
-      "token_expired": "See seadistustõend ei kehti enam. Taaskäivita konteiner, et saada logidest uus.",
+      "token_expired": "See token ei sobi. Kopeerige see uuesti konteineri logidest, realt, mis algab \"Token:\". Token kehtib ühe tunni; pärast seda taaskäivitage konteiner, et saada uus.",
       "session_expired": "Seadistamise seanss aegus. Jätkamiseks kleebi seadistustõend uuesti.",
       "token_required": "Jätkamiseks kleebi konteineri logides näidatud seadistustõend.",
       "already_finished": "Seadistamine on juba lõpetatud. Sisselogimiseks laadi leht uuesti.",
@@ -3950,7 +3967,6 @@
       "continue": "Jätka"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Kus su post asub.",
       "app_name": "Rakenduse nimi",
       "url_label": "JMAP-serveri URL",
@@ -3961,6 +3977,13 @@
       "probe_not_jmap": "Server vastab, aga ei paista olevat JMAP-i otspunkt.",
       "probe_invalid": "See URL ei sobi. See peab algama http:// või https://.",
       "probe_unreachable": "Selle aadressiga ei õnnestunud ühenduda. Kontrolli URL-i ja seda, et server on võrgus.",
+      "unreachable_dns": "{host} ei leitud. Kontrollige kirjapilti ja DNS-kirje olemasolu.",
+      "unreachable_refused": "{host} keeldus ühendusest. Kontrollige porti ja et meiliserver töötab.",
+      "unreachable_refused_local": "Aadressil {host} ei vasta miski. Dockeris on localhost Bulwarki konteiner ise: kasutage meiliserveri hostinime või teenuse nime.",
+      "unreachable_timeout": "{host} ei vastanud 5 sekundi jooksul. Kontrollige aadressi ja et tulemüür seda serverit ei blokeeri.",
+      "unreachable_tls": "Hosti {host} TLS-sertifikaati ei usaldata. Kasutage avaliku CA sertifikaati või lisage oma CA muutujaga NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} on teise protokolli port, näiteks IMAP või SMTP. JMAP töötab üle HTTPS-i, tavaliselt pordil 443.",
+      "unreachable_redirect": "{host} suunab teisele hostile. Sisestage aadress, kuhu see suunab.",
       "not_jmap_hint": "See võib juhtuda, kui pöördpuhverserver suunab JMAP-i samal domeenil eraldi. Muidu on URL tavaliselt vale.",
       "not_jmap_confirm": "Olen kindel, et URL on õige, jätka ikkagi.",
       "http_title": "See URL kasutab krüpteerimata HTTP-d.",
@@ -3991,7 +4014,6 @@
       "stalwart_hint": "Lisab lehe Turvalisus (parool, kaheastmeline autentimine ja rakenduste paroolid) ning kustutatud üksuste taastamise. Võib ohutult lubada ka teistel serveritel."
     },
     "auth": {
-      "title": "Autentimine",
       "subtitle": "Parooliga sisselogimine on alati saadaval. OAuth/OIDC on valikuline.",
       "oauth": "Luba OAuth2 / OpenID Connect",
       "oauth_only": "Ainult OAuth (peida paroolivorm)",
@@ -4000,7 +4022,14 @@
       "client_secret_hint": "Jäta tühjaks avalike klientide puhul, mis kasutavad ainult PKCE-d.",
       "client_secret_placeholder": "Kleebi saladus",
       "issuer": "OAuth-i väljastaja URL",
-      "issuer_hint": "Väliste identiteedipakkujate jaoks (Keycloak, Authentik, Entra ID jt)."
+      "issuer_hint": "Väliste identiteedipakkujate jaoks (Keycloak, Authentik, Entra ID jt).",
+      "redirect_uris": "Ümbersuunamise URI-d",
+      "redirect_uris_hint": "Registreeri need oma identiteedipakkuja juures. Sisselogimine kasutab kasutaja keele oma.",
+      "redirect_uris_show_all": "Näita kõiki {count}",
+      "copy": "Kopeeri",
+      "copy_uri": "Kopeeri {uri}",
+      "copied": "Kopeeritud",
+      "copy_failed": "Brauser ei luba siin kopeerida. Aadress on valitud: vajuta Ctrl+C."
     },
     "security": {
       "title": "Turvalisus ja seansid",
@@ -4051,39 +4080,6 @@
       "url_placeholder": "https://… või /branding/fail.svg"
     },
     "review": {
-      "title": "Peaaegu valmis",
-      "subtitle": "Vaata seaded üle, vali administraatori parool ja rakenda.",
-      "server": "Server",
-      "app_name": "Rakenduse nimi",
-      "jmap_server": "JMAP-server",
-      "additional": "Täiendavad serverid",
-      "additional_count": "Seadistatud: {count}",
-      "additional_auto_pick": "Seadistatud: {count} · valik domeeni järgi",
-      "stalwart": "Stalwarti funktsioonid",
-      "auth": "Autentimine",
-      "method": "Meetod",
-      "oauth_only": "Ainult OAuth",
-      "password_oauth": "Parool + OAuth",
-      "password_only": "Ainult parool",
-      "client_id": "OAuth-i kliendi ID",
-      "security": "Turvalisus",
-      "secret": "Seansi saladus",
-      "configured": "Seadistatud",
-      "not_set": "Määramata",
-      "remember_me": "Jäta mind meelde",
-      "available": "Saadaval",
-      "disabled": "Keelatud",
-      "sync": "Seadete sünkroonimine",
-      "needs_secret": "Vajab seansi saladust",
-      "telemetry": "Anonüümne telemeetria",
-      "logging": "Logimine",
-      "format": "Vorming",
-      "level": "Tase",
-      "branding": "Kujundus",
-      "customizations": "Kohandused",
-      "custom_assets": "Omad failid seadistatud",
-      "defaults": "Vaikeväärtused",
-      "company": "Ettevõtte nimi",
       "password_title": "Vali administraatori parool",
       "password_hint": "Selle abil logid sisse aadressil <code>{path}</code>. Vähemalt 8 märki.",
       "new_password": "Uus parool",
@@ -4382,45 +4378,13 @@
     "back_to_reply": "Tagasi vastuse juurde"
   },
   "identities": {
-    "modal_title": "Halda saatja identiteete",
-    "create_new": "Loo uus identiteet",
-    "edit_identity": "Muuda identiteeti",
-    "delete_confirm": "Kustutada see identiteet? Seda ei saa tagasi võtta.",
-    "cannot_delete": "Seda identiteeti ei saa kustutada",
-    "primary_identity": "Peamine",
-    "set_as_primary": "Määra peamiseks",
-    "no_identities": "Identiteete ei leitud",
-    "display": {
-      "reply_to": "Vastamisaadress:",
-      "bcc": "BCC:",
-      "signature": "Allkiri:",
-      "preview": "Eelvaade:"
-    },
     "validation_errors": {
-      "invalid_emails": "Vigased e-posti aadressid: {emails}",
-      "unknown_error": "Tundmatu viga"
+      "invalid_emails": "Vigased e-posti aadressid: {emails}"
     },
     "form": {
-      "name_label": "Kuvatav nimi",
-      "name_placeholder": "nt Töö e-post, Isiklik",
-      "name_required": "Nimi on kohustuslik",
       "email_label": "E-posti aadress",
       "email_placeholder": "your.email@example.com",
-      "email_required": "E-posti aadress on kohustuslik",
-      "email_invalid": "Palun sisesta kehtiv e-posti aadress",
-      "email_immutable": "E-posti aadressi ei saa pärast loomist muuta",
-      "reply_to_label": "Vastamisaadress (valikuline)",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "Automaatne BCC (valikuline)",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "Tekstiallkiri",
-      "html_signature_label": "HTML-allkiri",
-      "signature_byte_counter": "{bytes} / {max} baiti",
-      "signature_byte_limit_reached": "Serveri piirmäär on täis",
-      "save": "Salvesta identiteet",
-      "cancel": "Tühista",
-      "creating": "Loomine...",
-      "updating": "Uuendamine..."
+      "cancel": "Tühista"
     },
     "sub_address": {
       "button_tooltip": "Kasuta alamaadressi",
@@ -4445,9 +4409,7 @@
       "identity_name": "Saadetud identiteediga: {name}",
       "identity_short": "{name} kaudu",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Kustuta",
-    "delete_confirm_title": "Kustuta identiteet"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Lisatakse saatmisel",
@@ -4777,13 +4739,10 @@
     "form": {
       "create_title": "Uus kontakt",
       "edit_title": "Muuda kontakti",
-      "section_address_book": "Aadressiraamat",
       "select_address_book": "Aadressiraamat",
-      "section_identity": "Nimi ja identiteet",
       "contact_type": "Kontakti tüüp",
       "type_person": "Isik",
       "type_organization": "Organisatsioon",
-      "section_work": "Töö ja organisatsioon",
       "prefix": "Tiitel",
       "prefix_placeholder": "dr., hr., pr.",
       "given_name": "Eesnimi",
@@ -4815,8 +4774,9 @@
       "job_title_placeholder": "nt tarkvarainsener",
       "role": "Roll",
       "role_placeholder": "nt meeskonnajuht",
-      "addresses": "Aadressid",
       "add_address": "Lisa aadress",
+      "address": "Aadress",
+      "save_to": "Salvesta asukohta",
       "street": "Tänav",
       "city": "Linn",
       "region": "Maakond / piirkond",
@@ -4849,7 +4809,6 @@
       "category_add": "Lisa",
       "note": "Märkmed",
       "note_placeholder": "Lisa märkus...",
-      "gender": "Sugu",
       "gender_sex": "Sugu",
       "gender_male": "Mees",
       "gender_female": "Naine",
@@ -4858,7 +4817,6 @@
       "gender_unknown": "Teadmata",
       "gender_identity": "Sooidentiteet",
       "gender_identity_placeholder": "Sooidentiteet...",
-      "calendar": "Kalender",
       "calendar_uri": "Kalendri URL",
       "scheduling_uri": "Planeerimise URL",
       "freebusy_uri": "Vaba/hõivatud URL",
@@ -4884,7 +4842,6 @@
       "delete": "Kustuta",
       "upload_photo": "Laadi foto üles",
       "remove_photo": "Eemalda foto",
-      "photo_hint": "JPG või PNG, kuni 10 MB. Suurust muudetakse vajadusel.",
       "photo_too_large": "Pilt on liiga suur (maksimaalselt 10 MB)",
       "photo_invalid": "Vigane pildifail",
       "change_photo": "Muuda",
@@ -4942,7 +4899,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 valitud} other {# valitud}}",
       "select_all": "Vali kõik",
-      "delete": "Kustuta",
       "delete_confirm": "Kustutada {count, plural, one {1 kontakt} other {# kontakti}}?",
       "deleted": "{count, plural, one {Kustutati 1 kontakt} other {Kustutati # kontakti}}",
       "add_to_group": "Lisa gruppi",
@@ -4951,7 +4907,6 @@
       "adding_contacts": "Lisamine: {count, plural, one {1 kontakt} other {# kontakti}}",
       "moving_contacts": "Teisaldamine: {count, plural, one {1 kontakt} other {# kontakti}}",
       "added_to_group": "Kontaktid lisati gruppi",
-      "export": "Eksport",
       "clear": "Tühista valik"
     },
     "toast": {
@@ -5122,11 +5077,12 @@
       "description": "Kirjeldus",
       "location": "Asukoht",
       "meeting_link": "Koosoleku link",
+      "title_example": "Meeskonna lõuna",
+      "location_example": "Peakontor, ruum 2",
       "start_date": "Alguskuupäev",
       "end_date": "Lõpukuupäev",
       "start_time": "Algusaeg",
       "end_time": "Lõppaeg",
-      "all_day_event": "Kogu päeva sündmus",
       "calendar_select": "Kalender",
       "show_as": "Kuva kui",
       "show_as_busy": "Hõivatud",
@@ -5152,11 +5108,12 @@
       "cancel": "Tühista",
       "color": "Värv",
       "expand": "Suurenda",
-      "restore_size": "Taasta suurus"
+      "restore_size": "Taasta suurus",
+      "find_a_time": "Leia aeg",
+      "description_example": "Päevakord, lingid, märkmed"
     },
     "participants": {
       "availability": {
-        "title": "Saadavus",
         "free": "Saadaval",
         "busy": "Hõivatud",
         "tentative": "Esialgne",
@@ -5164,7 +5121,9 @@
         "unknown": "Ei ole selle serveri kasutaja",
         "error": "Ei õnnestunud kontrollida",
         "checking": "Kontrollimine…",
-        "unavailable_on_server": "Vaba/hõivatud teave pole selles serveris saadaval"
+        "unavailable_on_server": "Vaba/hõivatud teave pole selles serveris saadaval",
+        "busy_at": "Hõivatud {time}",
+        "tentative_at": "Esialgne {time}"
       },
       "title": "Osalejad",
       "add": "Lisa osaleja",
@@ -5180,11 +5139,10 @@
       "needs_action": "Vajab vastust",
       "remove": "Eemalda",
       "edit": "Muuda",
-      "email_placeholder": "Lisa e-posti aadress või otsi kontaktidest",
+      "email_placeholder": "Nimi või e-posti aadress",
       "send_invitations": "Saada osalejatele kutsed",
       "status_summary": "{accepted} nõustunud, {pending} ootel",
       "invited_by": "Kutse saatjalt {name}",
-      "respond_below": "Vasta allolevate nuppudega",
       "rsvp_label": "Sinu vastus",
       "cancel_notification": "Osalejaid teavitatakse tühistamisest",
       "you_organizer": "Sina oled korraldaja",
@@ -5462,6 +5420,11 @@
       "add_title": "Lisa pealkiri",
       "more_options": "Rohkem valikuid"
     },
+    "resources": {
+      "title": "Ruumid ja ressursid",
+      "capacity": "Mahutavus",
+      "note": "Saada kutse. Broneering kinnitatakse kutse vastuvõtmisel."
+    },
     "nav_prev": "Eelmine",
     "nav_next": "Järgmine",
     "nav_open_menu": "Ava menüü",
@@ -5706,7 +5669,7 @@
     "caldav_title": "Aadress teistele rakendustele (CalDAV)",
     "caldav_hint": "Lisa see aadress Thunderbirdi, Apple’i kalendrisse või DAVx⁵-sse, et kalendreid sünkroonida.",
     "caldav_shared_by": "Jagas {name}:",
-    "freebusy_description": "Kellega jagad, näeb, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Soovita aegu“."
+    "freebusy_description": "Kellega jagad, näeb, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Leia aeg“."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Loend",
@@ -5820,7 +5783,7 @@
     "error": "Vaba/hõivatud aega ei saanud jagada. Proovi uuesti.",
     "group_label": "Grupp",
     "title": "Vaba/hõivatud",
-    "description": "Grupi kolleegid näevad, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Soovita aegu“."
+    "description": "Grupi kolleegid näevad, millal oled hõivatud, aga mitte sinu sündmusi. Seda kasutab „Leia aeg“."
   },
   "ux_pim_cimport": {
     "file_hint": "Klõpsake, et valida vCard- või CSV-fail",
@@ -5905,42 +5868,33 @@
     "undo_failed": "Ühendamist ei õnnestunud täielikult tagasi võtta."
   },
   "find_time": {
-    "suggest": "Soovita aegu",
     "searching": "Vabu aegu otsitakse",
-    "slots_title": "Vaba kõigile, keda Bulwark sai kontrollida",
     "slot": "{day}, {start} kuni {end}",
     "none": "Järgmise 10 tööpäeva jooksul pole vaba aega.",
-    "picked": "Sündmus viidi aega {slot}",
     "rate_limited": "Viimase minuti jooksul oli liiga palju päringuid. Proovi minuti pärast uuesti.",
     "unavailable": "Vaba/hõivatud teave pole selles serveris saadaval, seega ei saa Bulwark aegu soovitada.",
-    "not_checked": "Kontrollimata:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "väljaspool sinu organisatsiooni",
     "reason_unknown": "hõivatud ajad teadmata",
     "reason_not_found": "selles serveris ei leitud",
     "reason_error": "ei saanud kontrollida",
     "unknown_note": "Bulwark näeb hõivatud aegu ainult sinuga jagatud kalendrites. Nende inimeste puhul ei saa ta eristada vaba ajast jagamata kalendrit.",
     "directory_off": "Bulwark ei saa selles serveris inimesi otsida. Administraator saab Stalwartis kataloogipäringud sisse lülitada.",
-    "not_looked_up": "Seda aadressi ei leitud",
-    "found": "Leitud vabu aegu: {count}",
-    "optional_ignored": "Valikuliste osalejate hõivatud aegu ei arvestata."
+    "not_looked_up": "Seda aadressi ei leitud"
   },
   "scheduling_assistant": {
-    "open": "Saadavus…",
     "title": "Saadavus",
-    "description": "Klõpsake ruudustikul või lohistage sündmust, et seda liigutada. Lohistage selle lõppu, et kestust muuta.",
-    "previous_day": "Eelmine päev",
-    "next_day": "Järgmine päev",
     "you": "Teie",
-    "everyone": "Kõik osalejad",
-    "optional": "Valikuline",
     "event": "Sündmus: {time}",
     "keyboard_hint": "Nooleklahvid liigutavad sündmust 15 minuti kaupa. Koos Shiftiga muudavad nad kestust.",
-    "use_time": "Kasuta seda aega",
     "loading": "Hõivatud aegade laadimine…",
-    "outside_hours": "Väljaspool tööaega",
-    "everyone_free": "Kõik vabad",
-    "not_checked": "Teadmata"
+    "you_busy": "Oled hõivatud {time}.",
+    "you_maybe": "Võid olla hõivatud {time}.",
+    "person_busy": "{name} on hõivatud {time}.",
+    "person_maybe": "{name} võib olla hõivatud {time}.",
+    "all_free": "Sel ajal on kõik vabad.",
+    "free_at": "Kõik on vabad kell <times></times>.",
+    "none_free": "Sel päeval pole aega, mil kõik oleksid vabad.",
+    "find_next": "Leia järgmine vaba aeg"
   },
   "share_notifications": {
     "someone": "Keegi",
@@ -6321,6 +6275,7 @@
     "migration_title": "Failide uuendamine…",
     "migration_description": "Kaustade ja failide korrastamine õigesse struktuuri. See toimub ainult üks kord.",
     "new": "Uus",
+    "upload": "Laadi üles",
     "my_files": "Minu failid",
     "folders": "Kaustad",
     "files_heading": "Failid",
@@ -6332,7 +6287,6 @@
     "sidebar_hint": "Tähista kaustu ja ava faile, et neid siit leida.",
     "breadcrumbs": "Kausta tee",
     "show_path": "Näita teel peidetud kaustu",
-    "selection_actions": "Valitud üksuste toimingud",
     "selected_count": "{count, plural, one {1 valitud} other {# valitud}}",
     "clear_selection": "Tühista valik",
     "select_all": "Vali kõik",
@@ -7013,7 +6967,7 @@
   "connector_link": {
     "opening": "Avamine…",
     "unknown_title": "See link on uuem kui see {name}",
-    "unknown_body": "See avab midagi, mida versioon {version} ei tunne. {name} värskendamine peaks selle lahendama.",
+    "unknown_body": "See avab midagi, mida see versioon ei tunne. {name} värskendamine peaks selle lahendama.",
     "malformed_title": "See link pole päris õige",
     "malformed_body": "See küsib {label}, kuid selle parameeter {param} puudub või on vigane. Midagi ei avatud.",
     "open_app": "Ava {name}"
@@ -7550,6 +7504,9 @@
     "title": "Käsupalett",
     "open": "Ava käsupalett",
     "placeholder": "Trüki käsk",
+    "placeholder_folders": "Sisesta käsk või kaust",
+    "group_general": "Üldine",
+    "in_place": "asukohas {name}",
     "no_results": "Sobivaid käske pole",
     "go_to": "Mine: {name}",
     "go_to_settings_page": "Mine seadetesse: {name}",
@@ -8075,6 +8032,11 @@
     "failed": "Windows Hello ei avanud rakendust. Sisestage PIN-kood.",
     "gone": "Windows Hello ei ava selles arvutis enam rakendust. Sisestage PIN-kood."
   },
+  "appLockSealing": {
+    "classical_notice": "Mõned üksused lukustati vanema krüpteeringuga, sest osa rakendusest ei laadinud. Nüüd on need jälle avatud.",
+    "pin_change_code_missing": "PIN-koodi ei muudetud, sest osa rakendusest ei laadinud. Kontrollige ühendust ja proovige uuesti.",
+    "vault_busy": "Rakenduse lukku kasutab praegu teine aken. Proovige hetke pärast uuesti."
+  },
   "uxs_general": {
     "time_zone_common": "Levinud ajavööndid",
     "time_zone_all": "Kõik ajavööndid",
@@ -8099,33 +8061,39 @@
     },
     "addresses": {
       "description": "Aadressid, millelt saate saata, igaühel oma nimi ja allkiri.",
-      "label": "Teie aadressid",
-      "count": "{count, plural, =0 {Aadresse veel pole} one {# aadress} other {# aadressi}}",
-      "manage": "Muuda aadresse…",
-      "modal_title": "Teie e-posti aadressid",
+      "title": "Aadressid ja allkirjad",
+      "offer_label": "Kasuta uute kirjade jaoks",
+      "offer_hint": "Väljas: ainult vastamiseks sellele aadressile saadetud kirjadele.",
+      "reply_to": "Vastuse aadress",
+      "reply_to_placeholder": "Sama mis saatja",
+      "bcc": "Alati pimekoopia",
+      "bcc_placeholder": "Mitte keegi",
+      "default_label": "Vaikeaadress",
+      "default_is": "See on sinu vaikeaadress",
+      "default_set": "Määra vaikeaadressiks",
+      "delete": "Kustuta aadress",
+      "delete_message": "Sa ei saa enam aadressilt {address} saata.",
+      "cannot_delete": "Seda aadressi haldab server. Seda ei saa kustutada.",
+      "delete_failed": "Aadressi ei saanud kustutada. Proovi uuesti.",
+      "add_failed": "Aadressi ei saanud lisada. {reason}",
+      "save_failed": "Muudatust ei saanud salvestada. Proovi uuesti.",
+      "filter": "Filtreeri aadresse",
+      "none": "Teil pole veel aadressi, millelt saata.",
       "add": "Lisa aadress",
-      "edit": "Muuda aadressi",
       "added": "Aadress lisatud.",
       "saved": "Aadress salvestatud.",
       "deleted": "Aadress kustutatud.",
-      "delete_title": "Kas kustutada see aadress?",
-      "offer_new_mail": "Paku uute kirjade jaoks. Väljas: ainult vastamiseks sellele aadressile saadetud kirjadele.",
-      "offer_new_mail_named": "Paku aadressi {address} uute kirjade jaoks"
+      "delete_title": "Kas kustutada see aadress?"
     },
     "signatures": {
       "title": "Allkirjad",
-      "description": "Lisatakse teie kirjutatud kirjade lõppu. Igal aadressil on oma või see kasutab teise aadressi allkirja.",
+      "link_description": "Igal aadressil on oma allkiri, lehel Konto.",
       "saved": "Allkiri salvestatud.",
       "error": "Allkirja ei õnnestunud salvestada. Proovige uuesti.",
-      "no_addresses": "Teil pole veel aadressi, millelt saata.",
       "use_label": "Allkiri",
       "own": "Oma allkiri",
       "same_as": "Sama mis {address}",
-      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal.",
-      "edit": "Muuda",
-      "done": "Valmis",
-      "filter": "Filtreeri aadresse",
-      "empty": "Allkiri puudub"
+      "shared_note": "Kasutab aadressi {address} allkirja. Muutke seda seal."
     },
     "search": {
       "addresses": "identiteet identiteedid alias saatja saatja aadress saatja nimi identity alias sender",
@@ -8783,6 +8751,15 @@
     "help": "Selle serveri superkasutajad logivad halduspaneeli sisse ilma administraatori paroolita, nagu peamise JMAP-serveri superkasutajad. Lülita see sisse ainult serveri puhul, mida haldad ise."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegeeritud juurdepääs",
+      "title": "Administraatori seansid",
+      "scope": "Lõpetatakse ainult valitud Bulwarki halduspaneeli seansid. Meiliserveri ja identiteedipakkuja seansid jäävad avatuks.",
+      "retry": "Avatud seansside vaatamiseks värskenda loendit.",
+      "ended": "Välja logitud",
+      "current": "See seanss",
+      "active": "Viimati aktiivne"
+    },
     "nav": {
       "groups": {
         "organisation": "Kasutajad",
@@ -8790,7 +8767,6 @@
         "system": "Süsteem"
       },
       "labels": {
-        "dashboard": "Ülevaade",
         "settings": "Server",
         "auth": "Autentimine",
         "branding": "Kujundus",
@@ -8816,7 +8792,6 @@
         "logs": "Auditilogi"
       },
       "descriptions": {
-        "dashboard": "Mida see Bulwark käitab ja mis vajab tähelepanu",
         "settings": "Kuidas see Bulwark ühendub ja mida sisselogimisleht pakub",
         "auth": "OAuth, ühekordne sisselogimine, halduse ligipääs ja seansi turvalisus",
         "branding": "Logod, värvid ja ettevõtte andmed, vajadusel domeeniti",
@@ -8870,7 +8845,8 @@
           "push-relays": "Push-releed",
           "recipient-directory": "Adressaatide kataloog",
           "sidebar-apps": "Külgriba vaikerakendused",
-          "restrictions": "Lukustatud seaded"
+          "restrictions": "Lukustatud seaded",
+          "simulation": "Poliitika simulatsioon"
         },
         "organisation": {
           "scopes": "Domeenid ja grupid",
@@ -8909,6 +8885,7 @@
         },
         "org-calendars": {
           "company-calendars": "Ettevõtte kalendrid",
+          "resources": "Ruumid ja ressursid",
           "free-busy": "Vaba/hõivatud jagamine",
           "out-of-office": "Eemalolek"
         },
@@ -8966,7 +8943,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY on määratud, seega saad siin seadeid vaadata, kuid mitte muudatusi salvestada. Muuda neid hoopis ühendatud seadistusfailides või keskkonnas.",
       "pending_approvals": "{count, plural, one {# pistikprogramm ootab kinnitust} other {# pistikprogrammi ootab kinnitust}}",
       "loading_panel": "Halduspaneeli laadimine…",
-      "auth_failed": "Halduse autentimine ebaõnnestus"
+      "auth_failed": "Halduse autentimine ebaõnnestus",
+      "state_not_set": "Määramata",
+      "state_password": "Parool",
+      "state_none": "Puudub",
+      "state_servers": "{count, plural, one {# server} other {# serverit}}",
+      "state_waiting": "{count} ootel",
+      "state_expired": "Aegunud",
+      "state_days_left": "{count, plural, one {# päev jäänud} other {# päeva jäänud}}",
+      "state_invalid": "Kehtetu",
+      "attention_jmap_title": "Keegi ei saa veel sisse logida",
+      "attention_jmap_body": "Sisestage allpool JMAP-serveri URL. See on teie Stalwarti või muu JMAP-serveri aadress.",
+      "state_up_to_date": "Ajakohane",
+      "state_update": "v{version} saadaval",
+      "attention_session_secret": "SESSION_SECRET pole määratud või kasutab vaikeväärtust. Seansid pole turvalised.",
+      "attention_admin_password": "ADMIN_PASSWORD on endiselt keskkonnamuutujates määratud. Eemalda see, räsi on nüüd turvaliselt salvestatud.",
+      "licence_attention": "Litsents: {parts}. Midagi ei lülitata välja.",
+      "licence_expired": "aegunud",
+      "licence_ends_in": "{count, plural, one {lõpeb # päeva pärast} other {lõpeb # päeva pärast}}",
+      "licence_over": "{count, plural, one {# kasutaja rohkem kui litsentsitud} other {# kasutajat rohkem kui litsentsitud}}",
+      "licence_sync_failed": "viimane sünkroonimine ebaõnnestus"
     },
     "common": {
       "revert": "Taasta vaikeväärtus",
@@ -8977,42 +8973,6 @@
       "unsaved_changes": "Salvestamata muudatused",
       "discard": "Loobu",
       "save_changes": "Salvesta muudatused"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET pole määratud või kasutab vaikeväärtust. Seansid pole turvalised.",
-      "warning_admin_password": "ADMIN_PASSWORD on endiselt keskkonnamuutujates määratud. Eemalda see, räsi on nüüd turvaliselt salvestatud.",
-      "accounts": "Kontod",
-      "active_this_week": "{count} sel nädalal aktiivset",
-      "plugins": "Pistikprogrammid",
-      "awaiting_approval": "{count} ootab kinnitust",
-      "themes": "Teemad",
-      "version": "Versioon",
-      "up_to_date": "Ajakohane",
-      "update_available": "v{version} saadaval",
-      "server": "Server",
-      "application": "Rakendus",
-      "storage": "Salvestus",
-      "storage_local": "Kohalikud failid selles serveris",
-      "storage_unreachable": "Jagatud salvestus, pole kättesaadav",
-      "storage_shared": "{count, plural, one {Jagatud salvestus, # eksemplar andis viimase minuti jooksul märku} other {Jagatud salvestus, # eksemplari andis viimase minuti jooksul märku}}",
-      "jmap_server": "JMAP-server",
-      "last_login": "Viimane halduse sisselogimine",
-      "never": "Mitte kunagi",
-      "settings_sync": "Seadete sünkroonimine",
-      "settings_sync_description": "Sünkrooni kasutajate seaded seadmete vahel",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth-autentimise pakkuja",
-      "stalwart": "Stalwarti liidestus",
-      "stalwart_description": "Stalwarti meiliserveri funktsioonid",
-      "recent_activity": "Hiljutine tegevus",
-      "no_activity": "Tegevust pole veel salvestatud",
-      "all_entries": "Kõik kirjed",
-      "licence_attention": "Litsents: {parts}. Midagi ei lülitata välja.",
-      "licence_expired": "aegunud",
-      "licence_ends_in": "{count, plural, one {lõpeb # päeva pärast} other {lõpeb # päeva pärast}}",
-      "licence_over": "{count, plural, one {# kasutaja rohkem kui litsentsitud} other {# kasutajat rohkem kui litsentsitud}}",
-      "licence_sync_failed": "viimane sünkroonimine ebaõnnestus",
-      "open_licence": "Ava litsents"
     },
     "org": {
       "applies_to": "Kellele kehtib",

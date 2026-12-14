@@ -4,8 +4,10 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Email, MailboxRights } from "@/lib/jmap/types";
 import { groupAccountTags } from "@/lib/shared-tags";
 import { useAuthStore } from "@/stores/auth-store";
-import { resolveEmailBlobContext, useEmailStore } from "@/stores/email-store";
-import { useSettingsStore, type KeywordDefinition } from "@/stores/settings-store";
+import { useEmailStore } from "@/stores/email-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 import {
   loadSharedTags,
   sharedTagsKey,

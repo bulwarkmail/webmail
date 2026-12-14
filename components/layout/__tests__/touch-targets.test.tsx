@@ -16,6 +16,7 @@ const { WelcomeBanner } = await import('@/components/ui/welcome-banner');
 const { ToastItem } = await import('@/components/ui/toast');
 const { AccountSwitcher } = await import('../account-switcher');
 const { useSettingsStore } = await import('@/stores/settings-store');
+const { useNotificationCenterStore } = await import('@/stores/notification-center-store');
 const { useAccountStore } = await import('@/stores/account-store');
 const { useAuthStore } = await import('@/stores/auth-store');
 
@@ -23,10 +24,14 @@ const HIT = 'large-targets:after:min-h-11';
 
 describe('touch targets', () => {
   it('notification sheet header buttons', () => {
+    // An empty list shows neither "mark all read" nor "clear", so it needs an entry.
+    useNotificationCenterStore.setState({ entries: [] });
+    useNotificationCenterStore.getState().add({ level: 'info', title: 'Backup finished', body: '' });
     render(<NotificationPanel onClose={vi.fn()} sheet />);
     for (const name of ['mark_all_read', 'clear', 'close']) {
       expect(screen.getByRole('button', { name }).className).toContain(HIT);
     }
+    useNotificationCenterStore.setState({ entries: [] });
   });
 
   it('welcome banner buttons', () => {

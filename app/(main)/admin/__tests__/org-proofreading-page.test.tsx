@@ -48,7 +48,7 @@ import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-polic
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [], organisation: {},
+  forceEnabledPlugins: [], forceEnabledThemes: [], organisation: {},
   scopes: [{ id: 'sales', label: 'Sales', match: { groups: ['sales@example.org'] }, policy: {} }],
 };
 

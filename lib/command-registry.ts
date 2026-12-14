@@ -1,8 +1,8 @@
 'use client';
 
 // Commands an app adds to the command palette (Ctrl/⌘+K) while it is
-// mounted. The palette lists the registered groups above its own global
-// commands and searches their labels and keywords. Registering happens in
+// mounted. The palette lists an app's actions with its own at the top, its
+// places (folders, pages) after the apps, and searches labels and keywords. Registering happens in
 // the app's component, so the commands come and go with the app.
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -21,12 +21,23 @@ export interface RegisteredCommand {
   run: () => void;
   /** Listed only while this returns true, checked each time the palette renders. */
   when?: () => boolean;
+  /**
+   * Where the palette lists it. "action" (the default): with the actions at
+   * the top. "place": a folder or page to open, listed after the apps under
+   * the group's `placesLabel`. "general": an app-wide preference, listed near
+   * the end with the theme and the keyboard shortcuts.
+   */
+  kind?: 'action' | 'place' | 'general';
+  /** Muted text after the label: where a place is ("in Archive"). Searched too. */
+  detail?: string;
 }
 
 export interface CommandGroup {
   /** The group heading, translated ("Calendar"). Also identifies the group. */
   label: string;
   commands: readonly RegisteredCommand[];
+  /** The heading over the group's places ("Folders"); the group's label without one. */
+  placesLabel?: string;
 }
 
 interface Registration {
@@ -70,10 +81,10 @@ export function registerCommands(read: () => CommandGroup): () => void {
  *     { id: "today", label: t("calendar.today"), icon: CalendarEvent, run: goToToday, when: () => view !== "agenda" },
  *   ]);
  */
-export function useRegisterCommands(group: string, commands: readonly RegisteredCommand[], enabled = true): void {
-  const latest = useRef<CommandGroup>({ label: group, commands });
+export function useRegisterCommands(group: string, commands: readonly RegisteredCommand[], enabled = true, placesLabel?: string): void {
+  const latest = useRef<CommandGroup>({ label: group, commands, placesLabel });
   useEffect(() => {
-    latest.current = { label: group, commands };
+    latest.current = { label: group, commands, placesLabel };
   });
   useEffect(() => {
     if (!enabled) return;
@@ -87,7 +98,7 @@ export function useRegisteredCommandGroups(): CommandGroup[] {
   return regs
     .map((r) => {
       const group = r.read();
-      return { label: group.label, commands: group.commands.filter((c) => !c.when || c.when()) };
+      return { label: group.label, placesLabel: group.placesLabel, commands: group.commands.filter((c) => !c.when || c.when()) };
     })
     .filter((g) => g.commands.length > 0);
 }

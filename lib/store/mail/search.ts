@@ -31,6 +31,7 @@
 import { MethodError, type MethodHandler } from '../area';
 import type { SqlValue, StorageAdapter } from '../storage';
 import { bodyText, INDEX_BODY_CHARS } from './records';
+import { escapeHtml } from '../../html-escape';
 
 export const TEXT_FIELDS = ['text', 'subject', 'from', 'to', 'cc', 'bcc', 'body'] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
@@ -339,12 +340,6 @@ function snippetTerms(filter: Filter | null | undefined): { subject: Term[]; bod
   };
   if (filter) walk(filter);
   return { subject, body };
-}
-
-const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => ENTITIES[c]);
 }
 
 function utf8Bytes(text: string): number {

@@ -15,7 +15,7 @@
  *   IT_HA_SSH                  ssh host of the rig (default stw-test)
  *   IT_HA_IMAGE                image the lifecycle specs start (default bulwark-local:ha)
  */
-import { request as pwRequest, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { request as pwRequest, expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -50,9 +50,10 @@ export const HA_USERS = {
 /** How long the plan promises an admin change takes to reach every replica. */
 export const SPREAD_MS = 5000;
 
+/** Without the passwords the spec's tests are skipped, as requireEntEnv does. */
 export function requireHaEnv(): void {
   if (!HA.password || !HA.adminPassword) {
-    throw new Error('Set IT_HA_PASSWORD and IT_ADMIN_PASSWORD (run-ha-spec.sh does) to run the ha specs');
+    test.skip(true, 'Set IT_HA_PASSWORD and IT_ADMIN_PASSWORD (run-ha-spec.sh does) to run the ha specs');
   }
 }
 

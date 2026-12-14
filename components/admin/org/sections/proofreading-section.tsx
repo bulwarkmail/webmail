@@ -11,7 +11,7 @@ import { SettingItem, SettingsSection, Select } from '@/components/settings/sett
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Trash2 } from '@/components/icons';
 import { routing } from '@/i18n/routing';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { SettingRestriction } from '@/lib/admin/types';
 import {

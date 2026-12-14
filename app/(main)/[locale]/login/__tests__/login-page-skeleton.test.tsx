@@ -31,7 +31,6 @@ vi.mock('@/hooks/use-config', () => ({
     jmapServers: [],
     loginShowHeading: true,
     loginShowSubtitle: true,
-    loginShowVersion: true,
     loginShowTotp: true,
     oauthEnabled: config.oauthOnly,
     oauthOnly: config.oauthOnly,

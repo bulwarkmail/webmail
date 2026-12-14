@@ -12,16 +12,15 @@ import {
   Pencil,
   Mail,
   Phone,
-  ClipboardCopy,
   Download,
-  Users,
   Trash2,
   Merge,
   Printer,
   FolderInput,
-  CheckSquare,
+  CheckSquare, Copy, UsersPlus,
 } from "@/components/icons";
 import type { ContactCard } from "@/lib/jmap/types";
+import { copyWithToast } from "@/lib/clipboard";
 import { getContactPrimaryEmail } from "@/stores/contact-store";
 import { exportContact, useContactExportBusy } from "./contact-export";
 import { printContact } from "./contact-print";
@@ -120,12 +119,7 @@ export function ContactContextMenu({
 
   const handleCopy = async (value: string) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success(t("detail.copied"));
-    } catch {
-      toast.error(t("detail.copy_failed"));
-    }
+    await copyWithToast(value, { copied: t("detail.copied"), failed: t("detail.copy_failed") });
   };
 
   const handleExport = () => {
@@ -151,7 +145,7 @@ export function ContactContextMenu({
           </>
         )}
         <ContextMenuItem
-          icon={Users}
+          icon={UsersPlus}
           label={tMenu("contacts_bulk_add_to_group")}
           onClick={handle(() => onBatchAddToGroup?.())}
           disabled={!onBatchAddToGroup}
@@ -205,7 +199,7 @@ export function ContactContextMenu({
       {!inDetail && <ContextMenuSeparator />}
       {onAddToGroup && (
         <ContextMenuItem
-          icon={Users}
+          icon={UsersPlus}
           label={tMenu("contacts_add_to_group")}
           onClick={handle(onAddToGroup)}
         />
@@ -222,14 +216,14 @@ export function ContactContextMenu({
       )}
       {email && (
         <ContextMenuItem
-          icon={ClipboardCopy}
+          icon={Copy}
           label={t("detail.copy_email")}
           onClick={handle(() => handleCopy(email))}
         />
       )}
       {phone && (
         <ContextMenuItem
-          icon={ClipboardCopy}
+          icon={Copy}
           label={t("detail.copy_phone")}
           onClick={handle(() => handleCopy(phone))}
         />

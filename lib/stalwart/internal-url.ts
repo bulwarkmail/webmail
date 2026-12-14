@@ -16,7 +16,8 @@
  */
 
 import { configManager } from '@/lib/admin/config-manager';
-import { parseJmapServers } from '@/lib/admin/jmap-servers';
+import { parseHttpUrl, withoutTrailingSlashes } from '@/lib/http-url';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 
 export interface InternalUrlMapping {
   /** The URL browsers use. */
@@ -25,17 +26,6 @@ export interface InternalUrlMapping {
   internalUrl: string;
 }
 
-function parseHttpUrl(value: string): URL | null {
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-const trimPath = (path: string) => path.replace(/\/+$/, '');
-
 /**
  * `url` with the first mapping whose public URL it is at or below replaced
  * by that mapping's internal URL; `url` itself when none matches. Origins
@@ -43,16 +33,16 @@ const trimPath = (path: string) => path.replace(/\/+$/, '');
  * public URL with a path only matches at a path segment boundary.
  */
 export function rewriteToInternalUrl(url: string, mappings: readonly InternalUrlMapping[]): string {
-  const target = parseHttpUrl(url);
+  const target = parseHttpUrl(url.trim());
   if (!target) return url;
   for (const mapping of mappings) {
-    const from = parseHttpUrl(mapping.publicUrl);
-    const to = parseHttpUrl(mapping.internalUrl);
+    const from = parseHttpUrl(mapping.publicUrl.trim());
+    const to = parseHttpUrl(mapping.internalUrl.trim());
     if (!from || !to || from.origin !== target.origin) continue;
-    const base = trimPath(from.pathname);
+    const base = withoutTrailingSlashes(from.pathname);
     if (base && target.pathname !== base && !target.pathname.startsWith(`${base}/`)) continue;
     const rest = target.pathname.slice(base.length);
-    return `${to.origin}${trimPath(to.pathname)}${rest}${target.search}${target.hash}`;
+    return `${to.origin}${withoutTrailingSlashes(to.pathname)}${rest}${target.search}${target.hash}`;
   }
   return url;
 }
@@ -61,13 +51,9 @@ export function rewriteToInternalUrl(url: string, mappings: readonly InternalUrl
 export function internalUrlMappings(): InternalUrlMapping[] {
   const out: InternalUrlMapping[] = [];
   const internal = configManager.get<string>('jmapInternalServerUrl', '') || '';
-  const publicUrl =
-    configManager.get<string>('jmapServerUrl', '') ||
-    process.env.JMAP_SERVER_URL ||
-    process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-    '';
+  const publicUrl = configuredJmapServerUrl();
   if (internal.trim() && publicUrl.trim()) out.push({ publicUrl, internalUrl: internal });
-  for (const server of parseJmapServers(configManager.get<unknown>('jmapServers', []))) {
+  for (const server of configuredJmapServers()) {
     if (server.internalUrl) out.push({ publicUrl: server.url, internalUrl: server.internalUrl });
   }
   return out;

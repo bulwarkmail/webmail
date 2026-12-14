@@ -25,7 +25,7 @@ vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn(async () => {}) }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
     ensureLoaded: vi.fn(async () => {}),
-    get: vi.fn((key: string) => (key === 'extensionDirectoryUrl' ? 'https://extensions.test' : key === 'extensionDirectoryRootKeys' ? root.raw : undefined)),
+    get: vi.fn((key: string) => (key === 'extensionDirectoryUrl' ? 'https://extensions.test' : key === 'extensionDirectoryRootKeys' ? root.raw : key === 'extensionDirectoryRequirePostQuantum' ? 'off' : undefined)),
   },
 }));
 const saved: string[] = [];

@@ -5,7 +5,8 @@
 //   scheduledFor: the server accepted it, even though it goes out later.
 // - A send held back for undo ("Sending in 10 s") is reported only when the
 //   hold runs out or the user picks "Send now". Undo drops it: that message
-//   never leaves.
+//   never leaves. Moved to a time after the Undo window, it is reported then,
+//   as a scheduled send.
 // A failed send never gets here; the callers only report a resolved send.
 //
 // `accountId` names the account the sent message lies in (ids repeat across
@@ -13,7 +14,10 @@
 // composer it came from, as its slots and actions know it, so a plugin can
 // act on what the user chose there.
 
+import type { IJMAPClient } from './jmap/client-interface';
+import { holdSend, resetHeldSends } from './outgoing/held-registry';
 import type { SendEmailResult } from './jmap/types';
+import { undoDelaySeconds } from './outgoing/undo-delay';
 import { emailHooks } from './plugin-hooks';
 
 export interface SentMessage {
@@ -21,7 +25,7 @@ export interface SentMessage {
   cc: string[];
   bcc: string[];
   subject: string;
-  /** Set when the user scheduled the message; absent for an undo-send hold. */
+  /** A chosen schedule or the time issued by undoDelayUntil for Undo. */
   delayedUntil?: string;
   /** The id plugins know the sending composer by (composer-registry.ts). */
   composerId?: string;
@@ -40,15 +44,13 @@ interface AfterSendPayload {
   composerId: string | null;
 }
 
-const held = new Map<string, { timer: ReturnType<typeof setTimeout>; payload: AfterSendPayload }>();
-
 function emit(payload: AfterSendPayload): void {
   if (emailHooks.onAfterEmailSend.size === 0) return;
   void emailHooks.onAfterEmailSend.emit(payload);
 }
 
 /** Report a send the server accepted (see the rules above). */
-export function announceSent(result: SendEmailResult, message: SentMessage): void {
+export function announceSent(result: SendEmailResult, message: SentMessage, client?: IJMAPClient): void {
   // Waiting in the offline outbox (#523): nothing left yet.
   if (result.queued) return;
   const payload: AfterSendPayload = {
@@ -62,42 +64,15 @@ export function announceSent(result: SendEmailResult, message: SentMessage): voi
     scheduledFor: null,
     composerId: message.composerId ?? null,
   };
-  if (message.delayedUntil) {
+  if (message.delayedUntil && undoDelaySeconds(message.delayedUntil) === undefined) {
     emit({ ...payload, scheduledFor: result.sendAt ?? message.delayedUntil });
     return;
   }
-  const submissionId = result.emailSubmissionId;
-  if (result.scheduled && submissionId && result.sendAt) {
-    const wait = Math.max(0, Date.parse(result.sendAt) - Date.now());
-    const timer = setTimeout(() => {
-      held.delete(submissionId);
-      emit(payload);
-    }, Number.isFinite(wait) ? wait : 0);
-    held.set(submissionId, { timer, payload });
-    return;
-  }
-  emit(payload);
-}
-
-/** The user undid a held send: it is not reported. */
-export function cancelAnnouncedSend(submissionId: string): void {
-  const entry = held.get(submissionId);
-  if (!entry) return;
-  clearTimeout(entry.timer);
-  held.delete(submissionId);
-}
-
-/** The user chose "Send now" for a held send: report it now. */
-export function releaseAnnouncedSend(submissionId: string): void {
-  const entry = held.get(submissionId);
-  if (!entry) return;
-  clearTimeout(entry.timer);
-  held.delete(submissionId);
-  emit(entry.payload);
+  const announce = (submissionId: string, scheduledFor?: string) => emit({ ...payload, submissionId, scheduledFor: scheduledFor ?? null });
+  if (!holdSend(client, result, { announce })) emit(payload);
 }
 
 /** Drop every held send (tests). */
 export function resetAnnouncedSends(): void {
-  for (const { timer } of held.values()) clearTimeout(timer);
-  held.clear();
+  resetHeldSends();
 }
