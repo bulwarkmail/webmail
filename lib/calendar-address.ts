@@ -25,13 +25,24 @@ export function participantMatchesEmail(p: CalendarParticipant, lowerEmails: str
   return false;
 }
 
+/**
+ * The user's own participant. When several match, for example a group
+ * address of the user invited next to the user (#1793), the one that
+ * answered wins, then the one whose address comes first in `emails`.
+ */
 export function matchingParticipant(event: Partial<CalendarEvent>, emails: string[]) {
   if (!event.participants) return null;
   const lower = emails.map((email) => email.toLowerCase());
+  let best: { id: string; participant: CalendarParticipant; rank: number } | null = null;
   for (const [id, participant] of Object.entries(event.participants)) {
-    if (participantMatchesEmail(participant, lower)) return { id, participant };
+    const position = lower.findIndex((email) => participantMatchesEmail(participant, [email]));
+    if (position < 0) continue;
+    const status = participant.participationStatus;
+    const answered = !!status && status !== 'needs-action';
+    const rank = (answered ? 0 : lower.length) + position;
+    if (!best || rank < best.rank) best = { id, participant, rank };
   }
-  return null;
+  return best ? { id: best.id, participant: best.participant } : null;
 }
 
 export function normalizeEmailAddress(value?: string | null): string | null {

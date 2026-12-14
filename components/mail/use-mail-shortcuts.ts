@@ -148,7 +148,7 @@ export function useMailShortcuts({
   // The shortcuts are memoised on a few values; Reply reads state that comes
   // later, such as the reply draft found for the open message (#2022). They
   // call the handlers of the latest render, as the reader's buttons do.
-  const replyHandlersRef = useRef<{ reply: () => void; replyAll: () => void }>({ reply: () => {}, replyAll: () => {} });
+  const replyHandlersRef = useRef<{ reply: () => void; replyAll: () => void; editDraft: () => void }>({ reply: () => {}, replyAll: () => {}, editDraft: () => {} });
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
@@ -193,16 +193,19 @@ export function useMailShortcuts({
         setActiveView("list");
       }
     },
+    // An open draft shows Edit in place of Reply, Reply all and Forward:
+    // r does what Edit does and the other keys do nothing (#2080).
     onReply: () => {
-      if (isScheduledView) return;
-      if (selectedEmail) replyHandlersRef.current.reply();
+      if (isScheduledView || !selectedEmail) return;
+      if (selectedEmail.keywords?.$draft) replyHandlersRef.current.editDraft();
+      else replyHandlersRef.current.reply();
     },
     onReplyAll: () => {
-      if (isScheduledView) return;
+      if (isScheduledView || selectedEmail?.keywords?.$draft) return;
       if (selectedEmail) replyHandlersRef.current.replyAll();
     },
     onForward: () => {
-      if (isScheduledView) return;
+      if (isScheduledView || selectedEmail?.keywords?.$draft) return;
       if (selectedEmail) handleForward();
     },
     onToggleStar: () => {

@@ -122,6 +122,8 @@ interface ThreadConversationViewProps {
   /** A draft in the conversation (compose-p2-6): Edit and Discard take Reply's place. */
   onEditDraft?: (email: Email) => void;
   onDiscardDraft?: (email: Email) => void;
+  /** Delete in a message's ⋮: that message alone (#2124). */
+  onDeleteMessage?: (email: Email) => void;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -145,6 +147,7 @@ export function ThreadConversationView({
   onForward,
   onEditDraft,
   onDiscardDraft,
+  onDeleteMessage,
   onDownloadAttachment,
   blobSource,
   onMarkAsRead,
@@ -293,6 +296,7 @@ export function ThreadConversationView({
               onReply={!draft && onReply ? () => onReply(email) : undefined}
               onReplyAll={!draft && onReplyAll ? () => onReplyAll(email) : undefined}
               onForward={!draft && onForward ? () => onForward(email) : undefined}
+              onDelete={!draft && !email.isScheduled && onDeleteMessage ? () => onDeleteMessage(email) : undefined}
               onDownloadAttachment={onDownloadAttachment}
             blobSource={blobSource}
               onMarkAsRead={onMarkAsRead}
@@ -344,6 +348,7 @@ interface EmailCardProps {
   isDraft?: boolean;
   onEditDraft?: () => void;
   onDiscardDraft?: () => void;
+  onDelete?: () => void;
   onDownloadAttachment?: ConversationAttachmentHandler;
   /** Routing captured when this conversation was opened. */
   blobSource?: EmailBlobContext;
@@ -387,6 +392,7 @@ function EmailCard({
   isDraft = false,
   onEditDraft,
   onDiscardDraft,
+  onDelete,
   onDownloadAttachment,
   blobSource,
   onMarkAsRead,
@@ -554,6 +560,7 @@ function EmailCard({
               email={email}
               blobSource={blobSource}
               onPrint={onPrint}
+              onDelete={onDelete}
               className="w-auto h-8 @max-md/actions:h-auto px-2 flex-shrink-0 rounded-md border border-border"
               iconClassName="w-4 h-4"
               renderExtraActions={readerActions.length > 0 ? (closeMenu) => (

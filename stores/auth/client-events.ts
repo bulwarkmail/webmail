@@ -136,12 +136,16 @@ const EXPIRY_DRAFT_FLUSH_MS = 3000;
  * at once instead of waiting on this refresh. Bounded, so a hung save never
  * keeps an expired session open.
  */
-export async function saveDraftsBeforeExpiry(slot: number): Promise<void> {
+export async function saveDraftsBeforeExpiry(slot: number): Promise<boolean> {
   closingSlots.add(slot);
   try {
     const result = await flushComposers(EXPIRY_DRAFT_FLUSH_MS);
-    if (result.failed > 0 || result.timedOut) parkExpiredDraftsUnsaved();
+    if (result.failed > 0 || result.timedOut) {
+      parkExpiredDraftsUnsaved();
+      return true;
+    }
   } catch {
     /* the sign-out goes on */
   }
+  return false;
 }

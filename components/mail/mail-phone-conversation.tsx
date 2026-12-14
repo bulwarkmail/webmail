@@ -37,9 +37,10 @@ export interface PhoneConversationProps {
   handleArchive: (emailToArchive?: Email | null) => Promise<void>;
   handleDelete: (emailToDelete?: Email | null) => Promise<void>;
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
+  handleDeleteConversationMessage: (target: Email, source: EmailBlobContext, steps: { leave: () => unknown; restore: () => void }) => Promise<void>;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
   handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<void>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, { underMessage, replyAllTo }?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
   handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
@@ -68,7 +69,7 @@ export interface PhoneConversationProps {
 export function renderPhoneConversation({
   activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource, conversationEmails,
   conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
-  handleArchive, handleDelete, handleDeleteConversation, handleDiscardDraft,
+  handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleDiscardDraft,
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
   handleMarkAsSpam, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleSetTag,
   handleTogglePinned, handleUndoSpam, isLoadingConversation, isUnifiedView, mailboxes, markAsRead,
@@ -100,6 +101,19 @@ export function renderPhoneConversation({
           });
         }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setConversationEmails(before));
       }}
+      // Delete in a message's ⋮ (#2124): the rest of the conversation stays
+      // open, unless that was its last message.
+      onDeleteMessage={conversationBlobSource ? (email) => {
+        void handleDeleteConversationMessage(email, conversationBlobSource, {
+          leave: () => {
+            setConversationEmails((prev) => prev.filter((e) => e.id !== email.id));
+            if (!conversationEmails.some((e) => e.id !== email.id && !e.keywords?.$draft)) handleMobileBack();
+          },
+          restore: () => setConversationEmails((prev) => (
+            prev.length > 0 && prev[0].threadId === email.threadId && !prev.some((e) => e.id === email.id) ? [...prev, email] : prev
+          )),
+        });
+      } : undefined}
       blobSource={conversationBlobSource}
       onDownloadAttachment={handleDownloadConversationAttachment}
       onMarkAsRead={async (emailId, read) => {

@@ -133,6 +133,20 @@ export function conversationInList(email: Email, listEmails: Email[]): Email[] {
 }
 
 /**
+ * A conversation's messages without those deleted to Trash, so a message
+ * deleted on its own stays out of its conversation (#2124). Read from Trash
+ * (`open` is there) the conversation shows them all.
+ */
+export function withoutTrashed<T extends Pick<Email, 'id' | 'mailboxIds'>>(emails: T[], open: Pick<Email, 'id' | 'mailboxIds'>, trashIds: ReadonlySet<string>): T[] {
+  const trashed = (email: Pick<Email, 'mailboxIds'>) => {
+    const ids = Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds![id]);
+    return ids.length > 0 && ids.every((id) => trashIds.has(id));
+  };
+  if (trashIds.size === 0 || trashed(open)) return emails;
+  return emails.filter((e) => e.id === open.id || !trashed(e));
+}
+
+/**
  * The messages a star click changes. A conversation row is starred while any
  * of its messages is, so its star takes the star off every starred one;
  * otherwise it stars `email`, the newest (#1985).

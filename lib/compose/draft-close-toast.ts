@@ -55,8 +55,9 @@ export function discardWithUndo(discard: () => void, labels: DiscardToastLabels,
  * After a composer closed and kept its draft: "Draft saved", with Open and
  * Discard. Open brings the draft back in a composer (see openKeptDraft).
  */
-export function showDraftSavedToast(discard: () => void, labels: DraftSavedToastLabels, open?: () => void): void {
-  toast.success(labels.saved, {
+/** Returns the toast's id, for taking it back when the draft goes after all. */
+export function showDraftSavedToast(discard: () => void, labels: DraftSavedToastLabels, open?: () => void): string {
+  return toast.success(labels.saved, {
     action: { label: labels.discard, onClick: () => discardWithUndo(discard, labels) },
     secondaryAction: open && labels.open ? { label: labels.open, onClick: open } : undefined,
   });

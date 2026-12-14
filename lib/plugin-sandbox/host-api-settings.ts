@@ -190,7 +190,7 @@ export async function doIdentitiesRefresh(plugin: InstalledPlugin): Promise<Iden
   try {
     await useAuthStore.getState().refreshIdentities({ throwOnError: true });
   } catch (error) {
-    throw new Error(`${method}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`${method}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
   return useIdentityStore.getState().identities;
 }

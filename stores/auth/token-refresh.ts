@@ -87,7 +87,7 @@ async function endRefusedSession(get: AuthGet, res: Response, accountId: string 
     void requireAccountSignIn(accountId, get().client).catch((error) => debug.error('Account cleanup failed:', error));
     return;
   }
-  await saveDraftsBeforeExpiry(slot);
+  const draftsUnsaved = await saveDraftsBeforeExpiry(slot);
   if (forced && accountId) noteRefusedLogin(accountId, true, forced);
   // Another account may have become active while the drafts saved.
   if (accountId && accountId !== get().activeAccountId) {
@@ -96,7 +96,11 @@ async function endRefusedSession(get: AuthGet, res: Response, accountId: string 
   }
   notifyParent('sso:session-expired');
   markSessionExpired();
-  get().logout({ endProviderSession: false, keepLocalData: true });
+  get().logout({
+    endProviderSession: false,
+    keepLocalData: true,
+    ...(forced === 'session' ? { reason: 'max', ...(draftsUnsaved ? { draftsUnsaved: true } : {}) } : {}),
+  });
 }
 
 /** A renewal that failed without a refusal: retried with backoff, until a Bulwark-side failure keeps repeating. */

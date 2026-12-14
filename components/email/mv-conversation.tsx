@@ -196,6 +196,7 @@ export function MvExpandedConversationCard({
   onReply,
   onReplyAll,
   onForward,
+  onDelete,
   onDownloadAttachment,
   blobSource,
   compact,
@@ -219,6 +220,8 @@ export function MvExpandedConversationCard({
   onReply?: (email: Email) => void;
   onReplyAll?: (email: Email) => void;
   onForward?: (email: Email) => void;
+  /** Delete in its ⋮: this message alone (#2124). */
+  onDelete?: (email: Email) => void;
   onDownloadAttachment?: ConversationAttachmentHandler;
   blobSource?: EmailBlobContext;
 }) {
@@ -257,6 +260,7 @@ export function MvExpandedConversationCard({
     ? undefined
     : () => { printConversationMessage(email.id, printLabels(t)); };
   const showReplies = !!(onReply || onReplyAll || onForward) && !email.keywords?.$draft && !email.isScheduled;
+  const deleteThis = onDelete && !email.keywords?.$draft && !email.isScheduled ? () => onDelete(email) : undefined;
 
   return (
     // Focusable by a click (tabIndex -1), so Ctrl+P and File > Print know
@@ -311,7 +315,7 @@ export function MvExpandedConversationCard({
             phone={compact}
           />
         </span>
-        {(showReplies || onPrint || canViewSource) && (
+        {(showReplies || onPrint || canViewSource || deleteThis) && (
           <span className="flex items-center gap-1 -my-2 -me-2 flex-shrink-0" data-mv-conversation-actions="">
             {showReplies && onReply && (
               <button
@@ -346,7 +350,7 @@ export function MvExpandedConversationCard({
                 <Forward className="w-5 h-5" />
               </button>
             )}
-            <ConversationMessageMenu email={email} blobSource={blobSource} onPrint={onPrint} />
+            <ConversationMessageMenu email={email} blobSource={blobSource} onPrint={onPrint} onDelete={deleteThis} />
           </span>
         )}
       </div>

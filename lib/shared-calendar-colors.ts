@@ -85,3 +85,20 @@ export function autoAssignSharedCalendarColors(
   }
   return assigned;
 }
+
+/**
+ * Each shared calendar in the viewer's local colour, when one is set (#345).
+ * The server's colour stays next to it for the sidebar's reset. Events with a
+ * colour of their own keep it (see getEventColor).
+ */
+export function withSharedCalendarColors(
+  calendars: Calendar[],
+  sharedCalendarColors: Record<string, string>,
+): Calendar[] {
+  return calendars.map((cal) => {
+    if (!cal.isShared) return cal;
+    const override = sharedCalendarColors[sharedCalendarColorKey(cal)];
+    if (!override) return cal;
+    return { ...cal, color: override, serverColor: cal.color };
+  });
+}
