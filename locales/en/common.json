@@ -76,7 +76,8 @@
       "oauth_issuer_mismatch": "Sign-in with this provider is not set up correctly. The administrator has to set its issuer address.",
       "token_exchange_failed": "Your password and code were accepted, but the mail server refused to start a session for this app. Ask your administrator to check its OAuth client settings.",
       "login_refused": "The mail server refused this sign-in before checking your code. Ask your administrator to check its OAuth client settings.",
-      "primary_sign_in_required": "Sign in to your main account first. This server can only be added as an extra account."
+      "primary_sign_in_required": "Sign in to your main account first. This server can only be added as an extra account.",
+      "server_too_old": "This server runs Stalwart 0.16. Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then."
     },
     "show_password": "Show password",
     "hide_password": "Hide password",

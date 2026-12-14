@@ -14,6 +14,7 @@ import { answerAt, resultOf } from './calls';
 import { RateLimitError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, isConcurrentRequestRefusal } from './server-quirks';
+import { isUnsupportedStalwart, STALWART_TOO_OLD } from './server-floor';
 import { PushConnection } from './push';
 import type { JmapCoreHooks } from './session';
 import {
@@ -184,6 +185,7 @@ export class JmapCore extends PushConnection {
       ) {
         throw new Error('No mail account found in session');
       }
+      if (isUnsupportedStalwart(session)) throw new Error(STALWART_TOO_OLD);
       this.rewriteSessionUrls(session);
 
       this.session = session;

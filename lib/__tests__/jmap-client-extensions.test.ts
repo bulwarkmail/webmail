@@ -145,8 +145,8 @@ describe('JMAP client extensions', () => {
       expect(page.emails).toHaveLength(1);
     });
 
-    // Stalwart lists urn:stalwart:jmap on every account (0.16.6 through 1.0).
-    const STALWART = { 'urn:stalwart:jmap': {} };
+    // Stalwart lists urn:stalwart:jmap and principals:owner on every account.
+    const STALWART = { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} };
     const changes = (type: string, oldState: string, newState: string) => ({
       methodResponses: [[
         `${type}/changes`,

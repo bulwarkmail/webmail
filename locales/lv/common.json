@@ -76,6 +76,7 @@
       "token_exchange_failed": "Parole un kods tika pieņemti, taču pasta serveris atteicās sākt sesiju šai lietotnei. Lūdziet administratoram pārbaudīt OAuth klienta iestatījumus.",
       "login_refused": "Pasta serveris noraidīja šo pierakstīšanos, pirms pārbaudīja jūsu kodu. Lūdziet administratoram pārbaudīt OAuth klienta iestatījumus.",
       "primary_sign_in_required": "Vispirms pierakstieties savā galvenajā kontā. Šo serveri var pievienot tikai kā papildu kontu.",
+      "server_too_old": "Šajā serverī darbojas Stalwart 0.16. Bulwark nepieciešams Stalwart 1.0.3 vai jaunāks. Atjauniniet Stalwart vai līdz tam izmantojiet Bulwark 1.22.",
       "totp_required": "Nepieciešams divu faktoru autentifikācijas kods. Lūdzu, ievadiet kodu zemāk."
     },
     "show_password": "Rādīt paroli",
