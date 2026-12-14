@@ -68,8 +68,8 @@ export function statementFor(plugin: SignedPlugin, code: string): string {
  */
 export class PluginSigningError extends Error {
   readonly code = 'plugin-signing-failed';
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'PluginSigningError';
   }
 }
@@ -92,7 +92,7 @@ export async function signForInstall(plugin: SignedPlugin, code: string): Promis
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     if (isStoreUnavailable(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
-    throw new PluginSigningError(`The plugin was not installed, because it could not be signed: ${detail}`);
+    throw new PluginSigningError(`The plugin was not installed, because it could not be signed: ${detail}`, { cause: err });
   }
 }
 

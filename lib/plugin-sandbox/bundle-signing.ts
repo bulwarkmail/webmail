@@ -54,8 +54,8 @@ interface PluginSigningKeys {
 
 /** The key document could not be had: the server answered with an error, or not at all. */
 class PluginSigningKeysUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
     this.name = 'PluginSigningKeysUnavailableError';
   }
 }
@@ -101,7 +101,7 @@ async function fetchKeys(): Promise<PluginSigningKeys | null> {
   try {
     res = await apiFetch('/api/plugin-signing-pubkey', { credentials: 'same-origin' });
   } catch (err) {
-    throw new PluginSigningKeysUnavailableError(`Could not get the server's plugin signing keys: ${err instanceof Error ? err.message : String(err)}`);
+    throw new PluginSigningKeysUnavailableError(`Could not get the server's plugin signing keys: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
   }
   // A server that signs nothing has no key document.
   if (res.status === 404) return null;

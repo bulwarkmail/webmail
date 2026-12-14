@@ -154,7 +154,7 @@ async function readExternal(variable: string, path: string): Promise<string> {
     return await readFile(path, 'utf-8');
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`Cannot read plugin signing key from ${variable}: ${detail}`);
+    throw new Error(`Cannot read plugin signing key from ${variable}: ${detail}`, { cause: err });
   }
 }
 
@@ -173,7 +173,7 @@ async function withRemedy<T>(kind: KeySource, load: () => Promise<T>): Promise<T
   } catch (err) {
     if (isStoreUnavailable(err)) throw err;
     const message = err instanceof Error ? err.message : String(err);
-    throw new Error(`${message.replace(/\.?$/, '.')} ${PQ_KEY_REMEDY[kind]} Until then no plugin can be installed or updated.`);
+    throw new Error(`${message.replace(/\.?$/, '.')} ${PQ_KEY_REMEDY[kind]} Until then no plugin can be installed or updated.`, { cause: err });
   }
 }
 
