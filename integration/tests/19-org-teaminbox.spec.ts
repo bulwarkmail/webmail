@@ -147,14 +147,12 @@ test.afterAll(async ({ browser }) => {
   }
   // The names the plugin kept in the team Inbox go too (other features keep
   // their own entries there).
-  {
-    const client = await JmapClient.connect(ORG.alice, ORG_PASSWORD);
-    const accountId = client.accountIdByName(ORG.team);
-    const inbox = await client.mailboxByRole('inbox', accountId);
-    if (inbox) {
-      await client.request([['Mailbox/set', { accountId, update: { [inbox.id]: { [`metadata/${NAMES_ENTRY}`]: null } } }, '0']],
-        ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail', METADATA]).catch(() => {});
-    }
+  const client = await JmapClient.connect(ORG.alice, ORG_PASSWORD);
+  const accountId = client.accountIdByName(ORG.team);
+  const inbox = await client.mailboxByRole('inbox', accountId);
+  if (inbox) {
+    await client.request([['Mailbox/set', { accountId, update: { [inbox.id]: { [`metadata/${NAMES_ENTRY}`]: null } } }, '0']],
+      ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail', METADATA]).catch(() => {});
   }
   if (!original) return;
   const admin = await adminContext(browser);
