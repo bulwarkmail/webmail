@@ -63,6 +63,9 @@ const PLUGIN_POST_DENIED_ROUTES = new Set([
   'calendar-agenda',
   'dev-jmap',
   'fetch-ical',
+  // Server-side WKD key lookup: fetches from the recipient's domain on the
+  // user's behalf, so a plugin must not drive it directly.
+  'wkd-lookup',
   'plugin-approval-status',
   // Another plugin's connected accounts and admin keys: the proxy injects
   // the credential named in the query string, whichever plugin asks.

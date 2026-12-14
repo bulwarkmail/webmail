@@ -126,7 +126,7 @@ describe('push registrations made before the mode', () => {
 });
 
 describe('WKD key lookup', () => {
-  it('asks the recipient\'s domain only with the mode off', async () => {
+  it('asks the recipient\'s domain, through the server, only with the mode off', async () => {
     setNoThirdPartyTraffic(true);
     expect(await doGetPublicKeyFromWKD('joe@vendor.example')).toMatchObject({ status: 'ERROR' });
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe('WKD key lookup', () => {
     setNoThirdPartyTraffic(false);
     fetchSpy.mockImplementation(async () => new Response('', { status: 404 }));
     await doGetPublicKeyFromWKD('joe@vendor.example');
-    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/^https:\/\/openpgpkey\.vendor\.example\//);
+    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/\/api\/wkd-lookup$/);
   });
 });
 
