@@ -461,6 +461,17 @@ export class SandboxInstance {
         this.rejectInit(new Error('sandbox frame navigated away'));
         this.destroy();
       }
+      // A frame on the plugin origin whose code never starts: while an update
+      // rolls out, its document and its code can come from instances of
+      // different versions, and the code isn't there. Say so instead of
+      // waiting for ever.
+      if (loads === 1 && this.separateOrigin) {
+        setTimeout(() => {
+          if (!this.ready && !this.destroyed) {
+            this.rejectInit(new Error('The plugin frame did not start. If Bulwark is being updated, reload the page once the update is done.'));
+          }
+        }, FRAME_START_GRACE_MS);
+      }
     });
     hostContainer.appendChild(this.iframe);
     liveInstances.add(this);
@@ -830,6 +841,8 @@ function warnDevSandboxOnce(): void {
 
 /** How long the host waits for a hook answer; longer than any bus budget. */
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
+/** How long a frame on the plugin origin has, after its document loaded, to say it is ready. */
+const FRAME_START_GRACE_MS = 20_000;
 
 function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
