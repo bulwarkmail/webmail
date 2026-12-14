@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fileErrorKind, folderDepthError, isPartialCopy, partialCopyError } from '../file-errors';
-import { jmapError } from '../jmap/jmap-error';
+import { jmapError } from '../jmap/core/errors';
 
 // SetErrors as Stalwart words them (1.0: jmap/src/file/*.rs; 0.16.23:
 // jmap/src/file/set.rs), thrown by the JMAP client through jmapError.

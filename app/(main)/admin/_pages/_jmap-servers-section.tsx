@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Plus, Trash2, ChevronDown, ChevronRight } from '@/components/icons';
+import { Plus, ChevronDown, ChevronRight, X } from '@/components/icons';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
+import { formatDomainList, rowToServerEntry, type JmapServerRow } from '@/lib/admin/jmap-server-rows';
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
 import { ToggleSwitch } from '@/components/settings/settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   value: JmapServerEntry[];
@@ -16,11 +17,7 @@ interface Props {
   onRevert: () => void;
 }
 
-interface RowDraft {
-  id: string;
-  label: string;
-  url: string;
-  domains: string;
+interface RowDraft extends JmapServerRow {
   /** Where Bulwark's server reaches this server (#1294); empty uses the URL. */
   internalUrl: string;
   oauthClientId: string;
@@ -43,7 +40,7 @@ function entryToDraft(e: JmapServerEntry): RowDraft {
     id: e.id,
     label: e.label,
     url: e.url,
-    domains: (e.domains ?? []).join(', '),
+    domains: formatDomainList(e.domains),
     internalUrl: e.internalUrl ?? '',
     oauthClientId: e.oauth?.clientId ?? '',
     oauthIssuerUrl: e.oauth?.issuerUrl ?? '',
@@ -58,13 +55,8 @@ function entryToDraft(e: JmapServerEntry): RowDraft {
 }
 
 function draftToEntry(d: RowDraft): JmapServerEntry | null {
-  const id = d.id.trim();
-  const url = d.url.trim().replace(/\/+$/, '');
-  if (!id || !url) return null;
-  const domains = d.domains
-    .split(/[,\s]+/)
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
+  const base = rowToServerEntry(d);
+  if (!base) return null;
   const clientId = d.oauthClientId.trim();
   const issuerUrl = d.oauthIssuerUrl.trim().replace(/\/+$/, '');
   const clientSecret = d.oauthClientSecret;
@@ -84,10 +76,7 @@ function draftToEntry(d: RowDraft): JmapServerEntry | null {
       }
     : undefined;
   return {
-    id,
-    label: d.label.trim() || id,
-    url,
-    ...(domains.length > 0 ? { domains } : {}),
+    ...base,
     ...(internalUrl ? { internalUrl } : {}),
     ...(oauth ? { oauth } : {}),
     ...(d.adminAccess ? { adminAccess: true } : {}),
@@ -228,7 +217,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     title="Remove server"
                     aria-label="Remove server"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

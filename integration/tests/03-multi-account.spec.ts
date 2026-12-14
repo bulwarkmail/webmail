@@ -8,6 +8,8 @@ import {
   switchAccount,
   accountSwitcher,
   seedUnifiedSettings,
+  showFolderTotals,
+  openAllAccounts,
   folderRow,
   expectFolderUnread,
   expectFolderCountsSynced,
@@ -124,14 +126,17 @@ test.describe('Multi-account sync', () => {
     await send(alice, subj('agg-a'));
     await send(bob, subj('agg-b'));
 
+    await showFolderTotals(page);
     await seedUnifiedSettings(page);
     await login(page, alice);
     await addAccount(page, bob);
 
-    // Unified Inbox = alice(1) + bob(1) = 2. The active account's own Inbox
-    // (bob) still reports just its own 1.
+    // All accounts in the account menu: its Inbox = alice(1) + bob(1) = 2.
+    await openAllAccounts(page);
     await expect(folderRow(page, { name: 'unified-inbox' }).first()).toBeVisible();
     await expectFolderCountsSynced(page, { name: 'unified-inbox' }, { unread: 2, total: 2 });
+    // Back on the active account's own folders, bob's Inbox reports just its own 1.
+    await switchAccount(page, bob.email);
     await expectFolderCountsSynced(page, { role: 'inbox', name: 'Inbox' }, { unread: 1 });
   });
 
@@ -139,6 +144,7 @@ test.describe('Multi-account sync', () => {
     await seedUnifiedSettings(page);
     await login(page, alice);
     await addAccount(page, bob); // bob is now the active account
+    await openAllAccounts(page);
     await expectFolderCountsSynced(page, { name: 'unified-inbox' }, { unread: 0 });
 
     // Mail lands in alice's inbox while bob is the active account.
@@ -147,6 +153,7 @@ test.describe('Multi-account sync', () => {
     // The unified counter reflects the background account's new mail.
     await expectFolderCountsSynced(page, { name: 'unified-inbox' }, { unread: 1 });
     // bob (active) own Inbox is unaffected.
+    await switchAccount(page, bob.email);
     await expectFolderCountsSynced(page, { role: 'inbox', name: 'Inbox' }, { unread: 0 });
   });
 });

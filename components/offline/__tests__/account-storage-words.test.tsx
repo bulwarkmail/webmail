@@ -11,8 +11,11 @@ import en from '@/locales/en/common.json';
 vi.unmock('next-intl');
 vi.mock('@/lib/offline/offline-mode', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/offline/offline-mode')>()),
-  readPersistence: vi.fn(async () => 'granted'),
   refreshUsage: vi.fn(async () => {}),
+}));
+vi.mock('@/lib/offline/storage-health', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/offline/storage-health')>()),
+  readPersistence: vi.fn(async () => 'granted'),
 }));
 
 const { OfflineSettings } = await import('../offline-settings');

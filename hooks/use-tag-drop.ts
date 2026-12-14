@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState, DragEvent } from "react";
-import { emailWriteSource, useEmailStore } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { emailWriteSource } from "@/stores/email/routing";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";

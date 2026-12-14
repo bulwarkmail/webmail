@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { plainTextToSafeHtml, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
+import { plainTextToSafeHtml } from "@/lib/email-text";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 
 interface LinkifiedTextProps {

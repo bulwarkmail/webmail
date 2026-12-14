@@ -3,7 +3,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  ArrowRight,
   Calendar as CalendarIcon,
   CalendarCheck,
   CalendarPlus,
@@ -11,10 +10,10 @@ import {
   ChevronDown,
   Loader2,
 } from '@/components/icons';
-import { sanitizeColor } from '@/components/calendar/event-card';
+import { sanitizeColor } from '@/lib/calendar-event-color';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import type { Email } from '@/lib/jmap/types';
 import type { StructuredCard } from '@/lib/structured-mail';
 import { useBookingCalendar } from './use-booking-calendar';
@@ -174,7 +173,6 @@ export function BookingCalendarActions({ booking, email }: { booking: Structured
         >
           <CalendarIcon className="w-3.5 h-3.5" />
           {t('view_in_calendar')}
-          <ArrowRight className="w-3 h-3" />
         </button>
       )}
 

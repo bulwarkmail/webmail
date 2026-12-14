@@ -28,6 +28,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
+import { useOutsidePress } from '@/hooks/use-dismiss';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
@@ -42,7 +43,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { Check, Power, Puzzle } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   pluginId: string;
@@ -925,12 +926,8 @@ function FloatingDropdownPortal({
   }, [dropdown.highlightedIndex]);
 
   // Outside click and scroll handling
+  useOutsidePress(true, [dropdownRef], () => onDismiss('outside'), { capture: true });
   useEffect(() => {
-    const onMouseDown = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        onDismiss('outside');
-      }
-    };
     const onScroll = (e: Event) => {
       if (dropdownRef.current && dropdownRef.current.contains(e.target as Node)) {
         return; // Allow scroll inside the dropdown listbox itself
@@ -939,11 +936,9 @@ function FloatingDropdownPortal({
     };
     const onResize = () => onDismiss('resize');
 
-    document.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
     return () => {
-      document.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };

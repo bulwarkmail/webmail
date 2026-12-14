@@ -9,7 +9,10 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
   apiFetch: (...args: unknown[]) => fetchMock(...args),
 }));
 
-import { dispatchApiCall, PLUGIN_STORAGE_QUOTA_BYTES, safeDownloadName, doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { PLUGIN_STORAGE_QUOTA_BYTES } from '../plugin-sandbox/host-api-storage';
+import { safeDownloadName } from '../plugin-sandbox/host-api-ui';
+import { doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api-crypto';
 
 function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
   return {

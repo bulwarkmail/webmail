@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
+import { loggableError } from '@/lib/oauth/answer-summary';
 import { decryptSession, sessionAuthHeader } from '@/lib/auth/crypto';
 import { sessionCookieName } from '@/lib/auth/session-cookie';
 import { readCurrentStalwartAuthContext, rememberedSessionPastMaxAge } from '@/lib/stalwart/auth-context';
@@ -16,6 +17,9 @@ import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { storedCredentialLiveness } from '@/lib/stalwart/credential-liveness';
+import { withoutTrailingSlashes } from '@/lib/http-url';
+import { readJsonBody } from '@/lib/api/json-body';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /** Largest settings blob a client may store (templates and signatures included). */
 const SETTINGS_MAX_BYTES = 2 * 1024 * 1024;
@@ -53,8 +57,9 @@ function classifyError(error: unknown): { message: string; status: number } {
           status: 500,
         };
       }
+      // The message stays in the log: it can quote what it failed on.
       return {
-        message: `Internal server error: ${msg}`,
+        message: 'Internal server error',
         status: 500,
       };
   }
@@ -65,11 +70,6 @@ function isEnabled(): boolean {
     process.env.SETTINGS_SYNC_ENABLED === 'true' ||
     configManager.get<boolean>('settingsSyncEnabled', false);
   return flagOn && hasSessionSecret();
-}
-
-/** Strip trailing slashes so differently-formatted URLs still match. */
-function normalizeUrl(url: string): string {
-  return url.replace(/\/+$/, '');
 }
 
 /**
@@ -99,7 +99,7 @@ function storageServerUrl(url: string): string {
  */
 async function verifyIdentity(username: string, serverUrl: string): Promise<string | null | 'unreachable'> {
   const cookieStore = await cookies();
-  const normalizedServerUrl = normalizeUrl(serverUrl);
+  const normalizedServerUrl = withoutTrailingSlashes(serverUrl);
   let unreachable = false;
 
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
@@ -107,7 +107,7 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     // and every sign-in path that writes the session cookie writes it too.
     // Neither counts once its session is past the maximum session length.
     const ctx = await readCurrentStalwartAuthContext(cookieStore, slot);
-    if (ctx && ctx.username === username && normalizeUrl(ctx.serverUrl) === normalizedServerUrl) {
+    if (ctx && ctx.username === username && withoutTrailingSlashes(ctx.serverUrl) === normalizedServerUrl) {
       const liveness = await storedCredentialLiveness(ctx.serverUrl, ctx.authHeader);
       if (liveness === 'valid') return ctx.accountName ?? username;
       if (liveness === 'unreachable') unreachable = true;
@@ -121,7 +121,7 @@ async function verifyIdentity(username: string, serverUrl: string): Promise<stri
     const token = cookieStore.get(sessionCookieName(slot))?.value;
     if (token) {
       const session = decryptSession(token);
-      if (session && session.username === username && normalizeUrl(session.serverUrl) === normalizedServerUrl) {
+      if (session && session.username === username && withoutTrailingSlashes(session.serverUrl) === normalizedServerUrl) {
         if ('token' in session && session.token && !username.includes('@')) continue;
         if (await rememberedSessionPastMaxAge(session)) continue;
         const liveness = await storedCredentialLiveness(session.serverUrl, sessionAuthHeader(session));
@@ -159,7 +159,7 @@ export async function GET(request: NextRequest) {
     const settings = await loadUserSettings(accountName, storageServerUrl(serverUrl));
     return NextResponse.json({ settings: settings || null });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings load error', { error: message, code });
     const unavailable = storedDataUnavailableResponse(error);
@@ -188,7 +188,14 @@ export async function POST(request: NextRequest) {
     if (text.length > SETTINGS_MAX_BYTES) {
       return NextResponse.json({ error: 'Settings are too large' }, { status: 413 });
     }
-    const { username, serverUrl, settings } = JSON.parse(text);
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return invalidJsonBody();
+    }
+    if (body == null) return invalidJsonBody();
+    const { username, serverUrl, settings } = body;
     if (!username || !serverUrl || !settings) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -244,7 +251,7 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings save error', { error: message, code });
     // Stored settings that don't decrypt, or no store: write nothing, so
@@ -266,7 +273,9 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    const { username, serverUrl } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { username, serverUrl } = json;
     if (!username || !serverUrl) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
@@ -277,7 +286,7 @@ export async function DELETE(request: NextRequest) {
     await deleteUserSettings(accountName, storageServerUrl(serverUrl));
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
+    const message = loggableError(error);
     const code = (error as NodeJS.ErrnoException).code;
     logger.error('Settings delete error', { error: message, code });
     const unavailable = storedDataUnavailableResponse(error);

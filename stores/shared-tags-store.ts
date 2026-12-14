@@ -39,7 +39,7 @@ import {
   type StoredSharedTags,
 } from '@/lib/shared-tags';
 import { subscribePushStateChanges } from '@/lib/push-events';
-import type { KeywordDefinition } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 
 export type SharedTagsStatus = 'loading' | 'personal' | 'unsupported' | 'unavailable' | 'ready';
 

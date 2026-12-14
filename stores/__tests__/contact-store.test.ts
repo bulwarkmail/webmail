@@ -506,9 +506,11 @@ describe('contact-store', () => {
     });
 
     it('counts a client without listPrincipals (demo) as a complete listing', async () => {
+      // The demo's listing is its whole directory.
       const client = {
+        getClientKind: () => 'demo',
         supportsPrincipals: () => true,
-        getPrincipals: vi.fn().mockResolvedValue([{ id: 'a', type: 'individual', name: 'anna@example.com', email: 'anna@example.com' }]),
+        listPrincipals: vi.fn().mockResolvedValue({ principals: [{ id: 'a', type: 'individual', name: 'anna@example.com', email: 'anna@example.com' }], status: 'ok' }),
       } as unknown as IJMAPClient;
 
       await useContactStore.getState().fetchDirectory(client);
@@ -1568,11 +1570,11 @@ describe('contact-store', () => {
     it('maps principals with an address to entries named by their description', async () => {
       const client = {
         supportsPrincipals: () => true,
-        getPrincipals: vi.fn().mockResolvedValue([
+        listPrincipals: vi.fn().mockResolvedValue({ status: 'ok', principals: [
           principal('a', 'ana@example.org', 'Ana Silva'),
           principal('b', null),
           principal('c', 'ANA@example.org', 'Duplicate'),
-        ]),
+        ] }),
       } as unknown as IJMAPClient;
       await useContactStore.getState().fetchDirectory(client);
       const state = useContactStore.getState();
@@ -1593,7 +1595,7 @@ describe('contact-store', () => {
       const clientFor = (username: string) => ({
         supportsPrincipals: () => true,
         getUsername: () => username,
-        getPrincipals: vi.fn().mockResolvedValue(principals),
+        listPrincipals: vi.fn().mockResolvedValue({ status: 'ok', principals }),
       } as unknown as IJMAPClient);
       const rules = { ...DEFAULT_POLICY, directorySameDomainOnly: true, directoryHiddenLocalparts: ['noreply'] };
       const refreshIfPartial = usePolicyStore.getState().refreshIfPartial;
@@ -1660,7 +1662,7 @@ describe('contact-store', () => {
       useContactStore.setState({ directoryPrincipals: [{ name: 'Ana', email: 'ana@example.org' }], directoryStatus: 'ready' });
       const client = {
         supportsPrincipals: () => true,
-        getPrincipals: vi.fn().mockRejectedValue(new PrincipalsRequestError(null, 'network down')),
+        listPrincipals: vi.fn().mockRejectedValue(new PrincipalsRequestError(null, 'network down')),
       } as unknown as IJMAPClient;
       await useContactStore.getState().fetchDirectory(client);
       expect(useContactStore.getState().directoryStatus).toBe('error');

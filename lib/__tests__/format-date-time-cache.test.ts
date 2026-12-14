@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDateTime } from '../utils';
+import { formatDateTime } from '../date-format';
 
 // The reader formats its dates on every draw. toLocaleString builds an
 // Intl.DateTimeFormat each time; formatDateTime keeps one per locale and

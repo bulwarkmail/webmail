@@ -3,8 +3,8 @@
 // Safari: a link opened its raw address in a new tab. The frame's links now
 // carry no href until the gate is wired, and where the listener is skipped
 // they go through the open-link page or get none.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, within } from '@testing-library/react';
 
 const t = Object.assign((k: string) => k, { raw: (k: string) => k, rich: (k: string) => k });
 vi.mock('next-intl', () => ({
@@ -19,7 +19,7 @@ class NoopResizeObserver {
   unobserve() {}
   disconnect() {}
 }
-vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+beforeEach(() => { vi.stubGlobal('ResizeObserver', NoopResizeObserver); });
 
 const { ThreadConversationView } = await import('@/components/email/thread-conversation-view');
 const { resetLinkGateHolder } = await import('@/lib/link-gate-holder');
@@ -57,6 +57,8 @@ function loadAsWebKit(iframe: HTMLIFrameElement): Document {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   clearAllHooks();
   resetLinkGateHolder();
   vi.restoreAllMocks();
@@ -67,6 +69,30 @@ describe('message frame links where the frame listener is skipped', () => {
     const srcdoc = renderConversation().getAttribute('srcdoc') ?? '';
     expect(srcdoc).toContain('id="web"');
     expect(srcdoc).not.toMatch(/<a\b[^>]*\shref=/);
+  });
+
+  it('shows and copies the original destination inside the conversation pane in routed mode', async () => {
+    uiHooks.onBeforeExternalLink.register('p1', () => true);
+    const iframe = renderConversation();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const doc = loadAsWebKit(iframe);
+    const link = doc.getElementById('web')!;
+    const gated = link.getAttribute('href');
+    expect(gated).toMatch(/\/open-link#/);
+    const pane = iframe.closest<HTMLElement>('[data-reader-pane]')!;
+    await act(async () => {
+      link.focus();
+      window.dispatchEvent(new Event('blur'));
+    });
+    act(() => { vi.advanceTimersByTime(120); });
+    const status = within(pane).getByRole('status');
+    expect(status).toHaveTextContent('https://site.example/a');
+    expect(status.parentElement).toHaveClass('absolute', 'bottom-0');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    fireEvent.click(within(pane).getByRole('button', { name: 'copy_link_address' }));
+    expect(writeText).toHaveBeenCalledWith('https://site.example/a');
+    expect(link.getAttribute('href')).toBe(gated);
   });
 
   it('routes web links through the open-link page and opens what the link check says', async () => {

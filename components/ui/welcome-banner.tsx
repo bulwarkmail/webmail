@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { X, Lightbulb, Settings, PlayCircle } from "@/components/icons";
+import { X, Lightbulb, Settings, Play } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useRouter } from "@/i18n/navigation";
@@ -158,7 +158,7 @@ export function WelcomeBanner({ variant = "list" }: { variant?: "list" | "pane" 
             onClick={() => { dismiss(); startTour(); }}
             className="text-xs"
           >
-            <PlayCircle className="w-3.5 h-3.5 me-1" />
+            <Play className="w-3.5 h-3.5 me-1" />
             {t("start_tour")}
           </Button>
           <Button

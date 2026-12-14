@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { retryAfterMinutes, uploadRateLimit } from "@/lib/jmap/upload-errors";
+import { retryAfterMinutes, uploadRateLimit } from "@/lib/jmap/core/upload-errors";
 
 /**
  * The line that explains an upload the server refused with HTTP 429 (too

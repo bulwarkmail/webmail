@@ -2,7 +2,7 @@ import { downloadAllowed, downloadAllowedQuietly } from "@/lib/download-guard";
 import { localExportClient } from "@/lib/mail-export/local-store-client";
 import { runExport, type ExportFolder, type ExportFormat } from "@/lib/mail-export/engine";
 import { guardedSink, type ExportSink } from "@/lib/mail-export/sinks";
-import { scopeDecided } from "@/lib/offline/offline-mode";
+import { scopeDecided } from "@/lib/offline/availability";
 import { isOfflineNow, useOfflineStore } from "@/lib/offline/state";
 import { getStore } from "@/lib/store/client/api";
 import type { StoreSession } from "@/lib/store/engine/transport";

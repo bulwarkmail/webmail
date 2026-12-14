@@ -7,7 +7,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useSettingsStore } from "@/stores/settings-store";
 import { schedulePresets } from "@/lib/schedule-presets";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/date-format";
 
 /** `date` as a datetime-local input value, in local time. */
 export function formatLocalDateTimeInput(date: Date): string {

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useTaskStore } from '../task-store';
-import { useCalendarStore, resolveMutationTarget } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import { resolveMutationTarget } from '@/stores/calendar/occurrences';
 import { setClientLookup } from '../client-registry';
 import { eventUserEmails } from '@/hooks/use-event-user-emails';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useManagedSidebarApps, useResolvedSidebarApps } from '@/hooks/use-resolved-sidebar-apps';
 import { useStrictestDevices } from '@/hooks/use-device-policy';
 import { appFrameRights } from '@/lib/sidebar-apps';

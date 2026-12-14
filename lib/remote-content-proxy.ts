@@ -1,3 +1,4 @@
+import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
 /**
  * Remote content through this server (#1021).
  *
@@ -9,7 +10,7 @@
  * (Settings > Privacy, the "load" button, trusted senders); the gate only
  * changes where it is fetched from.
  *
- * Shared by the sanitizer (lib/email-sanitization.ts), the viewers and the
+ * Shared by the sanitizer (lib/email-external-resources.ts), the viewers and the
  * route (app/api/remote-content/[token]/route.ts), so it has no imports.
  */
 
@@ -19,19 +20,10 @@ export const REMOTE_CONTENT_PATH = '/api/remote-content/';
 /** Longest remote address the route takes. Longer ones stay unloaded. */
 export const MAX_REMOTE_URL_LENGTH = 4096;
 
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function fromBase64Url(token: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]+$/.test(token)) return null;
   try {
-    const binary = atob(token.replace(/-/g, '+').replace(/_/g, '/'));
-    const out = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-    return out;
+    return base64UrlToBytes(token);
   } catch {
     return null;
   }
@@ -64,7 +56,7 @@ export function normalizeRemoteUrl(value: string | null | undefined): string | n
 
 /** The route token for a remote address: its UTF-8 bytes, URL-safe base64 without padding. */
 export function encodeRemoteUrl(url: string): string {
-  return toBase64Url(new TextEncoder().encode(url));
+  return bytesToBase64Url(new TextEncoder().encode(url));
 }
 
 /** The remote address a token carries, or null when it isn't one the route fetches. */

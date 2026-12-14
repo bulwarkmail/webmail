@@ -6,8 +6,7 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
-  ShieldAlert,
-  ExternalLink,
+  ExternalLink, ArrowUpCircle,
 } from '@/components/icons';
 import { SettingsSection, SettingItem } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
@@ -20,6 +19,7 @@ import { useAdminFeedback } from '@/components/admin/feedback';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { UpdateStatus, UpdateSeverity } from '@/lib/version-check/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { timeAgo } from './time-text';
 
 interface VersionAdminStatus {
   current: string;
@@ -34,27 +34,14 @@ interface VersionAdminStatus {
   status: UpdateStatus | null;
 }
 
-
-function timeAgo(iso: string | null): string {
-  if (!iso) return 'never';
-  const d = Date.now() - new Date(iso).getTime();
-  if (d < 0) return new Date(iso).toLocaleString();
-  const m = Math.floor(d / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  const h = Math.floor(m / 60);
-  if (h < 48) return `${h} hours ago`;
-  return `${Math.floor(h / 24)} days ago`;
-}
-
 function severityChip(severity: UpdateSeverity): { label: string; tone: BadgeTone; Icon: typeof CheckCircle2 } {
   switch (severity) {
     case 'security':
-      return { label: 'Security update', tone: 'danger', Icon: ShieldAlert };
+      return { label: 'Security update', tone: 'danger', Icon: AlertTriangle };
     case 'deprecated':
-      return { label: 'Deprecated', tone: 'danger', Icon: ShieldAlert };
+      return { label: 'Deprecated', tone: 'danger', Icon: AlertTriangle };
     case 'normal':
-      return { label: 'Update available', tone: 'warning', Icon: AlertTriangle };
+      return { label: 'Update available', tone: 'warning', Icon: ArrowUpCircle };
     case 'unknown':
       return { label: 'Unknown', tone: 'muted', Icon: AlertTriangle };
     case 'none':

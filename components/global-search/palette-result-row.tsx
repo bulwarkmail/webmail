@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, FileText, Folder, Repeat } from "@/components/icons";
+import { FileText, Folder, Repeat, CalendarEvent } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
@@ -8,7 +8,7 @@ import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { parseSearchSnippet, type SnippetSegment } from "@/lib/search-snippet";
 import type { GlobalSearchHit } from "@/lib/global-search/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useHitSubtitle } from "./hit-subtitle";
 
 function MailSenderAvatar({ email }: { email: Extract<GlobalSearchHit, { kind: 'mail' }>['email'] }) {
@@ -36,7 +36,7 @@ function LeadingVisual({ hit }: { hit: GlobalSearchHit }) {
     );
   }
   const [Icon, tint] = hit.kind === 'calendar'
-    ? [CalendarDays, "bg-violet-500/15 text-violet-600 dark:text-violet-400"]
+    ? [CalendarEvent, "bg-violet-500/15 text-violet-600 dark:text-violet-400"]
     : hit.isFolder
       ? [Folder, "bg-amber-500/15 text-amber-600 dark:text-amber-400"]
       : [FileText, "bg-amber-500/15 text-amber-600 dark:text-amber-400"];

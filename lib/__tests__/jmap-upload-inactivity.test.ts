@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RequestTimeoutError } from '../jmap/client';
+import { RequestTimeoutError } from '../jmap/core/errors';
 import { UploadXHR, uploadClient } from './helpers/upload-xhr';
 
 const INACTIVITY_MS = 300_000;

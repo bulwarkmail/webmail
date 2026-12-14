@@ -142,9 +142,8 @@ describe('every list of the server accounts', () => {
   // policy's rules (loadScopedPrincipalDirectory or directoryScopeFor) or
   // shows no one; a new one has to be added here with its reason.
   const ALLOWED: Record<string, string> = {
-    'lib/jmap/client.ts': 'defines the calls',
-    'lib/jmap/client-interface.ts': 'declares the calls',
-    'lib/demo/demo-client.ts': 'the demo server',
+    'lib/jmap/principal-calls.ts': 'defines the calls',
+    'lib/demo/demo-shares.ts': 'the demo server',
     'lib/jmap/principal-directory.ts': 'the shared listing the rules narrow',
     'lib/directory-scope.ts': 'applies the rules',
     'lib/jmap/principal-cache.ts': 'keeps the listing for the names of sharees already granted',

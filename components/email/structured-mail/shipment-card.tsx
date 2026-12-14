@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Clock, ExternalLink, Package, ShoppingBag, Truck } from "@/components/icons";
 import { formatMomentDate, formatMoney, isWebLink, shipmentItems, summarizeItems } from "@/lib/structured-mail/format";
 import type { Item, OrderStatus, Parcel, Shipment } from "@/lib/structured-mail/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
 import { proxiedResourceUrl } from "@/lib/remote-content-proxy";
 import { CardLink, CardShell, MetaRow, PILL_CLASS, brandText, useCardFormat } from "./card-parts";

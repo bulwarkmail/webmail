@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
-import { useSettingsStore, DEFAULT_KEYWORDS } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { DEFAULT_KEYWORDS } from '../settings-keywords';
 import { useContactStore } from '../contact-store';
 import { clearAllHooks, settingsHooks } from '@/lib/plugin-hooks';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';

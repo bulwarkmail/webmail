@@ -1,4 +1,4 @@
-import type { TimeFormat } from "@/stores/settings-store";
+import type { TimeFormat } from "@/stores/settings-state";
 
 /**
  * The digits and separators someone typed, in ASCII: full-width digits and

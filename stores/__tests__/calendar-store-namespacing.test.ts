@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useCalendarStore, reconcileSelectedIds } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import { reconcileSelectedIds } from '@/stores/calendar/slices/visibility';
 import type { Calendar } from '@/lib/jmap/types';
 
 function cal(overrides: Partial<Calendar>): Calendar {

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ContactSidebarPanel } from '../email-viewer';
+import { ContactSidebarPanel } from '../contact-sidebar-panel';
 import type { ContactCard } from '@/lib/jmap/types';
 
 const contact: ContactCard = {

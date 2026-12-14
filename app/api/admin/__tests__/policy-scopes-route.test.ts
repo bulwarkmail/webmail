@@ -24,7 +24,7 @@ vi.mock('@/lib/admin/config-manager', () => ({
     ensureLoaded: async () => {},
     getPolicy: () => ({
       restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-      forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+      forceEnabledPlugins: [], forceEnabledThemes: [],
       organisation: { disclaimer: { html: '<p>Acme GmbH</p>', text: 'Acme GmbH' } },
       scopes: SCOPES,
     }),

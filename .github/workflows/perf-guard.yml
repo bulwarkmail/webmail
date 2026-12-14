@@ -65,3 +65,12 @@ jobs:
         env:
           CI: "true"
         run: npm run test:boot-skeleton-guard
+
+      # lib/pqc in Chromium, which has X-Wing, ML-DSA-65 and Ed25519 natively:
+      # the standards' vectors, native against noble both ways, and the window
+      # handover between this build and the one before X-Wing. No server.
+      - name: Run post-quantum browser check
+        if: success() || failure()
+        env:
+          CI: "true"
+        run: npm run test:pqc-browser

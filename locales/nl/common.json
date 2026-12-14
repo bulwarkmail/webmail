@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Schat hoeveel accounts worden beïnvloed",
+    "description": "Voer per regel één account in, gevolgd door de adressen van de bijbehorende groepen. Scheid de adressen met spaties of komma’s. Gebruik maximaal 5.000 regels en 512 KiB tekst. Bulwark controleert alleen deze steekproef in je browser. De steekproef wordt gewist als je dit onderdeel sluit.",
+    "sample": "Account- en groepsadressen",
+    "estimate": "Impact inschatten",
+    "clear": "Steekproef wissen",
+    "cancel": "Annuleren",
+    "failed": "De impact kon niet worden berekend. Controleer de steekproef en probeer het opnieuw.",
+    "limit": "Gebruik maximaal 5.000 regels en 512 KiB tekst.",
+    "duplicate": "Het account op regel {line} komt meermaals voor. Zet alle groepen van dit account op één regel.",
+    "invalid": "Controleer de adressen op regel {line}. Elke regel moet een accountadres bevatten en mag maximaal 4.096 tekens lang zijn.",
+    "empty": "Voer minstens één account in.",
+    "result": "De geldende instellingen zouden veranderen voor {affected} van de {total} accounts in deze steekproef."
+  },
+  "guest_schedule": {
+    "loading": "Laden…",
+    "duration": "{minutes} min. Tijden worden weergegeven in de tijdzone {zone}.",
+    "poll": "Datumprikker voor een vergadering",
+    "closed": "De stemming is gesloten.",
+    "unavailable": "De peiling is niet beschikbaar. Controleer je uitnodiging of probeer het later opnieuw.",
+    "deadline": "Stemmen kan tot {date}",
+    "saved": "Je stem is opgeslagen. Je kunt je stem wijzigen tot de stemming sluit.",
+    "failed": "Je stem kon niet worden opgeslagen. Controleer of de peiling nog open is.",
+    "yes": "Beschikbaar",
+    "prefer": "Voorkeur",
+    "no": "Niet beschikbaar",
+    "save": "Stem opslaan",
+    "booking": "Afspraakverzoek",
+    "inactive": "Dit verzoek is niet meer actief. Gebruik de oorspronkelijke link of neem contact op met de organisator.",
+    "limit": "Het maximale aantal verzoeken is bereikt. Probeer het later opnieuw.",
+    "conflict": "Het tijdstip of het verzoek is gewijzigd. Vernieuw de pagina om de huidige opties te bekijken.",
+    "invalid": "Controleer je e-mailadres en het tijdstip.",
+    "paused": "De pagina of het verzoek is niet beschikbaar. Bewaar deze link en vraag de organisator de boekingspagina’s te vernieuwen.",
+    "withdrawn": "Verzoek ingetrokken.",
+    "offline": "Je verzoek kon niet worden geladen. Controleer de link en probeer het opnieuw.",
+    "approved": "Goedgekeurd door de organisator",
+    "pending": "In afwachting van goedkeuring",
+    "receipt": "Bewaar het adres van deze privépagina om je verzoek te bekijken. Iedereen met de link kan een openstaand verzoek beheren.",
+    "wait": "Wacht op de agenda-uitnodiging. Beantwoord de uitnodiging om de afspraak te wijzigen of te annuleren.",
+    "another": "Ander tijdstip kiezen",
+    "choose": "Kies het tijdstip dat je wilt aanvragen",
+    "email": "E-mailadres voor de uitnodiging",
+    "approval": "De organisator moet je verzoek goedkeuren voordat je een uitnodiging krijgt.",
+    "change": "Verzoek wijzigen",
+    "request": "Afspraak aanvragen",
+    "empty": "Er zijn geen andere tijden beschikbaar.",
+    "confirm": "Intrekking bevestigen",
+    "withdraw": "Verzoek intrekken",
+    "refresh": "Vernieuwen"
+  },
   "meta_description": "Zelf gehoste webmail voor e-mail, agenda, contacten en bestanden, gebouwd op JMAP",
   "login": {
     "title": "Webmail",
@@ -50,19 +100,7 @@
     "or": "of",
     "sign_in_sso": "Inloggen met SSO",
     "add_account_title": "Account toevoegen",
-    "add_account_subtitle": "Inloggen met een ander account",
     "subtitle": "Meld je aan bij je account",
-    "version": {
-      "details": "Versiedetails",
-      "version_line": "Versie: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Nieuwste: {value}",
-      "copy": "Versie-informatie kopiëren",
-      "security_update": "Beveiligingsupdate beschikbaar",
-      "unsupported": "Deze versie wordt niet meer ondersteund",
-      "new_version": "Nieuwe versie beschikbaar",
-      "release_notes": "Releaseopmerkingen"
-    },
     "cancel": "Annuleren",
     "website": "Website",
     "imprint": "Colofon",
@@ -118,13 +156,6 @@
     "reason_max": "Je bent afgemeld omdat je sessie de maximale duur van {hours, plural, one {# uur} other {# uur}} heeft bereikt.",
     "drafts_not_saved": "Een of meer geopende berichten konden niet als concept worden opgeslagen.",
     "seconds_left": "Nog {seconds, plural, one {# seconde} other {# seconden}}"
-  },
-  "totp_reauth": {
-    "title": "Sessie verlopen",
-    "description": "Je tweestapscode is veranderd. Voer een nieuwe code uit je authenticator-app in om door te gaan.",
-    "oauth_hint": "Vraag je beheerder om aanmelden via OAuth aan te zetten (de ingebouwde OAuth van Stalwart of een externe identiteitsprovider), dan krijg je deze vraag niet meer.",
-    "code_label": "Verificatiecode",
-    "verify": "Bevestigen"
   },
   "ux_p3_words": {
     "appearance_description": "Wijzig hoe {appName} eruitziet.",
@@ -357,8 +388,6 @@
     "show_popular": "Populair",
     "show_all": "Alle",
     "no_icons_found": "Geen pictogrammen gevonden",
-    "inline_badge": "Ingesloten",
-    "tab_badge": "Tabblad",
     "show_on_mobile": "Weergeven op mobiel"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} gesprekken",
     "no_conversations": "Geen gesprekken",
     "loading_more": "Meer e-mails laden...",
-    "no_more_emails": "Geen e-mails meer om te laden",
     "batch_actions": {
       "select": "E-mails selecteren",
       "select_row": "{sender} selecteren: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Nog niet opgeslagen. Bulwark probeert het opnieuw zodra de server antwoordt."
   },
   "email_viewer": {
+    "copy_link_address": "Linkadres kopiëren",
     "read_receipt": {
       "prompt": "De afzender vraagt om een leesbevestiging:",
       "send": "Bevestiging verzenden",
@@ -1082,6 +1111,7 @@
     "pick_required": "Kies een classificatie",
     "required_hint": "Je organisatie vereist een classificatie.",
     "required_toast": "Kies een classificatie voordat je verzendt.",
+    "encryption_required": "Dit label vereist versleuteling. Schakel S/MIME of OpenPGP in bij het opstellen van het bericht.",
     "quick_reply_needs_label": "Dit antwoord heeft een classificatie nodig. Kies er hier een en verzend het dan.",
     "forward_needs_label": "Een classificatie is verplicht. Stuur het bericht door vanuit de opsteller.",
     "received_hint": "Ingesteld door het e-mailprogramma van de afzender. Iedereen kan een classificatie instellen, dus het bewijst niets."
@@ -1163,6 +1193,8 @@
     "attach_from_device": "Uploaden vanaf dit apparaat",
     "templates_menu": "Sjablonen",
     "insert_template": "Sjabloon invoegen…",
+    "signature": "Handtekening",
+    "insert_signature": "Handtekening invoegen",
     "options": "Opties",
     "tags": "Labels",
     "option_plain_text": "Platte tekst",
@@ -1196,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",
     "send_failed": "E-mail verzenden mislukt",
+    "send_changed_while_sending": "Het bericht is gewijzigd terwijl het werd verzonden. Controleer het en verstuur het opnieuw.",
     "smime_sign_on": "S/MIME-ondertekening ingeschakeld",
     "smime_sign_off": "S/MIME-ondertekening uitgeschakeld",
     "smime_encrypt_on": "S/MIME-versleuteling ingeschakeld",
@@ -1408,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "Openen",
     "reply_type": "Soort antwoord: {kind}",
-    "resize_reply": "Grootte van antwoord aanpassen",
     "fields_menu": "Meer velden"
   },
   "confirm_dialog": {
@@ -1483,15 +1515,6 @@
     "email_tagged": "E-mail gelabeld",
     "emails_tagged": "{count} e-mails gelabeld",
     "tag_failed": "Labelen mislukt",
-    "identity_created": "Identiteit aangemaakt",
-    "identity_updated": "Identiteit bijgewerkt",
-    "identity_deleted": "Identiteit verwijderd",
-    "identity_set_primary": "Primaire identiteit bijgewerkt",
-    "identity_create_failed": "Kan identiteit niet aanmaken: {error}",
-    "identity_update_failed": "Kan identiteit niet bijwerken: {error}",
-    "identity_delete_failed": "Kan identiteit niet verwijderen: {error}",
-    "identity_unauthorized": "Je bent niet geautoriseerd om vanaf dit e-mailadres te verzenden",
-    "identity_not_found": "Identiteit niet gevonden",
     "vacation_saved": "Afwezigheidsinstellingen opgeslagen",
     "vacation_save_failed": "Kan afwezigheidsinstellingen niet opslaan",
     "filters_saved": "Filters opgeslagen",
@@ -1813,16 +1836,8 @@
         "description": "Verberg de accountselector bovenaan de mappenzijbalk. U kunt nog steeds van account wisselen via de onderste navigatiebalk."
       },
       "sidebar_account_switcher": {
-        "label": "Accountwisselaar boven in de zijbalk",
-        "description": "Toont de accountwisselaar boven de mappen en de ronde knop Nieuw bericht boven de berichtenlijst. Zet dit uit om Nieuw bericht in plaats daarvan boven de mappen te zetten."
-      },
-      "compose_placement": {
-        "label": "Knop Nieuw bericht",
-        "description": "Waar de knop Nieuw bericht op een computer staat. Op de telefoon staat hij altijd boven de berichtenlijst.",
-        "floating": "Boven de berichtenlijst",
-        "sidebar": "Boven in de mappenbalk",
-        "rail": "Boven in de navigatiebalk"
-      },
+        "label": "Accountwisselaar boven in de zijbalk"
+      },
       "show_rail_account_list": {
         "label": "Accountavatars tonen op navigatiebalk",
         "description": "Toon individuele accountcirkels onderaan de navigatiebalk voor snel wisselen, met een afmeldknop eronder."
@@ -2214,7 +2229,7 @@
       },
       "reply_under_message": {
         "label": "Antwoorden onder het bericht",
-        "description": "Een antwoord of doorgestuurd bericht opent onder het bijbehorende bericht, dat erboven leesbaar blijft. Als dit uit staat, neemt het het hele leesvenster in, zoals een nieuw bericht."
+        "description": "Een antwoord of doorgestuurd bericht opent onder het bijbehorende bericht, dat erboven tot één regel inklapt. Als dit uit staat, neemt het het hele leesvenster in, zoals een nieuw bericht."
       },
       "quick_reply": {
         "label": "Snel antwoorden",
@@ -2299,6 +2314,10 @@
       "always_collapse_quotes": {
         "label": "Geciteerde tekst altijd inklappen",
         "description": "Verbergt geciteerde tekst achter •••, ook als er een antwoord of handtekening op volgt. Staat dit uit, dan wordt alleen een citaat aan het einde van een bericht ingeklapt."
+      },
+      "show_conversation": {
+        "label": "Hele gesprek tonen",
+        "description": "Opent een bericht samen met de andere berichten van het gesprek. Als dit uit staat, wordt alleen het bericht getoond dat je opent."
       },
       "external_content": {
         "label": "Externe inhoud",
@@ -2541,9 +2560,6 @@
         "title": "Gedeeld met mij",
         "description": "Groeps- en gedeelde accounts die u kunt beheren. Selecteer er een om de filters, afwezigheidsassistent, agenda's en contacten te bewerken.",
         "shared_label": "Gedeeld account"
-      },
-      "sections": {
-        "addresses": "E-mailadressen"
       }
     },
     "security": {
@@ -2772,19 +2788,9 @@
       }
     },
     "identities": {
-      "description": "Beheer e-mailadressen van waaruit je kunt verzenden",
-      "identities_count": {
-        "label": "Je identiteiten",
-        "description": "E-mailadressen geconfigureerd voor verzenden",
-        "count_zero": "Geen identiteiten",
-        "count_one": "1 identiteit",
-        "count_other": "{count} identiteiten"
-      },
-      "manage": "Identiteiten beheren",
       "sub_addressing": {
         "label": "Sub-adressering",
-        "description": "Gebruik tags zoals gebruiker+tag@domein.nl om inkomende mail te organiseren",
-        "learn_more": "Meer informatie"
+        "description": "Gebruik tags zoals gebruiker+tag@domein.nl om inkomende mail te organiseren"
       }
     },
     "vacation": {
@@ -3191,7 +3197,6 @@
         "stop": "Latere regels niet toepassen"
       },
       "move_to_folder": "Map selecteren",
-      "copy_to_folder": "Map selecteren",
       "forward_to": "Doorsturen naar e-mailadres",
       "forward_placeholder": "email@voorbeeld.nl",
       "forward_keep_copy": "Kopie bewaren",
@@ -3199,23 +3204,15 @@
       "forward_unavailable": "Deze server staat doorsturen niet toe. Doorstuuracties in filterregels hebben geen effect.",
       "reject_message": "Afwijzingsbericht",
       "reject_placeholder": "Uw e-mail is afgewezen",
-      "label_name": "Labelnaam",
       "label_placeholder": "Label kiezen",
       "header_name": "Headernaam",
       "condition_value": "Waarde van de voorwaarde",
       "header_placeholder": "bijv. X-Mailing-List",
       "size_bytes": "Grootte in bytes",
-      "system_managed": "Systeembeheerde regel",
       "opaque_warning": "Dit script is buiten de visuele builder bewerkt. Alleen Sieve-scriptbewerking is beschikbaar.",
       "open_sieve_editor": "Sieve-scripteditor openen",
       "fetch_error": "Filters konden niet worden geladen",
-      "expanded_view": "Uitgebreide weergave",
-      "show_rule_details": "Voorwaarden en acties van elke regel tonen",
-      "expanded_view_description": "Filterregels weergeven met gedetailleerde voorwaarde- en actieblokken",
-      "if": "Als",
       "then": "Dan",
-      "match_all_conditions": "alle overeenkomen",
-      "match_any_condition": "een overeenkomt",
       "and": "en",
       "or": "of",
       "cancel": "Annuleren",
@@ -3235,11 +3232,6 @@
       "validation_action_reject": "Vul het afwijzingsbericht in",
       "validation_header_name": "Headernamen mogen alleen de letters A-Z, cijfers, koppeltekens en underscores bevatten",
       "validation_regex": "Deze reguliere expressie is ongeldig",
-      "templates_section": "Starten vanuit sjabloon",
-      "template_newsletters": "Nieuwsbrieven naar map verplaatsen",
-      "template_receipts": "Bonnen automatisch archiveren",
-      "template_important": "Belangrijke e-mails markeren",
-      "template_notifications": "Meldingen filteren",
       "sieve_editor": {
         "title": "Sieve-scripteditor",
         "warning": "Het bewerken van het Sieve-script kan de visuele regelbewerking verbreken. Wijzigingen hier overschrijven de visuele builder.",
@@ -3254,11 +3246,11 @@
         "overwrite_message": "Dit script bevat de regels die je in de visuele editor hebt gemaakt niet meer. Opslaan vervangt ze, en dit kan niet ongedaan worden gemaakt.",
         "validation_failed": "Validatieverzoek mislukt"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# voorwaarde} other {# voorwaarden}}",
-        "actions_count": "{count, plural, one {# actie} other {# acties}}"
-      },
-      "origin_external": "Extern",
+      "and_more": "en nog {count}",
+      "script_rule": "Als script geschreven",
+      "made_elsewhere": "Gemaakt in een andere app",
+      "show_script": "Script tonen",
+      "script_mode_title": "Je filters zijn een script",
       "managed_by_tooltip": "Beheerd door {source}. Bewerk het in die app of gebruik de ruwe Sieve-editor.",
       "server_rules": "Serverregels",
       "server_rules_description": "Je mailprovider heeft deze toegevoegd. Ze worden vóór je filters uitgevoerd en zijn hier niet te wijzigen.",
@@ -3279,7 +3271,6 @@
       "suggest_cc": "Cc {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Periode",
       "period_start": "Startdatum",
       "period_end": "Einddatum",
       "validation_period_order": "De einddatum moet na de startdatum liggen",
@@ -3325,7 +3316,28 @@
         "trash_confirm": "{count, plural, one {Hiermee gaat # bestaand bericht naar de prullenbak.} other {Hiermee gaan # bestaande berichten naar de prullenbak.}}",
         "trash_confirm_partial": "{count, plural, =0 {Hiermee gaat elk bestaand bericht waarop de regel past naar de prullenbak.} other {Hiermee gaan #+ bestaande berichten naar de prullenbak.}}",
         "trash_button": "Opslaan en naar prullenbak verplaatsen",
-        "delivered_to_new_only": "Deze regel werkt alleen voor nieuwe e-mail. Afgeleverde e-mail bewaart het adres niet waaraan hij is afgeleverd."
+        "delivered_to_new_only": "Deze regel werkt alleen voor nieuwe e-mail. Afgeleverde e-mail bewaart het adres niet waaraan hij is afgeleverd.",
+        "pick_question": "Wat moet er met een deel van je nieuwe mail gebeuren?",
+        "intent_move": "Mail naar een map verplaatsen",
+        "intent_move_hint": "Zoals nieuwsbrieven naar Nieuwsbrieven",
+        "intent_tag": "Mail over een onderwerp taggen",
+        "intent_tag_hint": "Op woorden in het onderwerp",
+        "intent_star": "Mail van een belangrijk iemand een ster geven",
+        "intent_star_hint": "Zodat het opvalt in de lijst",
+        "intent_read": "Mail als gelezen markeren",
+        "intent_read_hint": "Het komt binnen zonder als nieuw te tellen",
+        "intent_forward": "Mail doorsturen naar een ander adres",
+        "intent_forward_hint": "Met of zonder een kopie te houden",
+        "intent_delete": "Mail van een afzender verwijderen",
+        "intent_delete_hint": "Het gaat naar de prullenbak, niet naar de inbox",
+        "intent_other": "Iets anders",
+        "intent_other_hint": "Combineer je eigen voorwaarden en acties",
+        "what_happens": "Wat er gebeurt",
+        "which_mail": "Welke mail",
+        "add_action": "Actie toevoegen",
+        "remove_action": "{action} verwijderen",
+        "more_options": "Meer opties",
+        "back": "Terug"
       }
     },
     "templates": {
@@ -3889,7 +3901,6 @@
   },
   "setup": {
     "title": "Bulwark Webmail instellen",
-    "subtitle": "Stel je webmailinstantie in vanuit de browser.",
     "loading": "Laden…",
     "back": "Terug",
     "next": "Volgende",
@@ -3897,18 +3908,24 @@
     "show": "Tonen",
     "hide": "Verbergen",
     "remove": "Verwijderen",
-    "on": "Aan",
-    "off": "Uit",
     "dismiss": "Sluiten",
     "unknown_error": "Onbekende fout",
     "steps": {
-      "welcome": "Welkom",
-      "server": "Server",
-      "auth": "Aanmelden",
-      "security": "Beveiliging",
-      "logging": "Logboek",
-      "branding": "Huisstijl",
-      "review": "Controle"
+      "server": "Mailserver",
+      "auth": "Inloggen",
+      "password": "Beheerderswachtwoord"
+    },
+    "more": {
+      "title": "Meer instellingen",
+      "secret_own": "Eigen sessiegeheim",
+      "logs": "logs als {format} vanaf {level}",
+      "branding_default": "Bulwark-huisstijl",
+      "branding_custom": "je eigen huisstijl",
+      "sync_off": "instellingen synchroniseren uit",
+      "telemetry_on": "gebruiksstatistieken aan",
+      "locked": "configuratie vergrendeld",
+      "save_failed": "Kon {section} niet opslaan: {reason}",
+      "secret_too_short": "Het sessiegeheim moet minstens {count} tekens lang zijn. Genereer het opnieuw of plak een langer geheim."
     },
     "read_only": {
       "title": "De configuratie is alleen-lezen",
@@ -3918,8 +3935,8 @@
       "title": "Alles is klaar",
       "body": "{appName} is ingesteld en klaar voor gebruik.",
       "admin_sign_in": "Aanmelden bij het beheerdashboard",
-      "webmail_login": "De webmailaanmelding openen",
-      "redirecting": "Je gaat naar het beheerdashboard…"
+      "open_admin": "Beheerdashboard openen",
+      "webmail_login": "De webmailaanmelding openen"
     },
     "already": {
       "title": "De installatie is al voltooid",
@@ -3932,7 +3949,7 @@
       "continue_http": "Doorgaan via HTTP"
     },
     "errors": {
-      "token_expired": "Dit installatietoken is niet meer geldig. Start de container opnieuw om een nieuw token uit de logboeken te halen.",
+      "token_expired": "Dit token klopt niet. Kopieer het opnieuw uit de containerlogs, van de regel die begint met \"Token:\". Een token geldt een uur; daarna herstart je de container voor een nieuw token.",
       "session_expired": "Je installatiesessie is verlopen. Plak het installatietoken opnieuw om verder te gaan.",
       "token_required": "Plak het installatietoken uit de containerlogboeken om verder te gaan.",
       "already_finished": "De installatie is al voltooid. Laad de pagina opnieuw om je aan te melden.",
@@ -3950,7 +3967,6 @@
       "continue": "Doorgaan"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Waar je e-mail staat.",
       "app_name": "Naam van de applicatie",
       "url_label": "URL van de JMAP-server",
@@ -3961,6 +3977,13 @@
       "probe_not_jmap": "De server is bereikbaar, maar lijkt geen JMAP-eindpunt te zijn.",
       "probe_invalid": "Deze URL is ongeldig. Hij moet beginnen met http:// of https://.",
       "probe_unreachable": "Kan geen verbinding maken met dit adres. Controleer de URL en of de server online is.",
+      "unreachable_dns": "{host} is niet gevonden. Controleer de spelling en of het DNS-record bestaat.",
+      "unreachable_refused": "{host} weigerde de verbinding. Controleer de poort en of de mailserver draait.",
+      "unreachable_refused_local": "Niets antwoordt op {host}. In Docker is localhost de Bulwark-container zelf: gebruik de hostnaam of servicenaam van de mailserver.",
+      "unreachable_timeout": "{host} antwoordde niet binnen 5 seconden. Controleer het adres en of een firewall deze server blokkeert.",
+      "unreachable_tls": "Het TLS-certificaat van {host} wordt niet vertrouwd. Gebruik een certificaat van een publieke CA of voeg je eigen CA toe met NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} is een poort voor een ander protocol, zoals IMAP of SMTP. JMAP werkt via HTTPS, meestal op poort 443.",
+      "unreachable_redirect": "{host} stuurt door naar een andere host. Vul het adres in waarnaar wordt doorgestuurd.",
       "not_jmap_hint": "Dit kan gebeuren als een reverse proxy JMAP apart routeert op hetzelfde domein. Anders is de URL meestal onjuist.",
       "not_jmap_confirm": "Ik weet zeker dat dit de juiste URL is, toch doorgaan.",
       "http_title": "Deze URL gebruikt onversleuteld HTTP.",
@@ -3991,7 +4014,6 @@
       "stalwart_hint": "Voegt de pagina Beveiliging (wachtwoord, tweestapsverificatie en app-wachtwoorden) en het herstellen van verwijderde items toe. Kan zonder risico ook bij andere servers aan."
     },
     "auth": {
-      "title": "Aanmelden",
       "subtitle": "Aanmelden met wachtwoord kan altijd. OAuth/OIDC is optioneel.",
       "oauth": "OAuth2 / OpenID Connect inschakelen",
       "oauth_only": "Alleen OAuth (wachtwoordformulier verbergen)",
@@ -4000,7 +4022,14 @@
       "client_secret_hint": "Laat leeg voor openbare clients die alleen PKCE gebruiken.",
       "client_secret_placeholder": "Plak het geheim",
       "issuer": "URL van de OAuth-uitgever",
-      "issuer_hint": "Voor externe identiteitsproviders (Keycloak, Authentik, Entra ID enz.)."
+      "issuer_hint": "Voor externe identiteitsproviders (Keycloak, Authentik, Entra ID enz.).",
+      "redirect_uris": "Omleidings-URI's",
+      "redirect_uris_hint": "Registreer ze bij je identiteitsprovider. Aanmelden gebruikt die voor de taal van de gebruiker.",
+      "redirect_uris_show_all": "Alle {count} tonen",
+      "copy": "Kopiëren",
+      "copy_uri": "{uri} kopiëren",
+      "copied": "Gekopieerd",
+      "copy_failed": "De browser staat kopiëren hier niet toe. Het adres is geselecteerd: druk op Ctrl+C."
     },
     "security": {
       "title": "Beveiliging en sessies",
@@ -4051,39 +4080,6 @@
       "url_placeholder": "https://… of /branding/bestand.svg"
     },
     "review": {
-      "title": "Bijna klaar",
-      "subtitle": "Controleer je instellingen, kies een beheerderswachtwoord en pas toe.",
-      "server": "Server",
-      "app_name": "Naam van de app",
-      "jmap_server": "JMAP-server",
-      "additional": "Extra servers",
-      "additional_count": "{count} ingesteld",
-      "additional_auto_pick": "{count} ingesteld · gekozen op domein",
-      "stalwart": "Stalwart-functies",
-      "auth": "Aanmelden",
-      "method": "Methode",
-      "oauth_only": "Alleen OAuth",
-      "password_oauth": "Wachtwoord + OAuth",
-      "password_only": "Alleen wachtwoord",
-      "client_id": "OAuth-client-ID",
-      "security": "Beveiliging",
-      "secret": "Sessiegeheim",
-      "configured": "Ingesteld",
-      "not_set": "Niet ingesteld",
-      "remember_me": "Aangemeld blijven",
-      "available": "Beschikbaar",
-      "disabled": "Uitgeschakeld",
-      "sync": "Instellingen synchroniseren",
-      "needs_secret": "Vereist een sessiegeheim",
-      "telemetry": "Anonieme telemetrie",
-      "logging": "Logboek",
-      "format": "Opmaak",
-      "level": "Niveau",
-      "branding": "Huisstijl",
-      "customizations": "Aanpassingen",
-      "custom_assets": "Eigen bestanden ingesteld",
-      "defaults": "Standaardwaarden",
-      "company": "Naam van het bedrijf",
       "password_title": "Kies een beheerderswachtwoord",
       "password_hint": "Hiermee meld je je aan op <code>{path}</code>. Minimaal 8 tekens.",
       "new_password": "Nieuw wachtwoord",
@@ -4382,45 +4378,13 @@
     "back_to_reply": "Terug naar je antwoord"
   },
   "identities": {
-    "modal_title": "Verzendidentiteiten beheren",
-    "create_new": "Nieuwe identiteit aanmaken",
-    "edit_identity": "Identiteit bewerken",
-    "delete_confirm": "Deze identiteit verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "cannot_delete": "Deze identiteit kan niet worden verwijderd",
-    "primary_identity": "Primair",
-    "set_as_primary": "Instellen als primair",
-    "no_identities": "Geen identiteiten gevonden",
-    "display": {
-      "reply_to": "Antwoord naar:",
-      "bcc": "BCC:",
-      "signature": "Handtekening:",
-      "preview": "Voorbeeld:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ongeldige e-mails: {emails}",
-      "unknown_error": "Onbekende fout"
+      "invalid_emails": "Ongeldige e-mails: {emails}"
     },
     "form": {
-      "name_label": "Weergavenaam",
-      "name_placeholder": "bijv. Werk-e-mail, Persoonlijk",
-      "name_required": "Naam is vereist",
       "email_label": "E-mailadres",
       "email_placeholder": "jouw.email@voorbeeld.nl",
-      "email_required": "E-mail is vereist",
-      "email_invalid": "Voer een geldig e-mailadres in",
-      "email_immutable": "E-mailadres kan niet worden gewijzigd na aanmaak",
-      "reply_to_label": "Antwoord naar (optioneel)",
-      "reply_to_placeholder": "ander@email.nl",
-      "bcc_label": "Automatische BCC (optioneel)",
-      "bcc_placeholder": "archief@email.nl",
-      "text_signature_label": "Teksthandtekening",
-      "html_signature_label": "HTML-handtekening",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Serverlimiet bereikt",
-      "save": "Identiteit opslaan",
-      "cancel": "Annuleren",
-      "creating": "Aanmaken...",
-      "updating": "Bijwerken..."
+      "cancel": "Annuleren"
     },
     "sub_address": {
       "button_tooltip": "Sub-adres gebruiken",
@@ -4445,9 +4409,7 @@
       "identity_name": "Verzonden met identiteit: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Verwijderen",
-    "delete_confirm_title": "Identiteit verwijderen"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Wordt bij verzenden toegevoegd",
@@ -4775,13 +4737,10 @@
     "form": {
       "create_title": "Nieuw contact",
       "edit_title": "Contact bewerken",
-      "section_address_book": "Adresboek",
       "select_address_book": "Adresboek",
-      "section_identity": "Naam en identiteit",
       "contact_type": "Contacttype",
       "type_person": "Persoon",
       "type_organization": "Organisatie",
-      "section_work": "Werk en organisatie",
       "prefix": "Voorvoegsel",
       "prefix_placeholder": "Dr., Dhr., Mevr.",
       "given_name": "Voornaam",
@@ -4813,8 +4772,9 @@
       "job_title_placeholder": "bijv. Software-engineer",
       "role": "Rol",
       "role_placeholder": "bijv. Teamleider",
-      "addresses": "Adressen",
       "add_address": "Adres toevoegen",
+      "address": "Adres",
+      "save_to": "Opslaan in",
       "street": "Straat",
       "city": "Stad",
       "region": "Provincie / Regio",
@@ -4847,7 +4807,6 @@
       "category_add": "Toevoegen",
       "note": "Notities",
       "note_placeholder": "Notitie toevoegen...",
-      "gender": "Geslacht",
       "gender_sex": "Geslacht",
       "gender_male": "Man",
       "gender_female": "Vrouw",
@@ -4856,7 +4815,6 @@
       "gender_unknown": "Onbekend",
       "gender_identity": "Genderidentiteit",
       "gender_identity_placeholder": "Genderidentiteit...",
-      "calendar": "Kalender",
       "calendar_uri": "Kalender-URL",
       "scheduling_uri": "Planning-URL",
       "freebusy_uri": "Beschikbaarheid-URL",
@@ -4882,7 +4840,6 @@
       "delete": "Verwijderen",
       "upload_photo": "Foto uploaden",
       "remove_photo": "Foto verwijderen",
-      "photo_hint": "JPG of PNG, tot 10 MB. Wordt verkleind.",
       "photo_too_large": "Afbeelding is te groot (max 10 MB)",
       "photo_invalid": "Ongeldig afbeeldingsbestand",
       "change_photo": "Wijzigen",
@@ -4940,7 +4897,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 geselecteerd} other {# geselecteerd}}",
       "select_all": "Alles selecteren",
-      "delete": "Verwijderen",
       "delete_confirm": "{count, plural, one {1 contact} other {# contacten}} verwijderen?",
       "deleted": "{count, plural, one {1 contact verwijderd} other {# contacten verwijderd}}",
       "add_to_group": "Aan groep toevoegen",
@@ -4949,7 +4905,6 @@
       "adding_contacts": "{count, plural, one {1 contact} other {# contacten}} toevoegen",
       "moving_contacts": "{count, plural, one {1 contact} other {# contacten}} verplaatsen",
       "added_to_group": "Contacten aan groep toegevoegd",
-      "export": "Exporteren",
       "clear": "Selectie wissen"
     },
     "toast": {
@@ -5122,11 +5077,12 @@
       "description": "Beschrijving",
       "location": "Locatie",
       "meeting_link": "Vergaderlink",
+      "title_example": "Teamlunch",
+      "location_example": "Hoofdkantoor, zaal 2",
       "start_date": "Startdatum",
       "end_date": "Einddatum",
       "start_time": "Starttijd",
       "end_time": "Eindtijd",
-      "all_day_event": "Hele dag evenement",
       "calendar_select": "Agenda",
       "show_as": "Weergeven als",
       "show_as_busy": "Bezet",
@@ -5152,11 +5108,12 @@
       "cancel": "Annuleren",
       "color": "Kleur",
       "expand": "Vergroten",
-      "restore_size": "Oorspronkelijke grootte"
+      "restore_size": "Oorspronkelijke grootte",
+      "find_a_time": "Tijd zoeken",
+      "description_example": "Agenda, links, notities"
     },
     "participants": {
       "availability": {
-        "title": "Beschikbaarheid",
         "free": "Beschikbaar",
         "busy": "Bezet",
         "tentative": "Voorlopig",
@@ -5164,7 +5121,9 @@
         "unknown": "Geen gebruiker op deze server",
         "error": "Kon niet controleren",
         "checking": "Controleren…",
-        "unavailable_on_server": "Vrij/bezet-informatie is niet beschikbaar op deze server"
+        "unavailable_on_server": "Vrij/bezet-informatie is niet beschikbaar op deze server",
+        "busy_at": "Bezet {time}",
+        "tentative_at": "Voorlopig {time}"
       },
       "title": "Deelnemers",
       "add": "Deelnemer toevoegen",
@@ -5180,11 +5139,10 @@
       "needs_action": "Reactie vereist",
       "remove": "Verwijderen",
       "edit": "Bewerken",
-      "email_placeholder": "E-mailadres toevoegen of contacten zoeken",
+      "email_placeholder": "Naam of e-mailadres",
       "send_invitations": "Uitnodigingen sturen naar deelnemers",
       "status_summary": "{accepted} geaccepteerd, {pending} in afwachting",
       "invited_by": "Uitnodiging van {name}",
-      "respond_below": "Reageer met de knoppen hieronder",
       "rsvp_label": "Uw reactie",
       "cancel_notification": "Deelnemers worden op de hoogte gebracht van de annulering",
       "you_organizer": "Je bent de organisator",
@@ -5435,6 +5393,11 @@
       "aria_label": "Snel evenement aanmaken",
       "add_title": "Titel toevoegen",
       "more_options": "Meer opties"
+    },
+    "resources": {
+      "title": "Ruimten en middelen",
+      "capacity": "Capaciteit",
+      "note": "Verstuur de uitnodiging. De reservering is bevestigd zodra het middel accepteert."
     },
     "nav_prev": "Vorige",
     "nav_next": "Volgende",
@@ -5706,7 +5669,7 @@
     "caldav_title": "Adres voor andere apps (CalDAV)",
     "caldav_hint": "Voeg dit adres toe in Thunderbird, Apple Agenda of DAVx⁵ om je agenda’s te synchroniseren.",
     "caldav_shared_by": "Gedeeld door {name}:",
-    "freebusy_description": "Wie je deelt, ziet wanneer je bezet bent, niet wat je afspraken zijn. ‘Tijden voorstellen’ gebruikt dit."
+    "freebusy_description": "Wie je deelt, ziet wanneer je bezet bent, niet wat je afspraken zijn. ‘Tijd zoeken’ gebruikt dit."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lijst",
@@ -6001,6 +5964,7 @@
     "migration_title": "Je bestanden worden bijgewerkt…",
     "migration_description": "Mappen en bestanden worden in de juiste structuur georganiseerd. Dit gebeurt slechts één keer.",
     "new": "Nieuw",
+    "upload": "Uploaden",
     "my_files": "Mijn bestanden",
     "folders": "Mappen",
     "files_heading": "Bestanden",
@@ -6012,7 +5976,6 @@
     "sidebar_hint": "Geef mappen een ster en open bestanden om ze hier terug te vinden.",
     "breadcrumbs": "Mappad",
     "show_path": "Verborgen mappen in het pad tonen",
-    "selection_actions": "Acties voor geselecteerde items",
     "selected_count": "{count, plural, one {1 geselecteerd} other {# geselecteerd}}",
     "clear_selection": "Selectie wissen",
     "select_all": "Alles selecteren",
@@ -6478,7 +6441,7 @@
     "error": "Kon je vrij/bezet niet delen. Probeer het opnieuw.",
     "group_label": "Groep",
     "title": "Vrij/bezet",
-    "description": "Collega’s in de groep zien wanneer je bezet bent, niet wat je afspraken zijn. ‘Tijden voorstellen’ gebruikt dit."
+    "description": "Collega’s in de groep zien wanneer je bezet bent, niet wat je afspraken zijn. ‘Tijd zoeken’ gebruikt dit."
   },
   "ux_pim_cimport": {
     "file_hint": "Klik om een vCard- of CSV-bestand te kiezen",
@@ -6563,42 +6526,33 @@
     "undo_failed": "Het samenvoegen kon niet helemaal ongedaan worden gemaakt."
   },
   "find_time": {
-    "suggest": "Tijden voorstellen",
     "searching": "Vrije tijden zoeken",
-    "slots_title": "Vrij voor iedereen die Bulwark kon controleren",
     "slot": "{day}, {start} tot {end}",
     "none": "Geen vrije tijd in de komende 10 werkdagen.",
-    "picked": "Afspraak verplaatst naar {slot}",
     "rate_limited": "Te veel opvragingen in de afgelopen minuut. Probeer het over een minuut opnieuw.",
     "unavailable": "Vrij/bezet is niet beschikbaar op deze server, dus Bulwark kan geen tijden voorstellen.",
-    "not_checked": "Niet gecontroleerd:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "buiten je organisatie",
     "reason_unknown": "bezette tijden onbekend",
     "reason_not_found": "niet gevonden op deze server",
     "reason_error": "kon niet worden gecontroleerd",
     "unknown_note": "Bulwark ziet bezette tijden alleen in agenda’s die met je zijn gedeeld. Bij deze mensen kan het vrij niet onderscheiden van niet gedeeld.",
     "directory_off": "Bulwark kan op deze server geen mensen opzoeken. Je beheerder kan directoryquery’s aanzetten in Stalwart.",
-    "not_looked_up": "Dit adres kon niet worden opgezocht",
-    "found": "Vrije tijden gevonden: {count}",
-    "optional_ignored": "Bezette tijden van optionele deelnemers tellen niet mee."
+    "not_looked_up": "Dit adres kon niet worden opgezocht"
   },
   "scheduling_assistant": {
-    "open": "Beschikbaarheid…",
     "title": "Beschikbaarheid",
-    "description": "Klik in het raster of sleep de afspraak om hem te verplaatsen. Sleep het einde om de duur te wijzigen.",
-    "previous_day": "Vorige dag",
-    "next_day": "Volgende dag",
     "you": "Jij",
-    "everyone": "Alle deelnemers",
-    "optional": "Optioneel",
     "event": "Afspraak: {time}",
     "keyboard_hint": "De pijltjestoetsen verplaatsen de afspraak 15 minuten. Met Shift wijzigen ze de duur.",
-    "use_time": "Deze tijd gebruiken",
     "loading": "Bezette tijden laden…",
-    "outside_hours": "Buiten werktijd",
-    "everyone_free": "Iedereen vrij",
-    "not_checked": "Onbekend"
+    "you_busy": "Je bent bezet {time}.",
+    "you_maybe": "Je bent misschien bezet {time}.",
+    "person_busy": "{name} is bezet {time}.",
+    "person_maybe": "{name} is misschien bezet {time}.",
+    "all_free": "Iedereen is op dit tijdstip vrij.",
+    "free_at": "Iedereen is vrij om <times></times>.",
+    "none_free": "Op deze dag is er geen tijd waarop iedereen vrij is.",
+    "find_next": "Volgende vrije tijd zoeken"
   },
   "share_notifications": {
     "someone": "Iemand",
@@ -7013,7 +6967,7 @@
   "connector_link": {
     "opening": "Openen…",
     "unknown_title": "Deze link is nieuwer dan deze {name}",
-    "unknown_body": "Hij opent iets wat versie {version} niet kent. Bijwerken van {name} zou dat moeten oplossen.",
+    "unknown_body": "Hij opent iets wat deze versie niet kent. Bijwerken van {name} zou dat moeten oplossen.",
     "malformed_title": "Deze link klopt niet helemaal",
     "malformed_body": "Hij vraagt om {label}, maar de parameter {param} ontbreekt of is ongeldig. Er is niets geopend.",
     "open_app": "{name} openen"
@@ -7550,6 +7504,9 @@
     "title": "Opdrachtenpalet",
     "open": "Opdrachtenpalet openen",
     "placeholder": "Typ een opdracht",
+    "placeholder_folders": "Typ een opdracht of een map",
+    "group_general": "Algemeen",
+    "in_place": "in {name}",
     "no_results": "Geen overeenkomende opdrachten",
     "go_to": "Naar {name}",
     "go_to_settings_page": "Naar instellingen voor {name}",
@@ -8075,6 +8032,11 @@
     "failed": "Windows Hello heeft de app niet ontgrendeld. Voer uw pincode in.",
     "gone": "Windows Hello ontgrendelt de app op deze computer niet meer. Voer uw pincode in."
   },
+  "appLockSealing": {
+    "classical_notice": "Sommige items zijn vergrendeld met oudere versleuteling, omdat een deel van de app niet kon worden geladen. Ze zijn nu weer geopend.",
+    "pin_change_code_missing": "De pincode is niet gewijzigd, omdat een deel van de app niet kon worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "vault_busy": "Een ander venster is bezig met de app-vergrendeling. Probeer het zo opnieuw."
+  },
   "uxs_general": {
     "time_zone_common": "Veelgebruikte tijdzones",
     "time_zone_all": "Alle tijdzones",
@@ -8099,33 +8061,39 @@
     },
     "addresses": {
       "description": "De adressen waarvanaf u kunt verzenden, elk met een eigen naam en handtekening.",
-      "label": "Uw adressen",
-      "count": "{count, plural, =0 {Nog geen adressen} one {# adres} other {# adressen}}",
-      "manage": "Adressen bewerken…",
-      "modal_title": "Uw e-mailadressen",
+      "title": "Adressen en handtekeningen",
+      "offer_label": "Gebruiken voor nieuwe mail",
+      "offer_hint": "Uit: alleen om te antwoorden op mail aan dit adres.",
+      "reply_to": "Antwoordadres",
+      "reply_to_placeholder": "Zelfde als afzender",
+      "bcc": "Altijd Bcc aan",
+      "bcc_placeholder": "Niemand",
+      "default_label": "Standaardadres",
+      "default_is": "Dit is je standaardadres",
+      "default_set": "Als standaard instellen",
+      "delete": "Adres verwijderen",
+      "delete_message": "Je kunt dan niet meer verzenden vanaf {address}.",
+      "cannot_delete": "De server beheert dit adres. Het kan niet worden verwijderd.",
+      "delete_failed": "Het adres kon niet worden verwijderd. Probeer het opnieuw.",
+      "add_failed": "Het adres kon niet worden toegevoegd. {reason}",
+      "save_failed": "De wijziging kon niet worden opgeslagen. Probeer het opnieuw.",
+      "filter": "Adressen filteren",
+      "none": "Er is nog geen adres om vanaf te verzenden.",
       "add": "Adres toevoegen",
-      "edit": "Adres bewerken",
       "added": "Adres toegevoegd.",
       "saved": "Adres opgeslagen.",
       "deleted": "Adres verwijderd.",
-      "delete_title": "Dit adres verwijderen?",
-      "offer_new_mail": "Aanbieden voor nieuwe mail. Uit: alleen om te antwoorden op mail aan dit adres.",
-      "offer_new_mail_named": "{address} aanbieden voor nieuwe mail"
+      "delete_title": "Dit adres verwijderen?"
     },
     "signatures": {
       "title": "Handtekeningen",
-      "description": "Komt onder de berichten die u schrijft. Elk adres heeft een eigen handtekening of gebruikt die van een ander adres.",
+      "link_description": "Elk adres heeft een eigen handtekening, op de pagina Account.",
       "saved": "Handtekening opgeslagen.",
       "error": "De handtekening kon niet worden opgeslagen. Probeer het opnieuw.",
-      "no_addresses": "Er is nog geen adres om vanaf te verzenden.",
       "use_label": "Handtekening",
       "own": "Eigen handtekening",
       "same_as": "Dezelfde als {address}",
-      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar.",
-      "edit": "Bewerken",
-      "done": "Klaar",
-      "filter": "Adressen filteren",
-      "empty": "Geen handtekening"
+      "shared_note": "Gebruikt de handtekening van {address}. Bewerk die daar."
     },
     "search": {
       "addresses": "identiteit identiteiten alias afzender afzenderadres van-adres identity sender",
@@ -8783,6 +8751,15 @@
     "help": "Superusers van deze server melden zich aan bij het beheerdashboard zonder het beheerderswachtwoord, net als die van de hoofd-JMAP-server. Zet dit alleen aan voor een server die je zelf beheert."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Gedelegeerde toegang",
+      "title": "Beheersessies",
+      "scope": "Alleen de geselecteerde sessies van het Bulwark-dashboard worden beëindigd. Sessies bij de mailserver en identiteitsprovider blijven open.",
+      "retry": "Vernieuw de lijst om open sessies te controleren.",
+      "ended": "Afgemeld",
+      "current": "Deze sessie",
+      "active": "Laatst actief"
+    },
     "nav": {
       "groups": {
         "organisation": "Gebruikers",
@@ -8790,7 +8767,6 @@
         "system": "Systeem"
       },
       "labels": {
-        "dashboard": "Overzicht",
         "settings": "Server",
         "auth": "Authenticatie",
         "branding": "Huisstijl",
@@ -8810,12 +8786,12 @@
         "themes": "Thema's",
         "marketplace": "Marktplaats",
         "version": "Updates",
+        "license": "Licentie",
         "telemetry": "Gebruiksstatistieken",
         "monitoring": "Monitoring",
         "logs": "Auditlog"
       },
       "descriptions": {
-        "dashboard": "Wat deze Bulwark draait en wat aandacht nodig heeft",
         "settings": "Hoe deze Bulwark verbinding maakt en wat de aanmeldpagina biedt",
         "auth": "OAuth, eenmalige aanmelding, beheerderstoegang en sessiebeveiliging",
         "branding": "Logo's, kleuren en bedrijfsgegevens, indien nodig per domein",
@@ -8835,6 +8811,7 @@
         "themes": "Thema's die voor alle gebruikers zijn geïnstalleerd, standaardwaarden en wat gebruikers mogen kiezen",
         "marketplace": "Plug-ins en thema's uit de add-onmap",
         "version": "De draaiende versie en de controle op updates elk uur",
+        "license": "Een supportabonnement voor deze Bulwark, als je er een hebt",
         "telemetry": "Het anonieme dagelijkse statussignaal, uit tenzij je het aanzet",
         "monitoring": "Foutrapporten, metrics, health checks en tracing voor je eigen tools",
         "logs": "Wie wat in dit paneel heeft gewijzigd, en wanneer"
@@ -8868,7 +8845,8 @@
           "push-relays": "Push-relays",
           "recipient-directory": "Ontvangersmap",
           "sidebar-apps": "Standaardapps in de zijbalk",
-          "restrictions": "Vergrendelde instellingen"
+          "restrictions": "Vergrendelde instellingen",
+          "simulation": "Beleidssimulatie"
         },
         "organisation": {
           "scopes": "Domeinen en groepen",
@@ -8907,6 +8885,7 @@
         },
         "org-calendars": {
           "company-calendars": "Bedrijfsagenda's",
+          "resources": "Ruimten en middelen",
           "free-busy": "Vrij/bezet delen",
           "out-of-office": "Afwezigheid"
         },
@@ -8934,6 +8913,13 @@
           "schedule": "Planning",
           "source": "Bron"
         },
+        "license": {
+          "licence": "Licentie",
+          "users": "Gebruikers",
+          "sync": "Dagelijkse synchronisatie",
+          "notices": "Meldingen",
+          "support": "Support"
+        },
         "telemetry": {
           "status": "Status",
           "accounts": "Accountactiviteit",
@@ -8957,7 +8943,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY is ingesteld, dus je kunt de instellingen hier bekijken maar geen wijzigingen opslaan. Wijzig ze in plaats daarvan in de gekoppelde configuratiebestanden of in de omgeving.",
       "pending_approvals": "{count, plural, one {# plug-in wacht op goedkeuring} other {# plug-ins wachten op goedkeuring}}",
       "loading_panel": "Beheerpaneel laden…",
-      "auth_failed": "Authenticatie voor beheer mislukt"
+      "auth_failed": "Authenticatie voor beheer mislukt",
+      "state_not_set": "Niet ingesteld",
+      "state_password": "Wachtwoord",
+      "state_none": "Geen",
+      "state_servers": "{count, plural, one {# server} other {# servers}}",
+      "state_waiting": "{count} wachtend",
+      "state_expired": "Verlopen",
+      "state_days_left": "{count, plural, one {nog # dag} other {nog # dagen}}",
+      "state_invalid": "Ongeldig",
+      "attention_jmap_title": "Nog niemand kan inloggen",
+      "attention_jmap_body": "Vul hieronder de JMAP-server-URL in. Dat is het adres van je Stalwart- of andere JMAP-server.",
+      "state_up_to_date": "Up-to-date",
+      "state_update": "v{version} beschikbaar",
+      "attention_session_secret": "SESSION_SECRET is niet ingesteld of gebruikt een standaardwaarde. Sessies zijn onveilig.",
+      "attention_admin_password": "ADMIN_PASSWORD staat nog in de omgevingsvariabelen. Verwijder het nu de hash veilig is opgeslagen.",
+      "licence_attention": "Licentie: {parts}. Er wordt niets uitgeschakeld.",
+      "licence_expired": "verlopen",
+      "licence_ends_in": "{count, plural, one {loopt af over # dag} other {loopt af over # dagen}}",
+      "licence_over": "{count, plural, one {# gebruiker meer dan gelicentieerd} other {# gebruikers meer dan gelicentieerd}}",
+      "licence_sync_failed": "de laatste synchronisatie is mislukt"
     },
     "common": {
       "revert": "Standaardwaarde herstellen",
@@ -8968,36 +8973,6 @@
       "unsaved_changes": "Niet-opgeslagen wijzigingen",
       "discard": "Verwerpen",
       "save_changes": "Wijzigingen opslaan"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET is niet ingesteld of gebruikt een standaardwaarde. Sessies zijn onveilig.",
-      "warning_admin_password": "ADMIN_PASSWORD staat nog in de omgevingsvariabelen. Verwijder het nu de hash veilig is opgeslagen.",
-      "accounts": "Accounts",
-      "active_this_week": "{count} actief deze week",
-      "plugins": "Plug-ins",
-      "awaiting_approval": "{count} wachten op goedkeuring",
-      "themes": "Thema's",
-      "version": "Versie",
-      "up_to_date": "Up-to-date",
-      "update_available": "v{version} beschikbaar",
-      "server": "Server",
-      "application": "Applicatie",
-      "storage": "Opslag",
-      "storage_local": "Lokale bestanden op deze server",
-      "storage_unreachable": "Gedeelde opslag, opslag onbereikbaar",
-      "storage_shared": "{count, plural, one {Gedeelde opslag, # instantie heeft zich in de laatste minuut gemeld} other {Gedeelde opslag, # instanties hebben zich in de laatste minuut gemeld}}",
-      "jmap_server": "JMAP-server",
-      "last_login": "Laatste beheerdersaanmelding",
-      "never": "Nooit",
-      "settings_sync": "Instellingen synchroniseren",
-      "settings_sync_description": "Gebruikersinstellingen synchroniseren tussen apparaten",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth-authenticatieprovider",
-      "stalwart": "Stalwart-integratie",
-      "stalwart_description": "Functies van de Stalwart-mailserver",
-      "recent_activity": "Recente activiteit",
-      "no_activity": "Nog geen activiteit vastgelegd",
-      "all_entries": "Alle items"
     },
     "org": {
       "applies_to": "Geldt voor",

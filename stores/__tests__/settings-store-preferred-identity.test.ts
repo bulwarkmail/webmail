@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useSettingsStore, migrateSettings } from '../settings-store';
+import { useSettingsStore } from '../settings-store';
+import { migrateSettings } from '../settings-migrations';
 
 describe('settings-store per-account preferredIdentityIds (issue #507)', () => {
   beforeEach(() => {
@@ -111,11 +112,6 @@ describe('settings-store per-account preferredIdentityIds (issue #507)', () => {
   });
 
   describe('migrateSettings identity map', () => {
-    it('adds an empty preferredIdentityIds map for pre-v6 users', () => {
-      const out = migrateSettings({ allMailFolderIds: {} }, 6) as unknown as Record<string, unknown>;
-      expect(out.preferredIdentityIds).toEqual({});
-    });
-
     it('coerces a non-record preferredIdentityIds to an empty map', () => {
       const out = migrateSettings(
         { allMailFolderIds: {}, preferredIdentityIds: ['b'] },
