@@ -33,6 +33,7 @@ vi.mock('@/hooks/use-sidebar-apps', () => ({
 const { FilesApp } = await import('@/components/files/files-app');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useFileStore } = await import('@/stores/file-store');
+const { emitPushStateChange } = await import('@/lib/push-events');
 
 const T = '2026-09-01T08:00:00Z';
 const node = (id: string, name: string, parentId: string | null, blobId: string | null, type = ''): FileNode =>
@@ -114,5 +115,19 @@ describe('the Files page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.doubleClick(row!);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  // A file uploaded over WebDAV came in as a push change, and the list stayed
+  // as it was until Refresh. (#2087)
+  it('shows a file added elsewhere when push reports it', async () => {
+    const client = open();
+    expect(await screen.findAllByText('notes.txt')).not.toHaveLength(0);
+    NODES.push(node('f3', 'added.txt', null, 'b3', 'text/plain'));
+    try {
+      act(() => emitPushStateChange({ '@type': 'StateChange', changed: { acc: { FileNode: 's2' } } } as never, client as never, 'active'));
+      expect(await screen.findAllByText('added.txt', {}, { timeout: 3000 })).not.toHaveLength(0);
+    } finally {
+      NODES.pop();
+    }
   });
 });
