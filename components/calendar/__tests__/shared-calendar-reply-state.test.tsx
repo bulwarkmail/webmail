@@ -129,14 +129,13 @@ describe('EventContextMenu answers for the owner', () => {
 });
 
 describe('gridAnswerTargets', () => {
-  const client = { hasAccountCapability: () => true } as unknown as IJMAPClient;
   const writable = { ...shared, myRights: CALENDAR_PRESETS.readWrite } as Calendar;
 
   it('answers for the owner with the user as sentBy, and for the user too when invited', () => {
     const event = invitation('needs-action', 'accepted');
     // The user's own answer goes to their own copy of the event.
     const ownCopy = { ...invitation('needs-action', 'accepted', 'cal-1'), id: 'ev-own' };
-    const targets = gridAnswerTargets({ event, calendar: writable, userEmails: me, canRsvpSelf: true, owner: alice, events: [event, ownCopy], client });
+    const targets = gridAnswerTargets({ event, calendar: writable, userEmails: me, canRsvpSelf: true, owner: alice, events: [event, ownCopy] });
     expect(targets).toEqual([
       expect.objectContaining({ kind: 'owner', eventId: 'ev-1', participantId: 'alice', status: 'needs-action', sentBy: 'mailto:me@example.com' }),
       expect.objectContaining({ kind: 'self', eventId: 'ev-own', participantId: 'me', status: 'accepted' }),
@@ -146,12 +145,12 @@ describe('gridAnswerTargets', () => {
   it('offers nothing for the owner without edit rights', () => {
     const event = invitation('needs-action', 'accepted');
     const readOnly = { ...shared, myRights: CALENDAR_PRESETS.read } as Calendar;
-    expect(gridAnswerTargets({ event, calendar: readOnly, userEmails: me, canRsvpSelf: false, owner: alice, events: [event], client })).toEqual([]);
+    expect(gridAnswerTargets({ event, calendar: readOnly, userEmails: me, canRsvpSelf: false, owner: alice, events: [event] })).toEqual([]);
   });
 
   it('answers only for the user in their own calendar', () => {
     const event = invitation('needs-action', 'accepted', 'cal-1');
-    expect(gridAnswerTargets({ event, calendar: own, userEmails: me, canRsvpSelf: true, owner: null, events: [event], client }))
+    expect(gridAnswerTargets({ event, calendar: own, userEmails: me, canRsvpSelf: true, owner: null, events: [event] }))
       .toEqual([{ kind: 'self', eventId: 'ev-1', participantId: 'me', status: 'accepted' }]);
   });
 });

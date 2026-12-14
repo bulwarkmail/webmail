@@ -5,18 +5,15 @@
  * answers an invitation in that calendar as its owner: the patch sets the
  * owner's participationStatus with `sentBy = "mailto:<delegate>"` in the
  * owner's account, and Stalwart sends the organiser a REPLY from the owner
- * with ATTENDEE;SENT-BY (live on 0.16 and 1.0,
+ * with ATTENDEE;SENT-BY (live on 1.0,
  * local-data/enterprise-pack-facts.md part 6 §2). mayRSVP alone is refused
  * by the server. A group account's members answer as the group without
  * SENT-BY: a member is not a delegate.
  *
  * Who "you" are depends on the calendar: in an account of another person or
  * a group, its owner's addresses pick the participant, not the user's own.
- *
- * Stalwart 0.16 counts the delegate's and the owner's addresses as local, so
- * with both invited it refuses the change ("Cannot modify address of the
- * event", verified live). There the owner bar is not offered when the user is
- * invited too.
+ * When the user is invited too, they answer for the owner here and for
+ * themselves on their own copy.
  */
 
 import { calendarEmail } from '@/lib/calendar-address';
@@ -59,7 +56,7 @@ export interface AnswerTarget {
 export interface AnswerView {
   targets: AnswerTarget[];
   /** Why there is no bar for the owner, when they are invited. */
-  note: { kind: 'no_write' | 'also_invited'; owner: string } | null;
+  note: { kind: 'no_write'; owner: string } | null;
   /** Who answered last for the participant shown, when someone did for them (sentBy). */
   answeredBy: string | null;
 }
@@ -81,8 +78,6 @@ export interface ResolveAnswerInput {
   owner: AccountOwner | null;
   /** The user's own copy of the event (same uid, own calendar), if loaded. */
   ownCopy?: CalendarEvent | null;
-  /** The server is Stalwart 0.16 (see the module comment). */
-  server016: boolean;
 }
 
 /** Which answer bars an event shows, and what to say instead of one. */
@@ -112,9 +107,6 @@ export function resolveAnswerTargets(input: ResolveAnswerInput): AnswerView {
         return { targets: selfTarget(), note: { kind: 'no_write', owner: owner.name }, answeredBy };
       }
       const alsoInvited = !!selfId && selfId !== ownerId;
-      if (input.server016 && alsoInvited) {
-        return { targets: ownCopyTarget(), note: { kind: 'also_invited', owner: owner.name }, answeredBy };
-      }
       const delegate = userEmails[0]?.trim().toLowerCase();
       const ownerTarget: AnswerTarget = {
         kind: 'owner',
