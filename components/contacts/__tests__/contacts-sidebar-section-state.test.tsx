@@ -25,6 +25,14 @@ const group = {
   members: { '1': true },
 } as unknown as ContactCard;
 
+// Categories shows only once a contact has one.
+const tagged = {
+  id: 'c1',
+  kind: 'individual',
+  name: { full: 'Alice' },
+  keywords: { Friends: true },
+} as unknown as ContactCard;
+
 const books: AddressBook[] = [
   { id: 'ab-1', name: 'Personal', isDefault: true },
   { id: 'ab-2', name: 'Work' },
@@ -35,7 +43,7 @@ function renderSidebar() {
   render(
     <ContactsSidebar
       groups={[group]}
-      individuals={[]}
+      individuals={[tagged]}
       addressBooks={books}
       activeCategory="all"
       onSelectCategory={vi.fn()}
@@ -74,7 +82,9 @@ describe('ContactsSidebar: section headings say whether they are open', () => {
     renderSidebar();
     const toggle = heading('detail.categories');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Friends')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(heading('detail.categories')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Friends')).not.toBeInTheDocument();
   });
 });
