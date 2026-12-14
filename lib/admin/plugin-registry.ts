@@ -268,6 +268,19 @@ export function withRegistryLock<T>(kind: RegistryKind, task: (lease: RegistryLe
   return run;
 }
 
+/**
+ * Another replica held the registry's lease for longer than a change waits.
+ * A StoreUnavailableError by name, so routes answer 503 as before; the code
+ * tells it apart from an outage.
+ */
+class RegistryBusyError extends StoreUnavailableError {
+  readonly code = 'registry-busy';
+}
+
+export function isRegistryBusy(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'registry-busy';
+}
+
 async function withLease<T>(kind: RegistryKind, task: (lease: RegistryLease) => Promise<T>): Promise<T> {
   if (!isSharedMode() || isConfigReadOnly()) return task(NO_LEASE);
   const store = getStore();
@@ -281,7 +294,7 @@ async function withLease<T>(kind: RegistryKind, task: (lease: RegistryLease) => 
     held = await store.leases.acquire(name, holder, ttlMs);
   }
   if (!held) {
-    throw new StoreUnavailableError(`Another instance is still changing the ${kind}; nothing was changed. Try again in a moment.`);
+    throw new RegistryBusyError(`Another instance is still changing the ${kind}; nothing was changed. Try again in a moment.`);
   }
   let lost = false;
   const renew = setInterval(() => {
@@ -319,7 +332,6 @@ export class BundleMismatchError extends Error {
 export function isBundleMismatch(error: unknown): boolean {
   return (error as Error | null)?.name === 'BundleMismatchError';
 }
-
 
 // ─── Plugin Operations ───────────────────────────────────────
 

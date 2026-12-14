@@ -80,8 +80,9 @@ Promise.resolve()
       .then((signed) => { if (signed && signed.ed25519 + signed.hybrid > 0) logger.info("Signed installed plugin bundles once", { ...signed }); })
       .catch((err) => {
         const error = err instanceof Error ? err.message : String(err);
-        // The store being down says nothing about plugins: the pass runs again at the next start.
-        if ((err as Error | null)?.name === "StoreUnavailableError") logger.warn("The shared store is unavailable at start; installed plugins are checked for signatures at the next start", { error });
+        // Neither a busy registry nor a store outage says anything about the plugins: the pass runs again at the next start.
+        if ((err as { code?: unknown } | null)?.code === "registry-busy") logger.warn("Another instance was changing the plugins at start, twice; installed plugins are checked for signatures at the next start", { error });
+        else if ((err as Error | null)?.name === "StoreUnavailableError") logger.warn("The shared store is unavailable at start; installed plugins are checked for signatures at the next start", { error });
         else logger.warn("Could not sign installed plugin bundles; plugins without a valid signature are refused until they are installed again", { error });
       });
     // Errors routes catch and log, and errors Next reports (instrumentation.ts),

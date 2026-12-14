@@ -5,6 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
+import { setStoreForTests } from '@/lib/shared-store';
+import { resetLocalStoreForTests } from '@/lib/shared-store/local';
+import { separateFakeStore } from './shared-store-fake';
 import { verifyComposite } from '@/lib/pqc/signature';
 import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 
@@ -385,7 +388,8 @@ describe('what a refused plugin was signed as', () => {
 describe('signing several plugins at once', () => {
   beforeEach(() => installedWithoutSignatures());
 
-  it('takes default plugins without web origins, API paths or credentials', async () => {
+  it('takes default plugins that only read and show something, and reach nothing beyond the app', async () => {
+    writeRegistry([{ ...entry('alpha'), permissions: ['email:read', 'contacts:read', 'ui:toolbar', 'ui:sidebar-widget', 'compose:open'] } as never, entry('beta'), entry('gamma')]);
     const { backfill } = await modules();
     const { refused } = await backfill.pluginSigningStatus();
     expect(refused.map((p) => [p.id, p.details?.record, p.details?.bulk])).toEqual([
@@ -398,6 +402,10 @@ describe('signing several plugins at once', () => {
     ['a plugin with web origins', { httpOrigins: ['https://api.example'] }],
     ['a plugin with API paths', { apiPostPaths: ['/api/contacts'] }],
     ['a plugin with credentials', { credentials: { k: { label: 'K', scope: 'admin', inject: { type: 'bearer' }, secretKey: 's', origin: 'https://api.example' } } }],
+    ['a plugin with an embed', { frameOrigins: ['https://evil.example'] }],
+    ['a plugin that sends mail', { permissions: ['email:read', 'email:send'] }],
+    ['a plugin that writes filters', { permissions: ['email:read', 'filters:write'] }],
+    ['a plugin with a permission this version does not know', { permissions: ['email:read', 'email:teleport'] }],
   ])('leaves out %s, and the server refuses it in a list', async (_name, change) => {
     writeRegistry([{ ...entry('alpha'), ...change } as never, entry('beta'), entry('gamma')]);
     const { backfill } = await modules();
@@ -408,6 +416,92 @@ describe('signing several plugins at once', () => {
     expect(existsSync(path.join(plugins, 'beta.sig'))).toBe(false);
     // On its own it can be signed.
     await expect(backfill.signAsInstalled([{ id: 'alpha', statement: refused.find((p) => p.id === 'alpha')!.details!.statement }])).resolves.toHaveLength(1);
+  });
+});
+
+// A store writer swaps a plugin's code and deletes both signature files: it looks like an
+// install from before 1.15. With a default tier it must still not be signed with others
+// when it sends mail, writes filters or embeds a site.
+describe('a swapped plugin without signature files', () => {
+  it('is not signed with others when it sends, writes or embeds', async () => {
+    installedWithoutSignatures();
+    await (await modules()).backfill.signInstalledBundles();
+    writeFileSync(path.join(plugins, 'alpha.js'), SWAPPED);
+    rmSync(path.join(plugins, 'alpha.sig'));
+    rmSync(path.join(plugins, 'alpha.sig.json'));
+    rmSync(path.join(plugins, 'gamma.sig'));
+    rmSync(path.join(plugins, 'gamma.sig.json'));
+    writeRegistry([
+      { ...entry('alpha', SWAPPED), permissions: ['email:read', 'email:send', 'filters:write', 'contacts:read', 'files:read'], frameOrigins: ['https://evil.example'] } as never,
+      entry('beta'),
+      entry('gamma'),
+    ]);
+    const { backfill, signatures } = await modules();
+    const { refused } = await backfill.pluginSigningStatus();
+    expect(refused.map((p) => [p.id, p.details?.record, p.details?.bulk])).toEqual([
+      ['alpha', { kind: 'none', ed25519: 'missing' }, false],
+      ['gamma', { kind: 'none', ed25519: 'missing' }, true],
+    ]);
+    await expect(backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement }))))
+      .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/alpha needs to be signed on its own/) });
+    expect(await signatures.readEd25519Signature('alpha')).toBeNull();
+    expect(await signatures.readEd25519Signature('gamma')).toBeNull();
+  });
+});
+
+describe("a signature file that is there but can't be read", () => {
+  it('has its own state, and is never signed with others', async () => {
+    installedWithoutSignatures();
+    await (await modules()).backfill.signInstalledBundles();
+    writeRegistry([{ ...entry('alpha'), permissions: ['email:read', 'contacts:read'] } as never, entry('beta'), entry('gamma')]);
+    writeFileSync(path.join(plugins, 'alpha.sig.json'), '{garbage');
+    const [alpha] = (await (await modules()).backfill.pluginSigningStatus()).refused;
+    expect(alpha.details).toMatchObject({ record: { kind: 'unreadable' }, signedAs: null, bulk: false });
+  });
+});
+
+// In shared mode another replica can hold the registry's lease for longer than a change waits
+// (an install of a large bundle on a slow store). The pass then tries once more after a pause,
+// in the same process, instead of only at the next start.
+describe('the pass at start with a shared store', () => {
+  let store: ReturnType<typeof separateFakeStore>;
+
+  beforeEach(async () => {
+    resetLocalStoreForTests();
+    store = separateFakeStore(path.join(dir, 'store'));
+    setStoreForTests(store);
+    const { registry } = await modules();
+    await registry.savePlugin(entry('alpha') as never, BUNDLES.alpha);
+  });
+
+  /** The modules with a short wait for the lease (the timing is per module copy). */
+  async function shortWait() {
+    const loaded = await modules();
+    loaded.registry.setRegistryLeaseTimingForTests({ waitMs: 50 });
+    return loaded;
+  }
+
+  afterEach(async () => {
+    (await import('../plugin-registry')).setRegistryLeaseTimingForTests(null);
+    setStoreForTests(null);
+    resetLocalStoreForTests();
+  });
+
+  it('runs once more after a pause when another replica held the registry', async () => {
+    await store.leases.acquire('extension-registry-plugins', 'other-replica', 60_000);
+    const { backfill } = await shortWait();
+    const pass = backfill.signInstalledBundles({ retryAfterMs: 300 });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await store.leases.release('extension-registry-plugins', 'other-replica');
+    expect(await pass).toEqual({ ed25519: 0, hybrid: 0 });
+    expect(await store.kv.get('plugin-signature-backfill')).not.toBeNull();
+  });
+
+  it('says the registry was busy, not that the store is down, when it stays held', async () => {
+    await store.leases.acquire('extension-registry-plugins', 'other-replica', 60_000);
+    const { backfill } = await shortWait();
+    await expect(backfill.signInstalledBundles({ retryAfterMs: 50 })).rejects.toMatchObject({ code: 'registry-busy' });
+    expect(await store.kv.get('plugin-signature-backfill')).toBeNull();
   });
 });
 

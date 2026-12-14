@@ -165,6 +165,7 @@ describe('the plugin signing notices', () => {
     [{ kind: 'none', ed25519: 'mismatch' }, 'No signature this server can check.'],
     [{ kind: 'unverifiable' }, 'Signed with a key this server doesn\'t have, or altered. What it was signed as can\'t be checked.'],
     [{ kind: 'other-plugin', names: 'beta' }, 'Its signature file belongs to another plugin (beta).'],
+    [{ kind: 'unreadable' }, "Its signature file can't be read."],
   ])('says what the stored signature files are (%j)', async (record, text) => {
     await notices({ ...OK, refused: [{ ...WEB, details: { ...WEB.details, record } }] });
     expect(screen.getByTestId('plugin-signing-signed-as').textContent).toBe(text);
@@ -208,23 +209,40 @@ describe('the plugin signing notices', () => {
   it('signs one row at a time, and all at once only the rows the server marks for it, named in the question', async () => {
     await notices({ ...OK, refused: [NOTES, RAISED, WEB, UNVERIFIABLE, TODO] });
     expect(screen.getAllByRole('button', { name: 'Sign as installed' })).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign 2 default plugins as installed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign 2 read-only plugins as installed' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toMatch(/Notes: Default: runs in the strict sandbox\. Permissions: Read your email \(email:read\)\./);
     expect(dialog.textContent).toMatch(/Todo: Default: runs in the strict sandbox/);
     expect(dialog.textContent).not.toMatch(/Alpha|Web:|Beta/);
+    expect(dialog.textContent).toMatch(/only right after the upgrade to this version\./);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign as installed' }));
     await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'notes', statement: 'STATEMENT' }, { id: 'todo', statement: 'TODO-STATEMENT' }] } }));
   });
 
   it('signs a row as installed after one confirmation, sending back what it showed', async () => {
     await notices({ ...OK, refused: [NOTES] });
-    expect(screen.queryByRole('button', { name: /default plugins/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /read-only plugins/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(writes()).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign as installed' }));
     await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'notes', statement: 'STATEMENT' }] } }));
+  });
+
+  it('names the embeds and web origins in the question of a plugin that reaches beyond the app', async () => {
+    await notices({ ...OK, refused: [{ ...WEB, details: { ...WEB.details, frameOrigins: ['https://player.example'] } }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toMatch(/Embeds: https:\/\/player\.example\. Web origins: https:\/\/api\.notes\.example\./);
+  });
+
+  it('asks plainly about a row whose ML-DSA-65 signature still matches, and only the Ed25519 one is gone', async () => {
+    const intact = { ...NOTES, reason: 'it has no signature', details: { ...NOTES.details, record: { kind: 'signed' }, signedAs: SHAPE, bulk: false } };
+    await notices({ ...OK, refused: [intact] });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toMatch(/Its Ed25519 signature is missing or broken; its ML-DSA-65 signature matches what it is now: Notes: Default/);
+    expect(dialog.textContent).not.toMatch(/Signed as:It is now/);
   });
 
   it('offers no signing for a plugin whose code is missing', async () => {

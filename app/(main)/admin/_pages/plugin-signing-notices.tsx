@@ -71,6 +71,7 @@ function recordText(record: SignatureRecord): string {
   switch (record.kind) {
     case 'signed': return 'Signed as:';
     case 'none': return record.ed25519 === 'valid' ? 'Not signed with ML-DSA-65 yet.' : 'No signature this server can check.';
+    case 'unreadable': return "Its signature file can't be read.";
     case 'unverifiable': return 'Signed with a key this server doesn\'t have, or altered. What it was signed as can\'t be checked.';
     case 'other-plugin': return `Its signature file belongs to another plugin (${record.names}).`;
   }
@@ -143,16 +144,36 @@ export function PluginSigningNotices({ status, reload, confirm, setMessage }: Pr
   if (!status || status.state === 'none') return null;
   if (status.state === 'broken') return <Notice id="plugin-signing-broken-banner" text={`Plugin signing doesn't work: ${status.message}`} />;
 
-  // Signed together only what the server marks as safe to sign without reading it (RefusedPlugin.bulk).
+  // Signed together only what the server marks for it (RefusedPlugin.bulk): no signature files, the
+  // default tier, nothing beyond the app, and permissions that only read or show something.
   const bulk = status.refused.filter((p) => p.details?.bulk);
-  const inWords = (p: RefusedPlugin) => `${p.name}: ${describe.tier(p.details!)}. Permissions: ${describe.permissions(p.details!)}.`;
+  /** Everything a signature would cover that reaches beyond the app, in words. */
+  const inWords = (p: RefusedPlugin) => {
+    const d = p.details!;
+    const reach = [
+      d.frameOrigins.length > 0 ? ` Embeds: ${d.frameOrigins.join(', ')}.` : '',
+      d.httpOrigins.length > 0 ? ` Web origins: ${d.httpOrigins.join(', ')}.` : '',
+      d.apiPostPaths.length > 0 ? ` API paths: ${d.apiPostPaths.join(', ')}.` : '',
+      d.credentials.length > 0 ? ` Credentials: ${d.credentials.join(', ')}.` : '',
+    ].join('');
+    return `${p.name}: ${describe.tier(d)}. Permissions: ${describe.permissions(d)}.${reach}`;
+  };
 
   /** The question for one plugin that is not signed together with others: why it needs reading. */
   function oneQuestion(p: RefusedPlugin): Question {
     const d = p.details!;
+    // Its ML-DSA-65 statement verifies and names what it is now: only the Ed25519 signature is missing or broken.
+    if (d.record.kind === 'signed' && d.changes.length === 0) {
+      return {
+        title: `Sign ${p.name} as installed?`,
+        message: `Its Ed25519 signature is missing or broken; its ML-DSA-65 signature matches what it is now: ${inWords(p)}`,
+        confirmText: 'Sign as installed',
+        cancelText: 'Cancel',
+      };
+    }
     const why = d.changes.length > 0
       ? `${p.name} changed since it was signed: ${d.changes.map((f) => FIELD_NAMES[f]).join(', ')}.`
-      : `${recordText(d.record)}${d.record.kind === 'signed' ? '' : ' '}It is now: ${inWords(p)}`;
+      : `${recordText(d.record)} It is now: ${inWords(p)}`;
     return d.bulk
       ? { title: `Sign ${p.name} as installed?`, message: `${inWords(p)} Bulwark then vouches for it, and browsers load it again. Do this only if you installed it yourself.`, confirmText: 'Sign as installed', cancelText: 'Cancel' }
       : {
@@ -169,7 +190,7 @@ export function PluginSigningNotices({ status, reload, confirm, setMessage }: Pr
       ? oneQuestion(plugins[0])
       : {
           title: `Sign ${plugins.length} plugins as installed?`,
-          message: `${plugins.map(inWords).join(' ')} Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade or a key change you made yourself.`,
+          message: `${plugins.map(inWords).join(' ')} Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade to this version.`,
           confirmText: 'Sign as installed',
           cancelText: 'Cancel',
         };
@@ -215,7 +236,7 @@ export function PluginSigningNotices({ status, reload, confirm, setMessage }: Pr
           </ul>
           {bulk.length > 1 && (
             <Button className="mt-3 ml-6" variant="outline" size="sm" disabled={signing} onClick={() => void sign(bulk)}>
-              Sign {bulk.length} default plugins as installed
+              Sign {bulk.length} read-only plugins as installed
             </Button>
           )}
         </div>

@@ -28,7 +28,7 @@ import { logger } from '@/lib/logger';
 import { getStore } from '@/lib/shared-store';
 import { adminConfigDocs, isStoreUnavailable } from './admin-store';
 import { isConfigReadOnly } from './paths';
-import { getPluginBundle, getPluginRegistry, withRegistryLock, type RegistryLease, type ServerPlugin } from './plugin-registry';
+import { getPluginBundle, getPluginRegistry, isRegistryBusy, withRegistryLock, type RegistryLease, type ServerPlugin } from './plugin-registry';
 import { pluginDocs } from './extension-store';
 import {
   checkInstallSignatures,
@@ -44,6 +44,7 @@ import {
   storeSignatures,
 } from './plugin-bundle-signatures';
 import { canonicalCredentials, parseStatement } from '@/lib/plugin-sandbox/bundle-statement';
+import type { Permission } from '@/lib/plugin-types';
 import { BACKFILL_MARKER_ID, BACKFILL_MARKER_KV, type KeySource } from './plugin-signing';
 
 interface Marker {
@@ -88,13 +89,21 @@ export interface BackfillResult {
  * nothing at all with a key from a *_FILE variable. Returns what it signed,
  * or null when it did not run.
  */
-export async function signInstalledBundles(): Promise<BackfillResult | null> {
+export async function signInstalledBundles(opts: { retryAfterMs?: number } = {}): Promise<BackfillResult | null> {
   // Under the registry's write lock, like an install: an update can't land between
-  // reading a bundle and writing its signatures.
-  return withRegistryLock('plugins', () => signInstalledBundlesNow());
+  // reading a bundle and writing its signatures. Another replica in the middle of a
+  // change can hold it for longer than a change waits: then once more after a pause.
+  const run = () => withRegistryLock('plugins', (lease) => signInstalledBundlesNow(lease));
+  try {
+    return await run();
+  } catch (error) {
+    if (!isRegistryBusy(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, opts.retryAfterMs ?? 60_000));
+    return run();
+  }
 }
 
-async function signInstalledBundlesNow(): Promise<BackfillResult | null> {
+async function signInstalledBundlesNow(lease: RegistryLease): Promise<BackfillResult | null> {
   const { plugins } = await getPluginRegistry();
   if (plugins.length === 0) return null;
   const { hybridKeyId, keySources, signBytes, signStatementHybrid, verifyBytes, verifyStatementHybrid } = await import('./plugin-signing');
@@ -125,11 +134,15 @@ async function signInstalledBundlesNow(): Promise<BackfillResult | null> {
     let ed25519 = await readEd25519Signature(plugin.id);
     if (!ed25519 && needEd25519) {
       ed25519 = await signBytes(code);
+      // In shared mode the lease could have run out while this replica stalled: then another
+      // replica may be changing this plugin, and nothing is written.
+      await lease.assertHeld();
       await pluginDocs().put(ed25519SignatureId(plugin.id), ed25519);
       result.ed25519++;
     }
     if (needHybrid && ed25519 && (await verifyBytes(code, ed25519)) && !(await holds(await getPluginHybridSignature(plugin, code)))) {
       const hybrid = await signStatementHybrid(statementFor(plugin, code), 'install');
+      await lease.assertHeld();
       if (hybrid) {
         await pluginDocs().put(hybridSignatureId(plugin.id), JSON.stringify(hybrid));
         result.hybrid++;
@@ -162,9 +175,10 @@ export type ShapeField = 'version' | 'code' | 'tier' | 'permissions' | 'httpOrig
  * so only `signed` proves anything; the other states say what is there.
  *
  * - signed: its statement verifies under the current key (signedAs).
- * - none: no statement file, or one that doesn't parse. With a valid
- *   Ed25519 signature that is a plugin not signed with ML-DSA-65 yet;
- *   without one, nothing this server can check.
+ * - none: no statement file. With a valid Ed25519 signature that is a
+ *   plugin not signed with ML-DSA-65 yet; without one, nothing this server
+ *   can check.
+ * - unreadable: a statement file that is there but doesn't parse.
  * - unverifiable: a statement for this plugin that doesn't verify under the
  *   current key: made with another key, or altered.
  * - other-plugin: a statement that names another plugin.
@@ -172,6 +186,7 @@ export type ShapeField = 'version' | 'code' | 'tier' | 'permissions' | 'httpOrig
 export type SignatureRecord =
   | { kind: 'signed' }
   | { kind: 'none'; ed25519: 'valid' | 'missing' | 'mismatch' }
+  | { kind: 'unreadable' }
   | { kind: 'unverifiable' }
   | { kind: 'other-plugin'; names: string };
 
@@ -191,13 +206,7 @@ export interface RefusedPlugin {
      * Ed25519 signature is there to tell (it covers the code).
      */
     changes: ShapeField[];
-    /**
-     * Whether it may be signed together with others, without a question of
-     * its own: nothing stored speaks against it (`none`, no changes), and it
-     * reaches nothing beyond the strict sandbox (default tier, no web
-     * origins, API paths or credentials). Everything else needs the admin
-     * to read the row.
-     */
+    /** Whether it may be signed together with others (mayBeSignedTogether). */
     bulk: boolean;
   };
 }
@@ -253,6 +262,8 @@ async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ re
   const stored = await readHybridSignature(plugin.id);
   const statement = parseStatement(stored?.statement);
   const { verifyBytes, verifyStatementHybrid } = await import('./plugin-signing');
+  // A file that is there but can't be read is evidence too: not the same as none.
+  if ((!stored || !statement) && (await pluginDocs().get(hybridSignatureId(plugin.id)))) return { record: { kind: 'unreadable' }, signed: null };
   if (!stored || !statement) {
     const ed25519 = await readEd25519Signature(plugin.id);
     const state = !ed25519 ? 'missing' : (await verifyBytes(code, ed25519)) ? 'valid' : 'mismatch';
@@ -276,6 +287,109 @@ async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ re
       credentials: statement.credentials,
     },
   };
+}
+
+/**
+ * What each permission lets a plugin do, for signing several plugins at once.
+ * `together`: it only reads or shows something; on its own, in the strict
+ * sandbox without embeds, web origins, API paths or credentials, it can't
+ * get anything out. `alone`: it sends, writes, changes the account or what
+ * the user sees, or needs the privileged tier; such a plugin is signed on its
+ * own, after the admin read its row. A permission added to ALL_PERMISSIONS
+ * has to be sorted here before this compiles; a name this table doesn't know
+ * counts as `alone`.
+ */
+const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
+  // Reads.
+  'email:read': 'together',
+  'email:blob-read': 'together',
+  'compose:read': 'together',
+  'compose:check': 'together',
+  'calendar:read': 'together',
+  'contacts:read': 'together',
+  'files:read': 'together',
+  'identity:read': 'together',
+  'filters:read': 'together',
+  'tasks:read': 'together',
+  'templates:read': 'together',
+  'vacation:read': 'together',
+  'settings:read': 'together',
+  'security:read': 'together',
+  'account:read': 'together',
+  'directory:read': 'together',
+  'auth:observe': 'together',
+  // Shows something in the app, or opens the composer for the user to send.
+  'compose:open': 'together',
+  'app:lifecycle': 'together',
+  'ui:observe': 'together',
+  'ui:toolbar': 'together',
+  'ui:app-top-banner': 'together',
+  'ui:email-banner': 'together',
+  'ui:email-footer': 'together',
+  'ui:contact-cryptokeys': 'together',
+  'ui:email-details': 'together',
+  'ui:download-file': 'together',
+  'ui:notifications': 'together',
+  'ui:notices': 'together',
+  'ui:message-list-tabs': 'together',
+  'ui:composer-toolbar': 'together',
+  'ui:composer-sidebar': 'together',
+  'ui:sidebar-widget': 'together',
+  'ui:settings-section': 'together',
+  'ui:context-menu': 'together',
+  'ui:navigation-rail': 'together',
+  'ui:keyboard': 'together',
+  'ui:calendar-action': 'together',
+  'ui:message-list': 'together',
+  'ui:contacts': 'together',
+  'ui:tasks': 'together',
+  'ui:files': 'together',
+  'ui:commands': 'together',
+  'ui:app-page': 'together',
+  'ui:side-panel': 'together',
+  // Sends or moves data out.
+  'email:send': 'alone',
+  'email:raw-send': 'alone',
+  'email:forward': 'alone',
+  'email:blob-write': 'alone',
+  'http:fetch': 'alone',
+  'http:post': 'alone',
+  'http:proxy': 'alone',
+  // Writes, or changes the account or what the user sees.
+  'email:write': 'alone',
+  'email:render-takeover': 'alone',
+  'compose:write': 'alone',
+  'calendar:write': 'alone',
+  'calendar:respond': 'alone',
+  'contacts:write': 'alone',
+  'files:write': 'alone',
+  'identity:write': 'alone',
+  'filters:write': 'alone',
+  'tasks:write': 'alone',
+  'templates:write': 'alone',
+  'vacation:write': 'alone',
+  'settings:write': 'alone',
+  'settings:change': 'alone',
+  'links:check': 'alone',
+  'auth:emit': 'alone',
+  'auth:impersonation-return': 'alone',
+  'admin:config': 'alone',
+  'ui:admin-page': 'alone',
+  // The privileged tier.
+  'crypto:full': 'alone',
+  'keystore': 'alone',
+};
+
+/**
+ * Whether a plugin may be signed together with others, without a question of
+ * its own: the default tier, no embeds, web origins, API paths or
+ * credentials, and only permissions that read or show something
+ * (SIGNING_TOGETHER). Everything else needs the admin to read its row.
+ */
+function mayBeSignedTogether(shape: PluginShape): boolean {
+  return shape.tier !== 'privileged'
+    && shape.credentials.length === 0 && shape.httpOrigins.length === 0 && shape.apiPostPaths.length === 0 && shape.frameOrigins.length === 0
+    && shape.permissions.every((p) => Object.hasOwn(SIGNING_TOGETHER, p) && SIGNING_TOGETHER[p as Permission] === 'together');
 }
 
 async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
@@ -305,8 +419,7 @@ async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
   const changes: ShapeField[] = signed
     ? changedFields(signed.shape, now, signed.credentials, plugin.credentials)
     : record.kind === 'none' && record.ed25519 === 'mismatch' ? ['code'] : [];
-  const reachesNothingMore = now.tier !== 'privileged' && now.credentials.length === 0 && now.httpOrigins.length === 0 && now.apiPostPaths.length === 0;
-  const bulk = record.kind === 'none' && changes.length === 0 && reachesNothingMore;
+  const bulk = record.kind === 'none' && changes.length === 0 && mayBeSignedTogether(now);
   return { ...base, details: { ...now, statement: statementFor(plugin, code), record, signedAs: signed?.shape ?? null, changes, bulk } };
 }
 
