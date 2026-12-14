@@ -11,7 +11,7 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
 
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { PLUGIN_STORAGE_QUOTA_BYTES } from '../plugin-sandbox/host-api-storage';
-import { safeDownloadName } from '../plugin-sandbox/host-api-ui';
+import { BLOCKED_DOWNLOAD_EXTENSIONS, safeDownloadName } from '../plugin-sandbox/host-api-ui';
 import { doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api-crypto';
 
 function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
@@ -57,6 +57,20 @@ describe('ui.downloadFile', () => {
   ])('refuses %s (%s)', async (filename, contentType) => {
     await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType }]))
       .rejects.toThrow(/can't be downloaded/);
+  });
+
+  // What runs, installs or mounts when opened, one name per kind, on any case of the extension.
+  it.each([
+    'fix.reg', 'invoice.url', 'share.scf', 'disk.iso', 'disk.img', 'disk.vhd', 'disk.vhdx', 'panel.cpl', 'app.msix', 'app.appx',
+    'app.appinstaller', 'report.docm', 'sheet.XLSM', 'deck.pptm', 'shortcut.lnk', 'tool.jar', 'page.hta', 'console.msc',
+    'folder.library-ms', 'settings.settingcontent-ms', 'old.pif', 'module.psm1', 'run.wsh', 'launch.jnlp', 'setup.msi',
+  ])('refuses %s', async (filename) => {
+    await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType: 'application/octet-stream' }]))
+      .rejects.toThrow(/can't be downloaded/);
+  });
+
+  it('keeps everyday files', () => {
+    for (const ext of ['pdf', 'png', 'jpg', 'csv', 'txt', 'ics', 'vcf', 'json', 'zip', 'eml', 'docx', 'xlsx', 'pptx']) expect(BLOCKED_DOWNLOAD_EXTENSIONS.has(ext)).toBe(false);
   });
 
   it('strips paths and direction tricks from the name', () => {

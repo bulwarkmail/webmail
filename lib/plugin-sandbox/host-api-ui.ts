@@ -36,11 +36,27 @@ import { doNotificationsShow } from './host-api-notify';
 
 // ─── Files the plugin made (not the user's files or attachments) ─────
 
-// File types a plugin may not hand the user: programs, scripts, and
-// documents a browser opens as an active page.
-const BLOCKED_DOWNLOAD_EXTENSIONS = new Set([
-  'exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'hta', 'jar',
-  'lnk', 'app', 'dmg', 'pkg', 'sh', 'command', 'html', 'htm', 'xhtml', 'shtml', 'svg', 'mhtml', 'xml',
+// File types a plugin may not hand the user: what runs, installs, mounts or
+// changes the system when opened (programs, scripts, installers, shortcuts,
+// disk images, registry files, Office files with macros), and documents a
+// browser opens as an active page.
+export const BLOCKED_DOWNLOAD_EXTENSIONS: ReadonlySet<string> = new Set([
+  // Windows programs, installers and system files
+  'exe', 'msi', 'msp', 'mst', 'com', 'scr', 'pif', 'cpl', 'msc', 'dll', 'sys', 'drv', 'ocx', 'gadget', 'inf', 'reg',
+  'msix', 'msixbundle', 'appx', 'appxbundle', 'appinstaller', 'application', 'appref-ms', 'xbap', 'diagcab', 'chm', 'hlp',
+  // Scripts
+  'bat', 'cmd', 'ps1', 'ps1xml', 'ps2', 'ps2xml', 'psc1', 'psc2', 'psd1', 'psm1', 'vb', 'vbs', 'vbe', 'js', 'jse', 'mjs',
+  'wsf', 'wsc', 'wsh', 'ws', 'hta', 'sct', 'jar', 'jnlp', 'sh', 'bash', 'zsh', 'csh', 'ksh', 'command', 'tool', 'py', 'pyw', 'pl', 'rb',
+  // Shortcuts and shell locations
+  'lnk', 'url', 'scf', 'shb', 'shs', 'website', 'library-ms', 'searchconnector-ms', 'settingcontent-ms', 'desktop', 'webloc', 'inetloc', 'fileloc',
+  // Disk images and virtual disks, mounted on open
+  'iso', 'img', 'vhd', 'vhdx', 'udf', 'dmg', 'sparseimage', 'sparsebundle',
+  // Other systems' installers and packages
+  'app', 'pkg', 'mpkg', 'mobileconfig', 'terminal', 'workflow', 'scpt', 'deb', 'rpm', 'apk', 'appimage', 'run', 'xpi', 'crx',
+  // Office files with macros, and Office add-ins
+  'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xll', 'pptm', 'potm', 'ppam', 'ppsm', 'sldm',
+  // Active pages
+  'html', 'htm', 'xhtml', 'shtml', 'svg', 'svgz', 'mhtml', 'mht', 'xml', 'xsl',
 ]);
 const BLOCKED_DOWNLOAD_TYPES = /^(text\/html|application\/xhtml|image\/svg|application\/(x-)?javascript|text\/javascript|application\/x-msdownload|application\/xml|text\/xml)/i;
 
