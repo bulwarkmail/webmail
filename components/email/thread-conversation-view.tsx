@@ -86,6 +86,7 @@ import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
 import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
+import { useSeenOnScreen } from "@/hooks/use-seen-on-screen";
 import { decodedAttachmentParts, tnefDecoded } from "@/hooks/use-effective-attachments";
 import { useAttachmentActions } from "@/hooks/use-attachment-actions";
 import { isTnefAttachment } from "@/lib/tnef";
@@ -685,8 +686,14 @@ export function ConversationEmailBody({
   const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
   // The plugin can't vouch for its body: external content stays off, whatever was allowed.
   const allowExternal = externalAllowed && !pluginBody.blockExternal;
-  // A winmail.dat's or an attached message's body and parts, decoded as the reader does.
-  const decoded = useDecodedEmailBody(email, blobClient, accountId);
+  // A winmail.dat's or an attached message's body and parts, decoded as the
+  // reader does, once this message is on screen: a conversation opens with
+  // all its unread messages unfolded, and a sender decides how many of them
+  // carry such a part, and how big.
+  const bodyRootRef = useRef<HTMLDivElement>(null);
+  const carriesDecodable = !!email.attachments?.some((att) => isTnefAttachment(att.name, att.type) || (att.type === 'message/rfc822' && !!att.blobId));
+  const bodyOnScreen = useSeenOnScreen(bodyRootRef, carriesDecodable);
+  const decoded = useDecodedEmailBody(email, blobClient, accountId, bodyOnScreen);
   // Its From line is text the message brings along: no sender's trust covers its remote content.
   const externalContentPolicy = useSettingsStore((state) => state.externalContentPolicy);
   const decodedExternalAllowed = allowExternal && (externalContentPolicy === 'allow' || allowDecodedExternal);
@@ -838,7 +845,7 @@ export function ConversationEmailBody({
   }));
 
   return (
-    <div className={className}>
+    <div ref={bodyRootRef} className={className}>
       {/* A security warning first, so it is read before a file is opened. */}
       {phishingMarked && <PhishingMarkBanner className="px-4" />}
       {/* Attachments: right under the message's header and its security
