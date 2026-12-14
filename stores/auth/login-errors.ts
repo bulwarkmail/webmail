@@ -31,6 +31,15 @@ export function classifyLoginError(error: unknown): string {
   return 'generic';
 }
 
+/**
+ * The error a redirect or hand-off sign-in keeps: its own message, except a
+ * server too old for Bulwark, which every sign-in path names the same way.
+ */
+export function signInFailureKey(error: unknown): string {
+  if (!(error instanceof Error)) return 'generic';
+  return error.message === STALWART_TOO_OLD ? 'server_too_old' : error.message;
+}
+
 export function isRateLimitError(error: unknown): error is RateLimitError {
   return error instanceof RateLimitError;
 }

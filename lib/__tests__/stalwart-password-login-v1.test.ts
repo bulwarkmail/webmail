@@ -170,3 +170,27 @@ describe('stalwartDefaultClientId', () => {
     expect(await stalwartDefaultClientId(SERVER, 'bulwark-webmail', true)).toBe('bulwark-webmail');
   });
 });
+
+describe('stalwartPasswordLogin on a Stalwart older than 1.0.3', () => {
+  // 0.16 wants the client id as a field and refuses the query-form login
+  // (v0.16.27 http/src/auth/oauth/auth.rs). Its discovery document is its own
+  // (token endpoint under the issuer) and lists no `full` scope.
+  const discovery = (document: object): Handler => (call) => {
+    if (call.url === `${SERVER}/api/auth`) return Response.json({ type: 'about:blank', status: 400, title: 'Invalid parameters' }, { status: 400 });
+    if (call.url === `${SERVER}/.well-known/oauth-authorization-server`) return Response.json(document);
+    return new Response('not found', { status: 404 });
+  };
+  const SCOPES_0_16 = ['openid', 'offline_access', 'urn:ietf:params:oauth:scope:mail'];
+
+  it('says the server is too old when its own discovery document shows it', async () => {
+    stub(discovery({ issuer: SERVER, token_endpoint: `${SERVER}/auth/token`, scopes_supported: SCOPES_0_16 }));
+    expect(await login('webmail')).toEqual({ ok: false, error: 'server_too_old' });
+  });
+
+  it('keeps the refusal when the document is another provider\'s or a current Stalwart\'s', async () => {
+    stub(discovery({ issuer: 'https://idp.example.org', token_endpoint: 'https://idp.example.org/token', scopes_supported: SCOPES_0_16 }));
+    expect(await login('webmail')).toMatchObject({ ok: false, error: 'login_rejected' });
+    stub(discovery({ issuer: SERVER, token_endpoint: `${SERVER}/auth/token`, scopes_supported: [...SCOPES_0_16, 'urn:stalwart:oauth:scope:full'] }));
+    expect(await login('webmail')).toMatchObject({ ok: false, error: 'login_rejected' });
+  });
+});

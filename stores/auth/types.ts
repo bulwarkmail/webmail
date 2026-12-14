@@ -10,7 +10,7 @@ export type WebAppHandoffOutcome =
   | { kind: 'wrong_code'; triesLeft: number }
   | { kind: 'not_ready' }
   | { kind: 'expired' }
-  | { kind: 'failed' };
+  | { kind: 'failed'; reason?: 'server_too_old' };
 
 export interface AuthState {
   isAuthenticated: boolean;

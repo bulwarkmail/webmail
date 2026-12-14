@@ -3,6 +3,7 @@ import { DisallowedUrlError, fetchPublicUrl } from '@/lib/security/url-guard';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
 import { generateCodeVerifierServer, generateCodeChallengeServer, generateStateServer } from '@/lib/oauth/pkce-server';
 import { withoutTrailingSlashes } from '@/lib/http-url';
+import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import {
@@ -84,11 +85,14 @@ export type StalwartPasswordLoginResult =
        * - `login_rejected`: /api/auth refused the request itself: an
        *   unregistered client or redirect, a scope the client may not have,
        *   bad PKCE.
+       * - `server_too_old`: refused, by a Stalwart older than Bulwark supports
+       *   (see discoveredStalwartFloor).
        * - `totp_required` / `invalid_credentials`: the credential verdict.
        */
       error:
         | 'login_endpoint_missing'
         | 'login_rejected'
+        | 'server_too_old'
         | 'login_unreachable'
         | 'invalid_server_url'
         | 'totp_required'
@@ -246,6 +250,20 @@ export async function stalwartDefaultClientId(
   return defaultClientId;
 }
 
+/** Whether the server's own discovery document shows a Stalwart older than 1.0.3. */
+async function serverTooOld(base: string, upstreamFetch: typeof fetch): Promise<boolean> {
+  try {
+    const response = await upstreamFetch(`${base}/.well-known/oauth-authorization-server`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(CLIENT_CHECK_TIMEOUT_MS),
+    });
+    if (!response.ok) return false;
+    return discoveredStalwartFloor(await response.json()) === 'too_old';
+  } catch {
+    return false;
+  }
+}
+
 type LoginStep =
   | { ok: true; code: string }
   | (Extract<StalwartPasswordLoginResult, { ok: false }> & { rejection?: string });
@@ -343,6 +361,11 @@ export async function stalwartPasswordLogin(
       client = registered;
       login = await requestLoginCode(base, upstreamFetch, opts, client, challenge);
     }
+  }
+  // Stalwart 0.16 refuses the query-form login outright (it wants the
+  // client id as a field): say why instead of blaming the OAuth client.
+  if (!login.ok && login.error === 'login_rejected' && await serverTooOld(base, upstreamFetch)) {
+    return { ok: false, error: 'server_too_old' };
   }
   if (!login.ok) {
     const { rejection: _rejection, ...failure } = login;

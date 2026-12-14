@@ -12,6 +12,8 @@ import { getPathPrefix } from "@/lib/browser-navigation";
 import type { LoginSuggestionActions } from "./login-suggestion-actions";
 import type { LoginPage } from "./use-login-page";
 
+const serverTooOld = () => useAuthStore.getState().error === "server_too_old";
+
 /** Sign-in with the system browser in the desktop app: the server's own page (standalone) or the instance's. */
 export function createLoginBrowserSignInActions(page: LoginPage & LoginSuggestionActions) {
   const { accessToken, configuredServerUrl, customServerMode, desktopPolicy, desktopSignInEnabled, formData, hasServerList, inputRef, isAddAccountMode, jmapEndpoint, params, persistProviderSession, persistSession, reauthenticateAccount, rememberMeEnabled, resolveCustomServer, router, saveUsername, serverFieldOpen, serverUrl, setDesktopNotice, setDesktopPolicyNotice, setDesktopWaiting, setEmailNeeded, signInWithToken, tBrowser, tDesktop, tDesktopPolicy, typedAddress } = page;
@@ -24,7 +26,8 @@ export function createLoginBrowserSignInActions(page: LoginPage & LoginSuggestio
     else if (outcome.kind === "invalid") setDesktopNotice(tDesktop("server_invalid"));
     else if (outcome.kind === "timeout") setDesktopNotice(tBrowser("timed_out"));
     else if (outcome.kind === "no_browser") setDesktopNotice(tBrowser("no_browser"));
-    else if (outcome.kind === "failed") setDesktopNotice(tBrowser("failed"));
+    // A server too old for Bulwark is the sign-in's own error, which the page shows already.
+    else if (outcome.kind === "failed" && !serverTooOld()) setDesktopNotice(tBrowser("failed"));
   };
 
   /** The server's or the instance's own sign-in page in the system browser. */
@@ -108,7 +111,7 @@ export function createLoginBrowserSignInActions(page: LoginPage & LoginSuggestio
     setDesktopWaiting(false);
     if (redeemed === "ok") router.push('/');
     else if (redeemed === "blocked") setDesktopPolicyNotice(tDesktopPolicy("server_refused"));
-    else setDesktopNotice(tBrowser("failed"));
+    else if (!serverTooOld()) setDesktopNotice(tBrowser("failed"));
   };
 
   const browserSignInShown = browserSignInAvailable() && desktopSignInEnabled;

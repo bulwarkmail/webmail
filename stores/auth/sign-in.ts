@@ -12,7 +12,8 @@ import { nameLiteRefreshToken, retireLiteRefreshToken, retireLiteSlot } from '@/
 import { readLiteOAuthFlow } from '@/lib/auth/lite-oauth';
 import { clearParkedSlotAndRemember, clearSignInTarget, readParkedCookieSlot, readParkedRemember, readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { TokenLoginAnswer, classifyLoginError, precheckCredentials } from './login-errors';
+import { TokenLoginAnswer, classifyLoginError, precheckCredentials, signInFailureKey } from './login-errors';
+import { STALWART_TOO_OLD } from '@/lib/jmap/core/server-floor';
 import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, exchangePasswordForTokens, exchangeOAuthCode, keepsUntickedSignInNow, persistSession, signedInAtForSlot, noteSessionAnswer } from './slot-credentials';
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
@@ -63,6 +64,7 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
       return { accessToken: access_token, expiresIn: expires_in };
     }
     const errorBody = await tokenRes.json().catch(() => ({ error: 'unknown' }));
+    if (errorBody?.error === 'server_too_old') throw new Error(STALWART_TOO_OLD);
     // A correct password with a missing/invalid MFA token surfaces as
     // a TOTP prompt rather than a generic failure.
     if (errorBody?.error === 'totp_required') {
@@ -91,7 +93,7 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
     return { accessToken: null, unavailable: tokenRes.status === 404 };
   } catch (err) {
     if (err instanceof TokenLoginAnswer) throw err;
-    if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED')) throw err;
+    if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED' || err.message === STALWART_TOO_OLD)) throw err;
     if (totp) throw err;
     // Unreachable (a server without /api/auth rarely answers CORS).
     debug.warn('auth', 'Token login exchange error, trying basic auth:', err);
@@ -396,7 +398,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // The code was redeemed but the session never came up: nothing owns
         // the refresh token the exchange stored.
         if (unnamedLiteSlot !== null) void retireLiteRefreshToken(unnamedLiteSlot, liteRevokesTokens());
-        const errorMsg = error instanceof Error ? error.message : 'generic';
+        const errorMsg = signInFailureKey(error);
         notifyParent('sso:auth-failure', { error: errorMsg });
         set(failedSignIn(get, errorMsg));
         return false;
@@ -453,7 +455,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Server SSO login error:', error);
-        const errorMsg = error instanceof Error ? error.message : 'generic';
+        const errorMsg = signInFailureKey(error);
         notifyParent('sso:auth-failure', { error: errorMsg });
         set(failedSignIn(get, errorMsg));
         return false;
@@ -499,7 +501,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return 'ok';
       } catch (error) {
         debug.error('Desktop hand-off login error:', error);
-        set(failedSignIn(get, error instanceof Error ? error.message : 'generic'));
+        set(failedSignIn(get, signInFailureKey(error)));
         return 'failed';
       } finally {
         clearSignInTarget();
@@ -544,8 +546,9 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return { kind: 'ok' };
       } catch (error) {
         debug.error('Web app hand-off login error:', error);
-        set(failedSignIn(get, error instanceof Error ? error.message : 'generic'));
-        return { kind: 'failed' };
+        const key = signInFailureKey(error);
+        set(failedSignIn(get, key));
+        return key === 'server_too_old' ? { kind: 'failed', reason: 'server_too_old' } : { kind: 'failed' };
       } finally {
         clearSignInTarget();
       }

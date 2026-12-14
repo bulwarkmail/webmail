@@ -110,6 +110,8 @@ async function attemptLogin(
         return NextResponse.json({ error: 'login_endpoint_missing', detail: result.detail }, { status: 404 });
       case 'login_rejected':
         return NextResponse.json({ error: 'login_failed', detail: result.detail }, { status: 502 });
+      case 'server_too_old':
+        return NextResponse.json({ error: 'server_too_old' }, { status: 409 });
       case 'invalid_server_url':
         return NextResponse.json({ error: 'invalid_server_url' }, { status: 400 });
       case 'login_unreachable':

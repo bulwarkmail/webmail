@@ -29,6 +29,9 @@ function OAuthCallbackInner() {
   const { labels } = useSkeletonLabels();
   const { loginWithOAuth, loginWithServerSso, loginWithWebAppHandoff } = useAuthStore();
   const [error, setError] = useState<string | null>(null);
+  // A sign-in the store refused: a server too old for Bulwark says so,
+  // anything else is a failed exchange.
+  const signInFailed = () => setError(useAuthStore.getState().error === "server_too_old" ? "server_too_old" : "token_exchange_failed");
   const [webAppCode, setWebAppCode] = useState<string | null>(null);
   // A sign-in started for the mobile app, waiting for the user to confirm
   // the handoff (lib/auth/mobile-handoff.ts).
@@ -116,7 +119,7 @@ function OAuthCallbackInner() {
           const outcome = await loginWithWebAppHandoff(state, webAppCode, waiting.verifier);
           clearWebAppSignIn();
           if (outcome.kind !== "ok") {
-            setError("token_exchange_failed");
+            signInFailed();
             return;
           }
           router.replace(toRouterPath(takeRedirectAfterLogin(`${getPathPrefix(params.locale as string)}/${params.locale}`)));
@@ -166,7 +169,7 @@ function OAuthCallbackInner() {
             // Back does not come here to try it again.
             router.replace(toRouterPath(takeRedirectAfterLogin(`${prefix}/${params.locale}`)));
           } else {
-            setError("token_exchange_failed");
+            signInFailed();
           }
         })
         .catch(() => {
@@ -195,7 +198,7 @@ function OAuthCallbackInner() {
           if (success) {
             router.replace(toRouterPath(takeRedirectAfterLogin(`${ssoPrefix}/${params.locale}`)));
           } else {
-            setError("token_exchange_failed");
+            signInFailed();
           }
         })
         .catch(() => {
@@ -255,7 +258,7 @@ function OAuthCallbackInner() {
             {t("oauth_error.title")}
           </h1>
           <p className="text-muted-foreground text-sm mb-6">
-            {t(`oauth_error.${error}`)}
+            {error === "server_too_old" ? t("error.server_too_old") : t(`oauth_error.${error}`)}
           </p>
           <Button
             variant="outline"
