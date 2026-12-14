@@ -87,6 +87,10 @@ import { useDeviceDetection } from "@/hooks/use-media-query";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
 import { useCidBlobUrls } from "@/hooks/use-cid-blob-urls";
 import { useEmailBodyHtml } from "@/hooks/use-email-body-html";
+import { useDecodedEmailBody } from "@/hooks/use-decoded-email-body";
+import { decodedAttachmentParts, tnefDecoded, type EffectiveAttachment } from "@/hooks/use-effective-attachments";
+import { useAttachmentActions } from "@/hooks/use-attachment-actions";
+import { isTnefAttachment } from "@/lib/tnef";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { openCidPartLink } from "@/lib/cid-part-link";
 import { emailToReadView } from "@/lib/plugin-projection";
@@ -160,6 +164,13 @@ export function useConversationExternalContent() {
     return externalContentPolicy === 'allow' || !!senderIsTrusted || allowedIds.has(email.id);
   };
 
+  // A winmail.dat's or an attached message's body: its From line is text the
+  // message brings along, so no sender's trust covers it.
+  const isAllowedUntrusted = (email: Email) => {
+    if (remoteContent.heldBack(email.sourceClientAccountId)) return false;
+    return externalContentPolicy === 'allow' || allowedIds.has(email.id);
+  };
+
   const trustSender = (email: Email) => {
     const senderEmail = email.from?.[0]?.email?.toLowerCase();
     if (!senderEmail || remoteContent.blockedByOrg(email.sourceClientAccountId)) return undefined;
@@ -173,7 +184,7 @@ export function useConversationExternalContent() {
     };
   };
 
-  return { isAllowed, allow, trustSender };
+  return { isAllowed, isAllowedUntrusted, allow, trustSender };
 }
 
 export function ThreadConversationView({
@@ -324,6 +335,7 @@ export function ThreadConversationView({
               isLatest={email.id === newestId}
               isOwn={isSelfSent(email, ownEmails)}
               allowExternal={externalContent.isAllowed(email)}
+              allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
               onToggleExpanded={() => toggleExpanded(email.id)}
               onAllowExternal={() => externalContent.allow(email.id)}
               onTrustSender={externalContent.trustSender(email)}
@@ -373,6 +385,8 @@ interface EmailCardProps {
   /** Sent by the user: "me" on the folded card. */
   isOwn?: boolean;
   allowExternal: boolean;
+  /** Remote content of a body the message carries in an attachment (useConversationExternalContent). */
+  allowDecodedExternal: boolean;
   onToggleExpanded: () => void;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
@@ -415,6 +429,7 @@ function EmailCard({
   isLatest: _isLatest,
   isOwn = false,
   allowExternal,
+  allowDecodedExternal,
   onToggleExpanded,
   onAllowExternal,
   onTrustSender,
@@ -551,6 +566,7 @@ function EmailCard({
           <ConversationEmailBody
             email={email}
             allowExternal={allowExternal}
+            allowDecodedExternal={allowDecodedExternal}
             onAllowExternal={onAllowExternal}
             onTrustSender={onTrustSender}
             onDownloadAttachment={onDownloadAttachment}
@@ -666,6 +682,13 @@ const MESSAGE_ACTION_ICON_CLASS = "w-4 h-4 me-1.5 shrink-0 @max-md/actions:me-0"
 interface ConversationEmailBodyProps {
   email: Email;
   allowExternal: boolean;
+  /**
+   * The user loaded remote content for this message. Unlike a sender's
+   * trust, that covers a winmail.dat's or an attached message's body shown
+   * in place of the message's own (useConversationExternalContent's
+   * isAllowedUntrusted); the "allow" policy covers it too.
+   */
+  allowDecodedExternal?: boolean;
   onAllowExternal: () => void;
   onTrustSender?: () => void;
   onDownloadAttachment?: ConversationAttachmentHandler;
@@ -676,6 +699,15 @@ interface ConversationEmailBodyProps {
   className?: string;
   /** Shown inside the reader's message card, whose colour mail in the app's colours takes. */
   onCard?: boolean;
+}
+
+/** An attachment chip of a conversation message: a part of it, or one decoded in the browser. */
+interface ConversationAttachment {
+  blobId?: string;
+  name?: string;
+  type: string;
+  size: number;
+  decoded?: EffectiveAttachment;
 }
 
 /**
@@ -699,6 +731,7 @@ export function conversationVisibleAttachments(email: Email, hideInlineImageAtta
 export function ConversationEmailBody({
   email,
   allowExternal: externalAllowed,
+  allowDecodedExternal = false,
   onAllowExternal,
   onTrustSender,
   onDownloadAttachment,
@@ -764,6 +797,16 @@ export function ConversationEmailBody({
   const { urls: cidBlobUrls, parts: cidParts } = useCidBlobUrls(blobClient, accountId, email.id, email.attachments, pluginBody.attachments);
   // The plugin can't vouch for its body: external content stays off, whatever was allowed.
   const allowExternal = externalAllowed && !pluginBody.blockExternal;
+  // A winmail.dat's or an attached message's body and parts, decoded as the reader does.
+  const decoded = useDecodedEmailBody(email, blobClient, accountId);
+  // Its From line is text the message brings along: no sender's trust covers its remote content.
+  const externalContentPolicy = useSettingsStore((state) => state.externalContentPolicy);
+  const decodedExternalAllowed = allowExternal && (externalContentPolicy === 'allow' || allowDecodedExternal);
+  // Shown in place of the message's own body.
+  const decodedBodyShown = !pluginBody.html && !pluginBody.text
+    && !!(decoded.tnefHtml || decoded.tnefText || decoded.embeddedHtml || decoded.embeddedText);
+  // What the user allowed for this message, as it applies to the body shown.
+  const bodyExternalAllowed = decodedBodyShown ? decodedExternalAllowed : allowExternal;
   // reader-above-quote: the body the quote was collapsed in, once it is on screen.
   const [htmlBodyEl, setHtmlBodyEl] = useState<HTMLElement | null>(null);
   const [plainBodyEl, setPlainBodyEl] = useState<HTMLDivElement | null>(null);
@@ -783,8 +826,16 @@ export function ConversationEmailBody({
     email,
     cidUrls: cidBlobUrls,
     blockExternal: !allowExternal,
+    decodedBlockExternal: !decodedExternalAllowed,
     proxyBase: remoteProxyBase,
-    decoded: { pluginHtml: pluginBody.html, pluginText: pluginBody.text },
+    decoded: {
+      pluginHtml: pluginBody.html,
+      pluginText: pluginBody.text,
+      tnefHtml: decoded.tnefHtml,
+      tnefText: decoded.tnefText,
+      embeddedHtml: decoded.embeddedHtml,
+      embeddedText: decoded.embeddedText,
+    },
     plainView: mailViewMode === 'plain',
     phishing: phishingMarked,
   });
@@ -792,10 +843,25 @@ export function ConversationEmailBody({
 
   // The desktop viewer's rule, shared through lib/attachment-visibility.ts so
   // the two views cannot drift apart.
-  const visibleAttachments = useMemo(
-    () => conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain'),
-    [email, hideInlineImageAttachments, mailViewMode],
+  // A winmail.dat that gave up its content is replaced by its parts; those
+  // and an attached message's parts open from their bytes, under the same
+  // attachment setting and device policy as in the reader.
+  const tnefShownApart = tnefDecoded(decoded.tnefHtml, decoded.tnefText, decoded.tnefAttachments);
+  const decodedParts = useMemo(
+    () => decodedAttachmentParts(decoded.tnefAttachments, decoded.embeddedAttachments),
+    [decoded.tnefAttachments, decoded.embeddedAttachments],
   );
+  const visibleAttachments = useMemo<ConversationAttachment[]>(
+    () => [
+      ...conversationVisibleAttachments(email, hideInlineImageAttachments, mailViewMode === 'plain')
+        .filter((att) => !tnefShownApart || !isTnefAttachment(att.name, att.type)),
+      ...decodedParts.map((part) => ({ name: part.name ?? undefined, type: part.type, size: part.size, decoded: part })),
+    ],
+    [email, hideInlineImageAttachments, mailViewMode, tnefShownApart, decodedParts],
+  );
+  const openDecodedPart = useAttachmentActions({
+    email, attachments: decodedParts, blobClient, blobAccountId: accountId, downloadsOff: devices.noDownloads, showInApp,
+  }).open;
   const [attachmentsExpanded, setAttachmentsExpanded] = useState(false);
   const attachmentRow = useFirstRowLimit(visibleAttachments.length, !attachmentsExpanded);
   const attachmentLimit = attachmentsExpanded ? null : attachmentRow.limit;
@@ -820,7 +886,7 @@ export function ConversationEmailBody({
     if (!emailContent.isHtml || !emailContent.html) return '';
     // Strict while external content is blocked: the network-level backstop
     // for whatever the DOM walk above cannot see.
-    const csp = emailIframeCsp(!allowExternal, appFontSources ? appFontSources.split(' ') : [], remoteProxyBase);
+    const csp = emailIframeCsp(emailContent.externalBlocked, appFontSources ? appFontSources.split(' ') : [], remoteProxyBase);
     // Colours are rewritten after load (applyEmailDarkMode in handleIframeLoad).
     return buildEmailFrameDocument({
       html: emailContent.html,
@@ -837,7 +903,7 @@ export function ConversationEmailBody({
       noPrint: devices.noPrint,
       noDownloads: devices.noDownloads,
     });
-  }, [emailContent.isHtml, emailContent.html, allowExternal, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
+  }, [emailContent.isHtml, emailContent.html, emailContent.externalBlocked, isDark, ownDarkStyles, activeThemeId, bodyLanguage, reading.frameKey, reading.frameCss, appFontSources, remoteProxyBase, devices.noPrint, devices.noDownloads]);
   useLayoutEffect(() => { setHtmlBodyEl(null); }, [emailIframeSrcDoc]);
   // One object per body: React writes innerHTML again whenever this object
   // changes, dropping whatever was mounted in the body.
@@ -877,7 +943,7 @@ export function ConversationEmailBody({
       noSubject: t('email_viewer.no_subject'),
       unknownSender: t('email_viewer.unknown_sender'),
     }),
-    externalBlocked: !allowExternal,
+    externalBlocked: !bodyExternalAllowed,
     remoteProxyBase,
     watermark,
     noPrint: devices.noPrint,
@@ -910,7 +976,8 @@ export function ConversationEmailBody({
                   onClick={(e) => {
                     e.stopPropagation();
                     if (locked) return;
-                    onDownloadAttachment?.(attachment.blobId, attachment.name || 'attachment', attachment.type, source);
+                    if (attachment.decoded) void openDecodedPart(attachment.decoded);
+                    else if (attachment.blobId) onDownloadAttachment?.(attachment.blobId, attachment.name || 'attachment', attachment.type, source);
                   }}
                   aria-disabled={locked || undefined}
                   title={locked ? t('device_policy.downloads_off') : opensPreview ? t('files.preview') : t('email_viewer.download')}
@@ -939,6 +1006,7 @@ export function ConversationEmailBody({
                     onClick={(e) => {
                       e.stopPropagation();
                       const { blobId } = attachment;
+                      if (!blobId) return;
                       void editAttachment({
                         key: `mail:${editAccount}:${email.id}:${blobId}`,
                         name: attachment.name ?? 'attachment',
@@ -988,7 +1056,7 @@ export function ConversationEmailBody({
         </div>
       )}
       {/* External content warning */}
-      {hasBlockedContent && !allowExternal && !pluginBody.blockExternal && emailContent.isHtml && (
+      {hasBlockedContent && !bodyExternalAllowed && !pluginBody.blockExternal && emailContent.isHtml && (
         <div className="px-4 py-2 bg-muted/50 flex items-center justify-between text-sm" data-testid="external-content-notice">
           <span className="text-muted-foreground">
             {remoteBlockedByOrg ? t("third_party.remote_content_blocked") : t("email_viewer.external_content_warning")}
@@ -1005,7 +1073,7 @@ export function ConversationEmailBody({
             >
               {t("email_viewer.load_external_content")}
             </Button>
-            {onTrustSender && (
+            {onTrustSender && !decodedBodyShown && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -1036,7 +1104,7 @@ export function ConversationEmailBody({
           <StructuredMailCards
             cards={structuredCards}
             email={email}
-            allowRemoteImages={allowExternal && mailViewMode !== 'plain'}
+            allowRemoteImages={bodyExternalAllowed && mailViewMode !== 'plain'}
             calendarActions={(booking) => <BookingCalendarActions booking={booking} email={email} />}
           />
         </div>
@@ -1055,7 +1123,7 @@ export function ConversationEmailBody({
             printable={!devices.noPrint}
             recolorDark={isDark}
             ownDarkStyles={ownDarkStyles}
-            remoteContentAllowed={allowExternal}
+            remoteContentAllowed={!emailContent.externalBlocked}
             reading={reading}
             fit={fit}
             downloadsOffRef={downloadsOffRef}

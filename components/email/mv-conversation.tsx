@@ -376,6 +376,7 @@ export function MvExpandedConversationCard({
         <ConversationEmailBody
           email={email}
           allowExternal={externalContent.isAllowed(email)}
+          allowDecodedExternal={externalContent.isAllowedUntrusted(email)}
           onAllowExternal={() => externalContent.allow(email.id)}
           onTrustSender={externalContent.trustSender(email)}
           onDownloadAttachment={onDownloadAttachment}

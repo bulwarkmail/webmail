@@ -1,0 +1,129 @@
+// A conversation message forwarded as an attachment (an empty outer body
+// around a message/rfc822 part) shows that message, as the single reader
+// does, with its parts as attachments that open under the same gates: the
+// attachment setting, the "No downloads" device policy, and remote content
+// that no sender's trust covers.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+
+const policy = vi.hoisted(() => ({ noDownloads: false, saved: [] as string[] }));
+vi.mock('@/lib/download-guard', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/download-guard')>();
+  return {
+    ...real,
+    downloadAllowed: () => !policy.noDownloads,
+    saveBlobAs: (_blob: Blob, name: string) => { policy.saved.push(name); return true; },
+  };
+});
+vi.mock('@/hooks/use-device-policy', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/hooks/use-device-policy')>();
+  const { NO_DEVICE_LIMITS } = await import('@/lib/device-policy');
+  return { ...real, useDevicePolicy: () => ({ ...NO_DEVICE_LIMITS, noDownloads: policy.noDownloads }) };
+});
+vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => ({ enabled: false }), canWopiOpen: () => false }));
+vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
+vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
+
+class NoopResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+
+const { ConversationEmailBody } = await import('../thread-conversation-view');
+const { useAuthStore } = await import('@/stores/auth-store');
+const { useSettingsStore } = await import('@/stores/settings-store');
+
+const EML = [
+  'From: Inner Sender <inner@sender.example>',
+  'To: me@example.org',
+  'Subject: The original',
+  'MIME-Version: 1.0',
+  'Content-Type: multipart/mixed; boundary="b1"',
+  '',
+  '--b1',
+  'Content-Type: text/html; charset=utf-8',
+  '',
+  '<p>Words of the attached message</p><img src="https://tracker.example/pixel.png" alt="">',
+  '--b1',
+  'Content-Type: application/zip; name="data.zip"',
+  'Content-Disposition: attachment; filename="data.zip"',
+  'Content-Transfer-Encoding: base64',
+  '',
+  'UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==',
+  '--b1--',
+  '',
+].join('\r\n');
+
+const client = new Proxy({
+  getAccountId: () => 'me',
+  fetchBlobArrayBuffer: async () => new TextEncoder().encode(EML).buffer,
+} as Record<string, unknown>, {
+  get: (target, prop) => (prop in target ? target[prop as string] : prop === 'then' ? undefined : vi.fn().mockResolvedValue(null)),
+}) as unknown as IJMAPClient;
+
+const forwarded = {
+  id: 'e1', threadId: 't1', mailboxIds: { a: true }, keywords: { $seen: true },
+  from: [{ name: 'Forwarder', email: 'fwd@t.example' }], to: [{ email: 'me@example.org' }],
+  subject: 'Fwd', receivedAt: '2026-09-26T10:00:00Z', size: 1, preview: '', hasAttachment: true,
+  htmlBody: [{ partId: '1', type: 'text/html' }], textBody: [],
+  attachments: [{ partId: '2', blobId: 'b-eml', type: 'message/rfc822', name: 'original.eml', size: 600 }],
+  bodyValues: { '1': { value: '<p>&nbsp;</p>' } },
+};
+
+beforeEach(() => {
+  policy.noDownloads = false;
+  policy.saved = [];
+  useAuthStore.setState({ client } as never);
+  useSettingsStore.setState({ mailAttachmentAction: 'download', externalContentPolicy: 'ask', mailViewMode: 'html' } as never);
+});
+
+const frameDoc = (container: HTMLElement) => container.querySelector('iframe')?.getAttribute('srcdoc') ?? '';
+
+describe('a conversation message forwarded as an attachment', () => {
+  it('shows the attached message and lists its parts', async () => {
+    const { container } = render(<ConversationEmailBody email={forwarded as never} allowExternal={false} onAllowExternal={() => {}} />);
+    await waitFor(() => expect(frameDoc(container)).toContain('Words of the attached message'));
+    expect(await screen.findByText('data.zip')).toBeInTheDocument();
+    // The attached message itself stays an attachment.
+    expect(screen.getByText('original.eml')).toBeInTheDocument();
+  });
+
+  it('saves a part from its bytes when asked to', async () => {
+    render(<ConversationEmailBody email={forwarded as never} allowExternal={false} onAllowExternal={() => {}} />);
+    fireEvent.click((await screen.findByText('data.zip')).closest('button')!);
+    await waitFor(() => expect(policy.saved).toHaveLength(1));
+  });
+
+  it('saves nothing under "No downloads"', async () => {
+    policy.noDownloads = true;
+    render(<ConversationEmailBody email={forwarded as never} allowExternal={false} onAllowExternal={() => {}} />);
+    const chip = (await screen.findByText('data.zip')).closest('button')!;
+    expect(chip).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(chip);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(policy.saved).toEqual([]);
+  });
+
+  it("keeps the attached message's remote content blocked for a trusted sender", async () => {
+    const { container } = render(<ConversationEmailBody email={forwarded as never} allowExternal onAllowExternal={() => {}} />);
+    await waitFor(() => expect(frameDoc(container)).toContain('Words of the attached message'));
+    expect(frameDoc(container)).not.toContain(' src="https://tracker.example/pixel.png"');
+    expect(frameDoc(container)).toContain("img-src data: blob:;");
+  });
+
+  it('loads it once the user allows this message', async () => {
+    const { container } = render(<ConversationEmailBody email={forwarded as never} allowExternal allowDecodedExternal onAllowExternal={() => {}} />);
+    await waitFor(() => expect(frameDoc(container)).toContain('Words of the attached message'));
+    expect(frameDoc(container)).toContain(' src="https://tracker.example/pixel.png"');
+  });
+
+  it('offers to load it, and not to trust the sender, while it is blocked', async () => {
+    render(<ConversationEmailBody email={forwarded as never} allowExternal onAllowExternal={() => {}} onTrustSender={() => {}} />);
+    expect(await screen.findByTestId('external-content-notice')).toBeInTheDocument();
+    expect(screen.getByText('email_viewer.load_external_content')).toBeInTheDocument();
+    expect(screen.queryByText('email_viewer.trust_sender')).not.toBeInTheDocument();
+  });
+});
