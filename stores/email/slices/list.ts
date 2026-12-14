@@ -20,7 +20,7 @@ import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
 import { applyEmailDeltaNow } from "@/stores/email/delta-sync";
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
-import { applyUnreadSection, draftThreadsPatch, folderListFilter, folderListState, listRowKey, loadUnreadSection, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
+import { applyUnreadSection, draftThreadsPatch, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginEmailListRequest, captureEmailListQuery } from "@/stores/email/list-requests";
 import { mockEmailData } from "@/stores/email/mock-data";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
@@ -616,33 +616,23 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       }
     }),
 
-    prefetchInitialData: async (client) => {
-      // Coalesce overlapping callers (e.g. login() and a slow home-page useEffect
-      // racing for the same fetch). The promise is stashed on the client so we
-      // don't need a separate keyed map and stale entries can't outlive the client.
-      const target = client as IJMAPClient & { __prefetchPromise?: Promise<void>; __initialDataLoaded?: boolean };
-      if (target.__prefetchPromise) return target.__prefetchPromise;
-      target.__prefetchPromise = (async () => {
-        try {
-          await Promise.all([
-            get().fetchMailboxes(client),
-            get().fetchQuota(client),
-          ]);
-          const { selectedMailbox } = get();
-          if (selectedMailbox) {
-            await get().fetchEmails(client, selectedMailbox);
-          } else {
-            await get().fetchEmails(client);
-          }
-          target.__initialDataLoaded = get().mailboxes.length > 0;
-          // Tag counts can finish whenever; don't block the prefetch on them.
-          void get().fetchTagCounts(client);
-        } finally {
-          delete target.__prefetchPromise;
-        }
-      })();
-      return target.__prefetchPromise;
-    },
+    // Overlapping callers (login() and a slow page effect) share one load (runInitialDataLoad).
+    prefetchInitialData: async (client) => runInitialDataLoad(client, async () => {
+      await Promise.all([
+        get().fetchMailboxes(client),
+        get().fetchQuota(client),
+      ]);
+      const { selectedMailbox } = get();
+      if (selectedMailbox) {
+        await get().fetchEmails(client, selectedMailbox);
+      } else {
+        await get().fetchEmails(client);
+      }
+      const loaded = get().mailboxes.length > 0;
+      // Tag counts can finish whenever; don't block the prefetch on them.
+      void get().fetchTagCounts(client);
+      return loaded;
+    }),
 
     fetchEmails: async (client, mailboxId, opts) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
