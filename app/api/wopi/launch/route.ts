@@ -7,7 +7,7 @@ import { loginClientAddress } from '@/lib/auth/client-address';
 import { limitsEnforcedSince } from '@/lib/auth/session-age';
 import { fetchJmapSession, type JmapSessionDocument } from '@/lib/stalwart/jmap-api';
 import { getWopiActions, buildWopiActionUrl } from '@/lib/wopi/discovery';
-import { getWopiFileNode, probeBlob, shareeSavesNeedRename } from '@/lib/wopi/files';
+import { getWopiFileNode, probeBlob } from '@/lib/wopi/files';
 import { mintWopiToken, wopiDocumentId, type WopiTokenPayload } from '@/lib/wopi/token';
 import { wopiBrowserBinding } from '@/lib/wopi/revocation';
 import { wopiBrowserOrigin, wopiHostBase } from '@/lib/wopi/origin';
@@ -104,11 +104,9 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'File not found' }, { status: 404 });
       }
       name = node.name;
-      // Editable only with the rights a save needs, or every save fails:
-      // Stalwart 0.16 also wants the Modify right (mayRename) from a sharee.
+      // Editable only with the right a save needs, or every save fails.
       const rights = node.myRights;
-      const needsRename = accountId !== ownAccountId && shareeSavesNeedRename(session, accountId, ownAccountId);
-      canWrite = !rights || (!!rights.mayModifyContent && (!needsRename || !!rights.mayRename));
+      canWrite = !rights || !!rights.mayModifyContent;
       document = { kind: 'file', fileId, uploadAccountId: ownAccountId || accountId };
     }
 
