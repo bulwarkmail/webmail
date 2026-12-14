@@ -99,6 +99,18 @@ function lastStatus() {
   return statuses[statuses.length - 1];
 }
 
+// Whatever starts it (the start of the page, the user turning it on), a plugin the server's
+// last answer refused doesn't run until a sync takes it back (plugin-store.ts).
+describe('loadSandboxedPlugin for a plugin the server refused', () => {
+  it('starts nothing, and says why', async () => {
+    mocks.getCode.mockResolvedValue(CODE);
+    await loadSandboxedPlugin(plugin({ refusedByServer: 'the server refuses it' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'Refused by the server: the server refuses it' });
+    expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
+    expect(mocks.getCode).not.toHaveBeenCalled();
+  });
+});
+
 describe('loadSandboxedPlugin under the OS policy of the device', () => {
   it('starts nothing the policy refuses: no frame, no download', async () => {
     const { EMPTY_POLICY_LAYERS, resolvePolicies } = await import('../desktop/policy-schema');

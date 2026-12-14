@@ -11,7 +11,7 @@
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { ALG_ED25519 } from '@/lib/pqc/ids';
-import { getPluginSigningKeys, signatureProblem } from './bundle-signing';
+import { getPluginSigningKeys, shapeSignature, signatureProblem } from './bundle-signing';
 import { FRAME_SIGNATURE_HEADER, type BundleSignature } from './protocol';
 import type { ExpectedPlugin } from './bundle-statement';
 
@@ -86,6 +86,53 @@ export interface ManagedBundleRef extends ExpectedPlugin {
   bundleHash?: string | null;
 }
 
+/** Hybrid signatures a download just verified, by plugin id and bundle hash, for checkManagedShape. */
+const verifiedAtDownload = new Map<string, BundleSignature>();
+const downloadKey = (pluginId: string, bundleHash: string | null | undefined) => `${pluginId}\n${bundleHash ?? ''}`;
+
+/**
+ * What a server plugin may do, as its signature says, for a bundle this
+ * browser has (its hash is `plugin.bundleHash`). On a server that lists a
+ * hybrid key, a plugin's tier, permissions, origins, API paths and
+ * credentials come from its verified statement and from nowhere else:
+ *
+ * - verified: a hybrid signature whose statement names `plugin` as the
+ *   server lists it now. `known` (what this browser verified before) and the
+ *   signature a download just verified are tried first; otherwise the
+ *   signature document is fetched again.
+ * - refused: no signature covers what the server lists now. The browser
+ *   keeps what it verified before and doesn't run the plugin.
+ * - unsigned: the server lists no hybrid key (an Ed25519-only server, or one
+ *   that signs nothing). Nothing signs the shape; the list's word is all
+ *   there is, as before.
+ *
+ * Throws when the key document or the signature document can't be had; the
+ * caller then changes nothing.
+ */
+export type ShapeCheck =
+  | { kind: 'verified'; signature: BundleSignature }
+  | { kind: 'refused'; reason: string }
+  | { kind: 'unsigned' };
+
+export async function checkManagedShape(plugin: ManagedBundleRef, known?: BundleSignature | null): Promise<ShapeCheck> {
+  const keys = await getPluginSigningKeys();
+  if (!keys || !keys.hybridRequired) return { kind: 'unsigned' };
+  if (!plugin.bundleHash) return { kind: 'refused', reason: 'the server lists no hash for its code' };
+  // The download's signature is used once, by the check that follows it.
+  const fromDownload = verifiedAtDownload.get(downloadKey(plugin.id, plugin.bundleHash));
+  verifiedAtDownload.delete(downloadKey(plugin.id, plugin.bundleHash));
+  for (const candidate of [known, fromDownload]) {
+    if (!candidate) continue;
+    const found = await shapeSignature([candidate], plugin, plugin.bundleHash);
+    if ('signature' in found) return { kind: 'verified', signature: found.signature };
+  }
+  const doc = await fetchSignatureDocument(plugin.id, plugin.bundleHash);
+  const found = await shapeSignature(doc?.signatures ?? [], plugin, plugin.bundleHash);
+  if ('signature' in found) return { kind: 'verified', signature: found.signature };
+  if ('unsigned' in found) return { kind: 'unsigned' };
+  return { kind: 'refused', reason: found.problem };
+}
+
 /**
  * Fetch a managed bundle and verify its signature (bundle-signing.ts).
  * Resolves with the bundle source; rejects with a user-readable reason on any
@@ -145,5 +192,7 @@ export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<s
   if (signatures.length === 0) throw refuse('it is not signed; the administrator can install it again');
   const problem = await signatureProblem(code, signatures, plugin);
   if (problem) throw refuse(`signature verification failed: ${problem}`);
+  const hybrid = keys?.hybridRequired ? signatures.find((s) => s.alg !== ALG_ED25519) : undefined;
+  if (hybrid) verifiedAtDownload.set(downloadKey(pluginId, plugin.bundleHash), hybrid);
   return code;
 }

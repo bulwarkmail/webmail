@@ -18,7 +18,8 @@ import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
 import { sha256Hex } from '@/lib/plugin-sandbox/bundle-integrity';
-import { downloadManagedBundle } from '@/lib/plugin-sandbox/bundle-fetch';
+import { checkManagedShape, downloadManagedBundle, type ShapeCheck } from '@/lib/plugin-sandbox/bundle-fetch';
+import { parseStatement } from '@/lib/plugin-sandbox/bundle-statement';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { coerceSetting, effectiveSettings } from '@/lib/plugin-settings';
 import { usePolicyStore } from '@/stores/policy-store';
@@ -499,6 +500,10 @@ export const usePluginStore = create<PluginStoreState>()(
           if (state) {
             state.plugins = markServerManagedPlugins(state.plugins);
             state.plugins = dedupeInstalledPlugins(state.plugins);
+            // The status isn't kept; a plugin the server refused stays stopped until a sync says otherwise.
+            state.plugins = state.plugins.map(p => (p.managed && p.refusedByServer
+              ? { ...p, status: 'error' as const, error: `Refused by the server: ${p.refusedByServer}` }
+              : p));
             state.initialized = false;
             // The rail lists the pages each plugin declared last time from
             // its first render, not a second later once the plugins have
@@ -592,13 +597,6 @@ interface ServerPluginInfo {
   credentials?: InstalledPlugin['credentials'];
 }
 
-/**
- * Server-owned metadata, passed through verbatim on every sync. Centralised in
- * ONE place so a newly added passthrough field can't be silently dropped at one
- * of several copy sites - which is exactly what previously lost `settingsSchema`
- * (hence the old "schema drift" special-case) and then `locales`. Excludes
- * fields the client owns (id, type, enabled/status, settings, adminApproved).
- */
 const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string');
 
 /**
@@ -623,24 +621,56 @@ export function serverPluginEntry(raw: unknown): ServerPluginInfo | null {
   return { ...entry, permissions: entry.permissions ?? [] };
 }
 
-function serverMeta(sp: ServerPluginInfo) {
+/**
+ * What a plugin may do: from its verified statement when the server lists a
+ * hybrid key (checkManagedShape), else from the server's answer, as before.
+ */
+function signedShape(sp: ServerPluginInfo, shape: ShapeCheck) {
+  const statement = shape.kind === 'verified' ? parseStatement(shape.signature.statement) : null;
+  if (!statement) {
+    return {
+      permissions: sp.permissions,
+      ...(sp.tier ? { tier: sp.tier } : {}),
+      httpOrigins: sp.httpOrigins,
+      apiPostPaths: sp.apiPostPaths,
+      credentials: sp.credentials,
+      signedStatement: undefined,
+    };
+  }
+  return {
+    permissions: statement.permissions,
+    ...(statement.tier ? { tier: statement.tier as PluginTier } : {}),
+    httpOrigins: statement.httpOrigins,
+    apiPostPaths: statement.apiPostPaths,
+    credentials: (statement.credentials ?? undefined) as InstalledPlugin['credentials'],
+    signedStatement: (shape as { signature: InstalledPlugin['signedStatement'] }).signature,
+  };
+}
+
+/**
+ * Server-owned metadata, passed through verbatim on every sync. Centralised in
+ * ONE place so a newly added passthrough field can't be silently dropped at one
+ * of several copy sites - which is exactly what previously lost `settingsSchema`
+ * (hence the old "schema drift" special-case) and then `locales`. Excludes
+ * fields the client owns (id, type, enabled/status, settings, adminApproved).
+ * What the plugin may do comes from signedShape.
+ */
+function serverMeta(sp: ServerPluginInfo, shape: ShapeCheck) {
   return {
     name: sp.name,
     version: sp.version,
     author: sp.author,
     description: sp.description,
-    permissions: sp.permissions,
     entrypoint: sp.entrypoint,
-    ...(sp.tier ? { tier: sp.tier } : {}),
+    tier: undefined,
+    ...signedShape(sp, shape),
     managed: true as const,
     forceEnabled: sp.forceEnabled,
     defaultOn: sp.defaultOn !== false,
     bundleHash: sp.bundleHash,
-    httpOrigins: sp.httpOrigins,
-    apiPostPaths: sp.apiPostPaths,
     settingsSchema: sp.settingsSchema,
     locales: sp.locales,
-    credentials: sp.credentials,
+    refusedByServer: undefined,
   };
 }
 
@@ -728,12 +758,23 @@ async function syncServerPlugins(
     const outcomes = await fetchServerBundles(serverPlugins, get, cachedIds);
 
     for (const outcome of outcomes) {
-      if (!outcome || outcome.refused) continue;
+      if (!outcome) continue;
       const { sp, isNew, needsBundle } = outcome;
       const local = get().plugins.find(p => p.id === sp.id);
 
+      // The server refuses it, or no signature covers what it lists now: it stops,
+      // on what it was verified as before, and its data stays.
+      const refusal = outcome.refused
+        ? (sp.refused ? 'the server refuses it' : null)
+        : outcome.shape.kind === 'refused' ? `its signature does not cover what the server lists now (${outcome.shape.reason})` : null;
+      if (refusal) {
+        if (local) stopRefusedPlugin(local, refusal, set);
+        continue;
+      }
+      if (outcome.refused) continue;
+
       if (isNew || !local) {
-        const plugin = newServerPlugin(sp);
+        const plugin = newServerPlugin(sp, outcome.shape);
         set(state =>
           state.plugins.some(p => p.id === sp.id)
             ? {}
@@ -742,7 +783,7 @@ async function syncServerPlugins(
         continue;
       }
 
-      const { next, deactivate } = followServerPlugin(local, sp);
+      const { next, deactivate } = followServerPlugin(local, sp, outcome.shape);
       if (deactivate) deactivatePlugin(sp.id);
       if (needsBundle || JSON.stringify(next) !== JSON.stringify(local)) {
         set(state => ({
@@ -794,14 +835,16 @@ async function fetchServerBundles(
 
     // Refused by the device's policy: fetch nothing and change nothing. It stays in
     // the sync's server ids, so it isn't taken for removed and its data stays.
-    if (sp.refused || !pluginAllowedByDesktopPolicy(sp.id)) return { sp, isNew: false, needsBundle: false, refused: true };
+    if (sp.refused || !pluginAllowedByDesktopPolicy(sp.id)) return { sp, isNew: false, needsBundle: false, refused: true as const };
 
     if (!local) {
       // New server plugin - download bundle and install.
       const code = await downloadPluginBundle(sp);
       if (!code) return null;
+      const shape = await pluginShape(sp, null);
+      if (!shape || shape.kind === 'refused') return null;
       await cacheManagedBundle(sp.id, code);
-      return { sp, isNew: true, needsBundle: true };
+      return { sp, isNew: true, needsBundle: true, refused: false as const, shape };
     }
 
     // Existing plugin. Re-download the bundle only when the code actually
@@ -824,17 +867,51 @@ async function fetchServerBundles(
       // we capture the hash on the next sync.
       (!!sp.bundleHash && local.bundleHash !== sp.bundleHash);
 
+    let code: string | null = null;
     if (needsBundle) {
-      const code = await downloadPluginBundle(sp);
+      code = await downloadPluginBundle(sp);
       if (!code) return null;
-      await cacheManagedBundle(sp.id, code);
     }
-    return { sp, isNew: false, needsBundle };
+    // Also with the bundle cached: what the server lists must be what a signature covers.
+    const shape = await pluginShape(sp, local.signedStatement);
+    if (!shape) return null;
+    if (code !== null && shape.kind !== 'refused') await cacheManagedBundle(sp.id, code);
+    return { sp, isNew: false, needsBundle, refused: false as const, shape };
+  }));
+}
+
+/**
+ * checkManagedShape, logged; null when the key or signature document can't be
+ * had, so the sync changes nothing for this plugin and it keeps what it was
+ * verified as.
+ */
+async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedStatement'] | null): Promise<ShapeCheck | null> {
+  try {
+    const shape = await checkManagedShape(sp, known);
+    if (shape.kind === 'refused') console.error(`[plugin-store] Refusing plugin "${sp.id}": ${shape.reason}`);
+    return shape;
+  } catch (err) {
+    console.error(`[plugin-store] Could not check the signature of plugin "${sp.id}": ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
+
+/** Stops a plugin the server's last answer refuses; its record, data and bundle stay. */
+function stopRefusedPlugin(
+  local: InstalledPlugin,
+  reason: string,
+  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+): void {
+  deactivatePlugin(local.id);
+  set(state => ({
+    plugins: state.plugins.map(p => (p.id === local.id
+      ? { ...p, refusedByServer: reason, status: 'error' as const, error: `Refused by the server: ${reason}` }
+      : p)),
   }));
 }
 
 /** The record of a server plugin this browser doesn't have yet. */
-function newServerPlugin(sp: ServerPluginInfo): InstalledPlugin {
+function newServerPlugin(sp: ServerPluginInfo, shape: ShapeCheck): InstalledPlugin {
   // An admin's plugin is on for everyone unless the admin chose
   // "Off until users turn it on".
   // What the user chose for it in another browser comes first (#1327).
@@ -848,7 +925,7 @@ function newServerPlugin(sp: ServerPluginInfo): InstalledPlugin {
     ...(synced !== undefined ? { chosen: true } : on && !sp.forceEnabled ? { autoEnabled: true } : {}),
     adminApproved: true, // Server-managed plugins are always approved
     settings: syncedPluginSettings(sp.id) ?? {},
-    ...serverMeta(sp),
+    ...serverMeta(sp, shape),
   };
 }
 
@@ -856,7 +933,7 @@ function newServerPlugin(sp: ServerPluginInfo): InstalledPlugin {
  * A server plugin this browser has, with the server's metadata and, while the
  * user hasn't chosen, the admin's default; `deactivate` when that turns it off.
  */
-function followServerPlugin(local: InstalledPlugin, sp: ServerPluginInfo): { next: InstalledPlugin; deactivate: boolean } {
+function followServerPlugin(local: InstalledPlugin, sp: ServerPluginInfo, shape: ShapeCheck): { next: InstalledPlugin; deactivate: boolean } {
   // Force-enable in the same pass when the server flips it on, so the user
   // doesn't need a second refresh for it to run. Until the user chooses,
   // the admin's default decides: on, or off ("Off until users turn it
@@ -869,7 +946,9 @@ function followServerPlugin(local: InstalledPlugin, sp: ServerPluginInfo): { nex
   const shouldAutoDisable = local.enabled && followsDefault && (synced === false || (synced === undefined && !defaultOn && !!local.autoEnabled));
   const next: InstalledPlugin = {
     ...local,
-    ...serverMeta(sp),
+    // Refused at the last start and accepted now: it runs again as the user left it.
+    ...(local.refusedByServer ? { status: local.enabled ? 'enabled' as const : 'installed' as const, error: undefined } : {}),
+    ...serverMeta(sp, shape),
     ...(shouldAutoEnable ? { enabled: true, status: 'enabled' as const, ...(sp.forceEnabled ? {} : synced ? { chosen: true } : { autoEnabled: true }) } : {}),
     ...(shouldAutoDisable ? { enabled: false, status: 'installed' as const, autoEnabled: false, ...(synced === false ? { chosen: true } : {}) } : {}),
   };

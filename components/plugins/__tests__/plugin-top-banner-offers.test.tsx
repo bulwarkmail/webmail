@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/plugin-storage', () => ({
   pluginStorage: { getCode: async () => CODE, saveCode: async () => {}, deleteCode: () => {} },
 }));
-vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: () => {} }));
+vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: () => {}, checkManagedShape: async () => ({ kind: 'unsigned' }) }));
 vi.mock('@/lib/plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 vi.mock('@/lib/plugin-sandbox/host-bridge', async () => {

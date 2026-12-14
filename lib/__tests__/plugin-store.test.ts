@@ -56,6 +56,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 }));
 vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
   downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args),
+  checkManagedShape: async () => ({ kind: 'unsigned' }),
 }));
 
 import { register as registerActive, deregister as deregisterActive, get as getActive } from '@/lib/plugin-sandbox/registry';

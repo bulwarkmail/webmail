@@ -296,6 +296,21 @@ export interface InstalledPlugin {
    */
   bundleHash?: string;
   /**
+   * An admin's plugin on a server with a hybrid signing key: the hybrid
+   * signature whose statement this browser verified, kept with the record.
+   * Its tier, permissions, httpOrigins, apiPostPaths and credentials are the
+   * statement's (lib/plugin-sandbox/bundle-fetch.ts checkManagedShape), and
+   * every start checks it again against what the server lists.
+   */
+  signedStatement?: { alg: string; signature: string; statement?: string };
+  /**
+   * Why the server's last answer stopped this plugin: the server refuses it
+   * (a damaged registry entry, the device policy of the embedded server), or
+   * no signature covers what it lists now. Its data stays; it doesn't run
+   * until a sync clears this.
+   */
+  refusedByServer?: string;
+  /**
    * Validated allowlist of external HTTPS origins this plugin may target via
    * `api.http.fetch()`. Carried over from the manifest at install time.
    */

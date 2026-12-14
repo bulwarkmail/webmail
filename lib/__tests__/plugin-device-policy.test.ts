@@ -61,7 +61,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
   forEachInstance: () => {},
   snapshotRegionalSettings: vi.fn((locale: string) => ({ locale, dateLocale: locale, hour12: false, timeZone: 'UTC', firstDayOfWeek: 1 })),
 }));
-vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args) }));
+vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args), checkManagedShape: async () => ({ kind: 'unsigned' }) }));
 
 import { register as registerActive, deregister as deregisterActive } from '@/lib/plugin-sandbox/registry';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -215,15 +215,17 @@ describe('a damaged entry from the server', () => {
     expect(loadPlugin).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'kept' }));
   });
 
-  it('keeps an installed copy and its data, as for a plugin the device refuses', async () => {
+  it('stops an installed copy at the next start, and keeps it and its data', async () => {
     localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['refused-one']));
     localStorage.setItem('plugin:refused-one:@acct:notes', '"secret"');
     usePluginStore.setState({ plugins: [plugin()] });
     serve([listed('refused-one', { permissions: 'email:send', version: '2.0.0', bundleHash: 'changed' })]);
     await usePluginStore.getState().initializePlugins();
-    expect(usePluginStore.getState().plugins[0]).toMatchObject({ id: 'refused-one', version: '1.0.0', permissions: [] });
+    expect(usePluginStore.getState().plugins[0]).toMatchObject({ id: 'refused-one', version: '1.0.0', permissions: [], refusedByServer: 'the server refuses it', status: 'error' });
     expect(localStorage.getItem('plugin:refused-one:@acct:notes')).toBe('"secret"');
     expect(mocks.downloadManagedBundle).not.toHaveBeenCalled();
+    expect(deactivatePlugin).toHaveBeenCalledWith('refused-one');
+    expect(loadPlugin).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'refused-one' }));
   });
 
   it('drops entries without an id', async () => {

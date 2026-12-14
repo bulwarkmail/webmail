@@ -131,6 +131,58 @@ export function invalidatePluginSigningKeyCache(): void {
   keysPromise = null;
 }
 
+/** Hybrid signatures that verified on this page, per key, by statement and signature: a sync checks them every start. */
+const verifiedHybrid = new WeakMap<Uint8Array, Set<string>>();
+
+/**
+ * The hybrid signature among `signatures` that verifies under the server's
+ * hybrid key and whose statement names `expected` and `bundleHash`, or why
+ * there is none. Only for a server whose key document lists a hybrid key.
+ */
+async function hybridSignatureFor(
+  keys: PluginSigningKeys,
+  signatures: BundleSignature[],
+  expected: ExpectedPlugin,
+  bundleHash: string,
+): Promise<{ signature: BundleSignature } | { problem: string }> {
+  if (!keys.hybrid) return { problem: 'the server\'s ML-DSA-65 key is unreadable' };
+  const given = signatures.find((s) => s.alg === ALG_MLDSA65_ED25519);
+  const signature = decode(given?.signature);
+  const statement = parseStatement(given?.statement);
+  if (!given || !signature || !statement) return { problem: 'it has no ML-DSA-65 signature' };
+  const seen = `${given.statement}\n${given.signature}`;
+  const verified = verifiedHybrid.get(keys.hybrid) ?? new Set<string>();
+  if (!verified.has(seen)) {
+    const { verifyComposite } = await pqcSignature();
+    if (!(await verifyComposite(keys.hybrid, utf8(given.statement!), signature, SIGNATURE_CONTEXTS.pluginBundle))) return { problem: 'its signature does not verify' };
+    verified.add(seen);
+    verifiedHybrid.set(keys.hybrid, verified);
+  }
+  const mismatch = statementMismatch(statement, expected, bundleHash);
+  return mismatch ? { problem: mismatch } : { signature: { alg: given.alg, signature: given.signature, statement: given.statement } };
+}
+
+/**
+ * For a bundle this browser already has, by its hash: the hybrid signature
+ * that names the plugin as `expected` describes it, or why there is none.
+ * `{ unsigned: true }` when the server lists no hybrid key: then nothing
+ * signs the plugin's shape (an Ed25519 signature covers the code only).
+ * Never throws; a key document that can't be had is a problem.
+ */
+export async function shapeSignature(
+  signatures: BundleSignature[],
+  expected: ExpectedPlugin,
+  bundleHash: string,
+): Promise<{ signature: BundleSignature } | { problem: string } | { unsigned: true }> {
+  try {
+    const keys = await getPluginSigningKeys();
+    if (!keys || !keys.hybridRequired) return { unsigned: true };
+    return await hybridSignatureFor(keys, signatures, expected, bundleHash);
+  } catch (err) {
+    return { problem: err instanceof PluginSigningKeysUnavailableError ? err.message : 'its signature could not be checked' };
+  }
+}
+
 /**
  * Why `code` is not what the server signed for `expected`, by the rule at the
  * top, or null when it is. Never throws.
@@ -139,15 +191,10 @@ export async function signatureProblem(code: string, signatures: BundleSignature
   try {
     const keys = await getPluginSigningKeys();
     if (!keys) return 'the server has no signing key';
-    const { verifyComposite, verifyEd25519Strict } = await pqcSignature();
+    const { verifyEd25519Strict } = await pqcSignature();
     if (keys.hybridRequired) {
-      if (!keys.hybrid) return 'the server\'s ML-DSA-65 key is unreadable';
-      const given = signatures.find((s) => s.alg === ALG_MLDSA65_ED25519);
-      const signature = decode(given?.signature);
-      const statement = parseStatement(given?.statement);
-      if (!given || !signature || !statement) return 'it has no ML-DSA-65 signature';
-      if (!(await verifyComposite(keys.hybrid, utf8(given.statement!), signature, SIGNATURE_CONTEXTS.pluginBundle))) return 'its signature does not verify';
-      return statementMismatch(statement, expected, await sha256Hex(code));
+      const found = await hybridSignatureFor(keys, signatures, expected, await sha256Hex(code));
+      return 'problem' in found ? found.problem : null;
     }
     const signature = decode(signatures.find((s) => s.alg === ALG_ED25519)?.signature);
     if (!keys.ed25519 || !signature) return 'it has no signature';

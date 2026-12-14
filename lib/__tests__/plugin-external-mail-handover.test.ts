@@ -18,7 +18,7 @@ const HASH = createHash('sha256').update(CODE, 'utf-8').digest('hex');
 vi.mock('../plugin-storage', () => ({
   pluginStorage: { getCode: async () => CODE, saveCode: async () => {}, deleteCode: vi.fn() },
 }));
-vi.mock('../plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: vi.fn() }));
+vi.mock('../plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: vi.fn(), checkManagedShape: async () => ({ kind: 'unsigned' }) }));
 vi.mock('../plugin-sandbox/host-bridge', () => ({
   createBackgroundInstance: () => {
     // The old plugin's check: "Send to external recipients?" answered with Cancel.

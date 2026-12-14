@@ -425,6 +425,21 @@ describe('signing several plugins at once', () => {
   });
 });
 
+// The browser refuses a plugin whose registry entry grew past its signature (plugin-signed-shape.test.ts);
+// the Plugins page says which one and what changed.
+describe('a permission added in the registry, with the same version and code', () => {
+  it('is listed as changed since it was signed, and not for bulk signing', async () => {
+    installedWithoutSignatures();
+    await (await modules()).backfill.signInstalledBundles();
+    writeRegistry([{ ...entry('alpha'), permissions: ['ui:toolbar', 'email:send'] } as never, entry('beta'), entry('gamma')]);
+    const { refused } = await (await modules()).backfill.pluginSigningStatus();
+    expect(refused.map((p) => p.id)).toEqual(['alpha']);
+    expect(refused[0].details).toMatchObject({
+      record: { kind: 'signed' }, signedAs: { permissions: ['ui:toolbar'] }, permissions: ['ui:toolbar', 'email:send'], changes: ['permissions'], bulk: false,
+    });
+  });
+});
+
 // external-link-warning gets links:check by its id without listing it (permissions.ts): that
 // counts for bulk signing and shows in its row.
 describe('a plugin that gets a permission by its id', () => {

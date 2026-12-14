@@ -282,6 +282,11 @@ function stopCancelledStart(pluginId: string, background: { destroy(): void } | 
 }
 
 async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): Promise<void> {
+  // The server's last answer refused it (plugin-store.ts stopRefusedPlugin).
+  if (plugin.managed && plugin.refusedByServer) {
+    storeAccessor?.setPluginStatus(plugin.id, 'error', `Refused by the server: ${plugin.refusedByServer}`);
+    return;
+  }
   // The device's OS policy. On an instance this is the only gate there is: the
   // instance's server knows nothing of this device's policy.
   if (!pluginMayRunByDesktopPolicy(plugin)) {
