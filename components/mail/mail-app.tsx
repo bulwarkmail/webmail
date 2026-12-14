@@ -27,7 +27,6 @@ import { useFolderActions } from "@/components/mail/use-folder-actions";
 import { useMailAttachments } from "@/components/mail/use-mail-attachments";
 import { useMailSearch } from "@/components/mail/use-mail-search";
 import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-search-controls";
-import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-send";
 
 // Neither the viewer (5k+ lines, postal-mime/dompurify) nor the composer (the
@@ -65,8 +64,7 @@ const ScheduleSendDialog = lazyComponent(() => import("@/components/email/schedu
 const MailboxShareDialog = lazyComponent(() => import("@/components/layout/mailbox-share-dialog").then((m) => m.MailboxShareDialog));
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
-import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store";
-import { severalLogins } from "@/lib/sole-login";
+import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
@@ -87,7 +85,6 @@ import { keywordRestorePoints, recordQuietUndo, undoKeywordAction, undoLabels } 
 import { ShareNotificationToaster } from "@/components/layout/share-notification-toaster";
 import { TeamAssignDialogHost } from "@/components/team-mailboxes/team-actions";
 import { TeamMentionHost } from "@/components/team-mailboxes/team-mention-host";
-import { requestNoteFocus } from "@/components/team-mailboxes/use-team";
 import { CalendarEventNotificationToaster } from "@/components/layout/calendar-event-notification-toaster";
 import { useAuthStore } from '@/stores/auth-store';
 import { redirectToLogin, saveRedirectAfterLogin, canEnterLoginInPlace } from '@/stores/auth/login-redirect';
@@ -116,7 +113,7 @@ import { useNewMailAlerts } from "@/hooks/use-new-mail-alerts";
 import { useMailStatusAnnouncements } from "@/hooks/use-mail-status-announcements";
 import { cn } from "@/lib/cn";
 import { localizeMailboxName } from "@/lib/mailbox-label";
-import { conversationInList, emailKeyFor, groupEmailsByThread, threadKeyFor } from "@/lib/thread-utils";
+import { conversationInList, emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 import { shownListEmails, stepListEmail } from "@/lib/list-step";
 import { clientForLogin } from "@/lib/login-client";
 import { refreshMailView } from "@/lib/manual-mail-refresh";
@@ -176,8 +173,6 @@ import { usePluginStore } from "@/stores/plugin-store";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
 import { setNotificationReplyOpener } from "@/lib/pwa-notify/page-actions";
 import { setMailLinkOpener } from "@/lib/desktop/mail-links";
-import { requestTabReply } from "@/lib/pwa-notify/tab-reply";
-import { consumePendingReplyText } from "@/lib/pwa-notify/worker-state";
 import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from "@/lib/plugin-sandbox/host-api-compose";
 import { onOpenEmail, type OpenEmailHandler, type OpenEmailOutcome } from "@/lib/plugin-sandbox/open-email";
 import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
@@ -191,8 +186,7 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { prefetchEmailContent, requestEmailContent } from "@/lib/email-prefetch";
 import { buildComposeTabTitle } from "@/lib/subject-prefix";
-import { isFolderLinkOpen, parseMailPath, resolveFolderRef, type MailDeepLink } from "@/lib/deep-links";
-import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from "@/lib/deep-link-handoff";
+import { parseMailPath } from "@/lib/deep-links";
 import { initialLinkSearch, useLiteLinkSegments } from "@/hooks/use-lite-link-segments";
 import { useMinimisedComposerFlush } from "@/hooks/use-minimised-composer-flush";
 import { useSharedSentRecipients } from "@/hooks/use-shared-sent-recipients";
@@ -200,7 +194,10 @@ import { MailConversationSkeleton, MailSkeleton } from "@/components/boot-skelet
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 import { useMailHistory } from "@/components/mail/use-mail-history";
 import { useReplyDrafts } from "@/components/mail/use-reply-drafts";
-import { useReaderConversation } from "@/components/mail/use-reader-conversation";
+import { MV_CONVERSATION_WAIT_MS, useReaderConversation } from "@/components/mail/use-reader-conversation";
+import { useMailLinkOnLoad } from "@/components/mail/use-mail-link-on-load";
+import { useFullscreenAddress } from "@/components/mail/use-fullscreen-address";
+import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
 
 export interface MailAppProps {
   /**
@@ -210,12 +207,6 @@ export interface MailAppProps {
   linkSegments?: string[];
 }
 
-
-/**
- * How long opening a Mountain View message waits for its conversation once the
- * message itself has loaded, before showing it with a placeholder. (#1223)
- */
-const MV_CONVERSATION_WAIT_MS = 800;
 
 /** Plugin buttons in the top bar are not about any one item. */
 const TOP_BAR_CONTEXT: Record<string, unknown> = {};
@@ -1034,328 +1025,27 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     activeAccountId, buildPopulatedUnifiedAccounts, client, connectedAccountsSignature, emails, enableUnifiedMailbox, includeGroupInUnified, isAuthenticated, isEmbedded, mailboxes, showCrossAll, showCrossStarred, showCrossUnread, unifiedCrossAccount, unifiedExclusions,
   });
 
-  // Deep links (#733). Applies `/mail/folder|message|thread/<id>` - and the
-  // legacy `?email=<id>` the push service worker used to emit - once the JMAP
-  // session and the mailbox list are up. Runs at most once per mount: after
-  // this, the URL is an output of the view (see buildMailUrl), not an input.
-  const deepLinkHandledRef = useRef(false);
-  const mailAppMountedRef = useRef(false);
-  useEffect(() => { mailAppMountedRef.current = true; return () => { mailAppMountedRef.current = false; }; }, []);
-  // Point the list at a folder that actually holds a linked message, so the
-  // pane behind it shows real context and "back" lands somewhere useful.
-  // Only a folder of the message's own JMAP account (`accountId`): folder ids
-  // repeat across accounts, and the open folder decides the account of what
-  // is done to the open message.
-  const showInOwningFolder = async (activeClient: Parameters<typeof fetchEmails>[0], email: Email, accountId: string) => {
-    const state = useEmailStore.getState();
-    const own = activeClient.getAccountId();
-    const holds = (id: string) => (mb: Mailbox) =>
-      (mb.accountId ? mb.accountId === accountId : !mb.isShared && accountId === own)
-      && (mb.id === id || mb.originalId === id);
-    const owning = Object.keys(email.mailboxIds ?? {}).find((id) => state.mailboxes.some(holds(id)));
-    const mailbox = owning ? state.mailboxes.find(holds(owning)) : undefined;
-    if (mailbox && mailbox.id !== state.selectedMailbox) {
-      await fetchEmails(activeClient, mailbox.id, { background: true });
-      // A background load that failed keeps the list it found: selecting the
-      // folder now would show the other folder's mail under its name.
-      if (useEmailStore.getState().error) return;
-      selectMailbox(mailbox.id);
-      selectEmail(email);
-    }
-  };
-  const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
-    // The folder list before an account switch, if one happened: until the
-    // new mailbox's folders arrive the store still holds these (or nothing).
-    let switchedFrom: Mailbox[] | null = null;
-    // A permalink can name the account it belongs to. Ids are only meaningful
-    // within their account, so switch first - but only to a login that is
-    // actually connected; we can't authenticate on someone's behalf. A push
-    // notification names the login by its cookie slot.
-    const linkAccountId = link.accountId ?? (link.slot !== undefined
-      ? useAccountStore.getState().accounts.find((a) => a.cookieSlot === link.slot)?.id ?? `slot:${link.slot}`
-      : undefined);
-    // An address names the login of its message or conversation, and the
-    // account it is in. One that names no login (written before addresses
-    // did, copied from a single login's standard layout, or by hand) opens
-    // nothing while several logins are signed in, in the Pro shell and in the
-    // standard layout: through the active login its id can name another
-    // message or conversation. With a single login it opens, as that login's.
-    if (opts?.fromAddress && (link.kind === 'message' || link.kind === 'thread') && !linkAccountId
-      && severalLogins()) {
-      toast.error(t('account_routing.link_names_no_account'));
-      return;
-    }
-    const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
-    if (switchesAccount) {
-      const startedOn = useAuthStore.getState().activeAccountId;
-      const startedIn = useEmailStore.getState().selectedMailbox;
-      const startedWith = useEmailStore.getState().selectedEmail?.id ?? null;
-      // The login may still be reconnecting - a tapped notification reopens
-      // the app and the logins come back one at a time - so wait for it
-      // rather than calling a late mailbox unavailable.
-      if (!(await waitForConnectedAccount(linkAccountId))) {
-        toast.error(t('deep_link.account_unavailable'));
-        return;
-      }
-      // The user moved on while the login reconnected: don't pull them away.
-      if (!mailAppMountedRef.current
-        || useAuthStore.getState().activeAccountId !== startedOn
-        || useEmailStore.getState().selectedMailbox !== startedIn
-        || (useEmailStore.getState().selectedEmail?.id ?? null) !== startedWith) return;
-      switchedFrom = useEmailStore.getState().mailboxes;
-      await switchAccount(linkAccountId);
-      // Overtaken or failed: the folders on screen are not the link's account's.
-      if (useAuthStore.getState().activeAccountId !== linkAccountId) return;
-    }
+  const { deepLinkHandledRef, applyMailDeepLinkRef } = useMailDeepLinks({
+    conversationOpenSeqRef, cursorOnly, fetchEmailContent, fetchEmails, isEmbedded, isMobile,
+    mvConversationSettledRef, readerConversationView, selectEmail, selectMailbox, setActiveView,
+    setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
+    showPhoneConversation, switchAccount, t,
+    later: {
+      handleMailboxSelect: (...args) => handleMailboxSelect(...args),
+      loadMvConversation: (...args) => loadMvConversation(...args),
+      withLoadedBodies: (...args) => withLoadedBodies(...args),
+    },
+  });
 
-    const activeClient = useAuthStore.getState().client;
-    if (!activeClient) return;
+  useFullscreenAddress({
+    conversationThread, fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail, setFullscreenReading,
+    showComposer,
+  });
 
-    if (link.kind === 'folder') {
-      const mailboxes = switchedFrom
-        ? await freshMailboxes(switchedFrom)
-        : useEmailStore.getState().mailboxes;
-      const state = useEmailStore.getState();
-      const mailboxId = resolveFolderRef(
-        link.ref,
-        mailboxes,
-        link.ownerAccountId === activeClient.getAccountId() ? undefined : link.ownerAccountId,
-      );
-      if (!mailboxId) {
-        toast.error(t('deep_link.folder_not_found'));
-        return;
-      }
-      // Reloading the page lands here with the folder the boot fetch has just
-      // loaded; selecting it again re-fetched it under the loading overlay,
-      // so the list flashed right after it appeared.
-      if (opts?.onLoad && !switchesAccount && isFolderLinkOpen(mailboxId, {
-        selectedMailbox: state.selectedMailbox,
-        isUnifiedView: state.isUnifiedView,
-        isScheduledView: state.isScheduledView,
-        selectedKeyword: state.selectedKeyword,
-        hasSearch: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
-      })) {
-        return;
-      }
-      await handleMailboxSelect(mailboxId);
-      return;
-    }
-
-    if (link.kind === 'message') {
-      // In the Pro shell a message permalink opens as its own fullscreen
-      // email tab - the tab body fetches the message and retitles itself.
-      if (isEmbedded) {
-        // Through the active login, from the account the link names (#1351),
-        // else the login's own: the tab names the login, or it reads the id
-        // through the mail list, which may hold another account's message
-        // with that id.
-        const loginId = useAuthStore.getState().activeAccountId ?? undefined;
-        // A notification's Reply: the tab opens its composer once it has the message.
-        if (link.reply) requestTabReply(link.id, opts?.replyText ?? await consumePendingReplyText(link.id));
-        // A mention's notification: the conversation shows that note.
-        if (link.note) requestNoteFocus(link.id, link.note);
-        useProTabStore.getState().openEmailTab({
-          accountId: link.ownerAccountId ?? '',
-          ...(loginId ? { clientAccountId: loginId } : {}),
-          emailId: link.id,
-          mailboxId: null,
-          title: t('common.loading'),
-        });
-        return;
-      }
-      setLoadingEmail(true);
-      try {
-        // With the conversation in the reader, the message waits for it, as on
-        // a click: shown alone first, it would move down once it came.
-        const withConversation = readerConversationView && !cursorOnly;
-        // A link without an owner is to the login's own account: the store
-        // is told so, or a listed row with the id from another account is
-        // taken for it.
-        const owner = link.ownerAccountId ?? activeClient.getAccountId();
-        const email = withConversation
-          ? await fetchEmailContent(activeClient, link.id, owner, { select: false })
-          : await fetchEmailContent(activeClient, link.id, owner);
-        if (!email) {
-          toast.error(t('deep_link.message_not_found'));
-          return;
-        }
-        if (withConversation) {
-          // The conversation of the link's account, not of the folder on screen.
-          const source: EmailBlobContext = {
-            client: activeClient, clientAccountId: useAuthStore.getState().activeAccountId ?? undefined,
-            accountId: owner === activeClient.getAccountId() ? undefined : owner,
-          };
-          const conversation = await Promise.race([
-            loadMvConversation(email, activeClient, source),
-            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), MV_CONVERSATION_WAIT_MS)),
-          ]);
-          if (conversation !== undefined) {
-            setMvConversationResult((prev) => conversation ? { emails: withLoadedBodies(conversation, email.threadId)(prev), source, threadId: email.threadId } : null);
-            mvConversationSettledRef.current = {
-              emailId: email.id, threadId: email.threadId, client: source.client, accountId: source.accountId,
-            };
-          }
-          useEmailStore.setState({ selectedEmail: email });
-        }
-        await showInOwningFolder(activeClient, email, owner);
-        // A mention's notification: the conversation shows that note.
-        if (link.note) requestNoteFocus(email.id, link.note);
-        if (link.fullscreen && !isMobile) {
-          // The owning-folder branch above may have skipped selecting (the
-          // folder was already current) - fullscreen needs the message open.
-          selectEmail(email);
-          setFullscreenReading(true);
-        }
-        if (isMobile) setActiveView('viewer');
-        if (link.reply) {
-          // A notification's Reply. The branch above may have skipped
-          // selecting, and the reply has to wait for the message to be open.
-          selectEmail(email);
-          setPendingNotificationReply({ emailId: email.id, text: opts?.replyText ?? await consumePendingReplyText(email.id) });
-        }
-      } finally {
-        setLoadingEmail(false);
-      }
-      return;
-    }
-
-    // Conversation. One fetch serves both layouts: mobile opens the dedicated
-    // conversation view, desktop opens the newest message of the thread (which
-    // is what clicking a thread in the list does there).
-    const openSeq = ++conversationOpenSeqRef.current;
-    const source: EmailBlobContext = {
-      client: activeClient, clientAccountId: useAuthStore.getState().activeAccountId ?? undefined,
-      accountId: link.ownerAccountId,
-    };
-    setLoadingEmail(true);
-    try {
-      const threadEmails = await activeClient.getThreadEmails(link.id, link.ownerAccountId);
-      if (openSeq !== conversationOpenSeqRef.current) return;
-      const [group] = groupEmailsByThread(threadEmails);
-      if (!group) {
-        toast.error(t('deep_link.thread_not_found'));
-        return;
-      }
-      if (isMobile) {
-        showPhoneConversation(group, threadEmails, source);
-      } else {
-        // The own account when the link names none (as for a message).
-        const owner = link.ownerAccountId ?? activeClient.getAccountId();
-        const email = await fetchEmailContent(activeClient, group.latestEmail.id, owner);
-        // The conversation needs a folder of its account open: the open
-        // message is acted on in the account of the folder on screen.
-        if (email) await showInOwningFolder(activeClient, email, owner);
-      }
-    } finally {
-      setLoadingEmail(false);
-    }
-  };
-
-  // Held in a ref rather than memoised: the handlers it calls (notably
-  // handleMailboxSelect) are rebuilt every render and close over the client and
-  // mailbox list, so a memoised copy would still be holding the empty
-  // first-render ones by the time the session is up and the link is applied.
-  const applyMailDeepLinkRef = useRef(applyMailDeepLink);
-  applyMailDeepLinkRef.current = applyMailDeepLink;
-
-  // Pro shell only: this MailApp stays mounted for the whole session, so the
-  // mount-time consume below never sees a link that arrives later (an in-app
-  // navigation ProInterfaceRedirect intercepts). Subscribe for live delivery.
-  // Embedded-only: during a cold-load redirect the standard instance renders
-  // briefly and must not steal the link parked for the Pro one.
-  useEffect(() => {
-    if (!isEmbedded) return;
-    return subscribePendingDeepLink('mail', (segments, search) => {
-      const link = parseMailPath(segments, new URLSearchParams(search ?? window.location.search));
-      if (link) void applyMailDeepLinkRef.current(link, { fromAddress: true });
-    });
-  }, [isEmbedded]);
-
-  // Leaving fullscreen reading: once nothing is open in the viewer any more
-  // (message closed, composer closed), fall back to the normal layout.
-  useEffect(() => {
-    if (fullscreenReading && !selectedEmail && !showComposer && !conversationThread) {
-      setFullscreenReading(false);
-    }
-  }, [fullscreenReading, selectedEmail, showComposer, conversationThread, setFullscreenReading]);
-
-  // Keep the `?view=fullscreen` marker in step with the toggle. The history
-  // keeper only rewrites the URL when the nav snapshot (mailbox/message)
-  // changes, so toggling fullscreen on an open message would otherwise leave
-  // the address bar - and any reload of it - on the normal view.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (isEmbedded || proInterfaceActive) return;
-    const { pathname, search } = window.location;
-    const params = new URLSearchParams(search);
-    const has = params.get("view") === "fullscreen";
-    const want = fullscreenReading && /\/mail\/message\//.test(pathname);
-    if (want === has) return;
-    if (want) params.set("view", "fullscreen");
-    else params.delete("view");
-    const qs = params.toString();
-    window.history.replaceState(window.history.state, "", `${pathname}${qs ? `?${qs}` : ""}`);
-  }, [fullscreenReading, isEmbedded, proInterfaceActive, selectedEmail]);
-
-  // The URL keeper below (useBrowserNavigation) rewrites the address bar as
-  // soon as the view initializes - long before the deep-link effect gets to
-  // run (it waits for the session and mailbox list) - which strips one-shot
-  // entry params like `?view=fullscreen`. Capture the query the page was
-  // actually opened with on first client render.
-  const initialSearchRef = useRef<string | null>(null);
-  if (initialSearchRef.current === null && typeof window !== "undefined") {
-    initialSearchRef.current = initialLinkSearch('mail');
-  }
-
-  useEffect(() => {
-    if (deepLinkHandledRef.current) return;
-    // The standard page that renders while the Pro shell takes over leaves
-    // the address to the shell's own mail surface, which gets it through the
-    // handoff: opened here it would be read through the active login, opened
-    // in the reader and marked read before the shell decides about it.
-    if (proTakingOver) return;
-    if (!isAuthenticated || !client) return;
-    if (mailboxes.length === 0) {
-      // The account has no folders to open the link in: stop holding the reader open for it.
-      if (initialMailLoadDone) setDeepLinkPane(null);
-      return;
-    }
-    if (!initialMailLoadDone) return;
-
-    // Inside the Pro shell the route is /pro, so the link arrives through the
-    // handoff the redirect parked it in rather than as route params. Its query
-    // comes with it: the address bar may have none left by the first render.
-    const parked = linkSegments ? null : consumePendingDeepLinkEntry('mail');
-    if (parked?.search) initialSearchRef.current = parked.search;
-    const params = new URLSearchParams(initialSearchRef.current ?? window.location.search);
-    const segments = linkSegments ?? parked?.segments ?? [];
-    const link = parseMailPath(segments, params);
-    const openLatestUnread = params.get('openLatestUnread') === '1';
-
-    if (!link && !openLatestUnread) {
-      deepLinkHandledRef.current = true;
-      setDeepLinkPane(null);
-      return;
-    }
-
-    // The generic "New mail" toast (the preview API failed, so the worker
-    // couldn't name a message) needs the inbox loaded before it can pick the
-    // newest unread. Bail and let the effect re-run once `emails` arrives.
-    if (!link && openLatestUnread && emails.length === 0) return;
-
-    deepLinkHandledRef.current = true;
-
-    if (link) {
-      void applyMailDeepLinkRef.current(link, { onLoad: true, fromAddress: true }).finally(() => setDeepLinkPane(null));
-      return;
-    }
-
-    // emails are sorted receivedAt-desc, so the first unread is the newest.
-    const newestUnread = emails.find(e => !e.keywords?.$seen);
-    if (newestUnread) {
-      selectEmail(newestUnread);
-    }
-  }, [isAuthenticated, client, mailboxes.length, emails, linkSegments, initialMailLoadDone, selectEmail, proTakingOver]);
+  useMailLinkOnLoad({
+    applyMailDeepLinkRef, client, deepLinkHandledRef, emails, initialMailLoadDone, isAuthenticated,
+    linkSegments, mailboxes, proTakingOver, selectEmail, setDeepLinkPane,
+  });
 
   // The cursor only exists in Mountain View's desktop list. Narrower, the row it
   // is on would open in the reading pane as if it had been picked.
@@ -1736,7 +1426,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, [composerRequestCloseRef]);
+  }, [composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // The desktop app's tray, jump list and toasts, like any other permalink. A live
   // composer's text goes through its own "Save or discard?" first.
@@ -1747,7 +1437,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (link.kind === 'message' && link.reply && composerOpenRef.current && requestClose) requestClose(open);
       else open();
     });
-  }, [composerRequestCloseRef]);
+  }, [composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // A plugin opening a message (api.ui.openEmail), as a click on a search
   // result entry naming one does: handleEmailSelect, set once it is defined.

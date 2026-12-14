@@ -11,6 +11,12 @@ import { threadKeyFor, emailKeyFor } from "@/lib/thread-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 
+/**
+ * How long opening a Mountain View message waits for its conversation once the
+ * message itself has loaded, before showing it with a placeholder. (#1223)
+ */
+export const MV_CONVERSATION_WAIT_MS = 800;
+
 export interface ReaderConversationInput {
   client: IJMAPClient | null;
   conversationDraftsRef: React.RefObject<{ threadId: string; emailId: string; drafts: Email[]; } | null>;
