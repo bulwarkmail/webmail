@@ -8,7 +8,8 @@ import { messageIdsOf } from '@/lib/reply-drafts';
 import { ownReplyAddresses } from '@/lib/reply-recipients';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailBlobContext, type EmailBlobContext } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
+import type { EmailBlobContext } from '@/stores/email/types';
 import { useIdentityStore } from '@/stores/identity-store';
 
 export interface OwnResponses extends OwnResponseDates {

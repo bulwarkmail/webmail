@@ -4,9 +4,10 @@ import { useTranslations } from 'next-intl';
 import { Forward, Reply } from '@/components/icons';
 import { useOwnResponses } from '@/hooks/use-own-responses';
 import type { Email } from '@/lib/jmap/types';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { formatDateTime } from '@/lib/date-format';
 import { useSettingsStore } from '@/stores/settings-store';
-import type { EmailBlobContext } from '@/stores/email-store';
+import type { EmailBlobContext } from '@/stores/email/types';
 
 /** "You replied to this message on <date>." and the same for a forward, above a message with $answered or $forwarded (#2081). */
 export function OwnResponseBanner({ email, blobSource, className }: { email: Email; blobSource?: EmailBlobContext; className?: string }) {
