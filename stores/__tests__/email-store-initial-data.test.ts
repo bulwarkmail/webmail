@@ -43,4 +43,47 @@ describe('pendingInitialData', () => {
     // Only the bootstrap right after the login may skip its fetch.
     expect(pendingInitialData(client)).toBeUndefined();
   });
+
+  it('hands a second call the running load instead of starting another', async () => {
+    const { client, release } = makeClient();
+    const first = useEmailStore.getState().prefetchInitialData(client);
+    const running = pendingInitialData(client);
+    const second = useEmailStore.getState().prefetchInitialData(client);
+    expect(pendingInitialData(client)).toBe(running);
+    release();
+    await Promise.all([first, second]);
+    expect(client.getAllMailboxes).toHaveBeenCalledTimes(1);
+    expect(client.getEmails).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a load that found no folders as not done', async () => {
+    const { client, release } = makeClient();
+    client.getAllMailboxes.mockResolvedValue([]);
+    release();
+    await useEmailStore.getState().prefetchInitialData(client);
+    expect(pendingInitialData(client)).toBeUndefined();
+  });
+
+  it('loads again when asked after the load finished', async () => {
+    const { client, release } = makeClient();
+    release();
+    await useEmailStore.getState().prefetchInitialData(client);
+    useEmailStore.setState({ mailboxes: [] });
+    await useEmailStore.getState().prefetchInitialData(client);
+    expect(client.getAllMailboxes).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts a load of its own for another client', async () => {
+    const one = makeClient();
+    const two = makeClient();
+    const first = useEmailStore.getState().prefetchInitialData(one.client);
+    const second = useEmailStore.getState().prefetchInitialData(two.client);
+    expect(pendingInitialData(two.client)).toBeInstanceOf(Promise);
+    expect(pendingInitialData(two.client)).not.toBe(pendingInitialData(one.client));
+    one.release();
+    two.release();
+    await Promise.all([first, second]);
+    expect(one.client.getAllMailboxes).toHaveBeenCalledTimes(1);
+    expect(two.client.getAllMailboxes).toHaveBeenCalledTimes(1);
+  });
 });
