@@ -35,7 +35,6 @@ import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
-import { annotateScheduledEmail } from "@/stores/email/scheduled";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
@@ -128,6 +127,7 @@ import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-label
 import { useMailHistory } from "@/components/mail/use-mail-history";
 import { useReplyDrafts } from "@/components/mail/use-reply-drafts";
 import { MV_CONVERSATION_WAIT_MS, useReaderConversation } from "@/components/mail/use-reader-conversation";
+import { listEmailFor, stampOpenedEmail } from "@/components/mail/opened-email";
 import { useMailLinkOnLoad } from "@/components/mail/use-mail-link-on-load";
 import { useFullscreenAddress } from "@/components/mail/use-fullscreen-address";
 import { useMailDeepLinks } from "@/components/mail/use-mail-deep-links";
@@ -1674,20 +1674,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       else setShowComposer(false);
     }
 
-    // Find the list-level email for metadata (accountId, scheduled flags, etc.).
-    //
-    // JMAP email ids are only unique per account (RFC 8621 §1.3) and Stalwart
-    // hands out overlapping id ranges, so in aggregate views one bare id can name
-    // unrelated mails in different accounts. Prefer the clicked object itself (it
-    // is the list row) and only fall back to an id lookup that also matches the
-    // source stamps — never the first bare-id hit. (#847)
-    const listEmail: Partial<Email> | undefined =
-      activeEmails.find(e => e === email)
-      ?? activeEmails.find(e =>
-        e.id === email.id
-        && (email.sourceClientAccountId === undefined || e.sourceClientAccountId === email.sourceClientAccountId)
-        && (email.sourceAccountId === undefined || e.sourceAccountId === email.sourceAccountId))
-      ?? (email.sourceClientAccountId ? email : undefined);
+    // The list-level email, for metadata (accountId, scheduled flags, etc.).
+    const listEmail = listEmailFor(activeEmails, email);
 
     // Expanding a conversation may have scheduled a delayed "mark read" for
     // it (markAsReadDelay). Moving on to a message outside that conversation
@@ -1761,35 +1749,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         return new Error('the login of the message went away');
       }
       if (fullEmail) {
-        const scheduledSubmissionByEmailId = useEmailStore.getState().scheduledSubmissionByEmailId;
-        const annotated = annotateScheduledEmail(fullEmail, scheduledSubmissionByEmailId);
-        if (annotated.isScheduled) {
-          fullEmail.scheduledSendAt = annotated.scheduledSendAt;
-          fullEmail.emailSubmissionId = annotated.emailSubmissionId;
-          fullEmail.scheduledIdentityId = annotated.scheduledIdentityId;
-          fullEmail.scheduledUndoStatus = annotated.scheduledUndoStatus;
-          fullEmail.scheduledAccountId = annotated.scheduledAccountId;
-          fullEmail.isScheduled = true;
-        } else if (listEmail?.isScheduled) {
-          fullEmail.scheduledSendAt = listEmail.scheduledSendAt;
-          fullEmail.emailSubmissionId = listEmail.emailSubmissionId;
-          fullEmail.scheduledIdentityId = listEmail.scheduledIdentityId;
-          fullEmail.scheduledUndoStatus = listEmail.scheduledUndoStatus;
-          fullEmail.scheduledAccountId = listEmail.scheduledAccountId;
-          fullEmail.isScheduled = true;
-          fullEmail.isSmimeScheduled = listEmail.isSmimeScheduled;
-        }
-        // Re-stamp the source reference so later actions on the open email
-        // resolve to the right account (the fetched object lacks these).
-        if (listEmail?.sourceClientAccountId) {
-          fullEmail.accountId = listEmail.accountId;
-          fullEmail.accountLabel = listEmail.accountLabel;
-          fullEmail.sourceFolder = listEmail.sourceFolder;
-        }
-        // Only stamped rows are re-stamped. A direct-folder row stays
-        // unstamped, since threadKeyFor scopes keys by these stamps.
-        fullEmail.sourceAccountId = listEmail?.sourceAccountId;
-        fullEmail.sourceClientAccountId = listEmail?.sourceClientAccountId;
+        stampOpenedEmail(fullEmail, listEmail, useEmailStore.getState().scheduledSubmissionByEmailId);
         if (conversationPrefetch) {
           // Wait a little for the conversation, never long: past that the
           // viewer shows a placeholder until it arrives.
