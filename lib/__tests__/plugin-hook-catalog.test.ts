@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { HOOK_CATALOG, type HookGroup } from '../plugin-hook-catalog';
 import * as hooks from '../plugin-hooks';
+import { HookBus } from '../plugin-hook-bus';
 import { ALL_PERMISSIONS } from '../plugin-types';
 
 const root = path.resolve(__dirname, '../..');
@@ -14,7 +15,7 @@ function allBuses(): Record<string, string> {
   for (const [groupName, group] of Object.entries(hooks)) {
     if (!groupName.endsWith('Hooks') || typeof group !== 'object' || group === null) continue;
     for (const [hookName, bus] of Object.entries(group)) {
-      if (bus instanceof hooks.HookBus) out[hookName] = groupName;
+      if (bus instanceof HookBus) out[hookName] = groupName;
     }
   }
   return out;

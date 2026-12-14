@@ -1,4 +1,5 @@
 import type { Identity } from '@/lib/jmap/types';
+import { textToHtmlLines } from '@/lib/html-escape';
 import { appendHtmlSignature, appendPlainTextSignature } from '@/lib/signature-utils';
 import { currentSignatureIdentity } from '@/lib/org/signature-state';
 import { findUnfilledPlaceholders, type PlaceholderWords } from '@/lib/placeholder-check';
@@ -84,11 +85,7 @@ export async function prepareQuickReply(input: {
   // signature keeps its formatting; appendPlainTextSignature would otherwise
   // flatten it to plain text. Text-only identities keep the plain-text-only
   // behavior (no HTML part).
-  const escapedBody = body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br>');
+  const escapedBody = textToHtmlLines(body);
   const html = insertSignature && signatureIdentity?.htmlSignature?.trim()
     ? appendHtmlSignature(`<div>${escapedBody}</div>`, signatureIdentity, { separator })
     : undefined;

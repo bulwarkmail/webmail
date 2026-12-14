@@ -1,24 +1,11 @@
 import { isValidEmail } from "@/lib/validation";
-import { splitMailbox } from "@/lib/rfc5322-mailbox";
+import { escapeHtml } from "@/lib/html-escape";
+import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/signature-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
-
-const HTML_ESCAPE_MAP = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-} as const;
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) =>
-    HTML_ESCAPE_MAP[char as keyof typeof HTML_ESCAPE_MAP]
-  );
-}
 
 /**
  * Picks the plain-text and HTML bodies of an original message for seeding a
@@ -398,15 +385,6 @@ export function formatRecipient(name: string | undefined, email: string): string
   return `${quoted} <${email}>`;
 }
 
-/** Strips a surrounding quoted-string (and its escapes) from a display name. */
-function unquoteName(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
-    return trimmed.slice(1, -1).replace(/\\(["\\])/g, '$1');
-  }
-  return trimmed;
-}
-
 /** Index of the first colon outside quotes/angle brackets, or -1. */
 function findTopLevelColon(value: string): number {
   let inQuotes = false;
@@ -439,13 +417,13 @@ export function parseRecipient(s: string): Recipient {
       // Only accept the group form when at least one member is an address -
       // typed garbage like "Subject: hello;" stays a plain (invalid) recipient.
       if (members.some((m) => isValidEmail(m.email))) {
-        return { name: unquoteName(trimmed.slice(0, colon)), email: '', group: { members } };
+        return { name: unquoteDisplayName(trimmed.slice(0, colon)), email: '', group: { members } };
       }
     }
   }
   const angleMatch = trimmed.match(/^(.+?)\s*<([^>]+)>$/);
   if (angleMatch) {
-    return { name: unquoteName(angleMatch[1]), email: angleMatch[2].trim() };
+    return { name: unquoteDisplayName(angleMatch[1]), email: angleMatch[2].trim() };
   }
   return { email: trimmed };
 }
@@ -585,7 +563,7 @@ export function splitPastedRecipients(
     // 1. Structured: `Name <email>`, a bare address, or the whole
     //    `Name <email>` wrapped in quotes (unwrap once and retry).
     if (tryAdd(parseRecipient(entry))) continue;
-    const unwrapped = unquoteName(entry);
+    const unwrapped = unquoteDisplayName(entry);
     if (unwrapped !== entry && tryAdd(parseRecipient(unwrapped))) continue;
 
     // 2. `Name <email` with the closing bracket lost - splitMailbox tolerates

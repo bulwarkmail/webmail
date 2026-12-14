@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "影響を受けるアカウント数を見積もる",
+    "description": "1 行に 1 つのアカウントを入力し、その後に所属グループのアドレスを続けます。アドレスはスペースまたはカンマで区切ってください。テキストの上限は 5,000 行、512 KiB です。Bulwark はこのサンプルだけをブラウザー内で確認します。このセクションを閉じるとサンプルは消去されます。",
+    "sample": "アカウントとグループのアドレス",
+    "estimate": "影響を見積もる",
+    "clear": "サンプルを消去",
+    "cancel": "キャンセル",
+    "failed": "影響を算出できませんでした。サンプルを確認してもう一度お試しください。",
+    "limit": "テキストは 5,000 行以内、512 KiB 以下にしてください。",
+    "duplicate": "{line} 行目のアカウントが重複しています。所属グループを 1 行にまとめてください。",
+    "invalid": "{line} 行目のアドレスを確認してください。各行にはアカウントのアドレスが必要です。1 行につき 4,096 文字まで入力できます。",
+    "empty": "アカウントを 1 つ以上入力してください。",
+    "result": "このサンプルの {total} 件のアカウントのうち、{affected} 件で実際に適用される設定が変わります。"
+  },
+  "guest_schedule": {
+    "loading": "読み込み中…",
+    "duration": "所要時間は {minutes} 分です。時刻は {zone} のタイムゾーンで表示されます。",
+    "poll": "会議の日程調整",
+    "closed": "投票は終了しました。",
+    "unavailable": "投票を利用できません。招待状を確認するか、しばらくしてからもう一度お試しください。",
+    "deadline": "投票期限：{date}",
+    "saved": "投票内容を保存しました。投票が終了するまで変更できます。",
+    "failed": "投票内容を保存できませんでした。投票をまだ受け付けているか確認してください。",
+    "yes": "参加可能",
+    "prefer": "第一希望",
+    "no": "参加不可",
+    "save": "投票内容を保存",
+    "booking": "予約リクエスト",
+    "inactive": "このリクエストは無効になりました。元のリンクを使用するか、主催者にお問い合わせください。",
+    "limit": "リクエスト数が上限に達しました。しばらくしてからもう一度お試しください。",
+    "conflict": "日時またはリクエストが変更されました。ページを更新して最新の候補を確認してください。",
+    "invalid": "メールアドレスと日時を確認してください。",
+    "paused": "ページまたはリクエストを利用できません。このリンクを保管し、主催者に予約ページの更新を依頼してください。",
+    "withdrawn": "リクエストを取り下げました。",
+    "offline": "リクエストを読み込めませんでした。リンクを確認してもう一度お試しください。",
+    "approved": "主催者が承認済み",
+    "pending": "承認待ち",
+    "receipt": "リクエストを確認できるように、この非公開ページのアドレスを保存してください。リンクを知っている人は誰でも承認待ちのリクエストを管理できます。",
+    "wait": "カレンダーの招待状をお待ちください。予約を変更またはキャンセルするには、招待状に返信してください。",
+    "another": "別の日時を選択",
+    "choose": "希望の日時を選択してください",
+    "email": "招待状を受け取るメールアドレス",
+    "approval": "招待状の送信には、主催者によるリクエストの承認が必要です。",
+    "change": "リクエストを変更",
+    "request": "予約をリクエスト",
+    "empty": "ほかに空いている日時はありません。",
+    "confirm": "取り下げを確定",
+    "withdraw": "リクエストを取り下げる",
+    "refresh": "更新"
+  },
   "meta_description": "メール、カレンダー、連絡先、ファイルを一つにまとめたセルフホスト型ウェブメール（JMAP ベース）",
   "login": {
     "title": "ウェブメール",
@@ -106,13 +156,6 @@
     "reason_max": "セッションが最大時間の{hours, plural, other {#時間}}に達したため、サインアウトしました。",
     "drafts_not_saved": "開いているメッセージの一部を下書きとして保存できませんでした。",
     "seconds_left": "残り{seconds, plural, other {#秒}}"
-  },
-  "totp_reauth": {
-    "title": "セッションの有効期限が切れました",
-    "description": "2 段階認証コードが変わりました。続けるには、認証アプリの新しいコードを入力してください。",
-    "oauth_hint": "この確認を繰り返さないようにするには、OAuth によるサインイン（Stalwart の組み込み OAuth または外部の ID プロバイダー）を有効にするよう管理者に依頼してください。",
-    "code_label": "認証コード",
-    "verify": "確認"
   },
   "ux_p3_words": {
     "appearance_description": "{appName} の見た目を変更します。",
@@ -519,6 +562,7 @@
     "save_pending": "まだ保存されていません。サーバーが応答したら Bulwark がもう一度試します。"
   },
   "email_viewer": {
+    "copy_link_address": "リンクのアドレスをコピー",
     "read_receipt": {
       "prompt": "送信者が開封確認を求めています：",
       "send": "確認を送信",
@@ -1067,6 +1111,7 @@
     "pick_required": "機密区分を選択",
     "required_hint": "組織では機密区分の指定が必要です。",
     "required_toast": "送信する前に機密区分を選択してください。",
+    "encryption_required": "このラベルには暗号化が必要です。作成画面で S/MIME または OpenPGP による暗号化を有効にしてください。",
     "quick_reply_needs_label": "この返信には機密区分が必要です。ここで選択してから送信してください。",
     "forward_needs_label": "機密区分の指定が必要です。メール作成画面から転送してください。",
     "received_hint": "送信者のメールプログラムが設定したものです。機密区分は誰でも設定できるため、何の証明にもなりません。"
@@ -1148,6 +1193,8 @@
     "attach_from_device": "このデバイスからアップロード",
     "templates_menu": "テンプレート",
     "insert_template": "テンプレートを挿入…",
+    "signature": "署名",
+    "insert_signature": "署名を挿入",
     "options": "オプション",
     "tags": "タグ",
     "option_plain_text": "プレーンテキスト",
@@ -1181,6 +1228,7 @@
     "attachment_too_large": "「{name}」はサーバーの上限を超えています（1 ファイルあたり {max}）",
     "attachments_total_too_large": "添付ファイルがサーバーの上限（1 通あたり {max}）を超えます",
     "send_failed": "メールの送信に失敗しました",
+    "send_changed_while_sending": "送信中にメッセージが変更されました。内容を確認して、もう一度送信してください。",
     "smime_sign_on": "S/MIME 署名を有効化しました",
     "smime_sign_off": "S/MIME 署名を無効化しました",
     "smime_encrypt_on": "S/MIME 暗号化を有効化しました",
@@ -1393,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "開く",
     "reply_type": "返信の種類: {kind}",
-    "resize_reply": "返信のサイズを変更",
     "fields_menu": "その他の欄"
   },
   "confirm_dialog": {
@@ -1468,15 +1515,6 @@
     "email_tagged": "メールにタグを付けました",
     "emails_tagged": "{count}件のメールにタグを付けました",
     "tag_failed": "タグ付けに失敗しました",
-    "identity_created": "送信者情報を作成しました",
-    "identity_updated": "送信者情報を更新しました",
-    "identity_deleted": "送信者情報を削除しました",
-    "identity_set_primary": "プライマリ送信者情報を更新しました",
-    "identity_create_failed": "送信者情報の作成に失敗しました: {error}",
-    "identity_update_failed": "送信者情報の更新に失敗しました: {error}",
-    "identity_delete_failed": "送信者情報の削除に失敗しました: {error}",
-    "identity_unauthorized": "このメールアドレスからの送信は許可されていません",
-    "identity_not_found": "送信者情報が見つかりません",
     "vacation_saved": "不在の設定を保存しました",
     "vacation_save_failed": "不在の設定の保存に失敗しました",
     "filters_saved": "フィルターを保存しました",
@@ -1798,16 +1836,8 @@
         "description": "フォルダサイドバー上部のアカウント選択を非表示にします。下部のナビゲーションレールからアカウントを切り替えることは引き続き可能です。"
       },
       "sidebar_account_switcher": {
-        "label": "サイドバー上部のアカウント切替",
-        "description": "フォルダの上にアカウント切替を、メッセージ一覧の上に丸い「作成」ボタンを表示します。オフにすると、代わりに「作成」がフォルダの上に表示されます。"
-      },
-      "compose_placement": {
-        "label": "作成ボタン",
-        "description": "パソコンで作成ボタンを置く場所です。スマートフォンでは常にメッセージ一覧の上に表示されます。",
-        "floating": "メッセージ一覧の上",
-        "sidebar": "フォルダーサイドバーの上部",
-        "rail": "ナビゲーションレールの上部"
-      },
+        "label": "サイドバー上部のアカウント切替"
+      },
       "show_rail_account_list": {
         "label": "ナビゲーションレールにアカウントアバターを表示",
         "description": "ナビゲーションレールの下部に個々のアカウントの丸を表示して素早く切り替えできるようにし、その下にサインアウトボタンを配置します。"
@@ -2200,7 +2230,7 @@
       },
       "reply_under_message": {
         "label": "返信をメッセージの下に開く",
-        "description": "返信や転送は元のメッセージの下に開き、メッセージはその上で読めるままになります。オフにすると、新規メッセージと同じように閲覧パネル全体に表示されます。"
+        "description": "返信や転送は元のメッセージの下に開き、メッセージはその上で1行に折りたたまれます。オフにすると、新規メッセージと同じように閲覧パネル全体に表示されます。"
       },
       "quick_reply": {
         "label": "クイック返信",
@@ -2285,6 +2315,10 @@
       "always_collapse_quotes": {
         "label": "引用テキストを常に折りたたむ",
         "description": "引用テキストの後に返信や署名が続く場合でも、••• の後ろに隠します。オフの場合は、メッセージの末尾にある引用だけを折りたたみます。"
+      },
+      "show_conversation": {
+        "label": "スレッド全体を表示",
+        "description": "メッセージを、同じスレッドのほかのメッセージと一緒に開きます。オフにすると、開いたメッセージだけを表示します。"
       },
       "external_content": {
         "label": "外部コンテンツ",
@@ -2527,9 +2561,6 @@
         "title": "自分と共有",
         "description": "管理できるグループアカウントと共有アカウントです。1つ選択して、フィルター、不在応答、カレンダー、連絡先を編集します。",
         "shared_label": "共有アカウント"
-      },
-      "sections": {
-        "addresses": "メールアドレス"
       }
     },
     "security": {
@@ -2758,19 +2789,9 @@
       }
     },
     "identities": {
-      "description": "送信に使用するメールアドレスを管理",
-      "identities_count": {
-        "label": "送信者情報",
-        "description": "送信用に設定されたメールアドレス",
-        "count_zero": "送信者情報なし",
-        "count_one": "1件",
-        "count_other": "{count}件"
-      },
-      "manage": "送信者情報を管理",
       "sub_addressing": {
         "label": "サブアドレス",
-        "description": "user+tag@domain.comのようなタグを使用して受信メールを整理",
-        "learn_more": "詳細"
+        "description": "user+tag@domain.comのようなタグを使用して受信メールを整理"
       }
     },
     "vacation": {
@@ -3177,7 +3198,6 @@
         "stop": "以降のルールを適用しない"
       },
       "move_to_folder": "フォルダーを選択",
-      "copy_to_folder": "フォルダーを選択",
       "forward_to": "転送先メールアドレス",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "コピーを残す",
@@ -3185,23 +3205,15 @@
       "forward_unavailable": "このサーバーでは転送が許可されていません。フィルタールールの転送アクションは機能しません。",
       "reject_message": "拒否メッセージ",
       "reject_placeholder": "あなたのメールは拒否されました",
-      "label_name": "ラベル名",
       "label_placeholder": "ラベルを選択",
       "header_name": "ヘッダー名",
       "condition_value": "条件の値",
       "header_placeholder": "例：X-Mailing-List",
       "size_bytes": "サイズ（バイト）",
-      "system_managed": "システム管理ルール",
       "opaque_warning": "このスクリプトはビジュアルビルダーの外部で編集されました。Sieveスクリプトの直接編集のみ可能です。",
       "open_sieve_editor": "Sieveスクリプトエディタを開く",
       "fetch_error": "フィルターの読み込みに失敗しました",
-      "expanded_view": "詳細表示",
-      "show_rule_details": "各ルールの条件と動作を表示",
-      "expanded_view_description": "フィルタールールを条件とアクションのブロックで表示",
-      "if": "条件",
       "then": "実行",
-      "match_all_conditions": "すべて一致",
-      "match_any_condition": "いずれか一致",
       "and": "かつ",
       "or": "または",
       "cancel": "キャンセル",
@@ -3221,11 +3233,6 @@
       "validation_action_reject": "拒否メッセージを入力してください",
       "validation_header_name": "ヘッダー名に使用できるのは英字（A-Z）、数字、ハイフン、アンダースコアのみです",
       "validation_regex": "この正規表現は無効です",
-      "templates_section": "テンプレートから作成",
-      "template_newsletters": "ニュースレターをフォルダに移動",
-      "template_receipts": "領収書を自動アーカイブ",
-      "template_important": "重要なメールにフラグを付ける",
-      "template_notifications": "通知をフィルター",
       "sieve_editor": {
         "title": "Sieveスクリプトエディタ",
         "warning": "Sieveスクリプトを直接編集すると、ビジュアルルール編集が使用できなくなる場合があります。ここでの変更はビジュアルビルダーを上書きします。",
@@ -3240,11 +3247,11 @@
         "overwrite_message": "このスクリプトには、ビジュアルエディターで作成したルールが含まれていません。保存するとそれらが置き換えられ、元に戻せません。",
         "validation_failed": "検証リクエストに失敗しました"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, other {#個の条件}}",
-        "actions_count": "{count, plural, other {#個のアクション}}"
-      },
-      "origin_external": "外部",
+      "and_more": "ほか {count} 件",
+      "script_rule": "スクリプトとして記述",
+      "made_elsewhere": "別のアプリで作成",
+      "show_script": "スクリプトを表示",
+      "script_mode_title": "フィルタはスクリプトです",
       "managed_by_tooltip": "{source} によって管理されています。そのアプリで編集するか、生の Sieve エディターを使用してください。",
       "server_rules": "サーバーのルール",
       "server_rules_description": "メールサービスの提供者が追加したルールです。フィルターより先に実行され、ここでは変更できません。",
@@ -3265,7 +3272,6 @@
       "suggest_cc": "CC {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "期間",
       "period_start": "開始日",
       "period_end": "終了日",
       "validation_period_order": "終了日は開始日より後に設定してください",
@@ -3311,7 +3317,28 @@
         "trash_confirm": "{count, plural, other {既存のメール # 件がゴミ箱に移動されます。}}",
         "trash_confirm_partial": "{count, plural, =0 {ルールに一致する既存のメールがすべてゴミ箱に移動されます。} other {既存のメール # 件以上がゴミ箱に移動されます。}}",
         "trash_button": "保存してゴミ箱に移動",
-        "delivered_to_new_only": "このルールは新着メールにのみ適用されます。配信済みのメールには配信先アドレスが残りません。"
+        "delivered_to_new_only": "このルールは新着メールにのみ適用されます。配信済みのメールには配信先アドレスが残りません。",
+        "pick_question": "新しいメールの一部をどうしますか？",
+        "intent_move": "メールをフォルダに移動",
+        "intent_move_hint": "ニュースレターを「ニュースレター」へ、など",
+        "intent_tag": "トピックのメールにタグを付ける",
+        "intent_tag_hint": "件名の語句で",
+        "intent_star": "大事な人のメールにスターを付ける",
+        "intent_star_hint": "一覧で目立つように",
+        "intent_read": "メールを既読にする",
+        "intent_read_hint": "新着として数えずに受信します",
+        "intent_forward": "メールを別のアドレスに転送",
+        "intent_forward_hint": "コピーを残すかどうかを選べます",
+        "intent_delete": "送信者のメールを削除",
+        "intent_delete_hint": "受信トレイではなくゴミ箱に入ります",
+        "intent_other": "その他",
+        "intent_other_hint": "条件と操作を自由に組み合わせる",
+        "what_happens": "どうするか",
+        "which_mail": "対象のメール",
+        "add_action": "操作を追加",
+        "remove_action": "{action}を削除",
+        "more_options": "その他のオプション",
+        "back": "戻る"
       }
     },
     "templates": {
@@ -3875,7 +3902,6 @@
   },
   "setup": {
     "title": "Bulwark Webmail のセットアップ",
-    "subtitle": "ブラウザーから Web メールのインスタンスを設定します。",
     "loading": "読み込み中…",
     "back": "戻る",
     "next": "次へ",
@@ -3883,18 +3909,24 @@
     "show": "表示",
     "hide": "非表示",
     "remove": "削除",
-    "on": "オン",
-    "off": "オフ",
     "dismiss": "閉じる",
     "unknown_error": "不明なエラー",
     "steps": {
-      "welcome": "ようこそ",
-      "server": "サーバー",
-      "auth": "認証",
-      "security": "セキュリティ",
-      "logging": "ログ",
-      "branding": "ブランディング",
-      "review": "確認"
+      "server": "メールサーバー",
+      "auth": "サインイン",
+      "password": "管理者パスワード"
+    },
+    "more": {
+      "title": "その他の設定",
+      "secret_own": "独自のセッションシークレット",
+      "logs": "ログは {format} 形式、{level} 以上",
+      "branding_default": "Bulwark のブランド",
+      "branding_custom": "独自のブランド",
+      "sync_off": "設定の同期はオフ",
+      "telemetry_on": "利用統計はオン",
+      "locked": "設定はロック",
+      "save_failed": "{section} を保存できませんでした: {reason}",
+      "secret_too_short": "セッションシークレットは {count} 文字以上必要です。再生成するか、より長い値を貼り付けてください。"
     },
     "read_only": {
       "title": "設定は読み取り専用です",
@@ -3936,7 +3968,6 @@
       "continue": "続ける"
     },
     "server": {
-      "title": "サーバー",
       "subtitle": "メールの保存場所です。",
       "app_name": "アプリケーション名",
       "url_label": "JMAP サーバーの URL",
@@ -3984,7 +4015,6 @@
       "stalwart_hint": "セキュリティページ（パスワード、2 段階認証、アプリパスワード）と削除したアイテムの復元を追加します。ほかのサーバーで有効にしても問題ありません。"
     },
     "auth": {
-      "title": "認証",
       "subtitle": "パスワードでのログインは常に使えます。OAuth/OIDC は任意です。",
       "oauth": "OAuth2 / OpenID Connect を有効にする",
       "oauth_only": "OAuth のみ (パスワードフォームを隠す)",
@@ -4051,39 +4081,6 @@
       "url_placeholder": "https://… または /branding/file.svg"
     },
     "review": {
-      "title": "あと少しです",
-      "subtitle": "設定を確認し、管理者パスワードを決めて適用してください。",
-      "server": "サーバー",
-      "app_name": "アプリ名",
-      "jmap_server": "JMAP サーバー",
-      "additional": "追加のサーバー",
-      "additional_count": "{count} 件設定済み",
-      "additional_auto_pick": "{count} 件設定済み · ドメインで選択",
-      "stalwart": "Stalwart の機能",
-      "auth": "認証",
-      "method": "方式",
-      "oauth_only": "OAuth のみ",
-      "password_oauth": "パスワード + OAuth",
-      "password_only": "パスワードのみ",
-      "client_id": "OAuth クライアント ID",
-      "security": "セキュリティ",
-      "secret": "セッションシークレット",
-      "configured": "設定済み",
-      "not_set": "未設定",
-      "remember_me": "ログインしたままにする",
-      "available": "利用可能",
-      "disabled": "無効",
-      "sync": "設定の同期",
-      "needs_secret": "セッションシークレットが必要です",
-      "telemetry": "匿名テレメトリー",
-      "logging": "ログ",
-      "format": "形式",
-      "level": "レベル",
-      "branding": "ブランディング",
-      "customizations": "カスタマイズ",
-      "custom_assets": "独自のファイルを設定済み",
-      "defaults": "既定値",
-      "company": "会社名",
       "password_title": "管理者パスワードを決めてください",
       "password_hint": "<code>{path}</code> へのサインインに使います。8 文字以上です。",
       "new_password": "新しいパスワード",
@@ -4382,45 +4379,13 @@
     "back_to_reply": "返信に戻る"
   },
   "identities": {
-    "modal_title": "送信者情報を管理",
-    "create_new": "新しい送信者情報を作成",
-    "edit_identity": "送信者情報を編集",
-    "delete_confirm": "この送信者情報を削除しますか？この操作は元に戻せません。",
-    "cannot_delete": "この送信者情報は削除できません",
-    "primary_identity": "プライマリ",
-    "set_as_primary": "プライマリに設定",
-    "no_identities": "送信者情報が見つかりません",
-    "display": {
-      "reply_to": "返信先:",
-      "bcc": "BCC:",
-      "signature": "署名:",
-      "preview": "プレビュー:"
-    },
     "validation_errors": {
-      "invalid_emails": "無効なメールアドレス: {emails}",
-      "unknown_error": "不明なエラー"
+      "invalid_emails": "無効なメールアドレス: {emails}"
     },
     "form": {
-      "name_label": "表示名",
-      "name_placeholder": "例: 仕事用、個人用",
-      "name_required": "名前は必須です",
       "email_label": "メールアドレス",
       "email_placeholder": "your.email@example.com",
-      "email_required": "メールアドレスは必須です",
-      "email_invalid": "有効なメールアドレスを入力してください",
-      "email_immutable": "メールアドレスは作成後に変更できません",
-      "reply_to_label": "返信先（オプション）",
-      "reply_to_placeholder": "different@example.com",
-      "bcc_label": "自動BCC（オプション）",
-      "bcc_placeholder": "archive@example.com",
-      "text_signature_label": "テキスト署名",
-      "html_signature_label": "HTML署名",
-      "signature_byte_counter": "{bytes} / {max} バイト",
-      "signature_byte_limit_reached": "サーバーの上限に達しました",
-      "save": "送信者情報を保存",
-      "cancel": "キャンセル",
-      "creating": "作成中...",
-      "updating": "更新中..."
+      "cancel": "キャンセル"
     },
     "sub_address": {
       "button_tooltip": "サブアドレスを使用",
@@ -4445,9 +4410,7 @@
       "identity_name": "送信者情報を使用して送信: {name}",
       "identity_short": "{name}経由",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "削除",
-    "delete_confirm_title": "IDの削除"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "送信時に追加されます",
@@ -4775,13 +4738,10 @@
     "form": {
       "create_title": "新しい連絡先",
       "edit_title": "連絡先を編集",
-      "section_address_book": "アドレス帳",
       "select_address_book": "アドレス帳",
-      "section_identity": "名前と識別情報",
       "contact_type": "連絡先の種類",
       "type_person": "個人",
       "type_organization": "組織",
-      "section_work": "職業と組織",
       "prefix": "敬称",
       "prefix_placeholder": "博士、氏",
       "given_name": "名",
@@ -4813,8 +4773,9 @@
       "job_title_placeholder": "例：ソフトウェアエンジニア",
       "role": "役割",
       "role_placeholder": "例：チームリーダー",
-      "addresses": "住所",
       "add_address": "住所を追加",
+      "address": "住所",
+      "save_to": "保存先",
       "street": "番地",
       "city": "市区町村",
       "region": "都道府県",
@@ -4847,7 +4808,6 @@
       "category_add": "追加",
       "note": "メモ",
       "note_placeholder": "メモを追加...",
-      "gender": "性別",
       "gender_sex": "生物学的性別",
       "gender_male": "男性",
       "gender_female": "女性",
@@ -4856,7 +4816,6 @@
       "gender_unknown": "不明",
       "gender_identity": "性自認",
       "gender_identity_placeholder": "性自認...",
-      "calendar": "カレンダー",
       "calendar_uri": "カレンダーURL",
       "scheduling_uri": "スケジュールURL",
       "freebusy_uri": "空き状況URL",
@@ -4882,7 +4841,6 @@
       "delete": "削除",
       "upload_photo": "写真をアップロード",
       "remove_photo": "写真を削除",
-      "photo_hint": "JPGまたはPNG、最大10MB。リサイズされます。",
       "photo_too_large": "画像が大きすぎます (最大10MB)",
       "photo_invalid": "無効な画像ファイル",
       "change_photo": "変更",
@@ -4940,7 +4898,6 @@
     "bulk": {
       "selected": "{count, plural, other {#件選択中}}",
       "select_all": "すべて選択",
-      "delete": "削除",
       "delete_confirm": "{count, plural, other {#件の連絡先}}を削除しますか？",
       "deleted": "{count, plural, other {#件の連絡先を削除しました}}",
       "add_to_group": "グループに追加",
@@ -4949,7 +4906,6 @@
       "adding_contacts": "{count, plural, other {#件の連絡先}}を追加",
       "moving_contacts": "{count, plural, other {#件の連絡先}}を移動",
       "added_to_group": "連絡先をグループに追加しました",
-      "export": "エクスポート",
       "clear": "選択を解除"
     },
     "toast": {
@@ -5128,7 +5084,6 @@
       "end_date": "終了日",
       "start_time": "開始時刻",
       "end_time": "終了時刻",
-      "all_day_event": "終日の予定",
       "calendar_select": "カレンダー",
       "show_as": "表示方法",
       "show_as_busy": "予定あり",
@@ -5154,11 +5109,12 @@
       "cancel": "キャンセル",
       "color": "色",
       "expand": "拡大",
-      "restore_size": "元のサイズに戻す"
+      "restore_size": "元のサイズに戻す",
+      "find_a_time": "時間を探す",
+      "description_example": "議題、リンク、メモ"
     },
     "participants": {
       "availability": {
-        "title": "空き状況",
         "free": "空き",
         "busy": "予定あり",
         "tentative": "仮",
@@ -5166,7 +5122,9 @@
         "unknown": "このサーバーのユーザーではありません",
         "error": "確認できませんでした",
         "checking": "確認中…",
-        "unavailable_on_server": "このサーバーでは空き時間情報を利用できません"
+        "unavailable_on_server": "このサーバーでは空き時間情報を利用できません",
+        "busy_at": "予定あり {time}",
+        "tentative_at": "仮 {time}"
       },
       "title": "参加者",
       "add": "参加者を追加",
@@ -5436,6 +5394,11 @@
       "aria_label": "予定をすばやく作成",
       "add_title": "タイトルを追加",
       "more_options": "その他のオプション"
+    },
+    "resources": {
+      "title": "会議室とリソース",
+      "capacity": "定員",
+      "note": "招待を送信してください。リソースが承諾すると予約が確定します。"
     },
     "nav_prev": "前へ",
     "nav_next": "次へ",
@@ -5707,7 +5670,7 @@
     "caldav_title": "他のアプリ用のアドレス (CalDAV)",
     "caldav_hint": "このアドレスを Thunderbird、Apple カレンダー、DAVx⁵ に追加すると、カレンダーが同期されます。",
     "caldav_shared_by": "{name} が共有:",
-    "freebusy_description": "共有した相手には予定がある時間だけが見え、予定の内容は見えません。「時間を提案」で使われます。"
+    "freebusy_description": "共有した相手には予定がある時間だけが見え、予定の内容は見えません。「時間を探す」で使われます。"
   },
   "ux_p2_pim_cal": {
     "task_list_label": "リスト",
@@ -6002,6 +5965,7 @@
     "migration_title": "ファイルを更新しています…",
     "migration_description": "フォルダーとファイルを適切な構造に整理しています。これは一度だけ行われます。",
     "new": "新規",
+    "upload": "アップロード",
     "my_files": "マイファイル",
     "folders": "フォルダー",
     "files_heading": "ファイル",
@@ -6013,7 +5977,6 @@
     "sidebar_hint": "フォルダーにスターを付けたりファイルを開いたりすると、ここに表示されます。",
     "breadcrumbs": "フォルダーのパス",
     "show_path": "パス内の非表示のフォルダーを表示",
-    "selection_actions": "選択したアイテムの操作",
     "selected_count": "{count, plural, other {#件選択中}}",
     "clear_selection": "選択を解除",
     "select_all": "すべて選択",
@@ -6479,7 +6442,7 @@
     "error": "空き時間を共有できませんでした。もう一度お試しください。",
     "group_label": "グループ",
     "title": "空き時間",
-    "description": "グループのメンバーには予定がある時間だけが見え、予定の内容は見えません。「時間を提案」で使われます。"
+    "description": "グループのメンバーには予定がある時間だけが見え、予定の内容は見えません。「時間を探す」で使われます。"
   },
   "ux_pim_cimport": {
     "file_hint": "クリックして vCard または CSV ファイルを選択",
@@ -6564,42 +6527,33 @@
     "undo_failed": "統合を完全には元に戻せませんでした。"
   },
   "find_time": {
-    "suggest": "時間を提案",
     "searching": "空いている時間を探しています",
-    "slots_title": "Bulwark が確認できた全員が空いている時間",
     "slot": "{day} {start}～{end}",
     "none": "今後 10 営業日に空き時間はありません。",
-    "picked": "予定を {slot} に移動しました",
     "rate_limited": "直前の 1 分間の照会が多すぎます。1 分後にもう一度お試しください。",
     "unavailable": "このサーバーでは空き時間情報を利用できないため、Bulwark は時間を提案できません。",
-    "not_checked": "確認できなかった人：",
-    "not_checked_item": "{who}：{reason}",
     "reason_external": "組織外",
     "reason_unknown": "予定ありの時間は不明",
     "reason_not_found": "このサーバーに見つかりません",
     "reason_error": "確認できませんでした",
     "unknown_note": "Bulwark が予定ありの時間を確認できるのは、共有されたカレンダーだけです。これらの人については、空いているのか共有されていないのか区別できません。",
     "directory_off": "Bulwark はこのサーバーで人を検索できません。管理者は Stalwart でディレクトリ照会をオンにできます。",
-    "not_looked_up": "このアドレスを検索できません",
-    "found": "見つかった空き時間：{count}",
-    "optional_ignored": "任意の参加者の予定ありの時間は考慮しません。"
+    "not_looked_up": "このアドレスを検索できません"
   },
   "scheduling_assistant": {
-    "open": "空き状況…",
     "title": "空き状況",
-    "description": "グリッドをクリックするか予定をドラッグして移動します。終わりの端をドラッグすると長さを変えられます。",
-    "previous_day": "前の日",
-    "next_day": "次の日",
     "you": "あなた",
-    "everyone": "すべての参加者",
-    "optional": "任意",
     "event": "予定: {time}",
     "keyboard_hint": "矢印キーで予定を15分ずつ移動します。Shiftキーと一緒に押すと長さを変えます。",
-    "use_time": "この時間にする",
     "loading": "予定ありの時間を読み込み中…",
-    "outside_hours": "勤務時間外",
-    "everyone_free": "全員空き",
-    "not_checked": "不明"
+    "you_busy": "{time} はあなたに予定があります。",
+    "you_maybe": "{time} はあなたに仮の予定があります。",
+    "person_busy": "{name} さんは {time} に予定があります。",
+    "person_maybe": "{name} さんは {time} に仮の予定があります。",
+    "all_free": "この時間は全員の予定が空いています。",
+    "free_at": "全員の予定が空いている時間: <times></times>",
+    "none_free": "この日は全員の予定が空いている時間がありません。",
+    "find_next": "次の空き時間を探す"
   },
   "share_notifications": {
     "someone": "誰か",
@@ -7551,6 +7505,9 @@
     "title": "コマンドパレット",
     "open": "コマンドパレットを開く",
     "placeholder": "コマンドを入力",
+    "placeholder_folders": "コマンドまたはフォルダーを入力",
+    "group_general": "一般",
+    "in_place": "{name} 内",
     "no_results": "一致するコマンドはありません",
     "go_to": "{name}に移動",
     "go_to_settings_page": "{name}の設定に移動",
@@ -8076,6 +8033,11 @@
     "failed": "Windows Hello でアプリのロックを解除できませんでした。PIN を入力してください。",
     "gone": "このコンピューターでは Windows Hello でアプリのロックを解除できなくなりました。PIN を入力してください。"
   },
+  "appLockSealing": {
+    "classical_notice": "アプリの一部を読み込めなかったため、一部の項目は古い暗号化方式でロックされました。現在は再び開いています。",
+    "pin_change_code_missing": "アプリの一部を読み込めなかったため、PIN は変更されませんでした。接続を確認して、もう一度お試しください。",
+    "vault_busy": "別のウィンドウがアプリのロックを使用中です。しばらくしてからもう一度お試しください。"
+  },
   "uxs_general": {
     "time_zone_common": "よく使うタイムゾーン",
     "time_zone_all": "すべてのタイムゾーン",
@@ -8100,33 +8062,39 @@
     },
     "addresses": {
       "description": "送信に使えるアドレスです。アドレスごとに名前と署名があります。",
-      "label": "あなたのアドレス",
-      "count": "{count, plural, =0 {まだアドレスはありません} other {# 件のアドレス}}",
-      "manage": "アドレスを編集…",
-      "modal_title": "あなたのメールアドレス",
+      "title": "アドレスと署名",
+      "offer_label": "新規メールで使う",
+      "offer_hint": "オフ: このアドレス宛てのメールへの返信にのみ使います。",
+      "reply_to": "返信先アドレス",
+      "reply_to_placeholder": "送信者と同じ",
+      "bcc": "常にBCCで送る宛先",
+      "bcc_placeholder": "なし",
+      "default_label": "既定のアドレス",
+      "default_is": "これが既定のアドレスです",
+      "default_set": "既定にする",
+      "delete": "アドレスを削除",
+      "delete_message": "{address} から送信できなくなります。",
+      "cannot_delete": "このアドレスはサーバーが管理しているため削除できません。",
+      "delete_failed": "アドレスを削除できませんでした。もう一度お試しください。",
+      "add_failed": "アドレスを追加できませんでした。{reason}",
+      "save_failed": "変更を保存できませんでした。もう一度お試しください。",
+      "filter": "アドレスを絞り込む",
+      "none": "送信に使えるアドレスがまだありません。",
       "add": "アドレスを追加",
-      "edit": "アドレスを編集",
       "added": "アドレスを追加しました。",
       "saved": "アドレスを保存しました。",
       "deleted": "アドレスを削除しました。",
-      "delete_title": "このアドレスを削除しますか?",
-      "offer_new_mail": "新規メールで選択肢に表示。オフ: このアドレス宛てのメールへの返信にのみ使います。",
-      "offer_new_mail_named": "{address} を新規メールで選択肢に表示"
+      "delete_title": "このアドレスを削除しますか?"
     },
     "signatures": {
       "title": "署名",
-      "description": "書いたメッセージの最後に付きます。アドレスごとに別の署名を使うか、他のアドレスの署名を使えます。",
+      "link_description": "署名はアドレスごとに、アカウントのページで設定します。",
       "saved": "署名を保存しました。",
       "error": "署名を保存できませんでした。もう一度お試しください。",
-      "no_addresses": "送信に使えるアドレスがまだありません。",
       "use_label": "署名",
       "own": "このアドレス専用の署名",
       "same_as": "{address} と同じ",
-      "shared_note": "{address} の署名を使っています。編集はそちらで行います。",
-      "edit": "編集",
-      "done": "完了",
-      "filter": "アドレスを絞り込む",
-      "empty": "署名なし"
+      "shared_note": "{address} の署名を使っています。編集はそちらで行います。"
     },
     "search": {
       "addresses": "ID アイデンティティ エイリアス 差出人 差出人アドレス 送信元アドレス identity alias sender",
@@ -8784,6 +8752,15 @@
     "help": "このサーバーのスーパーユーザーは、メインの JMAP サーバーと同じく、管理者パスワードなしで管理ダッシュボードにサインインできます。自分で運用しているサーバーにだけオンにしてください。"
   },
   "admin": {
+    "sessions": {
+      "delegated": "委任されたアクセス",
+      "title": "管理者セッション",
+      "scope": "選択した Bulwark 管理画面のセッションのみ終了します。メールと ID プロバイダーのセッションは継続します。",
+      "retry": "更新して有効なセッションを確認してください。",
+      "ended": "ログアウト済み",
+      "current": "このセッション",
+      "active": "最終操作"
+    },
     "nav": {
       "groups": {
         "organisation": "ユーザー",
@@ -8791,7 +8768,6 @@
         "system": "システム"
       },
       "labels": {
-        "dashboard": "概要",
         "settings": "サーバー",
         "auth": "認証",
         "branding": "ブランディング",
@@ -8817,7 +8793,6 @@
         "logs": "監査ログ"
       },
       "descriptions": {
-        "dashboard": "この Bulwark で動作しているものと、対応が必要なもの",
         "settings": "この Bulwark の接続方法と、ログインページで提供する内容",
         "auth": "OAuth、シングルサインオン、管理者アクセス、セッションのセキュリティ",
         "branding": "ロゴ、色、会社情報。必要に応じてドメインごとに設定できます",
@@ -8871,7 +8846,8 @@
           "push-relays": "プッシュリレー",
           "recipient-directory": "宛先ディレクトリ",
           "sidebar-apps": "既定のサイドバーアプリ",
-          "restrictions": "ロックされた設定"
+          "restrictions": "ロックされた設定",
+          "simulation": "ポリシーのシミュレーション"
         },
         "organisation": {
           "scopes": "ドメインとグループ",
@@ -8910,6 +8886,7 @@
         },
         "org-calendars": {
           "company-calendars": "会社カレンダー",
+          "resources": "会議室とリソース",
           "free-busy": "空き時間の共有",
           "out-of-office": "不在"
         },
@@ -8967,7 +8944,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY が設定されているため、ここでは設定を確認できますが、変更は保存できません。マウントされた設定ファイルまたは環境変数で変更してください。",
       "pending_approvals": "{count, plural, other {#件のプラグインが承認待ちです}}",
       "loading_panel": "管理パネルを読み込み中…",
-      "auth_failed": "管理者認証に失敗しました"
+      "auth_failed": "管理者認証に失敗しました",
+      "state_not_set": "未設定",
+      "state_password": "パスワード",
+      "state_none": "なし",
+      "state_servers": "{count, plural, other {# 台のサーバー}}",
+      "state_waiting": "{count} 件待ち",
+      "state_expired": "期限切れ",
+      "state_days_left": "{count, plural, other {残り # 日}}",
+      "state_invalid": "無効",
+      "attention_jmap_title": "まだ誰もサインインできません",
+      "attention_jmap_body": "下に JMAP サーバーの URL を入力してください。Stalwart または他の JMAP サーバーのアドレスです。",
+      "state_up_to_date": "最新です",
+      "state_update": "v{version} が利用可能",
+      "attention_session_secret": "SESSION_SECRET が設定されていないか、既定値のままです。セッションは安全ではありません。",
+      "attention_admin_password": "ADMIN_PASSWORD がまだ環境変数に設定されています。ハッシュは安全に保存されているので、削除してください。",
+      "licence_attention": "ライセンス: {parts}。機能は何も停止されません。",
+      "licence_expired": "期限切れ",
+      "licence_ends_in": "{count, plural, other {あと # 日で終了}}",
+      "licence_over": "{count, plural, other {ライセンス数を # ユーザー超過}}",
+      "licence_sync_failed": "前回の同期に失敗しました"
     },
     "common": {
       "revert": "既定値に戻す",
@@ -8978,42 +8974,6 @@
       "unsaved_changes": "未保存の変更",
       "discard": "破棄",
       "save_changes": "変更を保存"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET が設定されていないか、既定値のままです。セッションは安全ではありません。",
-      "warning_admin_password": "ADMIN_PASSWORD がまだ環境変数に設定されています。ハッシュは安全に保存されているので、削除してください。",
-      "accounts": "アカウント",
-      "active_this_week": "今週アクティブ：{count}",
-      "plugins": "プラグイン",
-      "awaiting_approval": "承認待ち：{count}",
-      "themes": "テーマ",
-      "version": "バージョン",
-      "up_to_date": "最新です",
-      "update_available": "v{version} が利用可能",
-      "server": "サーバー",
-      "application": "アプリケーション",
-      "storage": "ストレージ",
-      "storage_local": "このサーバー上のローカルファイル",
-      "storage_unreachable": "共有ストア、接続できません",
-      "storage_shared": "{count, plural, other {共有ストア、直近1分間に#件のインスタンスが応答しました}}",
-      "jmap_server": "JMAP サーバー",
-      "last_login": "最終管理者ログイン",
-      "never": "なし",
-      "settings_sync": "設定の同期",
-      "settings_sync_description": "ユーザー設定をデバイス間で同期します",
-      "oauth": "OAuth",
-      "oauth_description": "OAuth 認証プロバイダー",
-      "stalwart": "Stalwart 連携",
-      "stalwart_description": "Stalwart メールサーバーの機能",
-      "recent_activity": "最近のアクティビティ",
-      "no_activity": "まだアクティビティは記録されていません",
-      "all_entries": "すべてのエントリ",
-      "licence_attention": "ライセンス: {parts}。機能は何も停止されません。",
-      "licence_expired": "期限切れ",
-      "licence_ends_in": "{count, plural, other {あと # 日で終了}}",
-      "licence_over": "{count, plural, other {ライセンス数を # ユーザー超過}}",
-      "licence_sync_failed": "前回の同期に失敗しました",
-      "open_licence": "ライセンスを開く"
     },
     "org": {
       "applies_to": "適用対象",

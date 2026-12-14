@@ -24,7 +24,7 @@ export interface RestrictionKeyDef {
    * `min` keeps users at or above a number (`restriction.min`).
    */
   modes?: ReadonlyArray<'locked' | 'hidden' | 'allowedValues' | 'min'>;
-  /** The build's default for the setting (stores/settings-store.ts), for the User policy page. */
+  /** The build's default for the setting (stores/settings-state.ts), for the User policy page. */
   defaultValue?: boolean | number | string;
 }
 

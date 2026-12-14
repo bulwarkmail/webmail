@@ -46,19 +46,17 @@ function glyphsAt(file: string, pattern: RegExp): string[] {
 }
 
 type Site = [file: string, pattern: RegExp, min?: number];
-const role = (r: string): RegExp => new RegExp(`case ['"]${r}['"]: return (\\w+)`);
 const key = (k: string): RegExp => new RegExp(`"${k.replace(/\./g, '\\.')}": (\\w+)`);
 const prop = (k: string): RegExp => new RegExp(`^\\s+${k}: (\\w+),`, 'm');
 const appId = (id: string): RegExp => new RegExp(`id: "${id}",[^\\n]*?icon: (\\w+)`);
 
-const SIDEBAR = 'components/layout/sidebar.tsx';
-const MOVE = 'components/email/move-target-list.tsx';
-const RULES = 'components/email/rules-menu.tsx';
+/** The folder role icons the sidebar, the Move lists and the Rules menu all read. */
+const ROLES = 'components/icons/mailbox-role-icon.ts';
 const FOLDERS = 'components/settings/folder-settings.tsx';
 const MENU_BAR = 'components/layout/window-menu-bar.tsx';
 const ACTIONS = 'components/email/message-actions.ts';
 const HOVER = 'components/email/email-hover-actions.tsx';
-const SWIPE = 'components/email/thread-list-item.tsx';
+const SWIPE = 'components/email/list-row-parts.tsx';
 const RAIL = 'components/layout/navigation-rail.tsx';
 const TOP_BAR = 'components/layout/mv-top-bar.tsx';
 const SHELL = 'components/boot-skeleton/shell.tsx';
@@ -66,15 +64,15 @@ const PALETTE = 'components/command-palette/command-palette.tsx';
 const TABS = 'components/pro/pro-tab-bar.tsx';
 
 const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
-  { meaning: 'Inbox', glyph: 'inbox', sites: [[SIDEBAR, role('inbox'), 2], [MOVE, role('inbox')], [RULES, role('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },
-  { meaning: 'Drafts', glyph: 'file-pencil', sites: [[SIDEBAR, role('drafts'), 2], [MOVE, role('drafts')], [RULES, role('drafts')], [FOLDERS, prop('drafts')], [MENU_BAR, key('go.drafts')]] },
-  { meaning: 'Sent', glyph: 'send', sites: [[SIDEBAR, role('sent'), 2], [MOVE, role('sent')], [RULES, role('sent')], [FOLDERS, prop('sent')], [MENU_BAR, key('go.sent')]] },
-  { meaning: 'Trash, delete', glyph: 'trash', sites: [[SIDEBAR, role('trash'), 2], [MOVE, role('trash')], [RULES, role('trash')], [FOLDERS, prop('trash')], [MENU_BAR, key('message.delete')], [ACTIONS, /item\("delete", (\w+)/, 2], [HOVER, /delete: \{\s*icon: (\w+)/], [SWIPE, /delete: \{ icon: (\w+)/]] },
-  { meaning: 'Junk, report spam', glyph: 'shield-exclamation', sites: [[SIDEBAR, role('junk'), 2], [MOVE, role('junk')], [FOLDERS, prop('junk')], [MENU_BAR, key('message.spam')], [ACTIONS, /inJunk \? ShieldCheck : (\w+)/, 2], [SWIPE, /spam: \{ icon: (\w+)/]] },
-  { meaning: 'Archive', glyph: 'archive', sites: [[SIDEBAR, role('archive'), 2], [MOVE, role('archive')], [RULES, role('archive')], [FOLDERS, prop('archive')], [MENU_BAR, key('message.archive')], [ACTIONS, /item\("archive", (Archive)/, 2], [HOVER, /archive: \{\s*icon: (\w+)/], [SWIPE, /archive: \{ icon: (\w+)/]] },
-  { meaning: 'Important', glyph: 'label-important', sites: [[SIDEBAR, role('important')], [FOLDERS, prop('important')]] },
-  { meaning: 'Snoozed', glyph: 'alarm-snooze', sites: [[SIDEBAR, role('snoozed')], [FOLDERS, prop('snoozed')]] },
-  { meaning: 'Scheduled', glyph: 'calendar-clock', sites: [[SIDEBAR, role('scheduled')], [FOLDERS, prop('scheduled')]] },
+  { meaning: 'Inbox', glyph: 'inbox', sites: [[ROLES, prop('inbox')], [FOLDERS, prop('inbox')], [MENU_BAR, key('go.inbox')]] },
+  { meaning: 'Drafts', glyph: 'file-pencil', sites: [[ROLES, prop('drafts')], [FOLDERS, prop('drafts')], [MENU_BAR, key('go.drafts')]] },
+  { meaning: 'Sent', glyph: 'send', sites: [[ROLES, prop('sent')], [FOLDERS, prop('sent')], [MENU_BAR, key('go.sent')]] },
+  { meaning: 'Trash, delete', glyph: 'trash', sites: [[ROLES, prop('trash')], [FOLDERS, prop('trash')], [MENU_BAR, key('message.delete')], [ACTIONS, /item\("delete", (\w+)/, 2], [HOVER, /delete: \{\s*icon: (\w+)/], [SWIPE, /delete: \{ icon: (\w+)/]] },
+  { meaning: 'Junk, report spam', glyph: 'shield-exclamation', sites: [[ROLES, prop('junk')], [FOLDERS, prop('junk')], [MENU_BAR, key('message.spam')], [ACTIONS, /inJunk \? ShieldCheck : (\w+)/, 2], [SWIPE, /spam: \{ icon: (\w+)/]] },
+  { meaning: 'Archive', glyph: 'archive', sites: [[ROLES, prop('archive')], [FOLDERS, prop('archive')], [MENU_BAR, key('message.archive')], [ACTIONS, /item\("archive", (Archive)/, 2], [HOVER, /archive: \{\s*icon: (\w+)/], [SWIPE, /archive: \{ icon: (\w+)/]] },
+  { meaning: 'Important', glyph: 'label-important', sites: [[ROLES, prop('important')], [FOLDERS, prop('important')]] },
+  { meaning: 'Snoozed', glyph: 'alarm-snooze', sites: [[ROLES, prop('snoozed')], [FOLDERS, prop('snoozed')]] },
+  { meaning: 'Scheduled', glyph: 'calendar-clock', sites: [[ROLES, prop('scheduled')], [FOLDERS, prop('scheduled')]] },
   { meaning: 'Reply', glyph: 'arrow-back-up', sites: [[ACTIONS, /item\("reply", (\w+)/], [MENU_BAR, key('message.reply')]] },
   { meaning: 'Reply all', glyph: 'arrow-back-up-double', sites: [[ACTIONS, /item\("reply_all", (\w+)/], [MENU_BAR, key('message.replyAll')]] },
   { meaning: 'Forward', glyph: 'arrow-forward-up', sites: [[ACTIONS, /item\("forward", (\w+)/], [MENU_BAR, key('message.forward')]] },
@@ -84,15 +82,16 @@ const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [
   { meaning: 'Report phishing', glyph: 'fish-hook', sites: [[ACTIONS, /item\("report_phishing", (\w+)/, 2]] },
   { meaning: 'Compose', glyph: 'edit', sites: [[MENU_BAR, key('file.newMessage')], [MENU_BAR, key('file.quickCompose')], ['components/layout/mobile-header.tsx', /<(PenSquare) className="h-5 w-5" \/>/]] },
   { meaning: 'Mail app', glyph: 'mail', sites: [[MENU_BAR, key('go.mail')], [SHELL, /id: "mail", icon: (\w+)/], [TABS, prop('mail')]] },
-  { meaning: 'Calendar app', glyph: 'calendar', sites: [[RAIL, appId('calendar')], [TOP_BAR, appId('calendar')], [SHELL, appId('calendar')], [PALETTE, /id: "go-calendar",[^\n]*?icon: (\w+)/], [TABS, prop('calendar')], [MENU_BAR, key('go.calendar')], ['components/admin/admin-page-icons.ts', /'org-calendars': (\w+)/]] },
-  { meaning: 'Tasks app, new task', glyph: 'list-check', sites: [[RAIL, appId('tasks')], [TOP_BAR, appId('tasks')], [SHELL, appId('tasks')], [PALETTE, /id: "go-tasks",[^\n]*?icon: (\w+)/], [TABS, prop('tasks')], [MENU_BAR, key('file.newTask')]] },
-  { meaning: 'Contacts app', glyph: 'address-book', sites: [[RAIL, appId('contacts')], [TOP_BAR, appId('contacts')], [SHELL, appId('contacts')], [PALETTE, /id: "go-contacts",[^\n]*?icon: (\w+)/], [TABS, prop('contacts')], [MENU_BAR, key('go.contacts')]] },
-  { meaning: 'Files app', glyph: 'folder', sites: [[RAIL, appId('files')], [TOP_BAR, appId('files')], [SHELL, appId('files')], [PALETTE, /id: "go-files",[^\n]*?icon: (\w+)/], [TABS, prop('files')], [MENU_BAR, key('go.files')], ['components/settings/settings-tab-icons.ts', prop('files')], ['components/files/files-sidebar.tsx', /<(\w+) className="w-4 h-4 shrink-0" \/>\s*<span className="truncate">\{t\("my_files"\)\}/]] },
-  { meaning: 'Day view', glyph: 'columns-1', sites: [[MENU_BAR, key('view.calendar.day')], ['components/calendar/calendar-app.tsx', /mode: "day", key: "d", icon: (\w+)/]] },
-  { meaning: 'Week view', glyph: 'columns-3', sites: [[MENU_BAR, key('view.calendar.week')], ['components/calendar/calendar-app.tsx', /mode: "week", key: "w", icon: (\w+)/]] },
-  { meaning: 'Month view', glyph: 'layout-grid', sites: [[MENU_BAR, key('view.calendar.month')], ['components/calendar/calendar-app.tsx', /mode: "month", key: "m", icon: (\w+)/]] },
-  { meaning: 'Schedule view', glyph: 'layout-list', sites: [[MENU_BAR, key('view.calendar.agenda')], ['components/calendar/calendar-app.tsx', /mode: "agenda", key: "a", icon: (\w+)/]] },
-  { meaning: 'Today', glyph: 'calendar-dot', sites: [[MENU_BAR, key('go.today')], ['components/calendar/calendar-app.tsx', /id: "today",[^\n]*?icon: (\w+)/], ['components/calendar/empty-space-context-menu.tsx', /icon=\{(\w+)\} label=\{t\("events\.go_to_today"\)\}/]] },
+  { meaning: 'Calendar app', glyph: 'calendar', sites: [[RAIL, appId('calendar')], [TOP_BAR, appId('calendar')], [SHELL, appId('calendar')], [PALETTE, /app\("go-calendar", (\w+)/], [TABS, prop('calendar')], [MENU_BAR, key('go.calendar')], ['components/admin/admin-page-icons.ts', /'org-calendars': (\w+)/]] },
+  { meaning: 'Tasks app, new task', glyph: 'list-check', sites: [[RAIL, appId('tasks')], [TOP_BAR, appId('tasks')], [SHELL, appId('tasks')], [PALETTE, /app\("go-tasks", (\w+)/], [TABS, prop('tasks')], [MENU_BAR, key('file.newTask')]] },
+  { meaning: 'Contacts', glyph: 'users', sites: [[RAIL, appId('contacts')], [TOP_BAR, appId('contacts')], [SHELL, appId('contacts')], [PALETTE, /app\("go-contacts", (\w+)/], [TABS, prop('contacts')], [MENU_BAR, key('go.contacts')], ['components/settings/settings-tab-icons.ts', prop('contacts')], ['components/layout/mv-side-panel.tsx', /id: "contacts" as const,[^\n]*?icon: (\w+)/], ['components/contacts/contacts-sidebar.tsx', /<(\w+) className="w-4 h-4 flex-shrink-0" \/>\s*<span[^>]*>\{t\("tabs\.all"\)\}/], ['components/email/email-composer.tsx', /<ComposerToolbarMenuItem icon=\{(\w+)\} onSelect=\{\(\) => \{ close\(\); setShowDirectoryPicker\(true\); \}\}>/]] },
+  { meaning: 'Contact group', glyph: 'users-group', sites: [['components/contacts/contacts-sidebar.tsx', /key=\{group\.id\}\s*isActive=\{isActive\}\s*icon=\{<(\w+) /], ['components/contacts/contact-group-detail.tsx', /<(\w+) className=\{cn\("text-primary"/], ['components/contacts/directory-browser.tsx', /type === "group"\) return <(\w+) /], ['components/calendar/participant-input.tsx', /<(\w+) className="w-4 h-4 text-primary" aria-hidden \/>/], ['components/email/recipient-chip-input.tsx', /chip\.group && <(\w+) /]] },
+  { meaning: 'Files app', glyph: 'folder', sites: [[RAIL, appId('files')], [TOP_BAR, appId('files')], [SHELL, appId('files')], [PALETTE, /app\("go-files", (\w+)/], [TABS, prop('files')], [MENU_BAR, key('go.files')], ['components/settings/settings-tab-icons.ts', prop('files')], ['components/files/files-sidebar.tsx', /<(\w+) className="w-4 h-4 shrink-0" \/>\s*<span className="truncate">\{t\("my_files"\)\}/]] },
+  { meaning: 'Day view', glyph: 'columns-1', sites: [[MENU_BAR, key('view.calendar.day')], ['components/calendar/use-calendar-commands.ts', /mode: "day", key: "d", icon: (\w+)/]] },
+  { meaning: 'Week view', glyph: 'columns-3', sites: [[MENU_BAR, key('view.calendar.week')], ['components/calendar/use-calendar-commands.ts', /mode: "week", key: "w", icon: (\w+)/]] },
+  { meaning: 'Month view', glyph: 'layout-grid', sites: [[MENU_BAR, key('view.calendar.month')], ['components/calendar/use-calendar-commands.ts', /mode: "month", key: "m", icon: (\w+)/]] },
+  { meaning: 'Schedule view', glyph: 'layout-list', sites: [[MENU_BAR, key('view.calendar.agenda')], ['components/calendar/use-calendar-commands.ts', /mode: "agenda", key: "a", icon: (\w+)/]] },
+  { meaning: 'Today', glyph: 'calendar-dot', sites: [[MENU_BAR, key('go.today')], ['components/calendar/use-calendar-commands.ts', /id: "today",[^\n]*?icon: (\w+)/], ['components/calendar/empty-space-context-menu.tsx', /icon=\{(\w+)\} label=\{t\("events\.go_to_today"\)\}/]] },
   { meaning: 'Error', glyph: 'alert-circle', sites: [['app/global-error.tsx', /<(\w+) className="w-10 h-10/], ['components/filters/sieve-editor-modal.tsx', /<(AlertCircle) className="w-4 h-4 mt-0\.5/], ['components/global-search/search-result-list.tsx', /<(\w+) className="w-3\.5 h-3\.5 shrink-0 text-amber-500"/]] },
   { meaning: 'Warning', glyph: 'alert-triangle', sites: [['components/ui/avatar.tsx', /<(\w+) className=\{warningIconClasses\[size\]\}/], ['app/(main)/admin/_pages/version.tsx', /label: 'Deprecated', tone: 'danger', Icon: (\w+)/]] },
 ];
@@ -111,6 +110,18 @@ describe('one glyph per meaning', () => {
         expect(found.length, `${file} ${pattern}`).toBeGreaterThanOrEqual(min);
         for (const g of found) expect(g, `${meaning} in ${file}`).toBe(glyph);
       }
+    });
+  }
+});
+
+describe('folder role icons come from one map', () => {
+  // The meanings above check the map: a list with its own switch over the
+  // roles would draw past it.
+  for (const file of ['components/layout/sidebar/sidebar-row.tsx', 'components/email/move-target-list.tsx', 'components/email/rules-menu.tsx']) {
+    it(`${file} reads the shared map`, () => {
+      const src = read(file);
+      expect(src).toMatch(/from ['"]@\/components\/icons\/mailbox-role-icon['"]/);
+      expect(src).not.toMatch(/case ['"](inbox|sent|drafts|trash|junk|archive)['"]: return \w+/);
     });
   }
 });

@@ -61,8 +61,3 @@ export async function providerGroups(
   remember(key, groups);
   return groups;
 }
-
-/** For tests: forget what the providers said. */
-export function resetProviderGroupsForTests(): void {
-  cache.clear();
-}

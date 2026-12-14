@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
-  Plus, File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
+  File, Folder, FolderOpen, ChevronRight, ChevronDown, Star, StarOff,
   Upload, FolderUp, FolderPlus, FilePlus, Trash2, Download, Eye, X, FolderInput, History, Share, CursorText,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
-import { IconButton } from "@/components/ui/icon-button";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { sharedFilePages, type FileResource } from "@/stores/file-store";
 import { getFileIconByName } from "@/components/files/file-icons";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
@@ -18,15 +18,6 @@ import { AccountScopeLabel } from "@/components/layout/account-scope-label";
 
 const COLLAPSED_KEY = "files-sidebar-collapsed";
 const RECENT_LIMIT = 8;
-
-function loadCollapsed(): Record<string, boolean> {
-  try {
-    const v = localStorage.getItem(COLLAPSED_KEY);
-    return v ? JSON.parse(v) : {};
-  } catch {
-    return {};
-  }
-}
 
 const ROW_STYLE = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 
@@ -59,14 +50,10 @@ export interface FilesSidebarProps {
   sharedRoots: FileResource[];
   favorites: string[];
   recentFiles: { name: string; id: string; timestamp: number }[];
-  /** Hide the "+" menu, e.g. while browsing a folder the user may not write to. */
+  /** Leave out the folders' New and Upload entries, e.g. in a folder the user may not write to. */
   canCreate: boolean;
   onNavigate: (path: string, resourceId?: string | null) => void;
   onOpenRecent: (id: string) => void;
-  onUploadFiles: () => void;
-  onUploadFolder: () => void;
-  onNewFolder: () => void;
-  onNewTextFile: () => void;
   /** The label of the new-file entries: "New file" when documents can be made too (#1393). */
   newFileLabel?: string;
   onToggleFavorite: (path: string) => void;
@@ -104,10 +91,6 @@ export function FilesSidebar({
   canCreate,
   onNavigate,
   onOpenRecent,
-  onUploadFiles,
-  onUploadFolder,
-  onNewFolder,
-  onNewTextFile,
   newFileLabel,
   onToggleFavorite,
   onDropItems,
@@ -127,20 +110,14 @@ export function FilesSidebar({
 }: FilesSidebarProps) {
   const t = useTranslations("files");
   const tMenu = useTranslations("menuAudit");
-  const newMenu = useContextMenu<null>();
   const itemMenu = useContextMenu<MenuTarget>();
-  const newButtonRef = useRef<HTMLButtonElement>(null);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
+  const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const toggleSection = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
+    setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, [setCollapsed]);
 
   const childrenByParent = useMemo(() => {
     const map = new Map<string | null, FileResource[]>();
@@ -294,22 +271,6 @@ export function FilesSidebar({
           <span className="text-sm font-semibold truncate">{t("title")}</span>
           <AccountScopeLabel />
         </div>
-        {canCreate && (
-          <IconButton
-            ref={newButtonRef}
-            label={t("new")}
-            className="flex-shrink-0"
-            aria-haspopup="menu"
-            aria-expanded={newMenu.contextMenu.isOpen}
-            onMouseDown={(e) => { if (newMenu.contextMenu.isOpen) e.stopPropagation(); }}
-            onClick={(e) => {
-              if (newMenu.contextMenu.isOpen) newMenu.closeContextMenu();
-              else newMenu.openContextMenuFrom(e.currentTarget, null, "end");
-            }}
-          >
-            <Plus />
-          </IconButton>
-        )}
       </div>
 
       <nav className="flex-1 overflow-y-auto py-1" aria-label={t("folders")}>
@@ -461,14 +422,6 @@ export function FilesSidebar({
           </p>
         )}
       </nav>
-
-      <ContextMenu ref={newMenu.menuRef} isOpen={newMenu.contextMenu.isOpen} position={newMenu.contextMenu.position} onClose={newMenu.closeContextMenu}>
-        <ContextMenuItem icon={Upload} label={tMenu("files_upload_files")} onClick={() => { newMenu.closeContextMenu(); onUploadFiles(); }} />
-        <ContextMenuItem icon={FolderUp} label={tMenu("files_upload_folder")} onClick={() => { newMenu.closeContextMenu(); onUploadFolder(); }} />
-        <ContextMenuSeparator />
-        <ContextMenuItem icon={FolderPlus} label={tMenu("files_new_folder")} onClick={() => { newMenu.closeContextMenu(); onNewFolder(); }} />
-        <ContextMenuItem icon={FilePlus} label={newFileLabel ?? tMenu("files_new_text_file")} onClick={() => { newMenu.closeContextMenu(); onNewTextFile(); }} />
-      </ContextMenu>
 
       <ContextMenu ref={itemMenu.menuRef} isOpen={itemMenu.contextMenu.isOpen} position={itemMenu.contextMenu.position} onClose={itemMenu.closeContextMenu}>
         {menuTarget?.kind === "root" && (

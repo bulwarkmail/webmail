@@ -103,8 +103,10 @@ vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtmlForDisplay: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
   sanitizePluginBodyHtml: (v: string) => v,
+}));
+vi.mock('@/lib/html-escape', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/html-escape')>()),
   escapeHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
 }));
 vi.mock('@/lib/email-threading', () => ({ computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }) }));
 vi.mock('@/lib/sub-addressing', () => ({ generateSubAddress: () => '' }));
@@ -158,6 +160,17 @@ describe('composer: classification label', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
     expect(onSend.mock.calls[0][0].subject).toBe('Budget');
     expect(onSend.mock.calls[0][0].labelHeaders).toBeUndefined();
+  });
+
+  it.each(['default', 'handled', 'failed', 'aborted'])('keeps the draft without an encrypted submission (%s)', async outcome => {
+    useLabels({ defaultId: 'confidential', list: generic.list.map(l => ({ ...l, requireEncryption: true })) });
+    hooks.takeOver.mockResolvedValue(outcome);
+    const onSend = renderComposer();
+    await send();
+    await waitFor(() => expect(hooks.takeOver).toHaveBeenCalled());
+    if (outcome === 'aborted') expect(hooks.toastError).not.toHaveBeenCalled();
+    else expect(hooks.toastError).toHaveBeenCalledWith(outcome === 'failed' ? 'send_plugin_failed' : 'encryption_required');
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it('blocks sending until a required label is picked, then stamps it', async () => {

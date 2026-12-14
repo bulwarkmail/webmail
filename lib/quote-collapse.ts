@@ -507,7 +507,8 @@ export function stripPlainTextQuotes(text: string): string {
   if (!text) return text;
   const lines = text.split(/\r?\n/);
   const blank = (l: string) => l.trim() === '';
-  const join = (part: string[]) => part.join('\n').replace(/\s+$/, '');
+  // trimEnd, not /\s+$/: the pattern rescans every run of spaces inside.
+  const join = (part: string[]) => part.join('\n').trimEnd();
 
   const forward = lines.findIndex((l, i) => FORWARD_LINE.test(l) && startsHeaderBlock(lines, i + 1));
   if (forward > 0 && lines.slice(0, forward).some((l) => !blank(l))) return join(lines.slice(0, forward));

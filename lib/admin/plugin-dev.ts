@@ -6,6 +6,7 @@ import { builtinModules } from 'node:module';
 import { logger } from '@/lib/logger';
 import type { ServerPlugin } from './plugin-registry';
 import { checkPluginManifest } from '@/lib/extension-package';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 /**
  * Dev-mode plugin loading.
@@ -33,7 +34,6 @@ export interface DevPluginEntry {
   needsBundle: boolean;
 }
 
-const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 
 export function getPluginDevDir(): string | null {
   const dir = process.env.PLUGIN_DEV_DIR;
@@ -156,7 +156,7 @@ async function loadDevPlugin(pluginDir: string): Promise<DevPluginEntry | null> 
     return null;
   }
   const id = asString(manifest.id);
-  if (!PLUGIN_ID_RE.test(id)) {
+  if (!EXTENSION_ID_RE.test(id)) {
     logger.warn(`[plugin-dev] manifest id "${id}" rejected by id regex (${manifestPath})`);
     return null;
   }
@@ -263,7 +263,7 @@ export async function listDevPlugins(): Promise<DevPluginEntry[]> {
 }
 
 export async function getDevPlugin(id: string): Promise<DevPluginEntry | null> {
-  if (!PLUGIN_ID_RE.test(id)) return null;
+  if (!EXTENSION_ID_RE.test(id)) return null;
   const list = await listDevPlugins();
   return list.find(e => e.plugin.id === id) ?? null;
 }

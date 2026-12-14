@@ -1,3 +1,5 @@
+import { comparableAddress, comparableBaseAddress } from '@/lib/rfc5322-mailbox';
+
 export interface ReplyAddress {
   email?: string;
   name?: string;
@@ -16,32 +18,16 @@ export interface ReplyRecipientsResult {
   cc: ReplyAddress[];
 }
 
-function normalize(email: string): string {
-  return email.trim().toLowerCase();
-}
-
-function normalizeBase(email: string): string {
-  const normalized = normalize(email);
-  const at = normalized.indexOf('@');
-  if (at <= 0) return normalized;
-
-  const local = normalized.slice(0, at);
-  const domain = normalized.slice(at + 1);
-  const plus = local.indexOf('+');
-
-  return `${plus >= 0 ? local.slice(0, plus) : local}@${domain}`;
-}
-
 /**
  * Does `email` belong to the user? Matches exactly first, then with `+tag`
  * sub-addressing stripped (info+news@ is still info@).
  */
 function isOwnAddress(email: string | undefined, ownEmails: string[]): boolean {
   if (!email?.trim()) return false;
-  const exact = normalize(email);
-  if (ownEmails.some((own) => normalize(own) === exact)) return true;
-  const base = normalizeBase(email);
-  return ownEmails.some((own) => normalizeBase(own) === base);
+  const exact = comparableAddress(email);
+  if (ownEmails.some((own) => comparableAddress(own) === exact)) return true;
+  const base = comparableBaseAddress(email);
+  return ownEmails.some((own) => comparableBaseAddress(own) === base);
 }
 
 /**
@@ -61,7 +47,7 @@ export function ownReplyAddresses(
   for (const email of [...identityEmails, ...accountAddresses]) {
     const trimmed = email?.trim();
     if (!trimmed || !trimmed.includes('@')) continue;
-    const key = normalize(trimmed);
+    const key = comparableAddress(trimmed);
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(trimmed);

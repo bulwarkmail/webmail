@@ -23,6 +23,7 @@
 
 import type { ClassificationLabel, OrganisationPolicy } from '@/lib/admin/organisation-policy';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
+import { escapeRegExp } from '@/lib/escape-regexp';
 
 export type LabelsPolicy = OrganisationPolicy['labels'];
 
@@ -300,10 +301,6 @@ export function receivedLabel(headers: HeaderRecord, policy: LabelsPolicy | null
     }
   }
   return null;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

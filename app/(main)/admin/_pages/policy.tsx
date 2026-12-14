@@ -1,15 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
+import { usePolicyDraft } from './use-policy-draft';
 import { iconForName } from '@/components/icons';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
-import { DEFAULT_FEATURE_GATES, DEFAULT_POLICY } from '@/lib/admin/types';
-import { apiFetch } from '@/lib/browser-navigation';
+import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
-import { generateUUID, cn } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
+import { cn } from '@/lib/cn';
 import {
   DEFAULT_RELAY_BASE_URL,
   isValidRelayUrl,
@@ -26,6 +27,8 @@ import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import { InheritLine, LockedSettingsSection, PolicyDefaultsSection, ScopePicker, useScopeId } from '@/components/admin/policy/user-settings-policy';
+import { PolicySimulator } from '@/components/admin/policy/policy-simulator';
+import { PolicyHistory } from '@/components/admin/policy/policy-history';
 import { EVERYONE_SCOPE, featureAt, sidebarAppsAt, withFeatureAt, withSidebarAppsAt } from '@/lib/admin/policy-settings';
 import { GLOBAL_ONLY_FEATURES } from '@/lib/admin/policy-scopes';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
@@ -62,6 +65,9 @@ const FEATURE_GATE_LABELS: Partial<Record<keyof FeatureGates, { label: string; d
   structuredMailEnabled: { label: 'Booking and parcel cards', description: 'Show a card above booking, shipping and order mails that carry schema.org markup (flights, trains, buses, hotels, rental cars, events, restaurants, parcels, orders), with copy buttons, links and "Add to calendar". Cards appear only for mail whose sender passed SPF or DKIM for the From domain, and nothing is added to a calendar without a click. Everything is read in the browser; no request goes to airlines or carriers. Turn this off if mail content should not be turned into calendar entries, or if you don\'t trust the Authentication-Results your mail server writes.' },
 };
 
+const FEATURE_NAMES: Record<string, string> = Object.fromEntries(
+  Object.entries(FEATURE_GATE_LABELS).map(([key, meta]) => [key, meta!.label]),
+);
 
 const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
 const cardClass = 'rounded-md border border-border bg-muted/30 p-3';
@@ -82,28 +88,18 @@ function isValidDefaultAppUrl(raw: string): boolean {
 
 export function PolicyPage() {
   const nav = useAdminNavText();
-  const [policy, setPolicy] = useState<SettingsPolicy>({ ...DEFAULT_POLICY });
-  const [savedPolicy, setSavedPolicy] = useState<SettingsPolicy>({ ...DEFAULT_POLICY });
+  const { policy, setPolicy, savedPolicy, loadPolicy, savePolicy } = usePolicyDraft();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const setMessage = useAdminFeedback();
   const [dirty, setDirty] = useState(false);
-  // The version of the policy this page loaded: a save based on an older
-  // one is refused instead of undoing someone else's change.
-  const policyETag = useRef<string | null>(null);
 
   useEffect(() => { fetchPolicy(); }, []);
 
   async function fetchPolicy() {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/admin/policy');
-      if (res.ok) {
-        const data = await res.json();
-        policyETag.current = res.headers.get('ETag');
-        setPolicy(data);
-        setSavedPolicy(data);
-      }
+      await loadPolicy();
     } finally {
       setLoading(false);
     }
@@ -229,34 +225,14 @@ export function PolicyPage() {
     setSaving(true);
     setMessage(null);
 
-    try {
-      const res = await apiFetch('/api/admin/policy', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(policyETag.current ? { 'If-Match': policyETag.current } : {}) },
-        body: JSON.stringify(policy),
-      });
-
-      if (res.ok) {
-        policyETag.current = res.headers.get('ETag');
-        // The server sanitises; continue from what it stored.
-        const stored = ((await res.json().catch(() => null)) as { policy?: SettingsPolicy } | null)?.policy;
-        if (stored) {
-          setPolicy(stored);
-          setSavedPolicy(stored);
-        } else {
-          setSavedPolicy(policy);
-        }
-        setMessage({ type: 'success', text: 'Saved. Users get the change within 15 minutes.' });
-        setDirty(false);
-      } else {
-        const data = await res.json().catch(() => ({}));
-        setMessage({ type: 'error', text: data.error || 'Could not save the policy' });
-      }
-    } catch {
-      setMessage({ type: 'error', text: 'Could not save the policy' });
-    } finally {
-      setSaving(false);
+    const error = await savePolicy('Could not save the policy');
+    if (error) {
+      setMessage({ type: 'error', text: error });
+    } else {
+      setMessage({ type: 'success', text: 'Saved. Users get the change within 15 minutes.' });
+      setDirty(false);
     }
+    setSaving(false);
   }
 
   useAdminUnsavedChanges('policy', dirty);
@@ -634,6 +610,15 @@ export function PolicyPage() {
           <LockedSettingsSection policy={policy} onChange={changePolicy} />
 
           <PolicyDefaultsSection policy={policy} onChange={changePolicy} />
+
+          <SettingsSection
+            id="simulation"
+            title={nav.section('policy', 'simulation')}
+            description="What a user, the users of a domain or the members of groups get, which entry sets each value, and what your unsaved changes would change for them. Nothing is saved here."
+          >
+            <PolicyHistory current={savedPolicy} dirty={dirty} onRestore={snapshot => changePolicy(() => snapshot)} />
+            <PolicySimulator current={savedPolicy} proposed={policy} featureLabels={FEATURE_NAMES} />
+          </SettingsSection>
         </div>
       )}
 

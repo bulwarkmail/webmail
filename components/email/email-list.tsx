@@ -1,6 +1,7 @@
 "use client";
 
 import { spamApplicableIn } from "@/lib/spam-applicable";
+import { useSelectionBatchActions } from "@/components/email/use-selection-batch-actions";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { MemoizedThreadListItem, type ListFolder } from "./thread-list-item";
 import { useRowSlots } from "./list-row-slots";
@@ -19,7 +20,7 @@ import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-message-file-actions";
 import { BatchTagButton } from "./batch-tag-button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, FolderInput, FishHook } from "@/components/icons";
 import { createPortal } from "react-dom";
@@ -27,7 +28,6 @@ import { ContextMenu } from "@/components/ui/context-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
-import { getMailboxPath } from "@/lib/utils";
 import { emptyFolderLabelKey, emptyFolderPrompt } from "@/lib/empty-folder-text";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -36,17 +36,20 @@ import { usePhishingReport } from "@/hooks/use-phishing-report";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, type MouseEvent as ReactMouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { selectionRowCount } from "@/lib/selection-toast";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useEmailStore, resolveEmailBlobContext, ArchiveMailboxNotFoundError, resolveSelectedEmails, bulkDeleteIsPermanent, shouldConfirmBulkDelete, viewedFolder, removalFolder, canRemoveFromFolder, restoreBatchesForSelection, type ListRow , type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
+import { type ListRow } from "@/stores/email/types";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "@/stores/auth-store";
 import { useOpenEmailInWindow } from "@/hooks/use-popouts-available";
-import { useIsDesktop } from "@/hooks/use-media-query";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useListRowShape } from "@/hooks/use-list-row-shape";
@@ -54,15 +57,13 @@ import { MailListRowsSkeleton, type MailRowShape } from "@/components/boot-skele
 import { densityShowsAttachmentChips, type Density } from "@/lib/density";
 import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
-import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getEmailTagIds, getThreadTagIds } from "@/lib/thread-utils";
+import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useTranslations } from "next-intl";
 import { RowTranslatorsProvider } from "./row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { toast } from "@/stores/toast-store";
-import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
-import { markSelectionReadWithUndo, runBatchEmailAction, setSelectionStarredWithUndo, setSelectionTagWithUndo, toastWithUndo, undoLabels, undoMoveAction } from "@/lib/email-action-toast";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { measureVisibleRow } from "@/lib/virtual-row-measure";
 import { TagDisplaySourceContext, useMeasuredTagDisplaySource } from "@/hooks/use-tag-display";
@@ -86,9 +87,8 @@ import { sortChoiceFor } from "./mail-list-menus";
 import { listDateGroupLabel, sectionThreadsByDate, type ListDateSection } from "@/lib/list-date-groups";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { getEffectiveLocale } from "@/i18n/detect-locale";
-import { resolveDateLocale } from "@/lib/utils";
+import { resolveDateLocale } from "@/lib/date-format";
 import { PluginSearchResults } from "./plugin-search-results";
-import { commonTagScope } from "@/hooks/use-account-tags";
 import { FolderRetentionLine } from "./retention-notice";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { canExport, canPrint } from "@/lib/device-policy";
@@ -255,30 +255,18 @@ export function EmailList({
   const t = useTranslations('email_list');
   const tContextMenu = useTranslations('context_menu');
   const openInWindow = useOpenEmailInWindow();
-  const tSpam = useTranslations('email_viewer.spam');
-  const tNotifications = useTranslations('notifications');
-  const tSelection = useTranslations('selectionView');
-  const tViewer = useTranslations('email_viewer');
   const tSidebar = useTranslations('sidebar');
   const tListExtra = useTranslations('mail_list_extra');
   const tRoot = useTranslations();
   const tUnread = useTranslations('account_unread');
   const mountainViewList = useSettingsStore((state) => state.interfaceLayout === 'mountain-view');
-  const isDesktopPane = useIsDesktop();
   const isEmbeddedList = useIsEmbedded();
-  const floatingCompose = useSettingsStore((state) => state.composePlacement === 'floating');
-  const undo = undoLabels(tNotifications);
-  const tRemove = useTranslations('email_list.confirm_remove');
+
   const { client } = useAuthStore(useShallow((state) => ({ client: state.client })));
   const {
     selectedEmailKeys,
     selectAllEmails: _selectAllEmails,
     clearSelection,
-    batchDelete,
-    batchMoveToMailbox,
-    batchArchive,
-    batchMarkAsSpam,
-    batchUndoSpam,
     loadMoreEmails,
     hasMoreEmails,
     isLoadingMore,
@@ -305,11 +293,6 @@ export function EmailList({
     selectedEmailKeys: state.selectedEmailKeys,
     selectAllEmails: state.selectAllEmails,
     clearSelection: state.clearSelection,
-    batchDelete: state.batchDelete,
-    batchMoveToMailbox: state.batchMoveToMailbox,
-    batchArchive: state.batchArchive,
-    batchMarkAsSpam: state.batchMarkAsSpam,
-    batchUndoSpam: state.batchUndoSpam,
     loadMoreEmails: state.loadMoreEmails,
     hasMoreEmails: state.hasMoreEmails,
     isLoadingMore: state.isLoadingMore,
@@ -672,9 +655,9 @@ export function EmailList({
         }
       }
     }
-    setListRows(rows);
-  }, [threadGroups, expandedThreadIds, threadEmailsCache, isMobile, conversationInReader, setListRows]);
-  useEffect(() => () => setListRows(null), [setListRows]);
+    setListRows(rows, emails);
+  }, [emails, threadGroups, expandedThreadIds, threadEmailsCache, isMobile, conversationInReader, setListRows]);
+  useEffect(() => () => setListRows(null, null), [setListRows]);
 
   // The virtualizer's guesses follow the rows' shape (see useListRowShape).
 
@@ -845,185 +828,11 @@ export function EmailList({
   const isSearching = !!searchQuery || !isFilterEmpty(searchFilters);
   const emptySlotProps = useMemo(() => ({ ...listSlotProps, searching: isSearching }), [listSlotProps, isSearching]);
 
-  // The store reports a refused message (a read-only shared folder) through
-  // its error; the rest of the selection is marked.
-  // A toast with Undo (and Ctrl+Z) puts the messages back as they were.
-  const markSelectionRead = (read: boolean) => client
-    ? markSelectionReadWithUndo(client, read, {
-        success: tNotifications(read ? 'emails_marked_read' : 'emails_marked_unread', { count: selectedEmailKeys.size }),
-        error: tNotifications('error_updating'),
-        labels: undo,
-      })
-    : Promise.resolve();
-
-  const handleBatchMarkAsRead = async (read: boolean) => {
-    if (!client || isProcessing) return;
-    setIsProcessing(true);
-    try {
-      await markSelectionRead(read);
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
-
-  // What the tag picker shows for the selection: a tag on every selected
-  // message is checked, one on only some of them is drawn as partial.
-  const selectionTags = useMemo(() => {
-    const selected = emails.filter((email) => selectedEmailKeys.has(emailKeyFor(email)));
-    const counts = new Map<string, number>();
-    for (const email of selected) {
-      for (const tagId of getEmailTagIds(email.keywords)) counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
-    }
-    const all: string[] = [];
-    const some: string[] = [];
-    for (const [tagId, count] of counts) (count === selected.length ? all : some).push(tagId);
-    // A selection within one group account offers that account's shared tags.
-    return { all, some, scope: commonTagScope(selected) };
-  }, [emails, selectedEmailKeys]);
-
-  // A tag every selected message has comes off; any other goes onto all of
-  // them. The selection stays, so several tags can be changed in a row.
-  const handleBatchToggleTag = async (tagId: string) => {
-    if (!client) return;
-    try {
-      const add = !selectionTags.all.includes(tagId);
-      await setSelectionTagWithUndo(client, tagId, add, {
-        describe: (count) => tNotifications(add ? 'emails_tagged' : 'tag_removed_count', { count }),
-        labels: undo,
-      });
-    } catch (error) {
-      console.error("Failed to tag emails:", error);
-      toast.error(tNotifications('error_updating'));
-    }
-  };
-
-  const handleBatchSetStarred = async (starred: boolean) => {
-    if (!client || isProcessing) return;
-    setIsProcessing(true);
-    try {
-      await setSelectionStarredWithUndo(client, starred, {
-        success: tSelection(starred ? 'starred' : 'unstarred'),
-        error: tNotifications('error_updating'),
-        labels: undo,
-      });
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
-
-  const handleBatchUndoSpam = async () => {
-    if (!client || isProcessing) return;
-    setIsProcessing(true);
-    try {
-      const emailIds = resolveSelectedEmails(useEmailStore.getState()).map(e => e.id);
-      const restore = restoreBatchesForSelection(client);
-      if (await batchUndoSpam(client, emailIds)) {
-        toastWithUndo(tSpam('toast_not_spam_batch', { count: emailIds.length }), undoMoveAction(client, restore, undo));
-      }
-    } catch {
-      toast.error(tSpam('error_not_spam'));
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
-
-  const handleBatchMarkAsSpam = async () => {
-    if (!client || isProcessing) return;
-    setIsProcessing(true);
-    try {
-      const emailIds = resolveSelectedEmails(useEmailStore.getState()).map(e => e.id);
-      const restore = restoreBatchesForSelection(client);
-      if (await batchMarkAsSpam(client, emailIds)) {
-        toastWithUndo(tSpam('toast_batch', { count: emailIds.length }), undoMoveAction(client, restore, undo));
-      }
-    } catch {
-      toast.error(tSpam('error'));
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
-
-  const handleBatchArchive = async () => {
-    if (!client || isProcessing) return;
-    if (!(await confirmMailRemoval('archive', selectedEmailKeys.size, confirmDialog, tRemove))) return;
-    setIsProcessing(true);
-    const rows = selectionRows;
-    const restore = restoreBatchesForSelection(client);
-    try {
-      await runBatchEmailAction(() => batchArchive(client), {
-        success: batchToastTitle(tRoot, 'archive', rows, disableThreading),
-        error: tNotifications('error_archiving'),
-        describeError: (error) => error instanceof ArchiveMailboxNotFoundError
-          ? tViewer('archive_mailbox_not_found')
-          : undefined,
-        undo: undoMoveAction(client, restore, undo),
-      });
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
-
-  const handleBatchMoveToMailbox = async (mailboxId: string) => {
-    if (!client || isProcessing) return;
-    setIsProcessing(true);
-    const rows = selectionRows;
-    // Undo puts the messages back; those a mixed-account list moved to
-    // another account move back the same way (the receipts).
-    const restore = restoreBatchesForSelection(client);
-    const receipts: CrossAccountMoveReceipt[] = [];
-    try {
-      // The selection's own login's folder list, the one the move uses.
-      const folders = selectionFolders.mailboxes;
-      const destination = folders.find((m) => m.id === mailboxId);
-      await runBatchEmailAction(() => batchMoveToMailbox(client, mailboxId, undefined, receipts), {
-        // "3 conversations moved to Family" (mail-18).
-        success: batchToastTitle(tRoot, 'move', rows, disableThreading, destination ? getMailboxPath(destination, folders) : undefined),
-        error: tNotifications('move_failed'),
-        undo: undoMoveAction(client, restore, undo, receipts),
-      });
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
-
-  const handleBatchDelete = async () => {
-    if (!client || isProcessing) return;
-
-    const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
-    const isInTrash = bulkDeleteIsPermanent(currentMailbox);
-
-    if (shouldConfirmBulkDelete(currentMailbox)) {
-      const confirmed = await confirmDialog({
-        // One wording for a delete for good (mail-p3-5).
-        title: isInTrash
-          ? tRoot('mail_p3_actions.delete_forever_batch_title', { count: selectedEmailKeys.size })
-          : t('batch_actions.delete_confirm_title'),
-        message: isInTrash
-          ? tRoot('mail_p3_actions.delete_forever_batch_message', { count: selectedEmailKeys.size })
-          : t('batch_actions.delete_confirm_message', { count: selectedEmailKeys.size }),
-        confirmText: isInTrash
-          ? tRoot('reader_actions.delete_forever')
-          : t('batch_actions.delete'),
-        variant: "destructive",
-      });
-      if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', selectedEmailKeys.size, confirmDialog, tRemove))) {
-      return;
-    }
-
-    setIsProcessing(true);
-    const rows = selectionRows;
-    const restore = isInTrash ? null : restoreBatchesForSelection(client);
-    try {
-      await runBatchEmailAction(() => batchDelete(client, isInTrash), {
-        success: batchToastTitle(tRoot, isInTrash ? 'delete' : 'trash', rows, disableThreading),
-        error: tNotifications('error_deleting'),
-        undo: undoMoveAction(client, restore, undo),
-      });
-    } finally {
-      later(() => setIsProcessing(false), 500);
-    }
-  };
+  const {
+    handleBatchArchive, handleBatchDelete, handleBatchMarkAsRead, handleBatchMarkAsSpam, handleBatchMoveToMailbox, handleBatchSetStarred, handleBatchToggleTag, handleBatchUndoSpam, markSelectionRead, selectionTags,
+  } = useSelectionBatchActions({
+    client, confirmDialog, disableThreading, emails, isProcessing, isUnifiedView, later, mailboxes, selectedEmailKeys, selectedMailbox, selectionFolders, selectionRows, setIsProcessing, unifiedRole,
+  });
 
   // Move on the selection bar (mail-10): the folders the selection's own
   // context menu offers, with the selection's account first (#1149).
@@ -1504,13 +1313,11 @@ export function EmailList({
     `${items.length}:${renderedRows[0]?.index ?? -1}-${renderedRows[renderedRows.length - 1]?.index ?? -1}:${expandedThreadIds.size}:${paged ? page : -1}`,
   );
 
-  // Room under the last row for the floating Compose button, which would
-  // otherwise sit on that row's actions. Phones and Pro panes always have that
-  // button, a desktop unless Compose is set to the folder sidebar or the app
-  // rail; Mountain View has Compose in its folder column. A spacer and not
-  // padding on the list: padding is a minimum height the list can't go under,
-  // and on a short screen it pushed the rows over the tab bar.
-  const composeButtonRoom = !mountainViewList && (!isDesktopPane || isEmbeddedList || floatingCompose) ? <div aria-hidden="true" className="h-20" /> : null;
+  // Room under the last row for a Pro pane's floating Compose button, which
+  // would otherwise sit on that row's actions. Everywhere else Compose heads
+  // the app rail or the phone's tab bar. A spacer and not padding on the
+  // list: padding is a minimum height the list can't go under.
+  const composeButtonRoom = !mountainViewList && isEmbeddedList ? <div aria-hidden="true" className="h-20" /> : null;
 
   return (
     <RowTranslatorsProvider>

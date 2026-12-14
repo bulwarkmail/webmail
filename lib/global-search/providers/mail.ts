@@ -6,7 +6,9 @@ import { knownTagIds } from '@/lib/known-tag-ids';
 import { getEmailTagIds } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { findMailboxByRole, jmapMailboxIdOf, resolveSourceFolderName, withFolderlessExclusion, type UnifiedAccountClient } from '@/lib/unified-mailbox';
-import { accountFolders, buildUnifiedAccountClients, listRowSource, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { accountFolders, listRowSource } from '@/stores/email/routing';
+import { buildUnifiedAccountClients } from '@/stores/email/account-clients';
 import { useSettingsStore } from '@/stores/settings-store';
 
 function addressFields(addresses: Email['from']): string[] {

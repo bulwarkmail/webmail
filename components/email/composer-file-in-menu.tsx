@@ -5,7 +5,7 @@ import { FolderInput, X } from "@/components/icons";
 import { ComposerToolbarMenu, ComposerToolbarMenuItem } from "@/components/email/composer-toolbar-menu";
 import { MoveFolderList, useMoveMenu } from "@/components/email/move-target-list";
 import type { Mailbox } from "@/lib/jmap/types";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 
 interface ComposerFileInMenuProps {
   /** The folders of the original's account it can be filed in (fileWithOriginalTargets). */

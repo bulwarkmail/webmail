@@ -3,11 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { readLocalSettingStamps, useSettingsStore } from '@/stores/settings-store';
+import { readLocalSettingStamps } from '@/stores/settings-sync';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useTaskStore } from '@/stores/task-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { useAccountStore } from '@/stores/account-store';
+import { savePendingWebcal } from '@/lib/protocol-handlers/session';
 
 // The whole calendar page, with the shell around it stubbed out and the
 // stores holding a fixed set of calendars and events.
@@ -29,7 +32,13 @@ vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: (
 vi.mock('@/hooks/use-refresh-gesture', () => ({ useRefreshGesture: () => ({ indicator: null }) }));
 vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: () => {} }));
 vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
+// One router for the whole page, so a test can see where it was sent.
+const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
+vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/en',
+  Link: ({ children }: { children: React.ReactNode }) => children,
+}));
 const config = vi.hoisted(() => ({ demoMode: false }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => config }));
 const lite = vi.hoisted(() => ({ on: false }));
@@ -39,6 +48,7 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
 }));
 
 import { CalendarApp } from '../calendar-app';
+import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { interceptLeave } from '@/lib/leave-guard';
 
@@ -116,8 +126,12 @@ function renderApp() {
 beforeEach(() => {
   media.mobile = false;
   media.desktop = true;
+  localStorage.removeItem(PHONE_VIEW_KEY);
   setUp();
 });
+
+// A phone opens on the view last picked on it; these tests leave it on one.
+const phoneLeftOn = (view: string) => localStorage.setItem(PHONE_VIEW_KEY, view);
 
 describe('CalendarApp keyboard shortcuts', () => {
   it('leaves Ctrl, Cmd and Alt combinations to the browser', () => {
@@ -204,6 +218,7 @@ describe('CalendarApp in the Tasks view', () => {
   it('creates a task with the phone create button', () => {
     media.mobile = true;
     media.desktop = false;
+    phoneLeftOn('tasks');
     renderApp();
     // The floating button, after the drawer's.
     fireEvent.click(screen.getAllByRole('button', { name: 'events.new_task' }).at(-1)!);
@@ -755,6 +770,7 @@ describe('CalendarApp creating in the month view', () => {
   it('opens the day on a phone tap instead', () => {
     media.mobile = true;
     media.desktop = false;
+    phoneLeftOn('month');
     setUp([], 'month');
     renderApp();
     const day = monthCell(/October 15, 2026/)!;
@@ -768,12 +784,51 @@ describe('CalendarApp creating in the month view', () => {
   it('does not take a phone tap into a day as a view picked', () => {
     media.mobile = true;
     media.desktop = false;
+    phoneLeftOn('month');
     setUp([], 'month');
     const before = readLocalSettingStamps().calendarView;
     renderApp();
     fireEvent.click(monthCell(/October 15, 2026/)!);
     expect(useCalendarStore.getState().viewMode).toBe('day');
     expect(readLocalSettingStamps().calendarView).toBe(before);
+  });
+});
+
+describe('CalendarApp on a phone', () => {
+  it('opens on the week strip and the list, whatever view the desktop keeps', async () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([makeEvent()], 'month');
+    const before = readLocalSettingStamps().calendarView;
+    renderApp();
+    expect(useCalendarStore.getState().viewMode).toBe('agenda');
+    expect(await screen.findByTestId('phone-week-strip')).toBeInTheDocument();
+    // A look, not a pick: the desktop's view and the synced choice stay.
+    expect(readLocalSettingStamps().calendarView).toBe(before);
+  });
+
+  it('keeps a view picked in the title menu for this phone only', async () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([], 'week');
+    const before = readLocalSettingStamps().calendarView;
+    renderApp();
+    fireEvent.click(screen.getByTestId('calendar-title-menu'));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'views.month' }));
+    expect(useCalendarStore.getState().viewMode).toBe('month');
+    expect(localStorage.getItem(PHONE_VIEW_KEY)).toBe('month');
+    expect(readLocalSettingStamps().calendarView).toBe(before);
+  });
+
+  it('pages the agenda by the week of its strip', () => {
+    media.mobile = true;
+    media.desktop = false;
+    setUp([makeEvent()], 'agenda');
+    renderApp();
+    const start = useCalendarStore.getState().selectedDate;
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    const moved = useCalendarStore.getState().selectedDate;
+    expect(Math.round((moved.getTime() - start.getTime()) / 86_400_000)).toBe(7);
   });
 });
 
@@ -1088,7 +1143,7 @@ describe('CalendarApp day view tasks', () => {
 });
 
 describe('CalendarApp company calendars on a phone', () => {
-  it('lists them in the toolbar\'s calendar list, where hiding one is the synced choice', async () => {
+  it('lists them in the drawer\'s calendar list, where hiding one is the synced choice', async () => {
     media.mobile = true;
     media.desktop = false;
     const policy = usePolicyStore.getState().policy;
@@ -1096,10 +1151,10 @@ describe('CalendarApp company calendars on a phone', () => {
     useSettingsStore.setState({ hiddenCompanyCalendars: [] } as never);
     try {
       renderApp();
-      // The toolbar's list (the sidebar heading has the same words).
-      fireEvent.click(document.querySelector<HTMLElement>('button[aria-label="my_calendars"]')!);
-      const list = (await screen.findByRole('heading', { name: 'my_calendars' })).parentElement!;
-      fireEvent.click(within(list).getByRole('button', { name: 'Holidays' }));
+      // The drawer the menu opens lists every calendar, the company's too.
+      fireEvent.click(screen.getByRole('button', { name: 'nav_open_menu' }));
+      const drawer = screen.getByTestId('calendar-sidebar-drawer');
+      fireEvent.click(await within(drawer).findByRole('checkbox', { name: /Holidays/ }));
       expect(useSettingsStore.getState().hiddenCompanyCalendars).toEqual(['hol']);
     } finally {
       usePolicyStore.setState({ policy });
@@ -1159,5 +1214,65 @@ describe('CalendarApp sidebar drawer', () => {
     fireEvent.click(scrim);
     expect(drawer()).toHaveAttribute('inert');
     expect(document.activeElement).toBe(menu());
+  });
+});
+
+// Two zones that change their clocks on different nights: a machine set to
+// one of them reads the other's two grid hours as two hours of its own.
+it.each([
+  ['Europe/Berlin', 29],
+  ['America/New_York', 8],
+])('uses the selected grid hours in the display zone when saving a quick event (%s)', async (zone, day) => {
+  const { timeZone, defaultEventLength, calendarLimitHours } = useSettingsStore.getState();
+  useSettingsStore.setState({ timeZone: zone, defaultEventLength: 120, calendarLimitHours: false });
+  useCalendarStore.setState({ selectedDate: new Date(2026, 2, day), viewMode: 'day' });
+  store.createEvent.mockClear();
+  const app = renderApp();
+  const date = `2026-03-${String(day).padStart(2, '0')}`;
+  try {
+    const column = document.querySelector(`[data-time-column="${date}"]`)!;
+    fireEvent.doubleClick(column.querySelectorAll('[data-slot]')[1]);
+    const quick = await screen.findByRole('dialog', { name: 'quick_create.aria_label' });
+    fireEvent.click(within(quick).getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(store.createEvent).toHaveBeenCalledOnce());
+    expect(store.createEvent.mock.calls[0][1]).toMatchObject({
+      start: `${date}T01:00:00`, timeZone: zone, duration: 'PT1H',
+    });
+  } finally {
+    app.unmount();
+    useSettingsStore.setState({ timeZone, defaultEventLength, calendarLimitHours });
+  }
+});
+
+describe('a webcal link opened on an account without calendars', () => {
+  it('offers the logins that have calendars instead of going back to mail', async () => {
+    const withCalendars = { ...client, supportsCalendars: () => true };
+    const auth = useAuthStore.getState();
+    const accounts = useAccountStore.getState().accounts;
+    useAuthStore.setState({
+      client: { ...client, supportsCalendars: () => false } as never,
+      getAllConnectedClients: () => new Map([['work', withCalendars], ['home', withCalendars]]) as never,
+    });
+    useAccountStore.setState({
+      accounts: [
+        { id: 'acc', isConnected: true }, { id: 'work', isConnected: true }, { id: 'home', isConnected: true },
+      ] as never,
+    });
+    useCalendarStore.setState({ supportsCalendar: false, calendars: [] } as never);
+    savePendingWebcal({
+      originalUrl: 'webcal://example.com/team.ics',
+      subscriptionUrl: 'https://example.com/team.ics',
+      suggestedName: 'Team',
+    });
+    router.push.mockClear();
+    const app = renderApp();
+    try {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      expect(router.push).not.toHaveBeenCalledWith('/');
+    } finally {
+      app.unmount();
+      useAuthStore.setState({ client: auth.client, getAllConnectedClients: auth.getAllConnectedClients });
+      useAccountStore.setState({ accounts });
+    }
   });
 });

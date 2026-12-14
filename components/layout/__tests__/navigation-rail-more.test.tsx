@@ -48,6 +48,7 @@ describe('railFit', () => {
 });
 
 // Layout jsdom does not do: each entry `entryHeight` tall, the rail's upper part `room`.
+// Compose heads the rail and takes one entry's height of it.
 let room = 1000;
 let entryHeight = 40;
 beforeEach(() => {
@@ -97,7 +98,7 @@ describe.each([
   });
 
   it('puts the last entries into More when they do not fit', () => {
-    room = 200; // Mail and three pages, then More
+    room = 240; // Mail and three pages, then More
     render(<NavigationRail {...props} />);
     expect(more()).not.toBeNull();
     expect(onRail('tradeshows')).toBe(true);
@@ -109,7 +110,7 @@ describe.each([
   });
 
   it('marks More while an entry in it has a count, and lists the count', () => {
-    room = 200;
+    room = 240;
     render(<NavigationRail {...props} />);
     expect(screen.queryByTestId('rail-more-dot')).toBeNull();
     expect(more()!.getAttribute('aria-label')).toBe('more_apps');
@@ -122,7 +123,7 @@ describe.each([
   });
 
   it('shows no dot when counts are hidden', () => {
-    room = 200;
+    room = 240;
     useSettingsStore.setState({ unreadCountStyle: 'hidden' });
     render(<NavigationRail {...props} />);
     act(() => pages.setPluginPageBadge('crm', 'calls', 2));
@@ -130,7 +131,7 @@ describe.each([
   });
 
   it('draws More as current while the open page is in it', () => {
-    room = 200;
+    room = 240;
     pathname = '/apps/crm/calls';
     render(<NavigationRail {...props} />);
     expect(more()!.className).toContain('bg-primary/10');
@@ -140,7 +141,7 @@ describe.each([
   });
 
   it('goes to an entry chosen in More', () => {
-    room = 200;
+    room = 240;
     render(<NavigationRail {...props} />);
     openMore();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Jira' }));
@@ -149,7 +150,7 @@ describe.each([
   });
 
   it('brings the entries back when the rail grows', () => {
-    room = 200;
+    room = 240;
     const { rerender } = render(<NavigationRail {...props} />);
     expect(onRail('jira')).toBe(false);
     room = 1000;
@@ -162,7 +163,7 @@ describe.each([
 
 describe('phone tab bar', () => {
   it('has no More', () => {
-    room = 200;
+    room = 240;
     render(<NavigationRail orientation="horizontal" />);
     expect(more()).toBeNull();
     expect(onRail('jira')).toBe(true);
@@ -171,7 +172,7 @@ describe('phone tab bar', () => {
 
 describe('More on the collapsed rail', () => {
   it('closes its menu when the rail grows and More goes', () => {
-    room = 200;
+    room = 240;
     const { rerender } = render(<NavigationRail collapsed />);
     openMore();
     expect(screen.getByRole('menu')).toBeInTheDocument();
@@ -179,7 +180,7 @@ describe('More on the collapsed rail', () => {
     rerender(<NavigationRail collapsed={false} />);
     expect(more()).toBeNull();
     expect(screen.queryByRole('menu')).toBeNull();
-    room = 200;
+    room = 240;
     rerender(<NavigationRail collapsed />);
     expect(more()).not.toBeNull();
     expect(screen.queryByRole('menu')).toBeNull();
@@ -193,7 +194,7 @@ describe('More on the collapsed rail', () => {
       unobserve() {}
       disconnect() {}
     });
-    room = 280; // Mail and six pages, 40px each: they fit
+    room = 320; // Mail and six pages, 40px each: they fit
     render(<NavigationRail collapsed />);
     expect(more()).toBeNull();
     entryHeight = 50;
@@ -205,7 +206,7 @@ describe('More on the collapsed rail', () => {
   });
 
   it('is not there on a short window, where the whole rail scrolls', () => {
-    room = 200;
+    room = 240;
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
       matches: query === '(max-height: 32rem)', media: query, onchange: null,
       addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
@@ -217,7 +218,7 @@ describe('More on the collapsed rail', () => {
 
   it('takes a built-in app the host navigates to, or lets it navigate', () => {
     act(() => pages.resetPages());
-    room = 30; // not even Mail fits beside More
+    room = 30; // not even Mail fits beside More (the Pro rail has no Compose)
     const onNavigate = vi.fn(() => true);
     const { rerender } = render(<NavigationRail collapsed onNavigate={onNavigate} />);
     openMore();
@@ -240,7 +241,7 @@ describe('sidebar apps in More', () => {
     act(() => pages.resetPages());
     useSettingsStore.setState({ sidebarApps: [chat, wiki] });
     useSidebarAppFramesStore.setState({ frames: [{ id: chat.id, url: chat.url, name: chat.name }], shown: null, badges: {} });
-    room = 120; // Mail and the separator, then More: the separator is not left last
+    room = 160; // Mail and the separator, then More: the separator is not left last
   });
 
   it('leaves no separator before More and lists the apps', () => {

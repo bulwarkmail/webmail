@@ -4,7 +4,8 @@ const apiFetch = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
-import { readLocalSettingStamps, useSettingsStore } from '../settings-store';
+import { readLocalSettingStamps } from '../settings-sync';
+import { useSettingsStore } from '../settings-store';
 import { useCalendarStore } from '../calendar-store';
 
 // Settings > Calendar > Default view is the calendar store's view; it goes to

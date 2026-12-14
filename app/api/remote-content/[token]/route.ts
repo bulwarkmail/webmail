@@ -13,7 +13,7 @@ import { lookupLease, NO_STORE, senderIconAccess } from '@/lib/sender-icon-acces
  *
  * The admin policy's `remoteContentProxyEnabled` gate turns it on. The
  * message renderer then points every remote picture of a message whose
- * remote content the user allowed at this route (lib/email-sanitization.ts),
+ * remote content the user allowed at this route (lib/email-external-resources.ts),
  * so the sender sees this server instead of the reader's address and browser.
  *
  * - Signed-in webmail pages only, counted per mailbox (lib/sender-icon-access.ts);

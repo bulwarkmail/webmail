@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { AccountInfo, EmailPushConfig, PushSubscription as JmapPushSubscription } from '@/lib/jmap/types';
-import { jmapError, jmapErrorType, jmapSetError } from '@/lib/jmap/jmap-error';
-import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/client';
+import type { AccountInfo } from '@/lib/jmap/types';
+import type { EmailPushConfig, PushSubscription as JmapPushSubscription } from '@/lib/jmap/core/push-subscriptions';
+import { jmapError, jmapErrorType, jmapSetError } from '@/lib/jmap/core/errors';
+import { RateLimitError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 import {
   buildEmailPushConfig,
   disableWebPush,

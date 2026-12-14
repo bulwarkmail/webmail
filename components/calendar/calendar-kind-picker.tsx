@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { CalendarEvent, Layers, ListCheck } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { TermInfo } from "@/components/ui/term";
 import type { CalendarComponentType } from "@/lib/jmap/types";
 

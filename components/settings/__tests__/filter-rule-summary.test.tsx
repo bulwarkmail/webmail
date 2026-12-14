@@ -1,13 +1,16 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
-import { RuleSummary, VisualRuleSummary } from '../filter-settings';
+import { RuleSummary } from '../filter-settings';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 
-// Keys as text, except one a locale leaves empty: Mongolian has no words of
-// its own for "starts with" (nor for "ends with").
+// ui-pass settings-03: the list says each rule as one line a person can
+// read, which mail, an arrow, what happens. Keys as text, except one a
+// locale leaves empty: Mongolian has no words of its own for "starts with".
 vi.mock('next-intl', () => {
-  const t = (key: string) => (key === 'comparators.starts_with' ? '' : key);
+  const t = (key: string, values?: Record<string, unknown>) => (key === 'comparators.starts_with'
+    ? ''
+    : values?.count !== undefined ? `${key}:${values.count}` : key);
   return { useTranslations: () => t, useLocale: () => 'en' };
 });
 
@@ -22,79 +25,57 @@ const rule = (overrides: Partial<FilterRule>): FilterRule => ({
   ...overrides,
 });
 
-/** The value items in the chip of the condition on `field` (next-intl returns keys). */
-const valuesOf = (field: string) => {
-  const chip = screen.getByText(`condition_fields.${field}`).parentElement!;
-  return { chip, values: [...chip.lastElementChild!.children].map((el) => el.textContent) };
-};
+const line = (r: FilterRule) => render(<RuleSummary rule={r} />).container.textContent;
 
-// The expanded view wraps a condition's values between each other, so each
-// value is its own item and each "or" leads the value after it - a wrapped
-// line then starts with "or", and no value is split from its "or".
-describe('filter rule summary (expanded view)', () => {
-  it('keeps the values of one condition apart, each "or" leading the value after it', () => {
-    render(<VisualRuleSummary rule={rule({
-      matchType: 'any',
-      conditions: [{
-        field: 'from',
-        comparator: 'contains',
-        value: ['ReportingEMail@autoscout24.com', 'gebrauchtwagen.expert', 'noreply@webmobil24.com'],
-      }],
+describe('filter rule summary', () => {
+  it('names the values without quotes, the last one after "or", and the folder by its own name', () => {
+    expect(line(rule({
+      conditions: [{ field: 'from', comparator: 'contains', value: ['autoscout24.com', 'gebrauchtwagen.expert', 'webmobil24.com'] }],
       actions: [{ type: 'move', value: 'INBOX/Boersen' }],
-    })} />);
-    expect(valuesOf('from').values).toEqual([
-      '“ReportingEMail@autoscout24.com”',
-      'or “gebrauchtwagen.expert”',
-      'or “noreply@webmobil24.com”',
-    ]);
+    }))).toBe('condition_fields.from autoscout24.com, gebrauchtwagen.expert or webmobil24.com  action_types.move Boersen');
   });
 
-  it('keeps "or" inside the condition, apart from the "and" between conditions', () => {
-    render(<VisualRuleSummary rule={rule({
-      matchType: 'all',
+  it('shortens a long list of values', () => {
+    expect(line(rule({
+      conditions: [{ field: 'from', comparator: 'address_is', value: ['a@x.test', 'b@x.test', 'c@x.test', 'd@x.test', 'e@x.test'] }],
+      actions: [{ type: 'star' }],
+    }))).toBe('condition_fields.from a@x.test, b@x.test, c@x.test and_more:2  action_types.star');
+  });
+
+  it('joins conditions with "and" or "or" as the rule matches, and says the comparison where it counts', () => {
+    expect(line(rule({
+      matchType: 'any',
       conditions: [
-        { field: 'from', comparator: 'contains', value: ['a@example.com', 'b@example.com'] },
+        { field: 'subject', comparator: 'not_contains', value: 'Re:' },
         { field: 'body', comparator: 'contains', value: 'Jochen Seith' },
       ],
-    })} />);
-    const from = valuesOf('from');
-    expect(from.chip).toHaveTextContent('or “b@example.com”');
-    expect(from.chip).not.toHaveTextContent('and');
-    expect(valuesOf('body').values).toEqual(['“Jochen Seith”']);
-    expect(from.chip.contains(screen.getByText('and'))).toBe(false);
+      actions: [{ type: 'mark_read' }, { type: 'star' }],
+    }))).toBe('condition_fields.subject comparators.not_contains Re: or condition_fields.body Jochen Seith  action_types.mark_read, action_types.star');
   });
 
-  it('shows no value for a condition that has none', () => {
-    render(<VisualRuleSummary rule={rule({
-      conditions: [{ field: 'attachment', comparator: 'has_any', value: '' }],
-    })} />);
-    const chip = screen.getByText('condition_fields.attachment').parentElement!;
-    expect([...chip.children].map((el) => el.textContent)).toEqual([
-      'condition_fields.attachment',
-      'comparators.has_any',
-    ]);
-  });
-
-  it('shows the value where a locale leaves the comparator empty', () => {
-    render(<VisualRuleSummary rule={rule({
-      conditions: [{ field: 'subject', comparator: 'starts_with', value: 'Rechnung' }],
-    })} />);
-    expect(valuesOf('subject').values).toEqual(['“Rechnung”']);
-  });
-
-  it('shows "all messages" on its own, without a comparator or a value', () => {
-    const all = rule({
+  it('puts the forward addresses of a rule into one action', () => {
+    expect(line(rule({
       conditions: [{ field: 'all', comparator: 'any', value: '' }],
-      actions: [{ type: 'mark_read' }],
-    });
-    const { unmount } = render(<VisualRuleSummary rule={all} />);
-    const chip = screen.getByText('condition_fields.all').parentElement!;
-    expect([...chip.children].map((el) => el.textContent)).toEqual(['condition_fields.all']);
-    unmount();
+      actions: [{ type: 'forward', value: 'a@x.test' }, { type: 'forward', value: 'b@x.test' }],
+    }))).toBe('condition_fields.all  action_types.forward a@x.test or b@x.test');
+  });
 
-    const { container } = render(<RuleSummary rule={all} />);
-    // Spaces around the arrow icon, so a long line can break there and not inside a word.
-    expect(container.textContent).toBe('condition_fields.all  action_types.mark_read');
-    expect(container.querySelector('svg.tabler-icon-arrow-right')).not.toBeNull();
+  it('says an attachment test without a value', () => {
+    expect(line(rule({
+      conditions: [{ field: 'attachment', comparator: 'has_any', value: '' }],
+      actions: [{ type: 'mark_read' }],
+    }))).toBe('has_attachment  action_types.mark_read');
+  });
+
+  it('shows the value where a locale leaves the comparison empty', () => {
+    expect(line(rule({
+      conditions: [{ field: 'subject', comparator: 'starts_with', value: 'Rechnung' }],
+      actions: [{ type: 'mark_read' }],
+    }))).toBe('condition_fields.subject Rechnung  action_types.mark_read');
+  });
+
+  it('breaks at the arrow, which says "then" to a screen reader', () => {
+    const { container } = render(<RuleSummary rule={rule({ conditions: [{ field: 'all', comparator: 'any', value: '' }], actions: [{ type: 'mark_read' }] })} />);
+    expect(container.querySelector('svg.tabler-icon-arrow-right')?.getAttribute('aria-label')).toBe('then');
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { sanitizeEmailHtml } from '@/lib/email-sanitization';
+import { sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import type { EmailTemplate } from '@/lib/template-types';
 
 /** A template's body as it goes into the composer, for templates the user can't open in the editor. */
@@ -9,7 +9,7 @@ export function TemplateBodyPreview({ template }: { template: Pick<EmailTemplate
     return (
       <div
         className="max-h-60 overflow-auto text-sm break-words text-foreground"
-        dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(template.body || '') }}
+        dangerouslySetInnerHTML={{ __html: sanitizeEmailHtmlForPreview(template.body || '') }}
       />
     );
   }

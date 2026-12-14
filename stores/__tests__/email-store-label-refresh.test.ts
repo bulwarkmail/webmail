@@ -5,6 +5,7 @@ import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 const label = 'GoogleVoice';
 const keyword = `$label:${label}`;
@@ -34,11 +35,11 @@ function clientFor(rows: Email[]) {
       state: 'email-state',
     };
   });
-  return {
+  return makeClientDouble({
     getEmails,
     getThreads: vi.fn(async () => []),
     getAccountId: () => 'gmail-account',
-  } as unknown as IJMAPClient & { getEmails: typeof getEmails };
+  }) as unknown as IJMAPClient & { getEmails: typeof getEmails };
 }
 
 function deferred<T>() {

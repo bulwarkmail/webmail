@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { followingSeriesData, seriesUpdatesFromOccurrence, type EventEditorState } from '@/lib/recurrence-scope-edit';
+import { followingSeriesData, seriesUpdatesFromOccurrence, type EventEditorState } from '@/lib/recurrence-series-changes';
 import { getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
 import { AUTO_TIME_ZONE, fromWallClock, toDisplayDate } from '@/lib/timezone';
 import { useSettingsStore } from '@/stores/settings-store';

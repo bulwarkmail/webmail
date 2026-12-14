@@ -9,7 +9,7 @@ import { pluginAllowedInMode, pluginDeclaresNetwork } from '@/lib/outgoing-hosts
 import { adminEnteredOrigins } from '@/lib/plugin-secrets/proxy';
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { OUTGOING_HOSTS } from '@/lib/admin/outgoing-hosts-registry';
-import { logger } from '@/lib/logger';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * GET /api/admin/outgoing-hosts - the "no third-party traffic" switch with
@@ -59,7 +59,6 @@ export async function GET(request: NextRequest) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {
-    logger.error('Outgoing hosts read error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Outgoing hosts read error', error);
   }
 }

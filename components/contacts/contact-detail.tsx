@@ -3,17 +3,17 @@
 import { useEffect, useRef, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { contactDateParts, formatContactDate } from "@/lib/contact-dates";
-import { Mail, Phone, Building, MapPin, StickyNote, Pencil, BookUser, Copy, Globe, Cake, KeyRound, Users, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
+import { Mail, Phone, Building, MapPin, StickyNote, Pencil, Users, UsersGroup, Copy, Globe, Cake, KeyRound, Briefcase, Heart, Languages, Calendar, UserCircle, MoreVertical, Printer, X } from "@/components/icons";
+import { copyWithToast } from "@/lib/clipboard";
 import { Avatar } from "@/components/ui/avatar";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { formatAddressLines } from "@/lib/address-format";
 import type { ContactCard, AnniversaryDate } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPrimaryEmail, getContactPhotoRef, useContactStore } from "@/stores/contact-store";
 import { findRelatedContact, looksLikeCardUid } from "@/lib/contact-related";
 import { ContactActivity } from "./contact-activity";
-import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { ContactContextMenu } from "./contact-context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -126,7 +126,7 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
       <div className={cn("relative flex flex-col items-center justify-center h-full text-muted-foreground", className)}>
         {/* The window's controls lie over this end, and its empty top is something to drag by. */}
         <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
-        <BookUser className="w-12 h-12 mb-4 opacity-20" stroke={1.5} />
+        <Users className="w-12 h-12 mb-4 opacity-20" stroke={1.5} />
         <p className="text-sm">{t("detail.no_contact_selected")}</p>
       </div>
     );
@@ -435,12 +435,12 @@ export function ContactDetail({ contact, onEdit, onDelete, onAddToGroup, onMerge
                     onClick={() => onOpenGroup(group.id)}
                     className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-muted text-foreground hover:bg-muted/70 transition-colors touch-manipulation"
                   >
-                    <Users className="w-3 h-3" />
+                    <UsersGroup className="w-3 h-3" />
                     {groupName}
                   </button>
                 ) : (
                   <span key={group.id} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-muted text-foreground">
-                    <Users className="w-3 h-3" />
+                    <UsersGroup className="w-3 h-3" />
                     {groupName}
                   </span>
                 );
@@ -620,14 +620,7 @@ function RowActions({ children }: { children: React.ReactNode }) {
 function CopyButton({ value, label, successMsg, failMsg, className }: { value: string; label: string; successMsg: string; failMsg: string; className?: string }) {
   return (
     <button
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          toast.success(successMsg);
-        } catch {
-          toast.error(failMsg);
-        }
-      }}
+      onClick={() => void copyWithToast(value, { copied: successMsg, failed: failMsg })}
       className={cn("p-1.5 rounded hover:bg-muted transition-colors touch-manipulation", className)}
       title={label}
       aria-label={label}

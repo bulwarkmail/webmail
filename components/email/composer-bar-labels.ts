@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-// The words on the composer's bottom bar (Attach, Templates, Options,
-// proofreading) show while they fit on one row next to Send; where they
-// don't, only the icons do. How long the words are depends on the language,
+// The words on the composer's tools row under the fields (Attach, Templates,
+// Options, proofreading) show while they fit on one row next to Formatting;
+// where they don't, only the icons do. How long the words are depends on the language,
 // so the bar measures instead of guessing from its width (useBarLabelsFit).
 // The menus' arrows only show once there is room to spare. A reply docked
 // under its message keeps to icons up to a wider bar, so the bar stays one
@@ -17,7 +17,7 @@ const COMPACT = { label: "hidden @[64rem]/composer-bar:inline", chevron: "hidden
 
 export type ComposerBarLabelClasses = typeof WIDE;
 
-/** True inside a docked reply's bottom bar. */
+/** True inside a docked reply's tools row. */
 export const ComposerBarCompactContext = createContext(false);
 
 /** Whether the words fit on the bar, as measured; null where nobody measures. */

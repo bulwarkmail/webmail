@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // /api/admin/auth with `adminGroups`: members of a group at the identity
@@ -55,7 +58,8 @@ vi.mock('@/lib/admin/session', () => ({
   currentAdminActor: async () => undefined,
 }));
 
-vi.mock('@/lib/admin/rate-limit', () => ({
+vi.mock('@/lib/admin/rate-limit', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/admin/rate-limit')>(),
   checkRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
   checkDeviceRateLimit: () => ({ allowed: true, retryAfterMs: 0 }),
   claimBlockedAuditLine: async () => true,
@@ -86,7 +90,7 @@ vi.mock('@/lib/oauth/userinfo', () => ({
 }));
 
 // What the mail server says about the credential.
-const mail = { status: 200 };
+const mail = { status: 200, username: 'alice@example.com' };
 const fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
   if (url.endsWith('/.well-known/jmap')) {
     return {
@@ -94,7 +98,7 @@ const fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
       status: mail.status,
       headers: { get: () => null },
       json: async () => ({
-        username: 'alice@example.com',
+        username: mail.username,
         primaryAccounts: { 'urn:ietf:params:jmap:mail': 'm1', 'urn:stalwart:jmap': 'm1' },
         accounts: { m1: { name: 'alice@example.com' } },
       }),
@@ -137,6 +141,7 @@ describe('admin auth route - admin groups', () => {
     Object.assign(creds, { serverUrl: MAIL, username: 'alice@example.com', trusted: true, authHeader: 'Bearer alice' });
     provider.claims = { sub: 'u1', groups: ['staff', 'mail-admins'] };
     mail.status = 200;
+    mail.username = 'alice@example.com';
     vi.stubGlobal('fetch', fetchMock);
     // A fresh module per test, so the check caches start empty.
     vi.resetModules();
@@ -145,6 +150,8 @@ describe('admin auth route - admin groups', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
   it('signs a member of an admin group in without the password, under their own name', async () => {
@@ -156,6 +163,57 @@ describe('admin auth route - admin groups', () => {
     const admin = { via: 'group', name: 'alice@example.com' };
     expect(setAdminSessionCookie.mock.calls[0][1]).toMatchObject({ slot: 0, ...admin });
     expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart', via: 'group', group: 'mail-admins' }, '127.0.0.1', admin);
+  });
+
+  it('only binds a verified case identity for full administrators when enabled', async () => {
+    vi.stubEnv('ADMIN_DISCOVERY_CASES', 'false');
+    creds.username = 'unverified';
+    await callPost({ stalwartAuth: true });
+    expect(setAdminSessionCookie.mock.calls[0][1].caseIdentity).toBeUndefined();
+    vi.stubEnv('ADMIN_DISCOVERY_CASES', 'true');
+    await callPost({ stalwartAuth: true });
+    expect(setAdminSessionCookie.mock.calls[1][1].caseIdentity).toEqual({ issuer: MAIL, account: 'alice@example.com' });
+  });
+
+  it('reports scheduled group decisions on sign-in only and never gives delegates case access', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'admin-window-'));
+    try {
+      vi.stubEnv('ADMIN_CONFIG_DIR', dir);
+      vi.stubEnv('ADMIN_DELEGATION', 'true');
+      vi.stubEnv('ADMIN_DISCOVERY_CASES', 'true');
+      vi.useFakeTimers({toFake:['Date']});
+      vi.setSystemTime(new Date('2026-11-02T18:00:00Z'));
+      state.config.adminGroups = [];
+      const save = (mode:string, mixed = false) => writeFile(path.join(dir,'delegation.json'), JSON.stringify({
+        roles: [], assignments: [{id:'ops', kind:'idp', issuer:MAIL, principal:'staff', scope:{}, role:'auditor',
+          window:{mode,days:[1],start:540,end:1020}},
+          ...(mixed ? [{id:'other',kind:'idp',issuer:MAIL,principal:'staff',scope:{},role:'security'}] : [])],
+      }));
+      await save('report');
+      expect((await callGet()).body.stalwartAdmin).toBe(true);
+      expect(auditLog).not.toHaveBeenCalled();
+      expect((await callPost({stalwartAuth:true})).status).toBe(200);
+      expect(setAdminSessionCookie.mock.calls[0][1].caseIdentity).toBeUndefined();
+      expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:0,wouldDeny:1},'127.0.0.1',
+        {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'success'});
+      await save('enforce', true);
+      expect((await callPost({stalwartAuth:true})).status).toBe(200);
+      expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
+        {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'success'});
+      await save('enforce');
+      expect((await callPost({stalwartAuth:true})).status).toBe(403);
+      expect(setAdminSessionCookie).toHaveBeenCalledTimes(2);
+      expect(auditLog).toHaveBeenLastCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
+        {via:'group',delegated:true,name:'alice@example.com'}, {outcome:'denied'});
+      auditLog.mockClear();
+      expect((await callPost({stalwartAuth:true})).status).toBe(403);
+      expect(auditLog).not.toHaveBeenCalled();
+      mail.username = 'bob@example.com';
+      creds.authHeader = 'Bearer bob';
+      expect((await callPost({stalwartAuth:true})).status).toBe(403);
+      expect(auditLog).toHaveBeenCalledWith('admin.access_window',{denied:1,wouldDeny:0},'127.0.0.1',
+        {via:'group',delegated:true,name:'bob@example.com'}, {outcome:'denied'});
+    } finally { await rm(dir,{recursive:true,force:true}); }
   });
 
   it('asks the provider with the credential the mail server accepted', async () => {

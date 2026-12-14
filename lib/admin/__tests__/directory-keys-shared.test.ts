@@ -56,7 +56,7 @@ async function replica() {
   vi.resetModules();
   const mod = await import('../directory-keys');
   return (ring: unknown) => mod.checkBundleSignature({
-    directoryUrl: DIR, configuredRootKeys: root.raw, slug: 'jitsi-meet', version: '1.2.0', kind: 'plugin',
+    directoryUrl: DIR, configuredRootKeys: root.raw, requirePostQuantum: false, slug: 'jitsi-meet', version: '1.2.0', kind: 'plugin',
     bytes, headers: signedHeaders(), fetchImpl: (async () => Response.json(ring)) as typeof fetch,
   });
 }

@@ -10,7 +10,6 @@ import {
   Calendar,
   HeartRateMonitor,
   LabelIcon,
-  LayoutDashboard,
   LayoutTemplate,
   License,
   LogIn,
@@ -33,7 +32,6 @@ import {
 import type { AdminPageId } from '@/lib/admin/admin-nav';
 
 export const ADMIN_PAGE_ICONS: Record<AdminPageId, AppIcon> = {
-  dashboard: LayoutDashboard,
   settings: Server,
   auth: LogIn,
   branding: Palette,

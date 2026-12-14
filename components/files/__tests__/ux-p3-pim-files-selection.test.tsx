@@ -55,7 +55,7 @@ describe('Files selection (pim-p3-11)', () => {
     expect(h.onSetSelection).toHaveBeenLastCalledWith(new Set());
   });
 
-  it('keeps the folder button and the folder you are in on the selection bar, before the actions', () => {
+  it('keeps the folder button and the folder you are in while something is selected', () => {
     const crumbs: Crumb[] = [
       { id: null, name: 'my_files', path: '/' },
       { id: 'd', name: 'Documents', path: '/Documents' },
@@ -70,25 +70,20 @@ describe('Files selection (pim-p3-11)', () => {
         searchQuery="" onSearchChange={noop} searchInputRef={{ current: null }} sortKey="name" sortDir="asc"
         onSortChange={noop} viewMode="list" onViewModeChange={noop} showDetails={false} onToggleDetails={noop}
         clipboardCount={0} onPaste={noop} onRefresh={noop} isLoading={false} compact={false}
-        selection={{
-          count: 1, fileCount: 1, canOpen: true, canRename: true, canShare: false, onOpen: noop, onDownload: noop,
-          onShare: noop, onRename: noop, onCut: noop, onCopy: noop, onDelete: noop, onClear: noop, pluginFiles: [],
-        }}
+        selection={{ count: 1 }}
       />,
     );
-    const bar = screen.getByRole('toolbar', { name: 'selection_actions' });
+    const bar = screen.getByRole('toolbar', { name: 'toolbar' });
     const buttons = within(bar).getAllByRole('button');
-    // The folder button first, then the path, then the selection's own buttons.
+    // The folder button first, then the path, then the selection in words.
     expect(buttons[0]).toHaveAccessibleName('open_folder_tree');
     fireEvent.click(buttons[0]);
     expect(onMenuClick).toHaveBeenCalled();
     const path = within(bar).getByRole('navigation', { name: 'breadcrumbs' });
-    expect(within(path).getByText('Reports')).toHaveAttribute('aria-current', 'page');
-    fireEvent.click(within(path).getByRole('button', { name: 'show_path' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Documents' }));
+    fireEvent.click(within(path).getByRole('button', { name: 'Documents' }));
     expect(onNavigateCrumb).toHaveBeenCalledWith(crumbs[1]);
-    const clear = within(bar).getByRole('button', { name: 'clear_selection' });
-    expect(path.compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const words = within(bar).getByText('selected_count');
+    expect(path.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

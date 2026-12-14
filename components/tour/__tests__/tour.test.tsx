@@ -134,7 +134,7 @@ describe('tour targets', () => {
 
   it('leaves out the shortcuts step on a touch screen and contacts when they are off', () => {
     const ids = (o: Partial<Parameters<typeof getTourSteps>[0]>) =>
-      getTourSteps({ isDemoMode: false, supportsCalendar: true, supportsWebDAV: true, ...o }).map((s) => s.id);
+      getTourSteps({ isDemoMode: false, supportsCalendar: true, supportsFiles: true, ...o }).map((s) => s.id);
     expect(ids({})).toContain('shortcuts');
     expect(ids({ touch: true })).not.toContain('shortcuts');
     expect(ids({})).toContain('nav-contacts');
@@ -177,7 +177,7 @@ describe('tour targets', () => {
 
   it('leaves out on a phone the steps that point into the rail or the folder drawer', () => {
     const ids = (phone: boolean) =>
-      getTourSteps({ isDemoMode: true, supportsCalendar: true, supportsWebDAV: true, touch: phone, phone }).map((s) => s.id);
+      getTourSteps({ isDemoMode: true, supportsCalendar: true, supportsFiles: true, touch: phone, phone }).map((s) => s.id);
     for (const id of ['sidebar', 'keywords', 'demo-banner', 'quota']) {
       expect(ids(false), id).toContain(id);
       expect(ids(true), id).not.toContain(id);
@@ -254,7 +254,7 @@ describe('tour text on a phone', () => {
     const { resolve } = await import('path');
     const en = JSON.parse(readFileSync(resolve(__dirname, '../../../locales/en/common.json'), 'utf-8'));
     const text = (key: string) => key.split('.').reduce((o: Record<string, unknown>, k) => o[k] as Record<string, unknown>, en) as unknown as string;
-    const steps = getTourSteps({ isDemoMode: true, supportsCalendar: true, supportsWebDAV: true, touch: true, phone: true });
+    const steps = getTourSteps({ isDemoMode: true, supportsCalendar: true, supportsFiles: true, touch: true, phone: true });
     const sided = steps
       .map((s) => text(s.phoneDescriptionKey ?? s.descriptionKey))
       .filter((d) => /\b(left|right)\b/i.test(d));

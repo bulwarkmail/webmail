@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { jmapErrorProperties, jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 
 const mockContact = {
   id: 'contact-1',

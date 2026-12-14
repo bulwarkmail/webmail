@@ -20,6 +20,8 @@ export const LITE_FORCED_FLAGS = {
   oauthOnly: false,
   oauthPasswordFallbackEnabled: false,
   autoSsoEnabled: false,
+  bookingPagesEnabled: false,
+  meetingPollsEnabled: false,
   settingsSyncEnabled: false,
   stalwartFeaturesEnabled: false,
   stalwartJmapPassthroughEnabled: false,
@@ -34,6 +36,10 @@ function bool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+/**
+ * Trims whitespace as well as trailing slashes, unlike
+ * withoutTrailingSlashes: config.json may be edited by hand.
+ */
 function trimUrl(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
@@ -162,7 +168,6 @@ export function applyLitePolicy(raw: unknown): SettingsPolicy {
       ...LITE_PINNED_FEATURES,
     },
     forceEnabledPlugins: [],
-    approvedPlugins: [],
     forceEnabledThemes: [],
     defaultSidebarApps: liteSidebarApps(input.defaultSidebarApps),
     organisation: sanitizeOrganisationPolicy(input.organisation),

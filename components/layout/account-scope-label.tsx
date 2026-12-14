@@ -9,7 +9,7 @@ import { sortDefaultFirst } from "@/lib/account-utils";
 import { useDesktopPolicy } from "@/lib/desktop/policy";
 import { accountRefusedByDesktopPolicy } from "@/lib/desktop/refused-accounts";
 import { toUnicodeEmail } from "@/lib/idn";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 
