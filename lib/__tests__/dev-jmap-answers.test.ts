@@ -7,6 +7,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+// The seeded calendar puts its events at local times of the machine it runs
+// on. The answers below were recorded in this zone; set before the server
+// module loads, so they are the same on a machine in any zone.
+vi.hoisted(() => { process.env.TZ = 'Europe/Berlin'; });
+
 vi.mock('@/lib/admin/third-party-mode', () => ({ isNoThirdPartyTrafficOn: async () => false }));
 
 type Handler = (request: Request, ctx: { params: Promise<{ path: string[] }> }) => Promise<Response>;
