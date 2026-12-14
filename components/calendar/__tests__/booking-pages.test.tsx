@@ -98,3 +98,15 @@ it("requires explicit approval and opens a separate invitation draft",async () =
   expect(schedule).toHaveBeenCalledWith(expect.objectContaining({title:page.title,utcStart:new Date(start).toISOString(),
     locations:{place:expect.objectContaining({name:"Room 4"})}}));
 });
+
+it("shows the booking pages in the user's language (#2126)", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({owner:"org", pages:[page]})));
+  render(<NextIntlClientProvider locale="de" messages={de}><BookingPages slot={1} client={null} onClose={vi.fn()} schedule={vi.fn()}/></NextIntlClientProvider>);
+  expect(await screen.findByText("Consultation (veröffentlicht)")).toBeVisible();
+  expect(screen.getByRole("dialog", {name:"Buchungsseiten"})).toBeVisible();
+  expect(screen.getByText("Neue Buchungsseite")).toBeVisible();
+  fireEvent.click(screen.getByText("Consultation (veröffentlicht)"));
+  expect(screen.getByText("pat@example.org (wartet auf Zusage)")).toBeVisible();
+  expect(screen.getByText("Prüfen und zusagen")).toBeVisible();
+  expect(screen.queryByText(/Check and approve|New booking page|published/)).toBeNull();
+});
