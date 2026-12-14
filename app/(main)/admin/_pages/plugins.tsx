@@ -154,7 +154,7 @@ export function PluginsPage() {
               Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
             </p>
           )}
-          <PluginSigningNotices status={signingStatus} reload={reloadSigning} confirm={confirm} setMessage={setMessage} />
+          <PluginSigningNotices status={signingStatus} reload={reloadSigning} ask={confirm} setMessage={setMessage} />
           <SettingItem label="Plugins" description="Load and run plugins for users at all. Off hides the plugin system everywhere.">
             <ToggleSwitch checked={pluginsEnabled} onChange={(v) => setFeature('pluginsEnabled', v)} />
           </SettingItem>

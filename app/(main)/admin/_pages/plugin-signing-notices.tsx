@@ -37,7 +37,7 @@ interface Question {
 interface Props {
   status: PluginSigningStatus | null;
   reload: () => void;
-  confirm: (question: Question) => boolean | Promise<boolean>;
+  ask: (question: Question) => boolean | Promise<boolean>;
   setMessage: (message: { type: 'success' | 'error'; text: string } | null) => void;
 }
 
@@ -138,7 +138,7 @@ function RefusedRow({ plugin, signing, onSign }: { plugin: RefusedPlugin; signin
 }
 
 /** One line per thing the admin has to know about plugin signing, and the refused plugins with "Sign as installed". */
-export function PluginSigningNotices({ status, reload, confirm, setMessage }: Props) {
+export function PluginSigningNotices({ status, reload, ask, setMessage }: Props) {
   const [signing, setSigning] = useState(false);
   const describe = useDescribe();
   if (!status || status.state === 'none') return null;
@@ -194,7 +194,7 @@ export function PluginSigningNotices({ status, reload, confirm, setMessage }: Pr
           confirmText: 'Sign as installed',
           cancelText: 'Cancel',
         };
-    if (!(await confirm(question))) return;
+    if (!(await ask(question))) return;
     setSigning(true);
     try {
       const res = await apiFetch('/api/admin/plugin-signing', {
