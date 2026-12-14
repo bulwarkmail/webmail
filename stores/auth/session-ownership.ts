@@ -3,6 +3,8 @@ import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { generateAccountId } from '@/lib/account-utils';
 import { sortIdentities } from '@/lib/identity-order';
 import { clearSlotCredentials } from './slot-credentials';
+import { requireAccountSignIn } from './account-eviction';
+import type { AuthGet } from './types';
 
 /** Whose session a connected client is: the checks against signing in to the wrong account. */
 
@@ -107,8 +109,20 @@ export function signInTarget(serverUrl: string, accountId?: string | null): Acco
   return account;
 }
 
+/**
+ * A "sign in again" writes its tokens to its account's slot. Another tab may
+ * have removed the account and given that slot to another one meanwhile:
+ * then nothing of this sign-in may go there. Run right before each request
+ * that writes the slot's cookies.
+ */
+export function slotTakenFrom(target: AccountEntry | undefined, slot: number): boolean {
+  if (!target) return false;
+  const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === slot);
+  return !!owner && owner.id !== target.id;
+}
+
 /** A targeted sign-in must not revive a removed entry or reveal another login's mail. */
-export async function verifySignInTarget(client: JMAPClient, target: AccountEntry | undefined): Promise<void> {
+export async function verifySignInTarget(get: AuthGet, client: JMAPClient, target: AccountEntry | undefined): Promise<void> {
   if (!target) return;
   const candidates = await connectedAccountCandidates(client, target.serverUrl);
   const accepted = new Set([target.id, ...(target.serverIdentifiers ?? []), generateAccountId(target.email, target.serverUrl)]);
@@ -120,7 +134,23 @@ export async function verifySignInTarget(client: JMAPClient, target: AccountEntr
     const owner = useAccountStore.getState().accounts.find((account) => account.cookieSlot === target.cookieSlot);
     if (!owner || (owner.id === target.id && owner.awaitingSignIn)) {
       await clearSlotCredentials(target.cookieSlot, true);
+    } else if (owner.id !== target.id) {
+      await releaseTakenSlot(get, owner);
     }
     throw new Error('Invalid username or password');
+  }
+}
+
+/**
+ * The slot went to another account while this sign-in wrote to it: its
+ * refresh token and Stalwart context may now be the target's. They all go,
+ * and the slot's owner signs in again rather than run on them.
+ */
+async function releaseTakenSlot(get: AuthGet, owner: AccountEntry): Promise<void> {
+  await clearSlotCredentials(owner.cookieSlot, true);
+  if (owner.id === get().activeAccountId) {
+    await get().logout({ endProviderSession: false, keepLocalData: true });
+  } else {
+    await requireAccountSignIn(owner.id, get().client);
   }
 }

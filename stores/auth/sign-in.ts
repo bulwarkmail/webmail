@@ -16,7 +16,7 @@ import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, e
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { signInGenerations, targetGenerations, trackSignInTarget, signInTarget, verifySignInTarget } from './session-ownership';
+import { signInGenerations, targetGenerations, trackSignInTarget, signInTarget, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -179,13 +179,14 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           ? (accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot())
           : accountStore.getNextCookieSlot();
         await waitForCredentialCleanup(cookieSlot);
+        if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
 
         const { client, token, tokenLoginUnavailable } = await connectWithPassword(get, {
           serverUrl, username, password, totp, rememberMe: !!rememberMe, cookieSlot, accountId,
         });
         const upgradedToOAuth = token !== null;
 
-        await verifySignInTarget(client, target);
+        await verifySignInTarget(get, client, target);
 
         // The remembered session only matters for the next visit, so the
         // sign-in doesn't wait for it (sign-out waits for its write). In
@@ -251,7 +252,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           throw err;
         }
 
-        await verifySignInTarget(client, target);
+        await verifySignInTarget(get, client, target);
         const username = target?.username || client.getSessionUsername() || client.getUsername();
         if (!username) throw new Error('The server did not name the account');
 
@@ -259,6 +260,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountId = generateAccountId(username, serverUrl);
         const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
         await waitForCredentialCleanup(cookieSlot);
+        if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
 
         // Lite keeps the token with the tab either way, like its Basic
         // sessions; the regular build only when asked to remember it, or
@@ -315,6 +317,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         // The login page parks "Remember me" when the box is offered.
         const remember = readParkedRemember();
         await waitForCredentialCleanup(slot);
+        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
 
         const tokenRes = await exchangeOAuthCode({ serverUrl, code, codeVerifier, redirectUri, slot, serverId, remember, iss });
 
@@ -332,7 +335,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         await client.connect();
 
         const jmapUsername = client.getUsername();
-        await verifySignInTarget(client, target);
+        await verifySignInTarget(get, client, target);
         const ordered = orderIdentities(await client.getIdentities(), jmapUsername);
         // For OAuth/OIDC, the JMAP session account name may be the
         // preferred_username claim rather than the real email address.
@@ -413,6 +416,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
         const slot = target?.cookieSlot ?? accountStore.getNextCookieSlot();
         await waitForCredentialCleanup(slot);
+        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
 
         // SSO token exchange and config fetch are independent - fire both
         // up front and let them resolve in parallel.
@@ -469,6 +473,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
         const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
         await waitForCredentialCleanup(slot);
+        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
         const res = await apiFetch('/api/auth/desktop-handoff/redeem', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -522,6 +527,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           return { kind: 'failed' };
         }
         await waitForCredentialCleanup(slot);
+        if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
         const res = await apiFetch('/api/auth/handoff/web-app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -578,13 +584,14 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       trackSignInTarget(account);
       const { serverUrl, username, cookieSlot } = account;
       await waitForCredentialCleanup(cookieSlot);
+      if (slotTakenFrom(account, cookieSlot)) return false;
       if (await precheckCredentials(serverUrl, { username, password })) return false;
       const client = new JMAPClient(serverUrl, username, password);
       try {
         await client.connect();
-        await verifySignInTarget(client, account);
+        await verifySignInTarget(get, client, account);
         await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-        await verifySignInTarget(client, account);
+        await verifySignInTarget(get, client, account);
       } catch (err) {
         debug.error(`Failed to sign in to restored account ${accountId}:`, err);
         client.disconnect();

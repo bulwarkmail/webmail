@@ -139,7 +139,7 @@ export async function adoptProviderSession(
   await client.connect();
 
   const jmapUsername = client.getUsername();
-  await verifySignInTarget(client, target);
+  await verifySignInTarget(get, client, target);
   const identities = orderIdentities(await client.getIdentities(), typed || jmapUsername);
   // For SSO/OIDC, the JMAP session account name may be the
   // preferred_username claim rather than the real email address.
@@ -243,7 +243,7 @@ export async function activateSession(
   const { primaryIdentity } = storeIdentities(identities);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
-  await verifySignInTarget(client, target);
+  await verifySignInTarget(get, client, target);
   holdClient(accountId, client);
   bindClientStatusHandlers(client, set, get, accountId);
 
