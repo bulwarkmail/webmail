@@ -118,5 +118,3 @@ export function createLoginBrowserSignInActions(page: LoginPage & LoginSuggestio
   const browserSignInPrimary = browserSignInShown && !formSignInPreferred;
   return { showBrowserSignInOutcome, handleBrowserSignIn, browserSignInShown, formSignInPreferred, browserSignInPrimary };
 }
-
-export type LoginBrowserSignInActions = ReturnType<typeof createLoginBrowserSignInActions>;

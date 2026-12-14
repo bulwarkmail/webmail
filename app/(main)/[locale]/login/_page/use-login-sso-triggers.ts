@@ -66,5 +66,3 @@ export function useLoginSsoTriggers(page: LoginTarget & LoginConfig & LoginServe
   });
   return { ssoForAccount, setSsoForAccount, handleOAuthLoginRef, ssoRequested, ssoRequestTriggered, startLiteOAuthRef, liteHintSsoTriggered };
 }
-
-export type LoginSsoTriggers = ReturnType<typeof useLoginSsoTriggers>;

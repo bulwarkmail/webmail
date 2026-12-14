@@ -752,10 +752,3 @@ export async function getThemeCSS(id: string): Promise<string | null> {
   if (!EXTENSION_ID_RE.test(id)) return null;
   return readThemeAsset(`${id}.css`);
 }
-
-/** Forget the registries this replica keeps for an outage (tests). */
-export function resetRegistryCacheForTests(): void {
-  const g = registryGlobals();
-  g.lastGood.clear();
-  g.queues.clear();
-}

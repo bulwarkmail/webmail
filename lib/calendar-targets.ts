@@ -141,11 +141,6 @@ export function preferredTarget(
     ?? targets[0];
 }
 
-/** The key `preferredTarget` remembers a pick under. */
-export function rememberKey(calendar: Pick<Calendar, 'localAccountId'>): string {
-  return calendarAccountKey(calendar);
-}
-
 /**
  * Each account's default calendar in a colour of its own (pim-p2-3). Both
  * Stalwarts give every new account's default calendar the same blue, so two
