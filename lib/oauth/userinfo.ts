@@ -87,11 +87,6 @@ export async function userinfoEndpoint(serverId?: string | null): Promise<string
   }
 }
 
-/** For tests: forget the discovered endpoints. */
-export function resetUserinfoCacheForTests(): void {
-  endpointCache.clear();
-}
-
 /**
  * The provider's claims about the token in `authHeader`, or null: no bearer
  * token, no usable endpoint, a token the provider refuses, or an answer that

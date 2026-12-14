@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 
 // The in-app notification list behind the bell: what plugins showed with
 // api.notifications.show and the app's own error and warning toasts. Kept in

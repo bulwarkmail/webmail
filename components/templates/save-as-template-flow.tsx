@@ -15,7 +15,8 @@ import { isOwnMail, isTooLargeToSync, templateDraftFromEmail, type TemplateDraft
 import { debug } from '@/lib/debug';
 import { stripSubjectPrefixes } from '@/lib/subject-prefix';
 import { useAuthStore } from '@/stores/auth-store';
-import { mailboxesInView, resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { mailboxesInView, resolveEmailBlobContext } from '@/stores/email/routing';
 import { useSaveAsTemplateStore } from '@/stores/save-as-template-store';
 import { toast } from '@/stores/toast-store';
 

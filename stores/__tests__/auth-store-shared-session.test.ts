@@ -52,15 +52,15 @@ vi.mock('@/lib/jmap/client', () => {
     getAccountId() { return 'acct'; }
     isOfflineOnly() { return false; }
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError };
+  return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
 import { openPopoutChannel, type PopoutChannel } from '@/lib/popout/channel';
 import { credentialFingerprint, sealFor } from '@/lib/popout/sealed';
 import { useAccountStore } from '@/stores/account-store';
-import { SHARED_SESSION_ENDED_EVENT, useAuthStore } from '@/stores/auth-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { SHARED_SESSION_ENDED_EVENT } from '@/stores/auth/token-refresh';
 import { SIGNED_OUT_KEY } from '@/lib/sign-out-cleanup';
 
 const account = (id: string, slot: number, over: Record<string, unknown> = {}) => ({
@@ -79,7 +79,7 @@ function startMainWindow(answer: (request: { accountId?: string; rejectedFingerp
     if (message.type !== 'session-request') return;
     requests.push({ accountId: message.accountId, rejectedFingerprint: message.rejectedFingerprint });
     const result = answer(message);
-    if (result) void sealFor(message.publicKey, result).then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed }));
+    if (result) void sealFor(message.publicKey, result).then((sealed) => main?.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
   });
 }
 

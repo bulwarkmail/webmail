@@ -17,7 +17,7 @@ import {
   movedEventUpdates,
   userOrganizes,
 } from '@/lib/calendar-participants';
-import { jmapError, jmapSetError } from '@/lib/jmap/jmap-error';
+import { jmapError, jmapSetError } from '@/lib/jmap/core/errors';
 
 function makeEvent(
   participants: Record<string, Partial<CalendarParticipant>> | null = null,

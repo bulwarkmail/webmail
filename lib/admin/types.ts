@@ -25,9 +25,22 @@ export interface AdminStateData {
   sessionGeneration?: number;
   /** Tokens signed out by a logout, by id, with the exp they would have run until. */
   revokedSessions?: Record<string, number>;
+  adminSessions?: Record<string, AdminSessionRecord>;
+}
+
+export interface AdminSessionRecord {
+  delegationVersion?: string;
+  name?: string;
+  via: AdminSignInRoute | 'password' | 'unknown';
+  client: string;
+  started: number;
+  active: number;
+  expires: number;
 }
 
 export interface AdminSessionPayload {
+  caseIdentity?: { issuer: string; account: string };
+  delegation?: import('./delegation').Delegation;
   role: 'admin';
   iat: number;
   exp: number;
@@ -59,6 +72,7 @@ export type AdminSignInRoute = 'superuser' | 'account_list' | 'group';
 
 /** Who an audit entry is by: the session's account, or the shared admin password. */
 export interface AuditActor {
+  delegated?: boolean;
   name?: string;
   via: 'password' | AdminSignInRoute;
 }
@@ -242,12 +256,6 @@ export interface SettingsPolicy {
   themePolicy: ThemePolicy;
   /** Plugin IDs that are force-enabled (users cannot disable) */
   forceEnabledPlugins: string[];
-  /** Plugin IDs that have been approved by admin (users can enable) */
-  /**
-   * @deprecated Never had a writer, and approving an id approved any code
-   * under it. Approvals are per package now (lib/admin/plugin-approvals.ts).
-   */
-  approvedPlugins: string[];
   /** Theme IDs that are force-enabled (users cannot deactivate) */
   forceEnabledThemes: string[];
   /**
@@ -310,7 +318,6 @@ export const DEFAULT_POLICY: SettingsPolicy = {
   defaults: {},
   themePolicy: { ...DEFAULT_THEME_POLICY },
   forceEnabledPlugins: [],
-  approvedPlugins: [],
   forceEnabledThemes: [],
   pushRelays: [],
   pushRelayUrl: '',
@@ -320,9 +327,15 @@ export const DEFAULT_POLICY: SettingsPolicy = {
   directoryHiddenLocalparts: [],
 };
 
+export const AUDIT_OUTCOMES = ['success', 'failure', 'denied', 'unknown'] as const;
+export type AuditOutcome = typeof AUDIT_OUTCOMES[number];
+
 export interface AuditEntry {
   ts: string;
   action: string;
+  outcome: AuditOutcome;
+  /** Shared with the server log and the request trace. Absent on older entries. */
+  correlationId?: string;
   detail: Record<string, unknown>;
   ip: string;
   /** The admin session the action ran in; absent when it ran in none. */
@@ -526,11 +539,16 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // server entry marked extraAccountOnly gets (#1687, lib/auth/extra-account.ts).
   loginGrantSecret: { envVar: 'LOGIN_GRANT_SECRET', fileEnvVar: 'LOGIN_GRANT_SECRET_FILE', fileKey: 'loginGrantSecretFile', type: 'string', defaultValue: '' },
   extensionDirectoryUrl: { envVar: 'EXTENSION_DIRECTORY_URL', type: 'url', defaultValue: 'https://extensions.bulwarkmail.org' },
-  // Root keys (base64 raw Ed25519, comma-separated) a self-hosted extension
-  // directory signs its keyring with. The official directory's are built in
-  // (lib/admin/directory-keys.ts); with none known, marketplace bundles are
-  // installed without a signature check.
+  // Root keys a self-hosted extension directory signs its keyring with,
+  // comma-separated: base64 raw Ed25519, or mldsa65-ed25519:<base64> for a
+  // post-quantum root, which holds the directory to post-quantum signatures.
+  // The official directory's are built in (lib/admin/directory-keys.ts); with
+  // none known, marketplace bundles are installed without a signature check.
   extensionDirectoryRootKeys: { envVar: 'EXTENSION_DIRECTORY_ROOT_KEYS', type: 'string', defaultValue: '' },
+  // "Require post-quantum signatures": whether a self-hosted directory with
+  // only Ed25519 root keys is refused. 'auto' is off before 2030-01-01 and on
+  // from then (lib/admin/directory-keys.ts requirePostQuantumSignatures).
+  extensionDirectoryRequirePostQuantum: { envVar: 'EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM', type: 'enum', defaultValue: 'auto', enumValues: ['auto', 'on', 'off'] },
   // 'beta' also offers pre-release versions from the marketplace.
   extensionDirectoryChannel: { envVar: 'EXTENSION_DIRECTORY_CHANNEL', type: 'enum', defaultValue: 'stable', enumValues: ['stable', 'beta'] },
   // Connector links (connector.bulwarkmail.org): docs and the extension

@@ -8,6 +8,7 @@ import { resetListFilters, setListFilterActive, setPluginListFilters } from '@/l
 import { confirmGroups, resetConfirmedGroups } from '@/lib/plugin-sandbox/account-kind';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // Plugins' list filters (api.ui.setListFilters): a filter the user turned on
 // is part of the folder's query, only in the folders it applies to, and
@@ -31,7 +32,7 @@ async function signIn(c: IJMAPClient) {
 }
 
 function client(rows: Email[] = []) {
-  return {
+  return makeClientDouble({
     getEmails: vi.fn(async () => ({ emails: rows, total: rows.length, hasMore: false, state: 's' })),
     getThreads: vi.fn(async () => []),
     getAccountId: () => 'ci',
@@ -39,7 +40,7 @@ function client(rows: Email[] = []) {
     getSharedAccounts: () => [{ id: 'ci', name: 'org-alice@example.org', isPrimary: true, capabilities: { mail: true } }, { id: 'ch', name: 'org-team@example.org', isPrimary: false, capabilities: { mail: true } }],
     getPrincipalTypes: async () => ({ ch: 'group' }),
     batchUpdateKeywords: vi.fn(async () => undefined),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 beforeEach(() => {
@@ -132,7 +133,7 @@ describe('plugin list filters in the folder query', () => {
   });
 
   it('applies nothing to a team folder before the server confirmed it is a group', async () => {
-    const c = { ...client(), getPrincipalTypes: async () => null } as unknown as IJMAPClient;
+    const c = makeClientDouble({ ...client(), getPrincipalTypes: async () => null }) as unknown as IJMAPClient;
     await signIn(c);
     setListFilterActive('team-inbox:open');
     await useEmailStore.getState().fetchEmails(c, 'ch:a');

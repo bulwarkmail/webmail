@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { useCalendarStore, type ICalSubscription } from "@/stores/calendar-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import type { ICalSubscription } from "@/stores/calendar/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
 import { toast } from "@/stores/toast-store";
 

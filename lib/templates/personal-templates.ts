@@ -16,7 +16,8 @@ import { IS_LITE } from '@/lib/lite';
 import { getCachedConfig } from '@/hooks/use-config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTemplateStore } from '@/stores/template-store';
-import { isSettingsLoadSettled, readSettingsOwner, useSettingsStore } from '@/stores/settings-store';
+import { isSettingsLoadSettled, readSettingsOwner } from '@/stores/settings-owner';
+import { useSettingsStore } from '@/stores/settings-store';
 import {
   notifyPersonalChange,
   onPersonalChange,

@@ -6,7 +6,7 @@ import { Check, Mail, MailOpen, Paperclip, RotateCcw, Star, Tag } from "@/compon
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { activeFilterCount, type SearchFilters } from "@/lib/jmap/search-utils";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** How a change runs the search: straight away, or after typing pauses. */
 export type FilterChangeMode = "now" | "debounced";

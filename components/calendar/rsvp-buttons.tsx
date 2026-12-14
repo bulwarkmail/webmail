@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Button, type ButtonSize } from "@/components/ui/button";
 import { Check } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarParticipant } from "@/lib/jmap/types";
 
 type Status = CalendarParticipant["participationStatus"];

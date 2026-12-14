@@ -183,8 +183,10 @@ vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtmlForDisplay: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
   sanitizePluginBodyHtml: (v: string) => v,
+}));
+vi.mock('@/lib/html-escape', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/html-escape')>()),
   escapeHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
 }));
 const progress = vi.hoisted(() => ({ report: null as null | ((loaded: number, total: number) => void) }));
 vi.mock('@/lib/upload-progress', () => ({

@@ -29,6 +29,7 @@
  * app's window, so that goes for app windows too. Only a bridge skips it.
  */
 
+import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
 import { stripBidiControls } from '@/lib/bidi';
 import { matchSurface } from '@/lib/deep-links';
 import { cleanMailtoBody, cleanMailtoSubject } from '@/lib/protocol-handlers/mailto';
@@ -106,17 +107,6 @@ function setTabKey(id: string, key: string | null): void {
   if (key) keys[id] = key;
   else delete keys[id];
   writeTabKeys(keys);
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
 }
 
 /** A 12-byte IV, then the AES-GCM ciphertext. */
@@ -213,7 +203,7 @@ async function writeStored(handoff: Handoff): Promise<void> {
       await deleteEntry(cache, prefix);
       return;
     }
-    setTabKey(handoff.id, toBase64Url(rawKey));
+    setTabKey(handoff.id, bytesToBase64Url(rawKey));
   } catch {
     // Quota, or no Cache API here: the handoff stays in memory only.
     await deleteStored(handoff.id);
@@ -441,7 +431,7 @@ async function openStored(id: string, encodedKey: string): Promise<StoredContent
     }
     const sealedResponse = await cache.match(`${prefix}sealed`);
     if (!sealedResponse) return null;
-    const key = await crypto.subtle.importKey('raw', fromBase64Url(encodedKey), 'AES-GCM', false, ['decrypt']);
+    const key = await crypto.subtle.importKey('raw', base64UrlToBytes(encodedKey), 'AES-GCM', false, ['decrypt']);
     const contents = JSON.parse(new TextDecoder().decode(await unseal(key, await sealedResponse.arrayBuffer()))) as {
       title?: string; text?: string; url?: string; files?: Array<{ name: string; type?: string }>;
     };

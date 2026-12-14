@@ -1,5 +1,8 @@
 import { toast } from "@/stores/toast-store";
-import { useEmailStore, resolveEmailActionContext, resolveSelectedEmails, type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { resolveEmailActionContext } from "@/stores/email/routing";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { type EmailRestoreBatch, type CrossAccountMoveReceipt } from "@/stores/email/types";
 import type { ToastAction } from "@/components/ui/toast";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Email } from "@/lib/jmap/types";

@@ -24,8 +24,7 @@ import {
 import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
-
-export const EXTENSION_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 
 /** No real plugin or theme needs more files than this. */
 export const MAX_ZIP_ENTRIES = 200;
@@ -581,7 +580,7 @@ function validateBaseManifest(manifest: Record<string, unknown>): string[] {
   if (!manifest.type || typeof manifest.type !== 'string') errors.push('Missing or invalid "type"');
 
   // Validate ID format (alphanumeric + hyphens)
-  if (manifest.id && typeof manifest.id === 'string' && !/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(manifest.id)) {
+  if (manifest.id && typeof manifest.id === 'string' && !EXTENSION_ID_RE.test(manifest.id)) {
     errors.push('ID must be lowercase alphanumeric with hyphens, min 2 chars');
   }
 

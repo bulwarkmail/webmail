@@ -4,8 +4,9 @@ import { NextRequest } from 'next/server';
 
 // What the catch-all of a sign-in, session, hand-off or pairing route logs:
 // the error's message, except a JSON parser's. A parser quotes the text it
-// read, here a request body with a password in it or a stored record with
-// tokens, so the log gets a fixed message instead.
+// read, here a stored record with tokens or the admin config, so the log
+// gets a fixed message instead. (A request body that isn't JSON never gets
+// that far: those routes answer it with 400.)
 
 const SECRET = 'TOKEN-SECRET';
 const hoisted = vi.hoisted(() => ({
@@ -16,6 +17,8 @@ const hoisted = vi.hoisted(() => ({
   explode: false,
   /** Settings a case turns on. */
   config: {} as Record<string, unknown>,
+  /** Reading the admin config fails like a garbled config.json. */
+  configGarbled: false,
 }));
 
 vi.mock('@/lib/logger', () => {
@@ -25,8 +28,11 @@ vi.mock('@/lib/logger', () => {
 vi.mock('@/lib/auth/session-secret', () => ({ getSessionSecret: () => 's'.repeat(64), hasSessionSecret: () => true }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
-    ensureLoaded: async () => {},
-    get: (key: string, fallback?: unknown) => (key in hoisted.config ? hoisted.config[key] : key === 'jmapServerUrl' ? 'https://mail.example' : fallback),
+    ensureLoaded: async () => { if (hoisted.configGarbled) throw hoisted.garbled(); },
+    get: (key: string, fallback?: unknown) => {
+      if (hoisted.configGarbled) throw hoisted.garbled();
+      return key in hoisted.config ? hoisted.config[key] : key === 'jmapServerUrl' ? 'https://mail.example' : fallback;
+    },
     getPolicy: () => ({}),
   },
 }));
@@ -66,8 +72,7 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
 }));
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty', 'content-type': 'application/json', origin: 'https://webmail.example' };
-/** Short enough for the parser to quote it whole. */
-const GARBLED_BODY = `{"p":${SECRET}}`;
+const SIGN_IN = { serverUrl: 'https://mail.example', username: 'u', password: 'p' };
 const CHALLENGE = 'c'.repeat(43);
 const CODE = 'a'.repeat(64);
 
@@ -79,8 +84,8 @@ const post = (path: string, body: unknown, headers: Record<string, string> = SAM
 const get = (path: string, method = 'GET') => new NextRequest(`https://webmail.example${path}`, { method, headers: SAME_ORIGIN });
 
 const cases: Array<[string, () => Promise<Response>]> = [
-  ['password sign-in, a body that is not JSON', async () => (await import('@/app/api/auth/session/route')).POST(post('/api/auth/session', GARBLED_BODY))],
-  ['two-factor sign-in, a body that is not JSON', async () => (await import('@/app/api/auth/totp-token-exchange/route')).POST(post('/api/auth/totp-token-exchange', GARBLED_BODY))],
+  ['password sign-in, the config garbled', async () => { hoisted.configGarbled = true; return (await import('@/app/api/auth/session/route')).POST(post('/api/auth/session', SIGN_IN)); }],
+  ['two-factor sign-in, the config garbled', async () => { hoisted.configGarbled = true; return (await import('@/app/api/auth/totp-token-exchange/route')).POST(post('/api/auth/totp-token-exchange', SIGN_IN)); }],
   ['session restore', async () => { hoisted.explode = true; return (await import('@/app/api/auth/session/route')).GET(get('/api/auth/session')); }],
   ['session credentials', async () => { hoisted.explode = true; return (await import('@/app/api/auth/session/route')).PUT(get('/api/auth/session', 'PUT')); }],
   ['sign-out', async () => { hoisted.explode = true; return (await import('@/app/api/auth/session/route')).DELETE(get('/api/auth/session', 'DELETE')); }],
@@ -95,8 +100,8 @@ const cases: Array<[string, () => Promise<Response>]> = [
   ['pairing redeem', async () => (await import('@/app/api/auth/pair/redeem/route')).POST(post('/api/auth/pair/redeem', { pairing_code: CODE }))],
   ['pairing status', async () => (await import('@/app/api/auth/pair/status/route')).GET(get(`/api/auth/pair/status?id=${'b'.repeat(32)}`))],
   ['pairing token proxy', async () => (await import('@/app/api/auth/pair/token/route')).POST(post('/api/auth/pair/token', 'grant_type=refresh_token&refresh_token=sealed', { ...SAME_ORIGIN, 'content-type': 'application/x-www-form-urlencoded' }))],
-  ['auth context, a body that is not JSON (it carries the Authorization value)', async () => (await import('@/app/api/auth/stalwart-context/route')).POST(post('/api/auth/stalwart-context', GARBLED_BODY))],
-  ['SSO start, a body that is not JSON', async () => (await import('@/app/api/auth/sso/start/route')).POST(post('/api/auth/sso/start', GARBLED_BODY))],
+  ['auth context, the config garbled', async () => { hoisted.configGarbled = true; return (await import('@/app/api/auth/stalwart-context/route')).POST(post('/api/auth/stalwart-context', { serverUrl: 'https://mail.example', username: 'u', authHeader: 'Basic dTpw' })); }],
+  ['SSO start, the config garbled', async () => { hoisted.configGarbled = true; return (await import('@/app/api/auth/sso/start/route')).POST(post('/api/auth/sso/start', { redirect_uri: 'https://webmail.example/auth/callback' })); }],
 ];
 
 /** Routes that answer without a 5xx and still log the error. */
@@ -132,6 +137,7 @@ describe('what a sign-in, session, hand-off or pairing route logs of a garbled b
     hoisted.logged.length = 0;
     hoisted.explode = false;
     hoisted.config = {};
+    hoisted.configGarbled = false;
   });
 
   it.each(cases)('%s: a fixed message, nothing of the text', async (_name, call) => {
@@ -145,11 +151,12 @@ describe('what a sign-in, session, hand-off or pairing route logs of a garbled b
     expectFixedMessage();
   });
 
-  it("the desktop app's discovery, a body that is not JSON: a fixed message, nothing of the text", async () => {
+  it("the desktop app's discovery, the config garbled: a fixed message, nothing of the text", async () => {
     vi.stubEnv('NEXT_PUBLIC_BULWARK_DESKTOP', '1');
     vi.resetModules();
     try {
-      const res = await (await import('@/app/api/auth/desktop-oauth/route')).POST(post('/api/auth/desktop-oauth', GARBLED_BODY));
+      hoisted.configGarbled = true;
+      const res = await (await import('@/app/api/auth/desktop-oauth/route')).POST(post('/api/auth/desktop-oauth', { serverUrl: 'https://mail.example', redirectUri: 'http://127.0.0.1:53682/bulwark-desktop/callback' }));
       expect(res.status).toBe(503);
       expectFixedMessage();
     } finally {

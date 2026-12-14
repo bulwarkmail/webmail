@@ -1,0 +1,1158 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`add account > OAuth while another account is active 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+    {
+      "authMode": "oauth",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 1,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": true,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "oauth",
+    "error": null,
+    "hasAccessToken": true,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "calendar-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "identity:identities",
+    "account:accounts",
+    "account:accounts",
+    "account:activeAccountId",
+    "auth:accessToken,activeAccountId,authMode,client,identities,isLoading,primaryIdentity,tokenExpiresAt,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/token?slot=1",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`add account > password while another account is active 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 1,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "b@example.com@mail.example.com",
+      ],
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "calendar-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "identity:identities",
+    "account:accounts",
+    "account:accounts",
+    "account:activeAccountId",
+    "auth:activeAccountId,client,identities,isLoading,primaryIdentity,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/verify",
+    "POST /api/auth/session?slot=1",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`add account > token while another account is active 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+    {
+      "authMode": "token",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 1,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "b@example.com@mail.example.com",
+      ],
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "token",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "calendar-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "identity:identities",
+    "account:accounts",
+    "account:accounts",
+    "account:activeAccountId",
+    "auth:activeAccountId,authMode,client,identities,isLoading,primaryIdentity,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/verify",
+    "POST /api/auth/session?slot=1",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`restore > from the remembered slots after a reload 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": false,
+      "providerSession": undefined,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "a@example.com",
+    },
+    {
+      "authMode": "oauth",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 1,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": false,
+      "providerSession": undefined,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": true,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "auth:restoringAccounts",
+    "account:",
+    "auth:client,isAuthenticated,isLoading,rememberMe,serverUrl,username",
+    "identity:identities",
+    "auth:identities,primaryIdentity",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+    "auth:connectedAccountsRevision,restoringAccounts",
+  ],
+  "registryMatchesStore": true,
+  "requests": [],
+  "sessionStorage": [],
+}
+`;
+
+exports[`restore > the legacy single-account Basic session 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": false,
+      "providerSession": undefined,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "a@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": true,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "account:accounts,activeAccountId,defaultAccountId",
+    "auth:isLoading",
+    "account:",
+    "auth:activeAccountId,client,isLoading",
+    "identity:identities",
+    "auth:identities,primaryIdentity",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "PUT /api/auth/session",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`restore > the legacy single-account OAuth session 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": false,
+      "providerSession": undefined,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "a@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": true,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "account:accounts,activeAccountId,defaultAccountId",
+    "auth:isLoading",
+    "account:",
+    "auth:activeAccountId,authMode,client,isLoading,username",
+    "identity:identities",
+    "auth:identities,primaryIdentity",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "PUT /api/auth/session",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-in > OAuth 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "oauth",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": true,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "oauth",
+    "error": null,
+    "hasAccessToken": true,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "account:accounts",
+    "account:",
+    "auth:accessToken,activeAccountId,authMode,client,identities,isAuthenticated,isLoading,primaryIdentity,rememberMe,serverUrl,tokenExpiresAt,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/token?slot=0",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-in > password 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": true,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "bulwark-policy-last",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "account:accounts",
+    "account:",
+    "auth:activeAccountId,client,identities,isAuthenticated,isLoading,primaryIdentity,rememberMe,serverUrl,username",
+    "account:accounts",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/verify",
+    "POST /api/auth/session?slot=0",
+    "POST /api/auth/stalwart-context",
+    "GET /api/admin/policy",
+    "GET /api/admin/policy",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-in > password without remember me 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": false,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": false,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "account:accounts",
+    "account:",
+    "auth:activeAccountId,client,identities,isAuthenticated,isLoading,primaryIdentity,serverUrl,username",
+    "account:accounts",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/verify",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-in > server-side SSO 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "oauth",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": true,
+      "rememberMe": true,
+      "serverIdentifiers": undefined,
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "oauth",
+    "error": null,
+    "hasAccessToken": true,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "account:accounts",
+    "account:",
+    "auth:accessToken,activeAccountId,authMode,client,identities,isAuthenticated,isLoading,primaryIdentity,rememberMe,serverUrl,tokenExpiresAt,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/sso/complete",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-in > token 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "token",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "b@example.com@mail.example.com",
+      ],
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "token",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:isLoading",
+    "identity:identities",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "account:accounts",
+    "account:",
+    "auth:activeAccountId,authMode,client,identities,isAuthenticated,isLoading,primaryIdentity,rememberMe,serverUrl,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "POST /api/auth/verify",
+    "POST /api/auth/session?slot=0",
+    "POST /api/auth/stalwart-context",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-out > of all accounts 1`] = `
+{
+  "accounts": [],
+  "activeInAccountStore": null,
+  "auth": {
+    "activeAccountId": null,
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [],
+    "isAuthenticated": false,
+    "primaryIdentity": null,
+    "rememberMe": false,
+    "username": null,
+  },
+  "clients": [],
+  "identityStore": [],
+  "localStorage": [
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:client",
+    "account:accounts,defaultAccountId",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "settings:off",
+    "auth:activeAccountId,identities,isAuthenticated,primaryIdentity,rememberMe,serverUrl,username",
+    "identity:identities",
+    "account:",
+  ],
+  "registryMatchesStore": null,
+  "requests": [
+    "DELETE /api/auth/session?all=true",
+    "DELETE /api/auth/token?all=true",
+  ],
+  "sessionStorage": [
+    "signed_out",
+  ],
+}
+`;
+
+exports[`sign-out > of one of two accounts 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": true,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "calendar-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:client",
+    "account:accounts,activeAccountId",
+    "settings:off",
+    "identity:identities",
+    "identity:identities",
+    "identity:identities",
+    "account:",
+    "auth:activeAccountId,client,identities,primaryIdentity,username",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [
+    "DELETE /api/auth/session?slot=1",
+  ],
+  "sessionStorage": [],
+}
+`;
+
+exports[`sign-out > of the only account 1`] = `
+{
+  "accounts": [],
+  "activeInAccountStore": null,
+  "auth": {
+    "activeAccountId": null,
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [],
+    "isAuthenticated": false,
+    "primaryIdentity": null,
+    "rememberMe": false,
+    "username": null,
+  },
+  "clients": [
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [],
+  "localStorage": [
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "auth:client",
+    "account:accounts,activeAccountId,defaultAccountId",
+    "settings:off",
+    "settings:off",
+    "auth:activeAccountId,identities,isAuthenticated,primaryIdentity,rememberMe,serverUrl,username",
+    "identity:identities",
+    "account:",
+  ],
+  "registryMatchesStore": null,
+  "requests": [
+    "DELETE /api/auth/session?slot=0",
+  ],
+  "sessionStorage": [
+    "signed_out",
+  ],
+}
+`;
+
+exports[`switch > to a connected account 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 1,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "b@example.com@mail.example.com",
+      ],
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "a@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "a@example.com@mail.example.com",
+    "authMode": "basic",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "a@example.com-main",
+      "a@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "a@example.com-main",
+    "rememberMe": true,
+    "username": "a@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "a@example.com-main",
+    "a@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "calendar-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "account:accounts",
+    "settings:off",
+    "identity:identities",
+    "identity:identities",
+    "identity:identities",
+    "account:activeAccountId",
+    "auth:activeAccountId,client,identities,primaryIdentity,username",
+    "settings:load a@example.com",
+    "settings:sync a@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [],
+  "sessionStorage": [],
+}
+`;
+
+exports[`switch > to an account that has to be restored first 1`] = `
+{
+  "accounts": [
+    {
+      "authMode": "basic",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 0,
+      "email": "a@example.com",
+      "hasError": false,
+      "id": "a@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": false,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "a@example.com@mail.example.com",
+      ],
+      "username": "a@example.com",
+    },
+    {
+      "authMode": "oauth",
+      "awaitingSignIn": undefined,
+      "cookieSlot": 1,
+      "email": "b@example.com",
+      "hasError": false,
+      "id": "b@example.com@mail.example.com",
+      "isConnected": true,
+      "providerSession": undefined,
+      "rememberMe": true,
+      "serverIdentifiers": [
+        "b@example.com@mail.example.com",
+      ],
+      "username": "b@example.com",
+    },
+  ],
+  "activeInAccountStore": "b@example.com@mail.example.com",
+  "auth": {
+    "activeAccountId": "b@example.com@mail.example.com",
+    "authMode": "oauth",
+    "error": null,
+    "hasAccessToken": false,
+    "identities": [
+      "b@example.com-main",
+      "b@example.com-alias",
+    ],
+    "isAuthenticated": true,
+    "primaryIdentity": "b@example.com-main",
+    "rememberMe": true,
+    "username": "b@example.com",
+  },
+  "clients": [
+    "a@example.com@mail.example.com",
+    "b@example.com@mail.example.com",
+  ],
+  "identityStore": [
+    "b@example.com-main",
+    "b@example.com-alias",
+  ],
+  "localStorage": [
+    "account-registry",
+    "auth-storage",
+    "bulwark-offline-owners",
+    "bulwark-offline-owners-format",
+    "calendar-notification-storage",
+    "calendar-storage",
+    "contact-storage",
+    "identity-storage",
+    "settings-storage",
+  ],
+  "log": [
+    "account:accounts",
+    "settings:off",
+    "identity:identities",
+    "identity:identities",
+    "identity:identities",
+    "account:activeAccountId",
+    "account:accounts",
+    "auth:activeAccountId,authMode,client,identities,primaryIdentity,username",
+    "account:accounts",
+    "settings:load b@example.com",
+    "settings:sync b@example.com",
+  ],
+  "registryMatchesStore": true,
+  "requests": [],
+  "sessionStorage": [],
+}
+`;

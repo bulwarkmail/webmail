@@ -1,0 +1,245 @@
+"use client";
+
+import { useState, useCallback, useRef, useMemo } from "react";
+import { descriptionAsText } from "@/lib/calendar-description";
+import { format, isSameDay } from "date-fns";
+import type { CalendarEvent, CalendarEventAlert } from "@/lib/jmap/types";
+import { getCalendarDefaultAlerts } from "@/lib/calendar-alerts";
+import { getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
+import { eventEndInstant, eventStartInstant, formatLocalDateTime } from "@/lib/calendar-event-time";
+import { displayNow, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
+import { displayToZoneWall, eventFormTimeZone, zoneWallToDisplay } from "@/lib/event-time-zone";
+import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
+import { useAccountStore } from "@/stores/account-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import { endAfterEventLength } from "@/lib/calendar-event-length";
+import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
+import { shiftedEnd, defaultShowAs, endDateForTime, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
+import { type AlertRow, alertRowsOf } from "@/lib/calendar-event-form-alerts";
+
+export function useEventFields(
+  { event, defaultDate, defaultEndDate, defaultAllDay, defaultTitle }: ReturnType<typeof editorProps>,
+  { locale, defaultEventLength, timeDisplayFmt, seed }: ReturnType<typeof useEventDisplay>,
+) {
+  const getInitialStart = (): Date => {
+    if (seed?.start) return getEventStartDate(seed);
+    if (defaultDate) {
+      const d = new Date(defaultDate);
+      if (defaultEndDate) return d;
+      const now = displayNow();
+      d.setHours(now.getHours() + 1, 0, 0, 0);
+      return d;
+    }
+    const d = displayNow();
+    d.setHours(d.getHours() + 1, 0, 0, 0);
+    return d;
+  };
+
+  const getInitialEnd = (): Date => {
+    if (seed?.start) {
+      if (seed.showWithoutTime) {
+        return getEventDisplayEndDate(seed);
+      }
+      return getEventEndDate(seed);
+    }
+    if (defaultEndDate) return new Date(defaultEndDate);
+    return endAfterEventLength(getInitialStart(), defaultEventLength);
+  };
+
+  const [title, setTitle] = useState(seed?.title || defaultTitle || "");
+  // An HTML description is shown and edited as its text.
+  const eventDescription = useMemo(() => (seed ? descriptionAsText(seed) : ""), [seed]);
+  const [description, setDescription] = useState(eventDescription);
+  const [location, setLocation] = useState(
+    seed?.locations ? Object.values(seed.locations)[0]?.name || "" : ""
+  );
+  const [virtualLocation, setVirtualLocation] = useState(
+    seed?.virtualLocations ? Object.values(seed.virtualLocations)[0]?.uri || "" : ""
+  );
+  // The zone the date and time fields are in, and a save writes: the
+  // event's own, the user's for a new event, none for a floating one. An
+  // edit used to save every event in the user's zone (pim-2).
+  const userTimeZone = getEffectiveTimeZone();
+  const [timeZone, setTimeZone] = useState<string | null>(() => eventFormTimeZone(seed, userTimeZone));
+  const [showZonePicker, setShowZonePicker] = useState(false);
+  const [initial] = useState(() => {
+    // Converting an instant through a display Date can shift it by an hour
+    // when the user's clock falls in a gap on the device's clock.
+    if (seed?.start && timeZone) {
+      const start = eventStartInstant(seed);
+      const end = start && eventEndInstant(seed, start);
+      if (start && end) {
+        const from = formatLocalDateTime(getWallClock(start, timeZone));
+        const to = formatLocalDateTime(getWallClock(end, timeZone));
+        return {
+          startDate: from.slice(0, 10), startTime: from.slice(11, 16),
+          endDate: to.slice(0, 10), endTime: to.slice(11, 16),
+        };
+      }
+    }
+    const start = displayToZoneWall(getInitialStart(), timeZone);
+    const end = displayToZoneWall(getInitialEnd(), timeZone);
+    return {
+      startDate: formatDateInput(start), startTime: formatTimeInput(start),
+      endDate: formatDateInput(end), endTime: formatTimeInput(end),
+    };
+  });
+  const [startDate, setStartDate] = useState(initial.startDate);
+  const [startTime, setStartTime] = useState(initial.startTime);
+  const [endDate, setEndDate] = useState(initial.endDate);
+  const [endTime, setEndTime] = useState(initial.endTime);
+  const [allDay, setAllDay] = useState(seed?.showWithoutTime || defaultAllDay || false);
+  // A new all-day event starts as free, a timed one as busy (#1684), until
+  // the user picks one under Show as.
+  const [freeBusyStatus, setFreeBusyStatus] = useState<CalendarEvent["freeBusyStatus"]>(
+    () => (seed ? seed.freeBusyStatus ?? "busy" : defaultShowAs(!!defaultAllDay)),
+  );
+  const showAsPickedRef = useRef(false);
+  const handleAllDayChange = (next: boolean) => {
+    setAllDay(next);
+    if (!seed && !showAsPickedRef.current) setFreeBusyStatus(defaultShowAs(next));
+  };
+  const [privacy, setPrivacy] = useState<CalendarEvent["privacy"]>(seed?.privacy ?? "public");
+  // Confirmed, tentative or cancelled (#1909). A copy starts confirmed.
+  const [status, setStatus] = useState<CalendarEvent["status"]>(event?.status ?? "confirmed");
+  // The event's own colour; null paints it in its calendar's (#1668).
+  const [color, setColor] = useState<string | null>(seed?.color || null);
+  // The zone the fields are on: none for an all-day event.
+  const fieldZone = allDay ? null : timeZone;
+  // The form's times on the user's clock, beside another zone's.
+  const formYourTimes = useMemo(() => {
+    if (!fieldZone || fieldZone === userTimeZone) return null;
+    const from = zoneWallToDisplay(new Date(`${startDate}T${startTime || "00:00"}:00`), fieldZone);
+    const to = zoneWallToDisplay(new Date(`${endDate}T${endTime || "00:00"}:00`), fieldZone);
+    if (isNaN(from.getTime()) || isNaN(to.getTime())) return null;
+    const time = (d: Date) => format(d, timeDisplayFmt);
+    const onOtherDay = !isSameDay(from, new Date(`${startDate}T00:00:00`));
+    const day = onOtherDay ? `${new Intl.DateTimeFormat(locale, { weekday: "short" }).format(from)} ` : "";
+    return `${day}${time(from)}–${time(to)}`;
+  }, [fieldZone, userTimeZone, startDate, startTime, endDate, endTime, timeDisplayFmt, locale]);
+
+  // Editing the start shifts the end with it, preserving the event's current
+  // length (end - start) - so moving the start never leaves the end before it
+  // and never silently changes the duration.
+  const shiftEndKeepingDuration = (nextStartDate: string, nextStartTime: string) => {
+    const oldStart = new Date(`${startDate}T${allDay ? "00:00" : (startTime || "00:00")}:00`);
+    const oldEnd = new Date(`${endDate}T${allDay ? "00:00" : (endTime || "00:00")}:00`);
+    const newStart = new Date(`${nextStartDate}T${allDay ? "00:00" : (nextStartTime || "00:00")}:00`);
+    const nextEnd = shiftedEnd(oldStart, oldEnd, newStart);
+    if (!nextEnd) return;
+    setEndDate(formatDateInput(nextEnd));
+    if (!allDay) setEndTime(formatTimeInput(nextEnd));
+  };
+  const handleStartDateChange = (v: string) => { setStartDate(v); shiftEndKeepingDuration(v, startTime); };
+  const handleStartTimeChange = (v: string) => { setStartTime(v); shiftEndKeepingDuration(startDate, v); };
+  // A timed event shows its end date when it ends on another day, and keeps
+  // it shown once it was, so the field doesn't vanish while it is edited.
+  const [showEndDate, setShowEndDate] = useState(() => startDate !== endDate);
+  const endDateShown = showEndDate || startDate !== endDate;
+  const handleEndDateChange = (v: string) => { setEndDate(v); setShowEndDate(true); };
+  const handleEndTimeChange = (v: string) => {
+    setEndTime(v);
+    const next = endDateForTime(startDate, startTime, endDate, v);
+    if (next !== endDate) { setEndDate(next); setShowEndDate(true); }
+  };
+
+  return {
+    title, setTitle, eventDescription, description, setDescription, location, setLocation,
+    virtualLocation, setVirtualLocation, userTimeZone, timeZone, setTimeZone, showZonePicker,
+    setShowZonePicker, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate,
+    endTime, setEndTime, allDay, setAllDay, freeBusyStatus, setFreeBusyStatus, showAsPickedRef,
+    handleAllDayChange, privacy, setPrivacy, status, setStatus, color, setColor, fieldZone,
+    formYourTimes, handleStartDateChange, handleStartTimeChange, endDateShown, handleEndDateChange,
+    handleEndTimeChange,
+  };
+}
+
+export function useEventCalendar(
+  { event, calendars, defaultCalendarId, isSubscriptionCalendar }: ReturnType<typeof editorProps>,
+) {
+  // New events go to the account on screen (pim-p2-4): the calendar last
+  // picked there, else its default one. Never a task list (pim-p2-2).
+  const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
+  const lastEventCalendarIds = useCalendarStore((s) => s.lastEventCalendarIds);
+  const [calendarId, setCalendarId] = useState<string>(() => {
+    if (event?.calendarIds) return getPrimaryCalendarId(event) || calendars[0]?.id || "";
+    const targets = eventTargets(calendars, isSubscriptionCalendar);
+    if (defaultCalendarId && targets.some(c => c.id === defaultCalendarId)) return defaultCalendarId;
+    // Never default new events into a subscription / read-only calendar (#762).
+    return preferredTarget(targets, activeLocalAccountId, lastEventCalendarIds)?.id
+      || calendars[0]?.id || "";
+  });
+
+  // Calendars offered as create/move targets: writable, non-subscription,
+  // holding events (a task list never shows in the grid, so an event saved
+  // there seemed lost, pim-p2-2), plus the event's current calendar so an
+  // in-place edit never blanks the select.
+  // An existing event moves only within its own login: the update goes to
+  // that login's server, which doesn't know another login's calendar ids.
+  const eventLogin = useMemo(() => {
+    const primary = event?.calendarIds ? getPrimaryCalendarId(event) : undefined;
+    return primary ? { known: true, login: calendars.find(c => c.id === primary)?.localAccountId, primary } : { known: false, login: undefined, primary: undefined };
+  }, [event, calendars]);
+  const selectableCalendars = useMemo(
+    () => eventTargets(calendars, isSubscriptionCalendar, eventLogin.primary)
+      .filter(c => !eventLogin.known || c.localAccountId === eventLogin.login),
+    [calendars, isSubscriptionCalendar, eventLogin]
+  );
+  // Only the calendar's owner sets an event's privacy (Stalwart answers a
+  // sharee's change with forbidden), so a shared calendar offers no field.
+  const privacyEditable = calendars.find((c) => c.id === calendarId)?.isShared !== true;
+
+  return {
+    calendarId, setCalendarId, selectableCalendars, privacyEditable,
+  };
+}
+
+export function useEventAlerts(
+  { event, calendars }: ReturnType<typeof editorProps>,
+  { seed }: ReturnType<typeof useEventDisplay>,
+  { allDay }: ReturnType<typeof useEventFields>,
+  { calendarId }: ReturnType<typeof useEventCalendar>,
+) {
+  // A new event starts on the calendar's default alerts.
+  const [useDefaultAlerts, setUseDefaultAlerts] = useState(() => (seed ? seed.useDefaultAlerts === true : true));
+  // Alerts the rows can't represent (absolute triggers, offsets after the
+  // start or relative to the end) are kept here so they survive a save.
+  const [initialAlerts] = useState(() =>
+    seed && !seed.useDefaultAlerts ? alertRowsOf(seed.alerts) : { rows: [], preserved: {} }
+  );
+  const [preservedAlerts, setPreservedAlerts] = useState<Record<string, CalendarEventAlert>>(initialAlerts.preserved);
+  const [alertRows, setAlertRows] = useState<AlertRow[]>(initialAlerts.rows);
+
+  // Set once "Use calendar defaults" is clicked: from then on the event takes
+  // the calendar's current defaults, not the copy it stored.
+  const [refreshDefaults, setRefreshDefaults] = useState(false);
+
+  // What defaults mode stands for. Stalwart copies the calendar's defaults
+  // into an event only when it is created, so an existing event that stays
+  // in its calendar and keeps its all-day state shows the copy it stored;
+  // otherwise the selected calendar's current defaults apply.
+  const defaultAlerts = useMemo(() => {
+    if (
+      !refreshDefaults &&
+      event?.useDefaultAlerts &&
+      event.alerts && Object.keys(event.alerts).length > 0 &&
+      getPrimaryCalendarId(event) === calendarId &&
+      !!event.showWithoutTime === allDay
+    ) {
+      return event.alerts;
+    }
+    return getCalendarDefaultAlerts(calendars.find((c) => c.id === calendarId), allDay);
+  }, [refreshDefaults, event, calendars, calendarId, allDay]);
+
+  const customizeAlerts = useCallback(() => {
+    const { rows, preserved } = alertRowsOf(defaultAlerts);
+    setAlertRows(rows);
+    setPreservedAlerts(preserved);
+    setUseDefaultAlerts(false);
+  }, [defaultAlerts]);
+
+  return {
+    useDefaultAlerts, setUseDefaultAlerts, preservedAlerts, setPreservedAlerts, alertRows,
+    setAlertRows, setRefreshDefaults, defaultAlerts, customizeAlerts,
+  };
+}

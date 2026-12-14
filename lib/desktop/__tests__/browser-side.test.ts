@@ -204,6 +204,56 @@ describe('runDesktopBrowserSignIn', () => {
     expect(sessionStorage.getItem('oauth_client_id')).toBeNull();
   });
 
+  it('asks the provider in a fixed order, and parks remember, slot and client only for the exchange', async () => {
+    const { runDesktopBrowserSignIn } = await import('../browser-sign-in');
+    let authorize = new URL('https://x');
+    authBridge((url: string) => {
+      authorize = new URL(url);
+      return { ok: true, code: 'the-code', state: 'main-state' };
+    });
+    const writes: string[] = [];
+    const setItem = Storage.prototype.setItem;
+    const removeItem = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (this === sessionStorage) writes.push(`set ${key}=${value}`);
+      return setItem.call(this, key, value);
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
+      if (this === sessionStorage) writes.push(`remove ${key}`);
+      return removeItem.call(this, key);
+    });
+    redeem.mockImplementationOnce(async () => {
+      writes.push('redeem');
+      return true;
+    });
+    try {
+      await runDesktopBrowserSignIn({ ...options, addAccount: true, fresh: true, loginHint: 'sam@example.org' });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const challenge = authorize.searchParams.get('code_challenge');
+    expect(challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect([...authorize.searchParams.entries()]).toEqual([
+      ['response_type', 'code'],
+      ['client_id', 'registered-client'],
+      ['redirect_uri', REDIRECT],
+      ['scope', 'openid email'],
+      ['state', 'main-state'],
+      ['code_challenge', challenge],
+      ['code_challenge_method', 'S256'],
+      ['login_hint', 'sam@example.org'],
+      // Fresh wins over select_account, in the one parameter.
+      ['prompt', 'login'],
+    ]);
+    expect(writes).toEqual([
+      'set oauth_remember=true',
+      'set oauth_cookie_slot=1',
+      'set oauth_client_id=registered-client',
+      'redeem',
+      'remove oauth_client_id',
+    ]);
+  });
+
   it('passes the address typed in the app on as login_hint, and nothing when there is none', async () => {
     const { runDesktopBrowserSignIn } = await import('../browser-sign-in');
     const opened: URL[] = [];

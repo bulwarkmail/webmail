@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEmailStore, resolveEmailActionContext } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { resolveEmailActionContext } from '@/stores/email/routing';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';

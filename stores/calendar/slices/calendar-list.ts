@@ -1,0 +1,176 @@
+import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import { debug } from '@/lib/debug';
+import { sortCalendars } from '@/lib/calendar-sort';
+import { mailServerKey } from '@/lib/offline/state';
+import { currentStoreEpoch } from '@/lib/store-epoch';
+import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
+import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
+import { prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
+import { subscriptionOwner, withTaskKinds, prunedTaskKinds } from '@/stores/calendar/calendar-kinds';
+import { loginOfClient, migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
+
+/**
+ * A calendar one login sees as shared that another signed-in login owns
+ * shows once, under its owner (pim-12): listed twice, each of its events
+ * showed twice in the grid. One shared with several signed-in logins and
+ * owned by none (a group's calendar, #1676) shows once, under the first of
+ * them, and is changed through that login. `serverOf` names a calendar's
+ * server: account ids repeat across servers.
+ */
+function withoutOwnedElsewhere(calendars: Calendar[], serverOf: (calendar: Calendar) => string = () => ''): Calendar[] {
+  const key = (c: Calendar) => `${serverOf(c)}|${c.accountId}|${c.accountName ?? ''}|${c.originalId ?? c.id}`;
+  const owned = new Set(calendars.filter((c) => !c.isShared && c.accountId).map(key));
+  const sharedSeen = new Set<string>();
+  return calendars.filter((c) => {
+    if (!c.isShared) return true;
+    if (!c.accountId) return true;
+    const k = key(c);
+    if (owned.has(k) || sharedSeen.has(k)) return false;
+    sharedSeen.add(k);
+    return true;
+  });
+}
+
+// Ids of the calendars withoutOwnedElsewhere left out of the last load of
+// several logins. Their events are the kept calendar's events as another
+// login sees them, so they stay out of the store too: the grid hides them
+// with the calendar, but reminders and search read every event.
+let duplicateCalendarIds = new Set<string>();
+
+export function withoutDuplicateCalendarEvents(events: CalendarEvent[]): CalendarEvent[] {
+  if (duplicateCalendarIds.size === 0) return events;
+  return events.filter((event) => {
+    const ids = Object.keys(event.calendarIds ?? {});
+    return ids.length === 0 || ids.some((id) => !duplicateCalendarIds.has(id));
+  });
+}
+
+// Each calendar list load gets a number: only the latest one's answer is
+// kept, so a one-login load that answers after the merged one (pim-12)
+// doesn't put plain ids back.
+let calendarsLoadSeq = 0;
+
+export function createCalendarListSlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
+  'setSupported' | 'setAccountClients' | 'fetchParticipantIdentities' | 'setDefaultParticipantIdentity' | 'fetchCalendars' | 'fetchAllAccountsCalendars'
+> {
+  return {
+    setSupported: (supported) => set({ supportsCalendar: supported }),
+
+    setAccountClients: (accounts, activeLocalAccountId) => {
+      set({ accountClients: accounts && accounts.length > 0 ? accounts : null, accountClientsActiveId: activeLocalAccountId ?? null });
+    },
+
+    fetchParticipantIdentities: async (client) => {
+      if (!client.getParticipantIdentities) return;
+      try {
+        set({ participantIdentities: await client.getParticipantIdentities() });
+      } catch (error) {
+        // Servers without ParticipantIdentity (pre-draft) reject the method;
+        // the organizer then falls back to the login addresses.
+        debug.log('calendar', 'ParticipantIdentity/get unavailable:', error);
+      }
+    },
+
+    setDefaultParticipantIdentity: async (client, id) => {
+      if (!client.setDefaultParticipantIdentity) return;
+      await client.setDefaultParticipantIdentity(id);
+      set((state) => ({
+        participantIdentities: state.participantIdentities.map((i) => ({ ...i, isDefault: i.id === id })),
+      }));
+    },
+
+    // Every fetch below captures the store epoch before awaiting the server
+    // and drops its result once the stores were cleared for another account
+    // (lib/store-epoch.ts): a slow answer for account A must not become
+    // account B's calendar list or month view.
+    fetchCalendars: async (client) => {
+      const merged = get().accountClients;
+      if (merged) return get().fetchAllAccountsCalendars(merged, get().accountClientsActiveId);
+      const epoch = currentStoreEpoch();
+      const seq = ++calendarsLoadSeq;
+      set({ isLoading: true, error: null });
+      // Identities are independent of the calendar list; load them
+      // alongside without blocking the grid.
+      void get().fetchParticipantIdentities(client);
+      try {
+        // Throws when the primary account fails, so a failed fetch leaves the
+        // list and the selection as they were.
+        const { calendars: fetched, failedAccountIds } = await client.getAllCalendarsWithFailures();
+        if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
+        // The login is only asked for when a calendar was made for tasks here.
+        const knownKinds = get().taskCalendarKinds;
+        const owner = Object.keys(knownKinds).length > 0 ? subscriptionOwner(client) : '';
+        const taskCalendarKinds = owner ? prunedTaskKinds(knownKinds, [owner], fetched, () => owner) : knownKinds;
+        const calendars = sortCalendars(withTaskKinds(fetched, taskCalendarKinds, () => owner));
+        // Shared calendars' ids are <accountId>:<id> (getAllCalendars).
+        const unloadedPrefixes = failedAccountIds.map((accountId) => accountId + ':');
+        set({
+          calendars,
+          taskCalendarKinds,
+          isLoading: false,
+          ...visibleSelection(get(), calendars, unloadedPrefixes, loginOfClient(client)),
+        });
+        migrateLocalVisibility();
+      } catch (error) {
+        if (currentStoreEpoch() !== epoch) return;
+        debug.error('Failed to fetch calendars:', error);
+        set({ error: 'Failed to load calendars', isLoading: false });
+      }
+    },
+
+    fetchAllAccountsCalendars: async (accounts, activeLocalAccountId) => {
+      const epoch = currentStoreEpoch();
+      const seq = ++calendarsLoadSeq;
+      set({ isLoading: true, error: null });
+      try {
+        // Id prefixes of the calendars that could not be loaded this time.
+        const unloadedPrefixes: string[] = [];
+        // The logins whose own calendars were listed, for the task kinds.
+        // Only asked for when a calendar was made for tasks here.
+        const knownKinds = get().taskCalendarKinds;
+        const hasKinds = Object.keys(knownKinds).length > 0;
+        const listedOwners: string[] = [];
+        const owners = new Map(hasKinds ? accounts.map(({ client, localAccountId }) => [localAccountId, subscriptionOwner(client)]) : []);
+        const ownerOf = (calendar: Calendar) => (calendar.localAccountId ? owners.get(calendar.localAccountId) : undefined);
+        const results = await Promise.all(
+          accounts.map(async ({ client, localAccountId }) => {
+            const prefix = buildCrossAccountIdPrefix(localAccountId);
+            try {
+              const { calendars: list, failedAccountIds } = await client.getAllCalendarsWithFailures();
+              if (hasKinds) listedOwners.push(owners.get(localAccountId) ?? '');
+              unloadedPrefixes.push(...failedAccountIds.map((accountId) => `${prefix}${accountId}:`));
+              return prefixCalendarsWithLocalAccount(list, localAccountId);
+            } catch (error) {
+              debug.error(`Failed to fetch calendars for account ${localAccountId}:`, error);
+              unloadedPrefixes.push(prefix);
+              return [] as Calendar[];
+            }
+          }),
+        );
+        if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
+        const servers = new Map(accounts.map(({ client, localAccountId }) => [localAccountId, mailServerKey(client.getServerUrl?.() ?? '')]));
+        const all = results.flat();
+        const fetched = withoutOwnedElsewhere(all, (c) => servers.get(c.localAccountId ?? '') ?? '');
+        const keptIds = new Set(fetched.map((c) => c.id));
+        duplicateCalendarIds = new Set(all.filter((c) => !keptIds.has(c.id)).map((c) => c.id));
+        const shownEvents = get().events;
+        const events = withoutDuplicateCalendarEvents(shownEvents);
+        const taskCalendarKinds = hasKinds ? prunedTaskKinds(knownKinds, listedOwners.filter(Boolean), fetched, ownerOf) : knownKinds;
+        const calendars = sortCalendars(withTaskKinds(fetched, taskCalendarKinds, ownerOf));
+
+        set({
+          calendars,
+          taskCalendarKinds,
+          isLoading: false,
+          ...(events.length !== shownEvents.length ? { events } : {}),
+          ...visibleSelection(get(), calendars, unloadedPrefixes, activeLocalAccountId ?? null, activeLocalAccountId ?? undefined),
+        });
+        migrateLocalVisibility();
+      } catch (error) {
+        if (currentStoreEpoch() !== epoch) return;
+        debug.error('Failed to fetch all-account calendars:', error);
+        set({ error: 'Failed to load calendars', isLoading: false });
+      }
+    },
+  };
+}

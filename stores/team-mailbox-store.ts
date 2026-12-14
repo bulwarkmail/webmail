@@ -19,8 +19,9 @@
 
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { Identity, MailboxRights, StateChange } from '@/lib/jmap/types';
-import { jmapErrorType } from '@/lib/jmap/jmap-error';
+import type { Identity, MailboxRights } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { subscribePushStateChanges } from '@/lib/push-events';
 import { debug } from '@/lib/debug';
 import { keywordPointer } from '@/lib/jmap/patch-pointer';
@@ -319,7 +320,7 @@ export async function applyChanges(key: string): Promise<void> {
   const current = team(key);
   if (!runtime || !current) return;
   const { client } = runtime;
-  if (!client.getEmailChanges || !client.getTeamNotes) return;
+  if (!client.hasClientFeature('emailChanges') || !client.getTeamNotes) return;
   const { accountId } = current.ref;
   if (!runtime.baseline) return reloadIndexQuietly(key);
   const created: string[] = [];

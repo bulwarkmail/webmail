@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Table, createColGroup } from "@tiptap/extension-table";
-import { decodeCssEscapes, styleHasExternalUrl } from "@/lib/email-sanitization";
+import { decodeCssEscapes, styleHasExternalUrl } from "@/lib/email-external-resources";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -336,7 +336,9 @@ function safeDeclaration(declaration: string, allowed: Set<string>): string | nu
   const raw = declaration.slice(colon + 1).trim();
   // Escapes are decoded before the checks (`\75rl(` is `url(`), and the
   // decoded value is what is kept, so no escape survives to hide one.
-  const value = decodeCssEscapes(raw).replace(/\s*!important\s*$/i, "").trim();
+  // White space the decoding keeps escaped is plain here: the value is
+  // written into a declaration of its own, where a space ends nothing.
+  const value = decodeCssEscapes(raw).replace(/\\(?:20|9|a) /g, " ").replace(/\s*!important\s*$/i, "").trim();
   if (!allowed.has(property)) return null;
   if (!value || BREAKS_OUT.test(value) || DANGEROUS_VALUE.test(value)) return null;
   if (styleHasExternalUrl(`${property}: ${value}`)) return null;

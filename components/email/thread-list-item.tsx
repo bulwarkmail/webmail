@@ -2,32 +2,34 @@
 
 import React, { useCallback } from "react";
 import { spamApplicableIn } from "@/lib/spam-applicable";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { rowA11yProps, rowLabel } from "./list-a11y";
 import { emailListDate } from "@/lib/email-date";
 import { emailPriority, type MessagePriority } from "@/lib/message-priority";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { Email, ThreadGroup } from "@/lib/jmap/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { ListAttachmentChips, useListHasAttachment } from "./attachment-chips";
 import { VerificationCodeChip, useListVerificationCode } from "./verification-code-chip";
 import type { Attachment } from "@/lib/jmap/types";
 import { densityShowsAttachmentChips, densityShowsAvatar } from "@/lib/density";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 import { SelectableAvatar } from "@/components/email/selectable-avatar";
-import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock, Folder, Archive, Trash2, MailOpen, ShieldAlert, MoreVertical } from "@/components/icons";
+import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock, Folder } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
-import { useSettingsStore, KEYWORD_PALETTE } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { KEYWORD_PALETTE } from "@/stores/settings-keywords";
 import { useShallow } from "zustand/react/shallow";
 import { useListRowShape, LIST_COLUMN_CLASS } from "@/hooks/use-list-row-shape";
 import { SizeCell } from "./list-columns";
-import { accountTintKey, generateAvatarColor } from "@/lib/account-utils";
+import { accountTintKey } from "@/lib/account-utils";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { CVD_CLASSES, cvdHue } from "@/lib/cvd-palette";
 import { useUIStore } from "@/stores/ui-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useEmailStore, isUnscopedSearchActive } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
 import { emailKeyFor, getThreadTagIds, getEmailTagIds } from "@/lib/thread-utils";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
@@ -37,17 +39,13 @@ import { TagBadge, TAG_LOZENGE_CLASS } from "./tag-badge";
 import { ROW_TAG_GROUP_CLASS } from "./row-tag-classes";
 import { useEmailDrag } from "@/hooks/use-email-drag";
 import { useLongPress } from "@/hooks/use-long-press";
-import { useSwipeActions } from "@/hooks/use-swipe-actions";
-import type { SwipeAction } from "@/stores/settings-store";
 import { ThreadEmailItem } from "./thread-email-item";
 import { EmailHoverActions } from "./email-hover-actions";
 import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
-import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
-import { useSenderWarning } from "@/hooks/use-sender-warning";
-import { useBrandDomain } from "@/hooks/use-brand-domain";
+import { isModifiedClick, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
 import { RowTranslatorsProvider, useRowTranslators } from "@/components/email/row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 
@@ -547,16 +545,6 @@ function DraftMarker({ label }: { label: string }) {
   return <span className="shrink-0 text-sm font-medium text-destructive" data-testid="row-reply-draft">{label}</span>;
 }
 
-// Visual + behaviour metadata for each mobile swipe action. Keyed by the
-// SwipeAction values that map to a row callback ('none' is handled inline).
-const SWIPE_ACTION_META: Record<Exclude<SwipeAction, 'none'>, { icon: AppIcon; bg: string }> = {
-  archive: { icon: Archive, bg: 'bg-emerald-600' },
-  delete: { icon: Trash2, bg: 'bg-red-600' },
-  markRead: { icon: MailOpen, bg: 'bg-sky-600' },
-  star: { icon: Star, bg: 'bg-amber-500' },
-  spam: { icon: ShieldAlert, bg: 'bg-orange-600' },
-};
-
 const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
   function SingleEmailItem({ email, selected, onClick, onTick, onDoubleClick, onPrefetch, onContextMenu, showPreview: showPreviewProp, rowTint, onToggleStar, onMarkAsRead, onDelete, onArchive, onSetTag, onMarkAsSpam, onUndoSpam, onOpenAttachment, loadAttachments, listFolder, hasReplyDraft = false }, ref) {
     const { viewer: t, batch: tBatch, hover: tHover, list: tStatus } = useRowTranslators()!;
@@ -602,12 +590,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       selectRangeEmails: state.selectRangeEmails,
       isUnifiedView: state.isUnifiedView,
     })));
-    // In Sent/Drafts folders, show recipient instead of sender (which is always
-    // "me"). In aggregate role-views the selected mailbox is virtual → fall back
-    // to the unified role so junk-contextual UI and avatar hiding work.
-    const showRecipient = currentMailboxRole === 'sent' || currentMailboxRole === 'drafts';
-    // A plugin may show another sender than From (onSenderResolve, #633).
-    const pluginSender = usePluginSender(showRecipient ? null : email);
+    const { showRecipient, pluginSender, senderWarning, brandDomain, hideJunkAvatarImages } = useRowPeople(email, currentMailboxRole, showAvatarsInJunk);
     const sender = showRecipient ? (email.to?.[0] ?? email.from?.[0]) : (pluginSender ?? email.from?.[0]);
     // Every row's checkbox says which message it picks (not "Select emails").
     const selectRowLabel = tBatch('select_row', {
@@ -621,10 +604,6 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const { variant: tagVariant, placement: tagPlacement, tight: senderLineTight } = useRowTagDisplay((showTagChips && getEmailTagIds(email.keywords).length > 0) || !!email.sourceFolder);
     // The tint replaces the dot, and the dot can be switched off on its own (#912).
     const showAccountDot = useShowAccountDot(tintListRowsByAccount);
-    const hideJunkAvatarImages = currentMailboxRole === 'junk' && !showAvatarsInJunk;
-    const senderWarning = useSenderWarning(showRecipient ? undefined : email);
-    // A brand logo vouches for From's domain, not for a sender a plugin shows.
-    const brandDomain = useBrandDomain(showRecipient || pluginSender ? undefined : email);
     // Show the originating folder in the aggregate "All …" views.
     const showSourceFolder = useShowSourceFolder(email.sourceFolder);
     // A folder chip fills a tight sender line: the tags go named in front of
@@ -661,15 +640,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     const tagIds = sortTagIds(getEmailTagIds(email.keywords));
     // The account tint stands in for the per-account dot, so it outranks the
     // tag tint - the tag still shows its own colour on its chip.
-    //
-    // `accountId` only resolves to a local account for personal entries; shared
-    // ones carry the JMAP owner id, which no AccountEntry matches. Falling back
-    // to the reaching client and then to a colour derived from the label means
-    // every row that knows which account it came from gets tinted, instead of
-    // silently staying blank.
-    const accountTintSource = accountColor
-      ?? (email.sourceClientAccountId ? getAccountById(email.sourceClientAccountId)?.avatarColor : undefined)
-      ?? (email.accountLabel ? generateAvatarColor(email.accountLabel) : undefined);
+    const accountTintSource = rowAccountTintSource(email, accountColor, getAccountById);
     const accountRowTint = (tintListRowsByAccount && isUnifiedView && accountTintSource)
       ? accountRowTintFor(accountTintSource, colorBlindPalette)
       : null;
@@ -693,47 +664,20 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     );
     const longPressHandlers = { onTouchStart, onTouchEnd, onTouchMove, onTouchCancel };
 
-    // Mobile swipe actions (Gmail-style): drag a row left/right to fire the
-    // configured action. Desktop keeps hover actions + context menu.
-    const runSwipeAction = useCallback((action: SwipeAction) => {
-      switch (action) {
-        case 'archive': onArchive?.(); break;
-        case 'delete': onDelete?.(); break;
-        case 'markRead': onMarkAsRead?.(isUnread); break; // unread -> read, read -> unread
-        case 'star': onToggleStar?.(); break;
-        case 'spam': onMarkAsSpam?.(); break;
-        default: break;
-      }
-    }, [onArchive, onDelete, onMarkAsRead, onToggleStar, onMarkAsSpam, isUnread]);
-    const isActionable = (action: SwipeAction): boolean => {
-      switch (action) {
-        case 'archive': return !!onArchive;
-        case 'delete': return !!onDelete;
-        case 'markRead': return !!onMarkAsRead;
-        case 'star': return !!onToggleStar;
-        case 'spam': return !!onMarkAsSpam;
-        default: return false;
-      }
-    };
-    const hasRight = isActionable(swipeRightAction);
-    const hasLeft = isActionable(swipeLeftAction);
-    const swipeEnabled = swipeRows && (hasLeft || hasRight);
-    const { swipeHandlers, offsetX, side: swipeSide, willCommit, consumeTap } = useSwipeActions({
-      enabled: swipeEnabled,
-      hasLeft,
-      hasRight,
-      onCommit: (s) => runSwipeAction(s === 'right' ? swipeRightAction : swipeLeftAction),
+    // Mobile swipe actions (Gmail-style). Desktop keeps hover actions + context menu.
+    const { swipeEnabled, touchHandlers, offsetX, side: swipeSide, willCommit, consumeTap, meta: swipeMeta } = useRowSwipe({
+      swipeRows,
+      rightAction: swipeRightAction,
+      leftAction: swipeLeftAction,
+      run: {
+        archive: onArchive,
+        delete: onDelete,
+        markRead: onMarkAsRead && (() => onMarkAsRead(isUnread)), // unread -> read, read -> unread
+        star: onToggleStar,
+        spam: onMarkAsSpam,
+      },
+      longPress: longPressHandlers,
     });
-    const swipeActiveAction = swipeSide === 'right' ? swipeRightAction : swipeSide === 'left' ? swipeLeftAction : 'none';
-    const swipeMeta = swipeActiveAction !== 'none' ? SWIPE_ACTION_META[swipeActiveAction] : null;
-    const touchHandlers = swipeEnabled
-      ? {
-          onTouchStart: (e: React.TouchEvent) => { longPressHandlers.onTouchStart(e); swipeHandlers.onTouchStart(e); },
-          onTouchMove: (e: React.TouchEvent) => { longPressHandlers.onTouchMove(e); swipeHandlers.onTouchMove(e); },
-          onTouchEnd: (e: React.TouchEvent) => { longPressHandlers.onTouchEnd(e); swipeHandlers.onTouchEnd(); },
-          onTouchCancel: () => { longPressHandlers.onTouchCancel(); swipeHandlers.onTouchCancel(); },
-        }
-      : longPressHandlers;
 
     const handleCheckboxClick = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -772,14 +716,11 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
 
     const handleClick = (e: React.MouseEvent) => {
       if (swipeEnabled && consumeTap()) { return; }
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        toggleEmailSelection(email);
-        onTick?.();
-      } else if (e.shiftKey) {
-        e.preventDefault();
-        selectRangeEmails(email);
-        onTick?.();
+      if (pickRowsOnClick(e, {
+        toggle: () => { toggleEmailSelection(email); onTick?.(); },
+        range: () => { selectRangeEmails(email); onTick?.(); },
+      })) {
+        return;
       } else if (togglesOnClick) {
         toggleEmailSelection(email);
         onTick?.();
@@ -820,27 +761,14 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         className={cn(
           "@container/mail-row relative group cursor-pointer select-none transition-shadow duration-200 border-b border-border overflow-hidden",
           mvMobileRow && "border-b-transparent",
-          resolvedRowTint ? resolvedRowTint : (
-            selected
-              ? "bg-accent"
-              : mvRow && !isUnread
-                ? "bg-muted/60"
-                : "bg-background"
-          ),
-          selected && !resolvedRowTint && "shadow-sm",
-          !resolvedRowTint && !selected && !isChecked && "hover:bg-muted hover:shadow-sm",
-          !resolvedRowTint && (selected || isChecked) && "hover:bg-accent hover:shadow-sm",
-          resolvedRowTint && "hover:brightness-95 dark:hover:brightness-110",
-          isUnread && !resolvedRowTint && !mvRow && !mvMobileRow && "bg-accent/30",
-          isChecked && "ring-2 ring-primary/20",
-          isChecked && !resolvedRowTint && "bg-accent/40",
+          rowSurfaceClasses({
+            tint: resolvedRowTint, selected, checked: isChecked, unread: isUnread, mvRow, mvMobileRow, pressed: isPressed,
+          }),
           isDragging && "opacity-50 scale-[0.98] ring-2 ring-primary/30",
-          isPressed && "scale-[0.98] ring-2 ring-primary/30",
-          isPressed && !resolvedRowTint && "bg-muted"
         )}
         onClick={handleClick}
         onDoubleClick={(e) => {
-          if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+          if (isModifiedClick(e)) return;
           if (!onDoubleClick || togglesOnClick) return;
           e.preventDefault();
           onDoubleClick();
@@ -850,33 +778,10 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         style={{ minHeight: oneLineRow ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y' : undefined }}
       >
         {showRowActionButton && onContextMenu && (
-          // For pointers that can't hover or right-click (MO-18); keyboards use
-          // Shift+F10 on the row, so it stays out of the Tab order.
-          <div role="gridcell" className="absolute end-2 top-1/2 z-20 -translate-y-1/2">
-            <button
-              type="button"
-              data-row-actions=""
-              onClick={(e) => { e.stopPropagation(); handleContextMenu(e); }}
-              aria-label={tStatus('row_actions')}
-              title={tStatus('row_actions')}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <MoreVertical className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+          <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
         )}
         {swipeEnabled && swipeMeta && (
-          // Decorative reveal on the physically exposed edge. That edge
-          // follows the (physical) translate direction, not text direction,
-          // so force LTR to keep justify-start/-end as physical left/right
-          // (otherwise the icon flips to the wrong side under RTL).
-          <div
-            aria-hidden
-            dir="ltr"
-            className={cn('absolute inset-0 z-0 flex items-center px-5 text-white', swipeMeta.bg, swipeSide === 'right' ? 'justify-start' : 'justify-end')}
-          >
-            <swipeMeta.icon className={cn('h-5 w-5 transition-transform', willCommit ? 'scale-110' : 'scale-90 opacity-80')} />
-          </div>
+          <SwipeReveal meta={swipeMeta} side={swipeSide} willCommit={willCommit} />
         )}
         <div
           role="gridcell"
@@ -886,26 +791,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         >
           {/* Checkbox - only for the densities without an avatar while in selection mode */}
           {!mvRow && !densityShowsAvatar(density) && selecting && (
-            <button
-              onClick={handleCheckboxClick}
-              role="checkbox"
-              aria-checked={isChecked}
-              aria-label={selectRowLabel}
-              className={cn(
-                "p-3 lg:p-1 rounded flex-shrink-0 transition-all duration-200",
-                !oneLineRow && 'mt-2',
-                "hover:bg-muted/50 hover:scale-110",
-                "active:scale-95",
-                "animate-in fade-in zoom-in-95 duration-150",
-                isChecked && "text-primary"
-              )}
-            >
-              {isChecked ? (
-                <CheckSquare className="w-4 h-4 animate-in zoom-in-50 duration-200" />
-              ) : (
-                <Square className="w-4 h-4 text-muted-foreground opacity-60 hover:opacity-100 transition-opacity" />
-              )}
-            </button>
+            <RowSelectCheckbox checked={isChecked} label={selectRowLabel} oneLine={oneLineRow} onClick={handleCheckboxClick} />
           )}
 
           {mvRow && (
@@ -1334,11 +1220,9 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const colorBlindPalette = useSettingsStore((state) => state.colorBlindPalette);
     const threadAccountDotColor = threadAccountColor ? cvd(threadAccountColor) : undefined;
     const threadAccountDescription = describeAccount(latestEmail.accountLabel, threadAccount);
-    // In Sent/Drafts folders, show recipient instead of sender (which is always
-    // "me"). Aggregate role-views use a virtual selected mailbox → fall back to
-    // the unified role so junk-contextual UI and avatar hiding work.
-    const showRecipient = currentMailboxRole === 'sent' || currentMailboxRole === 'drafts';
-    const threadPluginSender = usePluginSender(showRecipient ? null : latestEmail);
+    const {
+      showRecipient, pluginSender: threadPluginSender, senderWarning, brandDomain, hideJunkAvatarImages,
+    } = useRowPeople(latestEmail, currentMailboxRole, showAvatarsInJunk);
     const displayNames = showRecipient
       ? Array.from(new Set(
           thread.emails.flatMap(e => (e.to ?? []).map(r => r.name || r.email.split('@')[0]))
@@ -1349,9 +1233,6 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       sender: avatarPerson?.name || avatarPerson?.email || '',
       subject: latestEmail.subject || tEmailViewer('no_subject'),
     });
-    const hideJunkAvatarImages = currentMailboxRole === 'junk' && !showAvatarsInJunk;
-    const senderWarning = useSenderWarning(showRecipient ? undefined : latestEmail);
-    const brandDomain = useBrandDomain(showRecipient || threadPluginSender ? undefined : latestEmail);
 
     const { dragHandlers, isDragging: isThreadDragging } = useEmailDrag({
       email: latestEmail,
@@ -1377,48 +1258,22 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     // conversation, which keeps the row bold while any of it is unread.
     const threadSwipeRightAction = useSettingsStore((state) => state.swipeRightAction);
     const threadSwipeLeftAction = useSettingsStore((state) => state.swipeLeftAction);
-    const runThreadSwipe = (action: SwipeAction) => {
-      switch (action) {
-        case 'archive': onArchive?.(latestEmail); break;
-        case 'delete': onDelete?.(latestEmail); break;
-        case 'markRead': onMarkAsRead?.(latestEmail, hasUnread, thread.emails); break;
-        case 'star': onToggleStar?.(latestEmail, thread.emails); break;
-        case 'spam': onMarkAsSpam?.(latestEmail); break;
-        default: break;
-      }
-    };
-    const threadActionable = (action: SwipeAction): boolean => {
-      switch (action) {
-        case 'archive': return !!onArchive;
-        case 'delete': return !!onDelete;
-        case 'markRead': return !!onMarkAsRead;
-        case 'star': return !!onToggleStar;
-        case 'spam': return !!onMarkAsSpam;
-        default: return false;
-      }
-    };
-    const threadHasRight = threadActionable(threadSwipeRightAction);
-    const threadHasLeft = threadActionable(threadSwipeLeftAction);
-    const threadSwipeEnabled = swipeRows && (threadHasLeft || threadHasRight);
     const {
-      swipeHandlers: threadSwipeHandlers, offsetX: threadOffsetX, side: threadSwipeSide,
-      willCommit: threadWillCommit, consumeTap: threadConsumeTap,
-    } = useSwipeActions({
-      enabled: threadSwipeEnabled,
-      hasLeft: threadHasLeft,
-      hasRight: threadHasRight,
-      onCommit: (s) => runThreadSwipe(s === 'right' ? threadSwipeRightAction : threadSwipeLeftAction),
+      swipeEnabled: threadSwipeEnabled, touchHandlers: threadTouchHandlers, offsetX: threadOffsetX,
+      side: threadSwipeSide, willCommit: threadWillCommit, consumeTap: threadConsumeTap, meta: threadSwipeMeta,
+    } = useRowSwipe({
+      swipeRows,
+      rightAction: threadSwipeRightAction,
+      leftAction: threadSwipeLeftAction,
+      run: {
+        archive: onArchive && (() => onArchive(latestEmail)),
+        delete: onDelete && (() => onDelete(latestEmail)),
+        markRead: onMarkAsRead && (() => onMarkAsRead(latestEmail, hasUnread, thread.emails)),
+        star: onToggleStar && (() => onToggleStar(latestEmail, thread.emails)),
+        spam: onMarkAsSpam && (() => onMarkAsSpam(latestEmail)),
+      },
+      longPress: threadLongPressHandlers,
     });
-    const threadSwipeAction = threadSwipeSide === 'right' ? threadSwipeRightAction : threadSwipeSide === 'left' ? threadSwipeLeftAction : 'none';
-    const threadSwipeMeta = threadSwipeAction !== 'none' ? SWIPE_ACTION_META[threadSwipeAction] : null;
-    const threadTouchHandlers = threadSwipeEnabled
-      ? {
-          onTouchStart: (e: React.TouchEvent) => { threadLongPressHandlers.onTouchStart(e); threadSwipeHandlers.onTouchStart(e); },
-          onTouchMove: (e: React.TouchEvent) => { threadLongPressHandlers.onTouchMove(e); threadSwipeHandlers.onTouchMove(e); },
-          onTouchEnd: (e: React.TouchEvent) => { threadLongPressHandlers.onTouchEnd(e); threadSwipeHandlers.onTouchEnd(); },
-          onTouchCancel: () => { threadLongPressHandlers.onTouchCancel(); threadSwipeHandlers.onTouchCancel(); },
-        }
-      : threadLongPressHandlers;
 
     const tagScope = useEmailTagScope(latestEmail);
     const { sortTagIds, tagColor } = useKeywordFormat(tagScope);
@@ -1432,9 +1287,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const tintListRowsByAccount = useSettingsStore((state) => state.tintListRowsByAccount);
     // The tint replaces the dot, and the dot can be switched off on its own (#912).
     const showAccountDot = useShowAccountDot(tintListRowsByAccount);
-    const threadTintSource = threadAccountColor
-      ?? (latestEmail.sourceClientAccountId ? getAccountById(latestEmail.sourceClientAccountId)?.avatarColor : undefined)
-      ?? (latestEmail.accountLabel ? generateAvatarColor(latestEmail.accountLabel) : undefined);
+    const threadTintSource = rowAccountTintSource(latestEmail, threadAccountColor, getAccountById);
     const accountRowTint = (tintListRowsByAccount && isUnifiedView && threadTintSource)
       ? accountRowTintFor(threadTintSource, colorBlindPalette)
       : null;
@@ -1480,19 +1333,11 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
     const handleHeaderClick = (e: React.MouseEvent) => {
       if (threadSwipeEnabled && threadConsumeTap()) { return; }
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        // Ctrl+Click: toggle selection for all thread emails
-        thread.emails.forEach(em => toggleEmailSelection(em));
-        onTick?.(latestEmail);
-        return;
-      }
-      if (e.shiftKey) {
-        e.preventDefault();
-        selectRangeEmails(latestEmail);
-        onTick?.(latestEmail);
-        return;
-      }
+      if (pickRowsOnClick(e, {
+        // Every message of the conversation.
+        toggle: () => { thread.emails.forEach(em => toggleEmailSelection(em)); onTick?.(latestEmail); },
+        range: () => { selectRangeEmails(latestEmail); onTick?.(latestEmail); },
+      })) return;
 
       // In selection mode the row ticks the whole thread (#1014); the
       // chevron still unfolds it.
@@ -1582,27 +1427,14 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           data-checked={isChecked ? "" : undefined}
           className={cn(
             "@container/mail-row relative group cursor-pointer select-none transition-shadow duration-200 overflow-hidden",
-            rowTint ? rowTint : (
-              isSelected
-                ? "bg-accent"
-                : mvRow && !hasUnread
-                  ? "bg-muted/60"
-                  : "bg-background"
-            ),
-            isSelected && !rowTint && "shadow-sm",
-            !rowTint && !isSelected && !isChecked && "hover:bg-muted hover:shadow-sm",
-            !rowTint && (isSelected || isChecked) && "hover:bg-accent hover:shadow-sm",
-            rowTint && "hover:brightness-95 dark:hover:brightness-110",
-            hasUnread && !rowTint && !isSelected && !mvRow && !mvMobileRow && "bg-accent/30",
-            isExpanded && "border-b border-border/50",
-            isChecked && "ring-2 ring-primary/20",
-            isChecked && !rowTint && "bg-accent/40",
-            isThreadPressed && "scale-[0.98] ring-2 ring-primary/30",
-            isThreadPressed && !rowTint && "bg-muted"
+            rowSurfaceClasses({
+              tint: rowTint, selected: isSelected, checked: isChecked, unread: hasUnread, mvRow, mvMobileRow,
+              expanded: isExpanded, pressed: isThreadPressed,
+            }),
           )}
           onClick={handleHeaderClick}
           onDoubleClick={(e) => {
-            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (isModifiedClick(e)) return;
             if (!onEmailDoubleClick || threadTogglesOnClick) return;
             e.preventDefault();
             onEmailDoubleClick(latestEmail);
@@ -1612,30 +1444,10 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           style={{ minHeight: oneLineRow ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y' : undefined }}
         >
           {showRowActionButton && onContextMenu && (
-            // For pointers that can't hover or right-click (MO-18); keyboards use
-            // Shift+F10 on the row, so it stays out of the Tab order.
-            <div role="gridcell" className="absolute end-2 top-1/2 z-20 -translate-y-1/2">
-              <button
-                type="button"
-                data-row-actions=""
-                onClick={(e) => { e.stopPropagation(); handleContextMenu(e); }}
-                aria-label={tStatus('row_actions')}
-                title={tStatus('row_actions')}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <MoreVertical className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
+            <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
           )}
           {threadSwipeEnabled && threadSwipeMeta && (
-            // As on a single message's row: the physically exposed edge.
-            <div
-              aria-hidden
-              dir="ltr"
-              className={cn('absolute inset-0 z-0 flex items-center px-5 text-white', threadSwipeMeta.bg, threadSwipeSide === 'right' ? 'justify-start' : 'justify-end')}
-            >
-              <threadSwipeMeta.icon className={cn('h-5 w-5 transition-transform', threadWillCommit ? 'scale-110' : 'scale-90 opacity-80')} />
-            </div>
+            <SwipeReveal meta={threadSwipeMeta} side={threadSwipeSide} willCommit={threadWillCommit} />
           )}
           <div
             role="gridcell"
@@ -1645,26 +1457,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           >
             {/* Checkbox for thread selection - only for the densities without an avatar while in selection mode */}
             {!mvRow && !densityShowsAvatar(density) && selecting && (
-              <button
-                onClick={handleThreadCheckboxClick}
-                role="checkbox"
-                aria-checked={isChecked}
-                aria-label={selectRowLabel}
-                className={cn(
-                  "p-3 lg:p-1 rounded flex-shrink-0 transition-all duration-200",
-                  !oneLineRow && 'mt-2',
-                  "hover:bg-muted/50 hover:scale-110",
-                  "active:scale-95",
-                  "animate-in fade-in zoom-in-95 duration-150",
-                  isChecked && "text-primary"
-                )}
-              >
-                {isChecked ? (
-                  <CheckSquare className="w-4 h-4 animate-in zoom-in-50 duration-200" />
-                ) : (
-                  <Square className="w-4 h-4 text-muted-foreground opacity-60 hover:opacity-100 transition-opacity" />
-                )}
-              </button>
+              <RowSelectCheckbox checked={isChecked} label={selectRowLabel} oneLine={oneLineRow} onClick={handleThreadCheckboxClick} />
             )}
 
             {mvRow && (

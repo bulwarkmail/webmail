@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useCalendarStore, type ICalSubscription } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import type { ICalSubscription } from '@/stores/calendar/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 function makeSubscription(overrides: Partial<ICalSubscription> = {}): ICalSubscription {

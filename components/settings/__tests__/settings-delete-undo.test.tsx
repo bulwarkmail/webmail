@@ -4,7 +4,8 @@ import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useFilterStore } from '@/stores/filter-store';
-import { useSettingsStore, DEFAULT_KEYWORDS } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { FilterSettings } from '../filter-settings';
 import { KeywordSettings } from '../keyword-settings';
 

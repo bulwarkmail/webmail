@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { EventModal, savedStatusFields } from '../event-modal';
+import { EventModal } from '../event-modal';
+import { savedStatusFields } from '@/lib/calendar-event-form-values';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
 // Show as, status, visibility, colour, invitations and files sit under More options.

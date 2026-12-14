@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { useDiscardChanges } from '@/components/settings/use-discard-changes';
 import { substitutePlaceholders, isBuiltInPlaceholder, getPlaceholderDefaults } from '@/lib/template-utils';
-import { sanitizeEmailHtml } from '@/lib/email-sanitization';
+import { sanitizeEmailHtmlForPreview } from '@/lib/email-sanitization';
 import type { EmailTemplate } from '@/lib/template-types';
 
 interface PlaceholderFillModalProps {
@@ -101,7 +101,7 @@ export function PlaceholderFillModal({
               <p className="text-xs font-medium text-muted-foreground mb-2">{t('preview')}</p>
               <div className="text-sm text-foreground whitespace-pre-wrap p-3 rounded-md bg-muted/50 border border-border max-h-32 overflow-y-auto">
                 {/* The body may come from an imported file or a synced blob; it is markup in the app document here. */}
-                {template.isHTML ? <div dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(preview) }}></div> : preview}
+                {template.isHTML ? <div dangerouslySetInnerHTML={{ __html: sanitizeEmailHtmlForPreview(preview) }}></div> : preview}
               </div>
             </div>
           )}

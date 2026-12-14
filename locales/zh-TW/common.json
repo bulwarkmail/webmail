@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "估算受影響的帳號數量",
+    "description": "每行輸入一個帳號，後面列出該帳號所屬群組的地址。請用空格或逗號分隔各個地址。文字最多 5,000 行，大小上限為 512 KiB。Bulwark 只會在您的瀏覽器中檢查這份樣本。關閉此區段時會清除樣本。",
+    "sample": "帳號與群組地址",
+    "estimate": "估算影響",
+    "clear": "清除樣本",
+    "cancel": "取消",
+    "failed": "無法計算影響。請檢查樣本後再試一次。",
+    "limit": "文字不得超過 5,000 行，大小不得超過 512 KiB。",
+    "duplicate": "第 {line} 行的帳號重複。請將該帳號的所有群組列在同一行。",
+    "invalid": "請檢查第 {line} 行的地址。每行必須包含一個帳號地址，最多可輸入 4,096 個字元。",
+    "empty": "請至少輸入一個帳號。",
+    "result": "這份樣本共有 {total} 個帳號，其中 {affected} 個帳號實際套用的設定會變更。"
+  },
+  "guest_schedule": {
+    "loading": "載入中…",
+    "duration": "時長為 {minutes} 分鐘。所有時間皆以 {zone} 時區顯示。",
+    "poll": "會議時間投票",
+    "closed": "投票已結束。",
+    "unavailable": "目前無法投票。請檢查邀請或稍後再試。",
+    "deadline": "投票截止時間：{date}",
+    "saved": "已儲存您的投票。您可以在投票截止前變更選擇。",
+    "failed": "無法儲存您的投票。請確認投票是否仍在進行。",
+    "yes": "可以參加",
+    "prefer": "首選",
+    "no": "無法參加",
+    "save": "儲存投票",
+    "booking": "預約申請",
+    "inactive": "此申請已失效。請使用原始連結或聯絡主辦人。",
+    "limit": "申請次數已達上限。請稍後再試。",
+    "conflict": "此時段或申請已變更。請重新整理頁面以查看最新選項。",
+    "invalid": "請檢查您的電子郵件地址和所選時間。",
+    "paused": "目前無法使用此頁面或申請。請保留這個連結，並請主辦人重新整理預約頁面。",
+    "withdrawn": "已撤回申請。",
+    "offline": "無法載入您的申請。請檢查連結後再試一次。",
+    "approved": "主辦人已核准",
+    "pending": "等待核准",
+    "receipt": "請儲存此私人頁面的網址，以便查看您的申請。任何擁有連結的人都能管理待核准的申請。",
+    "wait": "請等候行事曆邀請。如要變更或取消預約，請回覆邀請。",
+    "another": "選擇其他時間",
+    "choose": "請選擇要申請的時段",
+    "email": "接收邀請的電子郵件地址",
+    "approval": "主辦人必須先核准您的申請，才能傳送邀請。",
+    "change": "變更申請",
+    "request": "提出預約申請",
+    "empty": "沒有其他可用時段。",
+    "confirm": "確認撤回",
+    "withdraw": "撤回申請",
+    "refresh": "重新整理"
+  },
   "meta_description": "以 JMAP 為基礎的自架網頁郵件，整合郵件、行事曆、聯絡人與檔案",
   "login": {
     "title": "網頁郵件",
@@ -106,13 +156,6 @@
     "reason_max": "由於工作階段已達 {hours, plural, other {# 小時}}的最長時限，您已登出。",
     "drafts_not_saved": "有一封或多封開啟中的郵件無法儲存為草稿。",
     "seconds_left": "剩下 {seconds, plural, other {# 秒}}"
-  },
-  "totp_reauth": {
-    "title": "工作階段已過期",
-    "description": "您的雙重驗證碼已變更。請輸入驗證器應用程式中的新驗證碼以繼續。",
-    "oauth_hint": "若不想再看到此提示，請請管理員啟用 OAuth 登入（Stalwart 內建的 OAuth 或外部身分提供者）。",
-    "code_label": "驗證碼",
-    "verify": "驗證"
   },
   "ux_p3_words": {
     "appearance_description": "變更 {appName} 的外觀。",
@@ -519,6 +562,7 @@
     "save_pending": "尚未儲存。伺服器回應後 Bulwark 會再試一次。"
   },
   "email_viewer": {
+    "copy_link_address": "複製連結網址",
     "read_receipt": {
       "prompt": "寄件者要求在您開啟這封郵件時收到通知。",
       "send": "傳送回執",
@@ -1067,6 +1111,7 @@
     "pick_required": "選擇機密等級",
     "required_hint": "您的組織要求設定機密等級。",
     "required_toast": "傳送前請選擇機密等級。",
+    "encryption_required": "此標籤要求加密。請在撰寫郵件時啟用 S/MIME 或 OpenPGP 加密。",
     "quick_reply_needs_label": "此回覆需要設定機密等級。請在這裡選擇，然後傳送。",
     "forward_needs_label": "必須設定機密等級。請從撰寫視窗轉寄此郵件。",
     "received_hint": "由寄件者的郵件程式設定。任何人都能設定機密等級，因此無法證明任何事。"
@@ -1188,6 +1233,7 @@
     "drop_files": "拖放要附加的檔案",
     "show_less": "顯示較少",
     "send_failed": "傳送郵件失敗",
+    "send_changed_while_sending": "郵件在傳送過程中有所變更。請檢查後重新傳送。",
     "send_timeout": "伺服器停止回應。再次傳送前，請先檢查「寄件備份」信件匣，因為郵件可能已經寄出。",
     "submission_quota": "伺服器上此帳戶的已寄出郵件記錄過多。Bulwark 已移除可以移除的記錄；如果問題持續發生，請要求管理員提高郵件提交數量上限。",
     "submission_limit": "由於達到上限，伺服器拒絕傳送此郵件：{reason}",
@@ -5374,6 +5420,11 @@
       "add_title": "新增標題",
       "more_options": "更多選項"
     },
+    "resources": {
+      "title": "會議室和資源",
+      "capacity": "容納人數",
+      "note": "請傳送邀請。資源接受邀請後，預訂才會確認。"
+    },
     "nav_prev": "上一項",
     "nav_next": "下一項",
     "nav_open_menu": "開啟選單",
@@ -7981,6 +8032,11 @@
     "failed": "Windows Hello 沒有解鎖應用程式。請輸入 PIN。",
     "gone": "Windows Hello 在這台電腦上已無法解鎖應用程式。請輸入 PIN。"
   },
+  "appLockSealing": {
+    "classical_notice": "由於應用程式的一部分無法載入，部分項目使用了較舊的加密方式鎖定。現在已重新開啟。",
+    "pin_change_code_missing": "由於應用程式的一部分無法載入，PIN 未變更。請檢查網路連線後再試一次。",
+    "vault_busy": "另一個視窗正在使用應用程式鎖定。請稍後再試。"
+  },
   "uxs_general": {
     "time_zone_common": "常用時區",
     "time_zone_all": "所有時區",
@@ -8695,6 +8751,15 @@
     "help": "此伺服器的超級使用者無需管理員密碼即可登入管理儀表板，與主要 JMAP 伺服器的超級使用者相同。僅對你自己營運的伺服器開啟。"
   },
   "admin": {
+    "sessions": {
+      "delegated": "委派存取權",
+      "title": "管理員工作階段",
+      "scope": "僅結束所選的 Bulwark 管理面板工作階段。郵件和身分提供者的工作階段將保持登入。",
+      "retry": "請重新整理清單以查看仍開啟的工作階段。",
+      "ended": "已登出",
+      "current": "目前工作階段",
+      "active": "上次活動"
+    },
     "nav": {
       "groups": {
         "organisation": "使用者",
@@ -8780,7 +8845,8 @@
           "push-relays": "推送中繼",
           "recipient-directory": "收件者目錄",
           "sidebar-apps": "預設側邊欄應用程式",
-          "restrictions": "鎖定的設定"
+          "restrictions": "鎖定的設定",
+          "simulation": "策略模擬"
         },
         "organisation": {
           "scopes": "網域與群組",
@@ -8819,6 +8885,7 @@
         },
         "org-calendars": {
           "company-calendars": "公司行事曆",
+          "resources": "會議室和資源",
           "free-busy": "忙碌/空閒共用",
           "out-of-office": "外出"
         },

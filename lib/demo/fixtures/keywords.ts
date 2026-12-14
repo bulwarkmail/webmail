@@ -1,4 +1,4 @@
-import type { KeywordDefinition } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 
 /**
  * The persona's tags. The mail fixtures set these as `$label:<id>` keywords;

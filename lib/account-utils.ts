@@ -224,6 +224,11 @@ export interface NamedAccount {
   username: string;
 }
 
+/** What an account is called in a list or a menu: its label, else its address, else its login name. */
+export function accountDisplayLabel(account: Pick<NamedAccount, 'label' | 'email' | 'username'>): string {
+  return account.label || account.email || account.username;
+}
+
 /**
  * The bold title and the line under it for an account in a list. Usually the
  * name over the address. One person signed in to two mailboxes has the same

@@ -25,8 +25,7 @@ vi.mock('@/lib/jmap/client', () => {
     async connect() { throw new Error('not in this test'); }
     disconnect() {}
   }
-  class RateLimitError extends Error {}
-  return { JMAPClient, RateLimitError };
+  return { JMAPClient };
 });
 
 const { default: OAuthCallbackPage } = await import('../page');

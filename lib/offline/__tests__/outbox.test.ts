@@ -26,7 +26,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
     getUsername: () => 'alice@example.org',
     getAccountId: () => 'acc1',
     isOfflineOnly: () => false,
-    getSessionSnapshot: () => null,
+    getClientKind: () => 'server' as const, getSessionSnapshot: () => null,
     getAuthHeader: () => 'Basic x',
     keywordSortInverted: () => null,
     sendEmail: vi.fn(async () => ({ scheduled: false, emailId: 'sent-1', emailSubmissionId: 'sub-1' })),

@@ -7,8 +7,10 @@ import { ProEmailView } from "@/components/pro/pro-email-tab-body";
 import type { CalendarHit, ContactHit, FileHit, GlobalSearchHit } from "@/lib/global-search/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useSettingsStore, type TimeFormat } from "@/stores/settings-store";
-import { cn, formatFileSize } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { TimeFormat } from "@/stores/settings-state";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { useHitSubtitle } from "./hit-subtitle";
 

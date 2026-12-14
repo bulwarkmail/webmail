@@ -3,7 +3,8 @@
 import { Node as TiptapNode, mergeAttributes, type Editor } from "@tiptap/core";
 import { Plugin, Selection, TextSelection } from "@tiptap/pm/state";
 import { DOMParser as ProseMirrorDOMParser } from "@tiptap/pm/model";
-import { parseHtmlSafely, sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
+import { sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
+import { parseHtmlSafely } from "@/lib/email-text";
 
 import { userTextEnd } from "./reply-quote-collapse";
 import { SIGNATURE_BLOCK_MARKER } from "./signature-markers";

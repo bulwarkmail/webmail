@@ -7,7 +7,7 @@
 import { Button } from "@/components/ui/button";
 import { useConfig } from "@/hooks/use-config";
 import { withBasePath } from "@/lib/browser-navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useThemeStore } from "@/stores/theme-store";
 import type { AppIcon } from "@/components/icons";
 import { Loader2 } from "@/components/icons";

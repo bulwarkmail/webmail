@@ -13,7 +13,7 @@
  */
 
 import type { AddressComponent, ContactAddress, ContactCard, NameComponent, PartialDate } from '@/lib/jmap/types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 
 // ─── Reading the file ───────────────────────────────────────────────────────
 

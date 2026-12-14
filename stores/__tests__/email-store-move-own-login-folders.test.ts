@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { moveFoldersFor, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { moveFoldersFor } from '@/stores/email/routing';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';

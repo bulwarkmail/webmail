@@ -11,6 +11,8 @@
  * §4.1.2.3 stores Message-IDs without them.
  */
 
+import { trimEndOf } from './trim-end';
+
 export interface ParentThreadingInfo {
   // JMAP RFC 8621 §4.1.2.3 specifies messageId as String[]|null, but the
   // codebase has historically typed it as string. Accept either shape.
@@ -24,7 +26,7 @@ export interface ReplyThreadingHeaders {
 }
 
 export function stripMessageIdBrackets(id: string): string {
-  return id.trim().replace(/^<+/, '').replace(/>+$/, '').trim();
+  return trimEndOf(id.trim().replace(/^<+/, ''), '>').trim();
 }
 
 /** White space (Unicode line and paragraph separators included) and control characters: C0, DEL, C1. */

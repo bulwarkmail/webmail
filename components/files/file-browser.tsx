@@ -1,13 +1,17 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from "react";
+import { useMarqueeSelection } from "./use-marquee-selection";
+import { SharedWithMe } from "./shared-with-me";
 import { useTranslations } from "next-intl";
 import {
   Upload, FolderPlus, Download, Trash2, Pencil, Copy, Clipboard, Scissors, Info, Pin, PinOff,
-  FilePlus, CopyPlus, AlertCircle, FolderUp, Eye, FolderOpen, Folder,
+  FilePlus, CopyPlus, AlertCircle, FolderUp, Eye, FolderOpen,
   RefreshCw, Star, StarOff, Plus, CheckSquare, File, RotateCcw, FolderInput, ExternalLink, UserPlus, TrashX, CalendarPlus, Share, CursorText,
 } from "@/components/icons";
 import { useIsFullDesktop, useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
+import { flagFormat, usePersistedState } from "@/hooks/use-persisted-state";
+import { usePaneWidth } from "@/hooks/use-pane-width";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useKeepFileOffline } from "@/hooks/use-keep-file-offline";
 import { useRegisterCommands } from "@/lib/command-registry";
@@ -15,7 +19,7 @@ import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { NewFileDialog } from "@/components/files/new-file-dialog";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
@@ -317,25 +321,9 @@ export function FileBrowser({
     setNarrowSidebarOpen(false);
     return action(...args);
   };
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    if (typeof window !== "undefined") {
-      const saved = Number(localStorage.getItem("files-sidebar-width"));
-      if (saved) return Math.max(180, Math.min(400, saved));
-    }
-    return SIDEBAR_DEFAULT_WIDTH;
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const dragStartWidth = useRef(SIDEBAR_DEFAULT_WIDTH);
-  const [showDetails, setShowDetails] = useState(() => {
-    try { return localStorage.getItem("files-show-details") === "1"; } catch { return false; }
-  });
-  const toggleDetails = useCallback((open?: boolean) => {
-    setShowDetails((v) => {
-      const next = open ?? !v;
-      try { localStorage.setItem("files-show-details", next ? "1" : "0"); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
+  const sidebarPane = usePaneWidth("files-sidebar-width", { initial: SIDEBAR_DEFAULT_WIDTH, min: 180, max: 400 });
+  const [showDetails, setShowDetails] = usePersistedState("files-show-details", false, flagFormat);
+  const toggleDetails = useCallback((open?: boolean) => setShowDetails((v) => open ?? !v), [setShowDetails]);
 
   // ---- Dialogs and transient UI ---------------------------------------------
   const [showNewFolder, setShowNewFolder] = useState(false);
@@ -743,62 +731,7 @@ export function FileBrowser({
   };
 
   // ---- Marquee (rubber-band) selection ----------------------------------------
-  const [marquee, setMarquee] = useState<{ startX: number; startY: number; currentX: number; currentY: number } | null>(null);
-  const marqueeInfo = useRef<{ initialSelection: Set<string> } | null>(null);
-
-  const handleMarqueeMouseDown = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0 || touch) return;
-    const target = e.target as HTMLElement;
-    if (target.closest("[data-resource], button, input, [role=columnheader], a")) return;
-    const area = scrollAreaRef.current;
-    if (!area) return;
-    const rect = area.getBoundingClientRect();
-    const x = e.clientX - rect.left + area.scrollLeft;
-    const y = e.clientY - rect.top + area.scrollTop;
-    const additive = e.ctrlKey || e.metaKey;
-    marqueeInfo.current = { initialSelection: additive ? new Set(selectedResources) : new Set() };
-    setMarquee({ startX: x, startY: y, currentX: x, currentY: y });
-    if (!additive) onClearSelection();
-    e.preventDefault();
-  }, [touch, selectedResources, onClearSelection]);
-
-  useEffect(() => {
-    if (!marquee) return;
-    const handleMove = (e: MouseEvent) => {
-      const area = scrollAreaRef.current;
-      const info = marqueeInfo.current;
-      if (!area || !info) return;
-      const rect = area.getBoundingClientRect();
-      const x = e.clientX - rect.left + area.scrollLeft;
-      const y = e.clientY - rect.top + area.scrollTop;
-      setMarquee((prev) => (prev ? { ...prev, currentX: x, currentY: y } : null));
-      const mx = Math.min(marquee.startX, x);
-      const my = Math.min(marquee.startY, y);
-      const mw = Math.abs(x - marquee.startX);
-      const mh = Math.abs(y - marquee.startY);
-      if (mw < 4 && mh < 4) return;
-      const next = new Set(info.initialSelection);
-      area.querySelectorAll("[data-resource]").forEach((el) => {
-        const name = el.getAttribute("data-resource");
-        if (!name) return;
-        const r = el.getBoundingClientRect();
-        const ex = r.left - rect.left + area.scrollLeft;
-        const ey = r.top - rect.top + area.scrollTop;
-        if (mx < ex + r.width && mx + mw > ex && my < ey + r.height && my + mh > ey) next.add(name);
-      });
-      onSetSelection(next);
-    };
-    const handleUp = () => {
-      setMarquee(null);
-      marqueeInfo.current = null;
-    };
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("mouseup", handleUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleUp);
-    };
-  }, [marquee, onSetSelection]);
+  const { marquee, handleMarqueeMouseDown } = useMarqueeSelection({ scrollAreaRef, touch, selectedResources, onClearSelection, onSetSelection });
 
   // ---- Keyboard ----------------------------------------------------------------
   const moveFocus = useCallback((delta: number, extend: boolean) => {
@@ -1411,23 +1344,14 @@ export function FileBrowser({
         <>
           <div
             data-pane="sidebar"
-            className={cn("border-e border-border flex-shrink-0", !isResizing && "transition-[width] duration-300")}
-            style={{ width: `${sidebarWidth}px` }}
+            className={cn("border-e border-border flex-shrink-0", !sidebarPane.isResizing && "transition-[width] duration-300")}
+            style={{ width: `${sidebarPane.width}px` }}
           >
             {sidebar}
           </div>
           <ResizeHandle
             pane="sidebar"
-            value={sidebarWidth}
-            min={180}
-            max={400}
-            onResizeStart={() => { dragStartWidth.current = sidebarWidth; setIsResizing(true); }}
-            onResize={(delta) => setSidebarWidth(Math.max(180, Math.min(400, dragStartWidth.current + delta)))}
-            onResizeEnd={() => {
-              setIsResizing(false);
-              localStorage.setItem("files-sidebar-width", String(sidebarWidth));
-            }}
-            onDoubleClick={() => { setSidebarWidth(SIDEBAR_DEFAULT_WIDTH); localStorage.setItem("files-sidebar-width", String(SIDEBAR_DEFAULT_WIDTH)); }}
+            {...sidebarPane.handleProps}
           />
         </>
       ))}
@@ -1680,56 +1604,6 @@ export function FileBrowser({
         />
       )}
     </div>
-  );
-}
-
-function SharedWithMe({ folders, pages, onOpen, iconOptions }: {
-  folders: FileResource[];
-  /** Pages of files shared on their own, one per owner. */
-  pages: { id: string; name: string; ownerName: string }[];
-  onOpen: (r: { id: string; name: string }) => void;
-  iconOptions: { showIcons: boolean; coloredIcons: boolean };
-}) {
-  const t = useTranslations("files");
-  return (
-    <section aria-label={t("shared_with_me")} className="px-4 pt-5 pb-4">
-      <h2 className="text-xs font-medium text-muted-foreground mb-2 px-0.5 flex items-center gap-1.5">
-        <Share className="w-3 h-3" />
-        {t("shared_with_me")}
-      </h2>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
-        {folders.map((folder) => (
-          <button
-            key={folder.id}
-            type="button"
-            onClick={() => onOpen(folder)}
-            title={folder.ownerName ? t("shared_by", { name: folder.ownerName }) : folder.name}
-            className="flex items-center gap-2.5 h-12 px-3 rounded-lg border border-border hover:bg-muted/60 transition-colors text-start min-w-0"
-          >
-            {iconOptions.showIcons && <Folder className={cn("w-5 h-5 shrink-0", iconOptions.coloredIcons ? "text-primary" : "text-muted-foreground")} />}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{folder.name}</span>
-              {folder.ownerName && <span className="block truncate text-xs text-muted-foreground">{folder.ownerName}</span>}
-            </span>
-          </button>
-        ))}
-        {pages.map((page) => (
-          <button
-            key={page.id}
-            type="button"
-            onClick={() => onOpen(page)}
-            title={t("shared_by", { name: page.ownerName })}
-            className="flex items-center gap-2.5 h-12 px-3 rounded-lg border border-border hover:bg-muted/60 transition-colors text-start min-w-0"
-          >
-            {iconOptions.showIcons && <File className={cn("w-5 h-5 shrink-0", iconOptions.coloredIcons ? "text-primary" : "text-muted-foreground")} />}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{page.name}</span>
-              <span className="block truncate text-xs text-muted-foreground">{page.ownerName}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
 

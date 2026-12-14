@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildUnifiedAccountClients, invalidateUnifiedMailboxes, useEmailStore } from '../email-store';
+import { useEmailStore } from '../email-store';
+import { buildUnifiedAccountClients, invalidateUnifiedMailboxes } from '@/stores/email/account-clients';
 import { useAccountStore } from '../account-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';

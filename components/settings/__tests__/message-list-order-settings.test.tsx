@@ -1,7 +1,8 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MessageListOrderSettings } from '../message-list-order-settings';
-import { useSettingsStore, DEFAULT_KEYWORDS } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { useAuthStore } from '@/stores/auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -63,6 +64,23 @@ describe('MessageListOrderSettings', () => {
     expect(screen.getByTestId('message-list-order-editor')).toBeInTheDocument();
     expect(screen.getByTestId('message-list-order-level-0')).toBeInTheDocument();
     expect(screen.getByTestId('message-list-order-level-1')).toBeInTheDocument();
+  });
+
+  it('reorders levels by dragging, with data set so Firefox starts the drag', () => {
+    useSettingsStore.setState({
+      messageListOrder: [
+        { criterion: 'unread', direction: 'desc' },
+        { criterion: 'starred', direction: 'desc' },
+      ],
+    });
+    render(<MessageListOrderSettings />);
+    const data: Record<string, string> = {};
+    const dataTransfer = { effectAllowed: '', dropEffect: '', setData: (k: string, v: string) => { data[k] = v; } };
+    fireEvent.dragStart(screen.getByTestId('message-list-order-level-0'), { dataTransfer });
+    expect(data['text/plain']).toBe('0');
+    fireEvent.dragOver(screen.getByTestId('message-list-order-level-1'), { dataTransfer });
+    fireEvent.drop(screen.getByTestId('message-list-order-level-1'), { dataTransfer });
+    expect(useSettingsStore.getState().messageListOrder.map(l => l.criterion)).toEqual(['starred', 'unread']);
   });
 
   it('adds, edits, reorders and removes levels in the editor', () => {

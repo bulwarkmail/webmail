@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
-import { UNIFIED_MAILBOX_IDS, type StateChange } from '@/lib/jmap/types';
+import { UNIFIED_MAILBOX_IDS } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
 // The unified inbox fans out over the own account and the group and shared

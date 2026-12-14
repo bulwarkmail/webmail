@@ -13,9 +13,10 @@
 import { useEffect, useId, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowRight, Loader2, Lock, SpellCheck } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { ToggleSwitch } from "@/components/settings/settings-section";
 import { announce } from "@/lib/announce";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import type { Proofreading } from "./use-proofreading";
@@ -64,16 +65,7 @@ export function ProofreadingStatus({ proofreading, plainTextMode }: Props) {
   }, [panel]);
 
   // A click outside closes the panel.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
-      setPanel(null);
-    };
-    document.addEventListener("mousedown", onDown, true);
-    return () => document.removeEventListener("mousedown", onDown, true);
-  }, [open, setPanel]);
+  useOutsidePress(open, [panelRef, buttonRef], () => setPanel(null), { capture: true });
 
   if (!status.available) return null;
 
