@@ -71,6 +71,13 @@ beforeEach(() => {
   setNoThirdPartyTraffic(false);
 });
 
-afterEach(() => {
+// A page can start loading a part of itself that the test never waits for:
+// the mail page warms the reader, composer and file preview once its rows are
+// up. An import still on its way when the file's environment is torn down
+// fails the run with an EnvironmentTeardownError, after every test passed
+// (#2095). Unmounted first, nothing starts a new one; then every import
+// started during the test is let to finish.
+afterEach(async () => {
   cleanup();
+  await vi.dynamicImportSettled();
 });
