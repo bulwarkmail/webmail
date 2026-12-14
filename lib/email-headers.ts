@@ -211,13 +211,6 @@ function receivedByAuthservHost(received: string, results: string | undefined): 
 }
 
 /**
- * What a Received line says of itself, with its comments and its date left
- * out (a HELO name, a reverse DNS name or an ASN name in a comment can spell
- * anything): whether it has a `from` clause, which a server writes when it
- * takes a message in from another one (RFC 5321 4.4), and the host its `by`
- * clause names, lower case and without a trailing dot.
- */
-/**
  * A header value with each comment, nested ones included, replaced by a
  * space. A bracket without its partner stays, with what follows it. One pass:
  * the line's length decides the cost, not how deep its comments nest.
@@ -239,6 +232,13 @@ function withoutComments(value: string): string {
   return out.join('');
 }
 
+/**
+ * What a Received line says of itself, with its comments and its date left
+ * out (a HELO name, a reverse DNS name or an ASN name in a comment can spell
+ * anything): whether it has a `from` clause, which a server writes when it
+ * takes a message in from another one (RFC 5321 4.4), and the host its `by`
+ * clause names, lower case and without a trailing dot.
+ */
 function receivedClauses(value: string): { from: boolean; by?: string } {
   const end = value.lastIndexOf(';');
   const text = withoutComments(end >= 0 ? value.slice(0, end) : value);

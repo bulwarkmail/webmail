@@ -18,7 +18,7 @@ function tailIsLive(prefix: string): boolean {
 
 describe('scanning a style as the browser does', () => {
   it('reads url( as a url after a character that ends the token before it', () => {
-    for (const prefix of ['', ' ', '\t', '+', '.', '*', ',', ':', '=', '>', '<', '?', '^', '|', '~', '(', '[', '{', '/', '/**/', '!', '$', '&', '1%', '-->']) {
+    for (const prefix of ['', ' ', '\t', '+', '.', '*', ',', ':', '=', '>', '<', '?', '^', '|', '~', '(', '[', '{', '/', '/**/', '!', '$', '&', '1%', '-->', '<!--']) {
       expect(tailIsLive(prefix), JSON.stringify(prefix)).toBe(false);
       expect(scanDeclarations(`a:${prefix}${TAIL}`)[0].urls, JSON.stringify(prefix)).toContain('x/*');
     }

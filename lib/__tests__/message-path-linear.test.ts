@@ -13,7 +13,7 @@ import { stripMessageIdBrackets } from '../email-threading';
 import { htmlToReadableText } from '../html-to-readable-text';
 import { stripPlainTextQuotes } from '../quote-collapse';
 import { releaseFixedWidthTables } from '../email-fit-width';
-import { hasAlignedAuthenticationPass } from '../email-headers';
+import { hasAlignedAuthenticationPass, topAuthenticationResultsOnReceipt } from '../email-headers';
 
 const spaces = (n: number) => ' '.repeat(n);
 
@@ -49,5 +49,11 @@ describe('time on the message path', () => {
       { dmarc: { result: 'pass' } } as never,
       `a@${'a.'.repeat(n)}<`,
     ), 10_000);
+    // A comment in a comment in a comment, in the line of a server whose results count.
+    expectLinear('nested comments in a Received line', (n) => topAuthenticationResultsOnReceipt(
+      [`from a.example ${'('.repeat(n)}x${')'.repeat(n)} by mx.example with ESMTPS; Mon, 14 Dec 2026 10:00:00 +0000`],
+      ['mx.example; dkim=pass header.d=a.example'],
+      ['mx.example'],
+    ), 4_000);
   }, 120_000);
 });
