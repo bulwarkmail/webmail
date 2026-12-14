@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
   X, MapPin, Video, Users, Repeat, Bell, AlignLeft,
-  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save,
+  Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save, Tag,
 } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
@@ -28,6 +28,7 @@ import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
+import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { eventToView } from "@/lib/plugin-projection";
@@ -147,6 +148,25 @@ function EventDescription({ text, showMore, showLess }: { text: string; showMore
           {expanded ? showLess : showMore}
         </button>
       )}
+    </div>
+  );
+}
+
+/** An event's categories (JSCalendar keywords, #1820) as chips; nothing when it has none. */
+export function EventCategories({ keywords }: { keywords: CalendarEvent["keywords"] }) {
+  const t = useTranslations("contacts.detail");
+  const names = contactKeywordNames(keywords ?? undefined);
+  if (names.length === 0) return null;
+  return (
+    <div className="flex items-start gap-2.5" data-testid="event-categories">
+      <Tag className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" aria-hidden="true" />
+      <ul className="flex flex-wrap gap-1.5 min-w-0" aria-label={t("categories")}>
+        {names.map((name) => (
+          <li key={name} dir="auto" className="px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary border border-primary/20 break-words">
+            {name}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -592,6 +612,8 @@ export function EventDetailPopover({
             </a>
           </div>
         )}
+
+        <EventCategories keywords={event.keywords} />
 
         {/* Participants */}
         {hasParticipants && (

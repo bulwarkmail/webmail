@@ -13,6 +13,7 @@ import { getParticipantList } from "@/lib/calendar-participants";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { EventAttachmentsRow } from "./event-attachments";
+import { EventCategories } from "./event-detail-popover";
 import type { EventForm } from "@/components/calendar/event-modal";
 
 function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTranslations>, locale: string): string | null {
@@ -72,6 +73,8 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
             </a>
           </div>
         )}
+
+        <EventCategories keywords={event.keywords} />
 
         {/* Participants */}
         {viewParticipants.length > 0 && (

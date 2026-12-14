@@ -170,6 +170,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   getAllMailboxesWithState: undefined,
   getBulwarkMetadata: undefined,
   getCalendarEvent: undefined,
+  getCalendarEventKeywords: undefined,
   getCalendarEventNotifications: undefined,
   getCalendarEvents: undefined,
   getCalendarTask: undefined,

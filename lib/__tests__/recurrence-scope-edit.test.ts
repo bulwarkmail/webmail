@@ -1038,6 +1038,72 @@ describe('saveOccurrenceEdit with a new privacy for one occurrence', () => {
   });
 });
 
+// Categories are the series' (#1820): changed from one occurrence, they went
+// to that occurrence alone, and the series showed the old ones everywhere else.
+describe('saveOccurrenceEdit with new categories from one occurrence', () => {
+  // 26 October holds a copy of the series' categories, as Bulwark writes a
+  // new override; 2 November has categories of its own.
+  function categorized(): CalendarEvent {
+    const base = series('1.0');
+    return {
+      ...base,
+      keywords: { Work: true },
+      recurrenceOverrides: {
+        ...base.recurrenceOverrides,
+        '2026-10-26T10:00:00': { title: 'Planning, room 2', keywords: { Work: true } },
+        '2026-11-02T10:00:00': { keywords: { Holiday: true } },
+      },
+    } as CalendarEvent;
+  }
+  const occurrenceOfCategorized = () => ({ ...serverOccurrence('1.0'), keywords: { Work: true } }) as CalendarEvent;
+  const seriesPatch = {
+    keywords: { Work: true, Planning: true },
+    'recurrenceOverrides/2026-10-26T10:00:00/keywords': { Work: true, Planning: true },
+  };
+
+  it('gives them to the series and to the occurrences that had its old ones, before writing the occurrence', async () => {
+    const occurrence = occurrenceOfCategorized();
+    const deps = actions(categorized());
+
+    const saved = await saveOccurrenceEdit('this', {
+      event: occurrence, updates: { title: 'Planning', keywords: { Work: true, Planning: true } }, editor: editorOn(occurrence),
+      sendScheduling: true, userEmails: [ORGANIZER],
+    }, deps);
+
+    expect(saved).toBe(true);
+    expect(deps.updateEvent).toHaveBeenCalledTimes(2);
+    expect(deps.updateEvent.mock.calls[0]).toEqual([deps.client, 'b', seriesPatch, false]);
+    expect(deps.updateEvent.mock.calls[1][1]).toBe('maaaaac');
+  });
+
+  it('gives them to the series before splitting it for this and the following occurrences', async () => {
+    const occurrence = occurrenceOfCategorized();
+    const deps = actions(categorized());
+
+    const saved = await saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: editorUpdates(occurrence, { keywords: { Work: true, Planning: true } }), editor: editorOn(occurrence),
+      sendScheduling: false, userEmails: [ORGANIZER],
+    }, deps);
+
+    expect(saved).toBe(true);
+    expect(deps.updateEvent.mock.calls[0]).toEqual([deps.client, 'b', seriesPatch, false]);
+    expect(deps.createEvent.mock.calls[0][1].keywords).toEqual({ Work: true, Planning: true });
+  });
+
+  it('leaves the series alone when it has the categories already', async () => {
+    const occurrence = occurrenceOfCategorized();
+    const deps = actions(categorized());
+
+    await saveOccurrenceEdit('this', {
+      event: occurrence, updates: { title: 'Planning', keywords: { Work: true } }, editor: editorOn(occurrence),
+      sendScheduling: true, userEmails: [ORGANIZER],
+    }, deps);
+
+    expect(deps.updateEvent).toHaveBeenCalledTimes(1);
+    expect(deps.updateEvent.mock.calls[0][1]).toBe('maaaaac');
+  });
+});
+
 // The calendar store resolves false when a plugin stopped a write and has
 // told the user why; the app must not report the change as saved.
 describe('occurrence changes a plugin stops', () => {
