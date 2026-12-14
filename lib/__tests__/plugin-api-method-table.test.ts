@@ -128,6 +128,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'http.fetch': ['http:fetch', false, null],
   'http.openEventStream': ['http:fetch', false, null],
   'http.post': ['http:post', false, null],
+  'identities.refresh': ['identity:read', false, 'identities-refresh'],
   'identities.update': ['identity:write', false, null],
   'jmap.fetchBlob': ['email:blob-read', true, null],
   'jmap.getKeywords': ['email:read', false, null],

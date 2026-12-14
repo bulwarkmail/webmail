@@ -95,6 +95,7 @@ Thank you for your donations:
 - **Embedding**: Bulwark in a frame tells the parent page which page it shows and the inbox's unread count, with the `navigation` and `unread` messages (#2035, thanks @hawk-am)
 - **Translations**: Slovenian (#2039, thanks @thehijacker)
 - **Plugins**: Plugins can search mail with totals, read state, tags and a count mode (`api.email.query`), read the message list on screen (`api.email.getListView`), take back a task they deleted (`tasks.undoDelete`), open a task from any page, and check for an open admin session and open their own admin page (`api.admin.hasSession`, `api.admin.openConfigPage`)
+- **Plugins**: A plugin that added an address to the account on the mail server can reload the sender addresses (`api.identities.refresh()`, with `identity:read`), so the composer offers the new address right away. A plugin's entry in Settings shows its name in the app's language when the plugin's `locales` translate it
 
 ### Fixes
 
@@ -133,6 +134,7 @@ Thank you for your donations:
 - **Settings**: With Calendar or Contacts turned off by the admin, Settings > Notifications no longer shows calendar notifications and the reader no longer offers the contact card (#1984, thanks @Kubilzade)
 - **Themes**: The theme you pick stays with your account, so the next person to sign in on the browser gets their own, and a theme's dark-mode rules apply from the first paint after a reload
 - **Settings sync**: The reading width syncs with the mobile app
+- **Accounts**: Switching accounts while the sender addresses reload in the background no longer gives the new account the old one's addresses
 - **Plugins**: Plugins hear that a message opened when the next one opens after a move, archive or delete (#1975, thanks @marcfischer)
 
 ## 1.22.2 (2026-12-02)
