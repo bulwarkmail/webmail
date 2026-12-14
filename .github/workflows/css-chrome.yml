@@ -2,24 +2,46 @@ name: "CI: Mail CSS in Chromium"
 
 # What a mail's CSS loads after the sanitizer, judged by Chromium itself
 # (scripts/perf-guard/css-chrome.spec.ts): the shapes the unit tests' CSS
-# parser can't see. Runs when lib/ or the lockfile changes, and nightly.
+# parser can't see. Runs when a file it bundles changes, and nightly.
 
 on:
   push:
     paths:
-      # The spec bundles the sanitizer and what it imports from lib/, and a
-      # DOMPurify or Playwright bump changes what it runs.
-      - lib/**
+      # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
+      # fails when the bundle takes in a file that is missing here). A
+      # DOMPurify or Playwright bump is left to the nightly run.
+      - lib/base64url.ts
+      - lib/browser-url.ts
+      - lib/email-data-uri-guard.ts
+      - lib/email-external-resources.ts
+      - lib/email-links.ts
+      - lib/email-policy-css.ts
+      - lib/email-sanitization.ts
+      - lib/email-text.ts
+      - lib/html-escape.ts
+      - lib/remote-content-proxy.ts
+      - lib/style-declarations.ts
+      - lib/trim-end.ts
       - scripts/perf-guard/css-chrome.*
-      - package-lock.json
       - .github/workflows/css-chrome.yml
   pull_request:
     paths:
-      # The spec bundles the sanitizer and what it imports from lib/, and a
-      # DOMPurify or Playwright bump changes what it runs.
-      - lib/**
+      # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
+      # fails when the bundle takes in a file that is missing here). A
+      # DOMPurify or Playwright bump is left to the nightly run.
+      - lib/base64url.ts
+      - lib/browser-url.ts
+      - lib/email-data-uri-guard.ts
+      - lib/email-external-resources.ts
+      - lib/email-links.ts
+      - lib/email-policy-css.ts
+      - lib/email-sanitization.ts
+      - lib/email-text.ts
+      - lib/html-escape.ts
+      - lib/remote-content-proxy.ts
+      - lib/style-declarations.ts
+      - lib/trim-end.ts
       - scripts/perf-guard/css-chrome.*
-      - package-lock.json
       - .github/workflows/css-chrome.yml
   schedule:
     - cron: "17 3 * * *"
