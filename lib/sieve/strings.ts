@@ -24,6 +24,16 @@ export const EXTERNAL_RULES_HEADER = '# --- External rules (managed outside Bulw
 export const EXTERNAL_RULES_HEADER_RE =
   /^[ \t]*#[ \t]*---[ \t]*External rules \(managed outside Bulwark\)[ \t]*---[ \t]*\r?\n/m;
 
+/** The condition fields this build writes and reads. */
+const CONDITION_FIELDS: ReadonlySet<string> = new Set<FilterConditionField>([
+  'from', 'to', 'cc', 'subject', 'header', 'size', 'body', 'attachment', 'delivered_to', 'all',
+]);
+
+/** A field this build knows; one written by a newer build or by hand may not be. */
+export function isConditionField(field: unknown): field is FilterConditionField {
+  return typeof field === 'string' && CONDITION_FIELDS.has(field);
+}
+
 /** The header each address and subject field tests. */
 export const HEADER_BY_FIELD = {
   from: 'From',

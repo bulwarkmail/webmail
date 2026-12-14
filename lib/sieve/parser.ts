@@ -25,6 +25,7 @@ import {
   SEEN_FLAG,
   VACATION_COMMENT_RE,
   fieldForHeader,
+  isConditionField,
   unescapeSieveString,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
@@ -59,7 +60,9 @@ const NEXTCLOUD_BLOCK_MARKER = "### Nextcloud Mail: Filters ### DON'T EDIT ###";
 function isValidCondition(c: unknown): boolean {
   if (!c || typeof c !== 'object') return false;
   const cond = c as Record<string, unknown>;
-  if (typeof cond.field !== 'string' || typeof cond.comparator !== 'string') return false;
+  // A field this build doesn't know would be written back wrong, or not at
+  // all: the script then counts as edited by hand and is kept as it is.
+  if (!isConditionField(cond.field) || typeof cond.comparator !== 'string') return false;
   // value may be a string OR a non-empty array of strings (Patch 11
   // multi-value semantics). Accept both.
   if (typeof cond.value === 'string') return true;

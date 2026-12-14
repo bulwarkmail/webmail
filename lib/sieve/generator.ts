@@ -17,6 +17,7 @@ import {
   SEEN_FLAG,
   VACATION_COMMENT,
   escapeSieveString,
+  isConditionField,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
@@ -472,6 +473,12 @@ function vacationForwardLines(forward: VacationForward, period: string[], spamGu
 function ruleLines(rule: FilterRule, extensions: string[] | undefined, useMailboxId: boolean): string[] | null {
   if (rule.conditions.length === 0 || rule.actions.length === 0) {
     debug.warn('filters', `Skipping rule "${rule.name}": empty conditions or actions`);
+    return null;
+  }
+  // A field this build can't write: the rule stays in the metadata as it is.
+  const unknownField = rule.conditions.find(c => !isConditionField(c.field));
+  if (unknownField) {
+    debug.warn('filters', `Skipping rule "${rule.name}": unknown condition field "${String(unknownField.field)}"`);
     return null;
   }
   // The server would refuse the whole script, every other rule with it.
