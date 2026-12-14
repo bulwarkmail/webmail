@@ -217,13 +217,31 @@ function receivedByAuthservHost(received: string, results: string | undefined): 
  * takes a message in from another one (RFC 5321 4.4), and the host its `by`
  * clause names, lower case and without a trailing dot.
  */
+/**
+ * A header value with each comment, nested ones included, replaced by a
+ * space. A bracket without its partner stays, with what follows it. One pass:
+ * the line's length decides the cost, not how deep its comments nest.
+ */
+function withoutComments(value: string): string {
+  const out: string[] = [];
+  const opened: number[] = [];
+  for (const ch of value) {
+    if (ch === '(') {
+      opened.push(out.length);
+      out.push(ch);
+    } else if (ch === ')' && opened.length > 0) {
+      out.length = opened.pop() as number;
+      out.push(' ');
+    } else {
+      out.push(ch);
+    }
+  }
+  return out.join('');
+}
+
 function receivedClauses(value: string): { from: boolean; by?: string } {
   const end = value.lastIndexOf(';');
-  let text = end >= 0 ? value.slice(0, end) : value;
-  for (let previous = ''; previous !== text;) {
-    previous = text;
-    text = text.replace(/\([^()]*\)/g, ' ');
-  }
+  const text = withoutComments(end >= 0 ? value.slice(0, end) : value);
   const by = /(?:^|\s)by\s+([^\s;]+)/i.exec(text)?.[1];
   return {
     from: /^\s*from\s/i.test(text),
