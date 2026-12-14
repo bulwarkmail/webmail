@@ -165,6 +165,9 @@ function PluginDialogWindow({ current, layer }: { current: DialogRequest; layer:
   return refused ? <PluginDialogView current={current} layer={layer} /> : null;
 }
 
+/** Keys that move the focus or press what has it: after one, a dialog's frame no longer takes the focus by itself. */
+const MOVING_KEYS = new Set(['Tab', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
 const DIALOG_BUTTON_VARIANT = { primary: 'default', secondary: 'outline', ghost: 'ghost', destructive: 'destructive' } as const;
 const DIALOG_BUTTON_ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 export const MAX_DIALOG_BUTTONS = 4;
@@ -297,6 +300,26 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     },
   });
 
+  // A custom dialog's frame takes the focus once it has started (0025), so
+  // what is typed after the key or click that opened the dialog reaches the
+  // field the plugin focuses. Until then the focus is where the trap put it
+  // (the first control, the plugin menu). Not for a dialog under another one,
+  // and not once the user has moved the focus in the dialog meanwhile (a
+  // click, Tab, Enter or Space, an arrow key).
+  const movedRef = useRef(false);
+  const layerRef = useRef(layer);
+  layerRef.current = layer;
+  useEffect(() => { movedRef.current = false; }, [current]);
+  const noteMove = (e: React.KeyboardEvent | React.MouseEvent) => {
+    if (e.type === 'mousedown' || MOVING_KEYS.has((e as React.KeyboardEvent).key)) movedRef.current = true;
+  };
+  const frameTakesFocus = useCallback(() => {
+    const panel = panelRef.current;
+    if (!panel || layerRef.current === 'below' || movedRef.current) return false;
+    const active = panel.ownerDocument.activeElement;
+    return !active || active === panel.ownerDocument.body || panel.contains(active);
+  }, [panelRef]);
+
   const anchor = current?.kind === 'custom' ? current.anchor : undefined;
   const side = current?.kind === 'custom' ? current.anchorSide : undefined;
   const place = usePopoverPlace(anchor, side, panelRef);
@@ -355,6 +378,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       slot={(current.slot ?? 'plugin-dialog') as SlotName}
       extraProps={customProps}
       fill={fill}
+      takeFocus={frameTakesFocus}
     />
   );
 
@@ -388,6 +412,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
             ...(fill ? { height: fillHeight } : {}),
           }}
           data-plugin-dialog={current.pluginId}
+          onKeyDownCapture={noteMove}
+          onMouseDownCapture={noteMove}
         >
           <div className="flex items-center gap-1 border-b border-border ps-3 pe-1 py-0.5" data-plugin-dialog-header="">
             <h2 id={titleId} className="sr-only">{current.title || name}</h2>
@@ -429,6 +455,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           ? { maxWidth: current.width ?? 560, height: fillHeight }
           : { maxWidth: custom ? (current.width ?? 560) : 448, maxHeight: '90vh' }}
         data-plugin-dialog={current.pluginId}
+        onKeyDownCapture={custom ? noteMove : undefined}
+        onMouseDownCapture={custom ? noteMove : undefined}
       >
         {custom ? (
           <>
