@@ -28,6 +28,7 @@ import {
   unescapeSieveString,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
+import { escapeRegExp } from '@/lib/escape-regexp';
 
 export interface ParseResult {
   rules: FilterRule[];
@@ -738,10 +739,6 @@ function makeOpaqueRule(block: TopBlock, idPrefix: string, index: number): Filte
   };
 }
 
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /**
  * Nextcloud Mail wraps its managed filter region with a pair of
  * `### Nextcloud Mail: Filters ### DON'T EDIT ###` markers and typically
@@ -789,7 +786,7 @@ function extractNextcloudRegions(content: string): {
 
   const rules: FilterRule[] = [];
   const requires: string[] = [];
-  const markerRe = new RegExp(escapeRegex(marker), 'g');
+  const markerRe = new RegExp(escapeRegExp(marker), 'g');
 
   let cleaned = '';
   let cursor = 0;
