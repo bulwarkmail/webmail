@@ -62,6 +62,7 @@ export function AccountArchiveRestorePrompt() {
 
 function RestoreDialog({ owner, close }: { owner: ArchiveOwner; close: () => void }) {
   const t = useTranslations('settings.account.backup');
+  const tLoginError = useTranslations('login.error');
   const id = useId();
   const { rememberMeEnabled } = useConfig();
   const [password, setPassword] = useState('');
@@ -77,7 +78,7 @@ function RestoreDialog({ owner, close }: { owner: ArchiveOwner; close: () => voi
       if (!envelope) throw new Error('storage_failed');
       const result = await restoreArchive(await decryptArchive(owner, envelope, password), rememberMeEnabled);
       setPassword('');
-      setMessage({ error: false, text: restoreSummary(t, result) });
+      setMessage({ error: false, text: restoreSummary(t, tLoginError, result) });
     } catch (err) {
       setMessage({ error: true, text: archiveErrorText(t, err) });
     } finally { setBusy(false); }

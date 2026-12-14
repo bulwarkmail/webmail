@@ -583,7 +583,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
       } catch (err) {
         debug.error(`Failed to sign in to restored account ${accountId}:`, err);
         client.disconnect();
-        return false;
+        return err instanceof Error && err.message === STALWART_TOO_OLD ? 'server_too_old' : false;
       }
       // Without a remembered session the next reload would drop the account
       // again, like any sign-in made without "Remember me" (unless the admin

@@ -102,7 +102,8 @@ export interface AuthState {
    * list backup with its password. The active account stays as it is.
    * Resolves false when the server refuses the password or cannot be reached.
    */
-  signInRestoredAccount: (accountId: string, password: string, rememberMe: boolean) => Promise<boolean>;
+  /** True when signed in; `server_too_old` for a Stalwart older than Bulwark supports. */
+  signInRestoredAccount: (accountId: string, password: string, rememberMe: boolean) => Promise<boolean | 'server_too_old'>;
   /**
    * Reload the active account's sender identities from the server. Quiet on
    * failure unless `throwOnError` is set.
