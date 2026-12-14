@@ -698,7 +698,9 @@ export function VacationSettings() {
                         window.open(anchor.href, '_blank', 'noopener,noreferrer');
                       }
                     }}
-                    dangerouslySetInnerHTML={{ __html: payload.sanitizedHtml ?? '' }}
+                    // The reply nobody edited here is the server's as it is:
+                    // sanitized for this page, sent unchanged.
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(payload.sanitizedHtml ?? '') }}
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground whitespace-pre-wrap">{payload.textBody}</p>

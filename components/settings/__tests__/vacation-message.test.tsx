@@ -168,3 +168,15 @@ describe('the out-of-office form', () => {
     expect(until.type).toBe('text');
   });
 });
+
+describe('the out-of-office preview', () => {
+  it('shows the reply the server has through the sanitizer', async () => {
+    const stored = '<p>Away until Monday</p><form action="https://elsewhere.example/f"><input name="q"></form><img src="x" onerror="window.__ooo = 1">';
+    const server = mockStalwartAccount('v', [], ['vacation'], { vacation: { subject: 'Away', textBody: 'Away until Monday', htmlBody: stored } });
+    await openCard(server);
+    fireEvent.click(screen.getByRole('button', { name: 'preview.show' }));
+    const preview = await screen.findByText('Away until Monday', { selector: 'p' });
+    const box = preview.parentElement as HTMLElement;
+    expect(box.innerHTML).not.toMatch(/<form|onerror|<input/);
+  });
+});
