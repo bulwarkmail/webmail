@@ -6,7 +6,8 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { API_AREAS, API_METHODS } from '../plugin-sandbox/host-api';
+import { API_AREAS, API_METHODS, dispatchApiCall } from '../plugin-sandbox/host-api';
+import type { InstalledPlugin } from '../plugin-types';
 
 const SANDBOX = path.resolve(__dirname, '../plugin-sandbox');
 
@@ -38,5 +39,22 @@ describe('the plugin API method list', () => {
 
   it('is what the sandbox runtime calls, no more and no less', () => {
     expect(sandboxMethodNames()).toEqual(Object.keys(API_METHODS).sort());
+  });
+
+  // The name arrives in a message from the plugin's frame, so it can be
+  // anything: an array with one name in it reads as that name in a lookup.
+  it.each([
+    [['storage.keys']],
+    [{ toString: () => 'storage.keys' }],
+    [42],
+    [null],
+    [undefined],
+  ])('refuses a method name that is not a string (%j)', async (name) => {
+    const plugin = {
+      id: 'probe', name: 'probe', version: '1.0.0', author: 'test', description: '', type: 'ui-extension',
+      permissions: [], grantedPermissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
+    } as unknown as InstalledPlugin;
+    expect(Object.keys(API_METHODS)).toContain('storage.keys');
+    await expect(dispatchApiCall(plugin, name as unknown as string, [])).rejects.toThrow(/Unknown API method/);
   });
 });

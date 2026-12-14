@@ -70,7 +70,11 @@ export async function dispatchApiCall(
   args: unknown[],
   opts?: ApiCallContext,
 ): Promise<unknown> {
-  const spec = Object.prototype.hasOwnProperty.call(API_METHODS, method) ? API_METHODS[method] : undefined;
+  // The name comes from the plugin's frame: `['storage.keys']` would find the
+  // same record as the string it turns into.
+  const spec = typeof method === 'string' && Object.prototype.hasOwnProperty.call(API_METHODS, method)
+    ? API_METHODS[method]
+    : undefined;
   // Tier gate: privileged-only methods are refused for untrusted (null-origin)
   // instances even if the permission is somehow present. Defence-in-depth on
   // top of the load-time tier resolution.
