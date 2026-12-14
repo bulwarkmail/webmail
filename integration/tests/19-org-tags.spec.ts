@@ -28,6 +28,7 @@ test.describe.configure({ mode: 'serial' });
 
 const SUBJECT = `Shared tags ${Date.now()}`;
 const OWN_SUBJECT = `Own tags ${Date.now()}`;
+const OTHER_CLIENT_SUBJECT = `Tagged elsewhere ${Date.now()}`;
 
 // --- JMAP, as org-alice, straight to the server --------------------------
 
@@ -36,6 +37,8 @@ let api: { url: string; team: string; inbox: string; own: string; ownInbox: stri
 let messageId: string | null = null;
 /** A message in org-alice's own Inbox with the same keyword, for the unified inbox. */
 let ownMessageId: string | null = null;
+/** A group message with a tag another client set, which has no shared definition. */
+let otherClientMessageId: string | null = null;
 
 const auth = () => `Basic ${Buffer.from(`${ORG.alice}:${ORG_PASSWORD}`).toString('base64')}`;
 
@@ -133,6 +136,8 @@ test.beforeAll(async ({ browser }) => {
   });
   const res = await jmap([['Email/set', { accountId: team, create: { m: message(inbox, ORG.team, SUBJECT, keywords) } }, 'c']]);
   messageId = res[0][1].created.m.id;
+  const other = await jmap([['Email/set', { accountId: team, create: { m: message(inbox, ORG.team, OTHER_CLIENT_SUBJECT, { '$label:from-another-client': true }) } }, 'c']]);
+  otherClientMessageId = other[0][1].created.m.id;
   const mine = await jmap([['Email/set', { accountId: own, create: { m: message(ownInbox, ORG.alice, OWN_SUBJECT, { '$label:urgent': true }) } }, 'c']]);
   ownMessageId = mine[0][1].created.m.id;
   await clearSharedTags();
@@ -141,6 +146,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async ({ browser }) => {
   if (messageId) await jmap([['Email/set', { accountId: api!.team, destroy: [messageId] }, 'd']]);
   if (ownMessageId) await jmap([['Email/set', { accountId: api!.own, destroy: [ownMessageId] }, 'd']]);
+  if (otherClientMessageId) await jmap([['Email/set', { accountId: api!.team, destroy: [otherClientMessageId] }, 'd']]);
   if (api) {
     await clearSharedTags();
     expect(await sharedTagsOnServer()).toBeNull();
@@ -190,6 +196,13 @@ test.describe('shared tag definitions', () => {
     await expect(emailItem(alice, OWN_SUBJECT)).toHaveCount(0);
     await expect(sharedRow).toHaveAttribute('data-selected', 'true');
     await shot(alice, 'tags-sidebar-group-view');
+    await alice.context().close();
+  });
+
+  test('a tag another client set on a group message shows without a shared definition', async ({ browser }) => {
+    const alice = await userPage(browser, ORG.alice);
+    await openTeamInbox(alice);
+    await expect(emailItem(alice, OTHER_CLIENT_SUBJECT).first().getByTitle('from-another-client')).toBeVisible();
     await alice.context().close();
   });
 

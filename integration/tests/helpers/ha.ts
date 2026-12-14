@@ -77,7 +77,7 @@ export function vm(command: string, timeoutMs = 180_000): string {
 /** docker compose in the rig's folder, with the image under test. */
 export function compose(args: string, opts: { image?: string; env?: Record<string, string> } = {}): string {
   // The server the rig points at follows IT_JMAP_URL, so a restart keeps it.
-  const server = { HA_JMAP_URL: HA.jmap, HA_STALWART_VERSION: HA.server === '0.16' ? '0.16' : '1.0' };
+  const server = { HA_JMAP_URL: HA.jmap, HA_STALWART_VERSION: '1.0' };
   const env = Object.entries({ HA_IMAGE: opts.image ?? HA.image, ...server, ...(opts.env ?? {}) })
     .map(([k, v]) => `${k}=${v}`).join(' ');
   return vm(`cd /opt/stw-test/bulwark-ha && ${env} docker compose ${args} 2>&1`);
