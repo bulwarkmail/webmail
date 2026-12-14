@@ -41,7 +41,7 @@ describe('a plugin in the user\'s list', () => {
   });
 
   // A plugin the server refuses, or whose signature this page couldn't check: the card's own words.
-  it.each(['server-refused', 'signature-unchecked', 'signing-key-gone'])('says %s in the language of the app', (error) => {
+  it.each(['server-refused', 'signature-unchecked', 'signing-key-gone', 'signing-key-changed'])('says %s in the language of the app', (error) => {
     show([plugin({ status: 'error', error, managed: true })]);
     fireEvent.click(document.querySelector('[aria-expanded]')!);
     expect(screen.getByText(`error_${error.replace(/-/g, '_')}`)).toBeInTheDocument();
