@@ -450,7 +450,7 @@ async function refreshView(client: IJMAPClient, set: StoreSet, get: StoreGet): P
     // The rows as the first load shows them: through the plugins' onEmailsFetched, with their scheduled sends.
     let page: RefreshPage = { ...query.page, emails: await prepareFetchedRows(query.page.emails, get) };
     if (!isCurrentView()) return;
-    set({ emailListSync: query.sync, ...draftThreadsPatch(page.draftThreads) });
+    set({ emailListSync: query.sync, ...draftThreadsPatch(page.draftThreads), ...(get().listError ? { listError: null } : {}) });
 
     page = withoutRowsRemovedMeanwhile(page, listedBeforeQuery, get().emails);
     const listed = get().emails;

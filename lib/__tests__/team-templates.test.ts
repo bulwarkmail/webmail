@@ -117,12 +117,16 @@ describe('team templates', () => {
   it('saves into the group\'s Inbox without the member\'s identity, favourite or blind copies, and deletes', async () => {
     await loadTeamTemplates('alice@mail', client);
     const result = await saveTeamTemplate('alice@mail', 'bi', tpl('t2', 'Offer', {
-      identityId: 'alice-identity', isFavorite: true, defaultRecipients: { to: ['a@x.test'], cc: ['c@x.test'], bcc: ['boss@x.test'] },
+      identityId: 'alice-identity',
+      sender: { mode: 'mailbox', email: 'org-team@example.org' },
+      isFavorite: true,
+      defaultRecipients: { to: ['a@x.test'], cc: ['c@x.test'], bcc: ['boss@x.test'] },
     }), null);
     expect(result).toBe('ok');
     const saved = metadata.bi['org.bulwarkmail.template.t2'] as EmailTemplate;
     expect(saved.name).toBe('Offer');
     expect(saved.identityId).toBeUndefined();
+    expect(saved.sender).toEqual({ mode: 'mailbox', email: 'org-team@example.org' });
     expect(saved.isFavorite).toBe(false);
     expect(saved.defaultRecipients).toEqual({ to: ['a@x.test'], cc: ['c@x.test'] });
     expect(useAccountTemplatesStore.getState().teams['alice@mail'][0].templates.map((t) => t.id).sort()).toEqual(['t1', 't2']);

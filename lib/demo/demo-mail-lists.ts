@@ -2,6 +2,7 @@ import type { KeywordDiscoveryResult } from '@/lib/jmap/client-interface';
 import type { Email, Thread, EmailAddress } from '@/lib/jmap/types';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import { DemoDomain } from './demo-domain';
+import { stripMessageIdBrackets } from '@/lib/email-threading';
 
 export class DemoMailLists extends DemoDomain {
   // ── Emails ────────────────────────────────────────────────────
@@ -286,5 +287,12 @@ export class DemoMailLists extends DemoDomain {
     return this.data.emails
       .filter(e => e.threadId === threadId)
       .sort((a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());
+  }
+
+  async queryResponsesTo(messageId: string): Promise<Email[]> {
+    const namesMessage = (ids: string[] | undefined) => (ids ?? []).some((id) => stripMessageIdBrackets(id) === messageId);
+    return this.data.emails
+      .filter((e) => !e.keywords.$draft && (namesMessage(e.inReplyTo) || namesMessage(e.references)))
+      .map((e) => structuredClone(e));
   }
 }

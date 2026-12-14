@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "键盘快捷键",
     "email_source": "邮件源码",
     "draft_banner": "这是一封草稿邮件",
+    "own_response": {
+      "replied_on": "您已于 {date} 回复此邮件。",
+      "replied": "您已回复此邮件。",
+      "forwarded_on": "您已于 {date} 转发此邮件。",
+      "forwarded": "您已转发此邮件。"
+    },
     "edit_draft": "编辑",
     "copy_source": "复制到剪贴板",
     "source_loading": "正在加载源代码",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "发送为",
       "default_identity": "默认身份",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "收藏",
       "cancel": "取消",
       "create": "创建",
@@ -3456,7 +3466,8 @@
       "import": "导入",
       "validation": {
         "empty": "模板名称为必填项",
-        "too_long": "模板名称不得超过 200 个字符"
+        "too_long": "模板名称不得超过 200 个字符",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "全局搜索",
       "extend_selection": "向下 / 向上扩展选择",
       "accessibility_panel": "打开无障碍选项",
-      "focus_notification": "转到最新通知"
+      "focus_notification": "转到最新通知",
+      "switch_account": "切换到账户列表中的第 1 至 9 个账户"
     },
     "threads": {
       "expand_collapse": "展开/折叠会话",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1秒延迟",
       "hover_preview_delay_2s": "2秒延迟",
       "hover_preview_off": "关闭",
+      "maps_provider": "地址使用的地图服务",
+      "maps_provider_desc": "用于打开日程的地址。所选服务会收到该地址。",
       "organizer_identity": "以此身份组织邀请",
       "organizer_identity_desc": "邀请他人参加活动时用作组织者的日历地址。",
       "organizer_identity_failed": "无法更改组织者地址",

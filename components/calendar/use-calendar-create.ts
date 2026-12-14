@@ -81,7 +81,7 @@ export function useCalendarCreate(
     handleGridCreate(start, start, true);
   }, [handleGridCreate]);
 
-  // Days picked in the month view: an all-day event from the first to the
+  // Days picked in the calendar: an all-day event from the first to the
   // last, in the same quick editor. Not offered without a calendar that can
   // take it (read-only and subscribed ones only).
   const canCreateEvents = writableCalendars.length > 0;
@@ -121,7 +121,7 @@ export function useCalendarCreate(
     const title = quickDraft.title.trim();
     if (allDay) {
       setQuickDraft(null);
-      // Every day from the first to the last one picked (a drag in the month view).
+      // Every day from the first to the last one picked (a drag in the month view or the week's all-day row).
       await handleSaveEvent({
         uid: generateUUID(),
         title,

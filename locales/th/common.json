@@ -1376,7 +1376,8 @@
       "global_search": "ค้นหาทุกรายการ",
       "extend_selection": "ขยายการเลือกลง / ขึ้น",
       "accessibility_panel": "เปิดตัวเลือกการเข้าถึง",
-      "focus_notification": "ไปที่การแจ้งเตือนล่าสุด"
+      "focus_notification": "ไปที่การแจ้งเตือนล่าสุด",
+      "switch_account": "สลับไปยังบัญชีที่ 1 ถึง 9 ในรายการบัญชี"
     },
     "threads": {
       "expand_collapse": "ขยาย/ย่อการสนทนา",
@@ -2020,6 +2021,12 @@
     "keyboard_shortcuts": "แป้นพิมพ์ลัด",
     "email_source": "ต้นฉบับอีเมล",
     "draft_banner": "ข้อความนี้เป็นร่างจดหมาย",
+    "own_response": {
+      "replied_on": "คุณตอบกลับข้อความนี้เมื่อ {date}",
+      "replied": "คุณตอบกลับข้อความนี้แล้ว",
+      "forwarded_on": "คุณส่งต่อข้อความนี้เมื่อ {date}",
+      "forwarded": "คุณส่งต่อข้อความนี้แล้ว"
+    },
     "edit_draft": "แก้ไข",
     "copy_source": "คัดลอกลงคลิปบอร์ด",
     "source_loading": "กำลังโหลดต้นฉบับ",
@@ -4836,6 +4843,8 @@
       "hover_preview_delay_1s": "หน่วงเวลา 1 วินาที",
       "hover_preview_delay_2s": "หน่วงเวลา 2 วินาที",
       "hover_preview_off": "ปิดใช้งาน",
+      "maps_provider": "บริการแผนที่สำหรับที่อยู่",
+      "maps_provider_desc": "เปิดที่อยู่ของกิจกรรม บริการที่คุณเลือกจะได้รับที่อยู่นั้น",
       "organizer_identity": "จัดส่งคำเชิญในนาม",
       "organizer_identity_desc": "ที่อยู่ปฏิทินที่ใช้เป็นผู้จัดเมื่อคุณเชิญผู้อื่นเข้าร่วมกิจกรรม",
       "organizer_identity_failed": "เปลี่ยนที่อยู่ผู้จัดไม่สำเร็จ",
@@ -6912,6 +6921,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "ส่งในนาม",
       "default_identity": "ข้อมูลประจำตัวเริ่มต้น",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "รายการโปรด",
       "cancel": "ยกเลิก",
       "create": "สร้าง",
@@ -6926,7 +6939,8 @@
       "import": "นำเข้า",
       "validation": {
         "empty": "จำเป็นต้องระบุชื่อเทมเพลต",
-        "too_long": "ชื่อเทมเพลตต้องมีความยาวไม่เกิน 200 อักขระ"
+        "too_long": "ชื่อเทมเพลตต้องมีความยาวไม่เกิน 200 อักขระ",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {

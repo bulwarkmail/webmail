@@ -45,7 +45,7 @@ import { toast } from "@/stores/toast-store";
 import { AccountSwitcher } from "./account-switcher";
 import { isAllAccountsMailbox, useAllAccountsReachable } from "@/hooks/use-all-accounts";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
-import { buildSettingsPath } from "@/lib/deep-links";
+import { buildSettingsPath, SCHEDULED_MAILBOX_ID } from "@/lib/deep-links";
 import { hiddenSharedMailIds, isSharedMailAccountVisible, setSharedMailAccountHidden } from "@/lib/shared-mail-visibility";
 import { withoutUnsubscribed } from "@/lib/folder-subscriptions";
 import { sharedMailOrderIds, sortSharedMailAccounts } from "@/lib/shared-mail-order";
@@ -381,7 +381,9 @@ function SidebarImpl({
     isSharedMailAccountVisible(n.accountId, showSharedMailAccounts, hiddenSharedIds));
 
   // Favourite folders of the active login, own and shared, at any depth
-  // (#1965). One whose folder is gone stays stored but isn't listed.
+  // (#1965), and the login's own Scheduled view (#2027). One whose folder is
+  // gone, or Scheduled where the app doesn't show it, stays stored but isn't
+  // listed.
   const favoriteFolders = useSettingsStore(s => s.favoriteFolders);
   const favoriteFolderNames = useSettingsStore(s => s.favoriteFolderNames);
   const nodesById = useMemo(() => {
@@ -390,12 +392,13 @@ function SidebarImpl({
     walk(mailboxTree);
     return byId;
   }, [mailboxTree]);
-  const favoriteNodes = favoriteFolderIds(favoriteFolders, activeAccountId)
+  const favoriteEntries: { id: string; node?: MailboxNode }[] = favoriteFolderIds(favoriteFolders, activeAccountId)
     .flatMap((id) => {
+      if (id === SCHEDULED_MAILBOX_ID) return showScheduledMailbox ? [{ id }] : [];
       const node = nodesById.get(id);
-      return node && !node.id.startsWith('shared-') ? [node] : [];
+      return node && !node.id.startsWith('shared-') ? [{ id, node }] : [];
     });
-  const favoritesShown = favoriteNodes.length > 0 && !allAccountsView;
+  const favoritesShown = favoriteEntries.length > 0 && !allAccountsView;
   const favoritesHeadingId = useId();
 
   // Mountain View's navigation is one flat list of the few places mail
@@ -625,8 +628,8 @@ function SidebarImpl({
   } = useSharedAccountOrder({ activeAccountId, allSharedAccounts, sharedAccountMenuId, sharedAccounts });
 
   const favoriteNeighbour = (mailboxId: string, direction: 'up' | 'down') => {
-    const index = favoriteNodes.findIndex((n) => n.id === mailboxId);
-    return index < 0 ? undefined : favoriteNodes[index + (direction === 'up' ? -1 : 1)]?.id;
+    const index = favoriteEntries.findIndex((entry) => entry.id === mailboxId);
+    return index < 0 ? undefined : favoriteEntries[index + (direction === 'up' ? -1 : 1)]?.id;
   };
   const favoriteActions = activeAccountId ? {
     has: (mailboxId: string) => favoriteFolderIds(favoriteFolders, activeAccountId).includes(mailboxId),
@@ -647,7 +650,7 @@ function SidebarImpl({
       updateSetting('favoriteFolders', swapFavoriteFolders(current, activeAccountId, mailboxId, other));
     },
     rename: async (mailboxId: string) => {
-      const node = favoriteNodes.find((n) => n.id === mailboxId);
+      const node = favoriteEntries.find((entry) => entry.id === mailboxId)?.node;
       if (!node) return;
       const folderName = folderLabel(node);
       const name = await promptFavoriteName({
@@ -693,6 +696,9 @@ function SidebarImpl({
   const scheduledRows: ScheduledRowProps = {
     isCollapsed, mvShell, onMailboxSelect, scheduledAccountScope, scheduledTotal, scheduledTotalByAccount,
     selectedKeyword, selectedMailbox, showScheduledMailbox, t,
+    onScheduledContextMenu: favoriteActions
+      ? (e, favorite) => openMailboxContextMenu(e, { kind: "scheduled", favorite })
+      : undefined,
   };
   const customFolders: CustomFoldersProps = {
     collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, handleFoldersHeaderContextMenu, isCollapsed,
@@ -895,7 +901,11 @@ function SidebarImpl({
                 </span>
               </div>
             )}
-            {favoriteNodes.map((node) => (
+            {favoriteEntries.map(({ id, node }) => !node ? (
+              <div key={id} data-testid="favorite-folder" data-favorite-id={id}>
+                {renderScheduledRow(scheduledRows, `favorite:${id}`, { favorite: true })}
+              </div>
+            ) : (
               <FavoriteFolderRow
                 key={node.id}
                 node={node}

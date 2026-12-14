@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Comenzi rapide de la tastatură",
     "email_source": "Sursa e-mailului",
     "draft_banner": "Acest mesaj este o schiță",
+    "own_response": {
+      "replied_on": "Ați răspuns la acest mesaj pe {date}.",
+      "replied": "Ați răspuns la acest mesaj.",
+      "forwarded_on": "Ați redirecționat acest mesaj pe {date}.",
+      "forwarded": "Ați redirecționat acest mesaj."
+    },
     "edit_draft": "Editare",
     "copy_source": "Copiați în clipboard",
     "source_loading": "Se încarcă sursa",
@@ -3449,6 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Trimite ca",
       "default_identity": "Identitate implicită",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorite",
       "cancel": "Anulează",
       "create": "Creați",
@@ -3463,7 +3473,8 @@
       "import": "Import",
       "validation": {
         "empty": "Numele șablonului este obligatoriu",
-        "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere"
+        "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Caută în tot",
       "extend_selection": "Extinde selecția în jos / în sus",
       "accessibility_panel": "Deschide opțiunile de accesibilitate",
-      "focus_notification": "Mergi la cea mai recentă notificare"
+      "focus_notification": "Mergi la cea mai recentă notificare",
+      "switch_account": "Comută la contul 1–9 din lista de conturi"
     },
     "threads": {
       "expand_collapse": "Extindeți/reduceți firul de discuție",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "Întârziere de 1 secundă",
       "hover_preview_delay_2s": "Întârziere de 2 secunde",
       "hover_preview_off": "Dezactivat",
+      "maps_provider": "Serviciu de hărți pentru adrese",
+      "maps_provider_desc": "Deschide adresa unui eveniment. Serviciul ales primește adresa.",
       "organizer_identity": "Organizează invitațiile ca",
       "organizer_identity_desc": "Adresa de calendar folosită ca organizator când inviți persoane la evenimente.",
       "organizer_identity_failed": "Nu s-a putut schimba adresa organizatorului",

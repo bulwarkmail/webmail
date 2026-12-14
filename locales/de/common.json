@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Tastaturkürzel",
     "email_source": "E-Mail-Quelltext",
     "draft_banner": "Diese Nachricht ist ein Entwurf",
+    "own_response": {
+      "replied_on": "Sie haben am {date} auf diese Nachricht geantwortet.",
+      "replied": "Sie haben auf diese Nachricht geantwortet.",
+      "forwarded_on": "Sie haben diese Nachricht am {date} weitergeleitet.",
+      "forwarded": "Sie haben diese Nachricht weitergeleitet."
+    },
     "edit_draft": "Bearbeiten",
     "copy_source": "In Zwischenablage kopieren",
     "source_loading": "Quelltext wird geladen",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Senden als",
       "default_identity": "Standard-Identität",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorit",
       "cancel": "Abbrechen",
       "create": "Erstellen",
@@ -3456,7 +3466,8 @@
       "import": "Importieren",
       "validation": {
         "empty": "Vorlagenname ist erforderlich",
-        "too_long": "Vorlagenname darf maximal 200 Zeichen haben"
+        "too_long": "Vorlagenname darf maximal 200 Zeichen haben",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Alles durchsuchen",
       "extend_selection": "Auswahl nach unten / oben erweitern",
       "accessibility_panel": "Optionen zur Barrierefreiheit öffnen",
-      "focus_notification": "Zur neuesten Benachrichtigung springen"
+      "focus_notification": "Zur neuesten Benachrichtigung springen",
+      "switch_account": "Zu Konto 1 bis 9 der Kontoliste wechseln"
     },
     "threads": {
       "expand_collapse": "Unterhaltung erweitern/einklappen",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1 Sekunde Verzögerung",
       "hover_preview_delay_2s": "2 Sekunden Verzögerung",
       "hover_preview_off": "Deaktiviert",
+      "maps_provider": "Kartendienst für Adressen",
+      "maps_provider_desc": "Öffnet die Adresse eines Termins. Der gewählte Dienst erhält die Adresse.",
       "organizer_identity": "Einladungen organisieren als",
       "organizer_identity_desc": "Die Kalenderadresse, die als Organisator verwendet wird, wenn Sie Personen zu Terminen einladen.",
       "organizer_identity_failed": "Organisatoradresse konnte nicht geändert werden",

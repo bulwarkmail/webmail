@@ -85,7 +85,7 @@ export function useTemplateSourceActions(accountId?: string | null): TemplateSou
         }
         const existing = find(source, id);
         if (source.kind !== 'team' || !existing) return 'forbidden';
-        return team(source, fresh({ ...copyOf(existing), name: `${existing.name} ${suffix}` }), null);
+        return team(source, fresh({ ...copyOf(existing), name: `${existing.name} ${suffix}`, sender: existing.sender }), null);
       },
       toggleFavorite: async (source, id) => {
         if (source.kind !== 'personal' || !source.editable) return 'forbidden';

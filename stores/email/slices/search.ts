@@ -167,8 +167,10 @@ async function finishSearchPage(
 function failedSearch(error: unknown): Partial<EmailStore> {
   // Plugins still answering this search have nothing to add to an error.
   forgetProvidedSearchResults();
+  const message = error instanceof Error ? error.message : "Failed to search emails";
   return {
-    error: error instanceof Error ? error.message : "Failed to search emails",
+    error: message,
+    listError: message,
     isLoading: false,
     emails: [],
     externalSearchResults: [],
@@ -209,7 +211,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       set({ isLoadingMore: false, searchAbortController: controller, ...(typedQuery === get().searchQuery ? {} : NO_SELECTION(get())) });
       afterRequestDispatch(() => {
         if (isCurrentSearch()) set({
-          isLoading: true, error: null, searchQuery: typedQuery,
+          isLoading: true, error: null, listError: null, searchQuery: typedQuery,
           // A page dispatched before this query write still belongs to the old list.
           ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
         });
@@ -241,6 +243,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           searchQuery: typedQuery,
           ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
           isLoading: false,
+          listError: null,
           searchAbortController: null,
           ...(page.errors ? { unifiedErrors: page.errors } : {})
         });
@@ -263,7 +266,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       // See searchEmails: the rows stay, the loading state follows the request.
       set({ isLoadingMore: false, searchAbortController: controller });
       afterRequestDispatch(() => {
-        if (isCurrentSearch()) set({ isLoading: true, error: null });
+        if (isCurrentSearch()) set({ isLoading: true, error: null, listError: null });
       });
 
       try {
@@ -303,6 +306,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           hasMoreEmails: page.hasMore,
           totalEmails: page.total,
           isLoading: false,
+          listError: null,
           searchAbortController: null,
           ...(page.errors ? { unifiedErrors: page.errors } : {})
         });

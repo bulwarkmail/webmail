@@ -15,6 +15,7 @@ import {
   layoutOverlappingEvents,
   pendingTimedMinutes,
   PENDING_LAYOUT_ID,
+  timedEventHorizontalStyle,
   type TimedEventLayout,
 } from "@/lib/calendar-utils";
 import { clipToDisplayHours, partitionByDisplayHours } from "@/lib/calendar-display-range";
@@ -40,6 +41,8 @@ interface BodyProps extends GridHours {
   view: "day" | "week";
   grid: TimeGridProps;
   days: Date[];
+  /** One day column's width in pixels: a wide one keeps a free strip beside its events (#2011). */
+  colWidth: number;
   columnsStyle: React.CSSProperties;
   gutterClass: string;
   slotProps: SlotProps;
@@ -201,7 +204,7 @@ function TimeGridBody(props: BodyProps) {
             const events = eventsByDay.get(key)?.timed ?? EMPTY_EVENTS;
             return (
               <TimeGridColumn
-                key={key} day={day} events={events} view={view} handlers={handlers}
+                key={key} day={day} events={events} view={view} handlers={handlers} colWidth={props.colWidth}
                 hours={hours} hourHeight={hourHeight} visibleHours={visibleHours} gridHeight={gridHeight}
                 slotProps={props.slotProps} revealMinutes={props.revealMinutes} tabbable={isInView(key)}
                 calendarMap={props.calendarMap} currentUserEmails={grid.currentUserEmails}
@@ -226,6 +229,7 @@ interface ColumnProps extends GridHours, ReturnType<typeof useColumnInteractions
   Pick<TimeGridProps, "currentUserEmails" | "canEditEvent" | "selectedEventId" | "isMobile" | "pendingPreview"> {
   day: Date;
   view: "day" | "week";
+  colWidth: number;
   events: CalendarEvent[];
   visibleHours: number[];
   gridHeight: number;
@@ -296,7 +300,7 @@ const TimeGridColumn = memo(function TimeGridColumn(props: ColumnProps) {
 
 function TimedCard({ layout, columnProps }: { layout: TimedEventLayout; columnProps: ColumnProps }) {
   const { event: ev, column, totalColumns, startMinutes, endMinutes } = layout;
-  const { view, hours, hourHeight, gridHeight, resizeVisual, calendarMap, selectedEventId,
+  const { view, colWidth, hours, hourHeight, gridHeight, resizeVisual, calendarMap, selectedEventId,
     currentUserEmails, canEditEvent, tabbable, handlers } = columnProps;
   const { handleResizePointerDown, handleResizePointerMove, handleResizePointerUp,
     onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onReplyEvent } = handlers;
@@ -313,14 +317,12 @@ function TimedCard({ layout, columnProps }: { layout: TimedEventLayout; columnPr
   const top = isResizing ? resizeVisual!.topPx : baseTop;
   const height = isResizing ? resizeVisual!.heightPx : baseHeight;
   const calId = getPrimaryCalendarId(ev);
-  const leftPct = (column / totalColumns) * 100;
-  const widthPct = (1 / totalColumns) * 100;
 
   return (
     <div
       className="absolute z-10 group/event"
       data-calendar-event
-      style={{ top, height, insetInlineStart: `${leftPct}%`, width: `${widthPct}%`, paddingInline: view === "day" ? 2 : 1 }}
+      style={{ top, height, ...timedEventHorizontalStyle(column, totalColumns, colWidth), paddingInline: view === "day" ? 2 : 1 }}
     >
       <EventCard
         event={ev}
@@ -466,7 +468,7 @@ function DragOverlay({ timeFormat, quickCreate, dragCreate, dropTarget, hours, h
 }
 
 function PendingCard({ columnProps, layout }: { columnProps: ColumnProps; layout?: TimedEventLayout }) {
-  const { view, hours, hourHeight, pendingPreview, calendarMap, timeFormat } = columnProps;
+  const { view, colWidth, hours, hourHeight, pendingPreview, calendarMap, timeFormat } = columnProps;
   const paint = useCvdColor();
   const tintedEvents = useSettingsStore((s) => s.calendarTintedEvents);
   if (!layout || !pendingPreview) return null;
@@ -483,8 +485,7 @@ function PendingCard({ columnProps, layout }: { columnProps: ColumnProps; layout
       style={{
         top: ((clip.startMinutes - hours.startMinutes) / 60) * hourHeight,
         height: Math.max(view === "day" ? 24 : 20, ((clip.endMinutes - clip.startMinutes) / 60) * hourHeight),
-        insetInlineStart: `${(column / totalColumns) * 100}%`,
-        width: `${(1 / totalColumns) * 100}%`,
+        ...timedEventHorizontalStyle(column, totalColumns, colWidth),
         paddingInline: 2,
       }}
     >

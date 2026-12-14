@@ -17,6 +17,14 @@ import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationR
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
+/**
+ * The newest messages read as possible answers to one message. References
+ * also brings the later messages of its conversation, from everyone; in a
+ * conversation longer than this an early answer can be left out, and the
+ * reader then says "You replied" without the date.
+ */
+const RESPONSE_CANDIDATES_LIMIT = 50;
+
 export class MailListSteps {
   constructor(private readonly c: ClientHost) {}
 
@@ -629,6 +637,38 @@ export class MailListSteps {
       position += ids.length;
     }
     return list;
+  }
+  /**
+   * Messages, drafts left out, whose In-Reply-To or References header holds
+   * `messageId`: the candidates for the user's reply to or forward of it
+   * (lib/own-responses.ts). Only the properties findOwnResponseDates reads.
+   * A header condition matches text in the header (RFC 8621 4.4.1), so
+   * findOwnResponseDates checks the parsed ids again.
+   */
+  async queryResponsesTo(messageId: string, accountId?: string): Promise<Email[]> {
+    const targetAccountId = accountId || this.c.accountId;
+    const response = await sendBatch(this.c.transport, [
+      call("Email/query", {
+        accountId: targetAccountId,
+        filter: {
+          operator: "AND",
+          conditions: [
+            { operator: "OR", conditions: [{ header: ["In-Reply-To", messageId] }, { header: ["References", messageId] }] },
+            { notKeyword: "$draft" },
+          ],
+        },
+        sort: [{ property: "receivedAt", isAscending: false }],
+        limit: RESPONSE_CANDIDATES_LIMIT,
+      }),
+      call("Email/get", {
+        accountId: targetAccountId,
+        "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
+        properties: ["id", "from", "sentAt", "receivedAt", "subject", "inReplyTo", "references", "keywords"],
+      }, "1"),
+    ]);
+    const [name, result] = answerAt(response, 1) ?? [];
+    if (name !== "Email/get" || !result) throw new Error(methodErrorMessage(response, `Email/query for the responses to ${messageId} failed`));
+    return (result.list ?? []) as Email[];
   }
   async searchSentRecipients(query: string, sentMailboxId: string, accountId?: string, limit: number = 60): Promise<Array<{ name: string; email: string }>> {
     const q = query.trim();

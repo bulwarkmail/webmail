@@ -623,6 +623,12 @@
     "keyboard_shortcuts": "קיצורי מקשים",
     "email_source": "מקור דוא\"ל",
     "draft_banner": "הודעה זו היא טיוטה",
+    "own_response": {
+      "replied_on": "השבת להודעה זו ב-{date}.",
+      "replied": "השבת להודעה זו.",
+      "forwarded_on": "העברת הודעה זו ב-{date}.",
+      "forwarded": "העברת הודעה זו."
+    },
     "edit_draft": "ערוך",
     "copy_source": "העתק ללוח",
     "source_loading": "טוען את המקור",
@@ -3343,6 +3349,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "שלח בשם",
       "default_identity": "זהות ברירת מחדל",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "מועדף",
       "cancel": "לְבַטֵל",
       "create": "צור",
@@ -3357,7 +3367,8 @@
       "import": "ייבוא",
       "validation": {
         "empty": "נדרש שם תבנית",
-        "too_long": "שם התבנית חייב להכיל 200 תווים או פחות"
+        "too_long": "שם התבנית חייב להכיל 200 תווים או פחות",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4282,7 +4293,8 @@
       "global_search": "חיפוש בכל מקום",
       "extend_selection": "הרחבת הבחירה למטה / למעלה",
       "accessibility_panel": "פתיחת אפשרויות הנגישות",
-      "focus_notification": "מעבר להתראה האחרונה"
+      "focus_notification": "מעבר להתראה האחרונה",
+      "switch_account": "מעבר לחשבון 1 עד 9 ברשימת החשבונות"
     },
     "threads": {
       "expand_collapse": "הרחב/כווץ את השרשור",
@@ -5270,6 +5282,8 @@
       "hover_preview_delay_1s": "עיכוב של שנייה",
       "hover_preview_delay_2s": "עיכוב של 2 שניות",
       "hover_preview_off": "מושבת",
+      "maps_provider": "שירות מפות לכתובות",
+      "maps_provider_desc": "פותח את הכתובת של אירוע. השירות שתבחרו מקבל את הכתובת.",
       "organizer_identity": "ארגון הזמנות בתור",
       "organizer_identity_desc": "כתובת היומן שתשמש כמארגן כשמזמינים אנשים לאירועים.",
       "organizer_identity_failed": "שינוי כתובת המארגן נכשל",

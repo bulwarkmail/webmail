@@ -2,8 +2,16 @@
 
 import { useMemo, useCallback, useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { parseISO, isBefore } from "date-fns";
-import { displayNow, isDisplayToday, isDisplayTomorrow } from "@/lib/timezone";
+import { parseISO, isBefore, isSameDay } from "date-fns";
+import {
+  displayNow,
+  isDisplayToday,
+  isDisplayTomorrow,
+  getEffectiveTimeZone,
+  resolveTimeZone,
+  toDisplayDate,
+} from "@/lib/timezone";
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
@@ -142,14 +150,20 @@ function getTaskPriorityIcon(priority: number) {
 type FormatDate = ReturnType<typeof useDisplayDateFormatter>["dateTime"];
 
 /** Done and cancelled tasks are never overdue (pim-p2-12); a task due today isn't yet. */
-export function isTaskOverdue(task: Pick<CalendarTask, "due" | "progress">): boolean {
+export function isTaskOverdue(
+  task: Pick<CalendarTask, "due" | "progress" | "timeZone" | "showWithoutTime">,
+  displayZone = getEffectiveTimeZone(),
+): boolean {
   if (!task.due || task.progress === "completed" || task.progress === "cancelled") return false;
-  const dueDate = parseISO(task.due);
-  return isBefore(dueDate, displayNow()) && !isDisplayToday(dueDate);
+  const zone = resolveTimeZone(displayZone);
+  const dueDate = taskDueDisplayDate(task, zone);
+  const now = toDisplayDate(new Date(), zone);
+  return dueDate !== null && isBefore(dueDate, now) && !isSameDay(dueDate, now);
 }
 
-export function getDueDateLabel(due: string, showWithoutTime: boolean, t: ReturnType<typeof useTranslations>, timeFormat: string, formatDate: FormatDate, done = false): { label: string; className: string } {
-  const dueDate = parseISO(due);
+export function getDueDateLabel(due: string, showWithoutTime: boolean, t: ReturnType<typeof useTranslations>, timeFormat: string, formatDate: FormatDate, done = false, timeZone?: CalendarTask["timeZone"]): { label: string; className: string } {
+  const dueDate = taskDueDisplayDate({ due, showWithoutTime, timeZone: timeZone ?? null });
+  if (!dueDate) return { label: "", className: "text-muted-foreground" };
   const overdue = !done && isBefore(dueDate, displayNow()) && !isDisplayToday(dueDate);
 
   // A finished task's date is a fact, not a warning: plain date, grey.
@@ -200,6 +214,7 @@ export function filterTasksForList(
   tasks: CalendarTask[],
   hiddenTaskListIds: string[],
   filter: TaskViewFilter,
+  displayZone = getEffectiveTimeZone(),
 ): CalendarTask[] {
   const hidden = new Set(hiddenTaskListIds);
   // A series is listed as its first open occurrence.
@@ -216,7 +231,7 @@ export function filterTasksForList(
       result = result.filter(task => task.progress === "completed");
       break;
     case "overdue":
-      result = result.filter(isTaskOverdue);
+      result = result.filter(task => isTaskOverdue(task, displayZone));
       break;
   }
 
@@ -230,8 +245,10 @@ export function filterTasksForList(
     if (a.due && !b.due) return -1;
     if (!a.due && b.due) return 1;
     if (a.due && b.due) {
-      const dateCompare = parseISO(a.due).getTime() - parseISO(b.due).getTime();
-      if (dateCompare !== 0) return dateCompare;
+      const dateCompare =
+        (taskDueDisplayDate(a, displayZone)?.getTime() ?? Infinity) -
+        (taskDueDisplayDate(b, displayZone)?.getTime() ?? Infinity);
+      if (!Number.isNaN(dateCompare) && dateCompare !== 0) return dateCompare;
     }
 
     // Higher priority first (lower number = higher priority, but 0 = no priority goes last)
@@ -261,12 +278,13 @@ export function TaskListView({
   const t = useTranslations("calendar");
   const paint = useCvdColor();
   const timeFormat = useSettingsStore((s) => s.timeFormat);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
   const { dateTime: formatDate } = useDisplayDateFormatter();
 
   const filteredTasks = useMemo(
-    () => filterTasksForList(tasks, hiddenTaskListIds, filter),
-    [tasks, hiddenTaskListIds, filter],
+    () => filterTasksForList(tasks, hiddenTaskListIds, filter, taskTimeZone),
+    [tasks, hiddenTaskListIds, filter, taskTimeZone],
   );
   // Subtasks right under their parent (#1048).
   const rows = useMemo(() => nestTasks(filteredTasks), [filteredTasks]);
@@ -308,7 +326,7 @@ export function TaskListView({
           const cal = calendars.find(c => task.calendarIds[c.id]);
           const isCompleted = task.progress === "completed";
           const priorityIcon = getTaskPriorityIcon(task.priority);
-          const dueDateInfo = task.due ? getDueDateLabel(task.due, task.showWithoutTime, t, timeFormat, formatDate, task.progress === "completed" || task.progress === "cancelled") : null;
+          const dueDateInfo = task.due ? getDueDateLabel(task.due, task.showWithoutTime, t, timeFormat, formatDate, task.progress === "completed" || task.progress === "cancelled", task.timeZone) : null;
 
           return (
             <div

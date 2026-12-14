@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Klavye kısayolları",
     "email_source": "E-posta Kaynağı",
     "draft_banner": "Bu ileti bir taslaktır",
+    "own_response": {
+      "replied_on": "Bu iletiyi {date} tarihinde yanıtladınız.",
+      "replied": "Bu iletiyi yanıtladınız.",
+      "forwarded_on": "Bu iletiyi {date} tarihinde ilettiniz.",
+      "forwarded": "Bu iletiyi ilettiniz."
+    },
     "edit_draft": "Düzenle",
     "copy_source": "Panoya kopyala",
     "source_loading": "Kaynak yükleniyor",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Gönderen Olarak",
       "default_identity": "Varsayılan kimlik",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favori",
       "cancel": "İptal",
       "create": "Oluştur",
@@ -3456,7 +3466,8 @@
       "import": "İçe Aktar",
       "validation": {
         "empty": "Şablon adı gerekli",
-        "too_long": "Şablon adı en fazla 200 karakter olmalıdır"
+        "too_long": "Şablon adı en fazla 200 karakter olmalıdır",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Her yerde ara",
       "extend_selection": "Seçimi aşağı / yukarı genişlet",
       "accessibility_panel": "Erişilebilirlik seçeneklerini aç",
-      "focus_notification": "En son bildirime git"
+      "focus_notification": "En son bildirime git",
+      "switch_account": "Hesap listesindeki 1 ile 9 arasındaki hesaba geç"
     },
     "threads": {
       "expand_collapse": "İleti dizisini genişlet/daralt",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1 saniyelik gecikme",
       "hover_preview_delay_2s": "2 saniyelik gecikme",
       "hover_preview_off": "Devre dışı",
+      "maps_provider": "Adresler için harita hizmeti",
+      "maps_provider_desc": "Bir etkinliğin adresini açar. Seçtiğiniz hizmet adresi alır.",
       "organizer_identity": "Davetleri şu kimlikle düzenle",
       "organizer_identity_desc": "Kişileri etkinliklere davet ederken düzenleyici olarak kullanılan takvim adresi.",
       "organizer_identity_failed": "Düzenleyici adresi değiştirilemedi",

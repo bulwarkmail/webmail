@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Tangentbordsgenvägar",
     "email_source": "E-postkälla",
     "draft_banner": "Det här meddelandet är ett utkast",
+    "own_response": {
+      "replied_on": "Du svarade på det här meddelandet {date}.",
+      "replied": "Du har svarat på det här meddelandet.",
+      "forwarded_on": "Du vidarebefordrade det här meddelandet {date}.",
+      "forwarded": "Du har vidarebefordrat det här meddelandet."
+    },
     "edit_draft": "Redigera",
     "copy_source": "Kopiera till urklipp",
     "source_loading": "Läser in källan",
@@ -3464,6 +3470,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Skicka som",
       "default_identity": "Standardidentitet",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorit",
       "cancel": "Avbryt",
       "create": "Skapa",
@@ -3478,7 +3488,8 @@
       "import": "Importera",
       "validation": {
         "empty": "Mallnamn krävs",
-        "too_long": "Mallnamnet får vara högst 200 tecken"
+        "too_long": "Mallnamnet får vara högst 200 tecken",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4440,7 +4451,8 @@
       "global_search": "Sök allt",
       "extend_selection": "Utöka markeringen nedåt / uppåt",
       "accessibility_panel": "Öppna tillgänglighetsalternativen",
-      "focus_notification": "Gå till den senaste aviseringen"
+      "focus_notification": "Gå till den senaste aviseringen",
+      "switch_account": "Byt till konto 1 till 9 i kontolistan"
     },
     "threads": {
       "expand_collapse": "Expandera/fäll ihop tråd",
@@ -5428,6 +5440,8 @@
       "hover_preview_delay_1s": "1 sekunds fördröjning",
       "hover_preview_delay_2s": "2 sekunders fördröjning",
       "hover_preview_off": "Inaktiverad",
+      "maps_provider": "Karttjänst för adresser",
+      "maps_provider_desc": "Öppnar adressen till en händelse. Tjänsten du väljer får adressen.",
       "organizer_identity": "Ordna inbjudningar som",
       "organizer_identity_desc": "Kalenderadressen som används som organisatör när du bjuder in personer till händelser.",
       "organizer_identity_failed": "Det gick inte att ändra organisatörens adress",

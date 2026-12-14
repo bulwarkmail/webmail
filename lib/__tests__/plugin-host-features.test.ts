@@ -20,7 +20,7 @@ import {
 import { assistantFeatures } from '@/lib/plugin-sandbox/assistant';
 
 /** The AI assistant's flags (lib/plugin-sandbox/assistant) come on top, as `plugin` sees them; their own tests check them. */
-const withAssistant = (core: Record<string, boolean>, plugin?: never) => ({ ...core, ...assistantFeatures(plugin), teamMailboxes: false });
+const withAssistant = (core: Record<string, boolean>, plugin?: never) => ({ ...core, ...assistantFeatures(plugin), teamMailboxes: false, fileSearchResults: true });
 
 function setExternalMail(patch: Partial<typeof DEFAULT_ORGANISATION_POLICY.externalMail>) {
   usePolicyStore.setState({
@@ -40,6 +40,12 @@ describe('snapshotHostFeatures', () => {
     expect(snapshotHostFeatures()).toEqual(withAssistant({ externalSenderLabel: true, externalRecipientWarning: false, noThirdPartyTraffic: false }));
     setExternalMail({ recipientWarning: true });
     expect(snapshotHostFeatures()).toEqual(withAssistant({ externalSenderLabel: false, externalRecipientWarning: true, noThirdPartyTraffic: false }));
+  });
+
+  // A plugin that offered its search in a panel of its own moves it into the
+  // Files search bar where the bar asks it (onProvideFileSearchResults).
+  it('says that the Files search bar asks plugins for results', () => {
+    expect(snapshotHostFeatures().fileSearchResults).toBe(true);
   });
 
   // A link check switches Google Safe Browsing off in the mode instead of

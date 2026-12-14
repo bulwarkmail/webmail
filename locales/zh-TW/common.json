@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "鍵盤快速鍵",
     "email_source": "郵件原始碼",
     "draft_banner": "這是一封草稿郵件",
+    "own_response": {
+      "replied_on": "您已於 {date} 回覆此郵件。",
+      "replied": "您已回覆此郵件。",
+      "forwarded_on": "您已於 {date} 轉寄此郵件。",
+      "forwarded": "您已轉寄此郵件。"
+    },
     "edit_draft": "編輯",
     "copy_source": "複製到剪貼簿",
     "source_loading": "正在載入原始碼",
@@ -3449,6 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "寄件身分",
       "default_identity": "預設寄件身分",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "我的最愛",
       "cancel": "取消",
       "create": "建立",
@@ -3463,7 +3473,8 @@
       "import": "匯入",
       "validation": {
         "empty": "範本名稱為必填欄位",
-        "too_long": "範本名稱不得超過 200 個字元"
+        "too_long": "範本名稱不得超過 200 個字元",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "全域搜尋",
       "extend_selection": "向下 / 向上擴展選取",
       "accessibility_panel": "開啟無障礙選項",
-      "focus_notification": "前往最新通知"
+      "focus_notification": "前往最新通知",
+      "switch_account": "切換到帳號清單中的第 1 至 9 個帳號"
     },
     "threads": {
       "expand_collapse": "展開／收合對話串",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "延遲 1 秒",
       "hover_preview_delay_2s": "延遲 2 秒",
       "hover_preview_off": "停用",
+      "maps_provider": "地址使用的地圖服務",
+      "maps_provider_desc": "用於開啟活動的地址。所選服務會收到該地址。",
       "organizer_identity": "以此身分發送邀請",
       "organizer_identity_desc": "邀請他人參加活動時用作主辦者的行事曆地址。",
       "organizer_identity_failed": "無法變更主辦者地址",

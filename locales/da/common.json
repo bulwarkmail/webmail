@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Tastaturgenveje",
     "email_source": "E-mail-kilde",
     "draft_banner": "Denne besked er en kladde",
+    "own_response": {
+      "replied_on": "Du besvarede denne besked {date}.",
+      "replied": "Du har besvaret denne besked.",
+      "forwarded_on": "Du videresendte denne besked {date}.",
+      "forwarded": "Du har videresendt denne besked."
+    },
     "edit_draft": "Redigér",
     "copy_source": "Kopier til udklipsholder",
     "source_loading": "Indlæser kilden",
@@ -3445,6 +3451,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send som",
       "default_identity": "Standardidentitet",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorit",
       "cancel": "Annuller",
       "create": "Opret",
@@ -3459,7 +3469,8 @@
       "import": "Importér",
       "validation": {
         "empty": "Skabelonnavn er påkrævet",
-        "too_long": "Skabelonnavn skal være 200 tegn eller mindre"
+        "too_long": "Skabelonnavn skal være 200 tegn eller mindre",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Søg i alt",
       "extend_selection": "Udvid markering ned / op",
       "accessibility_panel": "Åbn indstillinger for tilgængelighed",
-      "focus_notification": "Gå til den seneste notifikation"
+      "focus_notification": "Gå til den seneste notifikation",
+      "switch_account": "Skift til konto 1 til 9 på kontolisten"
     },
     "threads": {
       "expand_collapse": "Udvid/skjul tråd",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1 sekunds forsinkelse",
       "hover_preview_delay_2s": "2 sekunders forsinkelse",
       "hover_preview_off": "Deaktiveret",
+      "maps_provider": "Korttjeneste til adresser",
+      "maps_provider_desc": "Åbner adressen på en begivenhed. Den tjeneste, du vælger, modtager adressen.",
       "organizer_identity": "Organisér invitationer som",
       "organizer_identity_desc": "Kalenderadressen, der bruges som arrangør, når du inviterer folk til begivenheder.",
       "organizer_identity_failed": "Kunne ikke ændre arrangøradressen",

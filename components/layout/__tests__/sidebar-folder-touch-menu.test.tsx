@@ -63,13 +63,13 @@ describe('folder menu on touch', () => {
     expect(screen.getByRole('menu')).toBeTruthy();
   });
 
-  // Scheduled has no menu: without the ⋮'s room its count sat further right
-  // than every count around it.
-  it('keeps the ⋮’s room on Scheduled, which has no menu, so its count lines up', () => {
+  // The login's own Scheduled has a menu (Add to Favourites, #2027), so its
+  // ⋮ stands where every other row's does and the counts line up.
+  it('gives the own Scheduled row a ⋮ like the folders around it', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" showScheduledMailbox scheduledTotal={1} />);
     const scheduled = row('__scheduled__');
-    expect(scheduled.querySelector('[data-testid="folder-row-menu"]')).toBeNull();
-    expect(scheduled.querySelector('[data-testid="folder-row-menu-space"]')).not.toBeNull();
+    expect(scheduled.querySelector('[data-testid="folder-row-menu"]')).not.toBeNull();
+    expect(scheduled.querySelector('[data-testid="folder-row-menu-space"]')).toBeNull();
     expect(row('travel').querySelector('[data-testid="folder-row-menu-space"]')).toBeNull();
   });
 });

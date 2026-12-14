@@ -46,6 +46,7 @@ import { type MessageActionEntry, type MessageActionKey, type MessageActionOptio
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
+import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
 import { turnOffLinks } from "@/lib/phishing-links";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/hooks/use-message-file-actions";
@@ -158,7 +159,6 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
-import { isDragOutSupported } from "@/hooks/use-attachment-drag";
 
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -454,7 +454,6 @@ export function EmailViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showVerificationCodes, email?.id, email?.subject, email?.bodyValues],
   );
-  const dragOutActive = useMemo(() => isDragOutSupported(), []);
   const isFocusedMailLayout = mailLayout === 'focus';
 
   // Detect if current mailbox is Junk folder
@@ -1022,7 +1021,7 @@ export function EmailViewer({
     onRename: downloadsOff ? undefined : setRenameTarget,
     pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} attachment={attachment} className="p-2 rounded-md" />,
     renderItem: (attachment: EffectiveAttachment, tile: (drag: AttachmentDragProps) => React.ReactNode) => (
-      <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} enabled={dragOutActive && !downloadsOff} downloadName={resolveAttachmentName(attachment)}>
+      <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} sourceAccountId={messageSource?.clientAccountId} sourceJmapAccountId={blobAccountId ?? messageSource?.accountId} enabled={!downloadsOff} downloadName={resolveAttachmentName(attachment)}>
         {(dragProps) => (<>
           {tile(dragProps)}
           <AttachmentPluginFrames emailId={email?.id} attachment={attachment} />
@@ -1877,6 +1876,9 @@ export function EmailViewer({
 
         {/* Draft Banner: a scheduled message has its own. */}
         {isDraft && !isScheduled && <DraftBanner />}
+
+        {/* Mounted only for a message answered or forwarded: every other open costs nothing. */}
+        {hasOwnResponse(email) && <OwnResponseBanner email={email} blobSource={blobSource} />}
 
         {/* Unified Notification Banner - External Content + Calendar Invitation + Read Receipt */}
         {((!plainView && !pluginBlocksExternal && hasBlockedContent && (remoteBlockedByOrg || (!allowExternalContent && externalContentPolicy !== 'allow'))) ||

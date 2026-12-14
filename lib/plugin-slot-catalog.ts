@@ -122,6 +122,7 @@ export const SLOT_CATALOG = {
   // ─── Files ─────────────────────────────────────────────────
   'file-actions': S('files', 'action', ['ui:files'], { files: 'files:read' }, 'entries in a file\'s menu and the selection toolbar'),
   'file-preview-section': S('files', 'frame', ['ui:files'], { file: 'files:read' }, 'a section in the file preview'),
+  'file-search-results': S('files', 'data', ['files:read'], { query: 'files:read', folder: 'files:read' }, 'entries a plugin returns from onProvideFileSearchResults, in a block above the open folder\'s list while the Files search bar has text; a click opens the file node an entry names when the drive on screen reads it, any other reaches the plugin as onAction with the entry\'s key as actionId'),
 
   // ─── Settings and admin ────────────────────────────────────
   'settings-section': S('settings', 'frame', ['ui:settings-section'], {}, 'a section on the plugin\'s own page in Settings (above its settings-page, when it has one: one entry per plugin)'),

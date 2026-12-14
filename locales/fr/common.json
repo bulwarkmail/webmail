@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Raccourcis clavier",
     "email_source": "Source de l'email",
     "draft_banner": "Ce message est un brouillon",
+    "own_response": {
+      "replied_on": "Vous avez répondu à ce message le {date}.",
+      "replied": "Vous avez répondu à ce message.",
+      "forwarded_on": "Vous avez transféré ce message le {date}.",
+      "forwarded": "Vous avez transféré ce message."
+    },
     "edit_draft": "Modifier",
     "copy_source": "Copier dans le presse-papiers",
     "source_loading": "Chargement de la source",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Envoyer en tant que",
       "default_identity": "Identité par défaut",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favori",
       "cancel": "Annuler",
       "create": "Créer",
@@ -3456,7 +3466,8 @@
       "import": "Importer",
       "validation": {
         "empty": "Le nom du modèle est requis",
-        "too_long": "Le nom du modèle ne doit pas dépasser 200 caractères"
+        "too_long": "Le nom du modèle ne doit pas dépasser 200 caractères",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Tout rechercher",
       "extend_selection": "Étendre la sélection vers le bas / le haut",
       "accessibility_panel": "Ouvrir les options d'accessibilité",
-      "focus_notification": "Aller à la dernière notification"
+      "focus_notification": "Aller à la dernière notification",
+      "switch_account": "Passer au compte 1 à 9 de la liste des comptes"
     },
     "threads": {
       "expand_collapse": "Développer/réduire la conversation",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "Délai de 1 seconde",
       "hover_preview_delay_2s": "Délai de 2 secondes",
       "hover_preview_off": "Désactivé",
+      "maps_provider": "Service de cartes pour les adresses",
+      "maps_provider_desc": "Ouvre l'adresse d'un événement. Le service choisi reçoit l'adresse.",
       "organizer_identity": "Organiser les invitations en tant que",
       "organizer_identity_desc": "L'adresse d'agenda utilisée comme organisateur lorsque vous invitez des personnes à des événements.",
       "organizer_identity_failed": "Impossible de modifier l'adresse de l'organisateur",

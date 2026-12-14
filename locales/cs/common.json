@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Klávesové zkratky",
     "email_source": "Zdrojový kód zprávy",
     "draft_banner": "Tato zpráva je koncept",
+    "own_response": {
+      "replied_on": "Na tuto zprávu jste odpověděli {date}.",
+      "replied": "Na tuto zprávu jste odpověděli.",
+      "forwarded_on": "Tuto zprávu jste přeposlali {date}.",
+      "forwarded": "Tuto zprávu jste přeposlali."
+    },
     "edit_draft": "Upravit",
     "copy_source": "Kopírovat do schránky",
     "source_loading": "Načítání zdroje",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Odeslat jako",
       "default_identity": "Výchozí identita",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Oblíbené",
       "cancel": "Zrušit",
       "create": "Vytvořit",
@@ -3456,7 +3466,8 @@
       "import": "Importovat",
       "validation": {
         "empty": "Název šablony je vyžadován",
-        "too_long": "Název šablony může mít maximálně 200 znaků"
+        "too_long": "Název šablony může mít maximálně 200 znaků",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Hledat ve všem",
       "extend_selection": "Rozšířit výběr dolů / nahoru",
       "accessibility_panel": "Otevřít možnosti přístupnosti",
-      "focus_notification": "Přejít na nejnovější oznámení"
+      "focus_notification": "Přejít na nejnovější oznámení",
+      "switch_account": "Přepnout na účet 1 až 9 v seznamu účtů"
     },
     "threads": {
       "expand_collapse": "Rozbalit/sbalit vlákno",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "Zpoždění 1 sekunda",
       "hover_preview_delay_2s": "Zpoždění 2 sekundy",
       "hover_preview_off": "Vypnuto",
+      "maps_provider": "Mapová služba pro adresy",
+      "maps_provider_desc": "Otevírá adresu události. Vybraná služba adresu obdrží.",
       "organizer_identity": "Organizovat pozvánky jako",
       "organizer_identity_desc": "Adresa kalendáře použitá jako organizátor, když zvete lidi na události.",
       "organizer_identity_failed": "Nepodařilo se změnit adresu organizátora",

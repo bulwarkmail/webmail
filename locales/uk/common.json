@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Комбінації клавіш",
     "email_source": "Джерело електронної пошти",
     "draft_banner": "Це повідомлення є чернеткою",
+    "own_response": {
+      "replied_on": "Ви відповіли на це повідомлення {date}.",
+      "replied": "Ви відповіли на це повідомлення.",
+      "forwarded_on": "Ви переслали це повідомлення {date}.",
+      "forwarded": "Ви переслали це повідомлення."
+    },
     "edit_draft": "Редагувати",
     "copy_source": "Копіювати в буфер обміну",
     "source_loading": "Завантаження джерела",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Надіслати як",
       "default_identity": "Ідентифікація за замовчуванням",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "улюблений",
       "cancel": "Скасувати",
       "create": "Створити",
@@ -3456,7 +3466,8 @@
       "import": "Імпорт",
       "validation": {
         "empty": "Потрібно вказати назву шаблону",
-        "too_long": "Назва шаблону має містити не більше 200 символів"
+        "too_long": "Назва шаблону має містити не більше 200 символів",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Шукати скрізь",
       "extend_selection": "Розширити виділення вниз / вгору",
       "accessibility_panel": "Відкрити параметри доступності",
-      "focus_notification": "Перейти до останнього сповіщення"
+      "focus_notification": "Перейти до останнього сповіщення",
+      "switch_account": "Перейти до облікового запису 1–9 у списку облікових записів"
     },
     "threads": {
       "expand_collapse": "Розгорнути/згорнути ланцюжок",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1-секундна затримка",
       "hover_preview_delay_2s": "2-секундна затримка",
       "hover_preview_off": "Вимкнено",
+      "maps_provider": "Картографічний сервіс для адрес",
+      "maps_provider_desc": "Відкриває адресу події. Вибраний сервіс отримує адресу.",
       "organizer_identity": "Організовувати запрошення як",
       "organizer_identity_desc": "Адреса календаря, що використовується як організатор, коли ви запрошуєте людей на події.",
       "organizer_identity_failed": "Не вдалося змінити адресу організатора",

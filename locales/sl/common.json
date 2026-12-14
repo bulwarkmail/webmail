@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Bližnjice na tipkovnici",
     "email_source": "Izvorna koda sporočila",
     "draft_banner": "To sporočilo je osnutek",
+    "own_response": {
+      "replied_on": "Na to sporočilo ste odgovorili {date}.",
+      "replied": "Na to sporočilo ste odgovorili.",
+      "forwarded_on": "To sporočilo ste posredovali {date}.",
+      "forwarded": "To sporočilo ste posredovali."
+    },
     "edit_draft": "Uredi",
     "copy_source": "Kopiraj v odložišče",
     "source_loading": "Nalaganje izvorne kode",
@@ -3463,6 +3469,10 @@
       "recipients_placeholder": "naslov@example.com",
       "identity": "Pošlji kot",
       "default_identity": "Privzeta identiteta",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Priljubljeno",
       "cancel": "Prekliči",
       "create": "Ustvari",
@@ -3477,7 +3487,8 @@
       "import": "Uvozi",
       "validation": {
         "empty": "Ime predloge je obvezno",
-        "too_long": "Ime predloge sme imeti največ 200 znakov"
+        "too_long": "Ime predloge sme imeti največ 200 znakov",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4439,7 +4450,8 @@
       "global_search": "Išči povsod",
       "extend_selection": "Razširi izbiro navzdol / navzgor",
       "accessibility_panel": "Odpri možnosti dostopnosti",
-      "focus_notification": "Pojdi na zadnje obvestilo"
+      "focus_notification": "Pojdi na zadnje obvestilo",
+      "switch_account": "Preklopi na račun 1 do 9 na seznamu računov"
     },
     "threads": {
       "expand_collapse": "Razširi/strni pogovor",
@@ -5427,6 +5439,8 @@
       "hover_preview_delay_1s": "Zakasnitev 1 sekunde",
       "hover_preview_delay_2s": "Zakasnitev 2 sekund",
       "hover_preview_off": "Izklopljeno",
+      "maps_provider": "Storitev zemljevidov za naslove",
+      "maps_provider_desc": "Odpre naslov dogodka. Izbrana storitev prejme naslov.",
       "organizer_identity": "Vabila organiziraj kot",
       "organizer_identity_desc": "Naslov koledarja, ki se uporabi kot organizator, ko osebe povabite na dogodke.",
       "organizer_identity_failed": "Spreminjanje naslova organizatorja ni uspelo",

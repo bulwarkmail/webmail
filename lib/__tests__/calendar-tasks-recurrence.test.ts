@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { useSettingsStore } from '@/stores/settings-store';
 import { groupTasksByDueDay } from '../calendar-tasks';
 import type { CalendarTask } from '@/lib/jmap/types';
 import { createRecurrenceRule } from '@/lib/recurrence-rule';
@@ -193,5 +194,51 @@ describe('occurrenceRecurrenceId of a series itself', () => {
     const { occurrenceRecurrenceId } = await import('../calendar-tasks');
     const task = makeTask('series', { start: '2026-11-16T00:00:00', due: '2026-11-18T00:00:00', recurrenceRules: [createRecurrenceRule('weekly')] });
     expect(occurrenceRecurrenceId(task)).toBe('2026-11-16T00:00:00');
+  });
+});
+
+describe('recurring tasks across time zone day boundaries', () => {
+  const range = {
+    start: new Date(2027, 6, 15),
+    end: new Date(2027, 6, 15),
+  };
+
+  it.each([
+    [
+      'Etc/UTC',
+      '2027-07-10T23:30:00',
+      '2027-07-14T23:30:00',
+    ],
+    [
+      'Asia/Tokyo',
+      '2027-07-10T01:30:00',
+      '2027-07-16T01:30:00',
+    ],
+  ])('includes occurrences from adjacent days in %s', (
+    timeZone, due, expected,
+  ) => {
+    const previous = useSettingsStore.getState().timeZone;
+    useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
+
+    try {
+      const task = makeTask('timed', {
+        due,
+        timeZone,
+        showWithoutTime: false,
+        recurrenceRules: [createRecurrenceRule('daily')],
+      });
+
+      const map = groupTasksByDueDay([task], range);
+
+      expect([...map.keys()]).toEqual(['2027-07-15']);
+      expect(map.get('2027-07-15')).toHaveLength(1);
+      expect(map.get('2027-07-15')![0]).toMatchObject({
+        recurrenceId: expected,
+        due: expected,
+        timeZone,
+      });
+    } finally {
+      useSettingsStore.setState({ timeZone: previous });
+    }
   });
 });

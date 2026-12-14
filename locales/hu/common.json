@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Billentyűparancsok",
     "email_source": "E-mail forrás",
     "draft_banner": "Ez az üzenet egy piszkozat",
+    "own_response": {
+      "replied_on": "Válaszolt erre az üzenetre: {date}.",
+      "replied": "Válaszolt erre az üzenetre.",
+      "forwarded_on": "Továbbította ezt az üzenetet: {date}.",
+      "forwarded": "Továbbította ezt az üzenetet."
+    },
     "edit_draft": "Szerkesztés",
     "copy_source": "Másolás a vágólapra",
     "source_loading": "Forrás betöltése",
@@ -3445,6 +3451,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Küldés mint",
       "default_identity": "Alapértelmezett azonosság",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Kedvenc",
       "cancel": "Mégse",
       "create": "Létrehozás",
@@ -3459,7 +3469,8 @@
       "import": "Importálás",
       "validation": {
         "empty": "A sablon neve kötelező",
-        "too_long": "A sablon neve legfeljebb 200 karakter lehet"
+        "too_long": "A sablon neve legfeljebb 200 karakter lehet",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Keresés mindenben",
       "extend_selection": "Kijelölés bővítése lefelé / felfelé",
       "accessibility_panel": "Kisegítő lehetőségek megnyitása",
-      "focus_notification": "Ugrás a legújabb értesítésre"
+      "focus_notification": "Ugrás a legújabb értesítésre",
+      "switch_account": "Váltás a fióklista 1–9. fiókjára"
     },
     "threads": {
       "expand_collapse": "Beszélgetés kibontása/összecsukása",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1 másodperc késleltetés",
       "hover_preview_delay_2s": "2 másodperc késleltetés",
       "hover_preview_off": "Letiltva",
+      "maps_provider": "Térképszolgáltatás a címekhez",
+      "maps_provider_desc": "Megnyitja az esemény címét. A kiválasztott szolgáltatás megkapja a címet.",
       "organizer_identity": "Meghívók szervezése mint",
       "organizer_identity_desc": "A szervezőként használt naptárcím, amikor embereket hívsz meg eseményekre.",
       "organizer_identity_failed": "Nem sikerült módosítani a szervező címét",

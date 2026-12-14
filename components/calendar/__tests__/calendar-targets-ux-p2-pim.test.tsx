@@ -146,6 +146,16 @@ describe('sidebar (pim-p2-3)', () => {
     expect(screen.getAllByTestId('calendar-account-group').map((el) => el.textContent)).toEqual(['pim-b@example.org', 'pim@example.org']);
   });
 
+  it("says whether an account's group is open (aria-expanded on its heading)", () => {
+    useCalendarStore.setState({ viewMode: 'week' } as never);
+    render(<CalendarSidebarPanel calendars={calendars} selectedCalendarIds={[]} onToggleVisibility={() => {}} multiAccountMode />);
+    const heading = () => screen.getAllByTestId('calendar-account-group')[1].closest('button')!;
+    const before = heading().getAttribute('aria-expanded');
+    expect(['true', 'false']).toContain(before);
+    fireEvent.click(heading());
+    expect(heading()).toHaveAttribute('aria-expanded', before === 'true' ? 'false' : 'true');
+  });
+
   it("gives the second account's default calendar a colour of its own", () => {
     const shown = distinctAccountDefaultColors(calendars);
     const a = shown.find((c) => c.id === aDefault.id)!;

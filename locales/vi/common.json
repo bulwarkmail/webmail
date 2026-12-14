@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Phím tắt",
     "email_source": "Nguồn email",
     "draft_banner": "Thư này là một bản nháp",
+    "own_response": {
+      "replied_on": "Bạn đã trả lời thư này vào {date}.",
+      "replied": "Bạn đã trả lời thư này.",
+      "forwarded_on": "Bạn đã chuyển tiếp thư này vào {date}.",
+      "forwarded": "Bạn đã chuyển tiếp thư này."
+    },
     "edit_draft": "Chỉnh sửa",
     "copy_source": "Sao chép vào bảng nhớ tạm",
     "source_loading": "Đang tải nguồn",
@@ -3461,6 +3467,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Gửi dưới dạng",
       "default_identity": "Danh tính mặc định",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Yêu thích",
       "cancel": "Hủy",
       "create": "Tạo",
@@ -3475,7 +3485,8 @@
       "import": "Nhập",
       "validation": {
         "empty": "Tên mẫu là bắt buộc",
-        "too_long": "Tên mẫu phải có 200 ký tự trở xuống"
+        "too_long": "Tên mẫu phải có 200 ký tự trở xuống",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4437,7 +4448,8 @@
       "global_search": "Tìm kiếm mọi thứ",
       "extend_selection": "Mở rộng lựa chọn xuống/lên",
       "accessibility_panel": "Mở các tùy chọn hỗ trợ tiếp cận",
-      "focus_notification": "Đi đến thông báo mới nhất"
+      "focus_notification": "Đi đến thông báo mới nhất",
+      "switch_account": "Chuyển sang tài khoản 1 đến 9 trong danh sách tài khoản"
     },
     "threads": {
       "expand_collapse": "Mở rộng/thu gọn cuộc trò chuyện",
@@ -5425,6 +5437,8 @@
       "hover_preview_delay_1s": "Độ trễ 1 giây",
       "hover_preview_delay_2s": "Độ trễ 2 giây",
       "hover_preview_off": "Đã tắt",
+      "maps_provider": "Dịch vụ bản đồ cho địa chỉ",
+      "maps_provider_desc": "Mở địa chỉ của sự kiện. Dịch vụ bạn chọn sẽ nhận địa chỉ.",
       "organizer_identity": "Gửi lời mời lịch với tư cách",
       "organizer_identity_desc": "Địa chỉ lịch được sử dụng làm người tổ chức khi bạn mời mọi người tham gia sự kiện.",
       "organizer_identity_failed": "Không thể thay đổi địa chỉ của người tổ chức",

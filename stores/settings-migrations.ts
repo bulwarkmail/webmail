@@ -2,6 +2,7 @@ import { isDensity } from '@/lib/density';
 import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
 import { DEFAULT_EVENT_LENGTH, isEventLength } from '@/lib/calendar-event-length';
+import { isMapsProvider } from '@/lib/event-links';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { sanitizeFavoriteFolderNames, sanitizeFavoriteFolders } from '@/lib/favorite-folders';
@@ -245,6 +246,7 @@ export function normalizeStoredSettings(state: SettingsState): void {
   state.proofreadingNoticeSeen = booleanRecord(state.proofreadingNoticeSeen);
   if (!isWritingLanguage(state.writingLanguage)) state.writingLanguage = 'auto';
   if (!isEventLength(state.defaultEventLength)) state.defaultEventLength = DEFAULT_EVENT_LENGTH;
+  if (!isMapsProvider(state.mapsProvider)) state.mapsProvider = 'google';
   if (!isPlainRecord(state.hiddenSharedMailAccounts)) {
     state.hiddenSharedMailAccounts = {};
   }

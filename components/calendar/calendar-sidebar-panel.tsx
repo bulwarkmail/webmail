@@ -110,7 +110,11 @@ export function CalendarSidebarPanel({
 
   const pendingTaskCount = useMemo(() => tasks.filter(t => t.progress !== 'completed' && t.progress !== 'cancelled').length, [tasks]);
   // The same rule as the task list's Overdue filter (pim-p2-12).
-  const overdueTaskCount = useMemo(() => tasks.filter(isTaskOverdue).length, [tasks]);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
+  const overdueTaskCount = useMemo(
+    () => tasks.filter(task => isTaskOverdue(task, taskTimeZone)).length,
+    [tasks, taskTimeZone],
+  );
 
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<Calendar>();
 
@@ -619,6 +623,7 @@ export function CalendarSidebarPanel({
               <div key={group.key} className={cn(idx === 0 ? "" : "mt-3")}>
                 <button
                   onClick={() => toggleAccountGroup(group.key)}
+                  aria-expanded={expanded}
                   className="group w-full flex items-center gap-1.5 px-3 py-1 hover:bg-muted/40 transition-colors"
                 >
                   {expanded ? (

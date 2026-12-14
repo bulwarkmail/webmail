@@ -3,6 +3,7 @@ import { normalizeNotificationMutes } from '@/lib/notification-mutes';
 import { settingsHooks } from '@/lib/plugin-hooks';
 import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
 import { isEventLength } from '@/lib/calendar-event-length';
+import { isMapsProvider } from '@/lib/event-links';
 import { normalizeFilesSettings } from '@/lib/files-settings';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
@@ -56,6 +57,7 @@ function importedValue(key: string, value: unknown): unknown {
   // hand-edited file) keeps the current value.
   if (!isAllowedAccessibilityValue(key, value)) return SKIP;
   if (key === 'defaultEventLength' && !isEventLength(value)) return SKIP;
+  if (key === 'mapsProvider' && !isMapsProvider(value)) return SKIP;
   if (key === 'density' && !isDensity(value)) return SKIP;
   // Validity of the zone id itself is checked at use time
   // (lib/timezone resolveTimeZone falls back to the browser zone),
@@ -195,6 +197,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       showWeekNumbers: state.showWeekNumbers,
       calendarFreeScroll: state.calendarFreeScroll,
       calendarHoverPreview: state.calendarHoverPreview,
+      mapsProvider: state.mapsProvider,
       defaultEventLength: state.defaultEventLength,
       calendarLimitHours: state.calendarLimitHours,
       calendarDayStartHour: state.calendarDayStartHour,

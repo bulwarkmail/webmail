@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "단축키",
     "email_source": "메일 원본",
     "draft_banner": "작성 중인 임시보관 메일이에요",
+    "own_response": {
+      "replied_on": "{date}에 이 메일에 답장했어요.",
+      "replied": "이 메일에 답장했어요.",
+      "forwarded_on": "{date}에 이 메일을 전달했어요.",
+      "forwarded": "이 메일을 전달했어요."
+    },
     "edit_draft": "수정",
     "copy_source": "클립보드에 복사",
     "source_loading": "원본을 불러오는 중",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "보내는 사람",
       "default_identity": "기본 보내는 사람",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "즐겨찾기",
       "cancel": "취소",
       "create": "만들기",
@@ -3456,7 +3466,8 @@
       "import": "가져오기",
       "validation": {
         "empty": "템플릿 이름이 필요해요",
-        "too_long": "템플릿 이름은 200자 이하여야 해요"
+        "too_long": "템플릿 이름은 200자 이하여야 해요",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "전체 검색",
       "extend_selection": "선택 범위를 아래 / 위로 확장",
       "accessibility_panel": "접근성 옵션 열기",
-      "focus_notification": "최근 알림으로 이동"
+      "focus_notification": "최근 알림으로 이동",
+      "switch_account": "계정 목록의 1~9번째 계정으로 전환"
     },
     "threads": {
       "expand_collapse": "대화 펼치기/접기",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "1초 지연",
       "hover_preview_delay_2s": "2초 지연",
       "hover_preview_off": "사용 안 함",
+      "maps_provider": "주소용 지도 서비스",
+      "maps_provider_desc": "일정의 주소를 엽니다. 선택한 서비스가 주소를 받습니다.",
       "organizer_identity": "초대 주최자 주소",
       "organizer_identity_desc": "이벤트에 사람들을 초대할 때 주최자로 사용되는 캘린더 주소입니다.",
       "organizer_identity_failed": "주최자 주소를 변경하지 못했습니다",

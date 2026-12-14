@@ -127,6 +127,7 @@ export interface EmailStore {
   isLoadingEmail: boolean; // Track when a full email is being fetched
   isLoadingMore: boolean; // Track when loading more emails (pagination)
   error: string | null;
+  listError: string | null;
   searchQuery: string;
   quota: StorageQuota | null;
   processingReadStatus: Set<string>; // Track emails being marked as read/unread
@@ -494,8 +495,9 @@ export interface EmailStore {
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts; `source` patches only a row that is that message.
+   * `previousEmail` supplies unread counter data for a message outside the list.
    */
-  setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource) => void;
+  setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource, previousEmail?: Email) => void;
 
   // Batch operations
   /** Acts on the selection, or on `target`'s messages when given. */

@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Scorciatoie da tastiera",
     "email_source": "Sorgente del messaggio",
     "draft_banner": "Questo messaggio è una bozza",
+    "own_response": {
+      "replied_on": "Hai risposto a questo messaggio il {date}.",
+      "replied": "Hai risposto a questo messaggio.",
+      "forwarded_on": "Hai inoltrato questo messaggio il {date}.",
+      "forwarded": "Hai inoltrato questo messaggio."
+    },
     "edit_draft": "Modifica",
     "copy_source": "Copia negli appunti",
     "source_loading": "Caricamento del sorgente",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Invia come",
       "default_identity": "Identità predefinita",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Preferito",
       "cancel": "Annulla",
       "create": "Crea",
@@ -3456,7 +3466,8 @@
       "import": "Importa",
       "validation": {
         "empty": "Il nome del modello è obbligatorio",
-        "too_long": "Il nome del modello non deve superare i 200 caratteri"
+        "too_long": "Il nome del modello non deve superare i 200 caratteri",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Cerca ovunque",
       "extend_selection": "Estendi la selezione in basso / in alto",
       "accessibility_panel": "Apri le opzioni di accessibilità",
-      "focus_notification": "Vai all'ultima notifica"
+      "focus_notification": "Vai all'ultima notifica",
+      "switch_account": "Passa all'account da 1 a 9 dell'elenco account"
     },
     "threads": {
       "expand_collapse": "Espandi/comprimi conversazione",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "Ritardo di 1 secondo",
       "hover_preview_delay_2s": "Ritardo di 2 secondi",
       "hover_preview_off": "Disabilitato",
+      "maps_provider": "Servizio di mappe per gli indirizzi",
+      "maps_provider_desc": "Apre l'indirizzo di un evento. Il servizio scelto riceve l'indirizzo.",
       "organizer_identity": "Organizza gli inviti come",
       "organizer_identity_desc": "L'indirizzo del calendario usato come organizzatore quando inviti persone agli eventi.",
       "organizer_identity_failed": "Impossibile cambiare l'indirizzo dell'organizzatore",

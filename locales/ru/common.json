@@ -695,6 +695,12 @@
     "keyboard_shortcuts": "Сочетания клавиш",
     "email_source": "Исходный код письма",
     "draft_banner": "Это письмо является черновиком",
+    "own_response": {
+      "replied_on": "Вы ответили на это письмо {date}.",
+      "replied": "Вы ответили на это письмо.",
+      "forwarded_on": "Вы переслали это письмо {date}.",
+      "forwarded": "Вы переслали это письмо."
+    },
     "edit_draft": "Редактировать",
     "copy_source": "Копировать в буфер обмена",
     "source_loading": "Загрузка исходного текста",
@@ -3442,6 +3448,10 @@
       "recipients_placeholder": "user@пример.рф",
       "identity": "Отправить как",
       "default_identity": "Удостоверение по умолчанию",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Избранное",
       "cancel": "Отмена",
       "create": "Создать",
@@ -3456,7 +3466,8 @@
       "import": "Импортировать",
       "validation": {
         "empty": "Название шаблона обязательно",
-        "too_long": "Название шаблона не должно превышать 200 символов"
+        "too_long": "Название шаблона не должно превышать 200 символов",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4425,7 +4436,8 @@
       "global_search": "Искать везде",
       "extend_selection": "Расширить выделение вниз / вверх",
       "accessibility_panel": "Открыть параметры специальных возможностей",
-      "focus_notification": "Перейти к последнему уведомлению"
+      "focus_notification": "Перейти к последнему уведомлению",
+      "switch_account": "Перейти к аккаунту 1–9 в списке аккаунтов"
     },
     "threads": {
       "expand_collapse": "Развернуть/свернуть цепочку",
@@ -5413,6 +5425,8 @@
       "hover_preview_delay_1s": "Задержка 1 секунда",
       "hover_preview_delay_2s": "Задержка 2 секунды",
       "hover_preview_off": "Отключено",
+      "maps_provider": "Картографический сервис для адресов",
+      "maps_provider_desc": "Открывает адрес события. Выбранный сервис получает адрес.",
       "organizer_identity": "Организовывать приглашения как",
       "organizer_identity_desc": "Адрес календаря, используемый как организатор при приглашении людей на события.",
       "organizer_identity_failed": "Не удалось изменить адрес организатора",
