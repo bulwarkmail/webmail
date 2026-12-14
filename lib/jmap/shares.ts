@@ -173,9 +173,9 @@ export class ShareSteps {
 
   /**
    * Whether the server keeps a folder's "mark as read" and keyword rights as
-   * one right, so a read-only share can also flag mail. Stalwart 1.0 does
-   * (a read grant reads back with maySetKeywords); every 1.0 account lists
-   * principals:owner, which 0.16 never does (see keepsServerTextOrder).
+   * one right, so a read-only share can also flag mail. Stalwart does (a read
+   * grant reads back with maySetKeywords); every Stalwart account lists
+   * principals:owner (see keepsServerTextOrder).
    */
   sharesSeenWithKeywords(accountId?: string): boolean {
     return this.c.api.hasAccountCapability("urn:ietf:params:jmap:principals:owner", accountId);

@@ -339,8 +339,6 @@ export class MailListSteps {
         // Sort client-side as safety net - some servers may not honour
         // the query sort for large mailboxes without additional filters.
         // Must mirror the query sort, or it would undo the configured order.
-        // On Stalwart 0.16 this also turns a sender or subject page from
-        // raw byte order (capitals first) into a case-insensitive one.
         emails.sort(compareEmails(order, { pinnedFirst }));
       }
       const total = queryResponse?.total || 0;
@@ -738,11 +736,11 @@ export class MailListSteps {
   }
   /**
    * Whether a sender or subject sorted list of the account keeps the order
-   * the server returned. Stalwart 1.0 collates those itself (lowercased
+   * the server returned. Stalwart collates those itself (lowercased
    * byte-order keys, empty values last), which the client comparator would
-   * only disturb. 0.16 compares the raw bytes, capitals before lowercase, so
-   * its pages are re-sorted case-insensitively. Every 1.0 account lists
-   * principals:owner in its accountCapabilities; 0.16 never does.
+   * only disturb; every Stalwart account lists principals:owner in its
+   * accountCapabilities. Another server's pages are re-sorted
+   * case-insensitively.
    */
   keepsServerTextOrder(accountId?: string): boolean {
     return this.c.api.hasAccountCapability("urn:ietf:params:jmap:principals:owner", accountId);

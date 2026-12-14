@@ -176,11 +176,10 @@ const NOT_IN_OVERRIDE_ENTRIES = new Set<string>([
 ]);
 
 /**
- * The fields of an override entry on the base event, as 0.16 has always been
- * sent them: identity and per-event keys dropped, series keys such as privacy
- * and the organizer kept. 0.16.22 and older store them on the override, and
- * 0.16.19 only accepts an answer to one occurrence that names the organizer.
- * Stalwart 1.0 refuses them there; see withoutOverrideSeriesKeys.
+ * The fields of an override entry on the base event: identity and per-event
+ * keys dropped, series keys such as privacy and the organizer kept. Stalwart
+ * refuses series keys there, and the write goes out once more without them
+ * (see withoutOverrideSeriesKeys); a server that takes them keeps them.
  */
 function overrideEntryFields(updates: Partial<CalendarEvent>): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
@@ -319,9 +318,9 @@ function valueAt(target: unknown, key: string): unknown {
 /**
  * `event` with a recurrence override applied. An override is an RFC 8984
  * PatchObject: every key a JSON Pointer into the occurrence, null removing
- * what it points at. Stalwart 1.0 returns minimal ones such as
- * `participants/p1/participationStatus`; 0.16 returns whole top-level
- * values, which apply the same way. Shorter paths go first, so a pointer
+ * what it points at. Stalwart returns minimal ones such as
+ * `participants/p1/participationStatus`; an override stored by 0.16 holds
+ * whole top-level values, which apply the same way. Shorter paths go first, so a pointer
  * refines a value the same patch sets whole, and a whole `participants` map
  * is completed from the series (mergeOverrideParticipants).
  */
@@ -435,10 +434,11 @@ function collapseDuplicateInstances(
 }
 
 /**
- * Complete an occurrence built from a reply stub. 0.16 stored an attendee's
- * answer to one occurrence as an override holding little more than that
- * attendee - no SUMMARY, LOCATION or DESCRIPTION - and Stalwart 1.0 builds
- * such an occurrence from the override alone, so it shows untitled. The
+ * Complete an occurrence built from a reply stub. Stalwart stores an
+ * attendee's answer to one occurrence as an override holding little more
+ * than that attendee - no SUMMARY, LOCATION or DESCRIPTION (seen on 0.16,
+ * and such overrides stay after an upgrade) - and builds such an occurrence
+ * from the override alone, so it shows untitled. The
  * title comes from the series unless the override sets one itself; the
  * place and description only when the override removes the title, which is
  * what a stub looks like as 1.0 returns it (`title: null` in the PatchObject).
@@ -627,10 +627,9 @@ const NEW_OVERRIDE_COPIED_KEYS = [
 ] as const;
 
 /**
- * Series keys that a new override on the base event carries as well, the way
- * 0.16 has always been sent it (see overrideEntryFields). An override through
- * a synthetic id never copies them: they are the series' own, 1.0 refuses a
- * different value and 0.16.20 to 0.16.23 drop them.
+ * Series keys that a new override on the base event carries as well (see
+ * overrideEntryFields). An override through a synthetic id never copies
+ * them: they are the series' own, and Stalwart refuses a different value.
  */
 const NEW_OVERRIDE_SERIES_KEYS = ['privacy', 'organizerCalendarAddress'] as const;
 
@@ -642,11 +641,9 @@ export interface OverridePatchOptions {
 /**
  * `patch` for an occurrence's existing override on the base event, with the
  * series' organizer when that override names none - as every editor save
- * wrote it before 4c20b09c: 0.16.19 refuses an answer to one occurrence
- * whose override has no organizer (see buildOccurrenceRsvpPatch). Stalwart
- * 1.0 refuses the key inside an override, and the store then writes the
- * override once more without series keys; through a synthetic id it is
- * never sent.
+ * wrote it before 4c20b09c (see buildOccurrenceRsvpPatch). Stalwart refuses
+ * the key inside an override, and the store then writes the override once
+ * more without series keys; through a synthetic id it is never sent.
  */
 function withOverrideOrganizer(occurrence: Partial<CalendarEvent>, patch: Partial<CalendarEvent>): Partial<CalendarEvent> {
   if (!occurrence.organizerCalendarAddress || 'organizerCalendarAddress' in patch || !occurrence.recurrenceId) return patch;
@@ -684,11 +681,10 @@ export function withNewOverrideDetails(
  * - The whole participants map, with only that participant's status changed.
  *   Stalwart rejects a `participants/<id>/participationStatus` pointer on a
  *   single occurrence ("Multiple organizers found in iCalendar object",
- *   0.16.23), and a pointer inside an override keeps just the patched
- *   participant, dropping the organizer and everyone else from it.
- * - For an override on the base event (`seriesKeys`), the organizer: 0.16.19
- *   rejects the override the same way without it. Through a synthetic id it
- *   is left out - it is the series'.
+ *   seen on 0.16.23), and a pointer inside an override keeps just the patched participant,
+ *   dropping the organizer and everyone else from it.
+ * - For an override on the base event (`seriesKeys`), the organizer. Through
+ *   a synthetic id it is left out - it is the series'.
  * - The sequence (see NEW_OVERRIDE_COPIED_KEYS).
  * - For a new override, the occurrence's details (`withNewOverrideDetails`).
  */

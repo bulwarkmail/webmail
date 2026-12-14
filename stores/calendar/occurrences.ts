@@ -135,9 +135,9 @@ const syntheticIdRejected = new WeakSet<object>();
 const overrideSeriesKeysRejected = new WeakSet<object>();
 
 /**
- * Update a stored event. Recurrence overrides it writes carry the series keys
- * 0.16 has always been sent (privacy, the organizer; see
- * buildFallbackOverridePatch). Stalwart 1.0 refuses those inside an override
+ * Update a stored event. Recurrence overrides it writes carry series keys
+ * (privacy, the organizer; see buildFallbackOverridePatch). Stalwart refuses
+ * those inside an override
  * ("privacy cannot be set inside recurrenceOverrides."): the update then
  * goes out once more without them, and so does every later one for that
  * client.
@@ -207,11 +207,10 @@ export async function updateOccurrence(
  * Turn the calendar's default alerts off for a whole series, keeping the
  * alerts it shows as its own - before one occurrence's alerts change in a
  * way that turns them off (buildAlertsPatch). While a series uses them,
- * Stalwart 1.0 shows the calendar's defaults in place of any occurrence's
- * own alerts, and refuses useDefaultAlerts on a single occurrence ("This
+ * Stalwart shows the calendar's defaults in place of any occurrence's own
+ * alerts, and refuses useDefaultAlerts on a single occurrence ("This
  * property cannot be modified on a single occurrence."): the occurrence's
- * change was stored and never shown. 0.16 stores and shows it either way;
- * its series keeps the same alerts.
+ * change was stored and never shown.
  */
 export async function stopSeriesDefaultAlerts(
   client: IJMAPClient,
@@ -326,7 +325,7 @@ export function reachesOnlyUnanswered(
  * gets its own override, like a new event, only to attendees who have not
  * answered (PARTSTAT absent or NEEDS-ACTION), and a change to an existing
  * override to everyone who has not declined (groupware scheduling,
- * send_invite_messages and send_update_messages; the same on 0.16). A first
+ * send_invite_messages and send_update_messages). A first
  * change that kept the answers - a new title, another room - reached none of
  * the attendees who had answered. So the occurrence first gets its override
  * as it is, without scheduling messages, and the change then goes out as a

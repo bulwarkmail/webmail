@@ -148,7 +148,7 @@ function namesDays(rules: CalendarEvent['recurrenceRules']): boolean {
  * Monday of a series on Mondays and Tuesdays is still that Monday. Moved
  * along, its override landed on the Tuesday's and took its place: the
  * cancelled Tuesday came back with the Monday's title, and the Monday lost
- * its change (live on 1.0 and 0.16.23).
+ * its change (live on 1.0).
  */
 function overrideKeyIn(key: string, from: SeriesFrame, to: SeriesFrame, anchor = from.start): string | null {
   const shifted = movedLike(key, anchor, to.start);
@@ -193,7 +193,7 @@ function overrideKeysIn(overrides: OverrideMap, from: SeriesFrame, to: SeriesFra
 
 /**
  * `entry` with its attendees asked again (participantsAskedAgain): a whole
- * participants map (0.16) with their answers back at needs-action - but the
+ * participants map (an override stored by 0.16) with their answers back at needs-action - but the
  * user's own, under `userEmails` - a pointer at one answer (1.0 returns an
  * override as a PatchObject) left out, so the series' answer counts.
  */
@@ -219,9 +219,9 @@ function withAnswersAskedAgain(entry: OverrideEntry, series: CalendarEvent, user
 /**
  * `entry` with the participants of a new series, `participants`: pointers
  * into the old ones (1.0 returns an override as a PatchObject) dropped, so
- * the series' count; a whole map (0.16) replaced by the series', or dropped
- * with them. 0.16 keeps an override as an event of its own - without a map
- * it has no attendees, and its occurrence goes to nobody (live on 0.16.23).
+ * the series' count; a whole map (an override stored by 0.16) replaced by
+ * the series', or dropped with them: without a map such an override has no
+ * attendees, and its occurrence goes to nobody.
  */
 function withParticipantsOf(entry: OverrideEntry, participants: CalendarEvent['participants'] | undefined): OverrideEntry {
   const result = Object.fromEntries(Object.entries(entry).filter(([key]) => !key.startsWith('participants/')));
@@ -387,9 +387,9 @@ function changedEditorFields(
  * `entry`, an override of `series`, with the editor's `changes` to the
  * series, where it holds a value of the field: the override of the
  * occurrence the editor was opened on takes them all - they were made on it
- * - any other one where it only held the series' old value (0.16 keeps a
- * copy of the title, place and details in every override Bulwark writes:
- * without this, a renamed series kept its old name on those occurrences). A
+ * - any other one where it only held the series' old value (an override
+ * stored by 0.16 keeps a copy of the title, place and details: without
+ * this, a renamed series kept its old name on those occurrences). A
  * value an override has of its own stays; one it does not hold comes from
  * the series.
  */
@@ -474,7 +474,7 @@ function seriesParticipants(
  * puts the occurrence. A series that moved kept them under the old ids: an
  * excluded occurrence came back, a changed one showed twice (as changed at
  * the old time, and as the series has it), in the attendees' copies too
- * (live on 1.0 and 0.16.23). Now each override goes with its occurrence
+ * (live on 1.0). Now each override goes with its occurrence
  * (overrideKeysIn), and an override of an occurrence the series no longer
  * has is dropped - every one when the series no longer repeats. An
  * occurrence moved on its own keeps its time, as the user placed it - but
@@ -506,8 +506,7 @@ function seriesOverrides(
   };
   // "Repeat: none": one event is left, with no occurrence to override. The
   // override of its start stayed: 1.0 applied it to the event - excluded, the
-  // event was gone from every range - and 0.16.23 listed a changed one next
-  // to the event (live).
+  // event was gone from every range (live).
   if (options.ruleChanged && !to.recurrenceRules?.length) return null;
   const turned = from.showWithoutTime !== to.showWithoutTime;
   const opened = resolveOverrideKey({ recurrenceId: occurrence.recurrenceId ?? master.start });
@@ -609,8 +608,8 @@ function splitKeyOf(occurrence: CalendarEvent): string {
 /**
  * The UNTIL that ends `series` just before its occurrence at `splitKey`: a
  * second before it, on the series' own clock - and earlier by as much as the
- * series' zone is behind UTC. 0.16 (0.16.23 checked) takes the UNTIL for
- * the series' wall clock, turns it into UTC and compares that with the
+ * series' zone is behind UTC. Stalwart (seen on 0.16.23, not probed on
+ * 1.x) takes the UNTIL for the series' wall clock, turns it into UTC and compares that with the
  * wall clock of each occurrence: in New York "until 09:59:59" kept the
  * 10:00 occurrence it was to end before, "until 04:59:59" ends before it.
  * 1.0 reads the UNTIL on the series' clock, and ends it there either way as
@@ -681,8 +680,8 @@ function followingOverrides(
     if (!target) continue;
     const opened = key === splitKey;
     // The new series starts at a SEQUENCE of its own. The old series' number
-    // came along, and 0.16.23 listed that occurrence twice in the new series,
-    // changed and as the series has it (live, organizer and attendee alike).
+    // came along, and the server listed that occurrence twice in the new
+    // series, changed and as the series has it (seen on 0.16.23).
     const { updated: _updated, sequence: _sequence, ...rest } = override as OverrideEntry;
     let entry = withParticipantsOf(rest, to.participants);
     if (!entry.excluded) {
@@ -779,11 +778,9 @@ export function followingSeriesData(
   delete data.recurrenceOverrides;
   if (data.participants) {
     // The series' organizer, by the exact address it is organized under: the
-    // editor writes one only for an event that had none. Created without it,
-    // 0.16.23 made the user who created the rest its organizer, whatever the
-    // owner participant says - a sharee who split the owner's meeting, the
-    // main address for a series organized under an alias. 1.0 takes the
-    // owner participant (live).
+    // editor writes one only for an event that had none. Stalwart takes the
+    // owner participant (live); without the address a server may make the
+    // user who created the rest its organizer instead (0.16.23 did).
     data.organizerCalendarAddress ??= master.organizerCalendarAddress;
     data.participants = participantsAskedAgain({
       participants: data.participants,

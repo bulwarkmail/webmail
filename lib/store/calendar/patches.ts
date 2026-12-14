@@ -1,12 +1,12 @@
 /**
  * Reading a PatchObject against the server's copy of an event.
  *
- * What goes in doesn't read back the same (measured on both Stalwarts,
- * 2026-11-03). 1.0 keeps only what an override changes against its series, a
- * participant as a pointer key such as `participants/me/participationStatus`.
- * 0.16 keeps the whole entry, moves `updated` in every entry on any change of the
- * series, and drops an attendee-only `roles`. Both drop `@type` from a recurrence
- * rule and add `iCalendar` to a location. So a value counts as held when the
+ * What goes in doesn't read back the same (measured 2026-11-03). Stalwart keeps
+ * only what an override changes against its series, a participant as a pointer
+ * key such as `participants/me/participationStatus`, drops `@type` from a
+ * recurrence rule and adds `iCalendar` to a location. An override stored by
+ * 0.16 holds the whole entry, with an `updated` that moves on any change of the
+ * series. So a value counts as held when the
  * server's has what was sent, and an override is read as its occurrence.
  */
 
@@ -71,7 +71,7 @@ export function holdsPatch(server: Patch, patch: Patch): boolean {
   return Object.entries(patch).every(([key, value]) => holdsValue(server, key, value));
 }
 
-// `updated` inside an override moves on 0.16 when any part of the series changes.
+// `updated` inside an override stored by 0.16 moves when any part of the series changes.
 function comparable(key: string, value: unknown): string {
   if (OVERRIDE_POINTER.test(key) && value && typeof value === 'object') {
     const { updated: _updated, ...rest } = value as Patch;

@@ -266,10 +266,9 @@ export function readSubmissionDestroy(response: JmapResponse, callId: string): s
 /**
  * The submissions that can no longer be cancelled, going by the undoStatus
  * EmailSubmission/get reports: canceled ones, and final ones whose sendAt has
- * passed. Stalwart computes that status from its queue on every version, so
- * it is the one to trust - unlike the status a create returns (0.16.10-0.16.16
- * say final for a held send) or the query's undoStatus filter (0.16.6-0.16.16
- * match the stored status). A pending submission is never among them, whatever
+ * passed. Stalwart computes that status from its queue, so it is the one to
+ * trust, more than the status a create returns or the query's undoStatus
+ * filter (both went by the stored status on Stalwart 0.16). A pending submission is never among them, whatever
  * its sendAt: the queue still holds its mail, held or retrying, and without
  * the record it could no longer be cancelled - while destroying it would not
  * stop the delivery either.
