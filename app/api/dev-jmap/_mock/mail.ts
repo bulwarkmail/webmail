@@ -108,6 +108,13 @@ function handleEmailQuery(args: MethodArgs, callId: string): MethodResult {
       result = result.filter((e) =>
         matchesText(q, [e.subject, e.preview, ...(e.from ?? []).flatMap((addr) => [addr.name, addr.email])]));
     }
+    if (Array.isArray(f.header)) {
+      const [name, value] = f.header as [string, string?];
+      const field = ({ 'in-reply-to': 'inReplyTo', references: 'references' } as const)[name.toLowerCase()];
+      result = field
+        ? result.filter((e) => e[field]?.some((id) => value === undefined || id.includes(value)))
+        : [];
+    }
     if (f.hasKeyword) {
       const kw = f.hasKeyword as string;
       result = result.filter((e) => e.keywords[kw] === true);

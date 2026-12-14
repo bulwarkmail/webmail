@@ -30,6 +30,9 @@ export interface MockEmail {
   htmlBody: { partId: string; blobId: string; size: number; type: string }[];
   bodyValues: Record<string, { value: string }>;
   attachments?: { partId: string; blobId: string; size: number; name: string; type: string }[];
+  messageId?: string[];
+  inReplyTo?: string[];
+  references?: string[];
 }
 
 export const mailboxes: MockMailbox[] = [
@@ -88,7 +91,9 @@ export const emails: MockEmail[] = [
     ],
   },
   {
-    id: 'email-003', threadId: 'thread-003', mailboxIds: { 'mb-inbox': true }, keywords: { $seen: true }, size: 2400, receivedAt: daysAgo(2),
+    // Answered by email-006, and forwarded without a trace (as Bulwark forwards).
+    id: 'email-003', threadId: 'thread-003', mailboxIds: { 'mb-inbox': true }, keywords: { $seen: true, $answered: true, $forwarded: true }, size: 2400, receivedAt: daysAgo(2),
+    messageId: ['lunch-tomorrow@rossi.example'],
     from: [{ name: 'Chiara Rossi', email: 'chiara@rossi.example' }],
     to: [{ name: 'Dev User', email: 'dev@localhost' }], cc: [],
     subject: 'Lunch tomorrow?',
@@ -608,6 +613,7 @@ export const emails: MockEmail[] = [
   // =====================================================================
   {
     id: 'email-006', threadId: 'thread-003', mailboxIds: { 'mb-sent': true }, keywords: { $seen: true }, size: 1800, receivedAt: daysAgo(2),
+    messageId: ['lunch-reply@localhost'], inReplyTo: ['lunch-tomorrow@rossi.example'], references: ['lunch-tomorrow@rossi.example'],
     from: [{ name: 'Dev User', email: 'dev@localhost' }],
     to: [{ name: 'Chiara Rossi', email: 'chiara@rossi.example' }], cc: [],
     subject: 'Re: Lunch tomorrow?',
