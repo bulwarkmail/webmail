@@ -17,7 +17,7 @@ import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, e
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { signInGenerations, targetGenerations, trackSignInTarget, signInTarget, slotTakenFrom, verifySignInTarget } from './session-ownership';
+import { trackSignInTarget, signInTarget, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -601,9 +601,11 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         rememberMe || IS_LITE || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, password }, rememberMe) : null,
         syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
       ]);
-      if (!useAccountStore.getState().getAccountById(accountId)?.awaitingSignIn
-        || targetGenerations.get(account) !== (signInGenerations.get(accountId) ?? 0)) {
-        client.disconnect();
+      // As every sign-in ends: an account gone or a slot taken meanwhile
+      // keeps nothing of this one.
+      try {
+        await verifySignInTarget(get, client, account);
+      } catch {
         return false;
       }
       clearEvicted(accountId);
