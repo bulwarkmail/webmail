@@ -214,7 +214,7 @@ export class JmapCore extends PushConnection {
           serverReachable = true;
         } catch { /* genuinely unreachable */ }
         if (serverReachable) {
-          throw new Error('CORS_ERROR');
+          throw new Error('CORS_ERROR', { cause: error });
         }
       }
       throw error;

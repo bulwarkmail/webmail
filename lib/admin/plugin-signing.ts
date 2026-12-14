@@ -87,7 +87,7 @@ async function loadExternal(path: string): Promise<{ privateKey: KeyObject; publ
     pem = await readFile(path, 'utf-8');
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`Cannot read plugin signing key from PLUGIN_SIGNING_KEY_FILE: ${detail}`);
+    throw new Error(`Cannot read plugin signing key from PLUGIN_SIGNING_KEY_FILE: ${detail}`, { cause: err });
   }
   return parseKey(pem, 'PLUGIN_SIGNING_KEY_FILE');
 }
