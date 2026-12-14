@@ -25,6 +25,28 @@ import { offerToTurnOnPlugins, turnOnNote } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
 import { useExtensionIcons } from './use-extension-icons';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
+
+/**
+ * Whether the server signs plugin bundles with Ed25519 alone: a read-only
+ * config without PLUGIN_SIGNING_PQ_KEY_FILE (lib/admin/plugin-signing.ts).
+ * False while unknown.
+ */
+function useClassicSigningOnly(): boolean {
+  const [classicOnly, setClassicOnly] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch('/api/plugin-signing-pubkey')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((doc: { keys?: Array<{ alg?: unknown }> } | null) => {
+        if (cancelled || !Array.isArray(doc?.keys)) return;
+        setClassicOnly(!doc.keys.some((key) => key?.alg === ALG_MLDSA65_ED25519));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  return classicOnly;
+}
 
 export function PluginsPage() {
   const nav = useAdminNavText();
@@ -48,6 +70,7 @@ export function PluginsPage() {
   const [savingPolicy, setSavingPolicy] = useState(false);
   const iconFor = useExtensionIcons();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const classicSigningOnly = useClassicSigningOnly();
 
   // A policy that can't be loaded leaves the defaults.
   const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
@@ -150,6 +173,12 @@ export function PluginsPage() {
             <p role="status" data-testid="plugins-off-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
+            </p>
+          )}
+          {classicSigningOnly && (
+            <p role="status" data-testid="plugin-signing-classic-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              Plugins are signed with Ed25519 only, because the admin config is read-only and has no ML-DSA-65 key. Set PLUGIN_SIGNING_PQ_KEY_FILE to a key file and restart.
             </p>
           )}
           <SettingItem label="Plugins" description="Load and run plugins for users at all. Off hides the plugin system everywhere.">
