@@ -48,7 +48,7 @@ describe('filterTasksForList with a series', () => {
 });
 
 describe('TaskListView actions on a listed series', () => {
-  it('passes the displayed open occurrence on row click, button click, Delete, and context menu Open/Delete', () => {
+  it('passes the displayed open occurrence on row click, button click, Delete, and context menu Open/Due/Delete', () => {
     const raw = series({
       start: '2026-09-18T00:00:00',
       due: '2026-09-20T00:00:00',
@@ -63,6 +63,7 @@ describe('TaskListView actions on a listed series', () => {
     const onSelectTask = vi.fn();
     const onToggleComplete = vi.fn();
     const onDeleteTask = vi.fn();
+    const onSetDue = vi.fn();
     const onMoveTask = vi.fn();
     render(
       <TaskListView
@@ -73,6 +74,7 @@ describe('TaskListView actions on a listed series', () => {
         onSelectTask={onSelectTask}
         onToggleComplete={onToggleComplete}
         onDeleteTask={onDeleteTask}
+        onSetDue={onSetDue}
         onMoveTask={onMoveTask}
       />,
     );
@@ -93,6 +95,11 @@ describe('TaskListView actions on a listed series', () => {
     const menu = screen.getByRole('menu');
     fireEvent.click(within(menu).getByText('task_open'));
     expect(onSelectTask).toHaveBeenNthCalledWith(3, expectedOpen);
+
+    fireEvent.contextMenu(row);
+    fireEvent.click(screen.getByTestId('task-menu-due'));
+    fireEvent.click(screen.getByText('tasks.due_tomorrow'));
+    expect(onSetDue).toHaveBeenCalledWith(expectedOpen, 'tomorrow');
 
     fireEvent.contextMenu(row);
     fireEvent.click(screen.getByTestId('task-menu-delete'));
