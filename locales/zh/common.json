@@ -4236,6 +4236,7 @@
     "delete": "删除",
     "delete_conversation": "删除会话",
     "delete_conversation_forever": "永久删除会话",
+    "move_conversation": "移动会话到…",
     "mark_as_spam": "举报垃圾邮件",
     "not_spam": "不是垃圾邮件",
     "tag": "标签",

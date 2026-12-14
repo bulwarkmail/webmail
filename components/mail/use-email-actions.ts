@@ -20,6 +20,7 @@ import { getMailboxPath } from "@/lib/mailbox-tree";
 import { debug } from "@/lib/debug";
 import { clientForLogin } from "@/lib/login-client";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
+import { useChooseMoveFolder } from "@/components/email/move-to-dialog";
 import type { InterfaceLayout, MailLayout } from "@/stores/settings-state";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -355,6 +356,37 @@ export function useEmailActions({
     }
   };
 
+  // "Move conversation to…" in the reader: the Move dialog, then what ticking
+  // the conversation's row in the list and Move do, for the messages of it
+  // the list holds (`members`), with the batch move's toast and Undo. Once a
+  // folder is picked, `leave` moves on as after Move.
+  const chooseMoveFolder = useChooseMoveFolder();
+  const moveConversationTo = async (members: Email[], mailboxId: string, leave: () => void, reopen?: () => void) => {
+    if (!client) return;
+    const before = useEmailStore.getState().selectedEmailKeys;
+    useEmailStore.setState({ selectedEmailKeys: new Set(members.map(emailKeyFor)) });
+    const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), members.length, disableThreading);
+    const restore = restoreBatchesForSelection(client);
+    const receipts: CrossAccountMoveReceipt[] = [];
+    // The folder is one of the conversation's own login (moveFoldersFor).
+    const offered = moveFoldersFor(members);
+    const destination = offered.mailboxes.find((m) => m.id === mailboxId);
+    leave();
+    let moved = false;
+    await runBatchEmailAction(async () => (moved = await useEmailStore.getState().batchMoveToMailbox(client, mailboxId, undefined, receipts)), {
+      success: batchToastTitle(t, 'move', rows, disableThreading, destination ? getMailboxPath(destination, offered.mailboxes) : undefined),
+      error: t('notifications.move_failed'),
+      undo: undoMoveAction(client, restore, undo, receipts, reopen),
+    });
+    if (!moved) useEmailStore.setState({ selectedEmailKeys: before });
+  };
+  const handleMoveConversation = chooseMoveFolder
+    ? (members: Email[], leave: () => void, reopen?: () => void) => {
+        if (!client || members.length < 2) return;
+        chooseMoveFolder({ emails: members, onMove: (mailboxId) => void moveConversationTo(members, mailboxId, leave, reopen) });
+      }
+    : undefined;
+
   const handleArchive = async (emailToArchive: Email | null = selectedEmail) => {
     if (!client || !emailToArchive) return;
     // In Archive, E and Archive's place in the menus bring it back to the
@@ -677,7 +709,7 @@ export function useEmailActions({
 
   return {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
-    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleArchive,
+    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleArchive,
     removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
     handleTogglePinned, handleSetTag,
   };

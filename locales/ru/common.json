@@ -4236,6 +4236,7 @@
     "delete": "Удалить",
     "delete_conversation": "Удалить переписку",
     "delete_conversation_forever": "Удалить переписку навсегда",
+    "move_conversation": "Переместить переписку в…",
     "mark_as_spam": "Отметить как спам",
     "not_spam": "Не спам",
     "tag": "Тег",

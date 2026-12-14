@@ -4236,6 +4236,7 @@
     "delete": "Kustuta",
     "delete_conversation": "Kustuta vestlus",
     "delete_conversation_forever": "Kustuta vestlus jäädavalt",
+    "move_conversation": "Teisalda vestlus…",
     "mark_as_spam": "Märgi rämpspostiks",
     "not_spam": "Pole rämpspost",
     "tag": "Märgista",

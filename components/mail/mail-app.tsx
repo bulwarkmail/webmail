@@ -1442,7 +1442,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
     reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage,
-    handleArchive, removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar,
+    handleMoveConversation, handleArchive, removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar,
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
     client, selectedEmail, emails, mailboxes, viewMailboxes, selectedMailbox, isUnifiedView, unifiedRole,
@@ -2188,7 +2188,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource,
                 conversationEmails, conversationInJunk, conversationRole, conversationSpamApplicable,
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
-                handleDeleteConversationMessage,
+                handleDeleteConversationMessage, handleMoveConversation,
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
                 handleForwardAsAttachment, handleMarkAsSpam, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleSetTag, handleTogglePinned, handleUndoSpam,
@@ -2202,7 +2202,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled,
                   cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
-                  handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation,
+                  handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation, handleMoveConversation,
                   deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,

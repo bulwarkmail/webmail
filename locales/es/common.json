@@ -4236,6 +4236,7 @@
     "delete": "Eliminar",
     "delete_conversation": "Eliminar conversación",
     "delete_conversation_forever": "Eliminar conversación para siempre",
+    "move_conversation": "Mover conversación a…",
     "mark_as_spam": "Reportar spam",
     "not_spam": "No es spam",
     "tag": "Etiqueta",

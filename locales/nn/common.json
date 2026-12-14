@@ -4244,6 +4244,7 @@
     "delete": "Slett",
     "delete_conversation": "Slett samtale",
     "delete_conversation_forever": "Slett samtale for alltid",
+    "move_conversation": "Flytt samtale til …",
     "mark_as_spam": "Rapporter søppelpost",
     "not_spam": "Ikkje søppelpost",
     "tag": "Etikett",

@@ -4251,6 +4251,7 @@
     "delete": "Ta bort",
     "delete_conversation": "Ta bort konversation",
     "delete_conversation_forever": "Ta bort konversation permanent",
+    "move_conversation": "Flytta konversation till…",
     "mark_as_spam": "Rapportera skräppost",
     "not_spam": "Inte skräppost",
     "tag": "Etikettera",

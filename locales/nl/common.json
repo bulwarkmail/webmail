@@ -4236,6 +4236,7 @@
     "delete": "Verwijderen",
     "delete_conversation": "Gesprek verwijderen",
     "delete_conversation_forever": "Gesprek definitief verwijderen",
+    "move_conversation": "Gesprek verplaatsen naar…",
     "mark_as_spam": "Spam melden",
     "not_spam": "Geen spam",
     "tag": "Label",

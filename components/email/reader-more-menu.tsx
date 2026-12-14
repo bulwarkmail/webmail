@@ -61,6 +61,7 @@ export function ReaderMoreMenu({ menu, options, label, mailboxes, moveHeading, s
       onMoveToInbox={options.onMoveToInbox}
       onDelete={options.onDelete}
       onDeleteConversation={options.onDeleteConversation}
+      onMoveConversation={options.onMoveConversation}
       onMarkAsRead={options.onMarkAsRead}
       onToggleStar={options.onToggleStar}
       onTogglePinned={options.onTogglePinned}

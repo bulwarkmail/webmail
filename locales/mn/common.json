@@ -4236,6 +4236,7 @@
     "delete": "Устгах",
     "delete_conversation": "Харилцан яриаг устгах",
     "delete_conversation_forever": "Харилцан яриаг бүрмөсөн устгах",
+    "move_conversation": "Харилцан яриаг шилжүүлэх…",
     "mark_as_spam": "Спам мэдээлэх",
     "not_spam": "Спам биш",
     "tag": "Таг",

@@ -4236,6 +4236,7 @@
     "delete": "Sil",
     "delete_conversation": "Sohbeti sil",
     "delete_conversation_forever": "Sohbeti kalıcı olarak sil",
+    "move_conversation": "Sohbeti şuraya taşı…",
     "mark_as_spam": "Spam bildir",
     "not_spam": "Spam değil",
     "tag": "Etiket",

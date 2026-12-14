@@ -4236,6 +4236,7 @@
     "delete": "Видалити",
     "delete_conversation": "Видалити розмову",
     "delete_conversation_forever": "Видалити розмову назавжди",
+    "move_conversation": "Перемістити розмову до…",
     "mark_as_spam": "Повідомити про спам",
     "not_spam": "Не спам",
     "tag": "Мітка",

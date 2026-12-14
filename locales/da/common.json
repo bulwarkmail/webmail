@@ -4236,6 +4236,7 @@
     "delete": "Slet",
     "delete_conversation": "Slet samtale",
     "delete_conversation_forever": "Slet samtale permanent",
+    "move_conversation": "Flyt samtale til…",
     "mark_as_spam": "Rapportér spam",
     "not_spam": "Ikke spam",
     "tag": "Tag",

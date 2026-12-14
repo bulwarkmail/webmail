@@ -4236,6 +4236,7 @@
     "delete": "Odstrániť",
     "delete_conversation": "Odstrániť konverzáciu",
     "delete_conversation_forever": "Odstrániť konverzáciu natrvalo",
+    "move_conversation": "Presunúť konverzáciu do…",
     "mark_as_spam": "Nahlásiť spam",
     "not_spam": "Nie je spam",
     "tag": "Štítok",
