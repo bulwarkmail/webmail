@@ -67,7 +67,7 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
   {
     id: 'push-relay',
     host: 'notifications.relay.bulwarkmail.org',
-    files: ['lib/push-relays.ts', 'app/api/dev-jmap/[...path]/route.ts'],
+    files: ['lib/push-relays.ts', 'app/api/dev-jmap/_mock/push.ts'],
     side: 'browser',
     usedBy: 'Built-in Web Push relay that wakes the browser for new mail.',
     off: 'Add your own relays under Users > Features and settings > Push relays and lock the choice.',
@@ -161,7 +161,7 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     id: 'dev-avatars',
     host: 'randomuser.me',
     literals: ['randomuser.me', 'img.freepik.com'],
-    files: ['components/ui/avatar.tsx', 'app/api/dev-jmap/[...path]/route.ts'],
+    files: ['components/ui/avatar.tsx', 'app/api/dev-jmap/_mock/contacts.ts'],
     side: 'browser',
     usedBy: 'Sample sender and contact photos, only with the built-in mock server (DEV_MOCK_JMAP=true).',
     off: 'Don\'t run the mock server.',
@@ -194,7 +194,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'tabler.io', why: 'icon credit link', files: ['app/(main)/admin/_pages/policy.tsx'] },
   { host: 'www.youtube-nocookie.com', why: 'example in a comment', files: ['lib/plugin-types.ts'] },
   { host: 'bulwark-webmail.vercel.app', why: 'sample message text', files: ['stores/email/mock-data.ts'] },
-  { host: 'randomuser.me', why: 'docs links in a comment of the mock server', files: ['app/api/dev-jmap/[...path]/route.ts'] },
+  { host: 'randomuser.me', why: 'docs links in a comment of the mock server', files: ['app/api/dev-jmap/_mock/contacts.ts'] },
   { host: 'schema.org', why: 'vocabulary names in booking markup, matched and never requested', files: ['lib/structured-mail/extract.ts'] },
 ];
 
