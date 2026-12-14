@@ -16,7 +16,7 @@ import { toAsciiEmail } from '@/lib/idn';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
-import { holdClient } from './connected-clients';
+import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { scheduleRefresh } from './refresh-schedule';
@@ -262,19 +262,26 @@ export async function activateSession(
   initializeFeatureStores(client);
 
   // addAccount updates an existing entry's sign-in fields and keeps its slot.
-  accountStore.addAccount({
-    label: primaryIdentity?.name || username,
-    serverUrl,
-    username,
-    authMode,
-    rememberMe,
-    displayName: primaryIdentity?.name || username,
-    email: primaryIdentity?.email || username,
-    lastLoginAt: Date.now(),
-    isConnected: true,
-    hasError: false,
-    isDefault: accountStore.accounts.length === 0,
-  });
+  // It refuses a new one past the account limit: the client held for it goes.
+  try {
+    accountStore.addAccount({
+      label: primaryIdentity?.name || username,
+      serverUrl,
+      username,
+      authMode,
+      rememberMe,
+      displayName: primaryIdentity?.name || username,
+      email: primaryIdentity?.email || username,
+      lastLoginAt: Date.now(),
+      isConnected: true,
+      hasError: false,
+      isDefault: accountStore.accounts.length === 0,
+    });
+  } catch (error) {
+    if (clients.get(accountId) === client) clients.delete(accountId);
+    client.disconnect();
+    throw error;
+  }
   // The cookies' slot is the source of truth: a new entry's slot may disagree
   // if another tab claimed one mid-flow. Capture the server-confirmed identity
   // so a later account switch recognizes this session even when `username` is
