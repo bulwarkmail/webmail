@@ -189,11 +189,20 @@ export async function verifyEd25519Strict(publicKey: Uint8Array, message: Uint8A
   }
 }
 
+/**
+ * SHA-512 with WebCrypto, or with @noble/hashes where the page has none: plain http on a LAN host
+ * has `crypto.getRandomValues` but no `crypto.subtle` (#636), and noble verifies both halves there.
+ */
+async function sha512(message: Uint8Array): Promise<Uint8Array> {
+  const native = typeof crypto !== 'undefined' ? crypto.subtle : undefined;
+  if (native) return new Uint8Array(await native.digest('SHA-512', buffer(message)));
+  return (await import('@noble/hashes/sha2.js')).sha512(message);
+}
+
 /** M' of RFC 10073 §3.2. */
 async function messageRepresentative(message: Uint8Array, context: Uint8Array): Promise<Uint8Array> {
   if (context.length > 255) throw new Error('The signature context is longer than 255 bytes');
-  const digest = new Uint8Array(await subtle().digest('SHA-512', buffer(message)));
-  return concatBytes(PREFIX, LABEL, new Uint8Array([context.length]), context, digest);
+  return concatBytes(PREFIX, LABEL, new Uint8Array([context.length]), context, await sha512(message));
 }
 
 function isBytes(value: unknown): value is Uint8Array {

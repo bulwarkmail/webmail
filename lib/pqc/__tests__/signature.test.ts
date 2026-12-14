@@ -4,12 +4,13 @@
  * context verifies.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeForKnownAnswers, compositeWith, generateCompositeKeyPair, nativeEd25519, signComposite, verifyComposite, verifyEd25519Strict } from '../signature';
+import { COMPOSITE_PUBLIC_KEY_BYTES, COMPOSITE_SIGNATURE_BYTES, compositeForKnownAnswers, compositeWith, generateCompositeKeyPair, nativeEd25519, nobleEd25519, nobleMlDsa65, signComposite, verifyComposite, verifyEd25519Strict } from '../signature';
 import { SIGNATURE_CONTEXTS, type SignatureContext } from '../ids';
-import { HALVES, NATIVE_ED25519, nativeRequirement } from './implementations';
+import { HALVES, NATIVE_ED25519, hex, nativeRequirement } from './implementations';
+import vectors from './fixtures/mldsa65-ed25519.bulwark.json';
 
 nativeRequirement();
 
@@ -173,5 +174,22 @@ describe('the loaded implementation', () => {
     const first = await signComposite(secretKey, MESSAGE, SIGNATURE_CONTEXTS.pluginBundle);
     const second = await signComposite(secretKey, MESSAGE, SIGNATURE_CONTEXTS.pluginBundle);
     expect(first.subarray(0, SPLIT_SIGNATURE)).not.toEqual(second.subarray(0, SPLIT_SIGNATURE));
+  });
+});
+
+describe('a page without crypto.subtle (plain http on a LAN host, #636)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('still verifies a composite signature with noble, and still refuses a broken one', async () => {
+    const real = globalThis.crypto;
+    vi.stubGlobal('crypto', { getRandomValues: (array: Uint8Array) => real.getRandomValues(array) });
+    expect(globalThis.crypto.subtle).toBeUndefined();
+    const scheme = compositeWith({ mldsa: nobleMlDsa65, ed25519: nobleEd25519 });
+    const publicKey = new Uint8Array(hex(vectors.publicKey));
+    const message = new Uint8Array(hex(vectors.message));
+    const signature = new Uint8Array(hex(vectors.signature));
+    const context = vectors.context as SignatureContext;
+    expect(await scheme.verify(publicKey, message, signature, context)).toBe(true);
+    expect(await scheme.verify(publicKey, message, flipped(signature, SPLIT_SIGNATURE + 1), context)).toBe(false);
   });
 });
