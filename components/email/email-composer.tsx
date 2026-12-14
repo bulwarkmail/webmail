@@ -1895,6 +1895,8 @@ export function EmailComposer({
   const effectiveSessionKey = sessionKey ?? fallbackSessionKeyRef.current ?? 'composer';
   // Whether this session ended in a send, and the draft it ended with.
   const sentRef = useRef(false);
+  // "Draft saved" from closing while a plugin sends: wrong once it has sent.
+  const keptDraftToastRef = useRef<string | null>(null);
   useEffect(() => {
     composerMounted(effectiveSessionKey, {
       mode: composerContextMode(mode),
@@ -3479,6 +3481,10 @@ export function EmailComposer({
       if (!delivery.handled && !await unchanged()) return attempt.cancelled ? undefined : 'changed';
       if (delivery.handled) {
         sentRef.current = true;
+        if (keptDraftToastRef.current) {
+          toast.dismiss(keptDraftToastRef.current);
+          keptDraftToastRef.current = null;
+        }
         if (finalDraftId) {
           // Through the login the draft was saved with (see saveDraft) - not
           // the active account, where the id doesn't resolve (#461).
@@ -3691,6 +3697,7 @@ export function EmailComposer({
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef,
     attachmentsRef, cancelSendAttempt, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
     hasDraftContent: () => draftHasContent(draftRecipients().toAddresses),
+    keptDraftToastRef,
   });
 
   // Moves the draft to its own window. The window opens first, inside the

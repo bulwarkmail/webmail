@@ -9,6 +9,8 @@ import { useAuthStore } from '@/stores/auth-store';
 const hoisted = vi.hoisted(() => ({
   takeOver: vi.fn(),
   toastError: vi.fn(),
+  toastSuccess: vi.fn(() => 'toast-1'),
+  toastDismiss: vi.fn(),
   transform: vi.fn(async (email: unknown) => email),
 }));
 
@@ -141,7 +143,7 @@ vi.mock('@/stores/template-store', () => {
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
 
 vi.mock('@/stores/toast-store', () => ({
-  toast: { info: () => {}, error: hoisted.toastError, success: () => {} },
+  toast: { info: () => {}, error: hoisted.toastError, success: hoisted.toastSuccess, dismiss: hoisted.toastDismiss },
 }));
 
 vi.mock('@/lib/plugin-hook-bus', async (importOriginal) => ({
@@ -236,6 +238,22 @@ describe('composer send taken over by a plugin (#1207)', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  // Closed while the plugin sends: the draft goes once it has sent, and so
+  // must the "Draft saved" toast with Open that the close showed (#2130).
+  it('takes back the "Draft saved" toast once the plugin has sent the message', async () => {
+    let finish: (outcome: string) => void = () => {};
+    hoisted.takeOver.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    render(<EmailComposer initialData={{ ...DRAFT, draftId: 'draft-1' }} onSend={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(hoisted.takeOver).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getAllByTestId('composer-close')[0]);
+    await waitFor(() => expect(hoisted.toastSuccess).toHaveBeenCalledWith('draft_saved', expect.anything()));
+    expect(hoisted.toastDismiss).not.toHaveBeenCalled();
+
+    finish('handled');
+    await waitFor(() => expect(hoisted.toastDismiss).toHaveBeenCalledWith('toast-1'));
   });
 
   it('keeps the message when the plugin aborts', async () => {
