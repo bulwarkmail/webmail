@@ -184,5 +184,3 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
   };
   return { handleSubmit, handleDevLogin, handleDemoLogin };
 }
-
-export type LoginSubmitActions = ReturnType<typeof createLoginSubmitActions>;

@@ -20,5 +20,3 @@ export function useContactsPage(props: ContactsAppProps) {
   const groupActions = useContactsGroupActions(shell, editorGuard, links, data, contactActions);
   return { shell, editorGuard, links, data, categories, contactActions, groupActions };
 }
-
-export type ContactsPage = ReturnType<typeof useContactsPage>;

@@ -9,6 +9,9 @@ import {
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
 } from '../email-sanitization';
+import { scanDeclarations } from '../style-declarations';
+import { styleHasExternalUrl, stripExternalCssUrls } from '../email-external-resources';
+import { expectLinear } from './helpers/linear-time';
 
 const SANITIZERS: Record<string, (html: string) => string> = {
   sanitizeEmailHtml,
@@ -69,6 +72,51 @@ describe('script in style attributes', () => {
   });
 });
 
+describe('script hidden behind a number, a hash or any other character', () => {
+  // The same list as the plugin rule's test (plugin-html-styles.test.ts).
+  const prefixes = [
+    '', ' ', '\t', '#', '##', '1', '9', '.5', '-1', '+1', '1e3', '1e', '1%', '-', '--', '+', '.', String.raw`\\`, String.raw`\31 `,
+    '@', '!', '%', '$', '&', '*', ',', ':', '=', '>', '<', '?', '^', '_', '|', '~', '(', ')', '[', ']', '{', '}', '/', '/**/',
+    'é', ' ', 'x', 'u', '"', "'", '<!--', '-->',
+  ];
+  const functions = ['url', 'URL', String.raw`\75 rl`, 'src', 'image-set', 'expression'];
+  const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+  for (const [name, sanitize] of Object.entries(SANITIZERS)) {
+    it(`${name} drops the review's cases`, () => {
+      // After `#url(` or `1url(` the browser reads a plain bracket, so `/*`
+      // starts a comment and the declaration after it is live: it must go.
+      for (const style of [
+        'a:#url(x/*);"*/);background-image:url(javascript:alert(1));"',
+        'a:#url(x/*);"*/);width:expression(alert(1));"',
+        'a:1url(x/*);"*/);background-image:url(javascript:alert(1));"',
+        'a:.5url(x/*);"*/);width:expression(alert(1));"',
+      ]) {
+        expect(sanitize(`<p style="${attr(style)}">x</p>`), style).not.toMatch(/javascript|expression\(/i);
+      }
+    });
+
+    it(`${name} drops it`, () => {
+      for (const tail of ['background-image:url(javascript:alert(1))', 'width:expression(alert(1))']) {
+        for (const prefix of prefixes) {
+          for (const fn of functions) {
+            const style = `a:${prefix}${fn}(x/*);"*/);${tail};"`;
+            // The words may stay inside a string the browser ignores; read as
+            // the browser reads it, no declaration may run them.
+            const div = document.createElement('div');
+            div.innerHTML = sanitize(`<p style="${attr(style)}">x</p>`);
+            const kept = div.firstElementChild?.getAttribute('style') ?? '';
+            for (const declaration of scanDeclarations(kept)) {
+              expect(declaration.urls.join(' '), style).not.toMatch(/javascript:/i);
+              expect(declaration.plain, style).not.toMatch(/expression\s*\(/i);
+            }
+          }
+        }
+      }
+    });
+  }
+});
+
 /** Newsletter-shaped styles: every sanitizer that keeps a style keeps it byte for byte. */
 const NEWSLETTER_STYLES = [
   'mso-line-height-rule:exactly;line-height:120%;font-family:"Segoe UI",\'Helvetica Neue\',Arial,sans-serif',
@@ -102,20 +150,24 @@ describe('kept styles', () => {
 });
 
 /**
- * Inputs built to make a checker backtrack or rescan: 200 kB each. Every one
- * must pass every sanitizer in well under the time a regular expression
- * with overlapping quantifiers needs (about a minute for the first one).
+ * Inputs built to make a checker backtrack or rescan, as functions of their
+ * size. Four times the input may take about four times as long; a pattern
+ * with overlapping quantifiers takes about sixteen times, and the ratio
+ * catches it on a slow machine as on a fast one (helpers/linear-time).
  */
-const PATHOLOGICAL: Record<string, string> = {
-  spacesInUrl: `background:url(${' '.repeat(200_000)}x)`,
-  manyUrls: Array.from({ length: 200 }, () => `background:url(${' '.repeat(1000)}`).join(';'),
-  nestedParensAndQuotes: `a:${'('.repeat(50_000)}${'""'.repeat(25_000)}${'x'.repeat(50_000)}`,
-  openUrls: 'background:url("a'.repeat(12_000),
-  declarations: 'color:red;'.repeat(20_000),
-  comments: '/*'.repeat(100_000),
-  escapes: String.raw`\41 `.repeat(50_000),
-  expressionSpaces: `width:expression${' '.repeat(200_000)}x`,
-  scriptSpaces: `background:url(java${'\t'.repeat(200_000)}script:x)`,
+const PATHOLOGICAL: Record<string, (n: number) => string> = {
+  spacesInUrl: (n) => `background:url(${' '.repeat(n)}x)`,
+  manyUrls: (n) => Array.from({ length: n / 1000 }, () => `background:url(${' '.repeat(1000)}`).join(';'),
+  nestedParensAndQuotes: (n) => `a:${'('.repeat(n / 4)}${'""'.repeat(n / 8)}${'x'.repeat(n / 4)}`,
+  openUrls: (n) => 'background:url("a'.repeat(n / 16),
+  declarations: (n) => 'color:red;'.repeat(n / 10),
+  comments: (n) => '/*'.repeat(n / 2),
+  escapes: (n) => String.raw`\41 `.repeat(n / 4),
+  expressionSpaces: (n) => `width:expression${' '.repeat(n)}x`,
+  scriptSpaces: (n) => `background:url(java${'\t'.repeat(n)}script:x)`,
+  // The remote-content blocker's url() reading: a long run of whitespace
+  // inside an unclosed url(), between two other characters.
+  tabsInUnclosedUrl: (n) => `background:url(a${'\t'.repeat(n)}b`,
 };
 
 describe('time on hostile styles', () => {
@@ -126,15 +178,17 @@ describe('time on hostile styles', () => {
   };
   for (const [name, style] of Object.entries(PATHOLOGICAL)) {
     it(`${name} stays linear`, () => {
-      // With and without a word that sends the style to the full check.
-      for (const variant of [style, `content:'javascript:';${style}`]) {
-        const html = `<div style="${variant.replace(/"/g, '&quot;')}">x</div>`;
-        for (const sanitize of Object.values(timed)) {
-          const started = performance.now();
-          sanitize(html);
-          expect(performance.now() - started).toBeLessThan(1500);
+      for (const [label, sanitize] of Object.entries(timed)) {
+        // With and without a word that sends the style to the full check.
+        for (const prefix of ['', "content:'javascript:';"]) {
+          expectLinear(`${name}, ${label}${prefix ? ', full check' : ''}`, (n) => sanitize(`<div style="${(prefix + style(n)).replace(/"/g, '&quot;')}">x</div>`), 20_000);
         }
       }
-    }, 30_000);
+    }, 120_000);
   }
+
+  it('reads url() in a style for the blocker in linear time', () => {
+    expectLinear('styleHasExternalUrl', (n) => styleHasExternalUrl(`background:url(a${'\t'.repeat(n)}b`), 5_000);
+    expectLinear('stripExternalCssUrls', (n) => stripExternalCssUrls(`background:url(a${'\t'.repeat(n)}b`), 5_000);
+  }, 120_000);
 });

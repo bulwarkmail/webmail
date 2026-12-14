@@ -122,3 +122,25 @@ describe('buildQuoteHeader forward recipients', () => {
     expect(h.text).not.toContain('Cc:');
   });
 });
+
+describe('a quote header a plugin writes', () => {
+  it('loads nothing from another origin, and the host header stays as built', async () => {
+    const { clearAllHooks, emailHooks } = await import('@/lib/plugin-hooks');
+    const args = { mode: 'reply' as const, email: { from: [sender], subject: 'Hello', receivedAt: '2026-01-01T10:00:00Z' }, ...base };
+    const own = await buildQuoteHeader(args);
+    try {
+      emailHooks.onBuildQuoteHeader.register('test', (h: { html: string; text: string }) => ({
+        ...h,
+        html: `<p style="color:#555;background:url(https://elsewhere.example/a.png)">On Monday</p><img src="https://elsewhere.example/b.gif">`,
+      }));
+      const h = await buildQuoteHeader(args);
+      expect(h.html).not.toContain('elsewhere.example');
+      expect(h.html).toContain('color:#555');
+      clearAllHooks();
+      emailHooks.onBuildQuoteHeader.register('test', (h: { html: string; text: string }) => h);
+      expect((await buildQuoteHeader(args)).html).toBe(own.html);
+    } finally {
+      clearAllHooks();
+    }
+  });
+});

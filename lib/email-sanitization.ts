@@ -332,6 +332,40 @@ export function sanitizeSignatureHtmlForDisplay(html: string): string {
 }
 
 /**
+ * The previews of texts kept for later (templates, signatures, the
+ * out-of-office reply) load nothing but attached (cid:) and inline (data:)
+ * pictures, whoever wrote the text. They render in the app's own page, where
+ * every picture is a request from the app; the page can't tell a text the
+ * user wrote from one a plugin stored. Only the preview changes: the
+ * composer and the message that goes out keep the text as it is stored.
+ */
+function restrictPreviewResources(node: Element): void {
+  blockAppOriginResourcesOnNode(node, typeof window === 'undefined' ? null : window.location.origin);
+  blockExternalResourcesOnNode(node);
+}
+
+/** A stored template's or out-of-office reply's HTML, for its preview in the app page. */
+export function sanitizeEmailHtmlForPreview(html: string): string {
+  return sanitizeWithHook(html, EMAIL_SANITIZE_CONFIG, (node) => {
+    restrictPreviewResources(node);
+    restrictDataUriResourcesOnNode(node);
+  });
+}
+
+/** A stored signature, for its preview in the settings: as sanitizeSignatureHtmlForDisplay, loading nothing remote. */
+export function sanitizeSignatureHtmlForPreview(html: string): string {
+  if (!html?.trim()) return '';
+  return sanitizeWithHook(html, SIGNATURE_DISPLAY_CONFIG, (node) => {
+    restrictSignatureImages(node);
+    restrictPreviewResources(node);
+    if (node.tagName === 'A') {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+}
+
+/**
  * Sanitizer for HTML a plugin asks the composer to insert into the message
  * being written - today the link block an `onBeforeBlobUpload` handler returns
  * when it offloads an attachment (see `ExternalAttachmentResult`).
@@ -367,13 +401,19 @@ const UNKNOWN_UNTIL_APPLIED = new Set(['var', 'env', 'attr']);
  */
 function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
   if (declaration.incomplete || declaration.atRule || declaration.property.startsWith('--')) return true;
-  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name))) return true;
+  // A function named `--x()` is one the page defines (`@function`): it
+  // returns what its author wrote, like var().
+  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name) || name.startsWith('--'))) return true;
   // `url/**/(https://...)`: the browser reads a word and a bracket and loads
   // nothing, but older engines read one url(). The scan writes the url()s it
   // read as `url()` and strings as `""`, so an address after `url(` here is
   // one written around a comment.
   if (/(?:url|src)\s*\(\s*[^\s)"]/i.test(declaration.plain)) return true;
-  return [...declaration.urls, ...declaration.imageStrings].some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
+  const refs = [...declaration.urls, ...declaration.imageStrings];
+  // No attached or inline picture needs a comment opener in its address; one
+  // there means the text was written to be read two ways.
+  if (refs.some((ref) => ref.includes('/*'))) return true;
+  return refs.some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
 }
 
 /**

@@ -14,8 +14,6 @@ import { Badge } from './badge';
  * admin override; the page keeps the edits and saves them as one.
  */
 
-export type ConfigSource = 'admin' | 'env' | 'default';
-
 export const inputClass =
   'h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground ' +
   'hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring ' +

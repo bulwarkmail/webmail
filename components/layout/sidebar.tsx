@@ -1,30 +1,15 @@
 "use client";
 
-import { hoverOpens } from "@/lib/open-on-hover";
-import { accountDisplayLabel } from "@/lib/account-utils";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
-import { memo, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId } from "react";
+import { memo, useState, useEffect, useMemo, useRef, useId } from "react";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginSidebarSections } from "@/components/plugins/plugin-sidebar-sections";
 import { Button } from "@/components/ui/button";
-import {
-  Star,
-  Trash2,
-  ChevronDown,
-  ChevronUp,
-  FolderSync,
-  User,
-  X,
-  PenSquare,
-  Plus,
-  CalendarClock,
-  MoreVertical,
-  Search, PanelLeftOpen, PanelLeftClose, CursorText,
-} from "@/components/icons";
+import { Star, Trash2, ChevronDown, ChevronUp, FolderSync, X, PenSquare, Plus, MoreVertical, Search, PanelLeftOpen, PanelLeftClose, CursorText } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { buildMailboxTree, MailboxNode } from "@/lib/mailbox-tree";
 import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
@@ -38,18 +23,16 @@ import {
 } from "@/lib/keyword-nesting";
 import { Mailbox } from "@/lib/jmap/types";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { useDeviceDetection } from "@/hooks/use-media-query";
 import { IconButton } from "@/components/ui/icon-button";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
-import { MailboxContextMenu, type MailboxContextTarget, type MailboxNotificationActions } from "./mailbox-context-menu";
+import { MailboxContextMenu } from "./mailbox-context-menu";
 import { useAccountStore } from '@/stores/account-store';
 import { useShallow } from "zustand/react/shallow";
 import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
 import type { UnifiedMailboxRole } from '@/lib/jmap/types';
 import type { UnifiedMailboxCounts } from '@/lib/unified-mailbox';
 import { favoriteFolderIds, swapFavoriteFolders, toggleFavoriteFolder } from "@/lib/favorite-folders";
-import { sidebarFolded, useUIStore } from "@/stores/ui-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { unifiedLoadProgress } from "@/lib/unified-mailbox";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -60,22 +43,10 @@ import { toast } from "@/stores/toast-store";
 import { AccountSwitcher } from "./account-switcher";
 import { isAllAccountsMailbox, useAllAccountsReachable } from "@/hooks/use-all-accounts";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
-import { buildSettingsPath, SCHEDULED_MAILBOX_ID, scopedScheduledMailboxId } from "@/lib/deep-links";
-import { toUnicodeEmail } from "@/lib/idn";
+import { buildSettingsPath } from "@/lib/deep-links";
 import { hiddenSharedMailIds, isSharedMailAccountVisible, setSharedMailAccountHidden } from "@/lib/shared-mail-visibility";
 import { withoutUnsubscribed } from "@/lib/folder-subscriptions";
-import { moveSharedMailAccount, sharedMailOrderIds, sortSharedMailAccounts, SHARED_ACCOUNT_DRAG_MIME } from "@/lib/shared-mail-order";
-import { compactSharedMailbox } from "@/lib/compact-shared-mailbox";
-import {
-  isAccountMuted,
-  isMailboxMuted,
-  mailboxOverridesForAccount,
-  resetMailboxMutes,
-  setAccountMuted,
-  setMailboxMuted,
-  type NotificationMutes,
-} from "@/lib/notification-mutes";
-import { serverSupportsEmailPush } from "@/lib/web-push";
+import { sharedMailOrderIds, sortSharedMailAccounts } from "@/lib/shared-mail-order";
 import { useFolderArrowKeys } from "@/components/layout/sidebar/use-folder-arrow-keys";
 import { SidebarTagsSection } from "@/components/layout/sidebar/tags-section";
 import { SidebarUnifiedSection } from "@/components/layout/sidebar/unified-section";
@@ -83,9 +54,15 @@ import { useExpandedSet } from "@/components/layout/sidebar/use-expanded-set";
 import { DemoBanner, VacationBanner } from "@/components/layout/sidebar/banners";
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
-import { ROLE_ICON_COLOR, RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
-import { OWN_FOLDERS_KEY, SHARED_KEY_PREFIX, SidebarSectionHeader, isSystemFolder, subtreeHas, subtreeUnread } from "@/components/layout/sidebar/section-header";
-import { SharedAccountTags } from "@/components/layout/sidebar/tags";
+import { RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
+import { OWN_FOLDERS_KEY, SidebarSectionHeader, isSystemFolder } from "@/components/layout/sidebar/section-header";
+import { renderScheduledRow, type ScheduledRowProps } from "./sidebar/scheduled-row";
+import { renderCustomFolders, type CustomFoldersProps } from "./sidebar/custom-folders";
+import { renderSharedSection, type SharedSectionProps } from "./sidebar/shared-section";
+import { useMailboxNotificationActions } from "@/components/layout/sidebar/use-mailbox-notification-actions";
+import { useSharedAccountOrder } from "@/components/layout/sidebar/use-shared-account-order";
+import { useSidebarRail } from "@/components/layout/sidebar/use-sidebar-rail";
+import { renderAccountGroup } from "@/components/layout/sidebar/account-group";
 
 interface SidebarProps {
   mailboxes: Mailbox[];
@@ -165,8 +142,6 @@ interface SidebarProps {
   onDrawerChange?: (close: (() => void) | null) => void;
 }
 
-/** How long the pointer rests on the folded column before its names show. */
-const RAIL_HOVER_DELAY_MS = 350;
 /** How long the names stay after the pointer has left, so a slip off the edge doesn't fold them. */
 const RAIL_LEAVE_GRACE_MS = 200;
 // With its names shown the folded column is w-64 instead of w-12, 13rem
@@ -251,257 +226,13 @@ function SidebarImpl({
     savedSearchMenu.closeContextMenu();
     if (search) onManageSavedSearch?.(search, action);
   };
-  // The rail is a desktop thing. Below that the sidebar is a drawer, opened to
-  // read the folder names, whatever the collapse button last said on a wider
-  // window. A compact desktop (or Pro pane) starts with the rail.
-  const { isMobile: isDrawer, isCompact } = useDeviceDetection();
-  const { sidebarCollapsed, toggleSidebarCollapsed } = useUIStore(useShallow((state) => ({ sidebarCollapsed: sidebarFolded(state, isCompact), toggleSidebarCollapsed: state.toggleSidebarCollapsed })));
-  // Mountain View's collapsed rail is a peek, not a commitment: putting the pointer on
-  // it slides the full list back out over the message list and takes it away
-  // again on leaving, so a folder two clicks deep costs no clicks at all. It
-  // floats rather than widening the column, or every hover would reflow the
-  // list behind it.
-  const [railHovered, setRailHovered] = useState(false);
-  // The default layout's folded column shows its names on a hover instead,
-  // as VS Code's and Outlook's folded panes do: the column widens to the
-  // right from its own edge, over the list, and every item stays where it
-  // was, so the one under the pointer is still the one under the pointer.
-  // The whole tree (account, section headings, subfolders) floated out on a
-  // hover before, from the window's edge over the app rail, and pushed the
-  // hovered rows down by the rows it added above them. The tree is "All
-  // folders" now, by click, tap or keyboard. A hover waits a moment, so
-  // passing over the column on the way to the list shows nothing, and the
-  // keyboard in the column shows the names too.
-  const [railFocused, setRailFocused] = useState(false);
-  const [railOpen, setRailOpen] = useState(false);
-  const railHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const railLeaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Escape hid the names: they stay hidden until the pointer and the focus have left.
-  const railLabelsDismissed = useRef(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const allFoldersRef = useRef<HTMLButtonElement>(null);
-  // Mountain View's peek floats its whole list out on a hover, as Gmail's
-  // does; elsewhere only All folders opens the tree.
-  const hoverExpanded = sidebarCollapsed && !isDrawer && (railOpen || (mvShell && railHovered));
-  const isCollapsed = sidebarCollapsed && !hoverExpanded && !isDrawer;
-  const railLabels = isCollapsed && !mvShell && (railHovered || railFocused);
-  // The names come and go at once, without the width transition: while the
-  // width moved, the folded items centred in the wider rows and the named
-  // ones were padded from a width that wasn't final yet, so the icons slid.
-  // Folding and unfolding with » keep their transition.
-  const [railLabelsBefore, setRailLabelsBefore] = useState(railLabels);
-  const [railSnap, setRailSnap] = useState(false);
-  if (railLabelsBefore !== railLabels) {
-    setRailLabelsBefore(railLabels);
-    setRailSnap(true);
-  }
-  const [collapsedBefore, setCollapsedBefore] = useState(sidebarCollapsed);
-  if (collapsedBefore !== sidebarCollapsed) {
-    setCollapsedBefore(sidebarCollapsed);
-    setRailSnap(false);
-  }
-  // Outside Mountain View the tree All folders opens is a drawer, as in
-  // Outlook and Thunderbird: from the window's start edge, over the app rail
-  // and the folded column, with the page dimmed behind it (the caller draws
-  // that). Floating beside the rail with nothing behind it, it looked like a
-  // second sidebar cut into the list. Mountain View keeps Gmail's peek beside
-  // its rail.
-  const isFolderDrawer = hoverExpanded && !mvShell;
-  const closeRailPeek = useCallback(() => {
-    if (railHoverTimer.current) clearTimeout(railHoverTimer.current);
-    railHoverTimer.current = null;
-    if (railLeaveTimer.current) clearTimeout(railLeaveTimer.current);
-    railLeaveTimer.current = null;
-    setRailHovered(false);
-    setRailFocused(false);
-    setRailOpen(false);
-  }, []);
-  useEffect(() => () => {
-    if (railHoverTimer.current) clearTimeout(railHoverTimer.current);
-    if (railLeaveTimer.current) clearTimeout(railLeaveTimer.current);
-  }, []);
   const {
-    contextMenu: mailboxContextMenu,
-    openContextMenu: openMailboxContextMenu,
-    closeContextMenu: closeMailboxContextMenu,
-    menuRef: mailboxMenuRef,
-  } = useContextMenu<MailboxContextTarget>();
-  // A folder's menu opened from the folded column or the tree floated out of
-  // it holds the column as it is until the menu closes. The pointer crossing
-  // the page on its way into the menu or a submenu (Rules ›) closed the tree,
-  // and the scroll that put the column back closed the menu with it; a hover
-  // that floated the tree out under a menu opened on the column did the same.
-  const menuOpen = mailboxContextMenu.isOpen;
-  const menuOpenRef = useRef(false);
-  useLayoutEffect(() => { menuOpenRef.current = menuOpen; }, [menuOpen]);
-  // A subfolder's item to give the focus back to once the tree has folded.
-  const refocusAfterFold = useRef<string | null>(null);
-  // Mountain View's tree floated out by the hover alone: it folds when the
-  // pointer has gone. The default layout's names fold too, but every item
-  // stays, so the focus has nowhere to move.
-  const foldsOnLeave = useRef(false);
-  useLayoutEffect(() => { foldsOnLeave.current = railHovered && !railOpen && mvShell; }, [railHovered, railOpen, mvShell]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    if (railHoverTimer.current) clearTimeout(railHoverTimer.current);
-    railHoverTimer.current = null;
-    // Where the pointer went meanwhile: off the sidebar, a hovered tree folds
-    // away once the menu has closed, as it would have when the pointer left.
-    let pointerOutside = false;
-    const root = rootRef.current;
-    const onMove = (e: PointerEvent) => {
-      const box = root?.getBoundingClientRect();
-      pointerOutside = !box || e.clientX < box.left || e.clientX >= box.right || e.clientY < box.top || e.clientY >= box.bottom;
-    };
-    document.addEventListener('pointermove', onMove, true);
-    return () => {
-      document.removeEventListener('pointermove', onMove, true);
-      if (!pointerOutside) return;
-      // The menu has given the focus back to its folder (its cleanup ran
-      // first). A subfolder isn't in the column: the focus then goes to the
-      // item it sits under once the tree has folded.
-      const active = document.activeElement;
-      const row = foldsOnLeave.current && active instanceof HTMLElement && root?.contains(active)
-        ? active.closest<HTMLElement>('[data-rail-key]')
-        : null;
-      refocusAfterFold.current = row?.dataset.railKey ?? null;
-      setRailHovered(false);
-    };
-  }, [menuOpen]);
-  // Unfolded or turned into the phone drawer meanwhile: nothing floats any more.
-  useEffect(() => {
-    if (!sidebarCollapsed || isDrawer) closeRailPeek();
-  }, [sidebarCollapsed, isDrawer, closeRailPeek]);
-  const onDrawerChangeRef = useRef(onDrawerChange);
-  useEffect(() => { onDrawerChangeRef.current = onDrawerChange; });
-  useEffect(() => {
-    if (!isFolderDrawer) return;
-    onDrawerChangeRef.current?.(closeRailPeek);
-    return () => onDrawerChangeRef.current?.(null);
-  }, [isFolderDrawer, closeRailPeek]);
-  // Opened from All folders, the drawer gives the focus back there however it
-  // closes: Escape, the collapse button, a pick, a press on the dimmed page.
-  const railWasOpen = useRef(false);
-  useEffect(() => {
-    if (railOpen) { railWasOpen.current = true; return; }
-    if (!railWasOpen.current) return;
-    railWasOpen.current = false;
-    // A frame later: a press on the scrim closes it on pointerdown, and the
-    // press itself then drops the focus to the page.
-    const frame = requestAnimationFrame(() => {
-      const active = document.activeElement;
-      if (active && active !== document.body && !rootRef.current?.contains(active)) return;
-      allFoldersRef.current?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [railOpen]);
-  // The pointer resting on the folders floats the tree out; on the header
-  // (expand, compose) it doesn't, so the expand button can still be clicked.
-  const navRef = useRef<HTMLElement>(null);
-  // The item the pointer rests on in the folded column, and where on screen.
-  const hoveredRailItem = useRef<{ key: string; top: number } | null>(null);
-  const lastPointer = useRef<{ x: number; y: number; target: EventTarget | null }>({ x: 0, y: 0, target: null });
-  // Read when the tree floats out, not when the pointer arrived: the column
-  // may have been scrolled under a resting pointer in between.
-  const noteHoveredRailItem = useCallback(() => {
-    const { x, y, target } = lastPointer.current;
-    const under = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : null;
-    const from = under ?? (target instanceof Element ? target : null);
-    const item = from?.closest<HTMLElement>('[data-rail-key]');
-    hoveredRailItem.current = item?.dataset.railKey && navRef.current?.contains(item)
-      ? { key: item.dataset.railKey, top: item.getBoundingClientRect().top }
-      : null;
-  }, []);
-  const armRailHover = useCallback((e: React.MouseEvent) => {
-    // Back within the grace after leaving: the names stay.
-    if (railLeaveTimer.current) clearTimeout(railLeaveTimer.current);
-    railLeaveTimer.current = null;
-    if (!hoverOpens() || menuOpenRef.current || railLabelsDismissed.current) return;
-    const target = e.target;
-    lastPointer.current = { x: e.clientX, y: e.clientY, target };
-    if (mvShell) { noteHoveredRailItem(); setRailHovered(true); return; }
-    if (target instanceof Element && target.closest('[data-sidebar-head]')) {
-      if (railHoverTimer.current) clearTimeout(railHoverTimer.current);
-      railHoverTimer.current = null;
-      return;
-    }
-    if (railHoverTimer.current) return;
-    railHoverTimer.current = setTimeout(() => {
-      railHoverTimer.current = null;
-      noteHoveredRailItem();
-      setRailHovered(true);
-    }, RAIL_HOVER_DELAY_MS);
-  }, [mvShell, noteHoveredRailItem]);
-  // The folded column and the tree floated out of it share one scrolling
-  // list. Scrolled down the column, the tree opened at that same offset, which
-  // in the longer tree was somewhere else: a hover now puts the hovered item
-  // back under the pointer, All folders starts at the top (and the focus
-  // brings the open folder into view), and folding back returns the column
-  // to where it was.
-  const railScrollTop = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    if (hoverExpanded) {
-      if (railScrollTop.current !== null) return;
-      railScrollTop.current = nav.scrollTop;
-      const hovered = railOpen ? null : hoveredRailItem.current;
-      const item = hovered
-        ? Array.from(nav.querySelectorAll<HTMLElement>('[data-rail-key]')).find((el) => el.dataset.railKey === hovered.key)
-        : null;
-      nav.scrollTop = item && hovered ? nav.scrollTop + item.getBoundingClientRect().top - hovered.top : 0;
-      return;
-    }
-    if (railScrollTop.current === null) return;
-    const railTop = railScrollTop.current;
-    railScrollTop.current = null;
-    // Unfolded meanwhile: the full list keeps its own place.
-    if (!isCollapsed) return;
-    nav.scrollTop = railTop;
-    // A folder picked in the tree is shown in the column too.
-    const current = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!current) return;
-    const view = nav.getBoundingClientRect();
-    const box = current.getBoundingClientRect();
-    if (box.top < view.top) nav.scrollTop += box.top - view.top;
-    else if (box.bottom > view.bottom) nav.scrollTop += box.bottom - view.bottom;
-  }, [hoverExpanded, railOpen, isCollapsed]);
-  // Folded, the arrows, Home and End go from item to item, Enter opens.
-  const moveInRail = useCallback((e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-testid="folder-row"] > button:not(:disabled)'));
-    if (items.length === 0) return;
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const next = e.key === 'Home' ? 0
-      : e.key === 'End' ? items.length - 1
-      : at < 0 ? 0
-      : e.key === 'ArrowDown' ? Math.min(at + 1, items.length - 1) : Math.max(at - 1, 0);
-    e.preventDefault();
-    e.stopPropagation();
-    items[next].focus();
-  }, []);
-  const mailboxesRef = useRef(mailboxes);
-  useEffect(() => { mailboxesRef.current = mailboxes; });
-  useEffect(() => {
-    const key = refocusAfterFold.current;
-    if (!key || !isCollapsed) return;
-    refocusAfterFold.current = null;
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    const nav = navRef.current;
-    if (!nav) return;
-    const items = Array.from(nav.querySelectorAll<HTMLElement>('[data-rail-key]'));
-    for (let id: string | undefined = key, hops = 0; id && hops < 50; hops++) {
-      const button = items.find((el) => el.dataset.railKey === id)?.querySelector<HTMLElement>(':scope > button');
-      if (button) {
-        button.focus();
-        return;
-      }
-      id = mailboxesRef.current.find((m) => m.id === id)?.parentId ?? undefined;
-    }
-    nav.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-  }, [isCollapsed]);
+    isDrawer, sidebarCollapsed, toggleSidebarCollapsed, railHovered, setRailHovered, railFocused,
+    setRailFocused, railOpen, setRailOpen, railHoverTimer, railLeaveTimer, railLabelsDismissed, rootRef,
+    allFoldersRef, hoverExpanded, isCollapsed, railLabels, railSnap, isFolderDrawer, closeRailPeek,
+    mailboxContextMenu, openMailboxContextMenu, closeMailboxContextMenu, mailboxMenuRef, menuOpenRef, navRef,
+    armRailHover, moveInRail,
+  } = useSidebarRail({ mailboxes, mvShell, onDrawerChange });
   const { primaryIdentity: _primaryIdentity, activeAccountId } = useAuthStore(useShallow((state) => ({ primaryIdentity: state.primaryIdentity, activeAccountId: state.activeAccountId })));
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
@@ -597,7 +328,7 @@ function SidebarImpl({
     const target = root?.querySelector<HTMLElement>('nav [aria-current="page"]')
       ?? root?.querySelector<HTMLElement>('nav button:not([disabled])');
     target?.focus();
-  }, [railOpen]);
+  }, [railOpen, rootRef]);
   useOutsidePress(railOpen, [rootRef], (e) => {
     // The scrim behind the drawer closes it on its own click: gone at the
     // press, it would let that click through to the message under it.
@@ -747,278 +478,6 @@ function SidebarImpl({
       })
     : [];
 
-  // Scheduled row. Without an account it is the combined view (the user's own
-  // tree); with one it scopes the list to that shared account's scheduled mail,
-  // which lives in the shared JMAP account rather than the primary one (#874).
-  const renderScheduledRow = (key: string, account?: { accountId?: string; depth?: number }) => {
-    if (!showScheduledMailbox) return null;
-    const accountId = account?.accountId;
-    const mailboxId = accountId ? scopedScheduledMailboxId(accountId) : SCHEDULED_MAILBOX_ID;
-    const count = accountId
-      ? (scheduledTotalByAccount?.[accountId] ?? 0)
-      : scheduledTotal;
-    // selectedMailbox is always the plain virtual id, so the *scope* decides
-    // which of these rows is the active one.
-    const isScheduledSelected = selectedMailbox === SCHEDULED_MAILBOX_ID
-      && (scheduledAccountScope ?? null) === (accountId ?? null);
-    return (
-      <SidebarRow
-        key={key}
-        icon={<CalendarClock className={cn("w-4 h-4 flex-shrink-0", mvShell ? "text-foreground/80" : ROLE_ICON_COLOR.scheduled)} />}
-        label={t('scheduled')}
-        depth={account?.depth ?? 0}
-        isSelected={!selectedKeyword && isScheduledSelected}
-        total={count}
-        onClick={() => onMailboxSelect?.(mailboxId)}
-        isCollapsed={isCollapsed}
-        testRole="scheduled"
-        testName="scheduled"
-        testMailboxId={mailboxId}
-        reserveMenuSpace
-      />
-    );
-  };
-
-  // The "Your folders" section: the user's own top-level folders, under a
-  // heading of their own that collapses and offers to make a new one.
-  const renderCustomFolders = (
-    key: string,
-    tree: MailboxNode[],
-    {
-      sub = false,
-      selected,
-      onSelect,
-      active = true,
-      dragAccountId,
-    }: {
-      sub?: boolean;
-      selected: string;
-      onSelect?: (mailboxId: string) => void;
-      active?: boolean;
-      dragAccountId?: string | null;
-    },
-  ) => {
-    if (tree.length === 0) return null;
-    const expanded = !collapsedCustomFolders.has(key);
-    return (
-      // A Pro account group already carries the folders menu for the whole group.
-      <div data-testid="section-your-folders" onContextMenu={active && !sub ? handleFoldersHeaderContextMenu : undefined}>
-        <SidebarSectionHeader
-          label={t("your_folders")}
-          expanded={expanded}
-          onToggle={() => toggleCustomFolders(key)}
-          onDragHoverOpen={() => toggleCustomFolders(key)}
-          onAdd={active && onCreateFolder ? () => onCreateFolder() : undefined}
-          addTitle={t("create_folder")}
-          isCollapsed={isCollapsed}
-          sub={sub}
-          testId={`section-your-folders-header-${key}`}
-        />
-        {((expanded && !isCollapsed) || isCollapsed) && (
-          <MailboxTreeRows
-            nodes={tree}
-            selectedMailbox={selected}
-            expandedFolders={expandedFolders}
-            onMailboxSelect={onSelect}
-            onToggleExpand={treeHandlers.onToggleExpand}
-            isCollapsed={isCollapsed}
-            colorful={colorfulSidebarIcons}
-            onContextMenu={active ? treeHandlers.onMailboxContextMenu : undefined}
-            dragAccountId={dragAccountId}
-            initials={tree.length > 1}
-          />
-        )}
-      </div>
-    );
-  };
-
-  // The Shared section: the group and delegated mailboxes a login can reach.
-  // With several logins in the Pro sidebar each one gets its own, inside its
-  // group (#1486). Only the active login's has menus, its Scheduled rows
-  // and its shared tags, as with the folders of the other logins.
-  const renderSharedSection = (
-    accounts: MailboxNode[],
-    {
-      sub = false,
-      expanded,
-      onToggle,
-      selected,
-      onSelect,
-      active = true,
-    }: {
-      sub?: boolean;
-      expanded: boolean;
-      onToggle: () => void;
-      selected: string;
-      onSelect?: (mailboxId: string) => void;
-      active?: boolean;
-    },
-  ) => {
-    if (accounts.length === 0) return null;
-    // Only the active login's own section, unfolded, with something to swap.
-    const reorderable = active && !isCollapsed && accounts.length > 1;
-    const reorderIds = accounts.map((account) => sharedAccountMenuId(account.accountId));
-    return (
-      <div data-testid={sub ? "section-shared-in-account" : undefined}>
-        <SidebarSectionHeader
-          label={t("shared")}
-          expanded={expanded}
-          onToggle={onToggle}
-          onDragHoverOpen={onToggle}
-          isCollapsed={isCollapsed}
-          sub={sub}
-          testId="section-shared"
-        />
-        {((expanded && !isCollapsed) || isCollapsed) && (
-          <>
-            {accounts.map((sharedAccount, index) => {
-              const menuAccountId = sharedAccountMenuId(sharedAccount.accountId);
-              // Where the account gets the app's own Scheduled row, its server
-              // Scheduled folder is left out, as in the user's own folders. A
-              // compact row shows the app's one only while sends are pending. (#495)
-              const goesCompact = compactSharedMailboxes && sharedAccount.children.some((child) => child.role === 'inbox');
-              const showsOwnScheduled = active && !!menuAccountId
-                && (!goesCompact || (scheduledTotalByAccount?.[menuAccountId] ?? 0) > 0);
-              const account = showsOwnScheduled && sharedAccount.children.some(isServerScheduledNode)
-                ? { ...sharedAccount, children: sharedAccount.children.filter((child) => !isServerScheduledNode(child)) }
-                : sharedAccount;
-              const accountExpanded = expandedSharedAccounts.has(account.id);
-              const compact = compactSharedMailboxes ? compactSharedMailbox(account) : null;
-              const reorderId = reorderable ? menuAccountId : undefined;
-              const dropTarget = reorderId ? sharedAccountDropTarget(reorderId, index, reorderIds) : undefined;
-              if (compact) {
-                // A row without folders below it has no chevron, so what
-                // else hangs below it (Scheduled, tags) stays shown.
-                const compactExpanded = !isCollapsed
-                  && (expandedFolders.has(compact.id) || compact.children.length === 0);
-                const scheduledCount = active && menuAccountId ? (scheduledTotalByAccount?.[menuAccountId] ?? 0) : 0;
-                const scheduledRow = () => scheduledCount > 0
-                  && renderScheduledRow(`${account.id}-scheduled`, { accountId: menuAccountId, depth: 1 });
-                // Scheduled goes after Drafts, as under a header row; with
-                // Drafts left out (empty), after the other folders.
-                const hasDrafts = compact.children.some((child) => child.role === 'drafts');
-                // "Mark subfolders read" covers the inbox's own subfolders
-                // only, not the account's folders listed below the row.
-                const inboxHasSubfolders = (account.children.find((child) => child.id === compact.id)?.children.length ?? 0) > 0;
-                return (
-                  <div key={account.id} data-testid="compact-shared-mailbox" {...dropTarget?.handlers} className={dropTarget?.className}>
-                    <MailboxTreeRows
-                      nodes={[compact]}
-                      sharedAccountName={account.name}
-                      selectedMailbox={selected}
-                      expandedFolders={expandedFolders}
-                      onMailboxSelect={onSelect}
-                      onToggleExpand={treeHandlers.onToggleExpand}
-                      isCollapsed={isCollapsed}
-                      colorful={colorfulSidebarIcons}
-                      onContextMenu={active ? (e, node) => handleCompactSharedContextMenu(e, node, compact.id, menuAccountId, inboxHasSubfolders) : undefined}
-                      pickOnly={!active}
-                      renderAfterChild={(child) => child.role === 'drafts' && scheduledRow()}
-                      onRowDragStart={reorderId ? (e) => startSharedAccountDrag(e, reorderId) : undefined}
-                      onRowDragEnd={reorderId ? endSharedAccountDrag : undefined}
-                    />
-                    {compactExpanded && !hasDrafts && scheduledRow()}
-                    {active && compactExpanded && menuAccountId && activeAccountId && (
-                      <SharedAccountTags
-                        loginId={activeAccountId}
-                        accountId={menuAccountId}
-                        selectedKeyword={selectedKeywordAccountId === menuAccountId ? selectedKeyword : null}
-                        expandedTags={expandedTags}
-                        onTagSelect={onTagSelect}
-                        onToggleExpand={treeHandlers.onToggleTagExpand}
-                        colorful={colorfulSidebarIcons}
-                      />
-                    )}
-                  </div>
-                );
-              }
-              if (isCollapsed) {
-                // Folded, a shared account is one item: its inbox opens, or
-                // without one the drawer with the account unfolded. It was
-                // left out, and only its heading's rule stayed behind.
-                const inbox = account.children.find((child) => child.role === 'inbox');
-                const selectedHere = !!selected && subtreeHas(account, selected);
-                return (
-                  <SidebarRow
-                    key={account.id}
-                    icon={<User className={getIconClass(selectedHere, false, false)} />}
-                    label={account.name}
-                    isSelected={selectedHere}
-                    unread={subtreeUnread(account)}
-                    onClick={() => {
-                      if (inbox) { onSelect?.(inbox.id); return; }
-                      if (!expanded) onToggle();
-                      if (!accountExpanded) toggleSharedAccount(account.id);
-                      setRailOpen(true);
-                    }}
-                    isCollapsed
-                    testShared
-                    railKey={account.id}
-                  />
-                );
-              }
-              return (
-                <div key={account.id} {...dropTarget?.handlers} className={dropTarget?.className}>
-                  <SidebarSectionHeader
-                    label={account.name}
-                    expanded={accountExpanded}
-                    onToggle={() => toggleSharedAccount(account.id)}
-                    onDragHoverOpen={() => toggleSharedAccount(account.id)}
-                    isCollapsed={isCollapsed}
-                    sub
-                    icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
-                    testId="section-shared-account"
-                    railKey={account.id}
-                    onContextMenu={active && menuAccountId
-                      ? (e) => handleSharedAccountContextMenu(e, menuAccountId)
-                      : undefined}
-                    dragProps={reorderId ? {
-                      draggable: true,
-                      onDragStart: (e) => startSharedAccountDrag(e, reorderId),
-                      onDragEnd: endSharedAccountDrag,
-                    } : undefined}
-                  />
-                  {accountExpanded && !isCollapsed && (
-                    <>
-                      <MailboxTreeRows
-                        nodes={account.children}
-                        selectedMailbox={selected}
-                        expandedFolders={expandedFolders}
-                        onMailboxSelect={onSelect}
-                        onToggleExpand={treeHandlers.onToggleExpand}
-                        isCollapsed={isCollapsed}
-                        colorful={colorfulSidebarIcons}
-                        onContextMenu={active ? treeHandlers.onMailboxContextMenu : undefined}
-                        pickOnly={!active}
-                        renderAfterNode={(child) => <>
-                          {active && child.role === 'drafts' && menuAccountId
-                            && renderScheduledRow(`${account.id}-scheduled`, { accountId: menuAccountId })}
-                        </>}
-                      />
-                      {active && menuAccountId && !account.children.some((child) => child.role === 'drafts')
-                        && renderScheduledRow(`${account.id}-scheduled`, { accountId: menuAccountId })}
-                      {active && menuAccountId && activeAccountId && (
-                        <SharedAccountTags
-                          loginId={activeAccountId}
-                          accountId={menuAccountId}
-                          selectedKeyword={selectedKeywordAccountId === menuAccountId ? selectedKeyword : null}
-                          expandedTags={expandedTags}
-                          onTagSelect={onTagSelect}
-                          onToggleExpand={treeHandlers.onToggleTagExpand}
-                          colorful={colorfulSidebarIcons}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </>
-        )}
-      </div>
-    );
-  };
-
   // The Tags section. It follows the shared mailboxes unless the admin policy
   // lists it above them, so a long list of shared mailboxes does not push the
   // tags out of sight. Without tags to show it is left out altogether.
@@ -1156,28 +615,9 @@ function SidebarImpl({
       }
     : undefined;
 
-  // Reordering the active login's shared accounts: dragging one onto another
-  // in its Shared section, or Move up / Move down in its menu. The order
-  // covers the hidden ones too, so they keep their place.
-  const moveSharedAccount = (draggedId: string, targetId: string) => {
-    if (!activeAccountId) return;
-    const { sharedMailAccountOrder: order, updateSetting } = useSettingsStore.getState();
-    const currentIds = allSharedAccounts.flatMap((n) => sharedAccountMenuId(n.accountId) ?? []);
-    const next = moveSharedMailAccount(order, activeAccountId, currentIds, draggedId, targetId);
-    if (next !== order) updateSetting('sharedMailAccountOrder', next);
-  };
-  const visibleSharedIds = sharedAccounts.flatMap((n) => sharedAccountMenuId(n.accountId) ?? []);
-  const sharedNeighbour = (accountId: string, direction: 'up' | 'down') => {
-    const index = visibleSharedIds.indexOf(accountId);
-    return index < 0 ? undefined : visibleSharedIds[index + (direction === 'up' ? -1 : 1)];
-  };
-  const sharedAccountOrder = {
-    canMove: (accountId: string, direction: 'up' | 'down') => !!sharedNeighbour(accountId, direction),
-    move: (accountId: string, direction: 'up' | 'down') => {
-      const other = sharedNeighbour(accountId, direction);
-      if (other) moveSharedAccount(accountId, other);
-    },
-  };
+  const {
+    sharedAccountOrder, endSharedAccountDrag, startSharedAccountDrag, sharedAccountDropTarget,
+  } = useSharedAccountOrder({ activeAccountId, allSharedAccounts, sharedAccountMenuId, sharedAccounts });
 
   const favoriteNeighbour = (mailboxId: string, direction: 'up' | 'down') => {
     const index = favoriteNodes.findIndex((n) => n.id === mailboxId);
@@ -1207,70 +647,7 @@ function SidebarImpl({
     return node.isShared && node.accountName ? `${name} · ${node.accountName}` : name;
   };
 
-  const [sharedDragId, setSharedDragId] = useState<string | null>(null);
-  const [sharedDragOverId, setSharedDragOverId] = useState<string | null>(null);
-  const endSharedAccountDrag = () => { setSharedDragId(null); setSharedDragOverId(null); };
-  const startSharedAccountDrag = (e: React.DragEvent, accountId: string) => {
-    e.dataTransfer.setData(SHARED_ACCOUNT_DRAG_MIME, accountId);
-    // The compact row is also a folder-to-tab drag source ('copy').
-    e.dataTransfer.effectAllowed = 'copyMove';
-    setSharedDragId(accountId);
-  };
-  const carriesSharedAccount = (e: React.DragEvent) =>
-    Array.from(e.dataTransfer?.types ?? []).includes(SHARED_ACCOUNT_DRAG_MIME);
-  // The line goes on the side the account lands on: above when it moves up,
-  // below when it moves down.
-  const sharedAccountDropTarget = (accountId: string, index: number, ids: (string | undefined)[]) => {
-    const fromIndex = sharedDragId ? ids.indexOf(sharedDragId) : -1;
-    const over = sharedDragOverId === accountId && fromIndex >= 0 && sharedDragId !== accountId;
-    return {
-      className: cn(
-        sharedDragId === accountId && "opacity-50",
-        over && (fromIndex < index ? "border-b-2 border-primary" : "border-t-2 border-primary"),
-      ) || undefined,
-      handlers: {
-        onDragOver: (e: React.DragEvent) => {
-          if (!carriesSharedAccount(e) || !sharedDragId || !ids.includes(sharedDragId)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          if (sharedDragOverId !== accountId) setSharedDragOverId(accountId);
-        },
-        onDragLeave: (e: React.DragEvent) => {
-          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-          if (sharedDragOverId === accountId) setSharedDragOverId(null);
-        },
-        onDrop: (e: React.DragEvent) => {
-          if (!carriesSharedAccount(e)) return;
-          e.preventDefault();
-          const draggedId = e.dataTransfer.getData(SHARED_ACCOUNT_DRAG_MIME);
-          if (draggedId && draggedId !== accountId && ids.includes(draggedId)) moveSharedAccount(draggedId, accountId);
-          endSharedAccountDrag();
-        },
-      },
-    };
-  };
-
-  // Muting only takes effect through the server's emailPush filter, so the
-  // menu offers it only where that exists, like the "Inbox only" setting.
-  const authClient = useAuthStore((s) => s.client);
-  const notificationMutes = useSettingsStore((s) => s.notificationMutes);
-  const notificationActions = useMemo<MailboxNotificationActions | undefined>(() => {
-    if (!authClient || !serverSupportsEmailPush(authClient)) return undefined;
-    const accountOf = (accountId?: string) => accountId || authClient.getAccountId();
-    const mailboxRef = (mailbox: Mailbox) => [accountOf(mailbox.accountId), mailbox.originalId || mailbox.id] as const;
-    const save = (next: NotificationMutes) => useSettingsStore.getState().updateSetting('notificationMutes', next);
-    return {
-      isMailboxMuted: (mailbox) => isMailboxMuted(notificationMutes, ...mailboxRef(mailbox)),
-      isAccountMuted: (accountId) => isAccountMuted(notificationMutes, accountOf(accountId)),
-      hasFolderSettings: (accountId) => {
-        const { muted, unmuted } = mailboxOverridesForAccount(notificationMutes, accountOf(accountId));
-        return muted.length + unmuted.length > 0;
-      },
-      setMailboxMuted: (mailbox, muted) => save(setMailboxMuted(notificationMutes, ...mailboxRef(mailbox), muted)),
-      setAccountMuted: (accountId, muted) => save(setAccountMuted(notificationMutes, accountOf(accountId), muted)),
-      resetFolderSettings: (accountId) => save(resetMailboxMutes(notificationMutes, accountOf(accountId))),
-    };
-  }, [authClient, notificationMutes]);
+  const { notificationActions } = useMailboxNotificationActions();
 
   // The folder and tag rows are memoised (MailboxTreeItem, TagItem): they get
   // handlers that keep their identity.
@@ -1280,6 +657,21 @@ function SidebarImpl({
     onMailboxContextMenu: handleMailboxContextMenu,
   });
 
+  const scheduledRows: ScheduledRowProps = {
+    isCollapsed, mvShell, onMailboxSelect, scheduledAccountScope, scheduledTotal, scheduledTotalByAccount,
+    selectedKeyword, selectedMailbox, showScheduledMailbox, t,
+  };
+  const customFolders: CustomFoldersProps = {
+    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, handleFoldersHeaderContextMenu, isCollapsed,
+    onCreateFolder, t, toggleCustomFolders, treeHandlers,
+  };
+  const sharedSection: SharedSectionProps = {
+    activeAccountId, colorfulSidebarIcons, compactSharedMailboxes, endSharedAccountDrag, expandedFolders,
+    expandedSharedAccounts, expandedTags, handleCompactSharedContextMenu, handleSharedAccountContextMenu,
+    isCollapsed, isServerScheduledNode, onTagSelect, scheduledRows, scheduledTotalByAccount, selectedKeyword,
+    selectedKeywordAccountId, setRailOpen, sharedAccountDropTarget, sharedAccountMenuId,
+    startSharedAccountDrag, t, toggleSharedAccount, treeHandlers,
+  };
   return (
     <div
       ref={rootRef}
@@ -1537,68 +929,13 @@ function SidebarImpl({
             const expanded = !collapsedAccountGroups.has(account.id);
             const isViewing = isActive ? viewingAccountId === null : viewingAccountId === account.id;
             return (
-              <div key={account.id} onContextMenu={isActive ? handleFoldersHeaderContextMenu : undefined}>
-                <SidebarSectionHeader
-                  label={toUnicodeEmail(accountDisplayLabel(account))}
-                  expanded={expanded}
-                  onToggle={() => toggleAccountGroup(account.id)}
-                  onSettings={isActive ? openFolderSettings : undefined}
-                  settingsTitle={isActive ? t('settings') : undefined}
-                  isCollapsed={isCollapsed}
-                  first={!showUnified && !favoritesShown && account.id === connectedAccounts[0]?.id}
-                  icon={<User className="w-3.5 h-3.5 text-muted-foreground" />}
-                />
-                {((expanded && !isCollapsed) || isCollapsed) && (
-                  <>
-                    {tree.length === 0 ? (
-                      // The page skeleton's folder rows, so nothing moves when the
-                      // folders arrive (components/boot-skeleton).
-                      <div data-testid="folders-loading">
-                        <span className="sr-only">{t("loading_mailboxes")}</span>
-                        {!isCollapsed && <FolderRowsSkeleton />}
-                      </div>
-                    ) : (
-                      <>
-                        <MailboxTreeRows
-                          nodes={tree.filter(isSystemFolder)}
-                          selectedMailbox={selectedKeyword || !isViewing ? "" : selectedMailbox}
-                          expandedFolders={expandedFolders}
-                          onMailboxSelect={(mailboxId) =>
-                            onAccountMailboxSelect?.(isActive ? null : account.id, mailboxId)
-                          }
-                          onToggleExpand={treeHandlers.onToggleExpand}
-                          isCollapsed={isCollapsed}
-                          colorful={colorfulSidebarIcons}
-                          onContextMenu={isActive ? treeHandlers.onMailboxContextMenu : undefined}
-                          dragAccountId={isActive ? null : account.id}
-                          renderAfterNode={(node) => <>
-                            {isActive && node.role === 'drafts' && renderScheduledRow(`scheduled-${account.id}`)}
-                          </>}
-                        />
-                        {isActive && !tree.some((node) => node.role === 'drafts') && renderScheduledRow(`scheduled-${account.id}`)}
-                        {renderCustomFolders(account.id, tree.filter((node) => !isSystemFolder(node)), {
-                          sub: true,
-                          selected: selectedKeyword || !isViewing ? "" : selectedMailbox,
-                          onSelect: (mailboxId) => onAccountMailboxSelect?.(isActive ? null : account.id, mailboxId),
-                          active: isActive,
-                          dragAccountId: isActive ? null : account.id,
-                        })}
-                        {renderSharedSection(shared, {
-                          sub: true,
-                          expanded: !collapsedCustomFolders.has(`${SHARED_KEY_PREFIX}${account.id}`),
-                          onToggle: () => toggleCustomFolders(`${SHARED_KEY_PREFIX}${account.id}`),
-                          // Another login's shared mailbox is opened by switching to that login.
-                          selected: selectedKeyword || !isViewing || !isActive ? "" : selectedMailbox,
-                          onSelect: isActive
-                            ? (mailboxId) => onAccountMailboxSelect?.(null, mailboxId)
-                            : (mailboxId) => onLoginSharedMailboxSelect?.(account.id, mailboxId),
-                          active: isActive,
-                        })}
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
+              renderAccountGroup({
+                account, collapsedCustomFolders, colorfulSidebarIcons, connectedAccounts, customFolders,
+                expanded, expandedFolders, favoritesShown, handleFoldersHeaderContextMenu, isActive,
+                isCollapsed, isViewing, onAccountMailboxSelect, onLoginSharedMailboxSelect, openFolderSettings,
+                scheduledRows, selectedKeyword, selectedMailbox, shared, sharedSection, showUnified, t,
+                toggleAccountGroup, toggleCustomFolders, tree, treeHandlers,
+              })
             );
           })
         ) : (
@@ -1635,7 +972,7 @@ function SidebarImpl({
                       colorful={colorfulSidebarIcons}
                       onContextMenu={treeHandlers.onMailboxContextMenu}
                       renderAfterNode={(node) => <>
-                        {node.role === 'drafts' && renderScheduledRow('scheduled')}
+                        {node.role === 'drafts' && renderScheduledRow(scheduledRows, 'scheduled')}
                         {/* Mountain View lists Starred right under the Inbox. */}
                         {mvFlat && node.role === 'inbox' && onOpenStarred && (
                           <SidebarRow
@@ -1651,7 +988,7 @@ function SidebarImpl({
                         )}
                       </>}
                     />
-                    {!primaryTree.some((node) => node.role === 'drafts') && renderScheduledRow('scheduled')}
+                    {!primaryTree.some((node) => node.role === 'drafts') && renderScheduledRow(scheduledRows, 'scheduled')}
                     {mvFlat && (
                       <SidebarRow
                         icon={moreExpanded
@@ -1684,7 +1021,7 @@ function SidebarImpl({
           </div>
         )}
 
-        {!useMultiAccount && !allAccountsView && renderCustomFolders(OWN_FOLDERS_KEY, customTree, {
+        {!useMultiAccount && !allAccountsView && renderCustomFolders(customFolders, OWN_FOLDERS_KEY, customTree, {
           selected: selectedKeyword ? "" : selectedMailbox,
           onSelect: onMailboxSelect,
         })}
@@ -1720,7 +1057,7 @@ function SidebarImpl({
 
         {tagsAboveShared && !allAccountsView && renderTags()}
 
-        {!useMultiAccount && !allAccountsView && showSecondary && renderSharedSection(sharedAccounts, {
+        {!useMultiAccount && !allAccountsView && showSecondary && renderSharedSection(sharedSection, sharedAccounts, {
           expanded: sharedExpanded,
           onToggle: toggleShared,
           selected: selectedKeyword ? "" : selectedMailbox,

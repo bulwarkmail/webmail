@@ -157,13 +157,6 @@
     "drafts_not_saved": "Açık iletilerden biri veya birkaçı taslak olarak kaydedilemedi.",
     "seconds_left": "{seconds, plural, one {# saniye} other {# saniye}} kaldı"
   },
-  "totp_reauth": {
-    "title": "Oturumun süresi doldu",
-    "description": "İki adımlı doğrulama kodunuz değişti. Devam etmek için kimlik doğrulama uygulamanızdan yeni bir kod girin.",
-    "oauth_hint": "Bu isteğin tekrar çıkmaması için yöneticinizden OAuth ile oturum açmayı (Stalwart'ın yerleşik OAuth'u veya harici bir kimlik sağlayıcı) açmasını isteyin.",
-    "code_label": "Doğrulama kodu",
-    "verify": "Doğrula"
-  },
   "ux_p3_words": {
     "appearance_description": "{appName} görünümünü değiştirin.",
     "text_size_app": "Uygulamadaki tüm metni ölçekler. %100 normal boyuttur.",

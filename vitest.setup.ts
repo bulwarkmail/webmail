@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 import { LIVE_REGION_IDS } from '@/lib/announce';
 
@@ -73,4 +73,23 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+// A page can start loading a part of itself that the test never waits for:
+// the mail page warms the reader, composer and file preview once its rows are
+// up. An import still on its way when the file's environment is torn down
+// fails the run with an EnvironmentTeardownError, after every test passed
+// (#2095). Once per file, after its last test, the imports it started are let
+// to finish: a wait per test cost a timer tick each (about 15 ms on Windows).
+// The wait is bounded, so an import that never settles can't hold the file
+// until the hook times out; it then fails at teardown, as before. A rejected
+// import still rejects for whoever started it.
+const IMPORT_SETTLE_LIMIT_MS = 5000;
+afterAll(async () => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    vi.dynamicImportSettled(),
+    new Promise<void>((resolve) => { timer = setTimeout(resolve, IMPORT_SETTLE_LIMIT_MS); }),
+  ]);
+  clearTimeout(timer);
 });

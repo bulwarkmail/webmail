@@ -1,10 +1,9 @@
 "use client";
 
-import { taskDueDisplayDate } from "@/lib/calendar-tasks";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import {
   CalendarEvent as CalendarIcon,
   ChevronLeft,

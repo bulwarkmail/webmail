@@ -47,20 +47,42 @@ export function isExternalResourceUrl(value: string | null | undefined): boolean
   return /^[a-z][a-z0-9+.-]*:/i.test(normalized) && !/^(?:data|blob|cid):/i.test(normalized);
 }
 
+/** A hex escape's character: U+FFFD for zero, a surrogate or a number past the last code point, as the browser reads them. */
+function codePointText(code: number): string {
+  return !code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code);
+}
+
+/** Characters that end or open something when they stand unescaped: quotes, brackets, the backslash. */
+const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
+/** White space, which separates two words when it stands unescaped: kept as the hex escape of its code. */
+const CSS_SPACE_ESCAPE: Record<string, string> = { ' ': '\\20 ', '\t': '\\9 ', '\n': '\\a ', '\r': '\\a ', '\f': '\\a ' };
+
 /**
  * Decode CSS escape sequences so escaped tracking URLs can be recognised.
  * `\68ttp://x` and `\000068ttp://x` both decode to `http://x` (the `cssEscape`
  * bypass). Handles the two CSS escape forms: 1-6 hex digits (optionally
  * followed by one whitespace) and a backslash before any other character.
+ *
+ * The result is read as CSS again, so an escaped quote, bracket, backslash
+ * or white space stays escaped (`\"`, `\22 ` and `\9` come out as `\"` and
+ * `\9 `): decoded, it would end a string, a url() or a word that the
+ * browser reads on (`width:600px\9` is no width to it). cssEscapedText
+ * gives the text such a piece stands for.
  */
 export function decodeCssEscapes(value: string): string {
   return value.replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_full, hex, char) => {
-    if (hex) {
-      const code = parseInt(hex, 16);
-      return code ? String.fromCodePoint(code) : '';
-    }
-    return char ?? '';
+    const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
+    if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
+    return CSS_SPACE_ESCAPE[decoded] ?? decoded;
   });
+}
+
+/** The text of a string or url() body after decodeCssEscapes, with the escapes it kept taken out. */
+function cssEscapedText(value: string): string {
+  if (!value.includes('\\')) return value;
+  return value.replace(/\\(20|9|a) |\\([\s\S]?)/g, (_full, hex: string | undefined, char: string | undefined) => (
+    hex ? String.fromCharCode(parseInt(hex, 16)) : char ?? ''
+  ));
 }
 
 /**
@@ -74,8 +96,9 @@ export function styleElementText(css: string): string {
 }
 
 // A url() token also ends at the end of the declaration list: a style
-// attribute's last `url(https://t` needs no closing parenthesis.
-const CSS_URL_BODY = /url\(([^)]*)(?:\)|$)/gi;
+// attribute's last `url(https://t` needs no closing parenthesis. An escaped
+// bracket is part of the address.
+const CSS_URL_BODY = /url\(((?:\\[\s\S]|[^)\\])*)(\)|\\?$)/gi;
 
 /**
  * `css.replace(CSS_URL_PATTERN, (full, quote, inner) => ...)` for every
@@ -86,24 +109,78 @@ const CSS_URL_BODY = /url\(([^)]*)(?:\)|$)/gi;
  */
 const CSS_URL_PATTERN = {
   [Symbol.replace](css: string, replacer: (full: string, quote: string, inner: string) => string): string {
-    return css.replace(CSS_URL_BODY, (full: string, body: string) => {
-      const trimmed = body.trim();
-      const quote = trimmed[0];
-      if ((quote === '"' || quote === "'") && trimmed.length > 1 && trimmed.endsWith(quote)) {
-        return replacer(full, quote, trimmed.slice(1, -1));
+    return css.replace(CSS_URL_BODY, (full: string, body: string, closer: string) => {
+      const start = body.trimStart();
+      const quote = start[0];
+      if (quote === '"' || quote === "'") {
+        // The string as the browser reads it: to its closing quote. When a
+        // bracket inside the string cut the body short, the browser's address
+        // goes on with that bracket, so it is read with it: what is read is
+        // then the start of the address the browser loads, and never empty
+        // (`url(")/../api/x")` is the path `)/../api/x`).
+        const [, inner = '', closed = ''] = (quote === '"' ? /^"((?:\\[\s\S]|[^"\\])*)("?)/ : /^'((?:\\[\s\S]|[^'\\])*)('?)/).exec(start) ?? [];
+        return replacer(full, quote, cssEscapedText(inner) + (!closed && closer === ')' ? ')' : ''));
       }
-      return replacer(full, '', trimmed);
+      // Decoded before it is trimmed: the space that ends an escape is not
+      // white space around the address.
+      return replacer(full, '', cssEscapedText(body).trim());
     });
   },
 };
-// image-set() takes plain strings as well as url()s.
-const CSS_IMAGE_SET_PATTERN = /(?:-webkit-)?image-set\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi;
-const CSS_STRING_PATTERN = /(['"])(.*?)\1/g;
+const CSS_IMAGE_SET_OPEN = /(?:-webkit-)?image-set\(/gi;
+// A string also ends at the end of the text: the browser reads one that is
+// never closed as a string all the same. An escaped quote is part of it;
+// cssEscapedText gives the text the match's inside stands for.
+const CSS_STRING_PATTERN = /(['"])((?:\\[\s\S]|(?!\1)[^\\\n])*)(?:\1|\\?$)/g;
+const CSS_CLOSER: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
+/**
+ * Each image-set() of a CSS text through `replacer`, as String.replace would
+ * with a pattern for the whole function: `full` is the function as written,
+ * `args` what is between its brackets. image-set() takes plain strings as
+ * well as url()s. It ends at its closing bracket, read as the browser reads
+ * it (brackets inside nest, a bracket in a string or a comment doesn't
+ * count), or at the end of the text, where the browser closes every function
+ * that is still open.
+ */
+function replaceImageSets(css: string, replacer: (full: string, args: string) => string): string {
+  let out = '';
+  let from = 0;
+  CSS_IMAGE_SET_OPEN.lastIndex = 0;
+  for (let open = CSS_IMAGE_SET_OPEN.exec(css); open; open = CSS_IMAGE_SET_OPEN.exec(css)) {
+    const argsStart = open.index + open[0].length;
+    const closers = [')'];
+    let i = argsStart;
+    while (i < css.length && closers.length > 0) {
+      const ch = css[i];
+      if (ch === '"' || ch === "'") {
+        i++;
+        while (i < css.length && css[i] !== ch && css[i] !== '\n') i += css[i] === '\\' ? 2 : 1;
+        i++;
+      } else if (ch === '/' && css[i + 1] === '*') {
+        const end = css.indexOf('*/', i + 2);
+        i = end < 0 ? css.length : end + 2;
+      } else if (ch === '\\') {
+        i += 2;
+      } else {
+        if (CSS_CLOSER[ch]) closers.push(CSS_CLOSER[ch]);
+        else if (ch === closers[closers.length - 1]) closers.pop();
+        i++;
+      }
+    }
+    const end = Math.min(i, css.length);
+    const args = css.slice(argsStart, closers.length === 0 ? end - 1 : end);
+    out += css.slice(from, open.index) + replacer(css.slice(open.index, end), args);
+    from = end;
+    CSS_IMAGE_SET_OPEN.lastIndex = end;
+  }
+  return from === 0 ? css : out + css.slice(from);
+}
 
 function imageSetHasExternalUrl(args: string): boolean {
   let found = false;
   args.replace(CSS_STRING_PATTERN, (full, _q, inner: string) => {
-    if (isExternalResourceUrl(inner)) found = true;
+    if (isExternalResourceUrl(cssEscapedText(inner))) found = true;
     return full;
   });
   return found || styleHasExternalCssUrl(args);
@@ -126,7 +203,7 @@ export function styleHasExternalUrl(style: string): boolean {
   const decoded = decodeCssEscapes(style);
   if (styleHasExternalCssUrl(decoded)) return true;
   let found = false;
-  decoded.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
+  replaceImageSets(decoded, (full, args) => {
     if (imageSetHasExternalUrl(args)) found = true;
     return full;
   });
@@ -141,8 +218,7 @@ export function styleHasExternalUrl(style: string): boolean {
  */
 export function stripExternalCssUrls(style: string): string {
   if (!styleHasExternalUrl(style)) return style;
-  return decodeCssEscapes(style)
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => (imageSetHasExternalUrl(args) ? 'none' : full))
+  return replaceImageSets(decodeCssEscapes(style), (full, args) => (imageSetHasExternalUrl(args) ? 'none' : full))
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (isExternalResourceUrl(inner) ? 'url()' : full));
 }
 
@@ -172,7 +248,7 @@ export function stripExternalStyleSheetCss(css: string): string {
     }
     return full;
   });
-  result = result.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
+  result = replaceImageSets(result, (full, args) => {
     if (imageSetHasExternalUrl(args)) {
       changed = true;
       return 'none';
@@ -181,7 +257,7 @@ export function stripExternalStyleSheetCss(css: string): string {
   });
   // Bare-string remote import: `@import "http://…"` / `@import '//…'`.
   result = result.replace(
-    /@import\s+(['"])\s*(?:https?:)?\/\/[^'"]*\1[^;]*;?/gi,
+    /@import\s+(['"])(?:\s|\\(?:20|9|a) )*(?:https?:)?\/\/[^'"]*\1[^;]*;?/gi,
     () => {
       changed = true;
       return '';
@@ -300,16 +376,16 @@ export function blockExternalResourcesOnNode(node: Element): boolean {
 function proxyCssUrls(css: string, proxyBase: string): string {
   if (!styleHasExternalUrl(css)) return css;
   const proxied = (inner: string) => proxiedResourceUrl(inner, proxyBase);
-  return decodeCssEscapes(css)
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
-      if (!imageSetHasExternalUrl(args)) return full;
-      const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => {
-        if (!isExternalResourceUrl(inner)) return str;
-        const url = proxied(inner);
-        return url ? `${q}${url}${q}` : `${q}${q}`;
-      });
-      return full.replace(args, rewritten);
-    })
+  return replaceImageSets(decodeCssEscapes(css), (full, args) => {
+    if (!imageSetHasExternalUrl(args)) return full;
+    const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, escaped: string) => {
+      const inner = cssEscapedText(escaped);
+      if (!isExternalResourceUrl(inner)) return str;
+      const url = proxied(inner);
+      return url ? `${q}${url}${q}` : `${q}${q}`;
+    });
+    return full.replace(args, () => rewritten);
+  })
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => {
       if (!isExternalResourceUrl(inner) || inner.startsWith(proxyBase)) return full;
       const url = proxied(inner);
@@ -491,8 +567,8 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
   const hasAppUrl = (text: string) => {
     let found = false;
     text.replace(CSS_URL_PATTERN, (full, _q, inner: string) => { if (appUrl(inner)) found = true; return full; });
-    text.replace(CSS_IMAGE_SET_PATTERN, (full, args: string) => {
-      args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(inner)) found = true; return str; });
+    replaceImageSets(text, (full, args) => {
+      args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(cssEscapedText(inner))) found = true; return str; });
       return full;
     });
     if (/@import\s+(['"])/i.test(text)) found = true;
@@ -500,13 +576,12 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
   };
   const decoded = decodeCssEscapes(css);
   if (!hasAppUrl(decoded)) return css;
-  return decoded
-    .replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
-      const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
-      return isExternalResourceUrl(inner) ? full : '';
-    })
-    .replace(CSS_IMAGE_SET_PATTERN, (full, args: string) =>
-      full.replace(args, args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(inner) ? `${q}${q}` : str))))
+  const withoutImports = decoded.replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
+    const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
+    return isExternalResourceUrl(cssEscapedText(inner)) ? full : '';
+  });
+  return replaceImageSets(withoutImports, (full, args) =>
+    full.replace(args, () => args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(cssEscapedText(inner)) ? `${q}${q}` : str))))
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (appUrl(inner) ? 'url()' : full));
 }
 
@@ -576,28 +651,38 @@ export function collapseBlockedImageContainers(html: string): string {
   // Wrapped in <body> so a leading <style> stays in the body instead of being
   // hoisted into <head>, where body.innerHTML below would drop it.
   const doc = parseHtmlSafely(`<body>${html}</body>`);
-  const blockedImages = doc.querySelectorAll('img[data-blocked-src]');
 
-  blockedImages.forEach((img) => {
+  // Each blocked image's container, found once per image; each container is
+  // then judged once, however many images it holds. Judging it again per
+  // image read the whole cell once per image: quadratic in a cell of many.
+  const containers = new Map<HTMLElement, number>();
+  doc.querySelectorAll('img[data-blocked-src]').forEach((img) => {
     let el: HTMLElement | null = img.parentElement;
     while (el && el !== doc.body) {
       if (el.tagName === 'TD' || el.tagName === 'TH' || (el.tagName === 'DIV' && el.parentElement?.tagName === 'TD')) {
-        const hasVisibleText = el.textContent?.replace(/[\s\u00A0]+/g, '').trim();
-        const hasVisibleMedia = el.querySelector('img:not([data-blocked-src]), video, canvas');
-        const hasLinks = el.querySelector('a[href]');
-        if (!hasVisibleText && !hasVisibleMedia && !hasLinks) {
-          el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
-          el.style.display = 'none';
-          el.style.height = '0';
-          el.style.padding = '0';
-          el.style.overflow = 'hidden';
-        }
+        containers.set(el, (containers.get(el) ?? 0) + 1);
         break;
       }
       if (el.tagName === 'TABLE' || el.tagName === 'TR') break;
       el = el.parentElement;
     }
   });
+
+  for (const [el, images] of containers) {
+    const hasVisibleText = el.textContent?.replace(/[\s\u00A0]+/g, '').trim();
+    const hasVisibleMedia = el.querySelector('img:not([data-blocked-src]), video, canvas');
+    const hasLinks = el.querySelector('a[href]');
+    if (hasVisibleText || hasVisibleMedia || hasLinks) continue;
+    el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
+    el.style.display = 'none';
+    el.style.height = '0';
+    el.style.padding = '0';
+    el.style.overflow = 'hidden';
+    // A cell with more than one blocked image has always carried the
+    // collapsed style here (each image collapsed it again); nothing reads it
+    // back, and the output stays as it was.
+    if (images > 1) el.setAttribute('data-blocked-collapsed-style', el.style.cssText);
+  }
 
   return doc.body.innerHTML;
 }

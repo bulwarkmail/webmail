@@ -40,5 +40,3 @@ export function useLoginSuggestions(page: LoginServerState & LoginFormState) {
   });
   return {  };
 }
-
-export type LoginSuggestions = ReturnType<typeof useLoginSuggestions>;

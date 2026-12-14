@@ -609,6 +609,7 @@ describe('computeTaskFireTime time zones', () => {
     ['2027-07-15T15:00:00', 'Europe/Berlin', '2027-07-15T13:00:00Z'],
     ['2027-01-15T15:00:00', null, '2027-01-15T14:00:00Z'],
     ['2027-07-15T15:00:00', null, '2027-07-15T13:00:00Z'],
+    ['2027-07-15T15:00:00', 'W. Europe Standard Time', '2027-07-15T13:00:00Z'],
     ['2027-07-15T13:00:00Z', null, '2027-07-15T13:00:00Z'],
     ['2027-07-15T15:00:00+02:00', null, '2027-07-15T13:00:00Z'],
   ])('resolves %s in %s to the correct instant', (due, timeZone, expected) => {

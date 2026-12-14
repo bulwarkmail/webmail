@@ -294,17 +294,16 @@ export function TaskListView({
     onToggleComplete(task);
   }, [onToggleComplete]);
 
-  const rawTask = useCallback((task: CalendarTask) => tasks.find((x) => x.id === task.id) ?? task, [tasks]);
-
   const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<CalendarTask>();
-  const menuTask = contextMenu.data ? rawTask(contextMenu.data) : null;
+  const listedMenuTask = contextMenu.data;
+  const rawMenuTask = listedMenuTask ? (tasks.find((x) => x.id === listedMenuTask.id) ?? listedMenuTask) : null;
 
   // Del on a task (its row has the focus) deletes it, as in Mail and Contacts.
   const handleRowKeyDown = (e: React.KeyboardEvent, task: CalendarTask) => {
     if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask) return;
     e.preventDefault();
     e.stopPropagation();
-    onDeleteTask(rawTask(task));
+    onDeleteTask(task);
   };
 
   if (filteredTasks.length === 0) {
@@ -335,7 +334,7 @@ export function TaskListView({
               data-menu-row=""
               data-task-id={task.id}
               data-task-depth={depth}
-              onClick={() => onSelectTask(rawTask(task))}
+              onClick={() => onSelectTask(task)}
               onContextMenu={(e) => openContextMenu(e, task)}
               onKeyDown={(e) => handleRowKeyDown(e, task)}
               className={cn(
@@ -361,7 +360,7 @@ export function TaskListView({
               {/* Content: a button, so Tab reaches the task and Enter opens it. */}
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); onSelectTask(rawTask(task)); }}
+                onClick={(e) => { e.stopPropagation(); onSelectTask(task); }}
                 className="flex-1 min-w-0 text-start rounded-sm focus-visible:outline-hidden"
               >
                 {parent && <span className="sr-only">{t("tasks.subtask_of", { title: parent.title || t("tasks.no_title") })}</span>}
@@ -394,20 +393,20 @@ export function TaskListView({
           );
         })}
       </div>
-      {menuTask && (
+      {listedMenuTask && rawMenuTask && (
         <TaskContextMenu
-          task={menuTask}
+          task={listedMenuTask}
           position={contextMenu.position}
           isOpen={contextMenu.isOpen}
           onClose={closeContextMenu}
           menuRef={menuRef}
-          onOpen={() => onSelectTask(menuTask)}
-          onToggleComplete={() => onToggleComplete(menuTask)}
-          onSetDue={onSetDue ? (choice) => onSetDue(menuTask, choice) : undefined}
+          onOpen={() => onSelectTask(listedMenuTask)}
+          onToggleComplete={() => onToggleComplete(listedMenuTask)}
+          onSetDue={onSetDue ? (choice) => onSetDue(rawMenuTask, choice) : undefined}
           lists={moveLists}
-          onMoveTo={onMoveTask ? (calendarId) => onMoveTask(menuTask, calendarId) : undefined}
-          onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => menuTask.calendarIds?.[list.id])) ? () => onAddSubtask(menuTask) : undefined}
-          onDelete={onDeleteTask ? () => onDeleteTask(menuTask) : undefined}
+          onMoveTo={onMoveTask ? (calendarId) => onMoveTask(rawMenuTask, calendarId) : undefined}
+          onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => rawMenuTask.calendarIds?.[list.id])) ? () => onAddSubtask(rawMenuTask) : undefined}
+          onDelete={onDeleteTask ? () => onDeleteTask(listedMenuTask) : undefined}
         />
       )}
     </div>

@@ -340,11 +340,10 @@ export function taskDateInstant(
   const wall = parseLocalDateTime(value);
   if (!wall) return null;
 
-  const zone = timeZone ?? floatingZone;
-  const ms = fromWallClock(
-    wall,
-    isValidTimeZone(zone) ? zone : 'UTC',
-  ).getTime();
+  // A zone the browser doesn't know (a Windows name, say) reads as floating,
+  // as the task's due date shows.
+  const zone = isValidTimeZone(timeZone) ? timeZone : isValidTimeZone(floatingZone) ? floatingZone : 'UTC';
+  const ms = fromWallClock(wall, zone).getTime();
 
   return Number.isNaN(ms) ? null : ms;
 }

@@ -157,13 +157,6 @@
     "drafts_not_saved": "Én eller flere åpne meldinger kunne ikke lagres som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} igjen"
   },
-  "totp_reauth": {
-    "title": "Økten er utløpt",
-    "description": "Tofaktorkoden din er endret. Skriv inn en ny kode fra autentiseringsappen for å fortsette.",
-    "oauth_hint": "Be administratoren om å slå på pålogging med OAuth (Stalwarts innebygde OAuth eller en ekstern identitetsleverandør), så slipper du denne forespørselen.",
-    "code_label": "Autentiseringskode",
-    "verify": "Bekreft"
-  },
   "ux_p3_words": {
     "appearance_description": "Endre hvordan {appName} ser ut.",
     "text_size_app": "Skalerer all tekst i appen. 100 % er normal størrelse.",

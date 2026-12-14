@@ -24,7 +24,7 @@ const PAIR_REAUTH_DONE_KEY = 'pair_reauth_done';
  * The client the desktop app registered at a server of the user's own: the
  * token route needs it for the exchange (stores/auth/slot-credentials.ts).
  */
-export const DESKTOP_CLIENT_ID_KEY = 'oauth_client_id';
+const DESKTOP_CLIENT_ID_KEY = 'oauth_client_id';
 
 /** A code flow the browser runs itself, with PKCE (the provider's page, then the callback). */
 interface ClientOAuthFlow {
@@ -187,6 +187,10 @@ export function clearDesktopClientId(): void {
   sessionStorage.removeItem(DESKTOP_CLIENT_ID_KEY);
 }
 
+export function readDesktopClientId(): string | null {
+  return sessionStorage.getItem(DESKTOP_CLIENT_ID_KEY);
+}
+
 /**
  * Linking a device sent the user to the provider for a fresh sign-in. The
  * callback takes the re-auth route only for this state: a flag left behind
@@ -196,6 +200,25 @@ export function parkPairReauthResume(state: string): void {
   try {
     sessionStorage.setItem(PAIR_REAUTH_RESUME_KEY, state);
   } catch { /* sessionStorage unavailable */ }
+}
+
+/**
+ * True when the answer the callback got belongs to the fresh sign-in that
+ * linking a device started. The parked state is gone afterwards either way.
+ */
+export function takePairReauthResume(state: string | null): boolean {
+  try {
+    const parked = sessionStorage.getItem(PAIR_REAUTH_RESUME_KEY);
+    if (parked === null) return false;
+    sessionStorage.removeItem(PAIR_REAUTH_RESUME_KEY);
+    return !!state && parked === state;
+  } catch {
+    return false;
+  }
+}
+
+export function markPairReauthDone(): void {
+  try { sessionStorage.setItem(PAIR_REAUTH_DONE_KEY, '1'); } catch { /* unavailable */ }
 }
 
 /** The callback finished the fresh sign-in: the pairing picks up where it left off. */

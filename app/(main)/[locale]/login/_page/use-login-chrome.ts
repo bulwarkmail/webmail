@@ -28,5 +28,3 @@ export function useLoginChrome(page: LoginHandoff & LoginConfig & LoginFormState
   useWarmMailViewWhenIdle(!isMobileHandoff && !configLoading && !hydrating);
   return { handleThemeSelect, hydrating };
 }
-
-export type LoginChrome = ReturnType<typeof useLoginChrome>;

@@ -1,8 +1,10 @@
 import React, { Suspense, lazy } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Email, Mailbox } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
+import { useAccountStore } from '@/stores/account-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -204,6 +206,41 @@ describe("the phone header's folder name", () => {
     render(<MailApp />);
     await ready();
     expect(screen.getByTestId('phone-title')).toHaveTextContent('sidebar.mailboxes.inbox');
+  });
+
+  it.each([
+    ['a merged folder', { isUnifiedView: true, unifiedRole: 'sent', selectedMailbox: UNIFIED_MAILBOX_IDS.sent }, 'sidebar.unified_sent'],
+    ['a view across accounts', { selectedMailbox: CROSS_VIEW_IDS.starred }, 'sidebar.unified_all_starred'],
+  ])('names %s as the sidebar does', async (_name, state, title) => {
+    device.current = { isMobile: true, isCompact: false };
+    useEmailStore.setState(state as never);
+    render(<MailApp />);
+    await ready();
+    expect(screen.getByTestId('phone-title')).toHaveTextContent(title);
+  });
+
+  // "All accounts" from the account menu lists the merged folders under
+  // their plain names: so do the header and the heading.
+  it.each([
+    ['sent', 'sidebar.mailboxes.sent'],
+    ['junk', 'sidebar.mailboxes.spam'],
+  ] as const)('names the merged %s folder of All accounts as the sidebar does', async (role, title) => {
+    device.current = { isMobile: true, isCompact: false };
+    const accountsBefore = useAccountStore.getState().accounts;
+    useAccountStore.setState({
+      accounts: [{ id: 'a', isConnected: true }, { id: 'b', isConnected: true }],
+    } as never);
+    useSettingsStore.setState({ enableUnifiedMailbox: true, unifiedCrossAccount: true } as never);
+    usePolicyStore.setState({ demoFeatureOverrides: { unifiedCrossAccountEnabled: true } } as never);
+    useEmailStore.setState({ isUnifiedView: true, unifiedRole: role, selectedMailbox: UNIFIED_MAILBOX_IDS[role] } as never);
+    try {
+      render(<MailApp />);
+      await ready();
+      expect(screen.getByTestId('phone-title')).toHaveTextContent(title);
+    } finally {
+      useAccountStore.setState({ accounts: accountsBefore } as never);
+      usePolicyStore.setState({ demoFeatureOverrides: {} } as never);
+    }
   });
 });
 
