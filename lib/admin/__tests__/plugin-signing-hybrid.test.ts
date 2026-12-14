@@ -81,9 +81,6 @@ describe('the hybrid key of a single instance', () => {
     expect(await verifyComposite(bytes(publicKey), utf8('CODE'), bytes(install.signature), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toBe(false);
     expect(await verifyComposite(bytes(publicKey), utf8('CODE'), bytes(frame.signature), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toBe(true);
     expect(await verifyComposite(bytes(publicKey), utf8('CODE'), bytes(frame.signature), SIGNATURE_CONTEXTS.pluginBundle)).toBe(false);
-    expect(await signing.verifyBundleHybrid('CODE', install)).toBe(true);
-    expect(await signing.verifyBundleHybrid('CODE', frame)).toBe(false);
-    expect(await signing.verifyBundleHybrid('CODE', { alg: 'ed25519', signature: install.signature })).toBe(false);
   });
 
   it('gives a privileged frame the hybrid key', async () => {

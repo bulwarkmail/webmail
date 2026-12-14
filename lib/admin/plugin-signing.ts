@@ -389,7 +389,7 @@ function rawPublicKey(publicKey: KeyObject): Uint8Array {
 // ─── Public API ──────────────────────────────────────────────
 
 /** Returns the public key as a raw 32-byte Uint8Array (Ed25519 standard form). */
-export async function getPublicKeyRaw(): Promise<Uint8Array> {
+async function getPublicKeyRaw(): Promise<Uint8Array> {
   return rawPublicKey((await ensureLoaded()).publicKey);
 }
 
@@ -505,18 +505,6 @@ export async function signBundleHybrid(code: string): Promise<BundleSignature | 
 /** The hybrid signature for a privileged frame (context `bulwark-privileged-frame-bundle-v1`); see signPrivilegedFrameBundle. */
 export async function signPrivilegedFrameBundleHybrid(code: string): Promise<BundleSignature | null> {
   return signHybrid(code, SIGNATURE_CONTEXTS.privilegedFrameBundle);
-}
-
-/** Whether `signature` is this server's hybrid signature of an installed bundle. */
-export async function verifyBundleHybrid(code: string, signature: BundleSignature): Promise<boolean> {
-  const { composite } = await ensureLoaded();
-  if (!composite || signature.alg !== ALG_MLDSA65_ED25519) return false;
-  try {
-    const { verifyComposite } = await pqc();
-    return await verifyComposite(composite.publicKey, utf8(code), fromBase64(signature.signature), SIGNATURE_CONTEXTS.pluginBundle);
-  } catch {
-    return false;
-  }
 }
 
 /** Force a re-read on next access. Used after operator rotates the key. */
