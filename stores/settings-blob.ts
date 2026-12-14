@@ -9,7 +9,7 @@ import { sanitizeSortLevels } from '@/lib/message-list-order';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { isUnreadSectionSize } from '@/lib/unread-first';
 import { sanitizeSignatureDetails } from '@/lib/org-signature';
-import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
+import { sanitizeFavoriteFolderNames, sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import { ACCESSIBILITY_KEYS, isAllowedAccessibilityValue } from '@/lib/accessibility-settings';
 import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
 import { SETTINGS_STAMPS_FIELD, localChangeWins, readStamps } from '@/lib/settings-sync-stamps';
@@ -75,6 +75,7 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'calendarVisibility') return isPlainRecord(value) ? sanitizeVisibilityChoices(value) : SKIP;
   if (key === 'savedSearches') return sanitizeSavedSearches(value);
   if (key === 'favoriteFolders') return isPlainRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
+  if (key === 'favoriteFolderNames') return isPlainRecord(value) ? sanitizeFavoriteFolderNames(value) : SKIP;
   if (key === 'signatureDetails') return sanitizeSignatureDetails(value);
   if (key === 'notificationMutes') return normalizeNotificationMutes(value);
   if (key === 'filesSettings') return normalizeFilesSettings(value);
@@ -246,6 +247,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
         ? { [accountId]: state.savedSearches[accountId] ?? [] }
         : state.savedSearches,
       favoriteFolders: state.favoriteFolders,
+      favoriteFolderNames: state.favoriteFolderNames,
       emailKeywords: state.emailKeywords,
       nestedTags: state.nestedTags,
       emailKeywordsChoiceTracked: state.emailKeywordsChoiceTracked,

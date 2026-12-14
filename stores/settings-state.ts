@@ -130,7 +130,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>(['proInterface']);
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -477,6 +477,8 @@ export interface SettingsState extends AccessibilitySettings {
   // Favourite folders at the top of the folder list, keyed by AccountEntry.id
   // -> the folders' sidebar ids in display order (#1965).
   favoriteFolders: Record<string, string[]>;
+  // Own names for favourites, per login and folder id ("Info" for "Inbox · info@…").
+  favoriteFolderNames: Record<string, Record<string, string>>;
 
   // Keywords (labels/tags)
   emailKeywords: KeywordDefinition[];
@@ -833,6 +835,7 @@ export const DEFAULT_SETTINGS = {
   folderIcons: {} as Record<string, string>,
   folderCountModes: {} as Record<string, FolderCountMode>,
   favoriteFolders: {} as Record<string, string[]>,
+  favoriteFolderNames: {} as Record<string, Record<string, string>>,
 
   // Keywords
   // The admin's defaults.emailKeywords replaces these for users who haven't

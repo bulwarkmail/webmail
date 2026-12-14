@@ -160,6 +160,10 @@ interface MailboxContextMenuProps {
     toggle: (mailboxId: string) => void;
     canMove: (mailboxId: string, direction: "up" | "down") => boolean;
     move: (mailboxId: string, direction: "up" | "down") => void;
+    /** Own name for the shortcut; the folder keeps its name. */
+    rename?: (mailboxId: string) => void;
+    hasOwnName?: (mailboxId: string) => boolean;
+    resetName?: (mailboxId: string) => void;
   };
 }
 
@@ -266,7 +270,8 @@ export function MailboxContextMenu({
 
   // Add to / Remove from Favourites, and on a favourite's own row Move up /
   // Move down (#1965); for a folder and for the Scheduled view (#2027).
-  const favoriteItems = (id: string, onFavoriteRow?: boolean) => favorites && (() => {
+  // A folder's favourite can also get a name of its own.
+  const favoriteItems = (id: string, onFavoriteRow?: boolean, renamable = false) => favorites && (() => {
     const favorite = favorites.has(id);
     return (
       <>
@@ -284,6 +289,22 @@ export function MailboxContextMenu({
             label={t("move_shared_account_down")}
             onClick={() => handleAction(() => favorites.move(id, "down"))}
             testId="mailbox-move-favorite-down"
+          />
+        )}
+        {onFavoriteRow && renamable && favorites.rename && (
+          <ContextMenuItem
+            icon={CursorText}
+            label={t("rename_favorite")}
+            onClick={() => handleAction(() => favorites.rename?.(id))}
+            testId="mailbox-rename-favorite"
+          />
+        )}
+        {onFavoriteRow && renamable && favorites.resetName && favorites.hasOwnName?.(id) && (
+          <ContextMenuItem
+            icon={RotateCcw}
+            label={t("reset_favorite_name")}
+            onClick={() => handleAction(() => favorites.resetName?.(id))}
+            testId="mailbox-reset-favorite-name"
           />
         )}
         <ContextMenuItem
@@ -426,7 +447,7 @@ export function MailboxContextMenu({
 
       <ContextMenuSeparator />
 
-      {favoriteItems(mailbox.id, target.favorite)}
+      {favoriteItems(mailbox.id, target.favorite, true)}
 
       {/* Trash and Spam hold mail on its way out: no subfolders, no imports (mail-p3-12). */}
       {!isTrashOrJunk && (

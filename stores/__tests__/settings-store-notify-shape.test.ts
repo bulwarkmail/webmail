@@ -247,6 +247,7 @@ describe('settings store notifications', () => {
           [
             "calendarVisibility",
             "explicitSettings",
+            "favoriteFolderNames",
             "favoriteFolders",
             "messageListOrder",
             "notificationMutes",
