@@ -4,7 +4,7 @@ import { sanitizeVisibilityChoices } from '@/lib/calendar-visibility';
 import { DEFAULT_EVENT_LENGTH, isEventLength } from '@/lib/calendar-event-length';
 import { sanitizeSortLevels } from '@/lib/message-list-order';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
-import { sanitizeFavoriteFolders } from '@/lib/favorite-folders';
+import { sanitizeFavoriteFolderNames, sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
 import {
   DEFAULT_SETTINGS,
@@ -252,6 +252,7 @@ export function normalizeStoredSettings(state: SettingsState): void {
     state.sharedMailAccountOrder = {};
   }
   state.favoriteFolders = sanitizeFavoriteFolders(state.favoriteFolders);
+  state.favoriteFolderNames = sanitizeFavoriteFolderNames(state.favoriteFolderNames);
   state.calendarVisibility = sanitizeVisibilityChoices(state.calendarVisibility);
   state.savedSearches = sanitizeSavedSearches(state.savedSearches);
   if (!isPlainRecord(state.unifiedExcludedSharedAccounts)) {

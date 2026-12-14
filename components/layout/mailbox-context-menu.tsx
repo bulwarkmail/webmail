@@ -156,6 +156,10 @@ interface MailboxContextMenuProps {
     toggle: (mailboxId: string) => void;
     canMove: (mailboxId: string, direction: "up" | "down") => boolean;
     move: (mailboxId: string, direction: "up" | "down") => void;
+    /** Own name for the shortcut; the folder keeps its name. */
+    rename?: (mailboxId: string) => void;
+    hasOwnName?: (mailboxId: string) => boolean;
+    resetName?: (mailboxId: string) => void;
   };
 }
 
@@ -392,6 +396,22 @@ export function MailboxContextMenu({
                 label={t("move_shared_account_down")}
                 onClick={() => handleAction(() => favorites.move(mailbox.id, "down"))}
                 testId="mailbox-move-favorite-down"
+              />
+            )}
+            {target.favorite && favorites.rename && (
+              <ContextMenuItem
+                icon={CursorText}
+                label={t("rename_favorite")}
+                onClick={() => handleAction(() => favorites.rename?.(mailbox.id))}
+                testId="mailbox-rename-favorite"
+              />
+            )}
+            {target.favorite && favorites.resetName && favorites.hasOwnName?.(mailbox.id) && (
+              <ContextMenuItem
+                icon={RotateCcw}
+                label={t("reset_favorite_name")}
+                onClick={() => handleAction(() => favorites.resetName?.(mailbox.id))}
+                testId="mailbox-reset-favorite-name"
               />
             )}
             <ContextMenuItem

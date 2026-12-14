@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -66,6 +66,7 @@ describe('Sidebar favourite folders (#1965)', () => {
       hiddenSharedMailAccounts: {},
       compactSharedMailboxes: false,
       favoriteFolders: {},
+      favoriteFolderNames: {},
       unreadCountStyle: 'count',
     } as never);
   });
@@ -138,6 +139,44 @@ describe('Sidebar favourite folders (#1965)', () => {
     expect(screen.getByTestId('mailbox-favorite')).toHaveTextContent('remove_from_favorites');
     fireEvent.click(screen.getByTestId('mailbox-favorite'));
     expect(favorites()).toEqual(['team-inbox', 'budget']);
+  });
+
+  it("gives a shared mailbox's favourite its own name and the folder's back", async () => {
+    useSettingsStore.setState({ favoriteFolders: { 'a@h': ['inbox', 'team-inbox'] } } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
+
+    fireEvent.contextMenu(favoriteRow('team-inbox'));
+    expect(screen.queryByTestId('mailbox-reset-favorite-name')).toBeNull();
+    fireEvent.click(screen.getByTestId('mailbox-rename-favorite'));
+    const field = await screen.findByRole('textbox');
+    fireEvent.change(field, { target: { value: 'Team' } });
+    fireEvent.submit(field.closest('form')!);
+
+    await waitFor(() => expect(favoriteRow('team-inbox')).toHaveTextContent('Team'));
+    expect(favoriteRow('team-inbox')).not.toHaveTextContent('team@example.org');
+    expect(useSettingsStore.getState().favoriteFolderNames).toEqual({ 'a@h': { 'team-inbox': 'Team' } });
+    // Only the shortcut: the other favourite and the folder itself keep their names.
+    expect(favoriteRow('inbox')).not.toHaveTextContent('Team');
+
+    fireEvent.contextMenu(favoriteRow('team-inbox'));
+    fireEvent.click(screen.getByTestId('mailbox-reset-favorite-name'));
+    expect(favoriteRow('team-inbox')).toHaveTextContent('team@example.org');
+    expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});
+  });
+
+  it('forgets the own name when the folder stops being a favourite', () => {
+    useSettingsStore.setState({
+      favoriteFolders: { 'a@h': ['budget'] },
+      favoriteFolderNames: { 'a@h': { budget: 'Money' } },
+    } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
+    expect(favoriteRow('budget')).toHaveTextContent('Money');
+
+    fireEvent.contextMenu(favoriteRow('budget'));
+    fireEvent.click(screen.getByTestId('mailbox-favorite'));
+    expect(favorites()).toEqual([]);
+    expect(useSettingsStore.getState().favoriteFolderNames).toEqual({});
   });
 
   it('offers no moving in the folder tree, only adding or removing', () => {
