@@ -107,7 +107,7 @@ import { useReadReceipt } from "@/hooks/use-read-receipt";
 import { useEffectiveAttachments, type EffectiveAttachment } from "@/hooks/use-effective-attachments";
 import { useAttachmentActions } from "@/hooks/use-attachment-actions";
 import { openCidPartLink } from "@/lib/cid-part-link";
-import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
+
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
@@ -136,7 +136,7 @@ import { useTour } from "@/components/tour/tour-provider";
 import { findCalendarAttachment } from "@/lib/calendar-invitation";
 import { RecipientCardPopover } from "./recipient-popover";
 
-import { inertBlobType, isFilePreviewable } from "@/lib/file-preview";
+import { isFilePreviewable } from "@/lib/file-preview";
 import { downloadAllowed } from "@/lib/download-guard";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { canPickFolder } from "@/lib/attachments/save-to-folder";
@@ -158,8 +158,8 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
-import { useAttachmentDrag, isDragOutSupported, type AttachmentDragSource } from "@/hooks/use-attachment-drag";
-import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isDragOutSupported } from "@/hooks/use-attachment-drag";
+
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { useRemoteContentBlockedByOrg, useRemoteContentHeldBack } from "@/hooks/use-third-party-mode";
@@ -173,6 +173,7 @@ import { replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConver
 import { readerBarActions } from "./reader-bar-actions";
 import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
 import { renderReaderSenderHeaders } from "./reader-sender-header";
+import { DraggableAttachmentChip } from "./draggable-attachment-chip";
 import { useReaderSettings } from "./use-reader-settings";
 import { renderDemoWelcome, renderEmptyReader } from "./reader-empty-pane";
 import { useReaderContactCards } from "./use-reader-contact-cards";
@@ -318,65 +319,6 @@ export interface EmailViewerProps {
 function isShownOnScreen(el: HTMLElement): boolean {
   if (typeof el.checkVisibility === 'function') return el.checkVisibility();
   return el.getClientRects().length > 0;
-}
-
-interface DraggableAttachmentChipProps {
-  attachment: EffectiveAttachment;
-  client: IJMAPClient | null;
-  /** Owner accountId for the blob when it lives in a delegated/shared account. */
-  accountId?: string;
-  enabled: boolean;
-  downloadName?: string;
-  children: (dragProps: {
-    draggable: boolean;
-    onPointerEnter: () => void;
-    onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
-    onDragEnd: (e: React.DragEvent<HTMLDivElement>) => void;
-    onCopyAsFile?: () => Promise<boolean>;
-  }) => React.ReactNode;
-}
-
-function DraggableAttachmentChip({ attachment, client, accountId, enabled, downloadName, children }: DraggableAttachmentChipProps) {
-  const source = useMemo<AttachmentDragSource>(() => ({
-    name: downloadName || attachment.name || 'download',
-    type: attachment.type || 'application/octet-stream',
-    // A decrypted attachment doesn't go through the app's temporary folder or the clipboard: it
-    // stays with the browser's drag, which only writes it where the user drops it.
-    ...(attachment.decryptedAttachment ? {} : {
-      getBlob: async () => {
-        if (attachment.blobId && client) {
-          return client.fetchBlob(attachment.blobId, downloadName || attachment.name || undefined, attachment.type, accountId).catch(() => null);
-        }
-        const bytes = attachment.tnefData;
-        if (!bytes || bytes.byteLength === 0) return null;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return new Blob([buffer], { type: inertBlobType(attachment.type) });
-      },
-    }),
-    getBlobUrl: async () => {
-      if (attachment.blobId && client) {
-        try {
-          return await client.fetchBlobAsObjectUrl(attachment.blobId, downloadName || attachment.name || undefined, attachment.type, accountId);
-        } catch {
-          return null;
-        }
-      }
-      if (attachment.tnefData) {
-        const bytes = attachment.tnefData;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return URL.createObjectURL(new Blob([buffer], { type: inertBlobType(attachment.type) }));
-      }
-      if (attachment.decryptedAttachment) {
-        const bytes = getAttachmentContentBytes(attachment.decryptedAttachment);
-        if (!bytes || bytes.byteLength === 0) return null;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return URL.createObjectURL(new Blob([buffer], { type: inertBlobType(attachment.type) }));
-      }
-      return null;
-    },
-  }), [attachment, client, accountId, downloadName]);
-  const drag = useAttachmentDrag(source, enabled);
-  return <>{children(drag)}</>;
 }
 
 const NO_BODY_SELECTION = { text: '' };
