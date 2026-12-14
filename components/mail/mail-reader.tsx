@@ -46,9 +46,10 @@ export interface MailReaderProps {
   handleCancelScheduledSend: (email: Email) => Promise<void>;
   handleDelete: (emailToDelete?: Email | null) => Promise<void>;
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
+  deleteReaderConversationEmail: (email: Email, source: EmailBlobContext) => void;
   handleDownloadAttachment: (blobId: string, name: string, type?: string | undefined, forceDownload?: boolean | undefined, source?: EmailBlobContext | undefined) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
-  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, { underMessage, replyAllTo }?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
+  handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
   handleEmailSelect: (email: { id: string; } & Partial<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>, opts?: { cursor?: boolean | undefined; } | undefined) => Promise<OpenEmailOutcome>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
@@ -119,7 +120,7 @@ export function renderMailReader({
   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled, cancelScheduledForEdit, client,
   composerNode, currentMailboxName, cursorOnly, deepLinkPane, discardReplyDraft, discardingDraftIds,
   dockedReply, emptyPaneBesideList, fullscreenReading, handleArchive, handleCancelScheduledSend, handleDelete,
-  handleDeleteConversation, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
+  handleDeleteConversation, deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
   handleForward, handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut, handleNavigateNext,
   handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleSaveQuickReplyDraft, handleSetTag,
@@ -221,6 +222,7 @@ export function renderMailReader({
           const full = e.bodyValues ? e : await handleLoadConversationEmail(e);
           await handleForward(full ?? e);
         } : undefined}
+        onDeleteConversationEmail={readerConversationView ? deleteReaderConversationEmail : undefined}
         mvInlineComposer={mvInlineReply ? <MvComposeInline onPopOut={handleMvPopOut}>{composerNode}</MvComposeInline> : undefined}
         replyComposerOpen={dockedReply}
         replyDraft={replyDraft && selectedEmail && replyDraft.emailId === selectedEmail.id && !discardingDraftIds.has(replyDraft.draft.id) ? {

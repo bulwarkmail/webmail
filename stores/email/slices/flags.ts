@@ -302,7 +302,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       return true;
     },
 
-    markEmailKeyword: async (client, emailId, keyword, source) => {
+    markEmailKeyword: async (client, emailId, keyword, source, clear = []) => {
       // Single-flag counterpart of setEmailKeywords ($answered / $forwarded /
       // $mdnsent). Same routing, same reason: an unrouted write against the
       // reaching client's primary account is a silent no-op on a shared/group
@@ -313,7 +313,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         && useSettingsStore.getState().markReadOnReply !== false;
       const added = alsoRead ? [keyword, KEYWORD_SEEN] : [keyword];
       if (emailHooks.onBeforeEmailKeywordChange.size > 0
-        && !(await emailHooks.onBeforeEmailKeywordChange.intercept({ emailIds: [emailId], added, removed: [] }))) {
+        && !(await emailHooks.onBeforeEmailKeywordChange.intercept({ emailIds: [emailId], added, removed: clear }))) {
         return;
       }
       // A source says where the message is: its login's client, or the caller's
@@ -328,13 +328,16 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       } else if (source) target = { client, accountId: source.accountId };
       else target = resolveKeywordActionContext(emailId, client);
       const { client: actionClient, accountId } = target;
+      // Taken off in the same write, so no one sees the message in between.
+      const cleared = Object.fromEntries(clear.map((name) => [keywordPointer(name), null]));
       if (!alsoRead) {
-        await actionClient.setKeyword(emailId, keyword, accountId);
-        void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+        if (clear.length > 0) await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, ...cleared }, accountId);
+        else await actionClient.setKeyword(emailId, keyword, accountId);
+        void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: clear });
         return;
       }
       const epoch = currentStoreEpoch();
-      await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, [keywordPointer(KEYWORD_SEEN)]: true }, accountId);
+      await actionClient.batchUpdateKeywords([emailId], { [keywordPointer(keyword)]: true, [keywordPointer(KEYWORD_SEEN)]: true, ...cleared }, accountId);
       // The listed row and the unread counters follow, as when the message is
       // marked read. Only a row that is surely this message: by its login when
       // the source names one, else the one id in the list. The write is done;
@@ -356,13 +359,15 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
           }
         }
         if (row) {
-          get().setEmailKeywordsLocal(emailId, { ...row.keywords, [keyword]: true, [KEYWORD_SEEN]: true }, rowKey, rowSource);
+          const next: Record<string, boolean> = { ...row.keywords, [keyword]: true, [KEYWORD_SEEN]: true };
+          for (const name of clear) delete next[name];
+          get().setEmailKeywordsLocal(emailId, next, rowKey, rowSource);
           if (!row.keywords?.[KEYWORD_SEEN]) refillAfterKeywordChange(get, client, [KEYWORD_SEEN]);
         }
       } catch (error) {
         console.warn('Replied message not updated in the list:', error);
       }
-      void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: [] });
+      void emailHooks.onEmailKeywordChange.emit({ emailIds: [emailId], added, removed: clear });
     },
 
     setEmailKeywords: async (client, emailId, keywords, emailKey): Promise<boolean> => {

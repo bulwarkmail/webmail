@@ -53,8 +53,12 @@ describe('api.crypto.getPublicKeyFromWKD', () => {
   });
 
   it('asks the recipient\'s domain with the mode off', async () => {
-    fetchSpy.mockImplementationOnce(async () => new Response('', { status: 404 }));
+    fetchSpy.mockImplementation(async () => new Response('', { status: 404 }));
     await dispatchApiCall(pgp, 'crypto.getPublicKeyFromWKD', ['joe@vendor.example'], { privileged: true });
-    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/^https:\/\/openpgpkey\.vendor\.example\//);
+    // The server makes the request to the domain (key servers send no CORS
+    // headers); the client sends the parts of the address, not a URL.
+    const [path, init] = fetchSpy.mock.calls[0] as unknown as [unknown, RequestInit];
+    expect(String(path)).toMatch(/\/api\/wkd-lookup$/);
+    expect(JSON.parse(init.body as string)).toMatchObject({ domain: 'vendor.example', variant: 0 });
   });
 });

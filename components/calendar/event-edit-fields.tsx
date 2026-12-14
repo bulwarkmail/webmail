@@ -37,6 +37,8 @@ import { cn } from "@/lib/cn";
 import { EventAttachmentList } from "./event-attachments";
 import { RecurrenceSelect } from "@/components/calendar/recurrence-field";
 import type { EventForm } from "@/components/calendar/event-modal";
+import { CategoryComboBox } from "@/components/contacts/category-combo-box";
+import { useTranslations } from "next-intl";
 
 /**
  * One line of the editor: the field's icon in the gutter, the field beside
@@ -365,8 +367,11 @@ function EventMoreOptions({ form }: { form: EventForm }) {
   const { userIsOrganizer } = form.permissions;
   const {
     freeBusyStatus, setFreeBusyStatus, showAsPickedRef, privacy, setPrivacy, status, setStatus, color,
-    setColor,
+    setColor, keywordsStr, setKeywordsStr, categoryDraft, setCategoryDraft,
   } = form.when;
+  const { knownCategories } = form.categories;
+  // The Categories field speaks as the contacts form's does.
+  const tContacts = useTranslations("contacts.form");
   const { calendarId, privacyEditable } = form.calendar;
   const { recurrence } = form.repeat;
   const {
@@ -520,6 +525,22 @@ function EventMoreOptions({ form }: { form: EventForm }) {
               </button>
               <CalendarColorPicker value={color ?? ""} onChange={setColor} allowCustom />
             </div>
+          </div>
+
+          {/* The event's categories (#1820), a series' for all its occurrences. */}
+          <div>
+            <span className="text-sm font-medium mb-1 block">{tContacts("categories")}</span>
+            <CategoryComboBox
+              keywordsStr={keywordsStr}
+              onChange={setKeywordsStr}
+              inputValue={categoryDraft}
+              onInputChange={setCategoryDraft}
+              allKeywords={knownCategories}
+              placeholder={tContacts("categories_placeholder")}
+              hint={tContacts("categories_hint")}
+              addLabel={tContacts("category_add")}
+            />
+            {recurrence !== "none" && <p className="text-xs text-muted-foreground mt-1">{t("form.visibility_series")}</p>}
           </div>
 
           {/* Only the organizer changes the files: an attendee's copy would

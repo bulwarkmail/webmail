@@ -1,25 +1,26 @@
 // Host side of api.templates, api.identities and api.vacation: the message
 // templates (the active account's own: in the account on Stalwart 1.0, in the
 // browser and synced with the settings elsewhere), the sender
-// identities and the out-of-office reply. Changes go through the same stores
+// identities (changed, or reloaded from the server) and the out-of-office reply. Changes go through the same stores
 // and the same HTML sanitising as Settings, so what a plugin saves is held to
 // the rules a user's own edit is.
 
 import type {
-  IdentityView, TemplateInput, VacationInput, VacationView, TemplateView,
+  IdentityView, InstalledPlugin, TemplateInput, VacationInput, VacationView, TemplateView,
 } from '../plugin-types';
 import type { EmailAddress, Identity } from '../jmap/types';
 import type { ApiMethods } from './api-method';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { usePolicyStore } from '@/stores/policy-store';
 import { updateIdentityWithHooks, useIdentityStore } from '@/stores/identity-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { identityToView, templateToView, vacationToView } from '../plugin-projection';
 import { sanitizePluginBodyHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import { isPeriodBoundary } from '../sieve/period';
 import {
-  addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient,
+  addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient, withinRate,
 } from './host-api-input';
 
 // ─── Templates ────────────────────────────────────────────────
@@ -171,6 +172,29 @@ export async function doIdentitiesUpdate(id: unknown, patch: unknown): Promise<I
   return identityToView({ ...identity, ...updates } as Identity);
 }
 
+/** Identity reloads one plugin may ask for in a minute; each is a request to the mail server. */
+export const IDENTITY_REFRESHES_PER_MINUTE = 10;
+
+/**
+ * Reload the sender identities from the mail server, as opening Settings >
+ * Addresses does, for a plugin that just added an address to the account.
+ * Resolves to the identities as api.user.getIdentities() returns them, once
+ * the composer and Settings have them too.
+ */
+export async function doIdentitiesRefresh(plugin: InstalledPlugin): Promise<Identity[]> {
+  const method = 'identities.refresh';
+  sessionClient(method);
+  if (!withinRate('identities-refresh', plugin.id, IDENTITY_REFRESHES_PER_MINUTE)) {
+    throw new Error(`${method}: at most ${IDENTITY_REFRESHES_PER_MINUTE} reloads a minute`);
+  }
+  try {
+    await useAuthStore.getState().refreshIdentities({ throwOnError: true });
+  } catch (error) {
+    throw new Error(`${method}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
+  return useIdentityStore.getState().identities;
+}
+
 // ─── Vacation ─────────────────────────────────────────────────
 
 const MAX_VACATION_SUBJECT = 500;
@@ -257,4 +281,6 @@ export const SETTINGS_METHODS: ApiMethods = {
   'templates.delete': { permission: 'templates:write', run: (_plugin, args) => { doTemplatesDelete(args[0]); } },
   // Sender identities: name, reply-to and signatures, never the address.
   'identities.update': { permission: 'identity:write', run: (_plugin, args) => doIdentitiesUpdate(args[0], args[1]) },
+  // Reload them from the server after a plugin added an address.
+  'identities.refresh': { permission: 'identity:read', run: (plugin) => doIdentitiesRefresh(plugin) },
 };

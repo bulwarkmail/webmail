@@ -69,6 +69,8 @@ export interface ReaderSenderHeaderProps {
   blobSource?: EmailBlobContext;
   devices: { noPrint: boolean };
   handlePrint: () => void;
+  /** Delete in the open message's ⋮ in a conversation: this message alone (#2124). */
+  onDelete?: () => void;
 }
 
 /** A round icon button on the sender's line: answering from the top of the message. */
@@ -99,7 +101,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint,
+    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete,
   } = p;
   const [reply, replyAll, forward] = barActions.replies;
   // In a conversation, a click on the sender line folds the open
@@ -232,6 +234,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                             email={email}
                             blobSource={blobSource}
                             onPrint={devices.noPrint ? undefined : () => handlePrint()}
+                            onDelete={onDelete}
                           />
                         )}
                       </span>

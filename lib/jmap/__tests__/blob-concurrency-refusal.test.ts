@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { JMAPClient } from '../client';
+
+// A message with more inline images than the server's maxConcurrentRequests
+// showed some of them blank: Stalwart refuses the surplus downloads with a
+// 400 limit error, and the download was not tried again. (#2071)
+describe('a download the server refused for being one too many in parallel', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const refusal = () => new Response(
+    JSON.stringify({ type: 'urn:ietf:params:jmap:error:limit', limit: 'maxConcurrentRequests', status: 400 }),
+    { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+
+  function clientWith(answers: Array<() => Response>, quirks?: { replayConcurrencyRefusals: boolean }) {
+    const fetch = vi.fn(async () => (answers.shift() ?? (() => new Response('png bytes', { status: 200 })))());
+    vi.stubGlobal('fetch', fetch);
+    const client = JMAPClient.withBearer('https://mail.example.test', 'token', 'alice');
+    const fields = client as unknown as { downloadUrl: string; accountId: string; hooks: { quirks?: unknown } };
+    fields.downloadUrl = 'https://mail.example.test/d/{accountId}/{blobId}/{name}?accept={type}';
+    fields.accountId = 'a';
+    if (quirks) fields.hooks.quirks = quirks;
+    return { client, fetch };
+  }
+
+  it('is replayed after a short wait', async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = clientWith([refusal, refusal]);
+    const blob = client.fetchBlob('b1', 'logo.png', 'image/png');
+    await vi.runAllTimersAsync();
+    expect(await (await blob).text()).toBe('png bytes');
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('still fails after the last replay', async () => {
+    vi.useFakeTimers();
+    const { client } = clientWith([refusal, refusal, refusal, refusal, refusal]);
+    const blob = client.fetchBlob('b1', 'logo.png', 'image/png');
+    const outcome = blob.then(() => 'loaded', (error: Error) => error.message);
+    await vi.runAllTimersAsync();
+    expect(await outcome).toBe('Failed to fetch blob: 400');
+  });
+
+  it('is not replayed when the quirk is off, nor for another 400', async () => {
+    const { client, fetch } = clientWith([refusal], { replayConcurrencyRefusals: false });
+    await expect(client.fetchBlob('b1')).rejects.toThrow('Failed to fetch blob: 400');
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    const other = clientWith([() => new Response('{"type":"urn:ietf:params:jmap:error:notRequest"}', { status: 400 })]);
+    await expect(other.client.fetchBlob('b1')).rejects.toThrow('Failed to fetch blob: 400');
+    expect(other.fetch).toHaveBeenCalledTimes(1);
+  });
+});

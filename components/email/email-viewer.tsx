@@ -265,6 +265,8 @@ export interface EmailViewerProps {
   onReplyAllConversationEmail?: (email: Email) => void;
   /** Forward on a message of the conversation. */
   onForwardConversationEmail?: (email: Email) => void;
+  /** Delete in a conversation message's ⋮, the open one's too: that message alone (#2124). */
+  onDeleteConversationEmail?: (email: Email, source: EmailBlobContext) => void;
   /** Mountain View: a reply being written in place, shown under the conversation instead of the reply buttons. */
   mvInlineComposer?: React.ReactNode;
   /** A reply or forward to this message is open under it: no quick reply box as well. */
@@ -362,6 +364,7 @@ export function EmailViewer({
   onReplyConversationEmail,
   onReplyAllConversationEmail,
   onForwardConversationEmail,
+  onDeleteConversationEmail,
   mvInlineComposer,
   replyComposerOpen,
   replyDraft,
@@ -527,6 +530,9 @@ export function EmailViewer({
   // none). Hold the message back instead of drawing it alone and then pushing
   // it down under the earlier messages.
   const mvAwaitingConversation = !!mvConversationPending && conversationViewer && mvOpenIndex < 0;
+  const conversationSource = (target: Email) => (target.sourceClientAccountId || target.sourceAccountId
+    ? resolveEmailBlobContext(target, client)
+    : blobSource ?? resolveEmailBlobContext(target, client));
   const renderMvExpanded = (target: Email) => (
     <MvExpandedConversationCard
       email={target}
@@ -537,10 +543,9 @@ export function EmailViewer({
       onReply={onReplyConversationEmail}
       onReplyAll={onReplyAllConversationEmail}
       onForward={onForwardConversationEmail}
+      onDelete={onDeleteConversationEmail ? (e) => onDeleteConversationEmail(e, conversationSource(e)) : undefined}
       shortDates={!mvViewer}
-      blobSource={target.sourceClientAccountId || target.sourceAccountId
-        ? resolveEmailBlobContext(target, client)
-        : blobSource ?? resolveEmailBlobContext(target, client)}
+      blobSource={conversationSource(target)}
       onDownloadAttachment={(blobId, name, type, source) => onDownloadAttachment?.(blobId, name, type, false, source)}
       compact={mvMobileViewer}
       // Called by the conversation run while it renders, after `readingCard` is set.
@@ -1793,6 +1798,9 @@ export function EmailViewer({
         savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
         showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
         dismissUnsubBanner, blobSource, devices, handlePrint,
+        onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
+          ? () => onDeleteConversationEmail(email, conversationSource(email))
+          : undefined,
       })}
 
         <PluginSlot name="reader-below-subject" className="w-full bg-background" extraProps={pluginEmailProps} />

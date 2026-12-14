@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
-import { Code, MoreVertical, Printer } from "@/components/icons";
+import { Code, MoreVertical, Printer, Trash2 } from "@/components/icons";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
@@ -22,6 +22,8 @@ interface ConversationMessageMenuProps {
   blobSource?: EmailBlobContext;
   /** Prints this message alone. Left out: no Print (the organisation turned printing off). */
   onPrint?: () => void;
+  /** Deletes this message alone, the rest of the conversation stays (#2124). */
+  onDelete?: () => void;
   /** The look of the ⋮ button, to match the buttons next to it. */
   className?: string;
   iconClassName?: string;
@@ -47,7 +49,7 @@ export function useConversationMessageSource(email: Email, blobSource?: EmailBlo
  * One conversation message's own ⋮: what applies to that message rather
  * than the whole conversation.
  */
-export function ConversationMessageMenu({ email, blobSource, onPrint, className, iconClassName, renderExtraActions }: ConversationMessageMenuProps) {
+export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, className, iconClassName, renderExtraActions }: ConversationMessageMenuProps) {
   const t = useTranslations("email_viewer");
   const menu = useContextMenu<null>();
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
@@ -55,7 +57,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, className,
   const [sourceTarget, setSourceTarget] = useState<{ emailId: string; blobId: string; route: EmailBlobContext } | null>(null);
   const sourceOpen = canViewSource && sourceTarget?.emailId === email.id
     && sourceTarget.blobId === email.blobId && sourceTarget.route === source;
-  if (!onPrint && !canViewSource && !renderExtraActions) return null;
+  if (!onPrint && !canViewSource && !onDelete && !renderExtraActions) return null;
   return (
     <>
       <button
@@ -93,6 +95,15 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, className,
           />
         )}
         {renderExtraActions?.(menu.closeContextMenu)}
+        {onDelete && (
+          <ContextMenuItem
+            icon={Trash2}
+            label={t("delete")}
+            testId="conversation-message-delete"
+            destructive
+            onClick={() => { menu.closeContextMenu(); onDelete(); }}
+          />
+        )}
       </ContextMenu>
       {sourceOpen && (
         <ViewSourceDialog

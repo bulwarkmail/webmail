@@ -109,6 +109,8 @@ export function CalendarToolbar({
 }: CalendarToolbarProps) {
   const t = useTranslations("calendar");
   const tCommon = useTranslations("common");
+  const tBooking = useTranslations("booking_pages");
+  const tPolls = useTranslations("meeting_polls");
   const {
     weekStartsOn,
     formatMonthYear,
@@ -180,8 +182,8 @@ export function CalendarToolbar({
         <MoreVertical />
       </ToolbarButton>
       <ContextMenu ref={moreMenuRef} isOpen={moreMenu.isOpen} position={moreMenu.position} onClose={closeMoreMenu}>
-        {onBookings && <ContextMenuItem icon={CalendarDot} label="Booking pages" onClick={pick(onBookings)} />}
-        {onPolls && <ContextMenuItem icon={CalendarDot} label="Meeting polls" onClick={pick(onPolls)} />}
+        {onBookings && <ContextMenuItem icon={CalendarDot} label={tBooking("title")} onClick={pick(onBookings)} />}
+        {onPolls && <ContextMenuItem icon={CalendarDot} label={tPolls("title")} onClick={pick(onPolls)} />}
         {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={pick(onImport)} />}
         {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={pick(onSubscribe)} />}
         {onRefresh && (onImport || onSubscribe) && <ContextMenuSeparator />}
@@ -193,8 +195,8 @@ export function CalendarToolbar({
   // The same entries in the phone header's ⋮.
   const phoneMenuItems = hasMoreMenu ? (close: () => void) => (
     <>
-      {onBookings && <ContextMenuItem icon={CalendarDot} label="Booking pages" onClick={() => { close(); onBookings(); }} />}
-      {onPolls && <ContextMenuItem icon={CalendarDot} label="Meeting polls" onClick={() => { close(); onPolls(); }} />}
+      {onBookings && <ContextMenuItem icon={CalendarDot} label={tBooking("title")} onClick={() => { close(); onBookings(); }} />}
+      {onPolls && <ContextMenuItem icon={CalendarDot} label={tPolls("title")} onClick={() => { close(); onPolls(); }} />}
       {onImport && <ContextMenuItem icon={Upload} label={t("toolbar.import")} onClick={() => { close(); onImport(); }} />}
       {onSubscribe && <ContextMenuItem icon={Rss} label={t("toolbar.subscribe")} onClick={() => { close(); onSubscribe(); }} />}
       {onRefresh && <ContextMenuItem icon={RefreshCw} label={tCommon("refresh")} onClick={() => { close(); onRefresh(); }} />}

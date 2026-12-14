@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
+import { addDays, endOfDay, format, isSameDay, parseISO, startOfDay } from "date-fns";
 import {
   CalendarEvent as CalendarIcon,
   ChevronLeft,
@@ -390,7 +390,7 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
             />
             <div className="min-w-0 flex-1">
               <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
-              {task.due && <div className="text-xs text-muted-foreground">{format(new Date(task.due), "PP")}</div>}
+              {task.due && <div className="text-xs text-muted-foreground">{format(parseISO(task.due), "PP")}</div>}
             </div>
           </div>
         ))}

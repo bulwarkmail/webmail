@@ -134,4 +134,29 @@ describe('auth-store refreshIdentities', () => {
     expect(useAuthStore.getState().primaryIdentity?.id).toBe('usera');
     expect(useIdentityStore.getState().identities.map((i) => i.id)).toEqual(['usera', 'team']);
   });
+  it('drops the list when another account became active while it loaded', async () => {
+    useIdentityStore.setState({ identities: [makeIdentity({ id: 'b1', email: 'b@example.org' })] });
+    let answer: (list: unknown[]) => void = () => {};
+    useAuthStore.setState({
+      client: { getIdentities: () => new Promise((resolve) => { answer = resolve; }) } as never,
+      username: 'a@example.org',
+    });
+
+    const pending = useAuthStore.getState().refreshIdentities();
+    useAuthStore.setState({ client: { getIdentities: async () => [] } as never, username: 'b@example.org' });
+    answer([makeIdentity({ id: 'a1', email: 'a@example.org' })]);
+    await pending;
+
+    expect(useIdentityStore.getState().identities.map((i) => i.id)).toEqual(['b1']);
+  });
+
+  it('keeps a failure quiet unless the caller waits for the list', async () => {
+    useAuthStore.setState({
+      client: { getIdentities: async () => { throw new Error('offline'); } } as never,
+      username: 'a@example.org',
+    });
+
+    await expect(useAuthStore.getState().refreshIdentities()).resolves.toBeUndefined();
+    await expect(useAuthStore.getState().refreshIdentities({ throwOnError: true })).rejects.toThrow('offline');
+  });
 });

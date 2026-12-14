@@ -16,6 +16,9 @@ import { useAccountStore } from '@/stores/account-store';
 /** How often onInterval fires. */
 export const PLUGIN_INTERVAL_MS = 60_000;
 
+/** Waits between further plugin starts while a start keeps meeting a 401. */
+export const PLUGIN_START_RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
+
 type SelectionSource = 'email-body' | 'composer' | 'task-detail' | 'event-detail' | 'other';
 
 function selectionSource(anchorEl: Element | null): { source: SelectionSource; emailId?: string } {
@@ -142,6 +145,30 @@ export function PluginAppEvents() {
     if (!signedIn || !tokenExpiresAt || usePluginStore.getState().initialized) return;
     void usePluginStore.getState().initializePlugins();
   }, [signedIn, tokenExpiresAt]);
+
+  // When the browser dropped its session cookies (a phone app reopened after
+  // Android closed it), the per-session sign-in context is restored only after
+  // the token renewal. Both starts above then meet a 401 from /api/plugins and
+  // nothing starts the plugins until the next renewal, hours later. Try again
+  // a few times while they are not started.
+  useEffect(() => {
+    if (!signedIn || pluginsReady) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const retry = (attempt: number) => {
+      if (attempt >= PLUGIN_START_RETRY_MS.length) return;
+      timer = setTimeout(async () => {
+        if (stopped || usePluginStore.getState().initialized) return;
+        await usePluginStore.getState().initializePlugins();
+        if (!stopped) retry(attempt + 1);
+      }, PLUGIN_START_RETRY_MS[attempt]);
+    };
+    retry(0);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [signedIn, pluginsReady]);
 
   const readyFired = useRef(false);
   useEffect(() => {
