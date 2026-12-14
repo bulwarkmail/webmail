@@ -30,6 +30,8 @@ export function snapshotHostFeatures(plugin?: InstalledPlugin): HostFeaturesView
     ...(plugin && pluginHasPermission(plugin, 'email:render-takeover') ? { blockExternalContent: true } : {}),
     // Bulwark's own notes and assignment in team mailboxes (organisation.teamMailboxes).
     teamMailboxes: anyTeamMailboxOn(),
+    // The Files search bar asks onProvideFileSearchResults (lib/plugin-file-search-results.ts).
+    fileSearchResults: true,
   };
 }
 
