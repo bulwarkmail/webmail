@@ -4,7 +4,7 @@ import { groupEventsByDay, type AgendaDay } from "@/lib/calendar-event-days";
 import { useCalendarMap } from "./use-grid-days";
 import { useMemo, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { addDays, format, isSameDay, parseISO } from "date-fns";
+import { addDays, format, isSameDay } from "date-fns";
 import type { Calendar, CalendarEvent, CalendarTask } from "@/lib/jmap/types";
 import { useCalendarStore } from "@/stores/calendar-store";
 import type { CalendarViewMode } from "@/stores/calendar/types";
@@ -32,7 +32,7 @@ import {
 } from "@/lib/calendar-utils";
 import { formatDisplayHour, resolveDisplayHours, type DisplayHours } from "@/lib/calendar-display-range";
 import { useWeekDays, useAllDayLayout } from "./use-week-layout";
-import { groupTasksByDueDay } from "@/lib/calendar-tasks";
+import { groupTasksByDueDay, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { eventOrganizer, getParticipantList, isDeclinedByUser } from "@/lib/calendar-participants";
 import { findMeetingLink, primaryLocationName } from "@/lib/event-links";
 import { descriptionAsText } from "@/lib/calendar-description";
@@ -240,9 +240,10 @@ function MonthPrint({
   // Repeating tasks on each day of the sheet, as on the grid.
   const firstDay = gridDays[0]?.getTime();
   const lastDay = gridDays[gridDays.length - 1]?.getTime();
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
   const tasksByDate = useMemo(
-    () => groupTasksByDueDay(gridTasks, firstDay !== undefined && lastDay !== undefined ? { start: new Date(firstDay), end: new Date(lastDay) } : undefined),
-    [gridTasks, firstDay, lastDay],
+    () => groupTasksByDueDay(gridTasks, firstDay !== undefined && lastDay !== undefined ? { start: new Date(firstDay), end: new Date(lastDay) } : undefined, "display", taskTimeZone),
+    [gridTasks, firstDay, lastDay, taskTimeZone],
   );
   const capacity = monthCellCapacity(weeks.length, "landscape");
   const columns = { gridTemplateColumns: "repeat(7, minmax(0, 1fr))" };
@@ -427,9 +428,10 @@ function TimeGridPrint({
   const hourMarks = Array.from({ length: span / 60 }, (_, i) => hours.startMinutes / 60 + i);
 
   const { allDaySegments, dayEventRows } = useAllDayLayout(events, allDays, days, shownIndexByDay);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
   const tasksByDay = useMemo(
-    () => groupTasksByDueDay(tasks, allDays.length ? { start: allDays[0], end: allDays[allDays.length - 1] } : undefined),
-    [tasks, allDays],
+    () => groupTasksByDueDay(tasks, allDays.length ? { start: allDays[0], end: allDays[allDays.length - 1] } : undefined, "display", taskTimeZone),
+    [tasks, allDays, taskTimeZone],
   );
   const allDayLanes = days.reduce(
     (lanes, day, index) => Math.max(lanes, dayEventRows[index] + (tasksByDay.get(format(day, "yyyy-MM-dd"))?.length ?? 0)),
@@ -642,7 +644,7 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
       {tasks.map((task) => {
         const done = task.progress === "completed";
         const calendar = calendars.find((c) => task.calendarIds[c.id]);
-        const due = task.due ? parseISO(task.due) : null;
+        const due = taskDueDisplayDate(task);
         const dueLabel = due && !isNaN(due.getTime())
           ? intlFormatter.dateTime(due, task.showWithoutTime
             ? { weekday: "short", day: "numeric", month: "short", year: "numeric" }

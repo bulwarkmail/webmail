@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { forEachEventDay } from "@/lib/calendar-event-days";
 import { isTimedEventFullDayOnDate } from "@/lib/calendar-utils";
 import { groupTasksByDueDay } from "@/lib/calendar-tasks";
+import { useSettingsStore } from "@/stores/settings-store";
 import type { CalendarEvent, Calendar, CalendarTask } from "@/lib/jmap/types";
 import type { RevealTime } from "@/hooks/use-display-hours";
 import type { MoveEventHandler } from "@/hooks/use-time-grid-interactions";
@@ -81,6 +82,10 @@ export function useGridDays({ events, calendars, tasks }: TimeGridProps, days: D
     };
   }, [days]);
 
-  const tasksByDay = useMemo(() => groupTasksByDueDay(tasks, dayRange), [tasks, dayRange]);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
+  const tasksByDay = useMemo(
+    () => groupTasksByDueDay(tasks, dayRange, "display", taskTimeZone),
+    [tasks, dayRange, taskTimeZone],
+  );
   return { calendarMap, eventsByDay, tasksByDay };
 }

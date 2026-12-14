@@ -13,7 +13,13 @@ import { formStart, formatDateInput, formatTimeInput } from "@/lib/calendar-even
 import type { Calendar, CalendarEventAlert, CalendarTask } from "@/lib/jmap/types";
 import { withOwnAlertIds, offsetToAlertUnit } from "@/lib/calendar-alerts";
 import { RecurrenceEditor } from "./recurrence-editor";
-import { displayNow } from "@/lib/timezone";
+import {
+  displayNow,
+  getEffectiveTimeZone,
+  isValidTimeZone,
+  moveLocalDateTime,
+} from "@/lib/timezone";
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { useAccountStore } from "@/stores/account-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
@@ -146,9 +152,18 @@ function useTaskFields({
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const links = useMemo(() => taskLinkEntries(task, typeof window === "undefined" ? "" : window.location.origin), [task]);
-  const [dueDate, setDueDate] = useState(task?.due ? formatDateInput(parseISO(task.due)) : "");
-  const [dueTime, setDueTime] = useState(task?.due && !task.showWithoutTime ? formatTimeInput(parseISO(task.due)) : "");
-  const [showTime, setShowTime] = useState(task?.due ? !task.showWithoutTime : false);
+  const [initialDue] = useState(() => {
+    const display = task ? taskDueDisplayDate(task) : null;
+    return {
+      date: display ? formatDateInput(display) : "",
+      time: display && !task?.showWithoutTime ? formatTimeInput(display) : "",
+      showTime: task?.due ? !task.showWithoutTime : false,
+      timeZone: getEffectiveTimeZone(),
+    };
+  });
+  const [dueDate, setDueDate] = useState(initialDue.date);
+  const [dueTime, setDueTime] = useState(initialDue.time);
+  const [showTime, setShowTime] = useState(initialDue.showTime);
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
   const [calendarId, setCalendarId] = useState(() => {
@@ -193,7 +208,7 @@ function useTaskFields({
   return {
     task, onSave, onDelete, onClose, isMobile, onAddSubtask, t, tUx, tP2, tCommon, setHeader,
     closeFirst, id, isEdit, titleRef, pluginTaskProps, writableCalendars, newParent, shownParent,
-    title, setTitle, description, setDescription, links, dueDate, setDueDate, dueTime, setDueTime,
+    title, setTitle, description, setDescription, links, initialDue, dueDate, setDueDate, dueTime, setDueTime,
     showTime, setShowTime, priority, setPriority, progress, setProgress, calendarId, setCalendarId,
     calendarOptions, recurrenceField, recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave,
@@ -206,7 +221,7 @@ type TaskForm = ReturnType<typeof useTaskFields>;
 
 function taskChanges(form: TaskForm) {
   const {
-    task, isEdit, newParent, title, description, dueDate, dueTime, showTime, priority, progress,
+    task, isEdit, newParent, title, description, initialDue, dueDate, dueTime, showTime, priority, progress,
     calendarId, recurrence, customRule, recurrenceTouched, alertOption, alertTouched,
   } = form;
 
@@ -220,6 +235,20 @@ function taskChanges(form: TaskForm) {
       due = dueDate;
       showWithoutTime = true;
     }
+  }
+
+  // Keep the original LocalDateTime when the due fields were not edited.
+  // Otherwise translate the displayed wall clock back into the task's zone.
+  const dueChanged =
+    dueDate !== initialDue.date ||
+    dueTime !== initialDue.time ||
+    showTime !== initialDue.showTime;
+
+  if (task && !dueChanged) {
+    due = task.due ?? null;
+    showWithoutTime = task.showWithoutTime;
+  } else if (due && !showWithoutTime && isValidTimeZone(task?.timeZone)) {
+    due = moveLocalDateTime(due, initialDue.timeZone, task.timeZone);
   }
 
   const data: Partial<CalendarTask> = {

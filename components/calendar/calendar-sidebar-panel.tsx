@@ -110,7 +110,11 @@ export function CalendarSidebarPanel({
 
   const pendingTaskCount = useMemo(() => tasks.filter(t => t.progress !== 'completed' && t.progress !== 'cancelled').length, [tasks]);
   // The same rule as the task list's Overdue filter (pim-p2-12).
-  const overdueTaskCount = useMemo(() => tasks.filter(isTaskOverdue).length, [tasks]);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
+  const overdueTaskCount = useMemo(
+    () => tasks.filter(task => isTaskOverdue(task, taskTimeZone)).length,
+    [tasks, taskTimeZone],
+  );
 
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<Calendar>();
 

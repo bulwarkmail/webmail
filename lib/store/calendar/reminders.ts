@@ -9,7 +9,7 @@
  */
 
 import { format, parseISO } from 'date-fns';
-import { buildAlertKey, computeFireTime, computeTaskFireTime, getEffectiveAlerts, parseAlertOffset } from '@/lib/calendar-alerts';
+import { buildAlertKey, computeFireTime, computeTaskFireTime, getEffectiveAlerts, parseAlertOffset, taskDateInstant } from '@/lib/calendar-alerts';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
 import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
@@ -209,7 +209,7 @@ function addAlertsOf(row: { jmap: string; json: string }, calendars: Calendar[],
     if (task.progress === 'completed' || task.progress === 'cancelled') return;
     for (const [alertId, alert] of usableAlerts(task.alerts)) {
       if (alert.acknowledged) continue;
-      const fireTimeMs = computeTaskFireTime(task, alert.trigger);
+      const fireTimeMs = computeTaskFireTime(task, alert.trigger, options.timeZone);
       if (fireTimeMs === null) continue;
       const join = findJoinLink(task as unknown as EventPlaces);
       add({
@@ -223,7 +223,11 @@ function addAlertsOf(row: { jmap: string; json: string }, calendars: Calendar[],
         fireTimeMs,
         title: task.title ?? '',
         start: task.start ?? task.due ?? null,
-        startMs: instant(task.start ?? task.due),
+        startMs: taskDateInstant(
+          task.start ?? task.due,
+          task.timeZone,
+          options.timeZone,
+        ),
         joinUrl: join?.url ?? null,
         joinHost: join?.host ?? null,
         timeZone: task.timeZone ?? null,

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { format, parseISO, eachDayOfInterval, addDays, isSameDay, startOfDay } from "date-fns";
 import { buildWeekSegments, eventRowsByDay } from "@/lib/calendar-utils";
 import { groupTasksByDueDay } from "@/lib/calendar-tasks";
+import { useSettingsStore } from "@/stores/settings-store";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useCalendarStore } from "@/stores/calendar-store";
@@ -78,7 +79,11 @@ export function useMonthWeeks({
     };
   }, [weeks]);
 
-  const tasksByDate = useMemo(() => groupTasksByDueDay(tasks, monthRange), [tasks, monthRange]);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
+  const tasksByDate = useMemo(
+    () => groupTasksByDueDay(tasks, monthRange, "display", taskTimeZone),
+    [tasks, monthRange, taskTimeZone],
+  );
 
   // Phones have room for one letter per weekday: the language's own short
   // form, not the first letters of the name ("اث" for Monday in Arabic).

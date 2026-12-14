@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { addDays, format, nextMonday, parseISO } from "date-fns";
+import { addDays, format, nextMonday } from "date-fns";
 import {
   ContextMenu,
   ContextMenuCheckItem,
@@ -10,7 +10,13 @@ import {
   ContextMenuSubMenu,
 } from "@/components/ui/context-menu";
 import { Calendar as CalendarIcon, CalendarDue, CalendarX, Check, Eye, FolderInput, RotateCcw, Subtask, Sun, Trash2, CalendarDot, CalendarWeek } from "@/components/icons";
-import { displayNow } from "@/lib/timezone";
+import {
+  displayNow,
+  getEffectiveTimeZone,
+  isValidTimeZone,
+  moveLocalDateTime,
+} from "@/lib/timezone";
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
@@ -21,11 +27,25 @@ export type TaskDueChoice = "today" | "tomorrow" | "next-week" | "none";
  * The task's new `due` and `showWithoutTime` for a choice, from today in the display time
  * zone. A task with a time keeps its time on the new day.
  */
-export function dueFor(task: Pick<CalendarTask, "due" | "showWithoutTime">, choice: TaskDueChoice, now: Date = displayNow()): Pick<CalendarTask, "due" | "showWithoutTime"> {
+export function dueFor(task: Pick<CalendarTask, "due" | "showWithoutTime"> & Partial<Pick<CalendarTask, "timeZone">>, choice: TaskDueChoice, now: Date = displayNow()): Pick<CalendarTask, "due" | "showWithoutTime"> {
   if (choice === "none") return { due: null, showWithoutTime: task.showWithoutTime };
   const day = choice === "today" ? now : choice === "tomorrow" ? addDays(now, 1) : nextMonday(now);
   const date = format(day, "yyyy-MM-dd");
-  if (task.due && !task.showWithoutTime) return { due: `${date}T${format(parseISO(task.due), "HH:mm")}:00`, showWithoutTime: false };
+  if (task.due && !task.showWithoutTime) {
+    const display = taskDueDisplayDate({
+      ...task,
+      timeZone: task.timeZone ?? null,
+    });
+
+    if (display) {
+      const localDue = `${date}T${format(display, "HH:mm")}:00`;
+      const due = isValidTimeZone(task.timeZone)
+        ? moveLocalDateTime(localDue, getEffectiveTimeZone(), task.timeZone)
+        : localDue;
+
+      return { due, showWithoutTime: false };
+    }
+  }
   return { due: date, showWithoutTime: true };
 }
 

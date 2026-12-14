@@ -1,5 +1,11 @@
 import { endInstant, shiftInstant } from '@/lib/calendar-zoned-time';
 import { parseISO } from 'date-fns';
+import {
+  fromWallClock,
+  getBrowserTimeZone,
+  isValidTimeZone,
+  parseLocalDateTime,
+} from '@/lib/timezone-core';
 import type {
   CalendarEvent,
   CalendarEventAlert,
@@ -284,7 +290,8 @@ export function getNextAlertFireTime(
   events: CalendarEvent[],
   tasks: CalendarTask[],
   calendars: Calendar[],
-  now: number
+  now: number,
+  floatingZone: string = getBrowserTimeZone()
 ): number | null {
   const fireTimes: number[] = [];
   for (const event of events) {
@@ -301,7 +308,7 @@ export function getNextAlertFireTime(
     if (!task.alerts || task.progress === 'completed' || task.progress === 'cancelled') continue;
     for (const alert of Object.values(task.alerts)) {
       if (alert.action !== 'display' || alert.acknowledged) continue;
-      const fireTimeMs = computeTaskFireTime(task, alert.trigger);
+      const fireTimeMs = computeTaskFireTime(task, alert.trigger, floatingZone);
       if (fireTimeMs !== null && fireTimeMs > now) fireTimes.push(fireTimeMs);
     }
   }
@@ -316,9 +323,38 @@ interface PendingTaskAlert {
   calendarName: string | null;
 }
 
+/**
+ * Resolve a task date to an absolute instant.
+ * Floating dates use the supplied user time zone.
+ * Explicit UTC and offset timestamps retain their meaning.
+ */
+export function taskDateInstant(
+  value: string | null | undefined,
+  timeZone: string | null | undefined,
+  floatingZone: string = getBrowserTimeZone(),
+): number | null {
+  if (!value) return null;
+
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) {
+    const ms = Date.parse(value);
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  const wall = parseLocalDateTime(value);
+  if (!wall) return null;
+
+  // A zone the browser doesn't know (a Windows name, say) reads as floating,
+  // as the task's due date shows.
+  const zone = isValidTimeZone(timeZone) ? timeZone : isValidTimeZone(floatingZone) ? floatingZone : 'UTC';
+  const ms = fromWallClock(wall, zone).getTime();
+
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export function computeTaskFireTime(
   task: CalendarTask,
-  trigger: CalendarOffsetTrigger | CalendarAbsoluteTrigger
+  trigger: CalendarOffsetTrigger | CalendarAbsoluteTrigger,
+  floatingZone: string = getBrowserTimeZone(),
 ): number | null {
   if (trigger['@type'] === 'AbsoluteTrigger') {
     const t = new Date(trigger.when).getTime();
@@ -332,8 +368,8 @@ export function computeTaskFireTime(
   // start; "end" is its due. A task without a start counts from its due (#1328).
   const base = trigger.relativeTo !== 'end' && task.start ? task.start : task.due;
   if (!base) return null;
-  const baseTime = new Date(base).getTime();
-  if (Number.isNaN(baseTime)) return null;
+  const baseTime = taskDateInstant(base, task.timeZone, floatingZone);
+  if (baseTime === null) return null;
   return baseTime + offsetMs;
 }
 
@@ -341,7 +377,8 @@ export function getPendingTaskAlerts(
   tasks: CalendarTask[],
   calendars: Calendar[],
   acknowledgedKeys: Set<string>,
-  now: number
+  now: number,
+  floatingZone: string = getBrowserTimeZone()
 ): PendingTaskAlert[] {
   const pending: PendingTaskAlert[] = [];
 
@@ -355,7 +392,7 @@ export function getPendingTaskAlerts(
       if (alert.action !== 'display') continue;
       if (alert.acknowledged) continue;
 
-      const fireTimeMs = computeTaskFireTime(task, alert.trigger);
+      const fireTimeMs = computeTaskFireTime(task, alert.trigger, floatingZone);
       if (fireTimeMs === null) continue;
       if (fireTimeMs > now) continue;
       if (fireTimeMs <= now - STALE_THRESHOLD_MS) continue;
