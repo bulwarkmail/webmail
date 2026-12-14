@@ -134,6 +134,11 @@ describe('a quoted address that holds an escaped quote and a bracket', () => {
     String.raw`url("\22 )/../../../api/x")`,
     String.raw`url('\')/../../../api/x')`,
     String.raw`url( "\")/../../../api/x" )`,
+    // No escape at all: the bracket inside the string comes first.
+    'url(")/../../../api/x")',
+    "url(')/../../../api/x')",
+    'url(" )/../../../api/x")',
+    'url(  ")/../../../api/x"  )',
   ];
 
   for (const address of ADDRESSES) {
@@ -160,4 +165,31 @@ describe('a quoted address that holds an escaped quote and a bracket', () => {
       expect(loadsOfStyle(kept).join(' '), kept).not.toContain('api/x');
     });
   }
+});
+
+describe('an @import of a sheet', () => {
+  const sheetOf = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    return div.querySelector('style')?.textContent ?? '';
+  };
+
+  it('is taken out when its quoted address starts with a bracket', () => {
+    for (const [mode, block, proxy] of [['blocked', true, null], ['allowed', false, null], ['proxied', false, `${ORIGIN}/api/remote-content/`]] as const) {
+      const { html } = sanitizeEmailBodyForIframe('<style>@import url(")/../api/x.css"); .b{color:red}</style><p class="b">x</p>', block, proxy);
+      const sheet = sheetOf(html);
+      const loads = (transform({ filename: 'mail.css', code: Buffer.from(sheet), analyzeDependencies: true, errorRecovery: true }).dependencies ?? [])
+        .map((dependency) => ('url' in dependency ? dependency.url : dependency.type));
+      expect(loads.join(' '), `${mode}: ${sheet}`).not.toContain('api/x');
+    }
+    expect(withoutAppOriginResources('<style>@import url(")/../api/x.css");</style><p>x</p>')).not.toContain('url(")');
+  });
+
+  it('counts as blocked remote content when white space before its address is written as an escape', () => {
+    for (const address of [String.raw`"\9 https://t.example/x.css"`, String.raw`"\20 https://t.example/x.css"`, String.raw`'\9 //t.example/x.css'`]) {
+      const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(`<style>@import ${address}; .b{color:red}</style><p class="b">x</p>`, true);
+      expect(sheetOf(html), address).not.toContain('t.example');
+      expect(blockedExternalContent, address).toBe(true);
+    }
+  });
 });

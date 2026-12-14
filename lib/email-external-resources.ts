@@ -98,7 +98,7 @@ export function styleElementText(css: string): string {
 // A url() token also ends at the end of the declaration list: a style
 // attribute's last `url(https://t` needs no closing parenthesis. An escaped
 // bracket is part of the address.
-const CSS_URL_BODY = /url\(((?:\\[\s\S]|[^)\\])*)(?:\)|\\?$)/gi;
+const CSS_URL_BODY = /url\(((?:\\[\s\S]|[^)\\])*)(\)|\\?$)/gi;
 
 /**
  * `css.replace(CSS_URL_PATTERN, (full, quote, inner) => ...)` for every
@@ -109,17 +109,21 @@ const CSS_URL_BODY = /url\(((?:\\[\s\S]|[^)\\])*)(?:\)|\\?$)/gi;
  */
 const CSS_URL_PATTERN = {
   [Symbol.replace](css: string, replacer: (full: string, quote: string, inner: string) => string): string {
-    return css.replace(CSS_URL_BODY, (full: string, body: string) => {
-      const trimmed = body.trim();
-      const quote = trimmed[0];
+    return css.replace(CSS_URL_BODY, (full: string, body: string, closer: string) => {
+      const start = body.trimStart();
+      const quote = start[0];
       if (quote === '"' || quote === "'") {
-        // The string as the browser reads it: to its closing quote, or to the
-        // end of the body when a bracket inside the string cut the body short.
-        // What is read is then the start of the address the browser loads.
-        const inner = (quote === '"' ? /^"((?:\\[\s\S]|[^"\\])*)/ : /^'((?:\\[\s\S]|[^'\\])*)/).exec(trimmed)?.[1] ?? '';
-        return replacer(full, quote, cssEscapedText(inner));
+        // The string as the browser reads it: to its closing quote. When a
+        // bracket inside the string cut the body short, the browser's address
+        // goes on with that bracket, so it is read with it: what is read is
+        // then the start of the address the browser loads, and never empty
+        // (`url(")/../api/x")` is the path `)/../api/x`).
+        const [, inner = '', closed = ''] = (quote === '"' ? /^"((?:\\[\s\S]|[^"\\])*)("?)/ : /^'((?:\\[\s\S]|[^'\\])*)('?)/).exec(start) ?? [];
+        return replacer(full, quote, cssEscapedText(inner) + (!closed && closer === ')' ? ')' : ''));
       }
-      return replacer(full, '', cssEscapedText(trimmed));
+      // Decoded before it is trimmed: the space that ends an escape is not
+      // white space around the address.
+      return replacer(full, '', cssEscapedText(body).trim());
     });
   },
 };
@@ -253,7 +257,7 @@ export function stripExternalStyleSheetCss(css: string): string {
   });
   // Bare-string remote import: `@import "http://…"` / `@import '//…'`.
   result = result.replace(
-    /@import\s+(['"])\s*(?:https?:)?\/\/[^'"]*\1[^;]*;?/gi,
+    /@import\s+(['"])(?:\s|\\(?:20|9|a) )*(?:https?:)?\/\/[^'"]*\1[^;]*;?/gi,
     () => {
       changed = true;
       return '';
@@ -574,7 +578,7 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
   if (!hasAppUrl(decoded)) return css;
   const withoutImports = decoded.replace(/@import\s+(['"])[^'"]*\1[^;]*;?/gi, (full) => {
     const inner = /(['"])([^'"]*)\1/.exec(full)?.[2] ?? '';
-    return isExternalResourceUrl(inner) ? full : '';
+    return isExternalResourceUrl(cssEscapedText(inner)) ? full : '';
   });
   return replaceImageSets(withoutImports, (full, args) =>
     full.replace(args, () => args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(cssEscapedText(inner)) ? `${q}${q}` : str))))
