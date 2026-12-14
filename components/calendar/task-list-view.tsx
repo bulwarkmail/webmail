@@ -230,7 +230,7 @@ export function filterTasksForList(
     if (a.due && !b.due) return -1;
     if (!a.due && b.due) return 1;
     if (a.due && b.due) {
-      const dateCompare = new Date(a.due).getTime() - new Date(b.due).getTime();
+      const dateCompare = parseISO(a.due).getTime() - parseISO(b.due).getTime();
       if (dateCompare !== 0) return dateCompare;
     }
 
