@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
-import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay } from '@/lib/email-sanitization';
+import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -137,7 +137,7 @@ export function SignatureEditor({ html, text, plainOnly, disabled, onChange, not
             <div
               className="mt-2 p-2 border rounded bg-muted text-sm break-words min-w-0"
               data-testid="signature-source-preview"
-              dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtmlForDisplay(html) }}
+              dangerouslySetInnerHTML={{ __html: sanitizeSignatureHtmlForPreview(html) }}
             />
           )}
         </>

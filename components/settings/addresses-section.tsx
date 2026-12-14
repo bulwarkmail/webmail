@@ -18,7 +18,7 @@ import { useOrgSignatureSetup } from '@/hooks/use-org-signature';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useIsMobile } from '@/hooks/use-media-query';
-import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay } from '@/lib/email-sanitization';
+import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/email-sanitization';
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { getEmailValidationError, validateEmailList } from '@/lib/validation';
 import { toUnicodeEmail } from '@/lib/idn';
@@ -650,7 +650,7 @@ export function LockedSignature({ html, text, note, labelAction }: {
   labelAction?: ReactNode;
 }) {
   const t = useTranslations('org_signature');
-  const preview = html.trim() ? sanitizeSignatureHtmlForDisplay(html) : '';
+  const preview = html.trim() ? sanitizeSignatureHtmlForPreview(html) : '';
   const plain = preview ? '' : getPlainTextSignature({ textSignature: text, htmlSignature: html });
   return (
     <div data-testid="identity-locked-signature">

@@ -180,3 +180,15 @@ describe('the out-of-office preview', () => {
     expect(box.innerHTML).not.toMatch(/<form|onerror|<input/);
   });
 });
+
+describe('the out-of-office preview of a stored reply', () => {
+  it('loads no picture from elsewhere', async () => {
+    const stored = '<p style="background:url(https://elsewhere.example/a.png)">Out of the office this week</p><img src="https://elsewhere.example/b.png">';
+    const server = mockStalwartAccount('w', [], ['vacation'], { vacation: { subject: 'Away', textBody: 'Out of the office this week', htmlBody: stored } });
+    await openCard(server);
+    fireEvent.click(screen.getByRole('button', { name: 'preview.show' }));
+    const box = (await screen.findByText('Out of the office this week', { selector: 'p' })).parentElement as HTMLElement;
+    expect([...box.querySelectorAll('img')].map((img) => img.getAttribute('src'))).not.toContain('https://elsewhere.example/b.png');
+    expect(box.querySelector('p')?.getAttribute('style') ?? '').not.toContain('elsewhere.example');
+  });
+});
