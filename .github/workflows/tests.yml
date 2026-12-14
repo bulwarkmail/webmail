@@ -11,10 +11,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request replaces the run.
+# A newer push to a pull request replaces its run. Runs on main all finish,
+# so every main commit gets a result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   vitest:
