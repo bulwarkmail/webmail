@@ -10,7 +10,9 @@
 # Idempotent: skips the download when a matching binary already exists.
 set -euo pipefail
 
-CLI_VERSION="${STALWART_CLI_VERSION:-1.0.6}"
+# 1.0.14 reads the schema of Stalwart 1.0.3 and applies both plans; 1.0.6
+# fails on its `sieve` value type.
+CLI_VERSION="${STALWART_CLI_VERSION:-1.0.14}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${HERE}/stalwart-cli"
 
