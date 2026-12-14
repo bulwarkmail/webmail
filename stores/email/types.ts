@@ -495,8 +495,9 @@ export interface EmailStore {
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts; `source` patches only a row that is that message.
+   * `previousEmail` supplies unread counter data for a message outside the list.
    */
-  setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource) => void;
+  setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource, previousEmail?: Email) => void;
 
   // Batch operations
   /** Acts on the selection, or on `target`'s messages when given. */
