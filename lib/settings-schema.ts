@@ -97,11 +97,11 @@ export const PAGE_GATES: Readonly<Partial<Record<SettingsSearchTab, keyof Featur
 // copied here so this table stays free of stores; the test checks each copy
 // against its source.
 
-/** ALL_HOVER_ACTIONS in stores/settings-store.ts, with their labelKey. */
+/** ALL_HOVER_ACTIONS in stores/settings-state.ts, with their labelKey. */
 export const HOVER_ACTION_IDS = [
   ['delete', 'delete'], ['star', 'star'], ['markRead', 'mark_read'], ['archive', 'archive'], ['tag', 'tag'], ['spam', 'spam'],
 ] as const;
-/** MONTH_TIMED_EVENT_STYLES in stores/settings-store.ts. */
+/** MONTH_TIMED_EVENT_STYLES in stores/settings-state.ts. */
 export const MONTH_TIMED_EVENT_STYLE_IDS = ['bar', 'text', 'dot'] as const;
 /** NOTIFICATION_SOUNDS in lib/notification-sound.ts (it imports lib/debug, which imports the store). */
 export const NOTIFICATION_SOUND_IDS = ['default', 'cheerful', 'involved', 'swift', 'relax'] as const;

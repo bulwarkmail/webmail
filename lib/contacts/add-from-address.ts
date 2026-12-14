@@ -1,5 +1,5 @@
 import type { ContactCard } from '@/lib/jmap/types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 

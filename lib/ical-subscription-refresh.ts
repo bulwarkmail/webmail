@@ -7,6 +7,8 @@
  * copy of lastRefreshed and doesn't hear about the others'.
  */
 
+import { readStoredRecord } from './stored-record';
+
 const LOCK = 'bulwark-ical-subscription-refresh';
 const STORAGE_KEY = 'ical-subscriptions-refreshed';
 
@@ -14,13 +16,7 @@ const STORAGE_KEY = 'ical-subscriptions-refreshed';
 export const SUBSCRIPTION_CHECK_MS = 5 * 60 * 1000;
 
 function readStamps(): Record<string, number> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    return Object.fromEntries(Object.entries(parsed).filter(([, at]) => typeof at === 'number' && Number.isFinite(at))) as Record<string, number>;
-  } catch {
-    return {};
-  }
+  return readStoredRecord(STORAGE_KEY, (at) => (typeof at === 'number' && Number.isFinite(at) ? at : undefined));
 }
 
 /** When any tab last fetched subscription `id`, in ms; 0 when none says. */

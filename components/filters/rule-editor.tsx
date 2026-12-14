@@ -15,7 +15,9 @@ import type { FilterRule, FilterCondition, FilterConditionField, FilterComparato
 import type { Mailbox } from "@/lib/jmap/types";
 import { isValidSieveHeaderName } from "@/lib/sieve/generator";
 import { REGEX_FIELDS, isValidSieveRegex, usesRegex } from "@/lib/sieve/regex";
-import { buildMailboxTree, type MailboxNode, generateUUID, cn } from "@/lib/utils";
+import { buildMailboxTree, type MailboxNode } from "@/lib/mailbox-tree";
+import { generateUUID } from "@/lib/uuid";
+import { cn } from "@/lib/cn";
 import { sameCondition, type RuleSuggestion } from "@/lib/filters/quick-rules";
 import { appliesToExisting, includesJunk, type ApplyScope } from "@/lib/filters/rule-scope";
 import { ruleForwards, ruleStops } from "@/lib/filters/forward-limit";

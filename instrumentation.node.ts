@@ -1,7 +1,6 @@
 import { readFileSync } from "fs";
 import { configManager } from "./lib/admin/config-manager";
 import { initAdminPassword } from "./lib/admin/password";
-import { migrateLegacyAdminLayout, migratePolicyUnifiedMailbox } from "./lib/admin/migrate";
 import { detectSetupState } from "./lib/setup/state";
 import { ensureSetupToken } from "./lib/setup/token";
 import { ensureSessionSecret } from "./lib/auth/session-secret";
@@ -64,11 +63,8 @@ async function bootShared(): Promise<void> {
   if (bootState() !== "ready") throw new Error(`shared store boot ended in state ${bootState()}`);
 }
 
-// Initialize admin config and password bootstrap. Migration runs first so
-// existing v1 layouts are split before anything reads admin.json (with a
-// shared store: before they are imported).
-migrateLegacyAdminLayout()
-  .then(() => migratePolicyUnifiedMailbox())
+// Initialize admin config and password bootstrap.
+Promise.resolve()
   .then(() => (exportOnly ? exportAndExit() : shared ? bootShared() : loadAdmin()))
   .then(async () => {
     logger.info("Admin dashboard initialized");

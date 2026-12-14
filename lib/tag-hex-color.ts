@@ -1,4 +1,4 @@
-import type { KeywordColor } from '@/stores/settings-store';
+import type { KeywordColor } from '@/stores/settings-keywords';
 
 /**
  * Custom tag colours: a tag's `color` is a KEYWORD_PALETTE key or a

@@ -10,7 +10,7 @@ import { isJobActive, useMailTransferStore, type ExportRequest } from "@/stores/
 import type { ExportFormat, ExportProgress } from "@/lib/mail-export/engine";
 import { safeName } from "@/lib/mail-export/engine";
 import { canPickSaveFile, canWritePrivateFile, openExportSink } from "@/lib/mail-export/sinks";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 import { formatClock, TransferBar, useFocusOnStage } from "./transfer-progress";
 import { startExport } from "./start-export";
 

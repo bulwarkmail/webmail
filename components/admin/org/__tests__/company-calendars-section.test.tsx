@@ -24,7 +24,7 @@ import { sanitizeOrganisationPolicy } from '@/lib/admin/organisation-policy';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: { calendars: { feeds: [{ id: 'hol', name: 'Holidays', url: 'https://cal.example.org/h.ics', color: '#16a34a', refreshMinutes: 60 }], freeBusyGroup: '' } },
   scopes: [{ id: 'team', label: 'Team', match: { groups: ['ent-team@example.org'] }, policy: {} }],
 };

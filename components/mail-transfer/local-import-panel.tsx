@@ -8,7 +8,7 @@ import { getDesktopBridge } from "@/lib/desktop/bridge";
 import type { DesktopLocalImportBook, DesktopLocalImportCandidate, DesktopLocalImportFile, DesktopLocalImportScanResult } from "@/lib/desktop/types";
 import { roleFor } from "@/lib/mail-import/engine";
 import { durationWords, importHours, WORTH_SAYING_HOURS, type DurationWords } from "@/lib/mail-import/estimate";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 
 type Scan = Extract<DesktopLocalImportScanResult, { ok: true }>;
 

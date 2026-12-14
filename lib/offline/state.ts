@@ -8,7 +8,8 @@
 
 import { create } from 'zustand';
 import { DEFAULT_SCOPE, NO_TOTAL_LIMIT, type StoreScope, type StoreUsage } from '@/lib/store/area';
-import type { ConflictEntry, LocalDraftRow, OutboxEntry, OutboxError } from './queue';
+import type { ConflictEntry, LocalDraftRow, OutboxEntry } from './queue';
+import type { OutboxError } from '@/lib/store/outbox/items';
 import type { PersistState } from './storage-health';
 import type { SyncProgress } from './sync-progress';
 
@@ -367,14 +368,6 @@ export function mailServerKey(url: string): string {
 function sameStoreServer(known: string, server: string, keptFromBefore: boolean): boolean {
   if (known === server) return true;
   return keptFromBefore && known === originOf(known) && known === originOf(server);
-}
-
-export function forgetStoreOwner(account: string): void {
-  dropOriginOnlyOwner(account);
-  const owners = readStoreOwners();
-  if (!(account in owners)) return;
-  delete owners[account];
-  writeRecord(OFFLINE_OWNERS_KEY, owners);
 }
 
 function originOf(url: string): string {

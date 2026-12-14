@@ -31,7 +31,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 /** The mode the file at `target` (or its temp file) was created with. */
 function modeOf(target: string): unknown {
-  const call = writeFile.mock.calls.find(([file]) => file === target || file === `${target}.tmp`);
+  const call = writeFile.mock.calls.find(([file]) => file === target || (typeof file === 'string' && file.startsWith(`${target}.`) && file.endsWith('.tmp')));
   expect(call, target).toBeDefined();
   const options = call![2];
   return typeof options === 'object' && options !== null ? (options as { mode?: number }).mode : undefined;

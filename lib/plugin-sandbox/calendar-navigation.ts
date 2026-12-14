@@ -7,7 +7,7 @@
 // plugin can never send the tab anywhere else.
 
 import type { InstalledPlugin, Permission } from '../plugin-types';
-import type { CalendarViewMode } from '@/stores/calendar-store';
+import type { CalendarViewMode } from '@/stores/calendar/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { buildCalendarPath } from '../deep-links';

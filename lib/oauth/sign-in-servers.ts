@@ -1,5 +1,5 @@
 import { configManager } from '@/lib/admin/config-manager';
-import { parseJmapServers } from '@/lib/admin/jmap-servers';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import type { IssuerRule } from '@/lib/oauth/discovery';
 
@@ -32,7 +32,7 @@ export function discoveryBase(url: string): string {
 /** The configured server (no `jmapServers` entry) and its issuer URL, admin setting first, then the environment. */
 export function configuredServer(): { serverUrl: string | undefined; issuerUrl: string | undefined } {
   return {
-    serverUrl: configManager.get<string>('jmapServerUrl', '') || process.env.JMAP_SERVER_URL || process.env.NEXT_PUBLIC_JMAP_SERVER_URL,
+    serverUrl: configuredJmapServerUrl() || undefined,
     issuerUrl: configManager.get<string>('oauthIssuerUrl', '') || process.env.OAUTH_ISSUER_URL,
   };
 }
@@ -51,7 +51,7 @@ export function hasSingleSignInServer(): boolean {
   if (IS_DESKTOP_BUILD) return false;
   if (configManager.get<boolean>('allowCustomJmapEndpoint', false)) return false;
   const bases = new Set<string>();
-  for (const entry of parseJmapServers(configManager.get<unknown>('jmapServers', []))) {
+  for (const entry of configuredJmapServers()) {
     bases.add(discoveryBase(entry.oauth?.issuerUrl?.trim() || entry.url));
   }
   const { serverUrl, issuerUrl } = configuredServer();

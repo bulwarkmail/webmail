@@ -1,0 +1,354 @@
+'use client';
+
+import { useState, useRef, useEffect, type RefObject } from 'react';
+import { useTranslations } from 'next-intl';
+import { discardWithUndo, openKeptDraft, showDraftSavedToast } from '@/lib/compose/draft-close-toast';
+import { waitForPendingUploads } from '@/lib/email-composer-utils';
+import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { askInWindow } from '@/lib/desktop/dialog-window';
+import { toast } from '@/stores/toast-store';
+import { Dialog } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Save } from '@/components/icons';
+import type { EmailComposerProps } from './email-composer';
+import type { ComposerAttachment } from './composer-attachments';
+import type { useDraftSession, useDraftVersion } from './use-draft-saving';
+
+interface CloseOptions extends Pick<EmailComposerProps,
+  'onClose' | 'onDiscardDraft' | 'onRestoreDiscarded' | 'onDiscardStarted' | 'requestCloseRef'> {
+  attachmentsRef: RefObject<ComposerAttachment[]>;
+  cancelSendAttempt: () => void;
+  clearStateSnapshot: () => void;
+  finishEdits: () => void;
+  hasDraftContent: () => boolean;
+}
+
+export function useComposerClose(
+  version: ReturnType<typeof useDraftVersion>, session: ReturnType<typeof useDraftSession>, options: CloseOptions,
+) {
+  const {
+    onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef, attachmentsRef,
+    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent,
+  } = options;
+  const {
+    draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
+    saveTimeoutRef, saveFailedRef, saveDraftRef,
+  } = version;
+  const {
+    closedRef, explicitCloseRef, ownWindowRef, isDirtyRef, snapshotStateRef,
+    uneditedRef, changeVersionRef, savedVersionRef,
+  } = session;
+  const t = useTranslations('email_composer');
+  const tUx = useTranslations('compose_ux');
+  const tDock = useTranslations('compose_dock');
+  const [isSavingAndClosing, setIsSavingAndClosing] = useState(false);
+  const [isWaitingToSave, setIsWaitingToSave] = useState(false);
+  // Only the close attempt is cancelled here; uploads keep their existing
+  // removal/teardown behavior. A replaced composer must not save or close later.
+  useEffect(() => {
+    const attempts = saveCloseAttemptRef;
+    return () => {
+      if (attempts.current) attempts.current.cancelled = true;
+    };
+  }, [saveCloseAttemptRef]);
+  const [showCloseDialog, setShowCloseDialog] = useState(false);
+
+  // A host can hand a follow-up to requestCloseRef - "close this session, then
+  // do that". It runs only once the composer really closes, never when the
+  // guard dialog is cancelled, and never before onClose has had its say.
+  const afterCloseRef = useRef<(() => void) | null>(null);
+
+  const emitClose = () => {
+    closedRef.current = true;
+    onClose?.();
+    const afterClose = afterCloseRef.current;
+    afterCloseRef.current = null;
+    // A save that the server refused resets explicitCloseRef so the unmount
+    // stash hands the text back to the host's continue-draft slot (#702). The
+    // draft is still alive in that case, so a follow-up that would replace it
+    // must not run - the rescue outranks the request that triggered it.
+    if (explicitCloseRef.current) {
+      afterClose?.();
+    }
+  };
+
+  const dismissCloseDialog = () => {
+    afterCloseRef.current = null;
+    setShowCloseDialog(false);
+  };
+
+  const cleanClose = () => {
+    cancelSendAttempt();
+    explicitCloseRef.current = true;
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    clearStateSnapshot();
+    emitClose();
+  };
+
+  const cancelSaveAndClose = () => {
+    const attempt = saveCloseAttemptRef.current;
+    if (!attempt || attempt.saving) return;
+    attempt.cancelled = true;
+    saveCloseAttemptRef.current = null;
+    setIsWaitingToSave(false);
+    setIsSavingAndClosing(false);
+  };
+
+  // "Draft saved" with Open and Discard, once the composer closed and kept
+  // its draft. Read before the close resets the refs; the Discard runs after
+  // unmount, through the host's own discard, as the composer's Discard does.
+  // Open goes the way of a draft opened from the list (openKeptDraft).
+  const announceKeptDraft = () => {
+    const draftId = draftIdRef.current;
+    if (!draftId) return;
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const ownWindowKept = ownWindowRef.current?.onDraftKept;
+    if (ownWindowKept) {
+      ownWindowKept(draftId, where);
+      return;
+    }
+    const discard = onDiscardDraft;
+    showDraftSavedToast(() => discard?.(draftId, where), {
+      saved: t('draft_saved'),
+      discard: t('discard'),
+      open: tDock('open_draft'),
+      discarded: tUx('draft_discarded'),
+      undo: tUx('undo'),
+    }, () => openKeptDraft(draftId, where));
+  };
+
+  const handleSaveDraftAndClose = async () => {
+    if (saveCloseAttemptRef.current) return;
+    const attempt = { cancelled: false, saving: false };
+    saveCloseAttemptRef.current = attempt;
+    cancelSendAttempt();
+    setIsSavingAndClosing(true);
+    setShowCloseDialog(false);
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    try {
+      setIsWaitingToSave(attachmentsRef.current.some(att => att.uploading));
+      // Queued files also have uploading:true. Removed files leave the list,
+      // so intentional cancellation does not become an upload failure.
+      const result = await waitForPendingUploads(
+        () => attachmentsRef.current,
+        () => attempt.cancelled,
+      );
+      // The helper can finish its loop just as the user cancels the wait.
+      if (attempt.cancelled) return;
+      setIsWaitingToSave(false);
+      if (result === 'failed') {
+        showSaveFailure();
+        return;
+      }
+
+      attempt.saving = true;
+      // Read the latest text/identity as well as the confirmed attachment IDs:
+      // the user can keep editing or remove files while uploads are pending.
+      const savedId = await saveDraftRef.current({ announce: true });
+      if (attempt.cancelled) return;
+      if (saveFailedRef.current || !savedId) {
+        // Nothing to save (no recipient, subject, text or file) isn't a failure.
+        if (!saveFailedRef.current && !draftIdRef.current && !hasDraftContent()) {
+          cleanClose();
+          return;
+        }
+        showSaveFailure();
+        return;
+      }
+      announceKeptDraft();
+      explicitCloseRef.current = true;
+      clearStateSnapshot();
+      emitClose();
+    } finally {
+      if (saveCloseAttemptRef.current === attempt) {
+        saveCloseAttemptRef.current = null;
+        setIsWaitingToSave(false);
+        setIsSavingAndClosing(false);
+      }
+    }
+  };
+
+  // `keepDraft`: the bin's discard, which deletes the draft once its Undo is
+  // over, not here.
+  const handleDiscardAndClose = ({ keepDraft = false }: { keepDraft?: boolean } = {}) => {
+    cancelSaveAndClose();
+    cancelSendAttempt();
+    explicitCloseRef.current = true;
+    // Discard owns the whole pending batch. Abort queued controllers too so
+    // the serial upload loop skips them after the active upload settles.
+    for (const attachment of attachmentsRef.current) {
+      attachment.abortController?.abort();
+    }
+    setShowCloseDialog(false);
+    finishEdits();
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+    // Through the login the draft was saved with, not the one the current
+    // From belongs to: switching From doesn't move the draft until it is
+    // saved again, and the same id names another message on another server.
+    const discardedDraftId = draftIdRef.current;
+    if (discardedDraftId && onDiscardDraft && !keepDraft) {
+      onDiscardDraft(discardedDraftId, {
+        accountId: draftAccountIdRef.current,
+        localAccountId: draftLocalAccountIdRef.current,
+      });
+    }
+    clearStateSnapshot();
+    emitClose();
+  };
+
+  // A desktop window, the older shell's OS dialog, or the in-page prompt.
+  const showSaveFailure = () => {
+    toast.error(t('save_failed'));
+    const inPage = () => setShowCloseDialog(true);
+    const asked = askInWindow({
+      title: t('close_draft_title'),
+      message: tUx('save_failed_close'),
+      buttons: [{ label: t('cancel'), variant: 'secondary' }, { label: t('discard'), variant: 'destructive' }, { label: tUx('try_again') }],
+      defaultIndex: 2,
+    });
+    if (asked) {
+      void asked.answer.then((answer) => {
+        const button = answer && answer !== 'failed' && 'button' in answer ? answer.button : -1;
+        if (answer === 'failed') inPage();
+        else if (button === 1) handleDiscardAndClose();
+        else if (button === 2) void handleSaveDraftAndClose();
+        else afterCloseRef.current = null;
+      });
+      return;
+    }
+    const dialogs = getDesktopBridge()?.dialogs;
+    if (!dialogs) {
+      inPage();
+      return;
+    }
+    const buttons = [tUx('try_again'), t('discard'), t('cancel')];
+    void dialogs.confirm({
+      type: 'warning',
+      message: t('close_draft_title'),
+      detail: tUx('save_failed_close'),
+      buttons,
+      defaultId: 0,
+    }).then((choice) => {
+      if (buttons[choice] === t('discard')) handleDiscardAndClose();
+      else if (choice === 0) void handleSaveDraftAndClose();
+      else afterCloseRef.current = null;
+    });
+  };
+
+  // Discard deletes the draft, also one that has no unsaved changes, such as
+  // a scheduled message reopened with "Cancel and edit". Closing with X keeps it.
+  // It asks nothing (compose-p2-10): the composer goes at once with "Draft
+  // discarded · Undo", as Discard on the "Draft saved" toast does, and the
+  // draft is deleted once Undo is no longer offered. Undo brings the composer
+  // back with its text where the host can; elsewhere the last saved draft
+  // stays in Drafts. A window of its own has the main window say it.
+  const handleDiscardClick = () => {
+    if (saveCloseAttemptRef.current?.saving) return;
+    cancelSaveAndClose();
+    if (!isDirtyRef.current && !draftIdRef.current) {
+      cleanClose();
+      return;
+    }
+    afterCloseRef.current = null;
+    const draftId = draftIdRef.current;
+    const where = { accountId: draftAccountIdRef.current, localAccountId: draftLocalAccountIdRef.current };
+    const snapshot = snapshotStateRef.current();
+    const discard = onDiscardDraft;
+    const restore = onRestoreDiscarded;
+    const windowDiscarded = ownWindowRef.current?.onDraftDiscarded;
+    if (draftId && !windowDiscarded) onDiscardStarted?.(draftId);
+    handleDiscardAndClose({ keepDraft: true });
+    // Also before the first save: the text must not go without an Undo (desktop-p3-1).
+    if (windowDiscarded) {
+      windowDiscarded(draftId, where, snapshot);
+      return;
+    }
+    discardWithUndo(
+      () => { if (draftId) discard?.(draftId, where); },
+      { discarded: tUx('draft_discarded'), undo: tUx('undo') },
+      restore ? () => restore(snapshot) : undefined,
+    );
+  };
+
+  // X, Escape, another message, a host's tab: one rule, as drafts save
+  // themselves. Closing keeps the draft and says so, with Discard on the
+  // toast; it asks only when the save fails. A message the user hasn't
+  // touched (a reply opened and closed again) leaves nothing behind.
+  const handleClose = (afterClose?: () => void) => {
+    if (saveCloseAttemptRef.current?.saving) return;
+    cancelSaveAndClose();
+    afterCloseRef.current = afterClose ?? null;
+    if (uneditedRef.current || (!isDirtyRef.current && !draftIdRef.current)) {
+      cleanClose();
+      return;
+    }
+    const savedAlready = draftIdRef.current !== null
+      && changeVersionRef.current === savedVersionRef.current
+      && !saveFailedRef.current
+      && !attachmentsRef.current.some(att => att.uploading || att.error);
+    if (!isDirtyRef.current || savedAlready) {
+      announceKeptDraft();
+      cleanClose();
+      return;
+    }
+    void handleSaveDraftAndClose();
+  };
+
+  // Expose the dirty-aware close handler so external hosts (e.g. the Pro tab
+  // bar) can trigger the same "Save or discard draft?" guard. Re-assigned on
+  // every render to capture the latest closure over the live refs/state.
+  useEffect(() => {
+    if (!requestCloseRef) return;
+    requestCloseRef.current = handleClose;
+    return () => {
+      requestCloseRef.current = null;
+    };
+  });
+
+  const saveFailureDialog = (
+    <Dialog
+      isOpen={showCloseDialog}
+      onClose={() => dismissCloseDialog()}
+      role="alertdialog"
+      showClose={false}
+      title={t('close_draft_title')}
+      description={tUx('save_failed_close')}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => dismissCloseDialog()}>
+            {t('cancel')}
+          </Button>
+          <Button variant="destructive" onClick={() => handleDiscardAndClose()}>
+            {t('discard')}
+          </Button>
+          <Button onClick={() => void handleSaveDraftAndClose()}>
+            <Save className="w-4 h-4 me-2" />
+            {tUx('try_again')}
+          </Button>
+        </>
+      }
+    />
+  );
+  const uploadWait = isWaitingToSave && (
+    <div className="flex items-center justify-between gap-2 px-4 py-2 border-t shrink-0" data-testid="composer-save-upload-wait">
+      <span role="status" className="text-sm text-muted-foreground">{t('attachment_uploading')}</span>
+      <Button variant="outline" size="sm" onClick={() => {
+        cancelSaveAndClose();
+        afterCloseRef.current = null;
+      }}>{t('cancel')}</Button>
+    </div>
+  );
+  return {
+    cleanClose, emitClose, handleClose, handleDiscardClick, showCloseDialog,
+    isSavingAndClosing, saveFailureDialog, uploadWait,
+  };
+}

@@ -9,6 +9,8 @@ import { RECURRENCE_BASE_PROPERTIES, hydrateRecurrenceInstances, isServerRecurre
 import { parseISO } from 'date-fns';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { UpstreamBodyTooLargeError, readJsonCapped } from '@/lib/security/capped-body';
+import { notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 /**
  * POST /api/calendar-agenda
@@ -140,16 +142,9 @@ export async function POST(request: NextRequest) {
   if (crossOrigin) return crossOrigin;
   try {
     const creds = await getStalwartCredentials(request);
-    if (!creds) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    if (!creds) return notAuthenticated();
 
-    let body: { days?: unknown; limit?: unknown } = {};
-    try {
-      body = await request.json();
-    } catch {
-      /* empty body is fine */
-    }
+    const body: { days?: unknown; limit?: unknown } = (await readJsonBody(request)) ?? {};
     const days = clampInt(body.days, 1, 90, 7);
     const limit = clampInt(body.limit, 1, 200, 50);
 

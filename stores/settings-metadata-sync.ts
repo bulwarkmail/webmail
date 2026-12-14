@@ -35,10 +35,16 @@ import {
 import { useAccountStore } from './account-store';
 import { useAuthStore } from './auth-store';
 import { usePolicyStore } from './policy-store';
+import { acceptMetadataSettingValue, builtInSettingDefault } from './settings-policy';
 import {
-  acceptMetadataSettingValue, adoptSettingStamps, builtInSettingDefault, CROSS_ACCOUNT_VIEW_KEYS,
-  noteSeenSettingStamps, readLocalSettingStamps, registerMetadataSyncHooks, settingsSyncTarget, useSettingsStore,
-} from './settings-store';
+  adoptSettingStamps,
+  noteSeenSettingStamps,
+  readLocalSettingStamps,
+  registerMetadataSyncHooks,
+  settingsSyncTarget,
+} from './settings-sync';
+import { useSettingsStore } from './settings-store';
+import { CROSS_ACCOUNT_VIEW_KEYS } from './settings-state';
 import { useThemeStore } from './theme-store';
 
 const CHANGE_DELAY_MS = 2000;

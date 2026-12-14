@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
-import { MvConversationRun } from '../email-viewer';
+import { MvConversationRun } from '../mv-conversation';
 
 const mail = (n: number): Email => ({
   id: `m${n}`,

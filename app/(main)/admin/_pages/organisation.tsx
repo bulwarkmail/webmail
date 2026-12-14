@@ -10,7 +10,7 @@ import { OrgPage, scopeMatchSummary } from '@/components/admin/org/org-page';
 import { PolicyFileSection } from '@/components/admin/org/policy-file-section';
 import { EVERYONE, useOrgPolicyDraft, type OrgPolicyDraft } from '@/components/admin/org/use-org-policy-draft';
 import { resolvePolicy, type PolicyScope } from '@/lib/admin/policy-scopes';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';

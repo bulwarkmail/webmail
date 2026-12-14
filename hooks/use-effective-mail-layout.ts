@@ -1,6 +1,7 @@
 "use client";
 
-import { effectiveMailLayout, useSettingsStore, type MailLayout } from "@/stores/settings-store";
+import { effectiveMailLayout, type MailLayout } from "@/stores/settings-state";
+import { useSettingsStore } from "@/stores/settings-store";
 import { useSplitPanesFit } from "@/hooks/use-split-panes-fit";
 
 /** The mail layout in force: the saved one, or `focus` under Mountain View. */

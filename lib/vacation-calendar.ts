@@ -31,7 +31,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { fromWallClock, getEffectiveTimeZone, getWallClock, parseLocalDateTime } from '@/lib/timezone';
-import { parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import { parseScript } from '@/lib/sieve/parser';
 import { isServerVacationScript } from '@/lib/sieve/generator';
 import { supportsInclude } from '@/lib/filters/account-filters';

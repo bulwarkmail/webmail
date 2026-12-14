@@ -16,7 +16,9 @@ import { durationWords, importHours, WORTH_SAYING_HOURS } from "@/lib/mail-impor
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { isOstFile, LOCAL_FILE_UNAVAILABLE, toImportFile } from "@/lib/desktop/local-import";
 import type { Mailbox } from "@/lib/jmap/types";
-import { cn, formatFileSize, getMailboxPath } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { formatClock, serverMegabytes, TransferBar, useFocusOnStage } from "./transfer-progress";
 import { startImport } from "./start-import";
 import { importLocalContacts, startLocalImport } from "./local-import-job";

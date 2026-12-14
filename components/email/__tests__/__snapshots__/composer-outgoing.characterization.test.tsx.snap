@@ -1,0 +1,1049 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`handing the composer over to another host > hands its state over on unmount, and the next host sends the same message > sent by the next host 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><div data-quoted-html="" style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-cid="logo@x"></div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": undefined,
+  "priority": undefined,
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Edited subject",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+  ],
+}
+`;
+
+exports[`handing the composer over to another host > hands its state over on unmount, and the next host sends the same message > state 1`] = `
+{
+  "attachments": [],
+  "bcc": "",
+  "body": "<br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><div data-quoted-html style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-cid="logo@x"></div>",
+  "cc": "",
+  "classification": undefined,
+  "draftAccountId": undefined,
+  "draftId": null,
+  "draftLocalAccountId": undefined,
+  "fromOverrideEmail": "",
+  "fromOverrideEnabled": false,
+  "fromOverrideName": "",
+  "mode": "reply",
+  "plainTextMode": false,
+  "priority": "normal",
+  "replyTo": {
+    "attachments": [
+      {
+        "blobId": "blob-report",
+        "name": "Report Ü.pdf",
+        "size": 1234,
+        "type": "application/pdf",
+      },
+      {
+        "blobId": "blob-logo",
+        "cid": "<logo@x>",
+        "disposition": "inline",
+        "name": "logo.png",
+        "size": 99,
+        "type": "image/png",
+      },
+    ],
+    "body": "Line one & <two>
+Line "three"",
+    "cc": [
+      {
+        "email": "carol@example.org",
+      },
+      {
+        "email": "me@example.com",
+        "name": "Me again",
+      },
+    ],
+    "from": [
+      {
+        "email": "zoe@example.org",
+        "name": "Zoë "Z" O'Brien <boss>",
+      },
+    ],
+    "htmlBody": "<p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x">",
+    "keywords": {
+      "$label_red": true,
+    },
+    "messageId": "<orig@example.org>",
+    "receivedAt": "2026-03-04T05:06:07Z",
+    "references": [
+      "<root@example.org>",
+    ],
+    "subject": "Quarterly <numbers> & plans",
+    "to": [
+      {
+        "email": "me@example.com",
+        "name": "Mé Ünïcode, Jr.",
+      },
+      {
+        "email": "john@example.net",
+        "name": "Doe, John",
+      },
+    ],
+  },
+  "requestDsn": false,
+  "requestReadReceipt": false,
+  "requireTls": false,
+  "selectedIdentityId": "id-me",
+  "showBcc": false,
+  "showCc": false,
+  "subAddressTag": "",
+  "subject": "Edited subject",
+  "tags": [],
+  "to": ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+  "unsaved": true,
+}
+`;
+
+exports[`what the composer saves as a draft > a new rich-text message 1`] = `
+{
+  "attachments": [],
+  "bcc": [],
+  "body": "Draft <text>
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "draftId": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "htmlBody": "<p>Draft &lt;text&gt;</p><p data-signature-block="separator">-- </p><div data-signature-block-node><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "options": {
+    "accountId": undefined,
+    "classification": undefined,
+    "previousDraftAccountId": undefined,
+    "priority": "normal",
+  },
+  "references": undefined,
+  "subject": "Draft",
+  "to": [
+    ""Doe, John" <john@example.net>",
+  ],
+}
+`;
+
+exports[`what the composer saves as a draft > a plain-text reply all 1`] = `
+{
+  "attachments": [],
+  "bcc": [],
+  "body": "
+
+reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë \\"Z\\" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [
+    "carol@example.org",
+  ],
+  "draftId": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "htmlBody": undefined,
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "options": {
+    "accountId": undefined,
+    "classification": undefined,
+    "previousDraftAccountId": undefined,
+    "priority": "normal",
+  },
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+    ""Doe, John" <john@example.net>",
+  ],
+}
+`;
+
+exports[`what the composer saves as a draft > a re-opened draft, replacing its previous version 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "part-1",
+      "name": "a.txt",
+      "size": 5,
+      "type": "text/plain",
+    },
+  ],
+  "bcc": [
+    "Secret <secret@example.com>",
+  ],
+  "body": "Body
+
+-- 
+The <team>",
+  "cc": [],
+  "draftId": "draft-1",
+  "fromEmail": "team+x@example.com",
+  "fromName": "Team",
+  "htmlBody": "<p>Body</p><p data-signature-block="separator">-- </p><p>The &lt;team&gt;</p><p data-signature-block="end"></p>",
+  "identityId": "id-team",
+  "inReplyTo": undefined,
+  "options": {
+    "accountId": undefined,
+    "classification": undefined,
+    "keywords": [
+      "$label:red",
+    ],
+    "previousDraftAccountId": "shared-1",
+    "priority": "low",
+  },
+  "references": undefined,
+  "subject": "Again",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer saves as a draft > a reply whose signature goes below the quote 1`] = `
+{
+  "attachments": [],
+  "bcc": [],
+  "body": "reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "draftId": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "htmlBody": "<br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><div data-quoted-html style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-cid="logo@x"></div><p data-signature-block="separator">-- </p><div data-signature-block-node><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "options": {
+    "accountId": undefined,
+    "classification": undefined,
+    "previousDraftAccountId": undefined,
+    "priority": "normal",
+  },
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a forward as attachment 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "blob-eml",
+      "name": "Quarterly.eml",
+      "size": 4321,
+      "type": "message/rfc822",
+    },
+  ],
+  "bcc": [],
+  "body": "
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.forward Quarterly <numbers> & plans",
+  "to": [
+    "dave@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a forward of a plain-text original 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "forwarded_separator
+from_label: Zoë "Z" O'Brien <boss> <zoe@example.org>
+date_label: DATE(2026-03-04T05:06:07Z)
+subject_label: Quarterly <numbers> & plans
+forward_to_label: Mé Ünïcode, Jr. <me@example.com>, Doe, John <john@example.net>
+forward_cc_label: carol@example.org, Me again <me@example.com>
+
+Line one & <two>
+Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><br><p data-forward-header="true">forwarded_separator<br>from_label: Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;<br>date_label: DATE(2026-03-04T05:06:07Z)<br>subject_label: Quarterly &lt;numbers&gt; &amp; plans<br>forward_to_label: Mé Ünïcode, Jr. &lt;me@example.com&gt;, Doe, John &lt;john@example.net&gt;<br>forward_cc_label: carol@example.org, Me again &lt;me@example.com&gt;<br><br></p>Line one &amp; &lt;two&gt;<br>Line "three"</div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.forward Quarterly <numbers> & plans",
+  "to": [
+    "dave@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a forward with the original's attachments 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "blob-report",
+      "name": "Report Ü.pdf",
+      "size": 1234,
+      "type": "application/pdf",
+    },
+    {
+      "blobId": "blob-logo",
+      "cid": "logo@x",
+      "disposition": "inline",
+      "name": "logo.png",
+      "size": 99,
+      "type": "image/png",
+    },
+  ],
+  "bcc": [],
+  "body": "forwarded_separator
+from_label: Zoë "Z" O'Brien <boss> <zoe@example.org>
+date_label: DATE(2026-03-04T05:06:07Z)
+subject_label: Quarterly <numbers> & plans
+forward_to_label: Mé Ünïcode, Jr. <me@example.com>, Doe, John <john@example.net>
+forward_cc_label: carol@example.org, Me again <me@example.com>
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><br><p data-forward-header="true">forwarded_separator<br>from_label: Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;<br>date_label: DATE(2026-03-04T05:06:07Z)<br>subject_label: Quarterly &lt;numbers&gt; &amp; plans<br>forward_to_label: Mé Ünïcode, Jr. &lt;me@example.com&gt;, Doe, John &lt;john@example.net&gt;<br>forward_cc_label: carol@example.org, Me again &lt;me@example.com&gt;<br><br></p><div data-quoted-html="" data-quote-border="false" style="margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x"></div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.forward Quarterly <numbers> & plans",
+  "to": [
+    "dave@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a message from a sub-address of an identity with its own Bcc 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [
+    "Archive <archive@example.com>",
+  ],
+  "body": "Body
+
+-- 
+The <team>",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "team+news@example.com",
+  "fromName": "Team",
+  "headers": undefined,
+  "htmlBody": "<div><p>Body</p><p data-signature-block="separator">-- </p><p>The &lt;team&gt;</p><p data-signature-block="end"></p></div>",
+  "identityId": "id-team",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Tagged",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a message with a From override 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "Body
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": "alias@example.com",
+  "fromEmail": "alias@example.com",
+  "fromName": "Alias "A"",
+  "headers": undefined,
+  "htmlBody": "<div><p>Body</p><p data-signature-block="separator">-- </p><div data-signature-block-node=""><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p></div>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Override",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a new message without a signature 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "No signature",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><p>No signature</p></div>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Unsigned",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a new plain-text message with the signature 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "Plain <text> & more
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": undefined,
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Plain",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a new rich-text message with the signature and non-ASCII names 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "Hello <you> & "them"
+second line
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [
+    "Carol <carol@example.org>",
+  ],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><p>Hello &lt;you&gt; &amp; "them"<br>second line</p><p data-signature-block="separator">-- </p><div data-signature-block-node=""><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p></div>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Grüße & <tags>",
+  "to": [
+    ""Müller, Jürgen" <juergen@example.de>",
+    "Zoë <zoe@example.org>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a plain-text forward 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "blob-report",
+      "name": "Report Ü.pdf",
+      "size": 1234,
+      "type": "application/pdf",
+    },
+  ],
+  "bcc": [],
+  "body": "
+
+forwarded_separator
+from_label: Zoë "Z" O'Brien <boss> <zoe@example.org>
+date_label: DATE(2026-03-04T05:06:07Z)
+subject_label: Quarterly <numbers> & plans
+forward_to_label: Mé Ünïcode, Jr. <me@example.com>, Doe, John <john@example.net>
+forward_cc_label: carol@example.org, Me again <me@example.com>
+
+Line one & <two>
+Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": undefined,
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.forward Quarterly <numbers> & plans",
+  "to": [
+    "dave@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > a plain-text reply all 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "
+
+reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë \\"Z\\" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [
+    "carol@example.org",
+  ],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": undefined,
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+    ""Doe, John" <john@example.net>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a re-opened reply draft with its attachments, tags and threading 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "part-1",
+      "name": "a.txt",
+      "size": 5,
+      "type": "text/plain",
+    },
+    {
+      "blobId": "part-2",
+      "cid": "img@x",
+      "disposition": "inline",
+      "name": "img.png",
+      "size": 6,
+      "type": "image/png",
+    },
+  ],
+  "bcc": [
+    "Secret <secret@example.com>",
+  ],
+  "body": "Draft body & text
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [
+    "carol@example.org",
+  ],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": "shared-1",
+  "draftId": "draft-1",
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><p>Draft body &amp; text</p><p data-signature-block="separator">-- </p><div data-signature-block-node=""><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p></div>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "<orig@example.org>",
+  ],
+  "keywords": [
+    "$label:red",
+    "$label:blue",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": "high",
+  "references": [
+    "<root@example.org>",
+    "<orig@example.org>",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": true,
+  "requireTls": undefined,
+  "subject": "Re: Quarterly",
+  "to": [
+    ""Doe, John" <john@example.net>",
+    "zoe@example.org",
+  ],
+}
+`;
+
+exports[`what the composer sends > a reply all with the quote header the mail page builds 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "blob-logo",
+      "cid": "logo@x",
+      "disposition": "inline",
+      "name": "logo.png",
+      "size": 99,
+      "type": "image/png",
+    },
+  ],
+  "bcc": [],
+  "body": "On DATE(2026-03-04T05:06:07Z), Zoë "Z" O'Brien <boss> <zoe@example.org> wrote:
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [
+    "carol@example.org",
+  ],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><br><p data-reply-quote-start="true">On DATE(2026-03-04T05:06:07Z), Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt; wrote:<br></p><div data-quoted-html="" style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x"></div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+    ""Doe, John" <john@example.net>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a reply to a plain-text original 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><blockquote style="margin:0 0 0 0.8ex;border-left:2px solid #ccc;padding-left:1ex">Line one &amp; &lt;two&gt;<br>Line "three"</blockquote></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a reply with the composer's own quote header, signature above the quote 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "blob-logo",
+      "cid": "logo@x",
+      "disposition": "inline",
+      "name": "logo.png",
+      "size": 99,
+      "type": "image/png",
+    },
+  ],
+  "bcc": [],
+  "body": "-- 
+Best,
+Mé & "co"
+
+reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><p></p><p data-signature-block="separator">-- </p><div data-signature-block-node=""><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p><br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><div data-quoted-html="" style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x"></div></div>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a reply with the composer's own quote header, signature below the quote 1`] = `
+{
+  "attachments": [
+    {
+      "blobId": "blob-logo",
+      "cid": "logo@x",
+      "disposition": "inline",
+      "name": "logo.png",
+      "size": 99,
+      "type": "image/png",
+    },
+  ],
+  "bcc": [],
+  "body": "reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien <boss> <zoe@example.org>"}
+
+> Line one & <two>
+> Line "three"
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><br><p data-reply-quote-start="true">reply_line{"date":"DATE(2026-03-04T05:06:07Z)","from":"Zoë "Z" O'Brien &lt;boss&gt; &lt;zoe@example.org&gt;"}<br></p><div data-quoted-html="" style="border-left:2px solid #c5c5c5;padding-left:12px;margin-top:8px;"><p>Line one &amp; &lt;two&gt;<br>Line "three"</p><img src="cid:logo@x"></div></div><br><br>-- <br><p>Best,<br><b>Mé</b> &amp; "co"</p>",
+  "identityId": "id-me",
+  "inReplyTo": [
+    "orig@example.org",
+  ],
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": [
+    "root@example.org",
+    "orig@example.org",
+  ],
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "prefix.reply Quarterly <numbers> & plans",
+  "to": [
+    ""Zoë \\"Z\\" O'Brien <boss>" <zoe@example.org>",
+  ],
+}
+`;
+
+exports[`what the composer sends > a template applied to a new rich-text message 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "Dear Zoë & Co,
+thanks & <bye>
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [
+    "Team <team-list@example.com>",
+  ],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": "<div><p>Dear Zoë &amp; Co,<br>thanks &amp; &lt;bye&gt;</p><p data-signature-block="separator">-- </p><div data-signature-block-node=""><p>Best,<br><b>Mé</b> &amp; "co"</p></div><p data-signature-block="end"></p></div>",
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "Hi Zoë & Co",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > an HTML template applied to a new plain-text message 1`] = `
+{
+  "attachments": undefined,
+  "bcc": [],
+  "body": "Hello Ann
+
+Second
+
+-- 
+Best,
+Mé & "co"",
+  "cc": [],
+  "composerId": "<composer id>",
+  "delayedUntil": undefined,
+  "draftAccountId": undefined,
+  "draftId": undefined,
+  "envelopeMailFrom": undefined,
+  "fromEmail": "me@example.com",
+  "fromName": "Mé Ünïcode, Jr.",
+  "headers": undefined,
+  "htmlBody": undefined,
+  "identityId": "id-me",
+  "inReplyTo": undefined,
+  "labelHeaders": undefined,
+  "localAccountId": "acct-A",
+  "priority": undefined,
+  "references": undefined,
+  "requestDsn": undefined,
+  "requestReadReceipt": false,
+  "requireTls": undefined,
+  "subject": "",
+  "to": [
+    "bob@example.com",
+  ],
+}
+`;
+
+exports[`what the composer sends > refuses a quoted local part and an address with a non-ASCII domain 1`] = `
+[
+  [
+    "validation.invalid_recipients{"addresses":"\\"john.doe\\"@example.com, jürgen@exämple.de"}",
+  ],
+]
+`;

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Pause, Play, Stop, Volume2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { ReadAloudState } from "@/hooks/use-read-aloud";
 
 interface ReadAloudBarProps {

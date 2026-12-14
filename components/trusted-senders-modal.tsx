@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Search, Trash2, Plus, UserCheck } from "@/components/icons";
+import { looksLikeEmailAddress } from "@/lib/validation";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { useContactStore, useTrustedSendersInBook } from "@/stores/contact-store
 import { useAuthStore } from "@/stores/auth-store";
 import { toast } from "@/stores/toast-store";
 import { UNDO_TOAST_DURATION } from "@/lib/email-action-toast";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { OrgLockedNote } from "@/components/settings/org-locked-note";
 
 interface TrustedSendersModalProps {
@@ -93,11 +94,6 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
     }
   }, [isOpen]);
 
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
-
   const addSender = async (email: string) => {
     if (inBook && client) {
       await addToTrustedSendersBook(client, email);
@@ -114,7 +110,7 @@ export function TrustedSendersModal({ isOpen, onClose, readOnly = false }: Trust
       return;
     }
 
-    if (!validateEmail(trimmedEmail)) {
+    if (!looksLikeEmailAddress(trimmedEmail)) {
       setEmailError(t("invalid_email"));
       return;
     }

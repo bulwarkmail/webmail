@@ -4,7 +4,8 @@ import { forwardRef, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CalendarPlus, ImageIcon, MailOpen, Paperclip, SquarePen, Upload, UserPlus } from "@/components/icons";
 import type { FileDropNote, FileDropZone, FileDropZoneId } from "@/lib/file-drop/zones";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 
 const ICONS: Record<FileDropZoneId, ComponentType<{ className?: string }>> = {
   "attach-here": Paperclip,

@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { X } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { SearchFilters, sizeFilterBytes } from "@/lib/jmap/search-utils";
 
 interface SearchChipsProps {

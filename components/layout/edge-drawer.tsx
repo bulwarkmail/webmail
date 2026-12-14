@@ -1,7 +1,7 @@
 "use client";
 
 import type { HTMLAttributes, ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useEdgeDrawer } from "@/hooks/use-edge-drawer";
 
 interface DrawerScrimProps {

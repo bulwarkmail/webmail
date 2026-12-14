@@ -1,5 +1,5 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import { changesAnyType, type PushStateListener } from '@/lib/push-events';
 
 export interface MailPushHandlers<Built> {

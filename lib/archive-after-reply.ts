@@ -1,7 +1,8 @@
 import { isArchiveActionEnabled } from '@/lib/archive-gate';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email } from '@/lib/jmap/types';
-import { useEmailStore, type EmailRestoreBatch } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { type EmailRestoreBatch } from '@/stores/email/types';
 import { useSettingsStore } from '@/stores/settings-store';
 
 /**

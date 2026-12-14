@@ -264,7 +264,8 @@ export const DEMO_TOUR_STEPS: TourStep[] = [
 export function getTourSteps(options: {
   isDemoMode: boolean;
   supportsCalendar: boolean;
-  supportsWebDAV: boolean;
+  /** Files available and allowed, as the navigation shows it. */
+  supportsFiles: boolean;
   /** Contacts available and allowed; defaults to true. */
   supportsContacts?: boolean;
   /** A touch screen: no keyboard to use the shortcuts with. */
@@ -286,7 +287,7 @@ export function getTourSteps(options: {
 
   if (options.isDemoMode) {
     const demoSteps = DEMO_TOUR_STEPS.filter((s) => {
-      if (s.id === "nav-files" && !options.supportsWebDAV) return false;
+      if (s.id === "nav-files" && !options.supportsFiles) return false;
       if ((s.id === "calendar-view" || s.id === "create-event" || s.id === "event-modal") && !options.supportsCalendar) return false;
       return true;
     });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ERROR_RETRY_MS, RECENT_TTL_MS, UNSUPPORTED_RETRY_MS, recoveryKey, useRecoveryStore } from '../recovery-store';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ArchiveQueryPage } from '@/lib/recovery/archived-items';

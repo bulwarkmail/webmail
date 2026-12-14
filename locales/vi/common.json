@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Ước tính số tài khoản bị ảnh hưởng",
+    "description": "Nhập mỗi tài khoản trên một dòng, theo sau là địa chỉ của các nhóm mà tài khoản đó tham gia. Phân tách các địa chỉ bằng dấu cách hoặc dấu phẩy. Văn bản được phép dài tối đa 5.000 dòng và có dung lượng tối đa 512 KiB. Bulwark chỉ kiểm tra mẫu này trong trình duyệt của bạn. Mẫu sẽ bị xóa khi bạn đóng phần này.",
+    "sample": "Địa chỉ tài khoản và nhóm",
+    "estimate": "Ước tính tác động",
+    "clear": "Xóa mẫu",
+    "cancel": "Hủy",
+    "failed": "Không thể tính mức độ ảnh hưởng. Hãy kiểm tra mẫu rồi thử lại.",
+    "limit": "Nhập tối đa 5.000 dòng và 512 KiB văn bản.",
+    "duplicate": "Tài khoản ở dòng {line} bị trùng. Hãy gộp các nhóm của tài khoản đó vào một dòng.",
+    "invalid": "Kiểm tra các địa chỉ ở dòng {line}. Mỗi dòng phải có địa chỉ tài khoản và không được vượt quá 4.096 ký tự.",
+    "empty": "Nhập ít nhất một tài khoản.",
+    "result": "Các chế độ cài đặt đang áp dụng sẽ thay đổi đối với {affected} trong tổng số {total} tài khoản của mẫu này."
+  },
+  "guest_schedule": {
+    "loading": "Đang tải…",
+    "duration": "Thời lượng: {minutes} phút. Thời gian hiển thị theo múi giờ {zone}.",
+    "poll": "Bình chọn thời gian họp",
+    "closed": "Đã kết thúc bình chọn.",
+    "unavailable": "Không thể truy cập cuộc bình chọn. Hãy kiểm tra lời mời hoặc thử lại sau.",
+    "deadline": "Hạn bình chọn: {date}",
+    "saved": "Đã lưu phiếu bình chọn. Bạn có thể thay đổi lựa chọn trước khi hết hạn bình chọn.",
+    "failed": "Không thể lưu phiếu bình chọn. Hãy kiểm tra xem cuộc bình chọn còn mở không.",
+    "yes": "Có thể tham gia",
+    "prefer": "Ưu tiên",
+    "no": "Không thể tham gia",
+    "save": "Lưu phiếu bình chọn",
+    "booking": "Yêu cầu đặt lịch hẹn",
+    "inactive": "Yêu cầu này không còn hiệu lực. Hãy dùng liên kết ban đầu hoặc liên hệ với người tổ chức.",
+    "limit": "Đã đạt giới hạn số yêu cầu. Vui lòng thử lại sau.",
+    "conflict": "Khung giờ hoặc yêu cầu này đã thay đổi. Hãy làm mới trang để xem các lựa chọn mới nhất.",
+    "invalid": "Kiểm tra địa chỉ email và thời gian của bạn.",
+    "paused": "Không thể truy cập trang hoặc yêu cầu. Hãy giữ lại liên kết này và nhờ người tổ chức làm mới các trang đặt lịch của họ.",
+    "withdrawn": "Đã rút yêu cầu.",
+    "offline": "Không thể tải yêu cầu của bạn. Hãy kiểm tra liên kết rồi thử lại.",
+    "approved": "Người tổ chức đã phê duyệt",
+    "pending": "Đang chờ phê duyệt",
+    "receipt": "Lưu địa chỉ của trang riêng tư này để kiểm tra yêu cầu của bạn. Bất kỳ ai có liên kết đều có thể quản lý yêu cầu đang chờ phê duyệt.",
+    "wait": "Hãy chờ lời mời từ lịch. Để thay đổi hoặc hủy cuộc hẹn, hãy trả lời lời mời.",
+    "another": "Chọn thời gian khác",
+    "choose": "Chọn khung giờ bạn muốn đặt",
+    "email": "Địa chỉ email nhận lời mời",
+    "approval": "Người tổ chức phải phê duyệt yêu cầu của bạn trước khi gửi lời mời.",
+    "change": "Thay đổi yêu cầu",
+    "request": "Yêu cầu đặt lịch hẹn",
+    "empty": "Không còn khung giờ nào khác.",
+    "confirm": "Xác nhận rút yêu cầu",
+    "withdraw": "Rút yêu cầu",
+    "refresh": "Làm mới"
+  },
   "meta_description": "Webmail tự lưu trữ cho thư, lịch, danh bạ và tệp, xây dựng trên JMAP",
   "login": {
     "title": "Thư điện tử trên web",
@@ -106,13 +156,6 @@
     "reason_max": "Bạn đã đăng xuất vì phiên của bạn đã đạt đến thời lượng tối đa {hours, plural, one {# giờ} other {# giờ}}.",
     "drafts_not_saved": "Không thể lưu một hoặc nhiều thư đang mở dưới dạng thư nháp.",
     "seconds_left": "{seconds, plural, one {# giây} other {# giây}} còn lại"
-  },
-  "totp_reauth": {
-    "title": "Phiên đã hết hạn",
-    "description": "Mã hai yếu tố của bạn đã thay đổi. Nhập mã mới từ ứng dụng xác thực của bạn để tiếp tục.",
-    "oauth_hint": "Để ngăn lời nhắc này quay lại, hãy yêu cầu quản trị viên của bạn bật đăng nhập OAuth (OAuth tích hợp của Stalwart hoặc nhà cung cấp danh tính bên ngoài).",
-    "code_label": "Mã xác thực",
-    "verify": "Xác minh"
   },
   "ux_p3_words": {
     "appearance_description": "Thay đổi giao diện của {appName}.",
@@ -519,6 +562,7 @@
     "save_pending": "Chưa được lưu. Bulwark thử lại khi máy chủ trả lời."
   },
   "email_viewer": {
+    "copy_link_address": "Sao chép địa chỉ liên kết",
     "read_receipt": {
       "prompt": "Người gửi yêu cầu được thông báo khi bạn mở thư này.",
       "send": "Gửi xác nhận",
@@ -1073,6 +1117,7 @@
     "pick_required": "Chọn phân loại",
     "required_hint": "Tổ chức của bạn yêu cầu chọn phân loại bảo mật.",
     "required_toast": "Hãy chọn phân loại bảo mật trước khi gửi.",
+    "encryption_required": "Nhãn này yêu cầu mã hóa. Hãy bật mã hóa S/MIME hoặc OpenPGP khi soạn thư.",
     "quick_reply_needs_label": "Thư trả lời này cần phân loại bảo mật. Hãy chọn ở đây rồi gửi.",
     "forward_needs_label": "Cần có phân loại bảo mật. Hãy chuyển tiếp thư từ khung soạn thư.",
     "received_hint": "Do chương trình thư của người gửi đặt. Ai cũng có thể đặt phân loại, nên nó không chứng minh được gì."
@@ -1195,6 +1240,7 @@
     "drop_files": "Thả tệp vào đây để đính kèm",
     "show_less": "Thu gọn",
     "send_failed": "Gửi email thất bại",
+    "send_changed_while_sending": "Thư đã thay đổi trong khi đang gửi. Hãy kiểm tra và gửi lại.",
     "send_offline": "Có vẻ như bạn đang ngoại tuyến. Thư vẫn ở đây; hãy gửi lại khi bạn kết nối mạng.",
     "archive_after_reply_queued": "Thư của bạn sẽ được gửi khi bạn trực tuyến trở lại. Thư gốc vẫn ở trong Hộp thư đến.",
     "send_timeout": "Máy chủ ngừng phản hồi. Hãy kiểm tra thư mục Đã gửi trước khi gửi lại — thư có thể đã được gửi đi.",
@@ -5392,6 +5438,11 @@
       "add_title": "Thêm tiêu đề",
       "more_options": "Nhiều lựa chọn hơn"
     },
+    "resources": {
+      "title": "Phòng và tài nguyên",
+      "capacity": "Sức chứa",
+      "note": "Gửi lời mời. Đặt chỗ được xác nhận khi tài nguyên chấp nhận."
+    },
     "nav_prev": "Trước",
     "nav_next": "Tiếp theo",
     "nav_open_menu": "Mở trình đơn",
@@ -7999,6 +8050,11 @@
     "failed": "Windows Hello không mở khóa được ứng dụng. Hãy nhập mã PIN.",
     "gone": "Windows Hello không còn mở khóa ứng dụng trên máy tính này. Hãy nhập mã PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Một số mục đã được khóa bằng cách mã hóa cũ hơn vì một phần của ứng dụng không tải được. Giờ chúng đã mở lại.",
+    "pin_change_code_missing": "Mã PIN chưa được thay đổi vì một phần của ứng dụng không tải được. Hãy kiểm tra kết nối và thử lại.",
+    "vault_busy": "Một cửa sổ khác đang dùng khóa ứng dụng. Hãy thử lại sau giây lát."
+  },
   "uxs_general": {
     "time_zone_common": "Múi giờ phổ biến",
     "time_zone_all": "Tất cả múi giờ",
@@ -8713,6 +8769,15 @@
     "help": "Siêu người dùng của máy chủ này đăng nhập vào bảng điều khiển quản trị mà không cần mật khẩu quản trị, giống như siêu người dùng của máy chủ JMAP chính. Chỉ bật cho máy chủ do chính bạn vận hành."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Quyền truy cập được ủy quyền",
+      "title": "Phiên quản trị",
+      "scope": "Chỉ kết thúc các phiên đã chọn trên bảng quản trị Bulwark. Các phiên thư và nhà cung cấp danh tính vẫn mở.",
+      "retry": "Làm mới để kiểm tra các phiên đang mở.",
+      "ended": "Đã đăng xuất",
+      "current": "Phiên này",
+      "active": "Hoạt động gần nhất"
+    },
     "nav": {
       "groups": {
         "organisation": "Người dùng",
@@ -8798,7 +8863,8 @@
           "push-relays": "Máy chủ chuyển tiếp push",
           "recipient-directory": "Danh bạ người nhận",
           "sidebar-apps": "Ứng dụng mặc định ở thanh bên",
-          "restrictions": "Cài đặt bị khóa"
+          "restrictions": "Cài đặt bị khóa",
+          "simulation": "Mô phỏng chính sách"
         },
         "organisation": {
           "scopes": "Tên miền và nhóm",
@@ -8837,6 +8903,7 @@
         },
         "org-calendars": {
           "company-calendars": "Lịch công ty",
+          "resources": "Phòng và tài nguyên",
           "free-busy": "Chia sẻ rảnh/bận",
           "out-of-office": "Ngoài văn phòng"
         },

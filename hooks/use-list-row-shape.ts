@@ -1,4 +1,5 @@
-import { useSettingsStore, effectiveMailLayout } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { effectiveMailLayout } from '@/stores/settings-state';
 import { useUIStore } from '@/stores/ui-store';
 
 export interface ListRowShape {
