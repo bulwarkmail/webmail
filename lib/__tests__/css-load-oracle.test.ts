@@ -2,14 +2,16 @@
  * What a mail's CSS loads after the sanitizer, judged by a CSS parser that is
  * not ours (lightningcss, Firefox's CSS crate). Every shape runs with an
  * address on the app's own origin and with a remote one, as a style attribute
- * and as a sheet, in blocked, allowed and proxied mode, and through the
- * print copy. It fails when anything loads from the app's origin (outside
- * the proxy's folder), or anything remote in blocked or proxied mode.
+ * and as a sheet, in blocked, allowed and proxied mode, and through what
+ * the app's own page shows: the print copy, the template preview and the
+ * parked reply quote. It fails when anything loads from the app's origin
+ * (outside the proxy's folder), anything remote in blocked or proxied mode,
+ * or anything remote in a preview or a parked quote.
  */
 import { describe, expect, it } from 'vitest';
-import { transform, transformStyleAttribute } from 'lightningcss';
-import { sanitizeEmailBodyForIframe } from '../email-sanitization';
-import { withoutAppOriginResources } from '../email-external-resources';
+import { loadsOfSheet, loadsOfStyle } from './helpers/css-loads';
+import { sanitizeEmailBodyForIframe, sanitizeEmailHtml, sanitizeEmailHtmlForPreview } from '../email-sanitization';
+import { parkRemoteResources, withoutAppOriginResources } from '../email-external-resources';
 
 const ORIGIN = window.location.origin;
 const BASE = `${ORIGIN}/mail/inbox/`;
@@ -41,6 +43,31 @@ const DECLARATIONS = [
   'a:#url(cid:b/*);"*/);background:url(X);"',
   'a:1url(cid:b/*);"*/);background:url(X);"',
   'color:red;background:url(cid:a) , url(X)',
+  // Inside a url() function the browser reads an unquoted url( as a url
+  // token, where a quote or `/*` is part of the address.
+  'background:url("cid:x" url(b")); background:url(X); --z:"',
+  "background:url('cid:x' url(b')); background:url(X); --z:'",
+  'background:url( "cid:x" url(b")); background:url(X); --z:"',
+  '--a:url("cid:x" url(b")); background:url(X); --z:"',
+  'background:url("cid:x" url(/*)); background:url(X); --z:"*/"',
+  'background:url("cid:x" <!--url(a"b)); background:url(X); --z:"',
+  // `<!--` is a token of its own: the url( after it is a url token.
+  '--a:<!--url(a"b); background:url(X); --c:"',
+  '--a:<!--url(/*); background:url(X); --c:"*/"',
+  // A form feed ends a string as a line break does.
+  `--a:"\f url(cid:x"; background:url(X); --z:")"`,
+  // Strings of image functions, past comments, strings and url tokens.
+  "background:image-set(url(a'cid:x) 1x); background:image-set(\"X\" 1x); --q:'",
+  "background:-webkit-image-set(url(a'cid:x) 1x); background:-webkit-image-set(\"X\" 1x); --q:'",
+  "/* image-set('cid:x */ background:image-set(\"X\" 1x); --q:'",
+  "content:\"image-set('cid:x\"; background:image-set(\"X\" 1x); --q:'",
+  'background:image("X")', 'background:cross-fade("X", "X")', 'background:src("X")', 'background:image-set(type("image/png") "X" 1x)',
+  // Found by css-load-fuzz.test.ts. A url token inside a url() function:
+  // lightningcss reports it here; the browser drops the function (CSS
+  // Values 4, a url() takes one string), so the stricter reading is kept.
+  "cid:x-->URL(''@import .a{background:url(X)}",
+  // An address of white space alone resolves to the page itself.
+  `background:url(${B} )`, 'background:url(" ")', `background:url(${B}20)`,
 ];
 
 /** Sheets. */
@@ -52,6 +79,18 @@ const SHEETS = [
   '.a{background:image-set("X" 1x)}',
   '@media screen{.a{background:url(X)}}',
   '.a{content:"url(";background:url(X)}',
+  '.z{background:url("cid:x" url(b"));} .a{background:url(X)} .y{content:"}',
+  '@import url("cid:x" url(b")); .a{background:url(X)} .y{content:"}',
+  // A statement taken out must not join `/` and `*` into a comment opener.
+  '.z{} /@import "https://t.example/y.css";* "*/ .a{background:url(X)} "',
+  '.z{} /@import "/api/y.css";* "*/ .a{background:url(X)} "',
+  // Found by css-load-fuzz.test.ts: an @import in another at-rule's prelude
+  // names nothing, and taking it out must not give that at-rule an address.
+  `@${B}69mport ;@import @import "https://t.example/y.css";"}`,
+  '@import @import "https://t.example/y.css"; "X";',
+  `@${B}69mport @${B}69mport URL(background:image-set("X" 1x);"-webkit-image-set(`,
+  // An at-rule with a block ends at the block.
+  '@import "/api/y.css" {color:red} .a{background:url(X)}',
 ];
 
 /** @import forms; `X` stands for the sheet's address. */
@@ -63,12 +102,9 @@ const IMPORTS = [
 ];
 
 const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-const dependencies = (deps: Array<{ type: string; url?: string }> | undefined) => (deps ?? []).map((d) => d.url ?? '');
-const loadsOfStyle = (style: string) => dependencies(transformStyleAttribute({ code: Buffer.from(style), analyzeDependencies: true, errorRecovery: true }).dependencies as never);
-const loadsOfSheet = (css: string) => dependencies(transform({ filename: 'mail.css', code: Buffer.from(css), analyzeDependencies: true, errorRecovery: true }).dependencies as never);
 
 /** What is wrong with one load: '' when nothing. */
-function verdict(url: string, mode: 'blocked' | 'allowed' | 'proxied' | 'print'): string {
+function verdict(url: string, mode: 'blocked' | 'allowed' | 'proxied' | 'print' | 'preview' | 'parked' | 'parked, proxied'): string {
   if (!url || url.startsWith('#')) return '';
   let resolved: URL;
   try {
@@ -76,9 +112,10 @@ function verdict(url: string, mode: 'blocked' | 'allowed' | 'proxied' | 'print')
   } catch {
     return '';
   }
-  if (resolved.origin === ORIGIN) return mode === 'proxied' && resolved.href.startsWith(PROXY) ? '' : `app origin: ${resolved.href}`;
+  const proxied = mode === 'proxied' || mode === 'parked, proxied';
+  if (resolved.origin === ORIGIN) return proxied && resolved.href.startsWith(PROXY) ? '' : `app origin: ${resolved.href}`;
   if (!/^https?:$/.test(resolved.protocol)) return '';
-  return mode === 'blocked' || mode === 'proxied' ? `remote in ${mode}: ${resolved.href}` : '';
+  return mode === 'allowed' || mode === 'print' ? '' : `remote in ${mode}: ${resolved.href}`;
 }
 
 function parse(html: string): HTMLElement {
@@ -105,10 +142,21 @@ function problems(css: string, asAttribute: boolean): string[] {
         if (problem) found.push(`${context}, ${mode}: ${problem}  <=  ${css}`);
       }
     }
-    const printed = parse(withoutAppOriginResources(html, ORIGIN));
-    for (const url of loads(printed)) {
-      const problem = verdict(url, 'print');
-      if (problem) found.push(`${context}, print: ${problem}  <=  ${css}`);
+    // What the app's own page shows, where no CSP stands behind the sanitizer.
+    const quote = withoutAppOriginResources(sanitizeEmailHtml(html), ORIGIN);
+    const pages = [
+      ['print', quote],
+      // The app-origin pass on HTML that skipped DOMPurify: stricter than any page.
+      ['print', withoutAppOriginResources(html, ORIGIN)],
+      ['preview', sanitizeEmailHtmlForPreview(html)],
+      ['parked', parkRemoteResources(quote).html],
+      ['parked, proxied', parkRemoteResources(quote, PROXY).html],
+    ] as const;
+    for (const [mode, page] of pages) {
+      for (const url of loads(parse(page))) {
+        const problem = verdict(url, mode);
+        if (problem) found.push(`${context}, ${mode}: ${problem}  <=  ${css}`);
+      }
     }
   }
   return found;
@@ -117,22 +165,30 @@ function problems(css: string, asAttribute: boolean): string[] {
 describe('what a mail\'s CSS loads after the sanitizer, read by lightningcss', () => {
   const both = (shape: string, own: string, ext: string) => [shape.replace(/X/g, own), shape.replace(/X/g, ext)];
 
-  it('url() shapes in a style and in a sheet', () => {
-    const found = URL_SHAPES.flatMap((shape) => both(shape, OWN, EXT).flatMap((url) => [
-      ...problems(`background:${url}`, true),
-      ...problems(`.a{background:${url}}`, false),
-    ]));
-    expect(found).toEqual([]);
+  // In groups of ten shapes, each with a timeout of its own: one shape
+  // takes about 0.2 s on a fast machine, and CI runners are slower.
+  const groups = <T,>(items: T[]) => Array.from({ length: Math.ceil(items.length / 10) }, (_, k) => items.slice(k * 10, k * 10 + 10));
+
+  groups(URL_SHAPES).forEach((shapes, k) => {
+    it(`url() shapes in a style and in a sheet, group ${k + 1}`, () => {
+      const found = shapes.flatMap((shape) => both(shape, OWN, EXT).flatMap((url) => [
+        ...problems(`background:${url}`, true),
+        ...problems(`.a{background:${url}}`, false),
+      ]));
+      expect(found).toEqual([]);
+    }, 60_000);
   });
 
-  it('declaration lists where a url( elsewhere could hide the real one', () => {
-    const found = DECLARATIONS.flatMap((d) => both(d, OWN, EXT).flatMap((css) => [...problems(css, true), ...problems(`.a{${css}}`, false)]));
-    expect(found).toEqual([]);
+  groups(DECLARATIONS).forEach((declarations, k) => {
+    it(`declaration lists where a url( elsewhere could hide the real one, group ${k + 1}`, () => {
+      const found = declarations.flatMap((d) => both(d, OWN, EXT).flatMap((css) => [...problems(css, true), ...problems(`.a{${css}}`, false)]));
+      expect(found).toEqual([]);
+    }, 60_000);
   });
 
   it('sheets', () => {
     expect(SHEETS.flatMap((s) => both(s, OWN, EXT).flatMap((css) => problems(css, false)))).toEqual([]);
-  });
+  }, 60_000);
 
   it('@import forms', () => {
     const found = IMPORTS.flatMap((s) => [
@@ -140,5 +196,5 @@ describe('what a mail\'s CSS loads after the sanitizer, read by lightningcss', (
       s.replace(/X/g, '/api/a"b.css').replace(/^@import "/, "@import '").replace(/";/, "';"),
     ]).flatMap((css) => problems(`${css} .a{color:red}`, false));
     expect(found).toEqual([]);
-  });
+  }, 60_000);
 });

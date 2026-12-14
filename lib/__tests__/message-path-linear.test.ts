@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { expectLinear } from './helpers/linear-time';
 import { browserUrlInput, parseSrcset } from '../browser-url';
 import { sanitizeEmailBodyForIframe } from '../email-sanitization';
-import { stripExternalStyleSheetCss, withoutAppOriginResources } from '../email-external-resources';
+import { stripExternalCssUrls, stripExternalStyleSheetCss, withoutAppOriginResources } from '../email-external-resources';
 import { cssReferences } from '../style-declarations';
 import { stripMessageIdBrackets } from '../email-threading';
 import { htmlToReadableText } from '../html-to-readable-text';
@@ -99,10 +99,19 @@ describe('reading url() and @import in a style or a sheet', () => {
     importComments: (n) => '@import/**/'.repeat(n / 11),
     badStrings: (n) => 'url("a\n'.repeat(n / 7),
     openImageSets: (n) => 'image-set("a'.repeat(n / 12),
+    // A url() function with a string is read on inside: nested open ones.
+    nestedUrlFunctions: (n) => 'url("a" '.repeat(n / 8),
+    nestedUrlTokens: (n) => 'url("a" url(b"'.repeat(n / 14),
+    cdoUrls: (n) => '<!--url(a"'.repeat(n / 10),
+    // Imports in another at-rule's prelude, and bad strings of both quotes.
+    importPreludes: (n) => `${'@import '.repeat(n / 8)}"a";`,
+    alternatingBadStrings: (n) => 'url("\nurl(\'\n'.repeat(n / 14),
+    imageSetStrings: (n) => `image-set(${'"a" 1x, '.repeat(n / 8)}`,
   };
   const READERS: Record<string, (css: string) => unknown> = {
     cssReferences: (css) => cssReferences(css),
     stripExternalStyleSheetCss: (css) => stripExternalStyleSheetCss(css),
+    stripExternalCssUrls: (css) => stripExternalCssUrls(css),
     blocked: (css) => sanitizeEmailBodyForIframe(`<style>${css}</style>`, true),
     allowed: (css) => sanitizeEmailBodyForIframe(`<style>${css}</style>`, false),
     proxied: (css) => sanitizeEmailBodyForIframe(`<style>${css}</style>`, false, 'https://mail.example/api/remote-content/'),
@@ -116,7 +125,10 @@ describe('reading url() and @import in a style or a sheet', () => {
         const started = performance.now();
         read(make(24));
         expect(performance.now() - started, `${shape}, ${reader} at n = 24`).toBeLessThan(1000);
-        expectLinear(`${shape}, ${reader}`, (n) => read(make(n)), 2_000);
+        // The readers on plain text are fast: at 2,000 characters even a
+        // quadratic one stays under the floor, so they run at 20,000.
+        const small = reader === 'cssReferences' || reader.startsWith('strip') ? 20_000 : 2_000;
+        expectLinear(`${shape}, ${reader}`, (n) => read(make(n)), small);
       }
     }, 120_000);
   }

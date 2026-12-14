@@ -71,6 +71,13 @@ describe('sanitizeEmailBodyForIframe with a proxy', () => {
     expect(doc.getElementById('f')!.getAttribute('poster')).toBe(via('https://t.example/f.jpg'));
   });
 
+  it('proxies a srcset candidate whole when its address holds a comma', () => {
+    // The HTML rules end a candidate's address at white space, not at a comma.
+    const { doc } = body('<img id="a" srcset="https://cdn.example.com/a.png?w=1,2 1x, https://cdn.example.com/b.png 2x">');
+    expect(doc.getElementById('a')!.getAttribute('srcset'))
+      .toBe(`${via('https://cdn.example.com/a.png?w=1,2')} 1x, ${via('https://cdn.example.com/b.png')} 2x`);
+  });
+
   it('finds escaped urls in styles and rewrites <style> blocks, dropping @import', () => {
     const { doc } = body(`
       <style>@import url(https://t.example/sheet.css); .x { background: url(https://t.example/s.png) }</style>
