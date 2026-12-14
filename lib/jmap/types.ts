@@ -462,10 +462,6 @@ export interface Calendar extends JmapCalendar {
   // can route mutations to the right client. Distinct from `accountId`
   // which is the JMAP server's own account UUID.
   localAccountId?: string;
-  // Set when `color` has been replaced by the viewer's local override for a
-  // shared calendar (see lib/shared-calendar-colors). When true, the override
-  // wins over per-event colors so the whole shared calendar paints uniformly.
-  colorIsLocalOverride?: boolean;
   // The server's own color, kept next to a local override so the sidebar can
   // tell whether dropping the override brings it back or picks a new one.
   serverColor?: string | null;

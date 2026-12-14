@@ -6,13 +6,24 @@ import { useAppSidePanel } from "@/components/plugins/app-side-panel";
 import { getContactDisplayName } from "@/stores/contact-store";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { collectOrganizationNames } from "@/lib/contacts/organization-names";
+import { isTrustedSendersBook } from "@/components/contacts/contacts-sidebar";
+import type { ContactCard } from "@/lib/jmap/types";
 import type { ContactsShell } from "./use-contacts-shell";
 
 /** The contacts and groups on screen, derived from the store and the pane state. */
 export function useContactsData(shell: ContactsShell) {
-  const { activeCategory, contacts, getGroupMembers, locale, selectedContactId, selectedContactIds, selectedGroupId, view } = shell;
+  const { activeCategory, addressBooks, contacts, getGroupMembers, locale, selectedContactId, selectedContactIds, selectedGroupId, view } = shell;
   const groups = useMemo(() => contacts.filter(c => c.kind === 'group'), [contacts]);
-  const individuals = useMemo(() => contacts.filter(c => c.kind !== 'group'), [contacts]);
+  // Cards only in the Trusted Senders book are senders whose images load, not
+  // people: like the book in the sidebar, they stay out of the lists and counts.
+  const individuals = useMemo(() => {
+    const trustedBookIds = new Set(addressBooks.filter(isTrustedSendersBook).map((b) => b.id));
+    const onlyTrusted = (c: ContactCard) => {
+      const bookIds = Object.keys(c.addressBookIds ?? {}).filter((id) => c.addressBookIds[id]);
+      return bookIds.length > 0 && bookIds.every((id) => trustedBookIds.has(id));
+    };
+    return contacts.filter(c => c.kind !== 'group' && !(trustedBookIds.size > 0 && onlyTrusted(c)));
+  }, [contacts, addressBooks]);
   const selectedContact = contacts.find((c) => c.id === selectedContactId) || null;
   const selectedGroup = selectedGroupId ? contacts.find(c => c.id === selectedGroupId) || null : null;
   const selectedGroupMembers = useMemo(() => selectedGroupId ? getGroupMembers(selectedGroupId) : [], [selectedGroupId, getGroupMembers]);

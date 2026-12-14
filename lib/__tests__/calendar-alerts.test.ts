@@ -594,3 +594,24 @@ describe('computeTaskFireTime (#1328)', () => {
     expect(computeTaskFireTime(task(null, null), offset('start'))).toBeNull();
   });
 });
+
+// "1 day before" is a calendar day in the event's zone, as event ends are: on
+// the day after a clock change it fired an hour off. (#2126)
+describe('an alert days before an event across a clock change', () => {
+  // Berlin goes from CET to CEST at 2:00 on 29 March 2026.
+  const event = {
+    id: 'e1', start: '2026-03-29T09:00:00', utcStart: '2026-03-29T07:00:00Z', timeZone: 'Europe/Berlin', duration: 'PT1H',
+  } as unknown as CalendarEvent;
+  const before = (offset: string) => ({ '@type': 'OffsetTrigger', offset, relativeTo: 'start' }) as const;
+
+  it('fires at the same wall-clock time the day before', () => {
+    // 9:00 CET on 28 March = 08:00 UTC, 23 hours earlier, not 24.
+    expect(new Date(computeFireTime(event, before('-P1D'))!).toISOString()).toBe('2026-03-28T08:00:00.000Z');
+    expect(new Date(computeFireTime(event, before('-P1DT1H'))!).toISOString()).toBe('2026-03-28T07:00:00.000Z');
+  });
+
+  it('keeps hours and minutes as elapsed time', () => {
+    expect(new Date(computeFireTime(event, before('-PT24H'))!).toISOString()).toBe('2026-03-28T07:00:00.000Z');
+    expect(new Date(computeFireTime(event, before('-PT15M'))!).toISOString()).toBe('2026-03-29T06:45:00.000Z');
+  });
+});

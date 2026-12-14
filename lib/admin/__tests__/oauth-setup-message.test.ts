@@ -35,11 +35,20 @@ describe('oauthSetupSuccessMessage', () => {
     expect(oauthSetupSuccessMessage(RESULT)).not.toContain('Signing out');
   });
 
-  it('says when the client got less than full access', () => {
-    const text = oauthSetupSuccessMessage({
+  it('says when the client got less than the full access the admin asked for', () => {
+    const limited = {
       ...RESULT,
       stalwartScopes: ['urn:stalwart:oauth:scope:security', 'urn:stalwart:oauth:scope:settings'],
-    });
-    expect(text).toContain('Only a Stalwart superuser can allow full access');
+    };
+    expect(oauthSetupSuccessMessage({ ...limited, fullAccessRequested: true }))
+      .toContain('Only a Stalwart superuser can allow full access');
+    // Security and settings are the default: nothing was refused (#1611).
+    expect(oauthSetupSuccessMessage(limited)).not.toContain('Only a Stalwart superuser');
+  });
+
+  it('says when the setup turned off revoking tokens on sign-out (#1611)', () => {
+    expect(oauthSetupSuccessMessage({ ...RESULT, revokeOnSignOutTurnedOff: true }))
+      .toContain('Revoke tokens on sign-out is now off');
+    expect(oauthSetupSuccessMessage(RESULT)).not.toContain('Revoke tokens');
   });
 });

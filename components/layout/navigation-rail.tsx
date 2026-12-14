@@ -26,7 +26,7 @@ import { usePluginPages } from "@/hooks/use-plugin-pages";
 import type { RegisteredPage } from "@/lib/plugin-sandbox/pages";
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { useAllInboxesUnread } from "@/hooks/use-all-inboxes-unread";
-import { writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
+import { writePluginPageHints, writeRailHints, type RailHint } from "@/lib/boot-skeleton/hints";
 import { usePrefetchAfterStart } from "@/hooks/use-prefetch-after-start";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
@@ -104,12 +104,7 @@ export function NavigationRail({
   const pathname = usePathname();
   // Not while the page starts on "/" (see the hook).
   const prefetchLinks = usePrefetchAfterStart(pathname) ? undefined : false;
-  // Each app draws its own tab bar, so its scroll position starts over: bring
-  // the current entry back into view when it lies past the edge of a full bar.
   const tabBarScrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tabBarScrollRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [pathname]);
   const [tabBarWidth, setTabBarWidth] = useState(0);
   useEffect(() => {
     const bar = tabBarScrollRef.current;
@@ -236,6 +231,24 @@ export function NavigationRail({
     if (!moreShown) closeMoreMenu();
   }, [moreShown, closeMoreMenu]);
 
+  // Each app draws its own tab bar, so its scroll position starts over: bring
+  // the current entry back into view when it lies past the edge of a full bar.
+  // Not only when the address changes: on a page opened from a link or a
+  // reload the plugin pages (and the apps the session offers) arrive after
+  // the bar is drawn, and the entries take their width once the bar is
+  // measured, so the current entry, a plugin page's above all, is not there
+  // yet or moves along. A page's badge changing is no reason to scroll back a
+  // bar the user scrolled: only which entries there are, in which order.
+  const tabBarEntries = [
+    ...visibleItems.map((item) => item.id),
+    ...pluginPages.map((page) => `${page.pluginId}/${page.id}`),
+    ...visibleSidebarApps.filter((app) => app.showOnMobile).map((app) => `app:${app.id}`),
+  ].join("|");
+  useEffect(() => {
+    if (orientation !== "horizontal") return;
+    tabBarScrollRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [orientation, pathname, activeAppId, tabBarEntries, tabBarWidth]);
+
   // Leave the next page load's skeleton a note of what this rail shows
   // (lib/boot-skeleton/hints.ts). Only once a session is up: before that the
   // rail is still missing the apps the server offers.
@@ -252,6 +265,13 @@ export function NavigationRail({
     // navItems is rebuilt every render; its inputs are listed instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, supportsCalendar, calendarEnabled, tasksAppHidden, supportsContacts, contactsEnabled, supportsFiles, filesEnabled, sidebarAppsEnabled, !!onManageApps, isStalwartAdmin, showAccessibilityButton, quotaShown]);
+
+  // And how many plugin pages it lists: the skeleton draws as many entries
+  // where theirs arrive, so they don't push the rest down when they do.
+  const pluginPageCount = pluginPages.length;
+  useEffect(() => {
+    if (client) writePluginPageHints(pluginPageCount);
+  }, [client, pluginPageCount]);
 
   const getIsActive = (href: string, itemId: string) => {
     if (activeAppId) return false;

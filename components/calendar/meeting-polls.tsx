@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
@@ -19,6 +20,9 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
   const [creating, setCreating] = useState(false);
   const [options, setOptions] = useState(["", ""]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const t = useTranslations("meeting_polls");
+  // What both scheduling dialogs say alike.
+  const tShared = useTranslations("booking_pages");
   async function findTimes(form: HTMLFormElement) {
     if (!client) return;
     const fields = new FormData(form);
@@ -28,7 +32,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
     const emails = String(fields.get("emails")).split(/[\s,;]+/).filter(Boolean);
     if (!deadline || deadline <= Date.now() || deadline > Date.now() + 365 * 86400000 ||
         !Number.isInteger(minutes) || minutes < 5 || minutes > 1440 || !emails.length || emails.length > 50) {
-      setMessage("Enter guests, duration and a future voting deadline before searching.");
+      setMessage(t("error_search"));
       return;
     }
     const settings = useSettingsStore.getState();
@@ -41,14 +45,14 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
         workingDays:settings.calendarWorkingDays, dayStartHour:settings.calendarDayStartHour, dayEndHour:settings.calendarDayEndHour,
       });
       if (result.kind !== "ok") {
-        setMessage(result.kind === "rate_limited" ? "Availability limit reached. Try again later." : "Availability unavailable.");
+        setMessage(result.kind === "rate_limited" ? t("rate_limited") : t("availability_unavailable"));
         return;
       }
       const {slots, notChecked} = result.result;
       setSuggestions(slots.map(s => toLocalDateTime(s.start.toISOString(), zone).slice(0,16)));
-      setMessage(!slots.length ? "No times found in the next ten working days." :
-        notChecked.length ? "Availability unknown for " + notChecked.map(a => a.email).join(", ") : "Check availability again before sending invitations.");
-    } catch { setMessage("Could not check availability. Enter times manually."); }
+      setMessage(!slots.length ? t("no_times") :
+        notChecked.length ? t("not_checked", {emails: notChecked.map(a => a.email).join(", ")}) : t("check_again"));
+    } catch { setMessage(t("check_failed")); }
     finally { setBusy(false); }
   }
   const [busy, setBusy] = useState(false);
@@ -64,20 +68,19 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        setMessage(response.status === 400 ? "Choose distinct future times within a year, a deadline before the first option and up to 50 unique addresses." :
-          response.status === 409 ? "Check the poll status and the limit of 25 polls. Refresh to see changes." :
-          "Polls unavailable. Check your account and connection.");
+        setMessage(response.status === 400 ? t("error_invalid") :
+          response.status === 409 ? t("error_conflict") : t("error_unavailable"));
         return;
       }
       setData(await response.json());
       setCreating(false);
       setOptions(["",""]); setSuggestions([]);
       setConfirm("");
-    } catch { setMessage("Polls unavailable. Try again."); }
+    } catch { setMessage(t("error_failed")); }
     finally { setBusy(false); }
-  }, [slot]);
+  }, [slot, t]);
   useEffect(() => { void run({action:"list"}); }, [run]);
-  return <Dialog isOpen onClose={onClose} title="Meeting polls" size="full-on-phone" dirty={creating}>
+  return <Dialog isOpen onClose={onClose} title={t("title")} size="full-on-phone" dirty={creating}>
     <div className="space-y-4 text-sm">
       {creating ? <form className="space-y-3" onChange={() => {setSuggestions([]); setMessage("");}} onSubmit={e => {
         e.preventDefault();
@@ -88,15 +91,15 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
           emails:String(form.get("emails")).split(/[\s,;]+/).filter(Boolean) });
       }}>
         <fieldset className="space-y-3" disabled={busy}>
-        <label className="block">Meeting title<input className={field} required name="title" maxLength={150} /></label>
-        <label className="block">Guest email addresses, separated by commas<textarea className={field} name="emails" required /></label>
-        <label className="block">Minutes<input className={field} type="number" defaultValue={30} min={5} max={1440} required name="minutes" /></label>
-        <label className="block">Time zone<select className={field} name="zone" defaultValue={getEffectiveTimeZone()}>
+        <label className="block">{t("meeting_title")}<input className={field} required name="title" maxLength={150} /></label>
+        <label className="block">{t("guests")}<textarea className={field} name="emails" required /></label>
+        <label className="block">{tShared("duration")}<input className={field} type="number" defaultValue={30} min={5} max={1440} required name="minutes" /></label>
+        <label className="block">{tShared("time_zone")}<select className={field} name="zone" defaultValue={getEffectiveTimeZone()}>
           {listTimeZones().map(zone => <option key={zone}>{zone}</option>)}
         </select></label>
-        <label className="block">Voting deadline<input className={field} type="datetime-local" name="deadline" required /></label>
+        <label className="block">{t("deadline")}<input className={field} type="datetime-local" name="deadline" required /></label>
         {client?.supportsAvailability?.() && !!client.getPrincipalsAvailability && <Button type="button" variant="outline"
-          onClick={e => { if (e.currentTarget.form) void findTimes(e.currentTarget.form); }}>Suggest times after deadline</Button>}
+          onClick={e => { if (e.currentTarget.form) void findTimes(e.currentTarget.form); }}>{t("suggest")}</Button>}
         <div className="flex flex-wrap gap-2">{suggestions.map(value => <Button key={value} type="button" variant="outline"
           disabled={options.includes(value) || (options.length >= 20 && !options.includes(""))}
           onClick={() => {
@@ -105,38 +108,38 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
             next[empty < 0 ? next.length : empty] = value;
             setOptions(next);
           }}>{value.replace("T"," ")}</Button>)}</div>
-        {options.map((value,i) => <label className="block" key={i}>Option {i+1}
+        {options.map((value,i) => <label className="block" key={i}>{t("option",{number:i+1})}
           <input className={field} name="start" type="datetime-local" required value={value} onChange={e => setOptions(options.map((v,j) => i === j ? e.target.value : v))} />
         </label>)}
         <div className="flex flex-wrap gap-2">
-          {options.length < 20 && <Button type="button" variant="outline" onClick={() => setOptions([...options,""])}>Add time</Button>}
-          {options.length > 2 && <Button type="button" variant="outline" onClick={() => setOptions(options.slice(0,-1))}>Remove last time</Button>}
+          {options.length < 20 && <Button type="button" variant="outline" onClick={() => setOptions([...options,""])}>{tShared("add_time")}</Button>}
+          {options.length > 2 && <Button type="button" variant="outline" onClick={() => setOptions(options.slice(0,-1))}>{tShared("remove_time")}</Button>}
         </div>
-        <p>Share each guest’s voting link privately after creation. Anyone with that link can change their vote. No calendar time is reserved.</p>
+        <p>{t("create_note")}</p>
         <div className="flex gap-2">
-          <Button type="button" disabled={busy} variant="outline" onClick={() => {setCreating(false); setOptions(["",""]); setSuggestions([]); setMessage("");}}>Back</Button>
-          <Button type="submit" disabled={busy}>Create poll</Button>
+          <Button type="button" disabled={busy} variant="outline" onClick={() => {setCreating(false); setOptions(["",""]); setSuggestions([]); setMessage("");}}>{tShared("back")}</Button>
+          <Button type="submit" disabled={busy}>{t("create")}</Button>
         </div>
         </fieldset>
       </form> : <>
         <div className="flex gap-2">
-          {data && <Button disabled={busy || data.polls.length >= 25} onClick={() => {setCreating(true); setMessage("");}}>New poll</Button>}
-          <Button variant="outline" disabled={busy} onClick={() => run({action:"list"})}>Refresh</Button>
+          {data && <Button disabled={busy || data.polls.length >= 25} onClick={() => {setCreating(true); setMessage("");}}>{t("new")}</Button>}
+          <Button variant="outline" disabled={busy} onClick={() => run({action:"list"})}>{tShared("refresh")}</Button>
         </div>
-        {data && data.polls.length >= 25 && <p>Delete a closed or cancelled poll to create another. Your limit is 25 polls.</p>}
-        {data && <p>Refresh your polls at least every 30 days to keep voting open. Changes to calendar access rules can also pause guest links until you refresh.</p>}
-        {data?.polls.length === 0 && <p>No polls yet. Ask guests which times work for them.</p>}
+        {data && data.polls.length >= 25 && <p>{t("limit")}</p>}
+        {data && <p>{t("refresh_note")}</p>}
+        {data?.polls.length === 0 && <p>{t("empty")}</p>}
         {data?.polls.map(poll => {
           const open = poll.status === "open" && poll.deadline > Date.now();
           const format = (time:number) => new Date(time).toLocaleString(undefined,{timeZone:poll.zone});
           return <details key={poll.id} className="border-t py-2 space-y-3">
-            <summary className="cursor-pointer break-words font-medium">{poll.title} ({open ? "open" : poll.status === "open" ? "expired" : poll.status})</summary>
-            <p>{poll.minutes} minutes, {poll.zone}. Deadline {format(poll.deadline)}. {poll.guests.filter(g=>g.votes.length).length} of {poll.guests.length} voted.</p>
+            <summary className="cursor-pointer break-words font-medium">{t(open ? "poll_open" : poll.status === "open" ? "poll_expired" : `poll_${poll.status}`, {title:poll.title})}</summary>
+            <p>{t("details",{minutes:poll.minutes,zone:poll.zone,deadline:format(poll.deadline),voted:poll.guests.filter(g=>g.votes.length).length,total:poll.guests.length})}</p>
             {poll.starts.map((time,i) => <div key={time} className="flex flex-wrap justify-between gap-2">
-              <span>{format(time)}<br/>{poll.guests.filter(g=>["yes","prefer"].includes(g.votes[i])).length} available, {poll.guests.filter(g=>g.votes[i]==="prefer").length} preferred</span>
-              {poll.status === "closed" && time > Date.now() && <Button aria-label={"Create event for " + format(time)} variant="outline" onClick={() => {onClose(); schedule(meetingEvent(poll,time));}}>Create event</Button>}
+              <span>{format(time)}<br/>{t("option_counts",{available:poll.guests.filter(g=>["yes","prefer"].includes(g.votes[i])).length,preferred:poll.guests.filter(g=>g.votes[i]==="prefer").length})}</span>
+              {poll.status === "closed" && time > Date.now() && <Button aria-label={t("create_event_for",{time:format(time)})} variant="outline" onClick={() => {onClose(); schedule(meetingEvent(poll,time));}}>{t("create_event")}</Button>}
             </div>)}
-            {open && <p>Send each link only to its guest. Anyone with it can vote for them.</p>}
+            {open && <p>{t("link_note")}</p>}
             {open && poll.guests.map(guest => <label key={guest.email} className="block break-words">{guest.email}
               <input className={field} readOnly onFocus={e=>e.target.select()}
                 value={window.location.origin + withBasePath("/poll") + "#" + [data.owner,poll.id,guest.key].join(".")} />
@@ -147,12 +150,12 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
                 <Button key={action} disabled={busy} variant="outline" onClick={() => {
                   if (confirm === action + poll.id) void run({action,id:poll.id});
                   else setConfirm(action + poll.id);
-                }}>{confirm === action + poll.id ? "Confirm " + action : ({close:"Close voting",cancel:"Cancel poll",delete:"Delete poll"} as Record<string,string>)[action]}</Button>)}
+                }}>{confirm === action + poll.id ? (action === "delete" ? tShared("confirm_delete") : t(`confirm_${action}`)) : t(action)}</Button>)}
             </div>
           </details>;
         })}
       </>}
-      <p role="status">{busy ? "Loading…" : message}</p>
+      <p role="status">{busy ? tShared("loading") : message}</p>
     </div>
   </Dialog>;
 }

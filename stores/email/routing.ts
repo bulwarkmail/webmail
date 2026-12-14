@@ -85,6 +85,11 @@ export function mailboxesInView(state: Pick<EmailStore, 'viewingAccountId' | 'ac
   return state.mailboxes;
 }
 
+/** The ids of the Trash folders of the login on screen (mailboxesInView). */
+export function trashIdsInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'>): Set<string> {
+  return new Set(mailboxesInView(state).filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+}
+
 /**
  * The folders a "Move to" picker offers for `emails` (an open message, a
  * row, a selection): the folder list of the login they are in, as the

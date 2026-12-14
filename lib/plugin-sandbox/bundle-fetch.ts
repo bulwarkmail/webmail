@@ -41,7 +41,7 @@ export async function fetchFrameSignature(pluginId: string, bundleHash?: string 
     res = await apiFetch(bundleUrl(pluginId, bundleHash), { method: 'HEAD' });
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(`Could not get the signature of the bundle for plugin "${pluginId}": ${reason}`);
+    throw new Error(`Could not get the signature of the bundle for plugin "${pluginId}": ${reason}`, { cause: err });
   }
   const signature = res.ok ? res.headers.get(FRAME_SIGNATURE_HEADER) : null;
   if (!signature) {
@@ -60,7 +60,7 @@ export async function downloadManagedBundle(
     res = await apiFetch(bundleUrl(pluginId, bundleHash));
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(`Could not download the bundle for plugin "${pluginId}": ${reason}`);
+    throw new Error(`Could not download the bundle for plugin "${pluginId}": ${reason}`, { cause: err });
   }
   if (!res.ok) {
     throw new Error(`Could not download the bundle for plugin "${pluginId}" (HTTP ${res.status})`);

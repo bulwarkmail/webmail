@@ -452,6 +452,36 @@ describe('ContactsApp', () => {
     });
   });
 
+  it('leaves cards only in the Trusted Senders book out of All, Uncategorized and Possible duplicates (#2108)', () => {
+    const books = [
+      { id: 'ab-main', name: 'Contacts', isDefault: true },
+      { id: 'ab-trusted', name: 'Trusted Senders' },
+    ];
+    const inMain = { ...alice, addressBookIds: { 'ab-main': true } };
+    const trustedAlice: ContactCard = {
+      id: 'c-trusted-alice', addressBookIds: { 'ab-trusted': true },
+      name: { full: 'Alice Smith' }, emails: { e0: { address: 'alice@example.com' } },
+    };
+    const trustedOnly: ContactCard = {
+      id: 'c-trusted-news', addressBookIds: { 'ab-trusted': true },
+      name: { full: 'Newsletter Sender' }, emails: { e0: { address: 'news@example.org' } },
+    };
+    // A card in the Trusted Senders book and another one is still a contact.
+    const inBoth: ContactCard = { ...bob, addressBookIds: { 'ab-main': true, 'ab-trusted': true }, keywords: { vip: true } };
+    renderContacts([inMain, trustedAlice, trustedOnly, inBoth]);
+    act(() => { useContactStore.setState({ addressBooks: books as never }); });
+
+    expect(screen.queryByText('Newsletter Sender')).toBeNull();
+    expect(screen.getAllByText('Alice Smith')).toHaveLength(1);
+    expect(screen.getByText('Bob Jones')).toBeInTheDocument();
+    expect(screen.queryByText('possible_duplicates')).toBeNull();
+
+    fireEvent.click(screen.getAllByText('no_category')[0]);
+    expect(screen.queryByText('Newsletter Sender')).toBeNull();
+    expect(screen.getAllByText('Alice Smith')).toHaveLength(1);
+    expect(screen.queryByText('Bob Jones')).toBeNull();
+  });
+
   it("opens a group from the Groups on a contact's page (#1881)", () => {
     const team: ContactCard = { id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { 'c-alice': true, 'c-bob': true } };
     renderContacts([alice, bob, team]);

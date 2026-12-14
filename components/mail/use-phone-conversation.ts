@@ -4,7 +4,8 @@ import { useCallback, useRef, useState } from "react";
 import type { Email, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
+import { withoutTrashed } from "@/lib/thread-utils";
 import type { EmailBlobContext } from "@/stores/email/types";
 
 /**
@@ -53,7 +54,8 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
       if (openSeq !== conversationOpenSeqRef.current) return;
       // Preserve UI identity stamps; direct-folder messages stay unstamped.
       const ref = thread.latestEmail;
-      setConversationEmails(emails.map(e => ({
+      const shown = withoutTrashed(emails, emails.find((e) => e.id === ref.id) ?? ref, trashIdsInView(useEmailStore.getState()));
+      setConversationEmails(shown.map(e => ({
         ...e,
         accountId: ref.accountId,
         accountLabel: ref.accountLabel,

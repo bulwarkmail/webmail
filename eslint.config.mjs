@@ -7,6 +7,11 @@ import globals from "globals";
 export default [
   js.configs.recommended,
   {
+    // The code starts a variable at a safe value and assigns it in a try,
+    // so a later edit that skips the assignment still reads that value.
+    rules: { "no-useless-assignment": "off" },
+  },
+  {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       parser: tsparser,

@@ -12,6 +12,7 @@ import { MetadataTooLargeError } from "@/lib/jmap/bulwark-metadata";
 import { buildKeywordTree, chooseKeywordId, isKeywordNameTaken, MAX_KEYWORD_ID_LENGTH, type KeywordNode } from "@/lib/keyword-nesting";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useRestriction } from "@/hooks/use-restriction";
+import { usePolicyStore } from "@/stores/policy-store";
 import {
   TagScopeContext,
   clientForLogin,
@@ -75,9 +76,12 @@ export function TagPicker({
   // joins the list on offer: the user's own tags, or in a group account the
   // group's shared tags. A personal tag would show there to nobody by its
   // name, so a member who may not change the shared tags gets no "New tag".
+  // With own tags turned off (customKeywordsEnabled) the user's list is the
+  // admin's, so there is none outside a group account either.
   const { locked: sharedLocked } = useRestriction("sharedTags");
+  const ownTagsEnabled = usePolicyStore((s) => s.isFeatureEnabled("customKeywordsEnabled"));
   const inboxRights = useInboxRights(effectiveScope, shared);
-  const mayCreate = !shared || (!sharedLocked && maySetSharedTags(inboxRights));
+  const mayCreate = shared ? !sharedLocked && maySetSharedTags(inboxRights) : ownTagsEnabled;
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState("");

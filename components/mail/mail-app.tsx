@@ -1390,13 +1390,17 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     ));
   }, [isEmbedded]);
 
-  replyHandlersRef.current = { reply: () => void handleReply(), replyAll: () => void handleReplyAll() };
+  replyHandlersRef.current = {
+    reply: () => void handleReply(),
+    replyAll: () => void handleReplyAll(),
+    editDraft: () => void handleEditDraft().catch(reportDraftOpenFailure),
+  };
 
   const {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
-    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleArchive, removeFromFolder,
-    openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
-    handleTogglePinned, handleSetTag,
+    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage,
+    handleArchive, removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar,
+    handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
     client, selectedEmail, emails, mailboxes, viewMailboxes, selectedMailbox, isUnifiedView, unifiedRole,
     disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
@@ -1457,8 +1461,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   });
 
   const {
-    mvConversation, loadMvConversation, echoSentReply, dropEcho, withLoadedBodies, handleLoadConversationEmail,
-    handleMarkConversationEmailRead,
+    mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
+    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
   } = useReaderConversation({
     client, conversationDraftsRef, cursorOnly, markAsRead, mvConversationLoadRef, mvConversationResult,
     mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
@@ -1811,6 +1815,30 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   pluginOpenEmailRef.current = handleEmailSelect;
   reopenEmailRef.current = handleEmailSelect;
 
+  // Delete in a message's ⋮ in the reader's conversation (#2124): that
+  // message leaves the conversation, which stays open. Deleting the open one
+  // opens its neighbour in the conversation instead; Undo opens it again.
+  const deleteReaderConversationEmail = (target: Email, source: EmailBlobContext) => {
+    const conversation = mvConversation ?? [];
+    const at = conversation.findIndex((e) => e.id === target.id);
+    const isOpen = selectedEmail?.id === target.id;
+    const neighbour = isOpen ? (conversation[at + 1] ?? conversation[at - 1]) : undefined;
+    if (isOpen && !neighbour) {
+      void handleDelete(target);
+      return;
+    }
+    void handleDeleteConversationMessage(target, source, {
+      leave: async () => {
+        hideConversationEmail(target);
+        if (neighbour) await handleEmailSelect(neighbour);
+      },
+      restore: () => {
+        restoreConversationEmail(target);
+        if (isOpen && useEmailStore.getState().selectedEmail?.threadId === target.threadId) void handleEmailSelect(target);
+      },
+    });
+  };
+
   // Handle back navigation from viewer on mobile.
   // Reset to list state directly. We can't just call window.history.back()
   // because the nav hook pushes a new entry for every email the user opens,
@@ -2116,6 +2144,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource,
                 conversationEmails, conversationInJunk, conversationRole, conversationSpamApplicable,
                 conversationThread, disableThreading, handleArchive, handleDelete, handleDeleteConversation,
+                handleDeleteConversationMessage,
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
                 handleForwardAsAttachment, handleMarkAsSpam, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleSetTag, handleTogglePinned, handleUndoSpam,
@@ -2130,7 +2159,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   cancelScheduledForEdit, client, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList, fullscreenReading,
                   handleArchive, handleCancelScheduledSend, handleDelete, handleDeleteConversation,
-                  handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
+                  deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll,

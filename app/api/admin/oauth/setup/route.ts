@@ -203,6 +203,12 @@ interface SetupRequestBody {
   locales?: string[];
   oauthOnly?: boolean;
   /**
+   * Allow the clients Stalwart's `full` scope on 1.0.3 and later. Off by
+   * default: every user's webmail token could then do everything their
+   * account can, the whole server for a superuser (#1611).
+   */
+  fullAccess?: boolean;
+  /**
    * A Stalwart admin's own sign-in, used for this setup instead of the
    * webmail session and never stored or logged (#1611).
    */
@@ -237,12 +243,13 @@ function refusedProperty(res: JmapMethodResponse, property: string): boolean {
 /**
  * How the clients get at the account beyond mail, contacts, calendars and
  * files, and the Stalwart scopes the webmail then has to ask for.
- * - Stalwart 1.0.3 dropped firstParty (#1527): a token is unrestricted only
- *   with the `full` scope, which the client must allow and the sign-in must
- *   request. Only a superuser may allow it, so an admin who isn't one gets
- *   `security` and `settings` (Settings > Security works, the admin panel
- *   doesn't). The data scopes are allowed explicitly too: the webmail asks
- *   for them, and a scope the client doesn't allow fails the sign-in.
+ * - Stalwart 1.0.3 dropped firstParty (#1527): the clients get `security`
+ *   and `settings` (Settings > Security works), and `full` (unrestricted,
+ *   for the admin dashboard through SSO) only when the admin asks for it
+ *   (#1611). Only a superuser may allow `full`, so an admin who isn't one
+ *   gets the other two. The data scopes are allowed explicitly too: the
+ *   webmail asks for them, and a scope the client doesn't allow fails the
+ *   sign-in.
  * - Stalwart 1.0.0 to 1.0.2 give a first-party client everything.
  * - 0.16 has neither and gives every client everything.
  */
@@ -415,6 +422,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No valid locales supplied.' }, { status: 400 });
     }
     const oauthOnly = body.oauthOnly === true;
+    const fullAccess = body.fullAccess === true;
 
     // The admin's own sign-in, when the dialog sent one: for this request
     // only, to the configured Stalwart only, never stored or logged.
@@ -566,12 +574,12 @@ export async function POST(request: NextRequest) {
       return call();
     };
 
-    const [preferred, fallback, refusable]: [ClientAccess, ClientAccess, string] = await hasStalwartScopes(creds)
-      ? [FULL_SCOPES, ACCOUNT_SCOPES, 'scopes']
+    const [preferred, fallback, refusable]: [ClientAccess, ClientAccess | null, string] = await hasStalwartScopes(creds)
+      ? (fullAccess ? [FULL_SCOPES, ACCOUNT_SCOPES, 'scopes'] : [ACCOUNT_SCOPES, null, 'scopes'])
       : [FIRST_PARTY, NO_EXTRA_ACCESS, 'firstParty'];
     let access = preferred;
     let setRes = await callSet(access);
-    if (refusedProperty(setRes, refusable)) {
+    if (fallback && refusedProperty(setRes, refusable)) {
       access = fallback;
       setRes = await callSet(access);
     }
@@ -609,6 +617,13 @@ export async function POST(request: NextRequest) {
       oauthIssuerUrl: issuerUrl,
     };
     if (oauthOnly) updates.oauthOnly = true;
+    // Revoking a token on Stalwart deletes the whole grant, consent included,
+    // so every sign-in after a sign-out would ask for consent again. Stalwart
+    // asks clients not to revoke on sign-out (#1611). A choice the admin made
+    // stays.
+    const revokeSetBy = configManager.getAllWithSources().oauthRevokeOnSignOut?.source ?? 'default';
+    const keepsConsent = revokeSetBy === 'default';
+    if (keepsConsent) updates.oauthRevokeOnSignOut = false;
     // Only when none is set: the admin's own goes to the same client above.
     const postLogoutRedirectUri = postLogoutRedirectUris
       ? configuredLogoutRedirect ?? derivedLogoutRedirect
@@ -662,6 +677,8 @@ export async function POST(request: NextRequest) {
       oauthOnly,
       mobileClient,
       stalwartScopes: access.request,
+      fullAccessRequested: fullAccess,
+      revokeOnSignOutTurnedOff: keepsConsent,
       postLogoutRedirect: postLogoutRedirectUri !== null,
       signIn: adminSecret ? (usesApiKey ? 'apiKey' : 'password') : 'session',
     }, ip);
@@ -687,6 +704,8 @@ export async function POST(request: NextRequest) {
       mobileClientId: MOBILE_CLIENT_ID,
       mobileRedirectUri: MOBILE_REDIRECT_URI,
       stalwartScopes: access.request,
+      fullAccessRequested: fullAccess,
+      revokeOnSignOutTurnedOff: keepsConsent,
       ...(postLogoutRedirectUri ? { postLogoutRedirectUri } : {}),
     });
   } catch (error) {
