@@ -9,7 +9,8 @@ import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
 import { DEFAULT_SIDEBAR_APP_ID_PREFIX, MAX_DEFAULT_SIDEBAR_APPS } from '@/lib/sidebar-apps';
-import { generateUUID, cn } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
+import { cn } from '@/lib/cn';
 import {
   DEFAULT_RELAY_BASE_URL,
   isValidRelayUrl,

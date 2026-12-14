@@ -2,7 +2,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { feedChanged, feedFields } from '@/lib/calendar-feed-diff';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { apiFetch } from '@/lib/browser-navigation';
 import { explainServerAuthError } from '@/lib/server-auth-status';
 import { sortCalendars } from '@/lib/calendar-sort';

@@ -9,7 +9,7 @@ import { restrictMediaControls } from "@/lib/device-frame";
 import { emailIframeCsp, sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
 import { messagePrintHtml } from "@/components/email/message-print-fields";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
 import { stripBidiControls } from "@/lib/bidi";
 import { isFilePreviewable } from "@/lib/file-preview";
 import { useSettingsStore } from "@/stores/settings-store";

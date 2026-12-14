@@ -3,7 +3,7 @@
 // with an Outlook-style From/Sent/To/Cc/Subject block). The composer builds
 // the default here too when its host hands it no header.
 
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { escapeHtml } from "@/lib/html-escape";
 import type { QuoteHeader, QuoteHeaderContext } from "@/lib/plugin-types";

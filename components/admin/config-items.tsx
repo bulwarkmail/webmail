@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, RotateCcw } from '@/components/icons';
 import { SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import type { GlossaryId } from '@/components/ui/term';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Badge } from './badge';
 
 /**

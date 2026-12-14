@@ -10,7 +10,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast } from '@/stores/toast-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { formatDisplayHour } from '@/lib/calendar-display-range';
 import { FreeBusyShareSetting } from './free-busy-share-setting';
 import { EVENT_LENGTHS, type EventLength } from '@/lib/calendar-event-length';

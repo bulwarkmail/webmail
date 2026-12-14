@@ -37,7 +37,7 @@ import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
 import { shortcutKeysFor } from '@/lib/plugin-sandbox/shortcuts';
 import type { AppSidePanelContext, AppSidePanelViewName } from '@/lib/plugin-sandbox/assistant/f.types';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export const APP_SIDE_PANEL_SLOT = 'app-side-panel';
 export const APP_SIDE_PANEL_MIN_WIDTH = 200;

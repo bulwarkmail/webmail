@@ -8,7 +8,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { toast } from "@/stores/toast-store";
 import { SettingsSection } from "./settings-section";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { collectionDisplayName } from "@/lib/default-collection-name";
 import { IconButton } from "@/components/ui/icon-button";
 import type { AddressBook, AddressBookRights } from "@/lib/jmap/types";

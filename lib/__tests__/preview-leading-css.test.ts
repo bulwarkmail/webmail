@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPreview, stripEmphasisMarkers, stripLeadingCss } from '@/lib/utils';
+import { cleanPreview, stripEmphasisMarkers, stripLeadingCss } from '@/lib/preview-text';
 
 // Some servers build a message preview from its HTML without skipping the
 // <style> element, so a marketing mail's preview starts with its style sheet.

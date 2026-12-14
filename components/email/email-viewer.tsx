@@ -56,7 +56,8 @@ import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } fr
 import { QuickReplyBox } from "./quick-reply-box";
 import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
-import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime } from "@/lib/date-format";
 import { planToHide, toolbarHideOrder } from "@/lib/toolbar-overflow";
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { emailListDate } from "@/lib/email-date";

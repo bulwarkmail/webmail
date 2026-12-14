@@ -16,7 +16,7 @@
  */
 
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
 import { pluginRunsTakeOver } from '@/lib/plugin-hook-bus';
 import type { MessagePriority } from '@/lib/message-priority';

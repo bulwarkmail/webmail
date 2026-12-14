@@ -1,6 +1,6 @@
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { canCreateEventsIn } from '@/lib/calendar-editability';
 import { CALENDAR_COLORS } from '@/lib/shared-calendar-colors';
 

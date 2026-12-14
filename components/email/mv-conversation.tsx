@@ -7,7 +7,8 @@ import { CONVERSATION_MESSAGE_ATTR, printConversationMessage, printLabels } from
 import { Avatar } from "@/components/ui/avatar";
 import { type MessageActionKey } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
-import { cn, formatDate, formatDateTime, formatRelativeAgo } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDate, formatDateTime, formatRelativeAgo } from "@/lib/date-format";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";

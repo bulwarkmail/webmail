@@ -40,7 +40,7 @@ import { plainDescriptionFields } from '../calendar-description';
 import { patchPath } from '../jmap/patch-object';
 import { isValidEmail } from '../validation';
 import { getEffectiveTimeZone } from '../timezone';
-import { generateUUID } from '../utils';
+import { generateUUID } from '../uuid';
 import {
   isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';

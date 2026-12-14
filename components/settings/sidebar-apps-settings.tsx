@@ -16,7 +16,8 @@ import type { SidebarApp } from "@/stores/settings-state";
 import { useManagedSidebarApps } from "@/hooks/use-resolved-sidebar-apps";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { cn, generateUUID } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { generateUUID } from "@/lib/uuid";
 
 interface SidebarAppFormData {
   name: string;

@@ -11,7 +11,7 @@ import { sameRecurrenceRules } from "@/lib/recurrence-rule";
 import { participantFieldsToSave } from "@/lib/calendar-participants";
 import { changesWhen, type EditorAttendee } from "@/lib/recurrence-series-changes";
 import { eventLengthMs } from "@/lib/calendar-event-length";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import { confirmInvitationRecipients } from "@/lib/outgoing/external-recipients";
 import { calendarFormHooks, type CalendarEventFormSavePatch } from "@/lib/plugin-hooks";
 import { attachmentLink, linksWithAttachmentChanges } from "@/lib/calendar-attachments";

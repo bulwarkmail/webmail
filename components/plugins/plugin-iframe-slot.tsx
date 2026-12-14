@@ -43,7 +43,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { Check, Power, Puzzle } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   pluginId: string;

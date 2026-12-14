@@ -5,7 +5,7 @@ import { TasksSidebarFilters } from "@/components/calendar/tasks-sidebar-filters
 import { MiniCalendar } from "@/components/calendar/mini-calendar";
 import { CalendarSidebarPanel } from "@/components/calendar/calendar-sidebar-panel";
 import { PendingInvitations } from "@/components/calendar/pending-invitations";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarSidebarHeader } from "@/components/calendar/calendar-sidebar-header";
 import { BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";

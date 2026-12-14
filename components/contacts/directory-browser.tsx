@@ -7,7 +7,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { ToolbarButton, ToolbarSearch } from "@/components/ui/toolbar";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import {
   buildDepartmentTree,

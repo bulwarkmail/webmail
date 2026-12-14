@@ -82,7 +82,7 @@ import { ResizeHandle } from '@/components/layout/resize-handle';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';
 import { usePolicyStore } from '@/stores/policy-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import {
   type SettingsSearchEntry,
   type SettingsSearchTab,

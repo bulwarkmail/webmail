@@ -13,7 +13,7 @@ import { parseMailPath } from "@/lib/deep-links";
 import { openMailLink } from "@/lib/desktop/mail-links";
 import { toastHooks } from "@/lib/plugin-hooks";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import {

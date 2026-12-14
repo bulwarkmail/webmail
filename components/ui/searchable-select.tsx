@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useMemo, useId, type ReactNode } from "react";
 import { Check, ChevronDown, Search } from '@/components/icons';
 import { useOutsidePress } from '@/hooks/use-dismiss';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export interface SearchableOption {
   value: string;

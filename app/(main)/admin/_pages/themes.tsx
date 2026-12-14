@@ -20,7 +20,7 @@ import { Badge } from '@/components/admin/badge';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { useExtensionIcons } from './use-extension-icons';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';

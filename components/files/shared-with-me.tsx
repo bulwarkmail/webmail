@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { File, Folder, Share } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { FileResource } from "@/stores/file-store";
 
 /** The folders and pages shared with the user, shown at the top of the root. */

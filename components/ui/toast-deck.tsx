@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle } from "@/components/icons";
 import { useOutsidePress } from "@/hooks/use-dismiss";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
 import { useToastSwipe } from "@/components/ui/use-toast-swipe";

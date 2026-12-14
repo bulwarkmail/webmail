@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import type { Lock } from '@/components/icons';
 import { Loader2 } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 // Parts the sections of Settings > Security share.
 

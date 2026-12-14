@@ -9,7 +9,7 @@ import { useRestriction } from "@/hooks/use-restriction";
 import { MetadataTooLargeError } from "@/lib/jmap/bulwark-metadata";
 import { chooseKeywordId, isKeywordNameTaken, MAX_KEYWORD_ID_LENGTH } from "@/lib/keyword-nesting";
 import { MAX_SHARED_TAG_LABEL, groupAccountTags, knownSharedTagColor, type SharedTagChange } from "@/lib/shared-tags";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";

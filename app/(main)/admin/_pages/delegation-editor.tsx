@@ -8,7 +8,7 @@ import { DelegationReviewPanel } from './delegation-review';
 import { DelegationReport } from './delegation-report';
 import { labels } from './delegated-permissions';
 import { normalizeUrl } from '@/lib/admin/jmap-servers';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { apiFetch } from '@/lib/browser-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';

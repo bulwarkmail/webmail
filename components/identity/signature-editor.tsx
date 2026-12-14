@@ -7,7 +7,7 @@ import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay } from '@/lib/em
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
 import { useSettingsStore } from '@/stores/settings-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 const utf8Encoder = new TextEncoder();
 const utf8ByteLength = (value: string) => utf8Encoder.encode(value).length;

@@ -17,7 +17,7 @@ import { htmlToPlainText } from '@/lib/html-to-text';
 import { isValidEmail } from '@/lib/validation';
 import { Loader2, AlertTriangle, Eye, EyeOff, Check } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { VacationCalendarBlock, VacationFilterWarning } from './vacation-calendar-block';
 import { VacationTemplatePicker } from './vacation-template-picker';
 import type { FilledVacationTemplate } from '@/lib/vacation-templates';

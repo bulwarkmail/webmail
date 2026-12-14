@@ -7,7 +7,8 @@ import { Calendar } from "@/components/icons";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayNow } from "@/lib/timezone";
-import { cn, resolveDateLocale } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { resolveDateLocale } from "@/lib/date-format";
 import { useSettingsStore } from "@/stores/settings-store";
 import { MiniCalendar } from "./mini-calendar";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FocusEvent, type PointerEvent } from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import type { InterfaceLayout, MailLayout } from '@/stores/settings-state';
 
 /*

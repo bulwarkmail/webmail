@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { Building } from "@/components/icons";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { matchOrganizationNames } from "@/lib/contacts/organization-names";
 
 /**

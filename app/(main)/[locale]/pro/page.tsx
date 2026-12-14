@@ -39,7 +39,7 @@ import {
 } from "@/components/pro/pro-shell-drop";
 import { handOffComposeTab, useProTabStore, type ProTab, type ProTabKind, type ProPaneId, type ProSplitSide } from "@/stores/pro-tab-store";
 import { useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { getPathPrefix } from "@/lib/browser-navigation";
 import { onOpenEmail, proEmailTabOpener } from "@/lib/plugin-sandbox/open-email";
 import { ProSkeleton } from "@/components/boot-skeleton/pro-skeleton";

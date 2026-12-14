@@ -31,7 +31,7 @@ import { buildForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor } from "@/lib/thread-utils";
 import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import { messagePriorityFromHeaders } from '@/lib/message-priority';
 import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classification';

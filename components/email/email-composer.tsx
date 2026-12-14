@@ -57,7 +57,9 @@ import { readSelection as readEditorSelection, replaceTextareaRange } from "@/li
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
 import { actionsFor, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
-import { cn, formatFileSize, generateUUID } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
+import { generateUUID } from "@/lib/uuid";
 import { defaultQuoteHeader } from "@/lib/quote-header";
 import { ScheduleSendDialog } from "./schedule-send-dialog";
 import { SendWarningsDialog, type SendWarning } from "./send-warnings-dialog";

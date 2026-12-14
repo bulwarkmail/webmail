@@ -51,7 +51,7 @@ import {
 import { formatEventSummary, formatInvitationSchedule, type EventSummary } from '@/lib/calendar-invitation-schedule';
 import { participantsAskedAgain } from '@/lib/calendar-participants';
 import { planCancellationRemoval, sameRecurrenceId, type CancellationRemoval } from '@/lib/calendar-cancellation';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { getEventStartDate } from '@/lib/calendar-utils';
 import { descriptionAsText } from '@/lib/calendar-description';
 import { sanitizeColor } from '@/lib/calendar-event-color';

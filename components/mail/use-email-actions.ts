@@ -16,7 +16,7 @@ import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { listBesideReader, returnToListAfterAction } from "@/lib/return-to-list";
 import { stepListEmail } from "@/lib/list-step";
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY, emailKeyFor, getThreadTagIds, starToggleTargets, threadKeyFor } from "@/lib/thread-utils";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { debug } from "@/lib/debug";
 import { clientForLogin } from "@/lib/login-client";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";

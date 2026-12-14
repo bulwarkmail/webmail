@@ -2,7 +2,7 @@ import { sanitizeEmailHtml } from './email-sanitization';
 import { escapeHtml } from './html-escape';
 import type { EmailTemplate } from './template-types';
 import { BUILT_IN_PLACEHOLDERS } from './template-types';
-import { generateUUID } from './utils';
+import { generateUUID } from './uuid';
 
 // {{name}} or {{name:default}}. In a subject or a plain body the default is
 // text and may hold "<" and ">" ({{contact:Jane <jane@x.com>}}). In an HTML

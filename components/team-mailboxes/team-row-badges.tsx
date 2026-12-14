@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Email } from '@/lib/jmap/types';
 import { MessageSquare } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { noteKeyFor } from '@/lib/team-mailboxes/note-format';
 import { rowNotesInfo, useTeamMailboxStore } from '@/stores/team-mailbox-store';
 import { useTeamPeople } from '@/hooks/use-team-people';

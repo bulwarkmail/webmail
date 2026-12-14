@@ -24,7 +24,7 @@ import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { findPage, subscribePages } from "@/lib/plugin-sandbox/pages";
 import { offersForSlot, subscribe as subscribeSlots } from "@/lib/plugin-sandbox/registry";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { PluginPageSkeleton, PluginPageSkeletonBody } from "@/components/boot-skeleton/plugin-page-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 

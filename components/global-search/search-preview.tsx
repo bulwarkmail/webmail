@@ -9,7 +9,8 @@ import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } fro
 import { useAuthStore } from "@/stores/auth-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { TimeFormat } from "@/stores/settings-state";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { useHitSubtitle } from "./hit-subtitle";
 

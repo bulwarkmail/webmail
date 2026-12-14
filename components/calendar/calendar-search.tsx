@@ -9,7 +9,7 @@ import { ToolbarSearch } from "@/components/ui/toolbar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import { isDeclinedByUser } from "@/lib/calendar-participants";

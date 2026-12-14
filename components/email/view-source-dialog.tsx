@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { PaneSpinner } from "@/components/ui/spinner";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 
 /** More than this is cut in the dialog; the whole message is one Download away. */
 export const SOURCE_DISPLAY_LIMIT = 2 * 1024 * 1024;

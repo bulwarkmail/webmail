@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { AlertTriangle } from "@/components/icons";
 import { getLuminance, parseColor } from "@/lib/color-transform";
 import { useSettingsStore } from "@/stores/settings-store";

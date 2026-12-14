@@ -18,7 +18,7 @@ import {
 import { insertRuleAtTop, mailboxSievePath } from '../../filters/quick-rules';
 import { isValidSieveHeaderName } from '../../sieve/generator';
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
-import { generateUUID } from '../../utils';
+import { generateUUID } from '../../uuid';
 import { isPlainRecord, readId, readObject, readString, sessionClient } from '../host-api-input';
 import { isSharedOut } from '../../mailbox-shared-out';
 import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';

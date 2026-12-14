@@ -18,7 +18,7 @@ import {
   type SimulationRow,
   type SimulationTarget,
 } from '@/lib/admin/policy-simulation';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 const fieldLabelClass = 'mb-1 block text-[0.6875rem] font-medium text-muted-foreground';
 const noteClass = 'text-xs text-muted-foreground';

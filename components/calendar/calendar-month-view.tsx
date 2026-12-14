@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { format, addDays, isSameDay, differenceInCalendarDays } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { EventCard } from "./event-card";
 import { CalendarTaskChip } from "./task-chip";
 import { buildWeekSegments, getPrimaryCalendarId } from "@/lib/calendar-utils";

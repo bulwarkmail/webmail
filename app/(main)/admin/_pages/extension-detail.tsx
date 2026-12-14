@@ -18,7 +18,7 @@ import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useExtensionIcons } from './use-extension-icons';
 import { pluginTypeLabel } from './plugin-type-label';
 import { useTranslations } from 'next-intl';

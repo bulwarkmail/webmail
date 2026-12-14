@@ -14,7 +14,7 @@ import { useAccountSecurityStore, isLegacyEncryptionType, type AppPasswordInfo, 
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { toast } from '@/stores/toast-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { sanitizeI18nHtml } from '@/lib/email-sanitization';
 import { IS_LITE } from '@/lib/lite';
 import { isPasswordSession } from '@/lib/auth/password-session';

@@ -10,7 +10,7 @@ import type { JmapResponse } from './core/protocol';
 import type { DeliveryStatus, Email, EmailAddress, EmailSubmission, RejectedRecipient } from './types';
 import type { MessagePriority } from '@/lib/message-priority';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 
 /** A scheduled send later than the server's hold limit. */
 export class ScheduleTooLateError extends Error {

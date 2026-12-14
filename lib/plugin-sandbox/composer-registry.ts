@@ -6,7 +6,7 @@
 // of a composer slot. So a plugin edits the message the user pointed it
 // at, never one it found by itself.
 
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import type { ComposerSnapshot, ComposerAttachmentData } from '@/lib/plugin-types';
 
 export interface ComposerContent {

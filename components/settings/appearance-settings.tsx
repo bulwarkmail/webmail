@@ -10,7 +10,7 @@ import { ChevronRight } from '@/components/icons';
 import { ThemesSettings } from './themes-settings';
 import { LayoutSection, SidebarSection, ExperimentalSection } from './layout-settings';
 import { PrintingSection } from './printing-settings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';

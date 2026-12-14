@@ -15,7 +15,7 @@ import { registerFilesSyncLifecycle, setRunningFilesSyncHost } from "@/lib/files
 import { scopeDecided } from "@/lib/offline/availability";
 import { subscribePushStateChanges } from "@/lib/push-events";
 import { addSignOutGate } from "@/lib/sign-out-cleanup";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useFilesSyncStore } from "@/stores/files-sync-store";

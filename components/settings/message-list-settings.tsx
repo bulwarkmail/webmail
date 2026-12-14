@@ -9,7 +9,7 @@ import type { ArchiveMode, HoverAction, MvInboxType, SwipeAction } from '@/store
 import { ALL_HOVER_ACTIONS } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { SettingsSection, SettingItem, Select, ToggleSwitch, RadioGroup } from './settings-section';
 import { MessageListOrderSettings } from './message-list-order-settings';
 import { PrivacyLinkRow } from './privacy-settings';

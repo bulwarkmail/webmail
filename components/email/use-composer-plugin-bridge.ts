@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { Editor } from '@tiptap/react';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { PluginAttachmentUpload } from '@/lib/plugin-types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { escapeHtml } from '@/lib/html-escape';
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { useAuthStore } from '@/stores/auth-store';

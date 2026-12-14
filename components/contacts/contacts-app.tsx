@@ -24,7 +24,7 @@ import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
 import { AppSidePanelPhoneButton } from "@/components/plugins/app-side-panel";
 import { getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { NavigationRail } from "@/components/layout/navigation-rail";
 import { SidebarAppsModal } from "@/components/layout/sidebar-apps-modal";
 import { InlineAppView } from "@/components/layout/inline-app-view";

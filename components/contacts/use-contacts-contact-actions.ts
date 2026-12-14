@@ -7,7 +7,7 @@ import { getContactDisplayName, useContactStore } from "@/stores/contact-store";
 import { findDuplicateGroups, ownerKey, type MergePlan } from "@/lib/contacts/merge";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
 import { inlineContactMedia, type ContactSaveOptions } from "@/lib/contact-media";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import type { ContactsShell } from "./use-contacts-shell";
 import type { ContactsEditorGuard } from "./use-contacts-editor-guard";
 import type { ContactsData } from "./use-contacts-data";

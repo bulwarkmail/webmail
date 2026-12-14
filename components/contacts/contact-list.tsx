@@ -15,7 +15,7 @@ import { SelectBox } from "@/components/ui/select-box";
 import { useIsMobile, useMediaQuery } from "@/hooks/use-media-query";
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { PhoneHeaderActions } from "@/components/layout/phone-header-actions";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { AnniversaryDate, ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactSortName, hasContactPhoto } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";

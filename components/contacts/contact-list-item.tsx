@@ -4,7 +4,7 @@ import { useCallback, useRef, type DragEvent } from "react";
 import { useLongPress } from "@/hooks/use-long-press";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { ContactCard } from "@/lib/jmap/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
 import { SelectBox } from "@/components/ui/select-box";

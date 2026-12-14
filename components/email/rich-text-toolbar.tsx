@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { popoverFitHeight, popoverShift } from "@/lib/popover-shift";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /**
  * Groups of the formatting toolbar that move behind "More formatting" when one

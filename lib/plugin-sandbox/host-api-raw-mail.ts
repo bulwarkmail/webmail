@@ -13,7 +13,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { isServerSetKeyword } from '../jmap/server-keywords';
 import { fileStorage } from '../plugin-storage';
-import { generateUUID } from '../utils';
+import { generateUUID } from '../uuid';
 import { readFileName, readMediaType, sessionClient } from './host-api-input';
 
 /**

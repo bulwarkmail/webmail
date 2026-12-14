@@ -25,7 +25,8 @@ import {
   MoreVertical,
   Search, PanelLeftOpen, PanelLeftClose, CursorText,
 } from "@/components/icons";
-import { cn, buildMailboxTree, MailboxNode } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { buildMailboxTree, MailboxNode } from "@/lib/mailbox-tree";
 import { FolderRowsSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import {
