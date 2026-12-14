@@ -104,7 +104,7 @@ interface ThemeState {
 
 type PersistedThemeState = Pick<ThemeState, 'theme' | 'themeChosen' | 'activeThemeId' | 'themeChoiceMade' | 'awaitedThemeId' | 'installedThemes'>;
 
-/** The user's theme pick as the account's settings keep it (stores/settings-store.ts). */
+/** The user's theme pick as the account's settings keep it (stores/settings-blob.ts). */
 export interface SyncedThemePick {
   /** null is Default. Means nothing while `themeChoiceMade` is false. */
   activeThemeId: string | null;

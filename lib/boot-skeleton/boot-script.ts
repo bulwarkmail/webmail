@@ -164,7 +164,7 @@ export function applyBootLayout(root: HTMLElement, c: BootLayoutConfig, widthOf:
   var s = stateOf('settings-storage');
   var layout = s.interfaceLayout === 'mountain-view' ? 'mountain-view' : 'default';
   // The same attribute and variables applyInterfaceLayout/applyDensity write
-  // once JS runs (stores/settings-store.ts), set before the first paint.
+  // once JS runs (stores/settings-dom.ts), set before the first paint.
   root.setAttribute('data-interface-layout', layout);
   var density = typeof s.density === 'string' && c.density[s.density] ? s.density : 'regular';
   var vars = (layout === 'mountain-view' ? c.mvDensity : c.density)[density];

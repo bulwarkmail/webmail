@@ -9,7 +9,7 @@ const MAX_LIST_ENTRY_LENGTH = 100;
  * plain object of plain values (boolean, finite number, string) or short
  * lists of strings and finite numbers (#1564, #1672), and the tag list (#1612). The client checks each key and value against its
  * own settings before applying it (adminPolicyPatch in
- * stores/settings-store.ts).
+ * stores/settings-policy.ts).
  */
 export function sanitizePolicyDefaults(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
