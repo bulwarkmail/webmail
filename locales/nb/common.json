@@ -2718,7 +2718,6 @@
         "enabled": "Kryptering av lagrede data er aktivert",
         "disabled_success": "Kryptering av lagrede data er deaktivert",
         "error": "Kunne ikke oppdatere krypteringsinnstillingene",
-        "algorithm_label": "Krypteringsalgoritme",
         "encrypt_on_append": "Krypter nye e-poster ved opplasting",
         "allow_spam_training": "Tillat opplæring av søppelpostfilteret før e-post krypteres",
         "enable_encryption": "Aktiver kryptering",
@@ -5748,7 +5747,6 @@
   "calendar_delegate": {
     "answer_for": "Svar for {name}",
     "no_write": "Du ser invitasjonene til {name}, men kan ikke svare for dem. Be om redigeringstilgang.",
-    "also_invited": "Du er også invitert, og denne serveren kan ikke skille svaret ditt fra svaret til {name}. {name} må svare på denne selv.",
     "answered_by": "Besvart av {who}",
     "organizer_owner": "{name} (sendt av deg)",
     "organizer_me": "Deg"

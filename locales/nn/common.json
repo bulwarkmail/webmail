@@ -2726,7 +2726,6 @@
         "enabled": "Kryptering i kvile er slått på",
         "disabled_success": "Kryptering i kvile er slått av",
         "error": "Klarte ikkje endre krypteringsinnstillingane",
-        "algorithm_label": "Krypteringsalgoritme",
         "encrypt_on_append": "Krypter ny e-post ved opplasting",
         "allow_spam_training": "Tillat opplæring av søppelpostfilteret før e-post vert kryptert",
         "enable_encryption": "Slå på kryptering",
@@ -5756,7 +5755,6 @@
   "calendar_delegate": {
     "answer_for": "Svar for {name}",
     "no_write": "Du kan sjå invitasjonane til {name}, men ikkje svare for vedkommande. Be om redigeringstilgang.",
-    "also_invited": "Du er invitert òg, og denne tenaren kan ikkje skilje svaret ditt frå svaret til {name}. {name} må svare på denne.",
     "answered_by": "Svara av {who}",
     "organizer_owner": "{name} (sendt av deg)",
     "organizer_me": "Deg"

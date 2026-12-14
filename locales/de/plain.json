@@ -441,7 +441,6 @@
         "label": "E-Mails verschlüsselt speichern",
         "description": "Der Server speichert Ihre E-Mails verschlüsselt. Nur Ihr Schlüssel kann sie wieder lesbar machen.",
         "error": "Die Verschlüsselung konnte nicht geändert werden. Versuchen Sie es noch einmal.",
-        "algorithm_label": "Art der Verschlüsselung",
         "encrypt_on_append": "Auch E-Mails verschlüsseln, die Apps in Ihr Postfach legen",
         "allow_spam_training": "Den Spamfilter aus neuen E-Mails lernen lassen, bevor sie verschlüsselt werden",
         "disable_message": "Ab jetzt speichert der Server neue E-Mails ohne Verschlüsselung."

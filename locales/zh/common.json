@@ -2711,7 +2711,6 @@
         "enabled": "启用静态加密",
         "disabled_success": "静态加密已禁用",
         "error": "无法更新加密设置",
-        "algorithm_label": "加密算法",
         "encrypt_on_append": "上传时加密新邮件",
         "allow_spam_training": "在加密邮件前允许垃圾邮件训练",
         "enable_encryption": "启用加密",
@@ -6406,7 +6405,6 @@
   "calendar_delegate": {
     "answer_for": "代表 {name} 回复",
     "no_write": "你能看到 {name} 的邀请，但不能代为回复。请向对方申请编辑权限。",
-    "also_invited": "你也被邀请了，此服务器无法区分你和 {name} 的回复。这一项需要 {name} 自己回复。",
     "answered_by": "由 {who} 回复",
     "organizer_owner": "{name}（由你代发）",
     "organizer_me": "你"

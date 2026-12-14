@@ -443,7 +443,6 @@
         "label": "Store mail encrypted",
         "description": "The server stores your mail in a locked form. Only your key can unlock it.",
         "error": "The encryption setting could not be changed. Try again.",
-        "algorithm_label": "Type of encryption",
         "encrypt_on_append": "Also encrypt mail that apps add to your mailbox",
         "allow_spam_training": "Let the spam filter learn from new mail before it is encrypted",
         "disable_message": "From now on, the server stores new mail without encryption."

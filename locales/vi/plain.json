@@ -443,7 +443,6 @@
         "label": "Lưu trữ thư được mã hóa",
         "description": "Máy chủ lưu thư của bạn dưới dạng được khóa. Chỉ khóa của bạn mới mở được.",
         "error": "Không thể thay đổi cài đặt mã hóa. Hãy thử lại.",
-        "algorithm_label": "Loại mã hóa",
         "encrypt_on_append": "Mã hóa cả thư được các ứng dụng thêm vào hộp thư",
         "allow_spam_training": "Cho phép bộ lọc thư rác học từ thư mới trước khi thư được mã hóa",
         "disable_message": "Từ bây giờ, máy chủ lưu thư mới mà không mã hóa."

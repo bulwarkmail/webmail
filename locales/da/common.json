@@ -2714,7 +2714,6 @@
         "enabled": "Kryptering af lagrede data aktiveret",
         "disabled_success": "Kryptering af lagrede data deaktiveret",
         "error": "Kunne ikke opdatere krypteringsindstillinger",
-        "algorithm_label": "Krypteringsalgoritme",
         "encrypt_on_append": "Krypter nye e-mails ved upload",
         "allow_spam_training": "Tillad spamtræning, før e-mails krypteres",
         "enable_encryption": "Aktivér kryptering",
@@ -5748,7 +5747,6 @@
   "calendar_delegate": {
     "answer_for": "Svar for {name}",
     "no_write": "Du kan se invitationerne til {name}, men kan ikke svare for dem. Bed om redigeringsadgang.",
-    "also_invited": "Du er også inviteret, og denne server kan ikke skelne dit svar fra svaret fra {name}. {name} skal selv svare på denne.",
     "answered_by": "Besvaret af {who}",
     "organizer_owner": "{name} (sendt af dig)",
     "organizer_me": "Dig"

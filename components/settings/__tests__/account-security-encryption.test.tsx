@@ -35,7 +35,7 @@ describe('encryption at rest settings', () => {
     expect(screen.getByText(/encryption\.in_use/)).toBeTruthy();
 
     openConfigureForOtherKey();
-    expect(screen.queryByLabelText(/encryption\.algorithm_label/)).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   it('keeps the section title while the keys load', () => {

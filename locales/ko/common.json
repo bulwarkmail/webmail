@@ -2711,7 +2711,6 @@
         "enabled": "저장 데이터 암호화가 켜졌어요",
         "disabled_success": "저장 데이터 암호화가 꺼졌어요",
         "error": "암호화 설정을 업데이트하지 못했어요",
-        "algorithm_label": "암호화 알고리즘",
         "encrypt_on_append": "새 메일을 업로드할 때 암호화",
         "allow_spam_training": "메일을 암호화하기 전에 스팸 학습 허용",
         "enable_encryption": "암호화 사용",
@@ -6406,7 +6405,6 @@
   "calendar_delegate": {
     "answer_for": "{name} 대신 응답",
     "no_write": "{name}의 초대는 볼 수 있지만 대신 응답할 수는 없습니다. 편집 권한을 요청하세요.",
-    "also_invited": "나도 초대되어 있어 이 서버는 내 응답과 {name}의 응답을 구분하지 못합니다. 이 초대는 {name}이(가) 직접 응답해야 합니다.",
     "answered_by": "{who}이(가) 응답함",
     "organizer_owner": "{name}(내가 대신 보냄)",
     "organizer_me": "나"

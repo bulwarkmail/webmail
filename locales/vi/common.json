@@ -2730,7 +2730,6 @@
         "enabled": "Đã bật mã hóa khi lưu trữ",
         "disabled_success": "Đã tắt mã hóa khi lưu trữ",
         "error": "Không thể thay đổi cài đặt mã hóa",
-        "algorithm_label": "Thuật toán mã hóa",
         "encrypt_on_append": "Mã hóa email mới khi tải lên",
         "allow_spam_training": "Cho phép huấn luyện bộ lọc thư rác trước khi mã hóa email",
         "enable_encryption": "Bật mã hóa",
@@ -5760,7 +5759,6 @@
   "calendar_delegate": {
     "answer_for": "Trả lời thay {name}",
     "no_write": "Bạn xem được lời mời của {name} nhưng không thể trả lời thay. Hãy xin quyền chỉnh sửa.",
-    "also_invited": "Bạn cũng được mời, và máy chủ này không phân biệt được câu trả lời của bạn với của {name}. {name} phải tự trả lời lời mời này.",
     "answered_by": "Đã được {who} trả lời",
     "organizer_owner": "{name} (do bạn gửi)",
     "organizer_me": "Bạn"

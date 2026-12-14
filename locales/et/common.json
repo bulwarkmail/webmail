@@ -2718,7 +2718,6 @@
         "enabled": "Salvestatud andmete krüpteerimine lubatud",
         "disabled_success": "Salvestatud andmete krüpteerimine keelatud",
         "error": "Krüpteerimissätete uuendamine ebaõnnestus",
-        "algorithm_label": "Krüpteerimisalgoritm",
         "encrypt_on_append": "Krüpteeri uued kirjad üleslaadimisel",
         "allow_spam_training": "Luba rämpsposti tuvastuse treenimine enne kirjade krüpteerimist",
         "enable_encryption": "Luba krüpteerimine",
@@ -5748,7 +5747,6 @@
   "calendar_delegate": {
     "answer_for": "Vasta isiku {name} eest",
     "no_write": "Näed isiku {name} kutseid, aga ei saa tema eest vastata. Küsi temalt muutmisõigust.",
-    "also_invited": "Oled samuti kutsutud ja see server ei erista sinu vastust isiku {name} vastusest. Sellele peab vastama {name}.",
     "answered_by": "Vastas {who}",
     "organizer_owner": "{name} (saadad sina)",
     "organizer_me": "Sina"

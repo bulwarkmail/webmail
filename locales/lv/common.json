@@ -2711,7 +2711,6 @@
         "enabled": "Krātuves šifrēšana ir iespējota",
         "disabled_success": "Krātuves šifrēšana ir izslēgta",
         "error": "Neizdevās atjaunināt šifrēšanas iestatījumus",
-        "algorithm_label": "Šifrēšanas algoritms",
         "encrypt_on_append": "Šifrēt jaunās vēstules to augšupielādes laikā",
         "allow_spam_training": "Atļaut mēstuļu filtra apmācību pirms vēstuļu šifrēšanas",
         "enable_encryption": "Ieslēgt šifrēšanu",
@@ -6406,7 +6405,6 @@
   "calendar_delegate": {
     "answer_for": "Atbildēt {name} vārdā",
     "no_write": "Jūs redzat {name} ielūgumus, bet nevarat atbildēt viņa vārdā. Palūdziet rediģēšanas piekļuvi.",
-    "also_invited": "Arī jūs esat uzaicināts, un šis serveris nevar atšķirt jūsu atbildi no {name} atbildes. Uz šo jāatbild {name}.",
     "answered_by": "Atbildēja {who}",
     "organizer_owner": "{name} (sūtāt jūs)",
     "organizer_me": "Jūs"

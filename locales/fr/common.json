@@ -2711,7 +2711,6 @@
         "enabled": "Chiffrement au repos activé",
         "disabled_success": "Chiffrement au repos désactivé",
         "error": "Impossible de mettre à jour les paramètres de chiffrement",
-        "algorithm_label": "Algorithme de chiffrement",
         "encrypt_on_append": "Chiffrer les nouveaux e-mails lors du téléversement",
         "allow_spam_training": "Autoriser l'apprentissage antispam avant le chiffrement des e-mails",
         "enable_encryption": "Activer le chiffrement",
@@ -6406,7 +6405,6 @@
   "calendar_delegate": {
     "answer_for": "Répondre pour {name}",
     "no_write": "Vous voyez les invitations de {name}, mais vous ne pouvez pas y répondre à sa place. Demandez-lui un accès en modification.",
-    "also_invited": "Vous êtes aussi invité, et ce serveur ne distingue pas votre réponse de celle de {name}. {name} doit répondre lui-même à celle-ci.",
     "answered_by": "Réponse de {who}",
     "organizer_owner": "{name} (envoyé par vous)",
     "organizer_me": "Vous"

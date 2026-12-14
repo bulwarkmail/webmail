@@ -2733,7 +2733,6 @@
         "enabled": "Kryptering i vila aktiverad",
         "disabled_success": "Kryptering i vila inaktiverad",
         "error": "Kunde inte ändra krypteringsinställningarna",
-        "algorithm_label": "Krypteringsalgoritm",
         "encrypt_on_append": "Kryptera ny e-post vid uppladdning",
         "allow_spam_training": "Tillåt skräppostträning innan e-post krypteras",
         "enable_encryption": "Aktivera kryptering",
@@ -5763,7 +5762,6 @@
   "calendar_delegate": {
     "answer_for": "Svara för {name}",
     "no_write": "Du kan se {name}s inbjudningar men inte svara för personen. Be om redigeringsbehörighet.",
-    "also_invited": "Du är också inbjuden, och den här servern kan inte skilja ditt svar från {name}s. {name} måste svara på den här.",
     "answered_by": "Besvarad av {who}",
     "organizer_owner": "{name} (skickad av dig)",
     "organizer_me": "Du"

@@ -2711,7 +2711,6 @@
         "enabled": "Cifrado en reposo habilitado",
         "disabled_success": "Cifrado en reposo deshabilitado",
         "error": "No se pudieron actualizar las configuraciones de cifrado",
-        "algorithm_label": "Algoritmo de cifrado",
         "encrypt_on_append": "Cifrar los correos nuevos al subirlos",
         "allow_spam_training": "Permitir el entrenamiento antispam antes de cifrar los correos",
         "enable_encryption": "Habilitar el cifrado",
@@ -6406,7 +6405,6 @@
   "calendar_delegate": {
     "answer_for": "Responder por {name}",
     "no_write": "Puedes ver las invitaciones de {name}, pero no responder por esa persona. Pídele acceso de edición.",
-    "also_invited": "Tú también estás invitado y este servidor no distingue tu respuesta de la de {name}. {name} tiene que responder esta.",
     "answered_by": "Respondido por {who}",
     "organizer_owner": "{name} (enviado por ti)",
     "organizer_me": "Tú"

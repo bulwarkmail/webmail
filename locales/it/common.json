@@ -2711,7 +2711,6 @@
         "enabled": "Crittografia a riposo abilitata",
         "disabled_success": "Crittografia a riposo disabilitata",
         "error": "Impossibile aggiornare le impostazioni di crittografia",
-        "algorithm_label": "Algoritmo di crittografia",
         "encrypt_on_append": "Cripta le nuove e-mail al caricamento",
         "allow_spam_training": "Consenti l'addestramento antispam prima di crittografare le e-mail",
         "enable_encryption": "Abilita la crittografia",
@@ -6406,7 +6405,6 @@
   "calendar_delegate": {
     "answer_for": "Rispondi per {name}",
     "no_write": "Puoi vedere gli inviti di {name} ma non rispondere al suo posto. Chiedi l’accesso in modifica.",
-    "also_invited": "Sei invitato anche tu e questo server non distingue la tua risposta da quella di {name}. Deve rispondere {name}.",
     "answered_by": "Risposto da {who}",
     "organizer_owner": "{name} (inviato da te)",
     "organizer_me": "Tu"
