@@ -54,6 +54,11 @@ const FIELD_FROM_HEADER: Record<string, FilterConditionField> = {
   subject: 'subject',
 };
 
+/** Own keys only: a header named "constructor" is not a field. */
+function fieldFromHeader(lc: string): FilterConditionField | undefined {
+  return Object.hasOwn(FIELD_FROM_HEADER, lc) ? FIELD_FROM_HEADER[lc] : undefined;
+}
+
 function isValidCondition(c: unknown): boolean {
   if (!c || typeof c !== 'object') return false;
   const cond = c as Record<string, unknown>;
@@ -362,7 +367,8 @@ function splitStatements(body: string): string[] {
 
 function normalizeHeaderName(name: string): { field: FilterConditionField; headerName?: string } {
   const lc = name.toLowerCase();
-  if (FIELD_FROM_HEADER[lc]) return { field: FIELD_FROM_HEADER[lc] };
+  const field = fieldFromHeader(lc);
+  if (field) return { field };
   return { field: 'header', headerName: name };
 }
 
@@ -500,7 +506,7 @@ function parseAtom(raw: string): FilterCondition | null {
   if (m) {
     const [, partBefore, partAfter, headerName, rawTail] = m;
     if (negated || (partBefore && partAfter)) return null;
-    const field = FIELD_FROM_HEADER[unescapeSieveString(headerName).toLowerCase()];
+    const field = fieldFromHeader(unescapeSieveString(headerName).toLowerCase());
     const value = parseValueTail(rawTail);
     if (!field || field === 'subject' || value === null) return null;
     const part = partBefore ?? partAfter;
