@@ -197,14 +197,9 @@ function formatterFor(locale: string, options: Intl.DateTimeFormatOptions): Intl
   }
 }
 
-type RangeFormatter = Intl.DateTimeFormat & { formatRange?: (start: Date, end: Date) => string };
-
 /** `start` to `end` as Intl writes a range: the date once when both are on one day ("Thu, Nov 5, 10:00 – 11:30"). */
 function formatRange(formatter: Intl.DateTimeFormat, start: Date, end: Date | null): string {
-  if (!end) return formatter.format(start);
-  const ranged = formatter as RangeFormatter;
-  if (typeof ranged.formatRange === 'function') return ranged.formatRange(start, end);
-  return `${formatter.format(start)} – ${formatter.format(end)}`;
+  return end ? formatter.formatRange(start, end) : formatter.format(start);
 }
 
 /**
