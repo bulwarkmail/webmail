@@ -76,12 +76,7 @@ Promise.resolve()
     // variable, never. Nothing to do, no key made and nothing logged while no
     // plugin is installed.
     void import("./lib/admin/plugin-signature-backfill")
-      .then(({ signInstalledBundles, cancelSigningRetry }) => {
-        // The retry after a busy registry waits on a timer that holds nothing open; a process
-        // that is ending drops it.
-        process.once("beforeExit", cancelSigningRetry);
-        return signInstalledBundles();
-      })
+      .then(({ signInstalledBundles }) => signInstalledBundles())
       .then((signed) => { if (signed && signed.ed25519 + signed.hybrid > 0) logger.info("Signed installed plugin bundles once", { ...signed }); })
       .catch((err) => {
         const error = err instanceof Error ? err.message : String(err);
