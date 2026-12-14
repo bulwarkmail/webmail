@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
-const createSlotInstance = vi.fn((..._args: unknown[]) => ({ destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn() }));
+const createSlotInstance = vi.fn((..._args: unknown[]) => ({ destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), initPromise: Promise.resolve() }));
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
   createSlotInstance: (...args: unknown[]) => createSlotInstance(...args),
 }));
