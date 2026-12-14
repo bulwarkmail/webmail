@@ -240,10 +240,12 @@ export async function activateSession(
       : session.identities,
     syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
   ]);
-  const { primaryIdentity } = storeIdentities(identities);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
   await verifySignInTarget(get, client, target);
+  // Only once the sign-in may go ahead: the identity store never holds this
+  // account's identities while another account is named active.
+  const { primaryIdentity } = storeIdentities(identities);
   holdClient(accountId, client);
   bindClientStatusHandlers(client, set, get, accountId);
 

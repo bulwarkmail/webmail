@@ -158,6 +158,17 @@ async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promis
   return { client, token: null, tokenLoginUnavailable: exchange.unavailable };
 }
 
+/**
+ * What a failed sign-in leaves. A sign-out during the attempt (its slot went
+ * to the account on screen) may already have put another account up, with
+ * its client held: that one stays as it is.
+ */
+function failedSignIn(get: AuthGet, error: string): Partial<AuthState> {
+  const { activeAccountId, client } = get();
+  if (activeAccountId && client && clients.get(activeAccountId) === client) return { isLoading: false, error };
+  return { isLoading: false, error, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
+}
+
 export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'signInRestoredAccount'> {
   return {
     login: async (serverUrl, typedUsername, password, totp, rememberMe, targetId) => {
@@ -217,14 +228,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Login error:', error);
-        set({
-          isLoading: false,
-          error: classifyLoginError(error),
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, classifyLoginError(error)));
         return false;
       }
     },
@@ -289,14 +293,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Token login error:', error);
-        set({
-          isLoading: false,
-          error: error instanceof Error && error.message === 'INVALID_TOKEN' ? 'invalid_token' : classifyLoginError(error),
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, error instanceof Error && error.message === 'INVALID_TOKEN' ? 'invalid_token' : classifyLoginError(error)));
         return false;
       }
     },
@@ -389,14 +386,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         if (unnamedLiteSlot !== null) void retireLiteRefreshToken(unnamedLiteSlot, liteRevokesTokens());
         const errorMsg = error instanceof Error ? error.message : 'generic';
         notifyParent('sso:auth-failure', { error: errorMsg });
-        set({
-          isLoading: false,
-          error: errorMsg,
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, errorMsg));
         return false;
       } finally {
         clearSignInTarget();
@@ -452,14 +442,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         debug.error('Server SSO login error:', error);
         const errorMsg = error instanceof Error ? error.message : 'generic';
         notifyParent('sso:auth-failure', { error: errorMsg });
-        set({
-          isLoading: false,
-          error: errorMsg,
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, errorMsg));
         return false;
       } finally {
         clearSignInTarget();
@@ -502,14 +485,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return 'ok';
       } catch (error) {
         debug.error('Desktop hand-off login error:', error);
-        set({
-          isLoading: false,
-          error: error instanceof Error ? error.message : 'generic',
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, error instanceof Error ? error.message : 'generic'));
         return 'failed';
       } finally {
         clearSignInTarget();
@@ -554,14 +530,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return { kind: 'ok' };
       } catch (error) {
         debug.error('Web app hand-off login error:', error);
-        set({
-          isLoading: false,
-          error: error instanceof Error ? error.message : 'generic',
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, error instanceof Error ? error.message : 'generic'));
         return { kind: 'failed' };
       } finally {
         clearSignInTarget();
