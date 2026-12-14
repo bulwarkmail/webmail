@@ -86,7 +86,10 @@ export function hasAlignedAuthenticationPass(auth: AuthenticationResults | undef
 
 function domainOf(address: string): string | undefined {
   const domain = address.slice(address.lastIndexOf('@') + 1).trim().toLowerCase().replace(/\.$/, '');
-  return /^[^\s<>@]+\.[^\s<>@]+$/.test(domain) ? domain : undefined;
+  // A dot with something on both sides, and nothing that can't be in a
+  // domain; two checks, as one pattern splits a long name at every dot.
+  const dot = domain.indexOf('.', 1);
+  return /^[^\s<>@]+$/.test(domain) && dot > 0 && dot < domain.length - 1 ? domain : undefined;
 }
 
 /**
