@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, ChevronUp, Plus, RotateCcw, Trash2 } from '@/components/icons';
+import { AlertTriangle, ChevronDown, ChevronRight, ChevronUp, Plus, RotateCcw, X } from '@/components/icons';
 import { SettingItem, SettingsSection, ToggleSwitch } from '@/components/settings/settings-section';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,9 +13,12 @@ import {
   type OrganisationPolicy,
 } from '@/lib/admin/organisation-policy';
 import { LABEL_PRESETS } from '@/lib/classification/presets';
-import { cn, generateUUID } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { docsLinkClass } from '@/components/admin/docs-link';
+import { warningNoteClass } from '@/components/admin/config-items';
 
 type Labels = OrganisationPolicy['labels'];
 const KEYS = ['list', 'defaultId', 'required', 'extraHeader'] as const;
@@ -38,7 +41,7 @@ const SENSITIVITY_NAMES: Record<LabelSensitivity, string> = {
 /** The VS-NfD warning, here and in the docs. */
 function VsNfdWarning() {
   return (
-    <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200" data-testid="org-labels-vsnfd-warning">
+    <div className={warningNoteClass} data-testid="org-labels-vsnfd-warning">
       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <p>
         A label only marks the message. It doesn&apos;t make mail meet the VS-NfD handling rules (VSA § 50, § 55): that
@@ -83,7 +86,7 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
           <ChevronDown className="h-4 w-4" />
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-8 px-2 hover:text-red-600" aria-label={`Remove ${name}`}>
-          <Trash2 className="h-4 w-4" />
+          <X className="h-4 w-4" />
         </Button>
       </div>
       {!label.name.trim() && <p className="px-3 pb-2 text-xs text-red-600 dark:text-red-400">A label without a name is not saved. Give it one.</p>}
@@ -121,6 +124,9 @@ function LabelEditor({ label, index, count, extraHeader, onChange, onMove, onRem
             <input id={`${id}-prefix`} data-testid="org-label-prefix" className={inputClass} value={label.subjectPrefix} maxLength={60} placeholder="[Confidential]" onChange={(e) => set({ subjectPrefix: e.target.value })} />
             <p className="mt-1 text-xs text-muted-foreground">Added in front of the subject when the mail goes out, once.</p>
           </div>
+          <SettingItem label="Require encryption" description="Only send this label from Bulwark with an S/MIME or OpenPGP encryption plugin. Other mail clients need a gateway policy.">
+            <ToggleSwitch checked={!!label.requireEncryption} onChange={(requireEncryption) => set({ requireEncryption })} testId="org-label-encryption" />
+          </SettingItem>
           {extraHeader && (
             <div>
               <label htmlFor={`${id}-extra`} className={labelClass}>{extraHeader} value</label>
@@ -336,7 +342,7 @@ export function LabelsSection({ draft }: { draft: OrgPolicyDraft }) {
 
         <p className="text-xs text-muted-foreground">
           Calendar invitations, read receipts, phishing reports and unsubscribe mails go out without a label.{' '}
-          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
+          <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className={docsLinkClass}>
             How labels work
           </a>
         </p>

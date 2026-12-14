@@ -46,4 +46,16 @@ describe('encryption at rest settings', () => {
     openConfigureForOtherKey();
     expect(screen.getByLabelText(/encryption\.algorithm_label/)).toBeTruthy();
   });
+
+  it('keeps the section title while the keys load', () => {
+    useAuthStore.setState({ isAuthenticated: false, authMode: 'basic', client: null } as never);
+    useAccountSecurityStore.setState({
+      isStalwart: true, isProbing: false, otpEnabled: false, isSaving: false,
+      isLoadingAuth: true, isLoadingPrincipal: false, displayName: 'Ann',
+      appPasswords: [], apiKeys: [], publicKeys: [], encryptionConfig: null,
+    } as never);
+    render(<AccountSecuritySettings />);
+    expect(screen.getByRole('heading', { name: /encryption\.section_title/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /public_keys\.title/ })).toBeNull();
+  });
 });

@@ -44,11 +44,6 @@ export function registerServiceWorker(): Promise<ServiceWorkerRegistration | nul
   return started;
 }
 
-/** Whether this page has asked for the worker yet (tests). */
-export function serviceWorkerRegistrationStarted(): boolean {
-  return supported() && !!(window as Win)[KEY];
-}
-
 /**
  * The page's active worker, registering it first when this page hasn't, and
  * waiting up to `timeoutMs` for it to install and take over. Null without

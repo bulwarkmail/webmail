@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as browserNavigation from '@/lib/browser-navigation';
-import { redirectToLogin } from '../auth-store';
+import { redirectToLogin } from '../auth/login-redirect';
 
 // A link that names the account (?login_hint=) on a page other than the login
 // page lost the hint on the way there, so the Email field stayed empty (#1860).

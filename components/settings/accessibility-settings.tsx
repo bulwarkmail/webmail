@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
+import type { SettingsState } from '@/stores/settings-state';
 import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, RadioGroup, Select, ToggleSwitch } from './settings-section';
 import { Button } from '@/components/ui/button';
@@ -44,12 +45,45 @@ function goToSettings(tab: string, section?: string) {
   window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: section ? { tab, section } : tab }));
 }
 
-function LinkButton({ label, onClick }: { label: string; onClick: () => void }) {
+type BooleanSetting = { [K in SettingKey]: SettingsState[K] extends boolean ? K : never }[SettingKey];
+type ChoiceSetting = { [K in SettingKey]: SettingsState[K] extends string ? K : never }[SettingKey];
+
+interface RowText {
+  label: string;
+  description: string;
+}
+
+/** A row that turns one setting on or off. */
+function ToggleRow({ label, description, setting, locked }: RowText & { setting: BooleanSetting; locked?: boolean }) {
+  const checked = useSettingsStore((s) => s[setting]);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
   return (
-    <Button variant="outline" size="sm" onClick={onClick}>
-      {label}
-      <ChevronRight className="w-4 h-4 ms-1" />
-    </Button>
+    <SettingItem label={label} description={description} locked={locked}>
+      <ToggleSwitch checked={checked} onChange={(value) => updateSetting(setting, value)} />
+    </SettingItem>
+  );
+}
+
+/** A row that picks one of a few values of a setting. */
+function RadioRow({ label, description, setting, options }: RowText & { setting: ChoiceSetting; options: { value: string; label: string }[] }) {
+  const value = useSettingsStore((s) => s[setting]);
+  const updateSetting = useSettingsStore((s) => s.updateSetting);
+  return (
+    <SettingItem label={label} description={description}>
+      <RadioGroup value={value} onChange={(next) => updateSetting(setting, next as never)} options={options} />
+    </SettingItem>
+  );
+}
+
+/** A row that leads to the page where a related setting lives. */
+function LinkRow({ label, description, button, onClick }: RowText & { button: string; onClick: () => void }) {
+  return (
+    <SettingItem label={label} description={description}>
+      <Button variant="outline" size="sm" onClick={onClick}>
+        {button}
+        <ChevronRight className="w-4 h-4 ms-1" />
+      </Button>
+    </SettingItem>
   );
 }
 
@@ -177,9 +211,7 @@ export function AccessibilitySettings() {
             </div>
           )}
         </div>
-        <SettingItem label={t('quick_button.label')} description={t('quick_button.description')}>
-          <ToggleSwitch checked={settings.showAccessibilityButton} onChange={(checked) => set('showAccessibilityButton', checked)} />
-        </SettingItem>
+        <ToggleRow label={t('quick_button.label')} description={t('quick_button.description')} setting="showAccessibilityButton" />
       </SettingsSection>
 
       <SettingsSection id="text" title={t('sections.text')}>
@@ -212,97 +244,77 @@ export function AccessibilitySettings() {
             ]}
           />
         </SettingItem>
-        <SettingItem label={t('line_spacing.label')} description={t('line_spacing.description')}>
-          <RadioGroup
-            value={settings.lineSpacing}
-            onChange={(value) => set('lineSpacing', value)}
-            options={[
-              { value: 'normal', label: t('spacing.normal') },
-              { value: 'relaxed', label: t('spacing.relaxed') },
-              { value: 'loose', label: t('spacing.loose') },
-            ]}
-          />
-        </SettingItem>
-        <SettingItem label={t('letter_spacing.label')} description={t('letter_spacing.description')}>
-          <RadioGroup
-            value={settings.letterSpacing}
-            onChange={(value) => set('letterSpacing', value)}
-            options={[
-              { value: 'normal', label: t('spacing.normal') },
-              { value: 'wide', label: t('spacing.wide') },
-              { value: 'wider', label: t('spacing.wider') },
-            ]}
-          />
-        </SettingItem>
-        <SettingItem label={t('word_spacing.label')} description={t('word_spacing.description')}>
-          <RadioGroup
-            value={settings.wordSpacing}
-            onChange={(value) => set('wordSpacing', value)}
-            options={[
-              { value: 'normal', label: t('spacing.normal') },
-              { value: 'wide', label: t('spacing.wide') },
-            ]}
-          />
-        </SettingItem>
-        <SettingItem label={t('paragraph_spacing.label')} description={t('paragraph_spacing.description')}>
-          <RadioGroup
-            value={settings.paragraphSpacing}
-            onChange={(value) => set('paragraphSpacing', value)}
-            options={[
-              { value: 'normal', label: t('spacing.normal') },
-              { value: 'wide', label: t('spacing.wide') },
-            ]}
-          />
-        </SettingItem>
-        <SettingItem label={t('reading_width.label')} description={t('reading_width.description')}>
-          <RadioGroup
-            value={settings.readingWidth}
-            onChange={(value) => set('readingWidth', value)}
-            options={[
-              { value: 'full', label: t('reading_width.full') },
-              { value: 'centered', label: t('reading_width.centered') },
-              { value: 'comfortable', label: t('reading_width.comfortable') },
-            ]}
-          />
-        </SettingItem>
-        <SettingItem label={t('reading_mask.label')} description={t('reading_mask.description')}>
-          <ToggleSwitch checked={settings.readingMask} onChange={(checked) => set('readingMask', checked)} />
-        </SettingItem>
-        <SettingItem label={tLinks('text.label')} description={tLinks('text.description')}>
-          <LinkButton label={tRoot('settings.tabs.appearance')} onClick={() => goToSettings('appearance', 'text')} />
-        </SettingItem>
+        <RadioRow
+          label={t('line_spacing.label')}
+          description={t('line_spacing.description')}
+          setting="lineSpacing"
+          options={[
+            { value: 'normal', label: t('spacing.normal') },
+            { value: 'relaxed', label: t('spacing.relaxed') },
+            { value: 'loose', label: t('spacing.loose') },
+          ]}
+        />
+        <RadioRow
+          label={t('letter_spacing.label')}
+          description={t('letter_spacing.description')}
+          setting="letterSpacing"
+          options={[
+            { value: 'normal', label: t('spacing.normal') },
+            { value: 'wide', label: t('spacing.wide') },
+            { value: 'wider', label: t('spacing.wider') },
+          ]}
+        />
+        <RadioRow
+          label={t('word_spacing.label')}
+          description={t('word_spacing.description')}
+          setting="wordSpacing"
+          options={[
+            { value: 'normal', label: t('spacing.normal') },
+            { value: 'wide', label: t('spacing.wide') },
+          ]}
+        />
+        <RadioRow
+          label={t('paragraph_spacing.label')}
+          description={t('paragraph_spacing.description')}
+          setting="paragraphSpacing"
+          options={[
+            { value: 'normal', label: t('spacing.normal') },
+            { value: 'wide', label: t('spacing.wide') },
+          ]}
+        />
+        <RadioRow
+          label={t('reading_width.label')}
+          description={t('reading_width.description')}
+          setting="readingWidth"
+          options={[
+            { value: 'full', label: t('reading_width.full') },
+            { value: 'centered', label: t('reading_width.centered') },
+            { value: 'comfortable', label: t('reading_width.comfortable') },
+          ]}
+        />
+        <ToggleRow label={t('reading_mask.label')} description={t('reading_mask.description')} setting="readingMask" />
+        <LinkRow label={tLinks('text.label')} description={tLinks('text.description')} button={tRoot('settings.tabs.appearance')} onClick={() => goToSettings('appearance', 'text')} />
       </SettingsSection>
 
       <SettingsSection id="contrast" title={t('sections.contrast')}>
-        <SettingItem label={t('contrast.label')} description={t('contrast.description')}>
-          <RadioGroup
-            value={settings.contrast}
-            onChange={(value) => set('contrast', value)}
-            options={[
-              { value: 'system', label: t('system') },
-              { value: 'more', label: t('contrast.more') },
-              { value: 'normal', label: t('contrast.normal') },
-            ]}
-          />
-        </SettingItem>
+        <RadioRow
+          label={t('contrast.label')}
+          description={t('contrast.description')}
+          setting="contrast"
+          options={[
+            { value: 'system', label: t('system') },
+            { value: 'more', label: t('contrast.more') },
+            { value: 'normal', label: t('contrast.normal') },
+          ]}
+        />
         <SettingItem label={t('transparency.label')} description={t('transparency.description')}>
           {systemToggle('reduceTransparency')}
         </SettingItem>
-        <SettingItem label={t('underline_links.label')} description={t('underline_links.description')}>
-          <ToggleSwitch checked={settings.underlineLinks} onChange={(checked) => set('underlineLinks', checked)} />
-        </SettingItem>
-        <SettingItem label={t('color_names.label')} description={t('color_names.description')}>
-          <ToggleSwitch checked={settings.showColorNames} onChange={(checked) => set('showColorNames', checked)} />
-        </SettingItem>
-        <SettingItem label={t('cvd_palette.label')} description={t('cvd_palette.description')}>
-          <ToggleSwitch checked={settings.colorBlindPalette} onChange={(checked) => set('colorBlindPalette', checked)} />
-        </SettingItem>
-        <SettingItem label={t('theme_link.label')} description={t('theme_link.description')}>
-          <LinkButton label={t('theme_link.button')} onClick={() => goToSettings('appearance', 'theme')} />
-        </SettingItem>
-        <SettingItem label={tLinks('light_mode.label')} description={tLinks('light_mode.description')}>
-          <LinkButton label={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'display')} />
-        </SettingItem>
+        <ToggleRow label={t('underline_links.label')} description={t('underline_links.description')} setting="underlineLinks" />
+        <ToggleRow label={t('color_names.label')} description={t('color_names.description')} setting="showColorNames" />
+        <ToggleRow label={t('cvd_palette.label')} description={t('cvd_palette.description')} setting="colorBlindPalette" />
+        <LinkRow label={t('theme_link.label')} description={t('theme_link.description')} button={t('theme_link.button')} onClick={() => goToSettings('appearance', 'theme')} />
+        <LinkRow label={tLinks('light_mode.label')} description={tLinks('light_mode.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'display')} />
       </SettingsSection>
 
       <SettingsSection id="motion" title={t('sections.motion')}>
@@ -316,9 +328,7 @@ export function AccessibilitySettings() {
 
       <SettingsSection id="keyboard" title={t('sections.keyboard')}>
         {!isSettingHidden('singleKeyShortcuts') && (
-          <SettingItem label={t('single_key_shortcuts.label')} description={t('single_key_shortcuts.description')} locked={isSettingLocked('singleKeyShortcuts')}>
-            <ToggleSwitch checked={settings.singleKeyShortcuts} onChange={(checked) => set('singleKeyShortcuts', checked)} />
-          </SettingItem>
+          <ToggleRow label={t('single_key_shortcuts.label')} description={t('single_key_shortcuts.description')} setting="singleKeyShortcuts" locked={isSettingLocked('singleKeyShortcuts')} />
         )}
         <SettingItem label={t('shortcut_list.label')} description={t('shortcut_list.description')}>
           <Button variant="outline" size="sm" onClick={openKeyboardShortcuts}>
@@ -326,18 +336,17 @@ export function AccessibilitySettings() {
             {t('shortcut_list.button')}
           </Button>
         </SettingItem>
-        <SettingItem label={t('focus_ring.label')} description={t('focus_ring.description')}>
-          <RadioGroup
-            value={settings.focusRing}
-            onChange={(value) => set('focusRing', value)}
-            options={[
-              { value: 'off', label: t('focus_ring.off') },
-              { value: 'normal', label: t('focus_ring.normal') },
-              { value: 'thick', label: t('focus_ring.thick') },
-              { value: 'extra', label: t('focus_ring.extra') },
-            ]}
-          />
-        </SettingItem>
+        <RadioRow
+          label={t('focus_ring.label')}
+          description={t('focus_ring.description')}
+          setting="focusRing"
+          options={[
+            { value: 'off', label: t('focus_ring.off') },
+            { value: 'normal', label: t('focus_ring.normal') },
+            { value: 'thick', label: t('focus_ring.thick') },
+            { value: 'extra', label: t('focus_ring.extra') },
+          ]}
+        />
         <SettingItem label={t('focus_always.label')} description={t('focus_always.description')}>
           {/* Off draws no outline, after a click or otherwise. */}
           <ToggleSwitch checked={settings.focusAlwaysVisible} onChange={(checked) => set('focusAlwaysVisible', checked)} disabled={settings.focusRing === 'off'} />
@@ -348,39 +357,26 @@ export function AccessibilitySettings() {
         <SettingItem label={t('large_targets.label')} description={t('large_targets.description')}>
           {systemToggle('largeTargets')}
         </SettingItem>
-        <SettingItem label={t('large_cursor.label')} description={t('large_cursor.description')}>
-          <ToggleSwitch checked={settings.largeCursor} onChange={(checked) => set('largeCursor', checked)} />
-        </SettingItem>
-        <SettingItem label={t('open_on_hover.label')} description={t('open_on_hover.description')}>
-          <ToggleSwitch checked={settings.openOnHover} onChange={(checked) => set('openOnHover', checked)} />
-        </SettingItem>
-        <SettingItem label={t('row_action_button.label')} description={t('row_action_button.description')}>
-          <ToggleSwitch checked={settings.showRowActionButton} onChange={(checked) => set('showRowActionButton', checked)} />
-        </SettingItem>
-        <SettingItem label={t('native_scrollbars.label')} description={wordingFor({ app: tWords('scrollbars_app'), browser: t('native_scrollbars.description') })}>
-          <ToggleSwitch checked={settings.nativeScrollbars} onChange={(checked) => set('nativeScrollbars', checked)} />
-        </SettingItem>
-        <SettingItem label={t('row_actions_link.label')} description={t('row_actions_link.description')}>
-          <LinkButton label={t('row_actions_link.button')} onClick={() => goToSettings('message_list', 'actions')} />
-        </SettingItem>
+        <ToggleRow label={t('large_cursor.label')} description={t('large_cursor.description')} setting="largeCursor" />
+        <ToggleRow label={t('open_on_hover.label')} description={t('open_on_hover.description')} setting="openOnHover" />
+        <ToggleRow label={t('row_action_button.label')} description={t('row_action_button.description')} setting="showRowActionButton" />
+        <ToggleRow label={t('native_scrollbars.label')} description={wordingFor({ app: tWords('scrollbars_app'), browser: t('native_scrollbars.description') })} setting="nativeScrollbars" />
+        <LinkRow label={t('row_actions_link.label')} description={t('row_actions_link.description')} button={t('row_actions_link.button')} onClick={() => goToSettings('message_list', 'actions')} />
         {calendarShown && (
-          <SettingItem label={tLinks('calendar.label')} description={tLinks('calendar.description')}>
-            <LinkButton label={tRoot('settings.tabs.calendar')} onClick={() => goToSettings('calendar')} />
-          </SettingItem>
+          <LinkRow label={tLinks('calendar.label')} description={tLinks('calendar.description')} button={tRoot('settings.tabs.calendar')} onClick={() => goToSettings('calendar')} />
         )}
       </SettingsSection>
 
       <SettingsSection id="mail" title={t('sections.mail')}>
-        <SettingItem label={t('mail_view.label')} description={t('mail_view.description')}>
-          <RadioGroup
-            value={settings.mailViewMode}
-            onChange={(value) => set('mailViewMode', value)}
-            options={[
-              { value: 'html', label: t('mail_view.html') },
-              { value: 'plain', label: t('mail_view.plain') },
-            ]}
-          />
-        </SettingItem>
+        <RadioRow
+          label={t('mail_view.label')}
+          description={t('mail_view.description')}
+          setting="mailViewMode"
+          options={[
+            { value: 'html', label: t('mail_view.html') },
+            { value: 'plain', label: t('mail_view.plain') },
+          ]}
+        />
         <SettingItem label={t('mail_text_size.label')} description={t('mail_text_size.description')}>
           <Select
             value={String(settings.mailTextScale)}
@@ -412,9 +408,7 @@ export function AccessibilitySettings() {
             ]}
           />
         </SettingItem>
-        <SettingItem label={t('mail_fit_width.label')} description={t('mail_fit_width.description')}>
-          <ToggleSwitch checked={settings.mailFitWidth} onChange={(checked) => set('mailFitWidth', checked)} />
-        </SettingItem>
+        <ToggleRow label={t('mail_fit_width.label')} description={t('mail_fit_width.description')} setting="mailFitWidth" />
         <SettingItem label={t('read_aloud_rate.label')} description={t('read_aloud_rate.description')}>
           <RadioGroup
             value={String(settings.readAloudRate)}
@@ -452,12 +446,8 @@ export function AccessibilitySettings() {
             ]}
           />
         </SettingItem>
-        <SettingItem label={tLinks('list.label')} description={tLinks('list.description')}>
-          <LinkButton label={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'display')} />
-        </SettingItem>
-        <SettingItem label={tLinks('reading.label')} description={tLinks('reading.description')}>
-          <LinkButton label={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'opening')} />
-        </SettingItem>
+        <LinkRow label={tLinks('list.label')} description={tLinks('list.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'display')} />
+        <LinkRow label={tLinks('reading.label')} description={tLinks('reading.description')} button={tRoot('settings.tabs.reading')} onClick={() => goToSettings('reading', 'opening')} />
       </SettingsSection>
 
       <SettingsSection id="timing" title={t('sections.timing')}>
@@ -469,58 +459,35 @@ export function AccessibilitySettings() {
           />
         </SettingItem>
         {!isSettingHidden('sendConfirmation') && (
-          <SettingItem label={t('confirm_send.label')} description={t('confirm_send.description')} locked={isSettingLocked('sendConfirmation')}>
-            <ToggleSwitch checked={settings.sendConfirmation} onChange={(checked) => set('sendConfirmation', checked)} />
-          </SettingItem>
+          <ToggleRow label={t('confirm_send.label')} description={t('confirm_send.description')} setting="sendConfirmation" locked={isSettingLocked('sendConfirmation')} />
         )}
-        <SettingItem label={t('confirm_delete.label')} description={t('confirm_delete.description')}>
-          <ToggleSwitch checked={settings.confirmDelete} onChange={(checked) => set('confirmDelete', checked)} />
-        </SettingItem>
-        <SettingItem label={t('confirm_archive.label')} description={t('confirm_archive.description')}>
-          <ToggleSwitch checked={settings.confirmArchive} onChange={(checked) => set('confirmArchive', checked)} />
-        </SettingItem>
-        <SettingItem label={t('send_warnings_link.label')} description={tLinks('send_warnings_description')}>
-          <LinkButton label={t('send_warnings_link.button')} onClick={() => goToSettings('composing', 'sending')} />
-        </SettingItem>
-        <SettingItem label={tLinks('bulk_delete.label')} description={tLinks('bulk_delete.description')}>
-          <LinkButton label={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'delete')} />
-        </SettingItem>
+        <ToggleRow label={t('confirm_delete.label')} description={t('confirm_delete.description')} setting="confirmDelete" />
+        <ToggleRow label={t('confirm_archive.label')} description={t('confirm_archive.description')} setting="confirmArchive" />
+        <LinkRow label={t('send_warnings_link.label')} description={tLinks('send_warnings_description')} button={t('send_warnings_link.button')} onClick={() => goToSettings('composing', 'sending')} />
+        <LinkRow label={tLinks('bulk_delete.label')} description={tLinks('bulk_delete.description')} button={tRoot('settings.tabs.message_list')} onClick={() => goToSettings('message_list', 'delete')} />
       </SettingsSection>
 
       <SettingsSection id="alerts" title={t('sections.alerts')}>
-        <SettingItem label={t('visual_alerts.label')} description={wordingFor({ app: tWords('visual_alerts_app'), browser: t('visual_alerts.description') })}>
-          <ToggleSwitch checked={settings.visualAlerts} onChange={(checked) => set('visualAlerts', checked)} />
-        </SettingItem>
-        <SettingItem label={t('unread_counts.label')} description={t('unread_counts.description')}>
-          <RadioGroup
-            value={settings.unreadCountStyle}
-            onChange={(value) => set('unreadCountStyle', value)}
-            options={[
-              { value: 'count', label: t('unread_counts.count') },
-              { value: 'dot', label: t('unread_counts.dot') },
-              { value: 'hidden', label: t('unread_counts.hidden') },
-            ]}
-          />
-        </SettingItem>
+        <ToggleRow label={t('visual_alerts.label')} description={wordingFor({ app: tWords('visual_alerts_app'), browser: t('visual_alerts.description') })} setting="visualAlerts" />
+        <RadioRow
+          label={t('unread_counts.label')}
+          description={t('unread_counts.description')}
+          setting="unreadCountStyle"
+          options={[
+            { value: 'count', label: t('unread_counts.count') },
+            { value: 'dot', label: t('unread_counts.dot') },
+            { value: 'hidden', label: t('unread_counts.hidden') },
+          ]}
+        />
         {/* The switch is on Notifications, next to quiet hours (settings-p3-6). */}
-        <SettingItem label={tWords('dnd_title')} description={wordingFor({ app: tWords('dnd_link_app'), browser: tWords('dnd_link_browser') })}>
-          <LinkButton label={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'pause')} />
-        </SettingItem>
-        <SettingItem label={tLinks('sounds.label')} description={wordingFor({ app: tWords('sounds_link_app'), browser: tLinks('sounds.description') })}>
-          <LinkButton label={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'sound')} />
-        </SettingItem>
+        <LinkRow label={tWords('dnd_title')} description={wordingFor({ app: tWords('dnd_link_app'), browser: tWords('dnd_link_browser') })} button={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'pause')} />
+        <LinkRow label={tLinks('sounds.label')} description={wordingFor({ app: tWords('sounds_link_app'), browser: tLinks('sounds.description') })} button={tRoot('settings.tabs.notifications')} onClick={() => goToSettings('notifications', 'sound')} />
       </SettingsSection>
 
       <SettingsSection id="screen-readers" title={t('sections.screen_readers')}>
-        <SettingItem label={t('announce_new_mail.label')} description={t('announce_new_mail.description')}>
-          <ToggleSwitch checked={settings.announceNewMail} onChange={(checked) => set('announceNewMail', checked)} />
-        </SettingItem>
-        <SettingItem label={t('announce_preview.label')} description={t('announce_preview.description')}>
-          <ToggleSwitch checked={settings.announceRowPreview} onChange={(checked) => set('announceRowPreview', checked)} />
-        </SettingItem>
-        <SettingItem label={t('simple_mode.label')} description={t('simple_mode.description')}>
-          <ToggleSwitch checked={settings.simpleMode} onChange={(checked) => set('simpleMode', checked)} />
-        </SettingItem>
+        <ToggleRow label={t('announce_new_mail.label')} description={t('announce_new_mail.description')} setting="announceNewMail" />
+        <ToggleRow label={t('announce_preview.label')} description={t('announce_preview.description')} setting="announceRowPreview" />
+        <ToggleRow label={t('simple_mode.label')} description={t('simple_mode.description')} setting="simpleMode" />
         {settings.simpleMode && (
           <SettingItem nested label={t('simple_mode_paged.label')} description={t('simple_mode_paged.description')}>
             <ToggleSwitch checked={settings.simpleModePagedList} onChange={(checked) => set('simpleModePagedList', checked)} />

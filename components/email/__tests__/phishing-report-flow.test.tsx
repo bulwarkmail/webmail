@@ -54,6 +54,9 @@ vi.mock('@/stores/email-store', () => ({
     (sel?: (s: typeof hoisted.store) => unknown) => (sel ? sel(hoisted.store) : hoisted.store),
     { getState: () => hoisted.store },
   ),
+}));
+vi.mock('@/stores/email/routing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   resolveEmailActionContext: () => ({ client: hoisted.client, mailboxes: [], accountId: undefined }),
 }));
 
@@ -97,6 +100,20 @@ describe('Report phishing', () => {
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
     expect(screen.queryByTestId('phishing-report-dialog')).toBeNull();
     expect(hoisted.client.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('gives the focus to the menu’s button on close, not back to the menu item it was opened from', () => {
+    render(
+      <>
+        <button type="button" aria-haspopup="menu" aria-expanded="true">More</button>
+        <div role="menu"><button type="button" role="menuitem">Report phishing</button></div>
+        <PhishingReportHost />
+      </>,
+    );
+    screen.getByRole('menuitem').focus();
+    act(() => requestPhishingReport([e1], 'inbox'));
+    fireEvent.click(screen.getByTestId('phishing-report-cancel'));
+    expect(document.activeElement).toBe(screen.getByText('More'));
   });
 
   it('sends one report per message, moves each to Junk with $phishing, and undoes the move', async () => {

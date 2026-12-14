@@ -9,6 +9,8 @@ const env = vi.hoisted(() => ({
   pathname: '/mail/folder/inbox',
   push: vi.fn(),
   command: vi.fn(),
+  files: true,
+  filesProbe: null as boolean | null,
 }));
 
 vi.mock('@/i18n/navigation', () => ({
@@ -23,13 +25,13 @@ vi.mock('@/lib/app-commands', () => ({ requestAppCommand: env.command }));
 vi.mock('@/components/pro/pro-interface-redirect', () => ({ useProInterfaceActive: () => env.proActive }));
 vi.mock('../tour-overlay', () => ({ TourOverlay: () => null }));
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (sel: (s: unknown) => unknown) => sel({ isDemoMode: true, client: { supportsContacts: () => true } }),
+  useAuthStore: (sel: (s: unknown) => unknown) => sel({ isDemoMode: true, client: { supportsContacts: () => true, supportsFiles: () => env.files } }),
 }));
 vi.mock('@/stores/calendar-store', () => ({
   useCalendarStore: (sel: (s: unknown) => unknown) => sel({ supportsCalendar: true }),
 }));
-vi.mock('@/stores/webdav-store', () => ({
-  useWebDAVStore: (sel: (s: unknown) => unknown) => sel({ supportsWebDAV: true }),
+vi.mock('@/stores/file-store', () => ({
+  useFileStore: (sel: (s: unknown) => unknown) => sel({ supportsFiles: env.filesProbe }),
 }));
 vi.mock('@/stores/policy-store', () => ({
   usePolicyStore: (sel: (s: unknown) => unknown) => sel({ isFeatureEnabled: () => true }),
@@ -57,6 +59,8 @@ beforeEach(() => {
   env.pathname = '/mail/folder/inbox';
   env.push.mockClear();
   env.command.mockClear();
+  env.files = true;
+  env.filesProbe = null;
   localStorage.clear();
 });
 
@@ -65,10 +69,29 @@ function start() {
   act(() => api.startTour());
 }
 
+describe('the Files step', () => {
+  it('is left out when the account has no Files', () => {
+    env.files = false;
+    start();
+    expect(api.steps.map((s) => s.id)).not.toContain('nav-files');
+  });
+
+  it('is left out when opening Files found no file storage', () => {
+    env.filesProbe = false;
+    start();
+    expect(api.steps.map((s) => s.id)).not.toContain('nav-files');
+  });
+
+  it('is shown when the account has Files', () => {
+    start();
+    expect(api.steps.map((s) => s.id)).toContain('nav-files');
+  });
+});
+
 describe('tour run', () => {
   it('counts only the steps a phone shows, starting at step 1', () => {
     start();
-    const shown = getTourSteps({ isDemoMode: true, supportsCalendar: true, supportsWebDAV: true, supportsContacts: true, touch: true, phone: true });
+    const shown = getTourSteps({ isDemoMode: true, supportsCalendar: true, supportsFiles: true, supportsContacts: true, touch: true, phone: true });
     expect(probe()).toBe(`1/${shown.length}/compose`);
   });
 

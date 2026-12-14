@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { parseVCard, generateVCard, detectDuplicates } from "../vcard";
+import { parseVCard } from "../vcard/parse";
+import { generateVCard } from "../vcard/generate";
+import { detectDuplicates } from "../vcard/duplicates";
 import type { ContactCard } from "@/lib/jmap/types";
 
 beforeEach(() => {

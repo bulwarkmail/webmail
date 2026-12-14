@@ -1,11 +1,12 @@
 import { createHash, createHmac, hkdfSync } from 'crypto';
 import { configManager } from '@/lib/admin/config-manager';
-import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { LOGIN_BUDGET_RETRY_AFTER_SECONDS, createFailureBudget } from '@/lib/auth/verify-budget';
 import { JmapAuthVerificationError, fetchJmapSessionIdentity } from '@/lib/auth/verify-jmap-auth';
 import { logger } from '@/lib/logger';
 import { getSessionSecret } from '@/lib/auth/session-secret';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 
 /**
  * Who a request signs in as through `Authorization: Bearer <JMAP access
@@ -108,12 +109,8 @@ function bearerToken(request: Request): string | null {
 /** The configured server the token is checked against, or null. */
 async function configuredServerUrl(request: Request): Promise<string | null> {
   await configManager.ensureLoaded();
-  const globalUrl =
-    configManager.get<string>('jmapServerUrl', '') ||
-    process.env.JMAP_SERVER_URL ||
-    process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-    '';
-  const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  const globalUrl = configuredJmapServerUrl();
+  const servers = configuredJmapServers();
   const requested = request.headers.get(SERVER_URL_HEADER)?.trim();
   if (requested) return resolveTrustedJmapUrl(requested, globalUrl, servers);
   if (globalUrl) return resolveTrustedJmapUrl(null, globalUrl, servers);

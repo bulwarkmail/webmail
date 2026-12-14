@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { formatKeyword, formatKeywordLabels, keywordRenderings } from "@/lib/keyword-format";
-import type { KeywordDefinition } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 
 const kw = (id: string, label: string): KeywordDefinition => ({ id, label, color: "blue" });
 

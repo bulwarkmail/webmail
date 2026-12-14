@@ -1,0 +1,166 @@
+import type { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { emailHooks } from "@/lib/plugin-hooks";
+import { jmapIdOf } from "@/lib/unified-mailbox";
+import { useAuthStore } from "@/stores/auth-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
+import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata } from "@/stores/email/types";
+
+export const VIRTUAL_SCHEDULED_MAILBOX_ID = '__scheduled__';
+
+export function annotateScheduledEmails(
+  emails: Email[],
+  scheduledSubmissionByEmailId: Map<string, ScheduledSubmissionMetadata>
+): Email[] {
+  if (scheduledSubmissionByEmailId.size === 0) return emails;
+  return emails.map(email => annotateScheduledEmail(email, scheduledSubmissionByEmailId));
+}
+
+/**
+ * Key of a scheduled send in `scheduledSubmissionByEmailId`: the login and the
+ * JMAP account of the message, and its id. Email ids repeat across accounts,
+ * so by the bare id a row of another account got the badge, and its Send now,
+ * Reschedule and Cancel acted on this message's submission.
+ */
+function scheduledEmailKey(clientAccountId: string | undefined, accountId: string | undefined, emailId: string): string {
+  return `${clientAccountId ?? ''}|${accountId ?? ''}|${emailId}`;
+}
+
+/** The scheduled sends `client` listed, by scheduledEmailKey. */
+export function scheduledSubmissionMap(client: IJMAPClient, emails: ScheduledEmail[]): Map<string, ScheduledSubmissionMetadata> {
+  const auth = useAuthStore.getState();
+  const login = [...auth.getAllConnectedClients()].find(([, c]) => c === client)?.[0] ?? auth.activeAccountId ?? undefined;
+  return new Map(emails.map(email => [scheduledEmailKey(login, email.scheduledAccountId ?? client.getAccountId(), email.id), {
+    submissionId: email.emailSubmissionId,
+    sendAt: email.scheduledSendAt,
+    identityId: email.scheduledIdentityId,
+    undoStatus: email.scheduledUndoStatus,
+    accountId: email.scheduledAccountId,
+  }]));
+}
+
+export function annotateScheduledEmail(
+  email: Email,
+  scheduledSubmissionByEmailId: Map<string, ScheduledSubmissionMetadata>
+): Email {
+  // The row's login and account: its stamps, else the folder on screen.
+  const { client, clientAccountId, accountId } = resolveEmailBlobContext(email, useAuthStore.getState().client);
+  const scheduled = scheduledSubmissionByEmailId.get(scheduledEmailKey(clientAccountId, accountId ?? client?.getAccountId(), email.id));
+  if (!scheduled) {
+    if (email.isScheduled) {
+      const copy = { ...email };
+      delete copy.isScheduled;
+      delete copy.scheduledSendAt;
+      delete copy.emailSubmissionId;
+      delete copy.scheduledIdentityId;
+      delete copy.scheduledUndoStatus;
+      delete copy.scheduledAccountId;
+      return copy;
+    }
+    return email;
+  }
+  return {
+    ...email,
+    scheduledSendAt: scheduled.sendAt,
+    emailSubmissionId: scheduled.submissionId,
+    scheduledIdentityId: scheduled.identityId,
+    scheduledUndoStatus: scheduled.undoStatus,
+    scheduledAccountId: scheduled.accountId,
+    isScheduled: true,
+  };
+}
+
+/**
+ * Fetched rows as the list shows them: as the plugins' onEmailsFetched hands
+ * them back, with the scheduled sends they are.
+ */
+export async function prepareFetchedRows(emails: Email[], get: () => EmailStore): Promise<Email[]> {
+  const transformed = await emailHooks.onEmailsFetched.transform(emails);
+  return annotateScheduledEmails(transformed, get().scheduledSubmissionByEmailId);
+}
+
+/** One scheduled send: submission and email ids repeat across accounts. */
+export function isSameScheduledSend(a: ScheduledEmail, b: ScheduledEmail): boolean {
+  return a.emailSubmissionId === b.emailSubmissionId && a.scheduledAccountId === b.scheduledAccountId;
+}
+
+/** How long after an Undo send's release Scheduled is asked again, while the server still lists it. */
+export const UNDO_HOLD_RECHECK_MS = [3_000, 15_000, 60_000];
+
+/**
+ * The scheduled list and counts without the sends in their Undo time
+ * (EmailStore.undoHolds). The count went up by one as "Sent" showed and
+ * down a few seconds later; in the desktop app a pop-out's send stayed in
+ * it for minutes (compose-p3-9).
+ */
+export function withoutUndoHolds(
+  holds: ReadonlyMap<string, number>,
+  emails: ScheduledEmail[],
+  total: number,
+  totalByAccount: Record<string, number>,
+  ownAccountId: string,
+): { emails: ScheduledEmail[]; total: number; totalByAccount: Record<string, number> } {
+  if (holds.size === 0) return { emails, total, totalByAccount };
+  const held = emails.filter((email) => holds.has(email.emailSubmissionId));
+  if (held.length === 0) return { emails, total, totalByAccount };
+  const byAccount = { ...totalByAccount };
+  for (const email of held) {
+    const account = email.scheduledAccountId ?? ownAccountId;
+    if (byAccount[account]) byAccount[account] = Math.max(0, byAccount[account] - 1);
+  }
+  return {
+    emails: emails.filter((email) => !holds.has(email.emailSubmissionId)),
+    total: Math.max(0, total - held.length),
+    totalByAccount: byAccount,
+  };
+}
+
+export function shouldClearPendingUndoSend(pending: PendingUndoSend | null, scheduledEmails: ScheduledEmail[]): boolean {
+  if (!pending) return false;
+  const pendingSendTime = new Date(pending.sendAt).getTime();
+  if (Number.isFinite(pendingSendTime) && pendingSendTime <= Date.now()) return true;
+  const scheduledEmail = scheduledEmails.find(email => email.emailSubmissionId === pending.submissionId);
+  return scheduledEmail?.scheduledUndoStatus !== undefined && scheduledEmail.scheduledUndoStatus !== 'pending';
+}
+
+/**
+ * Drafts and Sent of the account a submission belongs to. A message sent or
+ * scheduled from a shared or group identity lives in that account, so
+ * restoring it to Drafts must use that account's Drafts - the store's own
+ * list is the login account's (plus shared mailboxes under namespaced ids).
+ */
+async function submissionMailboxes(
+  client: IJMAPClient,
+  storeMailboxes: Mailbox[],
+  accountId: string | undefined,
+): Promise<{ draftsMailbox?: Mailbox; sentMailbox?: Mailbox }> {
+  const ownAccount = !accountId || accountId === client.getAccountId();
+  const mailboxes = ownAccount
+    ? (storeMailboxes.length > 0 ? storeMailboxes : await client.getMailboxes()).filter(mb => !mb.isShared)
+    : await client.getMailboxes(accountId);
+  return {
+    draftsMailbox: mailboxes.find(mb => mb.role === 'drafts'),
+    sentMailbox: mailboxes.find(mb => mb.role === 'sent'),
+  };
+}
+
+/**
+ * Puts a message whose send was cancelled back in Drafts, out of Sent, where
+ * the send filed it as soon as the submission was created.
+ *
+ * `accountId` is the account the message was sent from. Mail sent from a
+ * group or shared identity lives in that account, beside its submission, and
+ * goes back to that account's Drafts. Email ids repeat across accounts, so the
+ * user's own account may hold an unrelated message under the same id.
+ */
+export async function restoreSentToDraft(client: IJMAPClient, known: Mailbox[], emailId: string, accountId?: string): Promise<void> {
+  const { draftsMailbox, sentMailbox } = await submissionMailboxes(client, known, accountId);
+  if (!draftsMailbox) return;
+  const draftsId = jmapIdOf(draftsMailbox);
+  const sentId = sentMailbox?.originalId || sentMailbox?.id;
+  if (accountId) {
+    await client.restoreEmailToDraft(emailId, draftsId, sentId, accountId);
+  } else {
+    await client.restoreEmailToDraft(emailId, draftsId, sentId);
+  }
+}

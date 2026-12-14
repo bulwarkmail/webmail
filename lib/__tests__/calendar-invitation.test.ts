@@ -4,11 +4,10 @@ import {
   getInvitationActorSummary,
   getInvitationMethod,
   getInvitationTrustAssessment,
-  formatEventSummary,
-  formatInvitationSchedule,
   findParticipantByEmail,
   findParticipantByEmails,
 } from '../calendar-invitation';
+import { formatEventSummary, formatInvitationSchedule } from '../calendar-invitation-schedule';
 import type { Email, CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 
 // As the reader opens a message: the full fetch has found its results written on receipt.

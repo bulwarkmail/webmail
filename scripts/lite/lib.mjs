@@ -41,6 +41,8 @@ export const LITE_REMOVED_PATHS = [
   "app/(main)/[...rest]",
   "app/(main)/[locale]/[...rest]",
   "app/(main)/protocol",
+  "app/(main)/poll",
+  "app/(main)/book",
   "app/(main)/[locale]/popout",
   "e2e",
   "integration",
@@ -101,7 +103,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   // lib/plugin-sandbox/assistant/k.ts - api.admin.hasSession(), only called
   // by a loaded plugin; a 404 reads as "no admin session".
   "/api/admin/session",
-  // stores/settings-store.ts - settingsSyncEnabled is pinned off.
+  // stores/settings-sync.ts - settingsSyncEnabled is pinned off.
   "/api/settings",
   // lib/devices/client.ts - offline mode and its wipes aren't in Lite (no OfflineHost, IS_LITE guards in the auth store).
   "/api/devices",
@@ -216,7 +218,6 @@ export function buildLiteConfig(env = {}, { target = "static" } = {}) {
     // Written out so deployers find the switch (#903; lib/outgoing-hosts.ts).
     noThirdPartyTraffic: parseBool(env.LITE_NO_THIRD_PARTY_TRAFFIC, false),
     loginShowTotp: true,
-    loginShowVersion: true,
   };
 }
 
@@ -261,14 +262,13 @@ export function readConnectorTargets(root = resolveRepoRoot(import.meta.url)) {
  * it can resolve links it cannot. Only the targets a Lite export can open are
  * listed (readConnectorTargets).
  */
-export function buildConnectorCapabilities({ appName, version, basePath = "" }) {
+export function buildConnectorCapabilities({ appName, basePath = "" }) {
   const targets = readConnectorTargets().filter((target) => target.lite).map((target) => target.name);
   return (
     JSON.stringify(
       {
         product: "bulwark-webmail",
         appName: appName || "Bulwark",
-        version: version || null,
         connectorPath: `${basePath || ""}/connector`,
         targets,
       },

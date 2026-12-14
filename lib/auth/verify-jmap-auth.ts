@@ -8,6 +8,7 @@ import { forwardedClientHeaders } from '@/lib/auth/client-address';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
+import { rebaseApiUrl } from '@/lib/stalwart/jmap-api';
 
 const VERIFY_TIMEOUT_MS = 10000;
 const MAX_REDIRECTS = 3;
@@ -321,17 +322,6 @@ export async function resolveJmapIdentity(
   throw new JmapAuthVerificationError('Username does not match credentials', 403);
 }
 
-/**
- * Rebase the session's advertised `apiUrl` onto the origin we verified
- * against: the advertised public hostname may not resolve from this process
- * (mirrors `rebaseApiUrl` in `@/lib/stalwart/jmap-api`).
- */
-function rebaseApiUrl(apiUrl: string, normalizedServerUrl: string): string {
-  const base = new URL(normalizedServerUrl);
-  const api = new URL(apiUrl, `${normalizedServerUrl}/`);
-  return new URL(api.pathname + api.search, base.origin).toString();
-}
-
 async function fetchIdentityEmails(
   normalizedServerUrl: string,
   authHeader: string,
@@ -341,12 +331,10 @@ async function fetchIdentityEmails(
   const accountId = session.primaryAccounts?.['urn:ietf:params:jmap:mail'];
   if (typeof accountId !== 'string' || !accountId) return [];
 
-  let apiUrl: string;
-  try {
-    apiUrl = rebaseApiUrl(session.apiUrl, normalizedServerUrl);
-  } catch {
-    throw new JmapAuthVerificationError('Invalid JMAP session response', 502);
-  }
+  // Onto the origin we verified against: the advertised public hostname may
+  // not resolve from this process.
+  const apiUrl = rebaseApiUrl(session, normalizedServerUrl);
+  if (!apiUrl) throw new JmapAuthVerificationError('Invalid JMAP session response', 502);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS);

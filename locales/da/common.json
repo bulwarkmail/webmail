@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Anslå antallet af berørte konti",
+    "description": "Skriv én konto pr. linje efterfulgt af adresserne på dens grupper. Adskil adresserne med mellemrum eller kommaer. Du kan angive op til 5.000 linjer og 512 KiB tekst. Bulwark kontrollerer kun denne stikprøve i din browser. Den slettes, når du lukker dette afsnit.",
+    "sample": "Konto- og gruppeadresser",
+    "estimate": "Anslå virkningen",
+    "clear": "Ryd stikprøven",
+    "cancel": "Annuller",
+    "failed": "Virkningen kunne ikke beregnes. Tjek stikprøven, og prøv igen.",
+    "limit": "Brug højst 5.000 linjer og 512 KiB tekst.",
+    "duplicate": "Kontoen på linje {line} optræder flere gange. Saml dens grupper på én linje.",
+    "invalid": "Tjek adresserne på linje {line}. Hver linje skal indeholde en kontoadresse og må højst være på 4.096 tegn.",
+    "empty": "Angiv mindst én konto.",
+    "result": "De gældende indstillinger ville ændre sig for {affected} ud af {total} konti i denne stikprøve."
+  },
+  "guest_schedule": {
+    "loading": "Indlæser…",
+    "duration": "{minutes} min. Tidspunkterne vises i tidszonen {zone}.",
+    "poll": "Afstemning om mødetidspunkt",
+    "closed": "Afstemningen er slut.",
+    "unavailable": "Afstemningen er ikke tilgængelig. Tjek din invitation, eller prøv igen senere.",
+    "deadline": "Frist for at stemme: {date}",
+    "saved": "Din stemme er gemt. Du kan ændre den, indtil afstemningen slutter.",
+    "failed": "Din stemme kunne ikke gemmes. Tjek, om afstemningen stadig er åben.",
+    "yes": "Kan deltage",
+    "prefer": "Foretrækker dette tidspunkt",
+    "no": "Kan ikke deltage",
+    "save": "Gem stemme",
+    "booking": "Anmodning om en aftale",
+    "inactive": "Denne anmodning er ikke længere aktiv. Brug det oprindelige link, eller kontakt arrangøren.",
+    "limit": "Grænsen for anmodninger er nået. Prøv igen senere.",
+    "conflict": "Tidspunktet eller anmodningen er ændret. Opdater siden for at se de seneste muligheder.",
+    "invalid": "Tjek din mailadresse og tidspunktet.",
+    "paused": "Siden eller anmodningen er ikke tilgængelig. Gem dette link, og bed arrangøren om at opdatere sine bookingsider.",
+    "withdrawn": "Anmodningen er trukket tilbage.",
+    "offline": "Din anmodning kunne ikke indlæses. Tjek linket, og prøv igen.",
+    "approved": "Godkendt af arrangøren",
+    "pending": "Afventer godkendelse",
+    "receipt": "Gem adressen på denne private side, så du kan følge din anmodning. Alle med linket kan administrere en afventende anmodning.",
+    "wait": "Vent på kalenderinvitationen. Besvar invitationen for at ændre eller aflyse aftalen.",
+    "another": "Vælg et andet tidspunkt",
+    "choose": "Vælg det tidspunkt, du vil anmode om",
+    "email": "Mailadresse til invitationen",
+    "approval": "Arrangøren skal godkende din anmodning, før du får en invitation.",
+    "change": "Rediger anmodning",
+    "request": "Anmod om en aftale",
+    "empty": "Der er ingen andre ledige tider.",
+    "confirm": "Bekræft tilbagetrækning",
+    "withdraw": "Træk anmodning tilbage",
+    "refresh": "Opdater"
+  },
   "meta_description": "Selvhostet webmail til mail, kalender, kontakter og filer, bygget på JMAP",
   "login": {
     "title": "Webmail",
@@ -50,19 +100,7 @@
     "or": "eller",
     "sign_in_sso": "Log ind med SSO",
     "add_account_title": "Tilføj konto",
-    "add_account_subtitle": "Log ind med en anden konto",
     "subtitle": "Log ind på din konto",
-    "version": {
-      "details": "Versionsdetaljer",
-      "version_line": "Version: {value}",
-      "build_line": "Build: {value}",
-      "latest_line": "Nyeste: {value}",
-      "copy": "Kopiér versionsoplysninger",
-      "security_update": "Sikkerhedsopdatering tilgængelig",
-      "unsupported": "Versionen understøttes ikke længere",
-      "new_version": "Ny version tilgængelig",
-      "release_notes": "Udgivelsesnoter"
-    },
     "cancel": "Annuller",
     "website": "Hjemmeside",
     "imprint": "Impressum",
@@ -118,13 +156,6 @@
     "reason_max": "Du blev logget ud, fordi din session nåede sin maksimale længde på {hours, plural, one {# time} other {# timer}}.",
     "drafts_not_saved": "En eller flere åbne beskeder kunne ikke gemmes som kladder.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} tilbage"
-  },
-  "totp_reauth": {
-    "title": "Sessionen er udløbet",
-    "description": "Din tofaktorkode er ændret. Indtast en ny kode fra din godkendelsesapp for at fortsætte.",
-    "oauth_hint": "Bed din administrator om at slå login med OAuth til (Stalwarts indbyggede OAuth eller en ekstern identitetsudbyder), så du ikke bliver spurgt igen.",
-    "code_label": "Godkendelseskode",
-    "verify": "Bekræft"
   },
   "ux_p3_words": {
     "appearance_description": "Skift udseendet af {appName}.",
@@ -357,8 +388,6 @@
     "show_popular": "Populære",
     "show_all": "Alle",
     "no_icons_found": "Ingen ikoner fundet",
-    "inline_badge": "Indlejret",
-    "tab_badge": "Fane",
     "show_on_mobile": "Vis på mobil"
   },
   "email_list": {
@@ -411,7 +440,6 @@
     "conversations_count_simple": "{count} samtaler",
     "no_conversations": "Ingen samtaler",
     "loading_more": "Indlæser flere e-mails...",
-    "no_more_emails": "Ikke flere e-mails at indlæse",
     "batch_actions": {
       "select": "Vælg e-mails",
       "select_row": "Vælg {sender}: {subject}",
@@ -534,6 +562,7 @@
     "save_pending": "Ikke gemt endnu. Bulwark prøver igen, når serveren svarer."
   },
   "email_viewer": {
+    "copy_link_address": "Kopiér linkadresse",
     "read_receipt": {
       "prompt": "Afsenderen anmoder om en læsekvittering:",
       "send": "Send kvittering",
@@ -1082,6 +1111,7 @@
     "pick_required": "Vælg en klassificering",
     "required_hint": "Din organisation kræver en klassificering.",
     "required_toast": "Vælg en klassificering, før du sender.",
+    "encryption_required": "Denne etiket kræver kryptering. Slå S/MIME eller OpenPGP til i skrivevinduet.",
     "quick_reply_needs_label": "Dette svar skal have en klassificering. Vælg en her, og send derefter.",
     "forward_needs_label": "En klassificering er påkrævet. Videresend beskeden fra skrivevinduet.",
     "received_hint": "Sat af afsenderens mailprogram. Alle kan sætte en klassificering, så den beviser intet."
@@ -1165,6 +1195,8 @@
     "attach_from_device": "Upload fra denne enhed",
     "templates_menu": "Skabeloner",
     "insert_template": "Indsæt skabelon…",
+    "signature": "Signatur",
+    "insert_signature": "Indsæt signatur",
     "options": "Indstillinger",
     "tags": "Tags",
     "option_plain_text": "Ren tekst",
@@ -1200,6 +1232,7 @@
     "drop_files": "Træk filer hertil for at vedhæfte",
     "show_less": "Vis mindre",
     "send_failed": "Kunne ikke sende e-mail",
+    "send_changed_while_sending": "Beskeden blev ændret, mens den blev sendt. Tjek den, og send den igen.",
     "send_timeout": "Serveren holdt op med at svare. Tjek mappen Sendt, før du sender igen — beskeden er måske allerede afsendt.",
     "submission_quota": "Serveren har for mange registreringer af sendte beskeder for denne konto. Bulwark har fjernet dem, den kunne; hvis det bliver ved med at ske, så bed din administrator om at hæve grænsen for afsendelse af e-mails.",
     "submission_limit": "Serveren afviste at sende beskeden, fordi en grænse er nået: {reason}",
@@ -1408,7 +1441,6 @@
   "compose_dock": {
     "open_draft": "Åbn",
     "reply_type": "Svartype: {kind}",
-    "resize_reply": "Tilpas størrelsen på svaret",
     "fields_menu": "Flere felter"
   },
   "confirm_dialog": {
@@ -1483,15 +1515,6 @@
     "email_tagged": "E-mail tagget",
     "emails_tagged": "{count} e-mails tagget",
     "tag_failed": "Tagning mislykkedes",
-    "identity_created": "Identitet oprettet",
-    "identity_updated": "Identitet opdateret",
-    "identity_deleted": "Identitet slettet",
-    "identity_set_primary": "Primær identitet opdateret",
-    "identity_create_failed": "Kunne ikke oprette identitet: {error}",
-    "identity_update_failed": "Kunne ikke opdatere identitet: {error}",
-    "identity_delete_failed": "Kunne ikke slette identitet: {error}",
-    "identity_unauthorized": "Du er ikke autoriseret til at sende fra denne e-mailadresse",
-    "identity_not_found": "Identitet ikke fundet",
     "vacation_saved": "Fraværsindstillinger gemt",
     "vacation_save_failed": "Kunne ikke gemme fraværsindstillinger",
     "filters_saved": "Filtre gemt",
@@ -1816,16 +1839,8 @@
         "description": "Skjul kontovælgeren øverst i mappesidepanelet. Du kan stadig skifte konto fra navigationslinjen nederst."
       },
       "sidebar_account_switcher": {
-        "label": "Kontoskifter øverst i sidepanelet",
-        "description": "Vis kontoskifteren over mapperne og den runde Ny besked-knap over beskedlisten. Slå det fra for at placere Ny besked over mapperne i stedet."
-      },
-      "compose_placement": {
-        "label": "Knappen Ny besked",
-        "description": "Hvor knappen Ny besked sidder på en computer. På telefonen ligger den altid over beskedlisten.",
-        "floating": "Over beskedlisten",
-        "sidebar": "Øverst i mappepanelet",
-        "rail": "Øverst på navigationslinjen"
-      },
+        "label": "Kontoskifter øverst i sidepanelet"
+      },
       "show_rail_account_list": {
         "label": "Vis kontoavatarer på navigationslinje",
         "description": "Vis individuelle kontocirkler nederst på navigationslinjen for hurtig skift, med en log-ud-knap nedenunder."
@@ -2234,7 +2249,7 @@
       },
       "reply_under_message": {
         "label": "Svar under beskeden",
-        "description": "Et svar eller en videresendelse åbner under sin besked, som forbliver læsbar ovenover. Når det er slået fra, fylder det hele læseruden ligesom en ny besked."
+        "description": "Et svar eller en videresendelse åbner under sin besked, som foldes sammen til én linje ovenover. Når det er slået fra, fylder det hele læseruden ligesom en ny besked."
       },
       "quick_reply": {
         "label": "Hurtigt svar",
@@ -2302,6 +2317,10 @@
       "always_collapse_quotes": {
         "label": "Fold altid citeret tekst sammen",
         "description": "Skjuler citeret tekst bag •••, også når der følger et svar eller en signatur efter den. Når indstillingen er slået fra, foldes kun et citat i slutningen af en besked sammen."
+      },
+      "show_conversation": {
+        "label": "Vis hele samtalen",
+        "description": "Åbner en besked sammen med de andre beskeder i samtalen. Når det er slået fra, vises kun den besked, du åbner."
       },
       "external_content": {
         "label": "Eksternt indhold",
@@ -2544,9 +2563,6 @@
         "title": "Delt med mig",
         "description": "Gruppe- og delte konti, du kan administrere. Vælg en for at redigere dens filtre, autosvar ved fravær, kalendere og kontakter.",
         "shared_label": "Delt konto"
-      },
-      "sections": {
-        "addresses": "E-mailadresser"
       }
     },
     "security": {
@@ -2775,19 +2791,9 @@
       }
     },
     "identities": {
-      "description": "Administrér e-mailadresser du kan sende fra",
-      "identities_count": {
-        "label": "Dine identiteter",
-        "description": "E-mailadresser konfigureret til afsendelse",
-        "count_zero": "Ingen identiteter",
-        "count_one": "1 identitet",
-        "count_other": "{count} identiteter"
-      },
-      "manage": "Administrér identiteter",
       "sub_addressing": {
         "label": "Underadressering",
-        "description": "Brug tags som bruger+tag@domæne.dk til at organisere indkommende mail",
-        "learn_more": "Lær mere"
+        "description": "Brug tags som bruger+tag@domæne.dk til at organisere indkommende mail"
       }
     },
     "vacation": {
@@ -3194,7 +3200,6 @@
         "stop": "Anvend ikke senere regler"
       },
       "move_to_folder": "Vælg mappe",
-      "copy_to_folder": "Vælg mappe",
       "forward_to": "Videresend til e-mailadresse",
       "forward_placeholder": "email@example.com",
       "forward_keep_copy": "Behold en kopi",
@@ -3202,23 +3207,15 @@
       "forward_unavailable": "Denne server tillader ikke videresendelse. Videresendelseshandlinger i filterregler har ingen effekt.",
       "reject_message": "Afvisningsbesked",
       "reject_placeholder": "Din e-mail er blevet afvist",
-      "label_name": "Tag-navn",
       "label_placeholder": "Vælg tag",
       "header_name": "Headernavn",
       "condition_value": "Betingelsens værdi",
       "header_placeholder": "f.eks. X-Mailing-List",
       "size_bytes": "Størrelse i bytes",
-      "system_managed": "Systemadministreret regel",
       "opaque_warning": "Dette script blev redigeret uden for den visuelle builder. Kun raw Sieve-redigering er tilgængelig.",
       "open_sieve_editor": "Åbn raw Sieve-editor",
       "fetch_error": "Kunne ikke indlæse filtre",
-      "expanded_view": "Udvidet visning",
-      "show_rule_details": "Vis hver regels betingelser og handlinger",
-      "expanded_view_description": "Vis filterregler med detaljerede betingelses- og handlingsblokke",
-      "if": "Hvis",
       "then": "Så",
-      "match_all_conditions": "alle matcher",
-      "match_any_condition": "enhver matcher",
       "and": "og",
       "or": "eller",
       "cancel": "Annuller",
@@ -3238,11 +3235,6 @@
       "validation_action_reject": "Angiv afvisningsbeskeden",
       "validation_header_name": "Headernavne må kun indeholde bogstaverne A-Z, cifre, bindestreger og understregninger",
       "validation_regex": "Dette regulære udtryk er ugyldigt",
-      "templates_section": "Start fra skabelon",
-      "template_newsletters": "Flyt nyhedsbreve til mappe",
-      "template_receipts": "Auto-arkiver kvitteringer",
-      "template_important": "Markér vigtige e-mails",
-      "template_notifications": "Filtrér notifikationer",
       "sieve_editor": {
         "title": "Sieve-script-editor",
         "warning": "Redigering af det rå Sieve-script kan ødelægge visuel regelledigering. Ændringer foretaget her tilsidesætter den visuelle builder.",
@@ -3257,11 +3249,11 @@
         "overwrite_message": "Dette script indeholder ikke de regler, du har oprettet i den visuelle editor. Hvis du gemmer det, erstattes de, og det kan ikke fortrydes.",
         "validation_failed": "Valideringsanmodning mislykkedes"
       },
-      "rule_summary": {
-        "conditions_count": "{count, plural, one {# betingelse} other {# betingelser}}",
-        "actions_count": "{count, plural, one {# handling} other {# handlinger}}"
-      },
-      "origin_external": "Ekstern",
+      "and_more": "og {count} mere",
+      "script_rule": "Skrevet som script",
+      "made_elsewhere": "Lavet i en anden app",
+      "show_script": "Vis script",
+      "script_mode_title": "Dine filtre er et script",
       "managed_by_tooltip": "Administreres af {source}. Redigér det i den pågældende app, eller brug raw Sieve-editoren.",
       "server_rules": "Serverregler",
       "server_rules_description": "Din mailudbyder har tilføjet dem. De kører før dine filtre og kan ikke ændres her.",
@@ -3282,7 +3274,6 @@
       "suggest_cc": "Cc {address}",
       "suggest_list": "List-Id",
       "suggest_domain": "@{domain}",
-      "period_title": "Datoperiode",
       "period_start": "Startdato",
       "period_end": "Slutdato",
       "validation_period_order": "Slutdato skal være efter startdato",
@@ -3328,7 +3319,28 @@
         "trash_confirm": "{count, plural, one {Det flytter # eksisterende besked til papirkurven.} other {Det flytter # eksisterende beskeder til papirkurven.}}",
         "trash_confirm_partial": "{count, plural, =0 {Det flytter alle eksisterende beskeder, som reglen passer på, til papirkurven.} other {Det flytter #+ eksisterende beskeder til papirkurven.}}",
         "trash_button": "Gem og flyt til papirkurven",
-        "delivered_to_new_only": "Denne regel virker kun på ny post. Leveret post gemmer ikke den adresse, den blev leveret til."
+        "delivered_to_new_only": "Denne regel virker kun på ny post. Leveret post gemmer ikke den adresse, den blev leveret til.",
+        "pick_question": "Hvad skal der ske med noget af din nye post?",
+        "intent_move": "Flyt post til en mappe",
+        "intent_move_hint": "Som nyhedsbreve til Nyhedsbreve",
+        "intent_tag": "Tag post om et emne",
+        "intent_tag_hint": "Efter ord i emnet",
+        "intent_star": "Stjernemarkér post fra en vigtig person",
+        "intent_star_hint": "Så den skiller sig ud på listen",
+        "intent_read": "Markér post som læst",
+        "intent_read_hint": "Den kommer frem uden at tælle som ny",
+        "intent_forward": "Videresend post til en anden adresse",
+        "intent_forward_hint": "Med eller uden en kopi",
+        "intent_delete": "Slet post fra en afsender",
+        "intent_delete_hint": "Den havner i papirkurven, ikke i indbakken",
+        "intent_other": "Noget andet",
+        "intent_other_hint": "Kombinér dine egne betingelser og handlinger",
+        "what_happens": "Hvad der sker",
+        "which_mail": "Hvilken post",
+        "add_action": "Tilføj en handling",
+        "remove_action": "Fjern {action}",
+        "more_options": "Flere indstillinger",
+        "back": "Tilbage"
       }
     },
     "templates": {
@@ -3889,7 +3901,6 @@
   },
   "setup": {
     "title": "Opsætning af Bulwark Webmail",
-    "subtitle": "Opsæt din webmailinstans i browseren.",
     "loading": "Indlæser…",
     "back": "Tilbage",
     "next": "Næste",
@@ -3897,18 +3908,24 @@
     "show": "Vis",
     "hide": "Skjul",
     "remove": "Fjern",
-    "on": "Til",
-    "off": "Fra",
     "dismiss": "Luk",
     "unknown_error": "Ukendt fejl",
     "steps": {
-      "welcome": "Velkommen",
-      "server": "Server",
+      "server": "Mailserver",
       "auth": "Login",
-      "security": "Sikkerhed",
-      "logging": "Logning",
-      "branding": "Branding",
-      "review": "Gennemse"
+      "password": "Administratoradgangskode"
+    },
+    "more": {
+      "title": "Flere indstillinger",
+      "secret_own": "Egen sessionshemmelighed",
+      "logs": "logs som {format} fra {level}",
+      "branding_default": "Bulwark-branding",
+      "branding_custom": "dit eget branding",
+      "sync_off": "synkronisering af indstillinger fra",
+      "telemetry_on": "brugsstatistik til",
+      "locked": "konfiguration låst",
+      "save_failed": "Kunne ikke gemme {section}: {reason}",
+      "secret_too_short": "Sessionshemmeligheden skal være mindst {count} tegn. Generér den igen, eller indsæt en længere."
     },
     "read_only": {
       "title": "Konfigurationen er skrivebeskyttet",
@@ -3918,8 +3935,8 @@
       "title": "Alt er klar",
       "body": "{appName} er sat op og klar til brug.",
       "admin_sign_in": "Log ind på administrationspanelet",
-      "webmail_login": "Åbn webmail-login",
-      "redirecting": "Du sendes til administrationspanelet…"
+      "open_admin": "Åbn administrationspanelet",
+      "webmail_login": "Åbn webmail-login"
     },
     "already": {
       "title": "Opsætningen er allerede fuldført",
@@ -3932,7 +3949,7 @@
       "continue_http": "Fortsæt over HTTP"
     },
     "errors": {
-      "token_expired": "Opsætningstokenet er ikke længere gyldigt. Genstart containeren for at få et nyt fra loggen.",
+      "token_expired": "Det token passer ikke. Kopiér det igen fra containerens logs, fra linjen der starter med \"Token:\". Et token gælder i en time; derefter skal du genstarte containeren for at få et nyt.",
       "session_expired": "Din opsætningssession er udløbet. Indsæt opsætningstokenet igen for at fortsætte.",
       "token_required": "Indsæt opsætningstokenet fra containerens log for at fortsætte.",
       "already_finished": "Opsætningen er allerede fuldført. Genindlæs for at logge ind.",
@@ -3950,7 +3967,6 @@
       "continue": "Fortsæt"
     },
     "server": {
-      "title": "Server",
       "subtitle": "Hvor din mail ligger.",
       "app_name": "Programmets navn",
       "url_label": "JMAP-serverens URL",
@@ -3961,6 +3977,13 @@
       "probe_not_jmap": "Serveren svarer, men ligner ikke et JMAP-endepunkt.",
       "probe_invalid": "URL’en er ugyldig. Den skal starte med http:// eller https://.",
       "probe_unreachable": "Kunne ikke oprette forbindelse til adressen. Tjek URL’en, og at serveren er online.",
+      "unreachable_dns": "{host} blev ikke fundet. Tjek stavningen, og at DNS-posten findes.",
+      "unreachable_refused": "{host} afviste forbindelsen. Tjek porten, og at mailserveren kører.",
+      "unreachable_refused_local": "Intet svarer på {host}. I Docker er localhost selve Bulwark-containeren: brug mailserverens værtsnavn eller tjenestenavn.",
+      "unreachable_timeout": "{host} svarede ikke inden for 5 sekunder. Tjek adressen, og at ingen firewall blokerer denne server.",
+      "unreachable_tls": "TLS-certifikatet for {host} er ikke betroet. Brug et certifikat fra en offentlig CA, eller tilføj din egen CA med NODE_EXTRA_CA_CERTS.",
+      "unreachable_port": "{host} er en port til en anden protokol, f.eks. IMAP eller SMTP. JMAP kører over HTTPS, normalt på port 443.",
+      "unreachable_redirect": "{host} omdirigerer til en anden vært. Indtast den adresse, der omdirigeres til.",
       "not_jmap_hint": "Det kan ske, når en reverse proxy sender JMAP videre separat på samme domæne. Ellers er URL’en som regel forkert.",
       "not_jmap_confirm": "Jeg er sikker på, at URL’en er rigtig, fortsæt alligevel.",
       "http_title": "Denne URL bruger ukrypteret HTTP.",
@@ -3991,7 +4014,6 @@
       "stalwart_hint": "Tilføjer siden Sikkerhed (adgangskode, totrinsbekræftelse og app-adgangskoder) og gendannelse af slettede elementer. Kan uden risiko slås til på andre servere."
     },
     "auth": {
-      "title": "Godkendelse",
       "subtitle": "Login med adgangskode er altid muligt. OAuth/OIDC er valgfrit.",
       "oauth": "Slå OAuth2 / OpenID Connect til",
       "oauth_only": "Kun OAuth (skjul adgangskodeformularen)",
@@ -4000,7 +4022,14 @@
       "client_secret_hint": "Lad stå tomt for offentlige klienter, der kun bruger PKCE.",
       "client_secret_placeholder": "Indsæt hemmeligheden",
       "issuer": "OAuth-udsteder-URL",
-      "issuer_hint": "Til eksterne identitetsudbydere (Keycloak, Authentik, Entra ID osv.)."
+      "issuer_hint": "Til eksterne identitetsudbydere (Keycloak, Authentik, Entra ID osv.).",
+      "redirect_uris": "Omdirigerings-URI'er",
+      "redirect_uris_hint": "Registrer dem hos din identitetsudbyder. Login bruger den til brugerens sprog.",
+      "redirect_uris_show_all": "Vis alle {count}",
+      "copy": "Kopiér",
+      "copy_uri": "Kopiér {uri}",
+      "copied": "Kopieret",
+      "copy_failed": "Browseren tillader ikke kopiering her. Adressen er markeret: tryk Ctrl+C."
     },
     "security": {
       "title": "Sikkerhed og sessioner",
@@ -4051,39 +4080,6 @@
       "url_placeholder": "https://… eller /branding/fil.svg"
     },
     "review": {
-      "title": "Næsten færdig",
-      "subtitle": "Gennemse dine indstillinger, vælg en administratoradgangskode, og anvend.",
-      "server": "Server",
-      "app_name": "Appens navn",
-      "jmap_server": "JMAP-server",
-      "additional": "Flere servere",
-      "additional_count": "{count} opsat",
-      "additional_auto_pick": "{count} opsat · valgt ud fra domæne",
-      "stalwart": "Stalwart-funktioner",
-      "auth": "Godkendelse",
-      "method": "Metode",
-      "oauth_only": "Kun OAuth",
-      "password_oauth": "Adgangskode + OAuth",
-      "password_only": "Kun adgangskode",
-      "client_id": "OAuth-klient-ID",
-      "security": "Sikkerhed",
-      "secret": "Sessionshemmelighed",
-      "configured": "Opsat",
-      "not_set": "Ikke angivet",
-      "remember_me": "Husk mig",
-      "available": "Tilgængelig",
-      "disabled": "Deaktiveret",
-      "sync": "Synkronisering af indstillinger",
-      "needs_secret": "Kræver en sessionshemmelighed",
-      "telemetry": "Anonym telemetri",
-      "logging": "Logning",
-      "format": "Format",
-      "level": "Niveau",
-      "branding": "Branding",
-      "customizations": "Tilpasninger",
-      "custom_assets": "Egne filer opsat",
-      "defaults": "Standardværdier",
-      "company": "Firmanavn",
       "password_title": "Vælg en administratoradgangskode",
       "password_hint": "Du bruger den til at logge ind på <code>{path}</code>. Mindst 8 tegn.",
       "new_password": "Ny adgangskode",
@@ -4382,45 +4378,13 @@
     "back_to_reply": "Tilbage til dit svar"
   },
   "identities": {
-    "modal_title": "Administrér afsenderidentiteter",
-    "create_new": "Opret ny identitet",
-    "edit_identity": "Redigér identitet",
-    "delete_confirm": "Slet denne identitet? Dette kan ikke fortrydes.",
-    "cannot_delete": "Denne identitet kan ikke slettes",
-    "primary_identity": "Primær",
-    "set_as_primary": "Angiv som primær",
-    "no_identities": "Ingen identiteter fundet",
-    "display": {
-      "reply_to": "Svar-til:",
-      "bcc": "BCC:",
-      "signature": "Signatur:",
-      "preview": "Forhåndsvisning:"
-    },
     "validation_errors": {
-      "invalid_emails": "Ugyldige e-mails: {emails}",
-      "unknown_error": "Ukendt fejl"
+      "invalid_emails": "Ugyldige e-mails: {emails}"
     },
     "form": {
-      "name_label": "Visningsnavn",
-      "name_placeholder": "f.eks. Arbejdsmail, Privat",
-      "name_required": "Navn er påkrævet",
       "email_label": "E-mailadresse",
       "email_placeholder": "din.email@example.com",
-      "email_required": "E-mail er påkrævet",
-      "email_invalid": "Indtast en gyldig e-mailadresse",
-      "email_immutable": "E-mailadresse kan ikke ændres efter oprettelse",
-      "reply_to_label": "Svar-til (valgfrit)",
-      "reply_to_placeholder": "anden@email.dk",
-      "bcc_label": "Auto BCC (valgfrit)",
-      "bcc_placeholder": "arkiv@email.dk",
-      "text_signature_label": "Tekstsignatur",
-      "html_signature_label": "HTML-signatur",
-      "signature_byte_counter": "{bytes} / {max} bytes",
-      "signature_byte_limit_reached": "Servergrænse nået",
-      "save": "Gem identitet",
-      "cancel": "Annuller",
-      "creating": "Opretter...",
-      "updating": "Opdaterer..."
+      "cancel": "Annuller"
     },
     "sub_address": {
       "button_tooltip": "Brug underadresse",
@@ -4445,9 +4409,7 @@
       "identity_name": "Sendt med identitet: {name}",
       "identity_short": "via {name}",
       "subaddress_tag": "+{tag}"
-    },
-    "delete_button": "Slet",
-    "delete_confirm_title": "Slet identitet"
+    }
   },
   "org_signature": {
     "disclaimer_added_on_send": "Tilføjes, når du sender",
@@ -4775,13 +4737,10 @@
     "form": {
       "create_title": "Ny kontakt",
       "edit_title": "Redigér kontakt",
-      "section_address_book": "Adressebog",
       "select_address_book": "Adressebog",
-      "section_identity": "Navn & identitet",
       "contact_type": "Kontakttype",
       "type_person": "Person",
       "type_organization": "Organisation",
-      "section_work": "Arbejde & organisation",
       "prefix": "Præfiks",
       "prefix_placeholder": "Dr., hr., fru",
       "given_name": "Fornavn",
@@ -4813,8 +4772,9 @@
       "job_title_placeholder": "f.eks. Softwareudvikler",
       "role": "Rolle",
       "role_placeholder": "f.eks. Teamleder",
-      "addresses": "Adresser",
       "add_address": "Tilføj adresse",
+      "address": "Adresse",
+      "save_to": "Gem i",
       "street": "Gade",
       "city": "By",
       "region": "Region",
@@ -4847,7 +4807,6 @@
       "category_add": "Tilføj",
       "note": "Noter",
       "note_placeholder": "Tilføj en note...",
-      "gender": "Køn",
       "gender_sex": "Biologisk køn",
       "gender_male": "Mand",
       "gender_female": "Kvinde",
@@ -4856,7 +4815,6 @@
       "gender_unknown": "Ukendt",
       "gender_identity": "Kønsidentitet",
       "gender_identity_placeholder": "Kønsidentitet...",
-      "calendar": "Kalender",
       "calendar_uri": "Kalender-URL",
       "scheduling_uri": "Planlægnings-URL",
       "freebusy_uri": "Ledig/Opptagen-URL",
@@ -4882,7 +4840,6 @@
       "delete": "Slet",
       "upload_photo": "Upload billede",
       "remove_photo": "Fjern billede",
-      "photo_hint": "JPG eller PNG, op til 10 MB. Vil blive ændret i størrelse.",
       "photo_too_large": "Billedet er for stort (max 10 MB)",
       "photo_invalid": "Ugyldig billedfil",
       "change_photo": "Skift",
@@ -4940,7 +4897,6 @@
     "bulk": {
       "selected": "{count, plural, one {1 valgt} other {# valgte}}",
       "select_all": "Vælg alle",
-      "delete": "Slet",
       "delete_confirm": "Slet {count, plural, one {1 kontakt} other {# kontakter}}?",
       "deleted": "{count, plural, one {1 kontakt slettet} other {# kontakter slettet}}",
       "add_to_group": "Tilføj til gruppe",
@@ -4949,7 +4905,6 @@
       "adding_contacts": "Tilføjer {count, plural, one {1 kontakt} other {# kontakter}}",
       "moving_contacts": "Flytter {count, plural, one {1 kontakt} other {# kontakter}}",
       "added_to_group": "Kontakter tilføjet til gruppe",
-      "export": "Eksportér",
       "clear": "Ryd markering"
     },
     "toast": {
@@ -5122,11 +5077,12 @@
       "description": "Beskrivelse",
       "location": "Sted",
       "meeting_link": "Mødelink",
+      "title_example": "Frokost med teamet",
+      "location_example": "Hovedkontoret, lokale 2",
       "start_date": "Startdato",
       "end_date": "Slutdato",
       "start_time": "Starttidspunkt",
       "end_time": "Sluttidspunkt",
-      "all_day_event": "Heldagsbegivenhed",
       "calendar_select": "Kalender",
       "show_as": "Vis som",
       "show_as_busy": "Optaget",
@@ -5152,11 +5108,12 @@
       "cancel": "Annuller",
       "color": "Farve",
       "expand": "Udvid",
-      "restore_size": "Gendan størrelse"
+      "restore_size": "Gendan størrelse",
+      "find_a_time": "Find et tidspunkt",
+      "description_example": "Dagsorden, links, noter"
     },
     "participants": {
       "availability": {
-        "title": "Tilgængelighed",
         "free": "Ledig",
         "busy": "Optaget",
         "tentative": "Foreløbig",
@@ -5164,7 +5121,9 @@
         "unknown": "Ikke en bruger på denne server",
         "error": "Kunne ikke kontrollere",
         "checking": "Kontrollerer…",
-        "unavailable_on_server": "Ledig/optaget-oplysninger er ikke tilgængelige på denne server"
+        "unavailable_on_server": "Ledig/optaget-oplysninger er ikke tilgængelige på denne server",
+        "busy_at": "Optaget {time}",
+        "tentative_at": "Foreløbig {time}"
       },
       "title": "Deltagere",
       "add": "Tilføj deltager",
@@ -5180,11 +5139,10 @@
       "needs_action": "Kræver handling",
       "remove": "Fjern",
       "edit": "Redigér",
-      "email_placeholder": "Tilføj e-mailadresse eller søg efter kontakter",
+      "email_placeholder": "Navn eller e-mailadresse",
       "send_invitations": "Send invitationer til deltagere",
       "status_summary": "{accepted} accepteret, {pending} afventer",
       "invited_by": "Invitation fra {name}",
-      "respond_below": "Svar ved hjælp af knapperne nedenfor",
       "rsvp_label": "Dit svar",
       "cancel_notification": "Deltagere vil blive underrettet om aflysningen",
       "you_organizer": "Du er arrangøren",
@@ -5464,6 +5422,11 @@
       "add_title": "Tilføj titel",
       "more_options": "Flere indstillinger"
     },
+    "resources": {
+      "title": "Lokaler og ressourcer",
+      "capacity": "Kapacitet",
+      "note": "Send invitationen, og afvent accept for at få reservationen bekræftet."
+    },
     "nav_prev": "Forrige",
     "nav_next": "Næste",
     "import": {
@@ -5708,7 +5671,7 @@
     "caldav_title": "Adresse til andre apps (CalDAV)",
     "caldav_hint": "Tilføj denne adresse i Thunderbird, Apple Kalender eller DAVx⁵ for at synkronisere dine kalendere.",
     "caldav_shared_by": "Delt af {name}:",
-    "freebusy_description": "Dem, du deler med, ser, hvornår du er optaget, ikke hvad dine begivenheder er. Foreslå tidspunkter bruger det."
+    "freebusy_description": "Dem, du deler med, ser, hvornår du er optaget, ikke hvad dine begivenheder er. Find et tidspunkt bruger det."
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
@@ -5822,7 +5785,7 @@
     "error": "Din ledig/optaget kunne ikke deles. Prøv igen.",
     "group_label": "Gruppe",
     "title": "Ledig/optaget",
-    "description": "Kolleger i gruppen ser, hvornår du er optaget, ikke hvad dine begivenheder er. Foreslå tidspunkter bruger det."
+    "description": "Kolleger i gruppen ser, hvornår du er optaget, ikke hvad dine begivenheder er. Find et tidspunkt bruger det."
   },
   "ux_pim_cimport": {
     "file_hint": "Klik for at vælge en vCard- eller CSV-fil",
@@ -5907,42 +5870,33 @@
     "undo_failed": "Fletningen kunne ikke fortrydes helt."
   },
   "find_time": {
-    "suggest": "Foreslå tidspunkter",
     "searching": "Leder efter ledige tidspunkter",
-    "slots_title": "Ledigt for alle, Bulwark kunne tjekke",
     "slot": "{day}, {start} til {end}",
     "none": "Ingen ledig tid i de næste 10 arbejdsdage.",
-    "picked": "Begivenhed flyttet til {slot}",
     "rate_limited": "For mange opslag i det sidste minut. Prøv igen om et minut.",
     "unavailable": "Ledig/optaget er ikke tilgængelig på denne server, så Bulwark kan ikke foreslå tidspunkter.",
-    "not_checked": "Ikke tjekket:",
-    "not_checked_item": "{who}: {reason}",
     "reason_external": "uden for din organisation",
     "reason_unknown": "optagede tider ukendte",
     "reason_not_found": "ikke fundet på denne server",
     "reason_error": "kunne ikke tjekkes",
     "unknown_note": "Bulwark ser kun optagede tider i kalendere, der er delt med dig. For disse personer kan den ikke skelne ledig fra ikke delt.",
     "directory_off": "Bulwark kan ikke slå personer op på denne server. Din administrator kan slå katalogforespørgsler til i Stalwart.",
-    "not_looked_up": "Adressen kunne ikke slås op",
-    "found": "Ledige tidspunkter fundet: {count}",
-    "optional_ignored": "Valgfrie deltageres optagede tider tæller ikke med."
+    "not_looked_up": "Adressen kunne ikke slås op"
   },
   "scheduling_assistant": {
-    "open": "Tilgængelighed…",
     "title": "Tilgængelighed",
-    "description": "Klik i gitteret, eller træk begivenheden for at flytte den. Træk i slutningen for at ændre varigheden.",
-    "previous_day": "Forrige dag",
-    "next_day": "Næste dag",
     "you": "Dig",
-    "everyone": "Alle deltagere",
-    "optional": "Valgfri",
     "event": "Begivenhed: {time}",
     "keyboard_hint": "Piletasterne flytter begivenheden 15 minutter. Med Skift ændrer de varigheden.",
-    "use_time": "Brug dette tidspunkt",
     "loading": "Henter optagede tider…",
-    "outside_hours": "Uden for arbejdstiden",
-    "everyone_free": "Alle ledige",
-    "not_checked": "Ukendt"
+    "you_busy": "Du er optaget {time}.",
+    "you_maybe": "Du er måske optaget {time}.",
+    "person_busy": "{name} er optaget {time}.",
+    "person_maybe": "{name} er måske optaget {time}.",
+    "all_free": "Alle er ledige på dette tidspunkt.",
+    "free_at": "Alle er ledige kl. <times></times>.",
+    "none_free": "Der er intet tidspunkt denne dag, hvor alle er ledige.",
+    "find_next": "Find næste ledige tidspunkt"
   },
   "share_notifications": {
     "someone": "Nogen",
@@ -6323,6 +6277,7 @@
     "migration_title": "Opdaterer dine filer…",
     "migration_description": "Organiserer mapper og filer i deres rette struktur. Dette sker kun én gang.",
     "new": "Ny",
+    "upload": "Upload",
     "my_files": "Mine filer",
     "folders": "Mapper",
     "files_heading": "Filer",
@@ -6334,7 +6289,6 @@
     "sidebar_hint": "Favoritmapper og åbnede filer vises her.",
     "breadcrumbs": "Mappesti",
     "show_path": "Vis skjulte mapper i stien",
-    "selection_actions": "Handlinger for valgte elementer",
     "selected_count": "{count, plural, one {1 valgt} other {# valgt}}",
     "clear_selection": "Ryd markering",
     "select_all": "Vælg alle",
@@ -7015,7 +6969,7 @@
   "connector_link": {
     "opening": "Åbner…",
     "unknown_title": "Dette link er nyere end denne {name}",
-    "unknown_body": "Det åbner noget, som version {version} ikke kender. En opdatering af {name} bør løse det.",
+    "unknown_body": "Det åbner noget, som denne version ikke kender. En opdatering af {name} bør løse det.",
     "malformed_title": "Dette link er ikke helt rigtigt",
     "malformed_body": "Det beder om {label}, men parameteren {param} mangler eller er ugyldig. Intet blev åbnet.",
     "open_app": "Åbn {name}"
@@ -7552,6 +7506,9 @@
     "title": "Kommandopalet",
     "open": "Åbn kommandopaletten",
     "placeholder": "Skriv en kommando",
+    "placeholder_folders": "Skriv en kommando eller en mappe",
+    "group_general": "Generelt",
+    "in_place": "i {name}",
     "no_results": "Ingen matchende kommandoer",
     "go_to": "Gå til {name}",
     "go_to_settings_page": "Gå til indstillinger for {name}",
@@ -8077,6 +8034,11 @@
     "failed": "Windows Hello låste ikke appen op. Indtast din pinkode.",
     "gone": "Windows Hello låser ikke længere appen op på denne computer. Indtast din pinkode."
   },
+  "appLockSealing": {
+    "classical_notice": "Nogle elementer blev låst med ældre kryptering, fordi en del af appen ikke kunne indlæses. De er åbne igen nu.",
+    "pin_change_code_missing": "PIN-koden blev ikke ændret, fordi en del af appen ikke kunne indlæses. Tjek forbindelsen, og prøv igen.",
+    "vault_busy": "Et andet vindue er i gang med applåsen. Prøv igen om lidt."
+  },
   "uxs_general": {
     "time_zone_common": "Almindelige tidszoner",
     "time_zone_all": "Alle tidszoner",
@@ -8101,33 +8063,39 @@
     },
     "addresses": {
       "description": "De adresser, du kan sende fra, hver med sit eget navn og sin egen signatur.",
-      "label": "Dine adresser",
-      "count": "{count, plural, =0 {Ingen adresser endnu} one {# adresse} other {# adresser}}",
-      "manage": "Rediger adresser…",
-      "modal_title": "Dine e-mailadresser",
+      "title": "Adresser og signaturer",
+      "offer_label": "Brug til ny post",
+      "offer_hint": "Fra: bruges kun til at svare på post sendt til denne adresse.",
+      "reply_to": "Svaradresse",
+      "reply_to_placeholder": "Samme som afsender",
+      "bcc": "Altid Bcc til",
+      "bcc_placeholder": "Ingen",
+      "default_label": "Standardadresse",
+      "default_is": "Dette er din standardadresse",
+      "default_set": "Gør til standard",
+      "delete": "Slet adresse",
+      "delete_message": "Du kan ikke længere sende fra {address}.",
+      "cannot_delete": "Serveren styrer denne adresse. Den kan ikke slettes.",
+      "delete_failed": "Adressen kunne ikke slettes. Prøv igen.",
+      "add_failed": "Adressen kunne ikke tilføjes. {reason}",
+      "save_failed": "Ændringen kunne ikke gemmes. Prøv igen.",
+      "filter": "Filtrer adresser",
+      "none": "Der er endnu ingen adresse at sende fra.",
       "add": "Tilføj adresse",
-      "edit": "Rediger adresse",
       "added": "Adressen er tilføjet.",
       "saved": "Adressen er gemt.",
       "deleted": "Adressen er slettet.",
-      "delete_title": "Slet denne adresse?",
-      "offer_new_mail": "Tilbyd til ny post. Fra: bruges kun til at svare på post sendt til denne adresse.",
-      "offer_new_mail_named": "Tilbyd {address} til ny post"
+      "delete_title": "Slet denne adresse?"
     },
     "signatures": {
       "title": "Signaturer",
-      "description": "Tilføjes i slutningen af de beskeder, du skriver. Hver adresse har sin egen eller bruger signaturen fra en anden adresse.",
+      "link_description": "Hver adresse har sin egen signatur, på siden Konto.",
       "saved": "Signaturen er gemt.",
       "error": "Signaturen kunne ikke gemmes. Prøv igen.",
-      "no_addresses": "Der er endnu ingen adresse at sende fra.",
       "use_label": "Signatur",
       "own": "Sin egen signatur",
       "same_as": "Samme som {address}",
-      "shared_note": "Bruger signaturen fra {address}. Rediger den dér.",
-      "edit": "Rediger",
-      "done": "Færdig",
-      "filter": "Filtrer adresser",
-      "empty": "Ingen signatur"
+      "shared_note": "Bruger signaturen fra {address}. Rediger den dér."
     },
     "search": {
       "addresses": "identitet identiteter alias afsender afsenderadresse fra-adresse identity alias sender",
@@ -8785,6 +8753,15 @@
     "help": "Superbrugere på denne server logger ind på administrationspanelet uden administratoradgangskoden, ligesom dem på JMAP-hovedserveren. Slå det kun til for en server, du selv driver."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegeret adgang",
+      "title": "Administratorsessioner",
+      "scope": "Kun de valgte sessioner i Bulwarks kontrolpanel afsluttes. Sessioner på mailserveren og hos identitetsudbyderen forbliver åbne.",
+      "retry": "Opdater for at se åbne sessioner.",
+      "ended": "Logget ud",
+      "current": "Denne session",
+      "active": "Sidst aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brugere",
@@ -8792,7 +8769,6 @@
         "system": "System"
       },
       "labels": {
-        "dashboard": "Oversigt",
         "settings": "Server",
         "auth": "Godkendelse",
         "branding": "Branding",
@@ -8818,7 +8794,6 @@
         "logs": "Revisionslog"
       },
       "descriptions": {
-        "dashboard": "Hvad denne Bulwark kører, og hvad der kræver opmærksomhed",
         "settings": "Hvordan denne Bulwark forbinder, og hvad loginsiden tilbyder",
         "auth": "OAuth, single sign-on, admin-adgang og sessionssikkerhed",
         "branding": "Logoer, farver og firmaoplysninger, pr. domæne hvis nødvendigt",
@@ -8872,7 +8847,8 @@
           "push-relays": "Push-relæer",
           "recipient-directory": "Modtagerkatalog",
           "sidebar-apps": "Standardapps i sidepanelet",
-          "restrictions": "Låste indstillinger"
+          "restrictions": "Låste indstillinger",
+          "simulation": "Politiksimulering"
         },
         "organisation": {
           "scopes": "Domæner og grupper",
@@ -8911,6 +8887,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendere",
+          "resources": "Lokaler og ressourcer",
           "free-busy": "Deling af ledig/optaget",
           "out-of-office": "Fravær"
         },
@@ -8968,7 +8945,26 @@
       "read_only_body": "ADMIN_CONFIG_READONLY er sat, så du kan se indstillingerne her, men ikke gemme ændringer. Ret dem i stedet i de monterede konfigurationsfiler eller i miljøet.",
       "pending_approvals": "{count, plural, one {# plugin venter på godkendelse} other {# plugins venter på godkendelse}}",
       "loading_panel": "Indlæser administrationspanelet…",
-      "auth_failed": "Admin-godkendelse mislykkedes"
+      "auth_failed": "Admin-godkendelse mislykkedes",
+      "state_not_set": "Ikke angivet",
+      "state_password": "Adgangskode",
+      "state_none": "Ingen",
+      "state_servers": "{count, plural, one {# server} other {# servere}}",
+      "state_waiting": "{count} venter",
+      "state_expired": "Udløbet",
+      "state_days_left": "{count, plural, one {# dag tilbage} other {# dage tilbage}}",
+      "state_invalid": "Ugyldig",
+      "attention_jmap_title": "Ingen kan logge ind endnu",
+      "attention_jmap_body": "Angiv JMAP-serverens URL nedenfor. Det er adressen på din Stalwart- eller anden JMAP-server.",
+      "state_up_to_date": "Opdateret",
+      "state_update": "v{version} tilgængelig",
+      "attention_session_secret": "SESSION_SECRET er ikke sat eller bruger en standardværdi. Sessionerne er ikke sikre.",
+      "attention_admin_password": "ADMIN_PASSWORD er stadig sat i miljøvariablerne. Fjern den, nu hvor hashen er gemt sikkert.",
+      "licence_attention": "Licens: {parts}. Intet bliver slået fra.",
+      "licence_expired": "udløbet",
+      "licence_ends_in": "{count, plural, one {udløber om # dag} other {udløber om # dage}}",
+      "licence_over": "{count, plural, one {# bruger flere end licenseret} other {# brugere flere end licenseret}}",
+      "licence_sync_failed": "den seneste synkronisering mislykkedes"
     },
     "common": {
       "revert": "Nulstil til standard",
@@ -8979,42 +8975,6 @@
       "unsaved_changes": "Ikke-gemte ændringer",
       "discard": "Kassér",
       "save_changes": "Gem ændringer"
-    },
-    "dashboard": {
-      "warning_session_secret": "SESSION_SECRET er ikke sat eller bruger en standardværdi. Sessionerne er ikke sikre.",
-      "warning_admin_password": "ADMIN_PASSWORD er stadig sat i miljøvariablerne. Fjern den, nu hvor hashen er gemt sikkert.",
-      "accounts": "Konti",
-      "active_this_week": "{count} aktive i denne uge",
-      "plugins": "Plugins",
-      "awaiting_approval": "{count} venter på godkendelse",
-      "themes": "Temaer",
-      "version": "Version",
-      "up_to_date": "Opdateret",
-      "update_available": "v{version} tilgængelig",
-      "server": "Server",
-      "application": "Applikation",
-      "storage": "Lager",
-      "storage_local": "Lokale filer på denne server",
-      "storage_unreachable": "Delt lager, kan ikke nås",
-      "storage_shared": "{count, plural, one {Delt lager, # instans har meldt sig inden for det sidste minut} other {Delt lager, # instanser har meldt sig inden for det sidste minut}}",
-      "jmap_server": "JMAP-server",
-      "last_login": "Seneste admin-login",
-      "never": "Aldrig",
-      "settings_sync": "Indstillingssynkronisering",
-      "settings_sync_description": "Synkroniser brugerindstillinger på tværs af enheder",
-      "oauth": "OAuth",
-      "oauth_description": "Udbyder af OAuth-godkendelse",
-      "stalwart": "Stalwart-integration",
-      "stalwart_description": "Funktioner i Stalwart-mailserveren",
-      "recent_activity": "Seneste aktivitet",
-      "no_activity": "Ingen aktivitet registreret endnu",
-      "all_entries": "Alle poster",
-      "licence_attention": "Licens: {parts}. Intet bliver slået fra.",
-      "licence_expired": "udløbet",
-      "licence_ends_in": "{count, plural, one {udløber om # dag} other {udløber om # dage}}",
-      "licence_over": "{count, plural, one {# bruger flere end licenseret} other {# brugere flere end licenseret}}",
-      "licence_sync_failed": "den seneste synkronisering mislykkedes",
-      "open_licence": "Åbn licens"
     },
     "org": {
       "applies_to": "Gælder for",

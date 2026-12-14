@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { Loader2, CheckCircle, AlertCircle, Info } from '@/components/icons';
+import { useOutsidePress } from '@/hooks/use-dismiss';
 import { useTranslations } from 'next-intl';
 import { isValidUnsubscribeUrl, parseUnsubscribeMailto } from '@/lib/validation';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -54,22 +55,7 @@ export function UnsubscribeBanner({
     </div>
   ) : null;
 
-  useEffect(() => {
-    if (!showConfirm) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setShowConfirm(false);
-      }
-    };
-    // Use setTimeout to avoid the opening click triggering immediate close
-    const timer = setTimeout(() => {
-      document.addEventListener('mousedown', handleClickOutside);
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [showConfirm]);
+  useOutsidePress(showConfirm, [popoverRef], () => setShowConfirm(false), { defer: true });
 
   if (!unsubUrl || !unsubMethod || (unsubMethod === 'mailto' && !mailtoFields)) {
     return null;

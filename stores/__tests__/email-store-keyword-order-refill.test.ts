@@ -6,6 +6,7 @@ import { useMessageListTabsStore } from '../message-list-tabs-store';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 /**
  * A folder sorted "unread first" (#718) holds the head of the server order.
@@ -45,13 +46,13 @@ function fakeServer(rows: Email[]) {
     const row = rows.find(r => r.id === id)!;
     row.keywords = { ...row.keywords, $seen: read };
   };
-  const client = {
+  const client = makeClientDouble({
     getEmails,
     markAsRead: vi.fn(async (id: string, read = true) => setSeen(id, read)),
     getMaxObjectsInGet: () => 500,
     getAccountId: () => 'acct',
     getThreads: vi.fn(async () => []),
-  } as unknown as IJMAPClient & { getEmails: typeof getEmails };
+  }) as unknown as IJMAPClient & { getEmails: typeof getEmails };
   return { client, setSeen };
 }
 

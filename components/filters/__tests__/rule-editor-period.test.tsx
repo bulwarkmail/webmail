@@ -52,7 +52,11 @@ function openModal(props: Partial<React.ComponentProps<typeof RuleEditor>> = {})
   return { onSave, saved: () => onSave.mock.calls[0][0] as FilterRule };
 }
 
-const toggle = () => screen.getByLabelText('period_toggle') as HTMLInputElement;
+// The period sits under More options.
+const toggle = () => {
+  if (!screen.queryByLabelText('period_toggle')) fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
+  return screen.getByLabelText('period_toggle') as HTMLInputElement;
+};
 const startInput = () => screen.getByLabelText('period_start') as HTMLInputElement;
 const endInput = () => screen.getByLabelText('period_end') as HTMLInputElement;
 const save = () => fireEvent.click(screen.getByText('save'));

@@ -29,7 +29,7 @@ import { DEFAULT_POLICY } from '@/lib/admin/types';
 
 const POLICY = {
   restrictions: {}, features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: {},
   scopes: [{ id: 'gov', label: 'Gov', match: { domains: ['gov.example'] }, policy: {} }],
 };
@@ -75,6 +75,16 @@ describe('Classification section', () => {
     expect(labels.required).toBe(true);
     // What the server keeps of it is the same.
     expect(sanitizeOrganisationPolicy(puts[0].organisation).labels.list[2].subjectPrefix).toBe('[Confidential]');
+  });
+
+  it('saves the encryption requirement only on the chosen label', async () => {
+    await renderSection();
+    fireEvent.change(screen.getByTestId('org-labels-preset'), { target: { value: 'generic' } });
+    fireEvent.click(within(screen.getAllByTestId('org-label-item')[2]).getByText('Confidential'));
+    fireEvent.click(screen.getByTestId('org-label-encryption'));
+    await act(async () => { await latest!.save(); });
+    const { labels } = sanitizeOrganisationPolicy(puts[0].organisation);
+    expect(labels.list.filter(l => l.requireEncryption).map(l => l.id)).toEqual(['confidential']);
   });
 
   it('offers no grade above VS-NfD in the German preset', async () => {

@@ -1,0 +1,23 @@
+import { useAuthStore } from '@/stores/auth-store';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+
+/**
+ * The client of `login`, never another login's: ids name other messages and
+ * folders there. Undefined while that login has none.
+ */
+export function loginClientOf(login: string): IJMAPClient | undefined {
+  const auth = useAuthStore.getState();
+  return auth.getClientForAccount(login) ?? (login === auth.activeAccountId ? auth.client ?? undefined : undefined);
+}
+
+/**
+ * The client a thing that names its login (a draft, a send, a message's
+ * source) goes through: that login's (loginClientOf), or `fallback` when it
+ * names none.
+ */
+export function clientForLogin<T extends IJMAPClient | null | undefined>(
+  login: string | null | undefined,
+  fallback: T,
+): IJMAPClient | undefined | T {
+  return login ? loginClientOf(login) : fallback;
+}

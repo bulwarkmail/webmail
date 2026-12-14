@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useRecoveryStore } from '@/stores/recovery-store';
 import { toast } from '@/stores/toast-store';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 import { parseArchivedItems, type ArchiveListResult, type ArchivedEmail, type RestoreResult } from '@/lib/recovery/archived-items';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { ACCOUNT, LICENSE_REFUSAL, archivedEmail } from '@/lib/recovery/__tests__/fixtures';

@@ -6,6 +6,8 @@ import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { withCountsGiven } from '@/lib/jmap/tag-counts';
 
 // Issue #1038: the user's login also reaches group accounts (each with its own
 // address and folders). Tagging is one user-level concept across all of them,
@@ -63,13 +65,13 @@ function makeClient() {
     accountId === 'group'
       ? { [label]: { total: 1, unread: 1 } }
       : { [label]: { total: 3, unread: 0 } });
-  const client = {
+  const client = makeClientDouble({
     getEmails,
     getTagCounts,
     getThreads: vi.fn(async () => []),
     batchMarkAsRead: vi.fn(async () => undefined),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient & {
+  }) as unknown as IJMAPClient & {
     getEmails: typeof getEmails;
     getTagCounts: typeof getTagCounts;
     batchMarkAsRead: ReturnType<typeof vi.fn>;
@@ -203,6 +205,26 @@ describe('tag view across the own and group accounts (#1038)', () => {
     expect(client.getTagCounts).toHaveBeenCalledWith([label], undefined, []);
     expect(client.getTagCounts).toHaveBeenCalledWith([label], 'group', []);
     expect(useEmailStore.getState().tagCounts[label]).toEqual({ total: 4, unread: 1 });
+  });
+
+  it('keeps the badge an account had when the server refuses its count', async () => {
+    await useEmailStore.getState().fetchTagCounts(client);
+    expect(useEmailStore.getState().tagCounts[label]).toEqual({ total: 4, unread: 1 });
+
+    client.getTagCounts.mockRejectedValue(new Error('refused'));
+    await useEmailStore.getState().fetchTagCounts(client);
+    expect(useEmailStore.getState().tagCounts[label]).toEqual({ total: 4, unread: 1 });
+  });
+
+  it('uses the counts the server gave before it refused the rest', async () => {
+    await useEmailStore.getState().fetchTagCounts(client);
+    client.getTagCounts.mockImplementation(async (_ids, accountId?: string) => {
+      if (accountId === 'group') throw new Error('refused');
+      throw withCountsGiven(new Error('partly refused'), { [label]: { total: 7, unread: 2 } });
+    });
+    await useEmailStore.getState().fetchTagCounts(client);
+    // The own account's new count, the group's last one.
+    expect(useEmailStore.getState().tagCounts[label]).toEqual({ total: 8, unread: 3 });
   });
 
   it("leaves every account's Trash and Junk out of the badge, as the tag view does (#1156)", async () => {

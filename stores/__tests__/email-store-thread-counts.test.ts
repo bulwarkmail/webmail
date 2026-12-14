@@ -5,6 +5,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // A folder page that brings its thread sizes along (Thread/get chained onto
 // the list request) is stored with them, and only a page without them sends
@@ -16,11 +17,11 @@ const row = (id: string, threadId: string): Email => ({
 } as Email);
 
 function makeClient(threadCounts?: Record<string, number>) {
-  return {
+  return makeClientDouble({
     getEmails: vi.fn(async () => ({ emails: [row('e1', 't1'), row('e2', 't2')], hasMore: false, total: 2, state: 's1', threadCounts })),
     getThreads: vi.fn(async () => [{ id: 't1', emailIds: ['e1', 'a'] }, { id: 't2', emailIds: ['e2'] }]),
     getAccountId: () => 'me',
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 describe('thread sizes with the folder page', () => {

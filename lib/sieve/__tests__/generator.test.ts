@@ -727,3 +727,26 @@ describe('generateScript', () => {
     });
   });
 });
+
+describe('conditions on a field this build does not know', () => {
+  const unknown = (field: string) => makeRule({
+    id: `r-${field}`,
+    name: `Unknown ${field}`,
+    conditions: [{ field, comparator: 'contains', value: 'x' } as unknown as FilterCondition],
+  });
+
+  it('skips that rule instead of failing the save, and writes the others', () => {
+    for (const field of ['constructor', 'toString', '__proto__', 'priority']) {
+      const script = generateScript([unknown(field), makeRule({ id: 'ok', name: 'Kept' })]);
+      expect(script).not.toContain(`# Rule: Unknown ${field}`);
+      expect(script).toContain('# Rule: Kept');
+      // The rule stays in the metadata, so nothing the user made is lost.
+      expect(script).toContain(`"field":"${field}"`);
+    }
+  });
+
+  it('reads such a script back as one edited by hand, kept as it is', () => {
+    const script = generateScript([unknown('constructor'), makeRule({ id: 'ok', name: 'Kept' })]);
+    expect(parseScript(script).isOpaque).toBe(true);
+  });
+});

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SnapshotTooLarge } from '@/lib/admin/policy-history';
+import { validProtectionLists } from '@/lib/org/data-protection';
 import { completePolicy, configManager, isPolicyConflict } from '@/lib/admin/config-manager';
 import { requireAdminAuth, getClientIP } from '@/lib/admin/session';
 import { auditLog } from '@/lib/admin/audit';
-import { logger } from '@/lib/logger';
 import { summarizePolicyChange } from '@/lib/admin/policy-diff';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import type { SettingsPolicy } from '@/lib/admin/types';
+import { internalServerError } from '@/lib/api/responses';
 
 /** Largest policy file an import accepts. */
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
@@ -56,6 +58,9 @@ export async function POST(request: NextRequest) {
     }
 
     await configManager.ensureLoaded();
+    if (!validProtectionLists(raw)) {
+      return NextResponse.json({ error: 'Invalid data protection rules' }, { status: 400 });
+    }
     const next = completePolicy(raw as Partial<SettingsPolicy>);
     if (request.nextUrl.searchParams.get('preview') === '1') {
       return NextResponse.json({ summary: summarizePolicyChange(configManager.getPolicy(), next) });
@@ -85,7 +90,9 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Policy import error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    if (error instanceof SnapshotTooLarge) {
+      return NextResponse.json({ error: 'The current policy exceeds the 8 MiB history limit. Back it up and disable history before importing.' }, { status: 413 });
+    }
+    return internalServerError('Policy import error', error);
   }
 }

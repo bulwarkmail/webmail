@@ -1,7 +1,8 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { authHooks, clearAllHooks } from '@/lib/plugin-hooks';
-import { useAuthStore, LOGOUT_HOOK_BUDGET_MS } from '../auth-store';
+import { useAuthStore } from '../auth-store';
+import { LOGOUT_HOOK_BUDGET_MS } from '../auth/sign-out';
 import { useAccountStore } from '../account-store';
 
 describe('sign-out with plugins', () => {

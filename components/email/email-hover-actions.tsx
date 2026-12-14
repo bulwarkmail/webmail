@@ -3,10 +3,11 @@
 import { useMemo } from "react";
 import { Email } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
-import type { HoverAction } from "@/stores/settings-store";
-import { cn } from "@/lib/utils";
+import type { HoverAction } from "@/stores/settings-state";
+import { cn } from "@/lib/cn";
 import { Trash2, Star, Mail, MailOpen, Archive, Inbox, Tag, ShieldAlert, ShieldCheck } from "@/components/icons";
-import { mailboxesInView, useEmailStore } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { mailboxesInView } from "@/stores/email/routing";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { useArchiveActionEnabled, withoutArchiveIfOff } from "@/lib/archive-gate";
 import { useTranslations } from "next-intl";

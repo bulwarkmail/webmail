@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { fetchTagEmails, type UnifiedAccountClient } from '@/lib/unified-mailbox';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 // A tag keyword sits on messages in the user's own account and in the
 // group/shared accounts they can reach. The tag view fans out over all of
@@ -26,7 +27,7 @@ const makeAccount = (
 ): UnifiedAccountClient => ({
   accountLabel: over.accountId,
   mailboxes: [],
-  client: { getEmails } as unknown as IJMAPClient,
+  client: makeClientDouble({ getEmails }) as unknown as IJMAPClient,
   clientAccountId: 'login',
   jmapAccountId: over.accountId,
   ...over,

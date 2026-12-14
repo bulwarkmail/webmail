@@ -1,4 +1,4 @@
-import { fetchJmapSession, postJmap, rebaseApiUrl } from '@/lib/stalwart/jmap-api';
+import { fetchJmapSession, postJmap, rebaseApiUrl, type JmapInvocation } from '@/lib/stalwart/jmap-api';
 import { logger } from '@/lib/logger';
 
 const STALWART_USING = ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'];
@@ -53,7 +53,7 @@ function pickAccountId(primaryAccounts: Record<string, string> | undefined): str
 async function callStalwart(
   serverUrl: string,
   authHeader: string,
-  methodCall: [string, Record<string, unknown>, string],
+  methodCall: JmapInvocation,
   trusted = true,
 ): Promise<Record<string, unknown>> {
   const session = await fetchJmapSession(serverUrl, authHeader, { trusted });
@@ -72,7 +72,7 @@ async function callStalwart(
   if (!response.ok) {
     throw new ImpersonationCredentialError(`Stalwart answered HTTP ${response.status}`, response.status);
   }
-  const data = (await response.json()) as { methodResponses?: [string, Record<string, unknown>, string][] };
+  const data = (await response.json()) as { methodResponses?: JmapInvocation[] };
   const result = data.methodResponses?.[0];
   if (!result || result[0] === 'error') {
     const detail = result?.[1] as { type?: string; description?: string } | undefined;

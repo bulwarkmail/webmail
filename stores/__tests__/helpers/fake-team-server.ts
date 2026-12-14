@@ -1,6 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox, MailboxRights } from '@/lib/jmap/types';
-import { jmapError } from '@/lib/jmap/jmap-error';
+import { jmapError } from '@/lib/jmap/core/errors';
 
 /**
  * A group account as the team notes store sees it: folders, notes stored as
@@ -159,6 +159,7 @@ export class FakeTeamServer {
         server.calls.push('destroyTeamNote');
         server.removeNote(id);
       },
+      hasClientFeature: (feature: string) => feature === 'emailChanges',
       getEmailChanges: async (since: string) => {
         const from = Number(since.slice(1));
         const entries = server.journal.slice(from);

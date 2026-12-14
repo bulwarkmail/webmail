@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { format, isSameDay } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { Input } from "@/components/ui/input";
 import { Clock, X } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
@@ -130,24 +131,11 @@ export function QuickCreatePopover({
     };
   }, [startKey, placed]);
 
-  useEffect(() => {
-    const handleMouseDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    const timer = setTimeout(() => document.addEventListener("mousedown", handleMouseDown), 0);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [onClose]);
+  useOutsidePress(true, [ref], onClose, { defer: true });
+  useEscapeKey(true, (e) => {
+    e.preventDefault();
+    onClose();
+  });
 
   // An empty title saves as "(No title)", as in Google Calendar.
   const canSave = !!draft.calendarId;
