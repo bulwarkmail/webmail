@@ -7,8 +7,8 @@ export interface JmapFileNode {
   parentId: string | null;
   name: string;
   type: string; // "d" for directory, MIME type for files
-  // Returned by Stalwart 0.16.6+; 1.0 adds symlinks. Read it through
-  // fileNodeKind(), and never send it in FileNode/set.
+  // The kind, from the server's `@type` (fromDraftFileNode). Read it
+  // through fileNodeKind(), and never send it in FileNode/set.
   nodeType?: JmapFileNodeType;
   blobId: string | null;
   size: number;

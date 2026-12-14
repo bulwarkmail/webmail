@@ -175,7 +175,7 @@ describe('dev-jmap answers', () => {
     const blobId = (upload.body as { blobId: string }).blobId;
     expect(await get(`download/${A}/${blobId}/note.txt?accept=text/plain`)).toMatchSnapshot();
     expect(await jmap([
-      ['FileNode/set', { accountId: A, create: { f1: { parentId: null, name: 'Folder', type: null }, f2: { parentId: '#f1', name: 'note.txt', blobId, type: 'text/plain', size: 10 } } }, 'f1'],
+      ['FileNode/set', { accountId: A, create: { f1: { '@type': 'Directory', parentId: null, name: 'Folder' }, f2: { '@type': 'File', parentId: '#f1', name: 'note.txt', blobId, mediaType: 'text/plain', size: 10 } } }, 'f1'],
       ['FileNode/query', { accountId: A, filter: { text: 'note' } }, 'f2'],
       ['FileNode/get', { accountId: A, '#ids': { resultOf: 'f2', name: 'FileNode/query', path: '/ids' } }, 'f3'],
     ])).toMatchSnapshot();

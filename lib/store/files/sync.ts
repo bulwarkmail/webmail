@@ -2,11 +2,10 @@
  * FileNode metadata for one JMAP account, then the contents worth keeping.
  *
  * A full pass reads the tree the way the client does (fetchAllFileNodes,
- * lib/jmap/client.ts). `FileNode/get` with ids null returns everything, but
- * 0.16 silently stops at maxObjectsInGet and 1.0 refuses a larger account with
- * requestTooLarge. Past that, ids come from paging FileNode/query. Before
- * 0.16.6 that query leaves out folders, so parents still unknown afterwards are
- * read by id. The cursor is in sync_state, so a reload continues. Query pages
+ * lib/jmap/files.ts). `FileNode/get` with ids null returns everything, but
+ * Stalwart refuses a larger account with requestTooLarge. Past that, ids come
+ * from paging FileNode/query, and parents still unknown afterwards are read by
+ * id. The cursor is in sync_state, so a reload continues. Query pages
  * go from the last node read (`anchor`): a position moves when an earlier node
  * is deleted, and a skipped node would be swept at the end.
  */

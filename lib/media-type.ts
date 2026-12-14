@@ -8,9 +8,8 @@ const RESTRICTED_NAME = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$/;
 /**
  * The essence of a media type: `top/sub` in lowercase, without parameters
  * ("Text/Plain; charset=utf-8" becomes "text/plain"), or
- * application/octet-stream when there is none. Stalwart 1.0 refuses any
- * other FileNode `type` (`is_valid_media_type`, types/src/media_type/mod.rs);
- * 0.16.6+ take anything with a "/" up to 256 characters.
+ * application/octet-stream when there is none. Stalwart refuses any other
+ * FileNode media type (`is_valid_media_type`, types/src/media_type/mod.rs).
  */
 export function mediaTypeEssence(value: string | null | undefined): string {
   const essence = (value ?? '').split(';', 1)[0].replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');

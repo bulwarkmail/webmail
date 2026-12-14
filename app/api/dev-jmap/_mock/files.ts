@@ -71,14 +71,15 @@ export async function buildMinimalOdf(type: string): Promise<Buffer | null> {
 
 function handleFileNodeGet(args: MethodArgs, callId: string): MethodResult {
   const ids = args.ids as string[] | null | undefined;
-  // Like Stalwart, ids:null stops at maxObjectsInGet without saying so (#1069).
-  const list = ids == null ? fileNodes.slice(0, MAX_OBJECTS_IN_GET) : fileNodes.filter((n) => ids.includes(n.id));
+  // Like Stalwart, ids:null is refused past maxObjectsInGet (#1385).
+  if (ids == null && fileNodes.length > MAX_OBJECTS_IN_GET) return ['error', { type: 'requestTooLarge' }, callId];
+  const list = ids == null ? fileNodes : fileNodes.filter((n) => ids.includes(n.id));
   const notFound = ids == null ? [] : ids.filter((id) => !fileNodes.some((n) => n.id === id));
   return ['FileNode/get', { accountId: ACCOUNT_ID, state: nextState(), list, notFound }, callId];
 }
 
 function handleFileNodeQuery(args: MethodArgs, callId: string): MethodResult {
-  const matching = fileNodes.filter((n) => n.blobId !== null).map((n) => n.id);
+  const matching = fileNodes.map((n) => n.id);
   const position = typeof args.position === 'number' ? args.position : 0;
   const limit = typeof args.limit === 'number' ? args.limit : matching.length;
   const ids = matching.slice(position, position + limit);
@@ -112,7 +113,8 @@ function handleFileNodeSet(args: MethodArgs, callId: string): MethodResult {
         parentId: typeof props.parentId === 'string' ? props.parentId : null,
         name,
         // A node without a blob is a folder (draft-ietf-jmap-filenode).
-        type: blobId ? (typeof props.type === 'string' ? props.type : 'application/octet-stream') : 'd',
+        type: blobId ? (typeof props.mediaType === 'string' ? props.mediaType : 'application/octet-stream') : 'd',
+        nodeType: blobId ? 'file' : 'directory',
         blobId,
         size: typeof props.size === 'number' ? props.size : blobSize,
         created: now,

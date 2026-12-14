@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** The Files side over JMAP, against the fake server's 0.16 and 1.0 behaviours, and names on disk. */
+/** The Files side over JMAP, against the fake server, and names on disk. */
 import { describe, expect, it } from 'vitest';
 import { conflictName, diskName, freeLocalName, namingFor, nameKey } from '../names';
 import { RemoteTree } from '../remote';
@@ -15,15 +15,8 @@ describe('listing the whole tree', () => {
     return server;
   }
 
-  it('finds every folder past the /get ceiling where the query leaves folders out (0.16 before 0.16.6)', async () => {
-    const server = big({ queryOmitsFolders: true, style: 'blob' });
-    const { nodes } = await server.remote().listAll();
-    expect(nodes.length).toBe(6 + 720);
-    expect(nodes.filter((node) => node.kind === 'directory').length).toBe(6);
-  });
-
-  it('lists everything where the return-all /get is refused (1.0)', async () => {
-    const server = big({ getAll: 'refuse', style: 'draft' });
+  it('lists everything where the return-all /get is refused', async () => {
+    const server = big({});
     const { nodes, state } = await server.remote().listAll();
     expect(nodes.length).toBe(726);
     expect(nodes.filter((node) => node.kind === 'directory').length).toBe(6);
@@ -42,10 +35,8 @@ describe('listing the whole tree', () => {
 });
 
 describe('writes', () => {
-  it('creates in the draft Stalwart 1.0 wants, and folders without content', async () => {
+  it('creates in the draft Stalwart wants, and folders without content', async () => {
     const server = new FakeServer();
-    const accountCaps = server.session.accounts.acc1.accountCapabilities as Record<string, Record<string, unknown>>;
-    accountCaps['urn:ietf:params:jmap:filenode'].supportedNodeTypes = ['File', 'Directory'];
     const remote = server.remote();
     const folder = await remote.createFolder('Docs', null);
     const blob = await remote.upload(new TextEncoder().encode('hi'), 'text/plain; charset=utf-8');

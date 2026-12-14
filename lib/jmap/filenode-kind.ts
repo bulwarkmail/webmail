@@ -3,10 +3,12 @@ import type { FileNode, FileNodeType } from './types';
 /**
  * What a FileNode is: a file, a folder or a symlink.
  *
- * `nodeType` says so on Stalwart 0.16.6 and later. Without it, a node is a
- * folder exactly when it has no content blob (#379). Stalwart 1.0 adds
- * symlinks, which have no blob either but can't hold anything, so the blob
- * rule alone would show them as empty folders.
+ * `nodeType` says so (fromDraftFileNode fills it in from the server's
+ * `@type`). Without it, a node is a folder exactly when it has no content
+ * blob (#379): the placeholders Stalwart lists for the folders above a node
+ * shared on its own carry only an id, a name and a parent. Symlinks have no
+ * blob either but can't hold anything, so the blob rule alone would show them
+ * as empty folders.
  */
 export function fileNodeKind(node: Pick<FileNode, 'nodeType' | 'blobId'>): FileNodeType {
   switch (node.nodeType) {
@@ -20,16 +22,15 @@ export function fileNodeKind(node: Pick<FileNode, 'nodeType' | 'blobId'>): FileN
 }
 
 /**
- * Stalwart 1.0 implements File Storage draft 18, which names the kind
- * `@type` ("File", "Directory", "SymLink") and the media type `mediaType`.
- * 0.16 calls them `nodeType` and `type`. Each server leaves the other's
- * names out of FileNode/get but refuses them in a create.
+ * Stalwart implements File Storage draft 18, which names the kind `@type`
+ * ("File", "Directory", "SymLink") and the media type `mediaType`. The app
+ * keeps them as `nodeType` and `type`.
  */
 const DRAFT_NODE_TYPES: Record<string, FileNodeType> = { File: 'file', Directory: 'directory', SymLink: 'symlink' };
 
 type DraftFileNode = { '@type'?: unknown; mediaType?: unknown };
 
-/** A node of either draft, with the kind in `nodeType` and the media type in `type`. */
+/** A node as the server sent it, with the kind in `nodeType` and the media type in `type`. */
 export function fromDraftFileNode<T extends Partial<FileNode>>(node: T & DraftFileNode): T {
   const kind = typeof node['@type'] === 'string' ? DRAFT_NODE_TYPES[node['@type']] : undefined;
   const mediaType = typeof node.mediaType === 'string' ? node.mediaType : undefined;
@@ -41,7 +42,7 @@ export function fromDraftFileNode<T extends Partial<FileNode>>(node: T & DraftFi
   };
 }
 
-/** The properties of a FileNode/set create in draft 18, from 0.16 ones (no blob: a folder). */
+/** The properties of a FileNode/set create in draft 18, from the app's ones (no blob: a folder). */
 export function toDraftFileNodeCreate(props: Record<string, unknown>): Record<string, unknown> {
   const { type, ...rest } = props;
   return rest.blobId == null

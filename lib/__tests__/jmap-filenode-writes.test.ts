@@ -20,17 +20,12 @@ interface FakeOptions {
   intrudeInto?: string;
 }
 
-// The rules Stalwart 1.0 publishes (0.16.23: the same with maxFileNodeDepth null).
-const STALWART_10_CAPABILITY = {
+// The rules Stalwart publishes, and the node types it has.
+const STALWART_CAPABILITY = {
   maxFileNodeDepth: 64,
   maxSizeFileNodeName: 255,
   forbiddenNameChars: '/<>:"\\|?*',
   forbiddenNodeNames: ['.', '..', 'CON', 'PRN', 'AUX', 'NUL', 'COM1', 'LPT1'],
-};
-
-// Stalwart 1.0.0 (File Storage draft 18) also lists the node types it has.
-const STALWART_100_CAPABILITY = {
-  ...STALWART_10_CAPABILITY,
   supportedNodeTypes: ['Directory', 'File', 'SymLink'],
 };
 
@@ -93,8 +88,9 @@ function makeClient(nodes: Record<string, Array<Record<string, unknown>>>, optio
         const destroyed: string[] = [];
         const notDestroyed: Record<string, unknown> = {};
         // Without onDestroyRemoveChildren, a folder that still holds anything
-        // is refused. 0.16 checks against the tree as it was before the call,
-        // so children destroyed in the same call still count (willDestroy).
+        // is refused. The fake checks against the tree as it was before the
+        // call, so children destroyed in the same call still count
+        // (willDestroy): only one call per level passes.
         const childrenBefore = new Map(ids.map(k => [k, [...parents].filter(([, p]) => p === k).map(([c]) => c)]));
         for (const k of ids) {
           const refusal = options.refuse?.(k);
@@ -146,17 +142,17 @@ describe('FileNode writes', () => {
     await client.copyFileNode('d1', 'Docs (copy)', null);
 
     const creates = sets(calls).map(a => (a.create as { n0: Record<string, unknown> }).n0);
-    // No `size`: the server takes it from the blob, and 1.0 refuses a mismatch.
+    // No `size`: the server takes it from the blob, and refuses a mismatch.
     expect(creates).toEqual([
-      { name: 'Docs (copy)' },
-      { name: 'a.txt', parentId: 'new1', type: 'text/plain', blobId: 'b1' },
-      { name: 'Sub', parentId: 'new1' },
-      { name: 'b.txt', parentId: 'new3', type: 'text/plain', blobId: 'b2' },
+      { '@type': 'Directory', name: 'Docs (copy)' },
+      { '@type': 'File', name: 'a.txt', parentId: 'new1', mediaType: 'text/plain', blobId: 'b1' },
+      { '@type': 'Directory', name: 'Sub', parentId: 'new1' },
+      { '@type': 'File', name: 'b.txt', parentId: 'new3', mediaType: 'text/plain', blobId: 'b2' },
     ]);
     expect(calls.some(([m]) => m === 'Blob/copy')).toBe(false);
   });
 
-  it('leaves symlinks out of a folder copy instead of making them empty folders (Stalwart 1.0)', async () => {
+  it('leaves symlinks out of a folder copy instead of making them empty folders', async () => {
     const { client, calls } = makeClient({
       me: [
         { id: 'd1', name: 'Docs', parentId: null, nodeType: 'directory', blobId: null, type: null, size: null },
@@ -166,11 +162,11 @@ describe('FileNode writes', () => {
     });
     await client.copyFileNode('d1', 'Docs (copy)', null);
 
-    // Nor is nodeType ever sent: 1.0 treats it as immutable.
+    // Nor is nodeType ever sent: Stalwart treats it as immutable.
     const creates = sets(calls).map(a => (a.create as { n0: Record<string, unknown> }).n0);
     expect(creates).toEqual([
-      { name: 'Docs (copy)' },
-      { name: 'a.txt', parentId: 'new1', type: 'text/plain', blobId: 'b1' },
+      { '@type': 'Directory', name: 'Docs (copy)' },
+      { '@type': 'File', name: 'a.txt', parentId: 'new1', mediaType: 'text/plain', blobId: 'b1' },
     ]);
   });
 
@@ -199,21 +195,20 @@ describe('FileNode writes', () => {
     const { client, calls } = makeClient({});
     await client.createFileNode('a.txt', 'b1', 'text/plain', 3, null);
     expect(sets(calls)).toEqual([
-      { accountId: 'me', onExists: 'rename', create: { n0: { name: 'a.txt', type: 'text/plain', blobId: 'b1' } } },
+      { accountId: 'me', onExists: 'rename', create: { n0: { '@type': 'File', name: 'a.txt', mediaType: 'text/plain', blobId: 'b1' } } },
     ]);
   });
 
-  // Seen live: 1.0.0 answers a create without `@type` with "@type is
-  // required on creation." and one with `type` with "Invalid property.";
-  // 0.16.27 answers `@type` with "Invalid property.".
-  it('creates with @type and mediaType on Stalwart 1.0.0, and copies its nodes', async () => {
+  // Seen live: Stalwart answers a create without `@type` with "@type is
+  // required on creation." and one with `type` with "Invalid property.".
+  it('creates with @type and mediaType, and copies nodes read that way', async () => {
     const { client, calls } = makeClient({
       me: [
         { id: 'd1', name: 'Docs', parentId: null, '@type': 'Directory' },
         { id: 'l1', name: 'latest', parentId: 'd1', '@type': 'SymLink' },
         { id: 'f1', name: 'a.txt', parentId: 'd1', '@type': 'File', mediaType: 'text/plain', blobId: 'b1', size: 3 },
       ],
-    }, { capability: STALWART_100_CAPABILITY });
+    }, { capability: STALWART_CAPABILITY });
 
     const dir = await client.createFileDirectory('New', null);
     const made = await client.createFileNode('b.txt', 'b2', 'text/plain', 3, null);
@@ -238,7 +233,7 @@ describe('FileNode writes', () => {
     expect(sets(calls)[0]).toMatchObject({ accountId: 'me', update: { n1: { 'shareWith/p1': rights } } });
   });
 
-  // Stalwart (0.16.6+ and 1.0) accepts another account's FileNode blobId
+  // Stalwart accepts another account's FileNode blobId
   // from anyone who may read that node, so copies reuse it. Blob/copy would
   // reserve the content to the target account, usable by its members only.
   it('copies a file out of a shared drive by reusing its blobId, without Blob/copy', async () => {
@@ -248,7 +243,7 @@ describe('FileNode writes', () => {
     const copy = await client.copyFileNode('grp:f1', 'shared.pdf', null);
 
     expect(sets(calls)).toEqual([
-      { accountId: 'me', onExists: 'rename', create: { n0: { name: 'shared.pdf', type: 'application/pdf', blobId: 'b1' } } },
+      { accountId: 'me', onExists: 'rename', create: { n0: { '@type': 'File', name: 'shared.pdf', mediaType: 'application/pdf', blobId: 'b1' } } },
     ]);
     expect(calls.some(([m]) => m === 'Blob/copy')).toBe(false);
     expect(copy.id).toBe('new1');
@@ -264,8 +259,8 @@ describe('FileNode writes', () => {
     const copy = await client.copyFileNode('d1', 'Docs', 'grp:d9');
 
     expect(sets(calls)).toEqual([
-      { accountId: 'grp', onExists: 'rename', create: { n0: { name: 'Docs', parentId: 'd9' } } },
-      { accountId: 'grp', onExists: 'rename', create: { n0: { name: 'a.txt', parentId: 'new1', type: 'text/plain', blobId: 'b1' } } },
+      { accountId: 'grp', onExists: 'rename', create: { n0: { '@type': 'Directory', name: 'Docs', parentId: 'd9' } } },
+      { accountId: 'grp', onExists: 'rename', create: { n0: { '@type': 'File', name: 'a.txt', parentId: 'new1', mediaType: 'text/plain', blobId: 'b1' } } },
     ]);
     expect(calls.some(([m]) => m === 'Blob/copy')).toBe(false);
     expect(copy.id).toBe('grp:new1');
@@ -279,9 +274,9 @@ describe('FileNode writes', () => {
 
   const destroys = (calls: Call[]) => sets(calls).filter(a => a.destroy);
 
-  it('removes the half-made copy and reports why when a create fails part-way on Stalwart 1.0', async () => {
+  it('removes the half-made copy and reports why when a create fails part-way', async () => {
     const { client, calls } = makeClient({ me: docs }, {
-      // 1.0 once an administrator has set maxFiles.
+      // Stalwart once an administrator has set maxFiles.
       refuseCreate: (props) => props.name === 'b.txt'
         ? { type: 'overQuota', description: 'There are too many files, please delete some before adding a new one.' }
         : undefined,
@@ -298,7 +293,7 @@ describe('FileNode writes', () => {
     ]);
   });
 
-  it('removes the half-made copy when the server refuses a blob on 0.16', async () => {
+  it('removes the half-made copy when the server refuses a blob', async () => {
     const { client, calls } = makeClient({ grp: docs }, {
       refuseCreate: (props) => props.blobId === 'b2'
         ? { type: 'forbidden', description: 'You do not have access to blobId b2.' }
@@ -324,9 +319,9 @@ describe('FileNode writes', () => {
     ? { type: 'overQuota', description: 'There are too many files, please delete some before adding a new one.' }
     : undefined;
 
-  it('takes a copy back one level per call, deepest first, without onDestroyRemoveChildren (0.16 and 1.0)', async () => {
-    // The fake answers like 0.16: a folder destroyed in the same call as its
-    // children is refused (willDestroy). 1.0 takes either.
+  it('takes a copy back one level per call, deepest first, without onDestroyRemoveChildren', async () => {
+    // The fake refuses a folder destroyed in the same call as its children
+    // (willDestroy).
     const { client, calls, parents } = makeClient({ me: nested }, { refuseCreate: quotaOnC });
 
     await expect(client.copyFileNode('d1', 'Docs', 'grp:d9')).rejects.toThrow('There are too many files');
@@ -338,7 +333,7 @@ describe('FileNode writes', () => {
     expect([...parents.keys()]).toEqual([]);
   });
 
-  it('leaves a folder of the copy that someone added to meanwhile, and says the copy is partly there (0.16 and 1.0)', async () => {
+  it('leaves a folder of the copy that someone added to meanwhile, and says the copy is partly there', async () => {
     const { client, calls, parents } = makeClient({ me: nested }, { refuseCreate: quotaOnC, intrudeInto: 'Sub' });
 
     const refused = await client.copyFileNode('d1', 'Docs', 'grp:d9').catch((error: unknown) => error);
@@ -365,7 +360,7 @@ describe('FileNode writes', () => {
 describe('FileNode write errors, names and types', () => {
   const caught = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error);
 
-  it('keeps the SetError\'s type and properties on what it throws on Stalwart 1.0', async () => {
+  it('keeps the SetError\'s type and properties on what it throws', async () => {
     const { client } = makeClient({}, {
       refuseCreate: () => ({ type: 'invalidProperties', description: 'Maximum folder depth exceeded.', properties: ['parentId'] }),
       refuse: (id) => id === 'n1'
@@ -385,29 +380,29 @@ describe('FileNode write errors, names and types', () => {
     expect(fileErrorKind(await caught(client.destroyFileNodes(['n2'])))).toBe('overQuota');
   });
 
-  it('keeps the type of a name 0.16 refuses', async () => {
+  it('keeps the type of a refused name', async () => {
     const { client } = makeClient({}, {
       refuseCreate: () => ({ type: 'invalidProperties', description: 'Name is reserved and cannot be used.', properties: ['name'] }),
     });
     expect(fileErrorKind(await caught(client.createFileNode('x', 'b1', 'text/plain', 1, null)))).toBe('invalidName');
   });
 
-  it('sends the bare media type Stalwart 1.0 insists on, when creating and copying', async () => {
+  it('sends the bare media type Stalwart insists on, when creating and copying', async () => {
     const { client, calls } = makeClient({
       me: [{ id: 'f1', name: 'data.csv', parentId: null, blobId: 'b1', type: 'TEXT/CSV', size: 3 }],
-    }, { capability: STALWART_10_CAPABILITY });
+    }, { capability: STALWART_CAPABILITY });
 
     await client.createFileNode('a.txt', 'b0', 'Text/Plain; charset=utf-8', 3, null);
     // A type no browser sends, as old builds stored for folder markers.
     await client.createFileNode('marker', 'b9', 'd', 0, null);
     await client.copyFileNode('f1', 'data (copy).csv', null);
 
-    expect(sets(calls).map(a => (a.create as { n0: { type: string } }).n0.type))
+    expect(sets(calls).map(a => (a.create as { n0: { mediaType: string } }).n0.mediaType))
       .toEqual(['text/plain', 'application/octet-stream', 'text/csv']);
   });
 
   it('names a node in a shared drive by the user\'s own rules when the drive lists none', async () => {
-    const { client, calls } = makeClient({}, { capability: STALWART_10_CAPABILITY, sharedCapability: null });
+    const { client, calls } = makeClient({}, { capability: STALWART_CAPABILITY, sharedCapability: null });
     await client.createFileNode('con.txt', 'b1', 'text/plain', 3, 'grp:d9');
     expect(sets(calls)[0]).toMatchObject({ accountId: 'grp', create: { n0: { name: 'con_.txt', parentId: 'd9' } } });
   });
@@ -422,32 +417,32 @@ describe('FileNode write errors, names and types', () => {
     { id: 'f', name: 'f.txt', parentId: 'inner', blobId: 'b1', type: 'text/plain', size: 1 },
   ];
 
-  it('stops a copy that would go past maxFileNodeDepth before creating anything (Stalwart 1.0)', async () => {
+  it('stops a copy that would go past maxFileNodeDepth before creating anything', async () => {
     // target sits at level 3; src/inner/f.txt adds three more.
-    const { client, calls } = makeClient({ me: tree }, { capability: { ...STALWART_10_CAPABILITY, maxFileNodeDepth: 5 } });
+    const { client, calls } = makeClient({ me: tree }, { capability: { ...STALWART_CAPABILITY, maxFileNodeDepth: 5 } });
     const refused = await caught(client.copyFileNode('src', 'src', 'target'));
     expect(fileErrorKind(refused)).toBe('tooDeep');
     expect(sets(calls)).toEqual([]);
   });
 
   it('copies when it fits, and checks the other account\'s tree for a shared drive', async () => {
-    const fits = makeClient({ me: tree }, { capability: { ...STALWART_10_CAPABILITY, maxFileNodeDepth: 6 } });
+    const fits = makeClient({ me: tree }, { capability: { ...STALWART_CAPABILITY, maxFileNodeDepth: 6 } });
     await fits.client.copyFileNode('src', 'src', 'target');
     expect(sets(fits.calls)).toHaveLength(3);
 
-    const shared = makeClient({ me: tree, grp: tree }, { capability: { ...STALWART_10_CAPABILITY, maxFileNodeDepth: 5 } });
+    const shared = makeClient({ me: tree, grp: tree }, { capability: { ...STALWART_CAPABILITY, maxFileNodeDepth: 5 } });
     expect(fileErrorKind(await caught(shared.client.copyFileNode('src', 'src', 'grp:target')))).toBe('tooDeep');
     expect(sets(shared.calls)).toEqual([]);
   });
 
-  it('has no depth to check on 0.16, which advertises maxFileNodeDepth null', async () => {
-    const { client, calls } = makeClient({ me: tree }, { capability: { ...STALWART_10_CAPABILITY, maxFileNodeDepth: null } });
+  it('has no depth to check when the server advertises maxFileNodeDepth null', async () => {
+    const { client, calls } = makeClient({ me: tree }, { capability: { ...STALWART_CAPABILITY, maxFileNodeDepth: null } });
     await client.copyFileNode('src', 'src', 'target');
     expect(sets(calls)).toHaveLength(3);
   });
 
-  it('reads each account\'s tree once for all the copies of one paste (Stalwart 1.0)', async () => {
-    const { client, calls } = makeClient({ me: tree, grp: tree }, { capability: STALWART_10_CAPABILITY });
+  it('reads each account\'s tree once for all the copies of one paste', async () => {
+    const { client, calls } = makeClient({ me: tree, grp: tree }, { capability: STALWART_CAPABILITY });
     const listings: FileNodeListings = new Map();
     await client.copyFileNode('src', 'src', 'grp:target', listings);
     await client.copyFileNode('f', 'f.txt', 'grp:target', listings);
@@ -459,8 +454,8 @@ describe('FileNode write errors, names and types', () => {
 });
 
 // A file's content is replaced by pointing the node at a new blob: the
-// assistant's overwrite (api.files.create with replace). Same request on
-// 0.16 and 1.0; `modified: null` has 1.0 stamp the change.
+// assistant's overwrite (api.files.create with replace). `modified: null`
+// has the server stamp the change.
 describe('replaceFileNodeBlob', () => {
   it('sets the new blob and lets the server stamp the change, in the node\'s own account', async () => {
     const { client, calls } = makeClient({});

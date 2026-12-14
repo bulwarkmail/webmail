@@ -26,7 +26,7 @@ const TEXT: DriveStatusText = {
   notice: (level) => `notice:${level}`,
 };
 
-/** What Quota/get answered for dso-quota@example.org on Stalwart 1.0 (0.16 the same, but `used`), 2026-11-04. */
+/** What Quota/get answered for dso-quota@example.org on Stalwart 1.0, 2026-11-04. */
 const STALWART_QUOTA = { id: 'a', resourceType: 'octets', used: 1048816, warnLimit: null, softLimit: null, hardLimit: 104857600, scope: 'account', name: 'dso-quota@example.org', types: ['Email', 'SieveScript', 'FileNode', 'CalendarEvent', 'ContactCard'] };
 
 const FAST = { localDelayMs: 0, remoteDelayMs: 0, pollMs: 1e9, rescanMs: 1e9, retryMs: [1e9], soonMs: 5, fetchWaitMs: 1000 };

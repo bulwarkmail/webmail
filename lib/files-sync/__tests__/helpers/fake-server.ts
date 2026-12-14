@@ -1,22 +1,22 @@
 /**
  * Files on a fake server for the engine: lib/store's FakeFiles (FileNode/get, query and changes
- * as both Stalwarts answer them) with FileNode/set and uploads added, as Stalwart does them:
+ * as Stalwart answers them) with FileNode/set and uploads added, as Stalwart does them:
  * - a folder is a node without blobId; a node can only go under a folder;
  * - two siblings with the same name are refused (`alreadyExists`);
  * - a destroy with onDestroyRemoveChildren takes the subtree;
  * - an upload over maxSizeUpload is an HTTP 413;
- * - the session's filenode capability names forbidden characters (0.16.6+ style);
+ * - the session's filenode capability names forbidden characters;
  * - with `quota`, the quota capability and Quota/get answering that list.
  */
 
 import { TransportError, type StoreSession } from '@/lib/store/engine/transport';
-import { FakeFiles, FILES, FILES_SESSION, type FakeFilesOptions, type FakeNode } from '@/lib/store/__tests__/helpers/fake-files';
+import { FakeFiles, FILES, FILES_SESSION, type FakeNode } from '@/lib/store/__tests__/helpers/fake-files';
 import { JMAP_ACCOUNT, quotasForUsing } from '@/lib/store/__tests__/helpers/fake-jmap';
 import { FilesRemote } from '../../remote';
 
 export { JMAP_ACCOUNT };
 
-export interface FakeServerOptions extends FakeFilesOptions {
+export interface FakeServerOptions {
   maxSizeUpload?: number;
   forbiddenNameChars?: string;
   /** Quota/get's list. Absent: no quota capability. */
@@ -38,7 +38,7 @@ export class FakeServer extends FakeFiles {
   quotaCalls = 0;
 
   constructor(options: FakeServerOptions = {}) {
-    super(options);
+    super();
     this.quotaList = options.quota ?? [];
     this.session = {
       ...FILES_SESSION,
@@ -201,7 +201,7 @@ export class FakeServer extends FakeFiles {
       }
       const id = `n${this.nextNodeId++}`;
       const blobId = (raw.blobId as string | undefined) ?? null;
-      const type = (raw.type as string | undefined) ?? (raw.mediaType as string | undefined) ?? null;
+      const type = (raw.mediaType as string | undefined) ?? null;
       const node: FakeNode = { id, parentId, name: nodeName, blobId, type: blobId ? type : null, size: blobId ? (this.blobs.get(blobId)?.length ?? 0) : null, modified: this.stamp() };
       nodes.set(id, node);
       account.coll.push('created', id);

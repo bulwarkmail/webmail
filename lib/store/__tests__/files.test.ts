@@ -71,11 +71,8 @@ describe('file metadata sync', () => {
     expect(names((await call(engine, 'FileNode/get', { ids: null })).list)).toEqual(['Docs', 'a.txt']);
   });
 
-  it.each([
-    ['0.16 cuts the list at 500', { getAll: 'cut' as const }],
-    ['1.0 refuses a list over 500', { getAll: 'refuse' as const }],
-  ])('pages past the /get limit: %s', async (_label, options) => {
-    const server = new FakeFiles(options);
+  it('pages past the /get limit, which refuses a list over 500', async () => {
+    const server = new FakeFiles();
     const folder = server.addFolder('Docs');
     for (let i = 0; i < 1234; i += 1) server.addFile(`f${i}.txt`, folder.id);
     const { db } = await synced(server);
@@ -85,19 +82,9 @@ describe('file metadata sync', () => {
     }
   });
 
-  it('finds folders the query leaves out on old servers, by the parents of what it did find', async () => {
-    const server = new FakeFiles({ queryOmitsFolders: true, style: 'blob' });
-    for (let i = 0; i < 600; i += 1) server.addFile(`early${i}.txt`);
-    const top = server.addFolder('Top');
-    const inner = server.addFolder('Inner', top.id);
-    server.addFile('deep.txt', inner.id);
-    const { db } = await synced(server);
-    const kinds = db.all<{ name: string; kind: string }>("SELECT name, kind FROM file_node WHERE name IN ('Top', 'Inner', 'deep.txt') ORDER BY name");
-    expect(kinds).toEqual([{ name: 'Inner', kind: 'directory' }, { name: 'Top', kind: 'directory' }, { name: 'deep.txt', kind: 'file' }]);
-  });
 
   it('continues a stopped full sync from its cursor', async () => {
-    const server = new FakeFiles({ getAll: 'refuse' });
+    const server = new FakeFiles();
     for (let i = 0; i < 6000; i += 1) server.addFile(`f${i}`);
     const rig = rigFor(server);
     let gets = 0;
@@ -163,7 +150,7 @@ describe('file answers', () => {
   });
 
   it('answers serverUnavailable until the first full pass is done', async () => {
-    const server = new FakeFiles({ getAll: 'refuse' });
+    const server = new FakeFiles();
     for (let i = 0; i < 6000; i += 1) server.addFile(`f${i}`);
     const rig = rigFor(server);
     let requests = 0;
@@ -182,7 +169,7 @@ describe('file answers', () => {
   });
 
   it('goes on answering from the old copy while a later resync runs', async () => {
-    const server = new FakeFiles({ getAll: 'refuse' });
+    const server = new FakeFiles();
     for (let i = 0; i < 6000; i += 1) server.addFile(`f${i}`);
     const { db, engine } = await synced(server);
     db.run("UPDATE sync_state SET state = 'bad state!' WHERE type = 'FileNode'");
@@ -197,7 +184,7 @@ describe('file answers', () => {
 
   it('does not skip a node when an earlier one is deleted between pages, and starts over if the anchor goes', async () => {
     for (const victim of [0, 4999]) {
-      const server = new FakeFiles({ getAll: 'refuse' });
+      const server = new FakeFiles();
       const files = Array.from({ length: 6000 }, (_, i) => server.addFile(`f${i}`));
       const rig = rigFor(server);
       let queries = 0;

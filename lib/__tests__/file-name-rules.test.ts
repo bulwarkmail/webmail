@@ -6,16 +6,8 @@ const RESERVED = [
   'COM8', 'COM9', 'LPT0', 'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9',
 ];
 
-// The filenode capability Stalwart 0.16.23 publishes.
-const STALWART_016 = fileNameRulesFrom({
-  maxFileNodeDepth: null,
-  maxSizeFileNodeName: 255,
-  forbiddenNameChars: '/<>:"\\|?*',
-  forbiddenNodeNames: RESERVED,
-});
-
-// Stalwart 1.0 publishes the same rules (plus a depth limit) but also refuses
-// reserved stems and control characters, which the capability doesn't say.
+// Stalwart publishes these rules, but also refuses reserved stems and
+// control characters, which the capability doesn't say.
 const STALWART_10 = fileNameRulesFrom({
   maxFileNodeDepth: 64,
   maxSizeFileNodeName: 255,
@@ -24,7 +16,7 @@ const STALWART_10 = fileNameRulesFrom({
 });
 
 describe('file name rules', () => {
-  it('has no rules for servers that publish none (Stalwart before 0.16.6)', () => {
+  it('has no rules for servers that publish none', () => {
     expect(fileNameRulesFrom({ maxSizeFileNodeName: 255 })).toBeNull();
     expect(fileNameProblem('a:b', null)).toBeNull();
     expect(acceptedFileName('a:b', null)).toBe('a:b');
@@ -36,10 +28,10 @@ describe('file name rules', () => {
     expect(fileNameRulesFrom({ forbiddenNameChars: '/' })?.maxNameBytes).toBe(255);
   });
 
-  it('reports forbidden characters and reserved names on 0.16', () => {
-    expect(fileNameProblem('bad:name?.txt', STALWART_016)).toEqual({ kind: 'chars', chars: ': ?' });
-    expect(fileNameProblem('con', STALWART_016)).toEqual({ kind: 'reserved' });
-    expect(fileNameProblem('report.pdf', STALWART_016)).toBeNull();
+  it('reports forbidden characters and reserved names', () => {
+    expect(fileNameProblem('bad:name?.txt', STALWART_10)).toEqual({ kind: 'chars', chars: ': ?' });
+    expect(fileNameProblem('con', STALWART_10)).toEqual({ kind: 'reserved' });
+    expect(fileNameProblem('report.pdf', STALWART_10)).toBeNull();
   });
 
   // The cases of Stalwart 1.0's own `reserved_names` test (jmap/src/file/node.rs).
@@ -52,9 +44,6 @@ describe('file name rules', () => {
     }
   });
 
-  it('applies the stem rule on 0.16 too, as 1.0 would refuse the name later', () => {
-    expect(fileNameProblem('CON.txt', STALWART_016)).toEqual({ kind: 'reserved' });
-  });
 
   it('refuses control characters (Rust char::is_control) as Stalwart 1.0 does', () => {
     expect(fileNameProblem('a\u0001b', STALWART_10)).toEqual({ kind: 'control' });
@@ -70,8 +59,8 @@ describe('file name rules', () => {
     expect(fileNameProblem('a'.repeat(256), STALWART_10)).toEqual({ kind: 'tooLong' });
     expect(fileNameProblem('a'.repeat(255), STALWART_10)).toBeNull();
     // 128 x 2 bytes.
-    expect(fileNameProblem('é'.repeat(128), STALWART_016)).toEqual({ kind: 'tooLong' });
-    expect(fileNameProblem('é'.repeat(127), STALWART_016)).toBeNull();
+    expect(fileNameProblem('é'.repeat(128), STALWART_10)).toEqual({ kind: 'tooLong' });
+    expect(fileNameProblem('é'.repeat(127), STALWART_10)).toBeNull();
   });
 
   it('turns an uploaded name into one the server accepts', () => {

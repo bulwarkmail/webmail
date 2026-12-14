@@ -1,18 +1,16 @@
 /**
  * FileNode naming rules a server publishes in its filenode capability
- * (`forbiddenNameChars`, `forbiddenNodeNames`, `maxSizeFileNodeName`;
- * Stalwart 0.16.6+). A name that breaks them is refused ("Name contains a
+ * (`forbiddenNameChars`, `forbiddenNodeNames`, `maxSizeFileNodeName`).
+ * A name that breaks them is refused ("Name contains a
  * forbidden character." / "Name is reserved and cannot be used."), which used
  * to surface only after an upload had started.
  *
- * Stalwart 1.0 checks more than its capability says (`validate_name`,
+ * Stalwart checks more than its capability says (`validate_name`,
  * jmap/src/file/node.rs), on every name set over JMAP:
  * - no control characters (Rust's `char::is_control`: U+0000-001F, U+007F-009F);
  * - a reserved name may not be the stem either, the text before the first
  *   "." (unless that is empty): "con.txt" and "Aux.tar.gz" are refused too.
- * 1.0's rules take in 0.16's, so they are applied wherever the server
- * publishes rules; on 0.16.6-0.16.23 "con.txt" is renamed although it would
- * have been taken.
+ * These are applied wherever the server publishes rules.
  */
 export interface FileNameRules {
   forbiddenChars: string;

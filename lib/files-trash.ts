@@ -2,10 +2,9 @@ import type { FileNode } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 
 /*
- * The Files trash. Neither Stalwart 0.16 nor 1.0 keeps deleted FileNodes:
- * FileNode/set destroy removes a node and everything below it for good (1.0
- * can label a folder `role: "trash"`, 0.16 ignores the role, and neither moves
- * anything there). So the trash is a folder the app manages: `.Trash` at the
+ * The Files trash. Stalwart doesn't keep deleted FileNodes: FileNode/set
+ * destroy removes a node and everything below it for good (a folder can be
+ * labelled `role: "trash"`, but nothing is moved there). So the trash is a folder the app manages: `.Trash` at the
  * root, hidden from every listing. Each delete puts its items into a folder
  * of its own inside it, named after when it happened and where the items came
  * from, so Restore can put them back and two deleted files of the same name
