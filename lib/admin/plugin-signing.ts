@@ -256,6 +256,15 @@ async function assertDeploymentKeys(keys: SigningKeys, source: string, composite
 
 /** The key the store's kv holds. Exported for the shared-store import. */
 export const SHARED_KEY_NAME = 'plugin-signing-key';
+/**
+ * The marker of the one-time signing pass (plugin-signature-backfill.ts): a
+ * file in the admin config dir next to plugin-signing.key, or kv next to
+ * the store's key. Here with the key names, so the shared-store import and
+ * export carry it with the keys.
+ */
+export const BACKFILL_MARKER_ID = 'plugin-signature-backfill.json';
+export const BACKFILL_MARKER_KV = 'plugin-signature-backfill';
+
 /** The hybrid key in the store's kv. Exported for the shared-store import. */
 export const SHARED_PQ_KEY_NAME = 'plugin-signing-key-pq';
 

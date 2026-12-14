@@ -30,7 +30,7 @@ import { logger } from '@/lib/logger';
 import { getStore } from '@/lib/shared-store';
 import { adminConfigDocs, isStoreUnavailable } from './admin-store';
 import { isConfigReadOnly } from './paths';
-import { getPluginBundle, getPluginRegistry, type ServerPlugin } from './plugin-registry';
+import { getPluginBundle, getPluginRegistry, withRegistryLock, type RegistryLease, type ServerPlugin } from './plugin-registry';
 import { pluginDocs } from './extension-store';
 import {
   checkInstallSignatures,
@@ -38,14 +38,14 @@ import {
   getPluginHybridSignature,
   hybridSignatureId,
   readEd25519Signature,
+  readHybridSignature,
   signForInstall,
   statementFor,
   storeSignatures,
 } from './plugin-bundle-signatures';
-import type { KeySource } from './plugin-signing';
+import { parseStatement, statementText } from '@/lib/plugin-sandbox/bundle-statement';
+import { BACKFILL_MARKER_ID, BACKFILL_MARKER_KV, type KeySource } from './plugin-signing';
 
-export const BACKFILL_MARKER_ID = 'plugin-signature-backfill.json';
-export const BACKFILL_MARKER_KV = 'plugin-signature-backfill';
 
 interface Marker {
   /** Bundles without an Ed25519 signature were signed once. */
@@ -136,23 +136,41 @@ export async function signInstalledBundles(): Promise<BackfillResult | null> {
 }
 
 /** What the admin sees of a refused plugin before signing it as installed. */
+/** A plugin as the admin sees it: what it is now, or what it was signed as. */
+export interface PluginShape {
+  version: string;
+  tier: string | null;
+  permissions: string[];
+  httpOrigins: string[];
+  apiPostPaths: string[];
+  frameOrigins: string[];
+  /** The servers and kind of each credential it uses through the proxy. */
+  credentials: string[];
+  bundleHash: string;
+}
+
+/** What may differ between what a plugin was signed as and what it is now. */
+export type ShapeField = 'version' | 'code' | 'tier' | 'permissions' | 'httpOrigins' | 'apiPostPaths' | 'frameOrigins' | 'credentials';
+
 export interface RefusedPlugin {
   id: string;
   name: string;
   reason: string;
   /** Present when its code is there to sign. */
-  details?: {
-    version: string;
-    tier: string | null;
-    permissions: string[];
-    httpOrigins: string[];
-    apiPostPaths: string[];
-    frameOrigins: string[];
-    /** The servers and kind of each credential it uses through the proxy. */
-    credentials: string[];
-    bundleHash: string;
+  details?: PluginShape & {
     /** What "Sign as installed" signs; sent back with the request, so nothing else gets signed. */
     statement: string;
+    /**
+     * What it was last signed as: its stored statement, when that verifies
+     * under the current key. Null: never signed with the hybrid key, or with
+     * a key this server no longer has.
+     */
+    signedAs: PluginShape | null;
+    /**
+     * What differs from what was signed. 'code' alone when only the
+     * Ed25519 signature is there to tell (it covers the code).
+     */
+    changes: ShapeField[];
   };
 }
 
@@ -189,6 +207,45 @@ function credentialSummary(credentials: ServerPlugin['credentials']): string[] {
   });
 }
 
+const sortedJson = (value: unknown) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value ?? null);
+
+/** The fields in which `now` differs from `then`. */
+function changedFields(then: PluginShape, now: PluginShape, credentialsThen: unknown, credentialsNow: unknown): ShapeField[] {
+  const out: ShapeField[] = [];
+  if (then.version !== now.version) out.push('version');
+  if (then.bundleHash !== now.bundleHash) out.push('code');
+  if (then.tier !== now.tier) out.push('tier');
+  for (const field of ['permissions', 'httpOrigins', 'apiPostPaths', 'frameOrigins'] as const) {
+    if (sortedJson(then[field]) !== sortedJson(now[field])) out.push(field);
+  }
+  if (statementText({ id: '', version: '', bundleHash: '', credentials: credentialsThen }) !== statementText({ id: '', version: '', bundleHash: '', credentials: credentialsNow })) {
+    out.push('credentials');
+  }
+  return out;
+}
+
+/** What the stored hybrid signature says this plugin was signed as, when it verifies under the current key. */
+async function signedShape(plugin: ServerPlugin): Promise<{ shape: PluginShape; credentials: unknown } | null> {
+  const stored = await readHybridSignature(plugin.id);
+  const statement = parseStatement(stored?.statement);
+  if (!stored || !statement || statement.id !== plugin.id) return null;
+  const { verifyStatementHybrid } = await import('./plugin-signing');
+  if (!(await verifyStatementHybrid(stored, 'install'))) return null;
+  return {
+    shape: {
+      version: statement.version,
+      tier: statement.tier,
+      permissions: statement.permissions,
+      httpOrigins: statement.httpOrigins,
+      apiPostPaths: statement.apiPostPaths,
+      frameOrigins: statement.frameOrigins,
+      credentials: credentialSummary(statement.credentials as ServerPlugin['credentials']),
+      bundleHash: statement.bundleHash,
+    },
+    credentials: statement.credentials,
+  };
+}
+
 async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
   let code: string | null;
   try {
@@ -202,20 +259,21 @@ async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
   if (check.ok) return null;
   const base = { id: plugin.id, name: plugin.name, reason: check.reason };
   if (typeof plugin.version !== 'string') return base;
-  return {
-    ...base,
-    details: {
-      version: plugin.version,
-      tier: plugin.tier ?? null,
-      permissions: strings(plugin.permissions),
-      httpOrigins: strings(plugin.httpOrigins),
-      apiPostPaths: strings(plugin.apiPostPaths),
-      frameOrigins: strings(plugin.frameOrigins),
-      credentials: credentialSummary(plugin.credentials),
-      bundleHash: createHash('sha256').update(code).digest('hex'),
-      statement: statementFor(plugin, code),
-    },
+  const now: PluginShape = {
+    version: plugin.version,
+    tier: plugin.tier ?? null,
+    permissions: strings(plugin.permissions),
+    httpOrigins: strings(plugin.httpOrigins),
+    apiPostPaths: strings(plugin.apiPostPaths),
+    frameOrigins: strings(plugin.frameOrigins),
+    credentials: credentialSummary(plugin.credentials),
+    bundleHash: createHash('sha256').update(code).digest('hex'),
   };
+  const signed = await signedShape(plugin);
+  const changes: ShapeField[] = signed
+    ? changedFields(signed.shape, now, signed.credentials, plugin.credentials)
+    : check.reason === 'its signature does not match its code' ? ['code'] : [];
+  return { ...base, details: { ...now, statement: statementFor(plugin, code), signedAs: signed?.shape ?? null, changes } };
 }
 
 /** A plugin could not be signed as installed; the message says which and why. */
@@ -233,6 +291,12 @@ export class SignAsInstalledError extends Error {
  * what the admin saw gets signed. Checks every plugin before signing any.
  */
 export async function signAsInstalled(requested: Array<{ id: string; statement: string }>): Promise<Array<{ id: string; version: string; bundleHash: string }>> {
+  // Under the registry's write lock: an install or update can't land between the check and the
+  // write, which would leave the new version with the old one's signatures.
+  return withRegistryLock('plugins', (lease) => signAsInstalledNow(requested, lease));
+}
+
+async function signAsInstalledNow(requested: Array<{ id: string; statement: string }>, lease: RegistryLease): Promise<Array<{ id: string; version: string; bundleHash: string }>> {
   const { plugins } = await getPluginRegistry();
   const work: Array<{ plugin: ServerPlugin; code: string }> = [];
   for (const { id, statement } of requested) {
@@ -246,6 +310,7 @@ export async function signAsInstalled(requested: Array<{ id: string; statement: 
     work.push({ plugin, code });
   }
   const signed: Array<{ id: string; version: string; bundleHash: string }> = [];
+  await lease.assertHeld();
   for (const { plugin, code } of work) {
     await storeSignatures(plugin.id, await signForInstall(plugin, code));
     signed.push({ id: plugin.id, version: plugin.version, bundleHash: createHash('sha256').update(code).digest('hex') });

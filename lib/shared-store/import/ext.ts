@@ -19,7 +19,7 @@ import {
   themesOptions,
 } from '@/lib/admin/extension-store';
 import { ADMIN_STATE_COLLECTION } from '@/lib/admin/admin-store';
-import { PQ_KEY_FILENAME, SHARED_KEY_NAME, SHARED_PQ_KEY_NAME, checkCompositeKeyText } from '@/lib/admin/plugin-signing';
+import { BACKFILL_MARKER_ID, BACKFILL_MARKER_KV, PQ_KEY_FILENAME, SHARED_KEY_NAME, SHARED_PQ_KEY_NAME, checkCompositeKeyText } from '@/lib/admin/plugin-signing';
 import { ensureConfigDir, getConfigDir, getConfigPath, isConfigReadOnly } from '@/lib/admin/paths';
 
 /**
@@ -149,6 +149,21 @@ export const steps: ImportStep[] = [
       return (await getStore().kv.set(SHARED_PQ_KEY_NAME, text, { ifAbsent: true })) ? 1 : 0;
     },
   },
+  {
+    // The signing pass's marker goes with the keys: without it the first
+    // start in shared mode would run the pass again.
+    name: 'plugin-signature-backfill',
+    async run() {
+      let text: string;
+      try {
+        text = await readFile(getConfigPath(BACKFILL_MARKER_ID), 'utf-8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+        throw error;
+      }
+      return (await getStore().kv.set(BACKFILL_MARKER_KV, text, { ifAbsent: true })) ? 1 : 0;
+    },
+  },
 ];
 
 /**
@@ -224,6 +239,17 @@ export const exportSteps: ExportStep[] = [
       const file = getConfigPath(PQ_KEY_FILENAME);
       await writeFile(file, text, { encoding: 'utf-8', mode: 0o600 });
       await chmod(file, 0o600).catch(() => {});
+      return 1;
+    },
+  },
+  {
+    name: 'plugin-signature-backfill',
+    async run() {
+      if (isConfigReadOnly()) return 0;
+      const text = await getStore().kv.get(BACKFILL_MARKER_KV);
+      if (!text) return 0;
+      await ensureConfigDir();
+      await writeFile(getConfigPath(BACKFILL_MARKER_ID), text, { encoding: 'utf-8', mode: 0o600 });
       return 1;
     },
   },

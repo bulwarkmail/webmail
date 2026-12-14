@@ -107,9 +107,17 @@ describe('the plugins master switch', () => {
 describe('the plugin signing notices', () => {
   const ROUTE = '/api/admin/plugin-signing';
   const OK = { state: 'hybrid', sources: { ed25519: 'config', hybrid: 'config' }, refused: [] };
-  const NOTES = {
-    id: 'notes', name: 'Notes', reason: 'it has no signature',
-    details: { version: '1.2.0', tier: null, permissions: ['email:read'], httpOrigins: ['https://api.notes.example'], apiPostPaths: [], frameOrigins: [], credentials: [], bundleHash: 'ab'.repeat(32), statement: 'STATEMENT' },
+  const SHAPE = { version: '1.2.0', tier: null, permissions: ['email:read'], httpOrigins: ['https://api.notes.example'], apiPostPaths: [], frameOrigins: [], credentials: [], bundleHash: 'ab'.repeat(32) };
+  /** Left unsigned by the upgrade: never signed with these keys. */
+  const NOTES = { id: 'notes', name: 'Notes', reason: 'it has no signature', details: { ...SHAPE, statement: 'STATEMENT', signedAs: null, changes: [] } };
+  const TODO = { id: 'todo', name: 'Todo', reason: 'it has no signature', details: { ...SHAPE, statement: 'TODO-STATEMENT', signedAs: null, changes: [] } };
+  /** Signed as a default plugin, raised in the registry since. */
+  const RAISED = {
+    id: 'alpha', name: 'Alpha', reason: 'its ML-DSA-65 signature is for another version, tier, permissions, origins, credentials or code',
+    details: {
+      ...SHAPE, tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'], statement: 'RAISED-STATEMENT',
+      signedAs: SHAPE, changes: ['tier', 'permissions'],
+    },
   };
 
   beforeEach(() => { routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} }; });
@@ -126,8 +134,8 @@ describe('the plugin signing notices', () => {
   it('says so when plugins are signed with Ed25519 alone, what that leaves open, and how to make a key', async () => {
     const [text] = await notices({ ...OK, state: 'ed25519-only', sources: { ed25519: 'config', hybrid: null } });
     expect(text).toContain('Ed25519 only');
-    // Low 4: there the signature covers the code, not the tier or permissions.
-    expect(text).toMatch(/not the tier or permissions/);
+    // Low 4 and 10: there the signature covers the code, not the tier, permissions or reach.
+    expect(text).toMatch(/not the tier, permissions or what the plugin may reach \(origins, paths, credentials\)/);
     expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
     expect(text).toContain('node scripts/plugin-signing-pq-key.mjs');
   });
@@ -137,14 +145,46 @@ describe('the plugin signing notices', () => {
       .toEqual([expect.stringContaining('plugin-signing-pq.key is not a plugin signing key. Restore it.')]);
   });
 
-  it('lists the refused plugins with what each would be signed as', async () => {
+  it('lists the refused plugins with what each would be signed as, in words', async () => {
     await notices({ ...OK, refused: [NOTES] });
     const row = screen.getByTestId('plugin-signing-refused-row').textContent ?? '';
-    for (const part of ['Notes', 'it has no signature', 'Version 1.2.0', 'email:read', 'https://api.notes.example', 'ab'.repeat(32)]) expect(row).toContain(part);
+    for (const part of ['Notes', 'it has no signature', 'Version 1.2.0', 'Read your email (email:read)', 'strict sandbox', 'https://api.notes.example', 'ab'.repeat(32)]) expect(row).toContain(part);
+    expect(screen.getByTestId('plugin-signing-signed-as').textContent).toMatch(/Never signed/);
   });
 
-  it('signs them as installed after one confirmation, sending back what it showed', async () => {
+  // Medium 2: a plugin raised in the registry since it was signed shows what it was, what it is, and what changed.
+  it('shows what a changed plugin was signed as next to what it is now, with the changes marked', async () => {
+    await notices({ ...OK, refused: [RAISED] });
+    expect(screen.getByTestId('plugin-signing-signed-as').textContent).toMatch(/Signed as:.*strict sandbox.*Read your email \(email:read\)/);
+    const now = screen.getByTestId('plugin-signing-now');
+    expect(now.textContent).toMatch(/Privileged: runs outside the strict sandbox/);
+    expect(now.textContent).toContain('Full access to this app (crypto:full)');
+    const marked = [...now.querySelectorAll('[data-changed]')].map((n) => n.textContent ?? '');
+    expect(marked).toHaveLength(2);
+    expect(marked[0]).toMatch(/^Privileged.*\(changed\)$/);
+    expect(marked[1]).toMatch(/^Permissions:.*\(changed\)$/);
+  });
+
+  it('asks about the changes before signing a changed plugin', async () => {
+    await notices({ ...OK, refused: [RAISED] });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toMatch(/Alpha changed since it was signed: tier, permissions/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign as installed' }));
+    await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'alpha', statement: 'RAISED-STATEMENT' }] } }));
+  });
+
+  it('signs one row at a time, and all at once only the rows that did not change', async () => {
+    await notices({ ...OK, refused: [NOTES, RAISED, TODO] });
+    expect(screen.getAllByRole('button', { name: 'Sign as installed' })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign all 2 unchanged as installed' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Sign as installed' }));
+    await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'notes', statement: 'STATEMENT' }, { id: 'todo', statement: 'TODO-STATEMENT' }] } }));
+  });
+
+  it('signs a row as installed after one confirmation, sending back what it showed', async () => {
     await notices({ ...OK, refused: [NOTES] });
+    expect(screen.queryByRole('button', { name: /Sign all/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(writes()).toEqual([]);

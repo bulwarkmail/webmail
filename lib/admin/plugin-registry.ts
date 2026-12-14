@@ -158,7 +158,7 @@ interface ThemeRegistry {
 // announces area `plugins` or `themes` so every replica drops what it
 // derived from the old registry (the CSP frame origins, for one).
 
-type RegistryKind = 'plugins' | 'themes';
+export type RegistryKind = 'plugins' | 'themes';
 
 interface RegistryGlobals {
   /** One change at a time per registry in this process. */
@@ -247,7 +247,7 @@ export function setRegistryLeaseTimingForTests(timing: Partial<typeof leaseTimin
   Object.assign(leaseTiming, timing ?? { ttlMs: 30_000, waitMs: 15_000 });
 }
 
-interface RegistryLease {
+export interface RegistryLease {
   /** Throws (StoreUnavailableError, so a 503) unless this change still holds the lease. */
   assertHeld(): Promise<void>;
 }
@@ -264,7 +264,7 @@ const NO_LEASE: RegistryLease = { async assertHeld() {} };
  * still holds it right before it writes the registry entry. The registry
  * itself is changed with update(), so other entries always stay.
  */
-function withRegistryLock<T>(kind: RegistryKind, task: (lease: RegistryLease) => Promise<T>): Promise<T> {
+export function withRegistryLock<T>(kind: RegistryKind, task: (lease: RegistryLease) => Promise<T>): Promise<T> {
   const queues = registryGlobals().queues;
   const locked = () => withLease(kind, task);
   const run = (queues.get(kind) ?? Promise.resolve()).then(locked, locked);

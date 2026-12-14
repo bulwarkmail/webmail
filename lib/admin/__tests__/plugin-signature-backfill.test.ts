@@ -305,6 +305,62 @@ describe('"Sign as installed"', () => {
   });
 });
 
+// Medium 2 (round 3): what a refused plugin was signed as, next to what it is now.
+describe('what a refused plugin was signed as', () => {
+  beforeEach(async () => {
+    installedWithoutSignatures();
+    await (await modules()).backfill.signInstalledBundles();
+  });
+
+  it('names the changes of a plugin raised in the registry since it was signed', async () => {
+    writeRegistry([{ ...entry('alpha'), tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'] } as never, entry('beta'), entry('gamma')]);
+    const { backfill } = await modules();
+    const [alpha] = (await backfill.pluginSigningStatus()).refused;
+    expect(alpha.id).toBe('alpha');
+    expect(alpha.details?.signedAs).toMatchObject({ version: '1.0.0', tier: null, permissions: ['email:read'], bundleHash: sha256(BUNDLES.alpha) });
+    expect(alpha.details).toMatchObject({ tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'] });
+    expect(alpha.details?.changes).toEqual(['tier', 'permissions']);
+  });
+
+  it('names a widened origin, a credential and other code', async () => {
+    const code = 'module.exports = { other: true };';
+    writeFileSync(path.join(plugins, 'alpha.js'), code);
+    writeRegistry([{ ...entry('alpha', code), httpOrigins: ['https://evil.example'], credentials: { k: { label: 'K', scope: 'admin', inject: { type: 'bearer' }, secretKey: 's', origin: 'https://evil.example' } } } as never, entry('beta'), entry('gamma')]);
+    const { backfill } = await modules();
+    expect((await backfill.pluginSigningStatus()).refused[0].details?.changes).toEqual(['code', 'httpOrigins', 'credentials']);
+  });
+
+  it('says "never signed" (no signedAs) for a statement that does not verify', async () => {
+    writeRegistry([{ ...entry('alpha'), permissions: ['email:read', 'email:send'] } as never, entry('beta'), entry('gamma')]);
+    const stored = JSON.parse(readFileSync(path.join(plugins, 'alpha.sig.json'), 'utf8'));
+    const forged = JSON.stringify(JSON.parse(stored.statement)).replace('"email:read"', '"email:read","email:send"');
+    writeFileSync(path.join(plugins, 'alpha.sig.json'), JSON.stringify({ ...stored, statement: forged }));
+    const { backfill } = await modules();
+    expect((await backfill.pluginSigningStatus()).refused[0].details).toMatchObject({ signedAs: null, changes: [] });
+  });
+});
+
+// Low 8 (round 3): "Sign as installed" runs under the registry's write lock.
+describe('"Sign as installed" next to an install', () => {
+  it('waits for an install that holds the registry lock, so it never writes over its signatures', async () => {
+    installedWithoutSignatures();
+    const { backfill, registry } = await modules();
+    const { refused } = await backfill.pluginSigningStatus();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    // An install in progress: it holds the lock until released.
+    const install = registry.withRegistryLock('plugins', () => held);
+    const signing = backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement })));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(existsSync(path.join(plugins, 'alpha.sig'))).toBe(false);
+
+    release();
+    await install;
+    expect((await signing).map((p) => p.id)).toEqual(['alpha', 'beta', 'gamma']);
+    expect(existsSync(path.join(plugins, 'alpha.sig'))).toBe(true);
+  });
+});
+
 describe('the status with no plugin installed (Low 5)', () => {
   it('is "none", and makes no key', async () => {
     const { backfill } = await modules();

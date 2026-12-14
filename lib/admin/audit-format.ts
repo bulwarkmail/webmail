@@ -61,6 +61,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'plugin.install': 'Plugin installed',
   'plugin.update': 'Plugin updated',
   'plugin.rollback': 'Plugin rolled back',
+  'plugin.sign-as-installed': 'Plugins signed as installed',
   'plugin.delete': 'Plugin removed',
   'plugin.approval': 'Plugin approved',
   'plugin.approval.revoke': 'Plugin approval withdrawn',
@@ -119,6 +120,10 @@ export function formatAuditDetail(detail: Record<string, unknown> | null | undef
     return shorten(detail.changes.map((c: { key?: unknown }) => String(c?.key)).join(', '));
   }
   if (detail.restrictionCount !== undefined) return `${detail.restrictionCount} restriction(s)`;
+  // plugin.sign-as-installed: the plugins and versions (the entry keeps their code hashes too).
+  if (Array.isArray(detail.plugins)) {
+    return shorten(detail.plugins.map((p: { id?: unknown; version?: unknown }) => `${String(p?.id)} ${String(p?.version)}`).join(', '));
+  }
   // Anything else: its fields as "name: value", not the raw entry.
   return shorten(Object.entries(detail).map(([name, value]) => `${name}: ${show(value)}`).join(', '));
 }

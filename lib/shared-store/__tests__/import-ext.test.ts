@@ -31,6 +31,7 @@ import {
 let dir: string;
 const pem = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
 const PQ_KEY = `{"alg":"mldsa65-ed25519","secretKey":"${Buffer.alloc(64, 5).toString('base64')}"}\n`;
+const MARKER = JSON.stringify({ ed25519: true, hybridKey: 'f'.repeat(32) });
 
 const FILES: Record<string, string | Buffer> = {
   'config/plugins/registry.json': JSON.stringify({ plugins: [{ id: 'demo', version: '1.1.0' }] }, null, 2),
@@ -47,6 +48,7 @@ const FILES: Record<string, string | Buffer> = {
   'config/branding/faviconUrl.png': Buffer.from([0x89, 0x50, 0x4e, 0x47]),
   'config/plugin-signing.key': pem,
   'config/plugin-signing-pq.key': PQ_KEY,
+  'config/plugin-signature-backfill.json': MARKER,
   'config/config.json': JSON.stringify({ appName: 'not part of ext' }),
   'state/directory-keyrings.json': JSON.stringify({ 'https://extensions.bulwarkmail.org': '2026-10-20T00:00:00.000Z' }),
 };
@@ -101,6 +103,7 @@ describe('importing plugins, themes and branding into the shared store', () => {
       'directory-keyrings': 1,
       'plugin-signing-key': 1,
       'plugin-signing-key-pq': 1,
+      'plugin-signature-backfill': 1,
     });
 
     expect(await text(pluginDocs(), 'demo.js')).toBe('v2()');
@@ -112,6 +115,8 @@ describe('importing plugins, themes and branding into the shared store', () => {
     expect(await text(directoryKeyringDocs(), 'directory-keyrings.json')).toContain('2026-10-20');
     expect(await getStore().kv.get('plugin-signing-key')).toBe(pem);
     expect(await getStore().kv.get('plugin-signing-key-pq')).toBe(PQ_KEY);
+    // The signing pass's marker goes with the keys, or the first start in shared mode runs the pass again.
+    expect(await getStore().kv.get('plugin-signature-backfill')).toBe(MARKER);
     // Nothing outside this part came along.
     expect(await pluginApprovalDocs().get('config.json')).toBeNull();
 
@@ -127,7 +132,7 @@ describe('importing plugins, themes and branding into the shared store', () => {
     rmSync(path.join(dir, 'config'), { recursive: true, force: true });
     rmSync(path.join(dir, 'state'), { recursive: true, force: true });
     const written = await exportSharedData(exportSteps);
-    expect(written).toMatchObject({ plugins: 5, themes: 3, branding: 1, 'plugin-signing-key': 1, 'plugin-signing-key-pq': 1, 'directory-keyrings': 1 });
+    expect(written).toMatchObject({ plugins: 5, themes: 3, branding: 1, 'plugin-signing-key': 1, 'plugin-signing-key-pq': 1, 'plugin-signature-backfill': 1, 'directory-keyrings': 1 });
 
     const bytesOnly = (snap: Record<string, string>) =>
       Object.fromEntries(Object.entries(snap).filter(([f]) => !f.endsWith('config.json')).map(([f, v]) => [f, v.split(' ')[0]]));
