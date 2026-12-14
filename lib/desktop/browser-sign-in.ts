@@ -20,14 +20,13 @@
  */
 
 import { apiFetch } from '@/lib/browser-navigation';
-import { parkCookieSlot, parkRemember } from '@/lib/auth/parked-sign-in';
+import { clearDesktopClientId, parkCookieSlot, parkDesktopClientId, parkRemember } from '@/lib/auth/parked-sign-in';
 import { IS_LITE } from '@/lib/lite';
+import { addSignInPrompt, authorizationRequest } from '@/lib/oauth/authorization-request';
 import { generateCodeChallenge, generateCodeVerifier } from '@/lib/oauth/pkce';
 import { getDesktopBridge } from './bridge';
 import { desktopPolicyValue } from './policy';
 import type { DesktopBrowserSignInControls, DesktopPasswordSignInAnswer, DesktopPasswordSignInAttempt } from './types';
-
-export const DESKTOP_CLIENT_ID_KEY = 'oauth_client_id';
 
 export type DesktopBrowserSignInOutcome =
   | { kind: 'signed-in' }
@@ -196,18 +195,15 @@ export async function runDesktopBrowserSignIn(options: {
     }
 
     const verifier = generateCodeVerifier();
-    const authorizeUrl = new URL(answer.authorization_endpoint);
-    authorizeUrl.searchParams.set('response_type', 'code');
-    authorizeUrl.searchParams.set('client_id', answer.client_id);
-    authorizeUrl.searchParams.set('redirect_uri', redirectUri);
-    authorizeUrl.searchParams.set('scope', answer.scope);
-    authorizeUrl.searchParams.set('state', begun.state);
-    authorizeUrl.searchParams.set('code_challenge', await generateCodeChallenge(verifier));
-    authorizeUrl.searchParams.set('code_challenge_method', 'S256');
+    const authorizeUrl = authorizationRequest(answer.authorization_endpoint, {
+      clientId: answer.client_id,
+      redirectUri,
+      scope: answer.scope,
+      state: begun.state,
+      challenge: await generateCodeChallenge(verifier),
+    });
     // The server's page starts with the address already typed in the app.
-    if (loginHint) authorizeUrl.searchParams.set('login_hint', loginHint);
-    if (addAccount) authorizeUrl.searchParams.set('prompt', 'select_account');
-    if (fresh) authorizeUrl.searchParams.set('prompt', 'login');
+    addSignInPrompt(authorizeUrl, { loginHint, addAccount, freshLogin: fresh });
 
     const result = await auth.complete(flowId, authorizeUrl.toString());
     if (!result.ok) return failure(result.error);
@@ -217,11 +213,11 @@ export async function runDesktopBrowserSignIn(options: {
     // What the auth store's exchange reads. The code never goes near an address bar.
     parkRemember(remember);
     parkCookieSlot(slot);
-    sessionStorage.setItem(DESKTOP_CLIENT_ID_KEY, answer.client_id);
+    parkDesktopClientId(answer.client_id);
     try {
       return (await redeem(serverUrl, result.code, verifier, redirectUri)) ? { kind: 'signed-in' } : { kind: 'failed', error: 'exchange' };
     } finally {
-      sessionStorage.removeItem(DESKTOP_CLIENT_ID_KEY);
+      clearDesktopClientId();
     }
   } catch (error) {
     auth.cancel(flowId);

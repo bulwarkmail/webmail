@@ -18,6 +18,11 @@ const MOBILE_REDIRECT_URI_KEY = 'mobile_redirect_uri';
 const MOBILE_STATE_KEY = 'mobile_state';
 const SESSION_EXPIRED_KEY = 'session_expired';
 const EXPIRED_DRAFTS_UNSAVED_KEY = 'session_expired_drafts_unsaved';
+/**
+ * The client the desktop app registered at a server of the user's own: the
+ * token route needs it for the exchange (stores/auth/slot-credentials.ts).
+ */
+export const DESKTOP_CLIENT_ID_KEY = 'oauth_client_id';
 
 /** A code flow the browser runs itself, with PKCE (the provider's page, then the callback). */
 interface ClientOAuthFlow {
@@ -169,6 +174,15 @@ export function takeRedirectAfterLogin(fallback: string): string {
     }
   } catch { /* sessionStorage may be unavailable */ }
   return fallback;
+}
+
+/** Only while the desktop app's browser sign-in redeems its code. */
+export function parkDesktopClientId(clientId: string): void {
+  sessionStorage.setItem(DESKTOP_CLIENT_ID_KEY, clientId);
+}
+
+export function clearDesktopClientId(): void {
+  sessionStorage.removeItem(DESKTOP_CLIENT_ID_KEY);
 }
 
 /** The session ended without the user signing out: the login page says so. */
