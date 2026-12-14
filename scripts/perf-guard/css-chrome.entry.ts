@@ -5,8 +5,10 @@
 
 import {
   emailIframeCsp,
+  sanitizeComposerIslandHtml,
   sanitizeEmailBodyForIframe,
   sanitizeEmailHtml,
+  sanitizePluginBodyHtml,
   sanitizeEmailHtmlForPreview,
   sanitizeSignatureHtmlForPreview,
 } from '@/lib/email-sanitization';
@@ -20,7 +22,9 @@ declare global {
 
 const api = {
   emailIframeCsp,
+  sanitizeComposerIslandHtml,
   sanitizeEmailBodyForIframe,
+  sanitizePluginBodyHtml,
   sanitizeEmailHtml,
   sanitizeEmailHtmlForPreview,
   sanitizeSignatureHtmlForPreview,

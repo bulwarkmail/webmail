@@ -8,7 +8,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   testMatch: /css-chrome\.spec\.ts$/,
-  timeout: 600_000,
+  timeout: 1_500_000,
   retries: 0,
   workers: 1,
   reporter: "list",

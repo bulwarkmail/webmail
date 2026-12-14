@@ -61,6 +61,56 @@ const SHEETS: string[] = [
   '@import "X";', '@import url(X);',
 ];
 
+/**
+ * The generated cases: each image function around each kind of argument
+ * that may carry an address, as a style attribute, as a sheet and, where
+ * the argument comes from a custom property, inherited from a parent. A
+ * new kind of argument is one row. `X` stands for the address; `sheet` is
+ * written before the rule (it can't be inline), `prop` is set on the same
+ * element or on its parent.
+ */
+const WRAPPERS: Array<(arg: string) => string> = [
+  (arg) => `image-set(${arg} 1x)`,
+  (arg) => `-webkit-image-set(${arg} 1x)`,
+  (arg) => `image(${arg})`,
+  (arg) => `cross-fade(${arg} 50%, url(cid:x))`,
+  (arg) => `src(${arg})`,
+  (arg) => arg,
+];
+const ARGUMENTS: Array<{ arg: string; prop?: string; sheet?: string }> = [
+  { arg: '"X"' },
+  { arg: 'url("X" crossorigin(anonymous))' },
+  { arg: 'url("X" --m())' },
+  { arg: 'var(--s)', prop: '--s:"X"' },
+  { arg: 'var(--nope, "X")' },
+  { arg: 'env(--nope, "X")' },
+  { arg: 'inherit(--s, "X")', prop: '--s:"X"' },
+  { arg: 'if(media(all): "X"; else: "X")' },
+  { arg: 'if(supports(display:block): "X"; else: "X")' },
+  { arg: 'if(style(--c:1): "X"; else: "X")', prop: '--c:1' },
+  { arg: '--f()', sheet: '@function --f() { result: "X"; }' },
+  { arg: '--f()', sheet: '@function --g() { result: "X"; } @function --f() { result: --g(); }' },
+  { arg: '--f("X")', sheet: '@function --f(--a) { result: var(--a); }' },
+  { arg: 'linear-gradient(red, blue), "X"' },
+  { arg: 'unknown-function("X")' },
+];
+
+/** The generated cases as whole messages. */
+function generated(): string[] {
+  const out: string[] = [];
+  for (const { arg, prop, sheet } of ARGUMENTS) {
+    for (const wrap of WRAPPERS) {
+      const declaration = `background-image:${wrap(arg)}`;
+      const own = prop ? `${prop};${declaration}` : declaration;
+      out.push(`<style>${sheet ?? ''} .a{${own}}</style><p class="a">x</p>`);
+      if (!sheet) out.push(`<p class="a" style='${own.replace(/'/g, "&#39;")}'>x</p>`);
+      if (prop) out.push(`<div style='${prop}'><p class="a" style='${declaration.replace(/'/g, "&#39;")}'>x</p></div>`);
+      else if (sheet) out.push(`<style>${sheet}</style><p class="a" style='${declaration.replace(/'/g, "&#39;")}'>x</p>`);
+    }
+  }
+  return out;
+}
+
 /** Whole messages; `X` stands for the address. */
 const MESSAGES: string[] = [
   `<div style='--s:"X"'><p class="a" style='background-image:image-set(var(--s) 1x)'>x</p></div>`,
@@ -107,6 +157,9 @@ function inputs(): Array<{ label: string; html: string }> {
   SHEETS.forEach((shape, k) => {
     for (const { where, text } of both(shape, `s${k}`)) out.push({ label: `sheet ${k} ${where}: ${text}`, html: `<style>${text}</style><p class="a">x</p>` });
   });
+  generated().forEach((shape, k) => {
+    for (const { where, text } of both(shape, `g${k}`)) out.push({ label: `generated ${k} ${where}: ${text}`, html: text });
+  });
   MESSAGES.forEach((shape, k) => {
     for (const { where, text } of both(shape, `m${k}`)) out.push({ label: `message ${k} ${where}: ${text}`, html: text });
   });
@@ -130,6 +183,9 @@ async function sanitized(page: Page): Promise<Shown[]> {
       out.push({ label, context: "signature preview", csp: "app", html: css.sanitizeSignatureHtmlForPreview(html) });
       out.push({ label, context: "parked", csp: "app", html: css.parkRemoteResources(quote).html });
       out.push({ label, context: "parked, proxied", csp: "app", html: css.parkRemoteResources(quote, proxy).html });
+      // The quoted original in the composer, and a plugin's body in the app's page.
+      out.push({ label, context: "composer island", csp: "app", html: css.parkRemoteResources(css.sanitizeComposerIslandHtml(quote)).html });
+      out.push({ label, context: "plugin body", csp: "app", html: css.sanitizePluginBodyHtml(html) });
     }
     return out;
   }, { messages: inputs(), proxy: PROXY });

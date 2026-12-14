@@ -2,24 +2,24 @@ name: "CI: Mail CSS in Chromium"
 
 # What a mail's CSS loads after the sanitizer, judged by Chromium itself
 # (scripts/perf-guard/css-chrome.spec.ts): the shapes the unit tests' CSS
-# parser can't see. Runs when the sanitizer's CSS passes change, and nightly.
+# parser can't see. Runs when lib/ or the lockfile changes, and nightly.
 
 on:
   push:
     paths:
-      - lib/style-declarations.ts
-      - lib/email-external-resources.ts
-      - lib/email-sanitization.ts
-      - lib/email-policy-css.ts
+      # The spec bundles the sanitizer and what it imports from lib/, and a
+      # DOMPurify or Playwright bump changes what it runs.
+      - lib/**
       - scripts/perf-guard/css-chrome.*
+      - package-lock.json
       - .github/workflows/css-chrome.yml
   pull_request:
     paths:
-      - lib/style-declarations.ts
-      - lib/email-external-resources.ts
-      - lib/email-sanitization.ts
-      - lib/email-policy-css.ts
+      # The spec bundles the sanitizer and what it imports from lib/, and a
+      # DOMPurify or Playwright bump changes what it runs.
+      - lib/**
       - scripts/perf-guard/css-chrome.*
+      - package-lock.json
       - .github/workflows/css-chrome.yml
   schedule:
     - cron: "17 3 * * *"
@@ -34,7 +34,7 @@ jobs:
   css-chrome:
     name: Mail CSS in Chromium
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
