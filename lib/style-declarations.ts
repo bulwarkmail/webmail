@@ -294,9 +294,19 @@ function newScan(): DeclarationScan {
   return { text: '', property: '', incomplete: false, atRule: false, functions: [], urls: [], imageStrings: [], plain: '' };
 }
 
+/**
+ * The text as the tokenizer gets it (CSS Syntax 3, 3.3): a NUL is read as
+ * U+FFFD. Both are one code unit, so every position stays where it was.
+ * Line breaks stay as written; the token step reads CR and form feed as
+ * line breaks itself.
+ */
+function preprocessed(css: string): string {
+  return css.includes('\u0000') ? css.split('\u0000').join('�') : css;
+}
+
 /** The declarations of a style attribute, split where the browser splits them. */
 export function scanDeclarations(style: string): DeclarationScan[] {
-  const s = style;
+  const s = preprocessed(style);
   const out: DeclarationScan[] = [];
   let scan = newScan();
   let start = 0;
@@ -310,7 +320,7 @@ export function scanDeclarations(style: string): DeclarationScan[] {
 
   const finish = (end: number) => {
     if (stack.length > 0) scan.incomplete = true;
-    scan.text = s.slice(start, end);
+    scan.text = style.slice(start, end);
     scan.plain = plain;
     out.push(scan);
     scan = newScan();
@@ -524,7 +534,7 @@ const startsStatements = (frame: RefFrame) => frame.closer === 0 || frame.closer
  * the end of the text, where the browser ends the at-rule.
  */
 export function cssReferences(css: string): CssReference[] {
-  const s = css;
+  const s = preprocessed(css);
   const out: CssReference[] = [];
   // Imports whose statement hasn't ended yet, with the bracket depth they
   // stand at. A closing bracket settles the deeper ones, so the stack is
