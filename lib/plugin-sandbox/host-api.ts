@@ -62,13 +62,13 @@ import { generateUUID } from '../utils';
 import { AddressBook, ContactCard, Email, Identity } from '../jmap/types';
 import { EncryptionAtRestConfig, PublicKeyInfo, PublicKeyInput, useAccountSecurityStore } from '@/stores/account-security-store';
 import {
-  doCalendarCreateEvent, doCalendarDeleteEvent, doCalendarGetEvent, doCalendarGetEvents,
-  doCalendarListCalendars, doCalendarUpdateEvent, doTasksCreate, doTasksDelete, doTasksGet,
+  doCalendarCreateEvent, doCalendarGetEvent, doCalendarGetEvents,
+  doCalendarListCalendars, doCalendarUpdateEvent, doTasksCreate, doTasksGet,
   doTasksAcknowledgeAlert, doTasksList, doTasksSetComplete, doTasksUpdate,
 } from './host-api-calendar';
 import {
   doIdentitiesUpdate, doTemplatesCreate, doTemplatesDelete, doTemplatesGet, doTemplatesList,
-  doTemplatesUpdate, doVacationGet, doVacationSet,
+  doTemplatesUpdate,
 } from './host-api-settings';
 import {
   doEmailArchive, doEmailGet, doEmailGetAttachment, doEmailGetRaw, doEmailList, doEmailMove, doEmailSearch, doMailboxesList,
@@ -86,7 +86,6 @@ import { closeNotice, showNotice } from './notices';
 import { requestPanel } from './panel-requests';
 import { requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
-import { requestOpenTask } from './open-task';
 import { requestOpenEmail } from './open-email';
 import { doComposerAttach, doComposerGetBody, doComposerGetSelection, doComposerGetSnapshot, doComposerReadAttachment, doComposerReplaceBody, doComposerReplaceSelection, doComposerSetSubject } from './host-api-composer';
 import { wkdAllowed } from '../outgoing-hosts';
@@ -305,8 +304,6 @@ export const PERM_PER_METHOD: Readonly<Record<string, Permission | null>> = {
   // (the task view: ui:tasks or tasks:read; the others: ui:calendar-action
   // or calendar:read).
   'ui.openCalendar': null,
-  // A task in Bulwark's task editor; ui:tasks or tasks:read, checked per call.
-  'ui.openTask': null,
   // Opening a message shows its content, as reading it does.
   'ui.openEmail': 'email:read',
   'ui.setSectionTitle': 'ui:sidebar-widget',
@@ -327,7 +324,6 @@ export const PERM_PER_METHOD: Readonly<Record<string, Permission | null>> = {
   'calendar.getEvent': 'calendar:read',
   'calendar.createEvent': 'calendar:write',
   'calendar.updateEvent': 'calendar:write',
-  'calendar.deleteEvent': 'calendar:write',
   // tasks
   'tasks.list': 'tasks:read',
   'tasks.get': 'tasks:read',
@@ -335,7 +331,6 @@ export const PERM_PER_METHOD: Readonly<Record<string, Permission | null>> = {
   'tasks.update': 'tasks:write',
   'tasks.setComplete': 'tasks:write',
   'tasks.acknowledgeAlert': 'tasks:write',
-  'tasks.delete': 'tasks:write',
   // message templates
   'templates.list': 'templates:read',
   'templates.get': 'templates:read',
@@ -344,9 +339,6 @@ export const PERM_PER_METHOD: Readonly<Record<string, Permission | null>> = {
   'templates.delete': 'templates:write',
   // sender identities: name, reply-to and signatures, never the address
   'identities.update': 'identity:write',
-  // out-of-office reply
-  'vacation.get': 'vacation:read',
-  'vacation.set': 'vacation:write',
   // reading mail: one message with its text, a page of a folder, the folders
   'email.get': 'email:read',
   'email.list': 'email:read',
@@ -2271,7 +2263,6 @@ export async function dispatchApiCall(
     case 'ui.setPageBadge': setPluginPageBadge(plugin.id, args[0], args[1]); return undefined;
     case 'ui.openPage': return requestPageNavigation(plugin.id, args[0], args[1]);
     case 'ui.openCalendar': return requestCalendarView(plugin, args[0]);
-    case 'ui.openTask': return requestOpenTask(plugin, args[0]);
     case 'ui.openEmail': return requestOpenEmail(plugin, args[0]);
     case 'ui.setSectionTitle': setSectionTitle(plugin.id, args[0]); return undefined;
     case 'ui.setSidePanel': setSidePanel(plugin.id, args[0]); return undefined;
@@ -2591,7 +2582,6 @@ export async function dispatchApiCall(
     case 'calendar.getEvent': return doCalendarGetEvent(args[0], plugin);
     case 'calendar.createEvent': return doCalendarCreateEvent(args[0], plugin.id);
     case 'calendar.updateEvent': return doCalendarUpdateEvent(args[0], args[1]);
-    case 'calendar.deleteEvent': return doCalendarDeleteEvent(args[0]);
 
     case 'tasks.list': return doTasksList(args[0]);
     case 'tasks.get': return doTasksGet(args[0]);
@@ -2599,7 +2589,6 @@ export async function dispatchApiCall(
     case 'tasks.update': return doTasksUpdate(args[0], args[1]);
     case 'tasks.setComplete': return doTasksSetComplete(args[0], args[1]);
     case 'tasks.acknowledgeAlert': return doTasksAcknowledgeAlert(args[0], args[1], args[2]);
-    case 'tasks.delete': return doTasksDelete(args[0]);
 
     case 'templates.list': return doTemplatesList();
     case 'templates.get': return doTemplatesGet(args[0]);
@@ -2608,9 +2597,6 @@ export async function dispatchApiCall(
     case 'templates.delete': doTemplatesDelete(args[0]); return undefined;
 
     case 'identities.update': return doIdentitiesUpdate(args[0], args[1]);
-
-    case 'vacation.get': return doVacationGet();
-    case 'vacation.set': return doVacationSet(args[0]);
 
     case 'email.get': return doEmailGet(args[0], args[1]);
     case 'email.list': return doEmailList(args[0]);
@@ -2655,7 +2641,3 @@ export async function dispatchApiCall(
       throw new Error(`Unhandled method "${method}"`);
   }
 }
-
-// ─── Cleanup hook for unloading plugins ───────────────────────
-
-export { cancelForPlugin as cancelPluginDialogs } from './host-dialog';

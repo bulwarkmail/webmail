@@ -23,8 +23,7 @@ import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
 import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
-import { cancelPluginDialogs } from './host-api';
-import { hasDialogFor, whenNoDialogFor } from './host-dialog';
+import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { isFillableSlot } from './slot-layout';
@@ -538,7 +537,7 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   closePluginEventStreams(pluginId);
   cancelConnectFor(pluginId);
   try { entry.background.destroy(); } catch { /* ignore */ }
-  cancelPluginDialogs(pluginId);
+  cancelForPlugin(pluginId);
   pluginErrorTracker.reset(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);

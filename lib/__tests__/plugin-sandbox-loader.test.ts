@@ -33,9 +33,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   })),
   SandboxInstance: class {},
 }));
-vi.mock('../plugin-sandbox/host-api', () => ({
-  cancelPluginDialogs: vi.fn(),
-}));
 vi.mock('../plugin-sandbox/shortcuts', () => ({
   registerShortcuts: (...args: unknown[]) => mocks.registerShortcuts(...args),
 }));
