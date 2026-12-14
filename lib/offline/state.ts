@@ -370,14 +370,6 @@ function sameStoreServer(known: string, server: string, keptFromBefore: boolean)
   return keptFromBefore && known === originOf(known) && known === originOf(server);
 }
 
-export function forgetStoreOwner(account: string): void {
-  dropOriginOnlyOwner(account);
-  const owners = readStoreOwners();
-  if (!(account in owners)) return;
-  delete owners[account];
-  writeRecord(OFFLINE_OWNERS_KEY, owners);
-}
-
 function originOf(url: string): string {
   try {
     return new URL(url).origin;

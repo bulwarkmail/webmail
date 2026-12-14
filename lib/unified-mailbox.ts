@@ -162,15 +162,6 @@ export function jmapMailboxIdOf(account: UnifiedAccountClient, mailbox: Mailbox)
 }
 
 /**
- * The condition that leaves an account's Trash and Junk out of a folder-less
- * search, or null when the account has neither folder.
- */
-export function trashAndJunkExclusion(account: UnifiedAccountClient): Record<string, unknown> | null {
-  const ids = trashAndJunkIds(account);
-  return ids.length > 0 ? { inMailboxOtherThan: ids } : null;
-}
-
-/**
  * A query without a folder (search, tag views, "All mail" search, global
  * search) for this account: `filter` AND never a team note
  * (lib/team-mailboxes/hidden-folders.ts), AND not in Trash or Junk when
