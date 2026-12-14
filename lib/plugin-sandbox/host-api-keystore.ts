@@ -124,7 +124,7 @@ async function doKeystoreCall(plugin: InstalledPlugin, method: string, args: unk
   // way one of its own dialogs does, so a card's PIN during onRenderEmailBody doesn't
   // count towards auto-disable. Not for a list: it never touches a card, and a plugin
   // shouldn't be able to stop the timer with it. The hold has an absolute deadline
-  // (plugin-hooks.ts), and the shell gives up on a stuck call before that.
+  // (plugin-hook-bus.ts), and the shell gives up on a stuck call before that.
   const release = method === 'keystore.list' ? () => {} : holdForUser(plugin.id);
   try {
     return await run();

@@ -11,8 +11,9 @@ import {
   keyboardHooks, appLifecycleHooks, accountSecurityHooks,
   sidebarAppHooks, avatarHooks, renderHooks, routerHooks,
   messageListTabHooks,
-  removeAllPluginHooks, pluginErrorTracker, setHookDialogGate,
+  removeAllPluginHooks,
 } from '../plugin-hooks';
+import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
 import { emailToReadView } from '../plugin-projection';

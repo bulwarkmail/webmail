@@ -5,7 +5,8 @@ import {
   isPluginActive,
   deactivateAllPlugins,
 } from '../plugin-loader';
-import { clearAllHooks, pluginErrorTracker } from '../plugin-hooks';
+import { clearAllHooks } from '../plugin-hooks';
+import { pluginErrorTracker } from '../plugin-hook-bus';
 
 beforeEach(() => {
   clearAllHooks();

@@ -431,7 +431,8 @@ describe('setSandboxLocale', () => {
 
 describe('failing hooks', () => {
   it('turns a plugin off on its third failure, not its second', async () => {
-    const { emailHooks, pluginErrorTracker } = await import('../plugin-hooks');
+    const { emailHooks } = await import('../plugin-hooks');
+    const { pluginErrorTracker } = await import('../plugin-hook-bus');
     const { setupSandboxAutoDisable } = await import('../plugin-sandbox/loader');
     const markAutoDisabled = vi.fn();
     setSandboxStoreAccessor({ setPluginStatus: () => {}, markAutoDisabled });
