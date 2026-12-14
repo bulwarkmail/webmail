@@ -127,6 +127,9 @@ async function attemptLogin(
           result.detail !== undefined ? { error: 'token_exchange_failed', detail: result.detail } : { error: 'token_exchange_failed' },
           { status: 502 },
         );
+      default:
+        // A failure without its own answer is still one: never the success path below.
+        return NextResponse.json({ error: 'login_failed' }, { status: 502 });
     }
   }
 

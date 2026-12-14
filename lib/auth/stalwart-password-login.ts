@@ -336,6 +336,9 @@ async function requestLoginCode(
         rejection: outcome.error,
         ...(opts.trusted ? { detail: [outcome.error, outcome.description].filter(Boolean).join(': ') } : {}),
       };
+    default:
+      // An answer without its own case is no code.
+      return { ok: false, error: 'login_failed' };
   }
 }
 
