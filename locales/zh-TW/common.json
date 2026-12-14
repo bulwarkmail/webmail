@@ -77,7 +77,7 @@
       "token_exchange_failed": "密碼與驗證碼已通過，但郵件伺服器拒絕為此應用程式建立工作階段。請聯絡管理員檢查其 OAuth 用戶端設定。",
       "login_refused": "郵件伺服器在檢查你的驗證碼之前拒絕了這次登入。請要求管理員檢查 OAuth 用戶端設定。",
       "primary_sign_in_required": "請先登入你的主要帳號。此伺服器只能作為額外帳號新增。",
-      "server_too_old": "此伺服器執行的是 Stalwart 0.16。Bulwark 需要 Stalwart 1.0.3 或更新版本。請更新 Stalwart，或在那之前使用 Bulwark 1.22。"
+      "server_too_old": "此伺服器執行的 Stalwart 版本低於 1.0.3。Bulwark 需要 Stalwart 1.0.3 或更新版本。請更新 Stalwart，或在那之前使用 Bulwark 1.22。"
     },
     "show_password": "顯示密碼",
     "hide_password": "隱藏密碼",

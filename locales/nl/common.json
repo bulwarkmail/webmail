@@ -77,7 +77,7 @@
       "token_exchange_failed": "Uw wachtwoord en code zijn geaccepteerd, maar de mailserver weigerde een sessie voor deze app te starten. Vraag uw beheerder de OAuth-clientinstellingen te controleren.",
       "login_refused": "De mailserver weigerde deze aanmelding voordat uw code werd gecontroleerd. Vraag uw beheerder de OAuth-clientinstellingen te controleren.",
       "primary_sign_in_required": "Meld je eerst aan bij je hoofdaccount. Deze server kan alleen als extra account worden toegevoegd.",
-      "server_too_old": "Deze server draait Stalwart 0.16. Bulwark heeft Stalwart 1.0.3 of nieuwer nodig. Werk Stalwart bij, of gebruik tot dan Bulwark 1.22."
+      "server_too_old": "Deze server draait een Stalwart ouder dan 1.0.3. Bulwark heeft Stalwart 1.0.3 of nieuwer nodig. Werk Stalwart bij, of gebruik tot dan Bulwark 1.22."
     },
     "show_password": "Wachtwoord tonen",
     "hide_password": "Wachtwoord verbergen",

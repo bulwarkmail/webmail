@@ -77,7 +77,7 @@
       "token_exchange_failed": "Parolanız ve kodunuz kabul edildi ancak posta sunucusu bu uygulama için oturum başlatmayı reddetti. Yöneticinizden OAuth istemci ayarlarını kontrol etmesini isteyin.",
       "login_refused": "Posta sunucusu kodunuzu denetlemeden bu oturum açmayı reddetti. Yöneticinizden OAuth istemci ayarlarını denetlemesini isteyin.",
       "primary_sign_in_required": "Önce ana hesabınızda oturum açın. Bu sunucu yalnızca ek hesap olarak eklenebilir.",
-      "server_too_old": "Bu sunucu Stalwart 0.16 çalıştırıyor. Bulwark, Stalwart 1.0.3 veya daha yenisini gerektirir. Stalwart'ı güncelleyin ya da o zamana kadar Bulwark 1.22'yi kullanın."
+      "server_too_old": "Bu sunucu 1.0.3'ten eski bir Stalwart çalıştırıyor. Bulwark, Stalwart 1.0.3 veya daha yenisini gerektirir. Stalwart'ı güncelleyin ya da o zamana kadar Bulwark 1.22'yi kullanın."
     },
     "show_password": "Şifreyi göster",
     "hide_password": "Şifreyi gizle",

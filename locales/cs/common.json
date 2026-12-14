@@ -77,7 +77,7 @@
       "token_exchange_failed": "Heslo a kód byly přijaty, ale poštovní server odmítl pro tuto aplikaci zahájit relaci. Požádejte správce o kontrolu nastavení klienta OAuth.",
       "login_refused": "Poštovní server toto přihlášení odmítl dříve, než ověřil váš kód. Požádejte správce, aby zkontroloval nastavení klienta OAuth.",
       "primary_sign_in_required": "Nejdřív se přihlaste ke svému hlavnímu účtu. Tento server lze přidat jen jako další účet.",
-      "server_too_old": "Tento server používá Stalwart 0.16. Bulwark potřebuje Stalwart 1.0.3 nebo novější. Aktualizujte Stalwart, nebo do té doby používejte Bulwark 1.22."
+      "server_too_old": "Tento server používá Stalwart starší než 1.0.3. Bulwark potřebuje Stalwart 1.0.3 nebo novější. Aktualizujte Stalwart, nebo do té doby používejte Bulwark 1.22."
     },
     "show_password": "Zobrazit heslo",
     "hide_password": "Skrýt heslo",

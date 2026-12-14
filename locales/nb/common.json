@@ -77,7 +77,7 @@
       "token_exchange_failed": "Passordet og koden ble godtatt, men e-postserveren nektet å starte en økt for denne appen. Be administratoren din om å sjekke OAuth-klientinnstillingene.",
       "login_refused": "E-postserveren avviste denne påloggingen før den sjekket koden din. Be administratoren din om å sjekke OAuth-klientinnstillingene.",
       "primary_sign_in_required": "Logg først inn på hovedkontoen din. Denne serveren kan bare legges til som en ekstra konto.",
-      "server_too_old": "Denne serveren kjører Stalwart 0.16. Bulwark trenger Stalwart 1.0.3 eller nyere. Oppdater Stalwart, eller bruk Bulwark 1.22 inntil da."
+      "server_too_old": "Denne serveren kjører en Stalwart som er eldre enn 1.0.3. Bulwark trenger Stalwart 1.0.3 eller nyere. Oppdater Stalwart, eller bruk Bulwark 1.22 inntil da."
     },
     "show_password": "Vis passord",
     "hide_password": "Skjul passord",
