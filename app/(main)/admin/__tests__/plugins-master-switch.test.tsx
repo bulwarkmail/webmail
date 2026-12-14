@@ -209,10 +209,11 @@ describe('the plugin signing notices', () => {
   it('signs one row at a time, and all at once only the rows the server marks for it, named in the question', async () => {
     await notices({ ...OK, refused: [NOTES, RAISED, WEB, UNVERIFIABLE, TODO] });
     expect(screen.getAllByRole('button', { name: 'Sign as installed' })).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign 2 plugins without access to user data as installed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign 2 plugins with no permission to read, send or change data' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toMatch(/Notes: Default: runs in the strict sandbox\. Permissions: Add buttons to toolbars \(ui:toolbar\)\./);
-    expect(dialog.textContent).toMatch(/None of them reads mail, contacts, files or settings/);
+    expect(dialog.textContent).toMatch(/None of them has a permission that reads, sends or changes the user's data/);
+    expect(dialog.textContent).toMatch(/Like every plugin, they still see which page is open/);
     expect(dialog.textContent).toMatch(/Todo: Default: runs in the strict sandbox/);
     expect(dialog.textContent).not.toMatch(/Alpha|Web:|Beta/);
     expect(dialog.textContent).toMatch(/only right after the upgrade to this version\./);
@@ -231,7 +232,7 @@ describe('the plugin signing notices', () => {
 
   it('signs a row as installed after one confirmation, sending back what it showed', async () => {
     await notices({ ...OK, refused: [NOTES] });
-    expect(screen.queryByRole('button', { name: /without access to user data/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /no permission to read, send or change data/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(writes()).toEqual([]);

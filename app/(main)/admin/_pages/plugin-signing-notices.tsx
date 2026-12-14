@@ -148,7 +148,7 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
   if (status.state === 'broken') return <Notice id="plugin-signing-broken-banner" text={`Plugin signing doesn't work: ${status.message}`} />;
 
   // Signed together only what the server marks for it (RefusedPlugin.bulk): no signature files, the
-  // default tier, nothing beyond the app, and permissions that hand the plugin no user data.
+  // default tier, nothing beyond the app, and no permission that reads, sends or changes user data.
   const bulk = status.refused.filter((p) => p.details?.bulk);
   /** Everything a signature would cover that reaches beyond the app, in words. */
   const inWords = (p: RefusedPlugin) => {
@@ -193,8 +193,8 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
     const question: Question = plugins.length === 1
       ? oneQuestion(plugins[0])
       : {
-          title: `Sign ${plugins.length} plugins without access to user data as installed?`,
-          message: `${plugins.map(inWords).join(' ')} None of them reads mail, contacts, files or settings, sends anything or reaches beyond the app. Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade to this version.`,
+          title: `Sign ${plugins.length} plugins with no permission to read, send or change data?`,
+          message: `${plugins.map(inWords).join(' ')} None of them has a permission that reads, sends or changes the user's data, or reaches beyond the app. Like every plugin, they still see which page is open (with message and contact ids and Files folder names) and the app's error messages. Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade to this version.`,
           confirmText: 'Sign as installed',
           cancelText: 'Cancel',
         };
@@ -240,7 +240,7 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
           </ul>
           {bulk.length > 1 && (
             <Button className="mt-3 ml-6" variant="outline" size="sm" disabled={signing} onClick={() => void sign(bulk)}>
-              Sign {bulk.length} plugins without access to user data as installed
+              Sign {bulk.length} plugins with no permission to read, send or change data
             </Button>
           )}
         </div>

@@ -313,7 +313,12 @@ async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ re
 /**
  * Which permissions a plugin may hold and still be signed together with
  * others, for "Sign as installed". `together`: it shows something or opens
- * the composer for the user, and receives no user data. `alone`: it receives
+ * the composer for the user, and the permission hands it no user data: no
+ * content, no count over the user's mail, no search. Every plugin still gets
+ * what the implicit ui:observe and app:lifecycle carry (the page path with
+ * message, contact and folder ids or names, the app's error messages), so
+ * none is free of user data; the rule says "no permission that reads, sends
+ * or changes user data", not "no user data". `alone`: it receives
  * the user's data, sends, writes, changes the account or what the user sees,
  * or needs the privileged tier; such a plugin is signed on its own, after the
  * admin read its row. Data a plugin can read can leave the app without any
@@ -337,7 +342,6 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'ui:email-details': 'together',
   'ui:download-file': 'together',
   'ui:notices': 'together',
-  'ui:message-list-tabs': 'together',
   'ui:composer-toolbar': 'together',
   'ui:composer-sidebar': 'together',
   'ui:sidebar-widget': 'together',
@@ -377,6 +381,8 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'ui:notifications': 'alone',
   // The keys of the app's shortcuts as the user presses them.
   'ui:keyboard': 'alone',
+  // Tabs with any search and their unread counts: a count over the user's mail for any question.
+  'ui:message-list-tabs': 'alone',
   // Sends or moves data out.
   'email:send': 'alone',
   'email:raw-send': 'alone',
@@ -413,13 +419,18 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
 /**
  * Whether a plugin may be signed together with others, without a question of
  * its own: the default tier, no embeds, web origins, API paths or
- * credentials, and only permissions that receive no user data
+ * credentials, and no permission that reads, sends or changes user data
  * (SIGNING_TOGETHER). Everything else needs the admin to read its row.
  */
 function mayBeSignedTogether(shape: PluginShape): boolean {
   return shape.tier !== 'privileged'
     && shape.credentials.length === 0 && shape.httpOrigins.length === 0 && shape.apiPostPaths.length === 0 && shape.frameOrigins.length === 0
-    && shape.permissions.every((p) => Object.hasOwn(SIGNING_TOGETHER, p) && SIGNING_TOGETHER[p as Permission] === 'together');
+    && shape.permissions.every(signsTogether);
+}
+
+/** Whether a plugin holding `permission` may be signed together with others (SIGNING_TOGETHER). */
+export function signsTogether(permission: string): boolean {
+  return Object.hasOwn(SIGNING_TOGETHER, permission) && SIGNING_TOGETHER[permission as Permission] === 'together';
 }
 
 async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
