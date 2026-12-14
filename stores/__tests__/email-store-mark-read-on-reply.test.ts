@@ -68,6 +68,18 @@ describe('marking a replied or forwarded message read (#1756)', () => {
     expect(state.mailboxes[0].unreadEmails).toBe(2);
   });
 
+  it('still marks a message replied whose id another account listed shares, without touching the rows', async () => {
+    const namesake = { ...unreadRow, sourceClientAccountId: 'login-b', sourceAccountId: 'other' } as Email;
+    useEmailStore.setState({ emails: [unreadRow, namesake] });
+
+    await useEmailStore.getState().markEmailKeyword(client, 'm1', '$answered');
+
+    expect(client.batchUpdateKeywords).toHaveBeenCalledTimes(1);
+    expect(client.batchUpdateKeywords.mock.calls[0].slice(0, 2)).toEqual([['m1'], { 'keywords/$answered': true, 'keywords/$seen': true }]);
+    expect(client.getThread).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().emails.map((row) => row.keywords)).toEqual([{}, {}]);
+  });
+
   it('leaves the message unread when the setting is off', async () => {
     useSettingsStore.setState({ markReadOnReply: false } as never);
     const earlier = { ...unreadRow, id: 'older', receivedAt: '2026-11-17T09:00:00Z' };
