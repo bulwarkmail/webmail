@@ -3,7 +3,7 @@ import { applyNewTabToAnchor } from './email-links';
 import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
-import { dropStyleDeclarations } from './style-declarations';
+import { dropStyleDeclarations, plainDeclaration, type DeclarationScan } from './style-declarations';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -40,14 +40,39 @@ export const EMAIL_SANITIZE_CONFIG = {
 };
 
 /**
- * Style that runs script in browsers long gone (IE's expression()) or names
- * a script URL. No browser the app supports acts on either, and no mail
- * needs them: dropped so the output holds what the sanitizer promises.
+ * Whether a style attribute could hold script at all: anything that hides
+ * words (an escape, a comment) or the words themselves once the tab and
+ * line breaks a URL parser drops are gone. Most styles have none of it, and
+ * then the attribute isn't read further.
  */
-const SCRIPT_IN_STYLE = /expression\s*\(|url\s*\(\s*["']?\s*(?:javascript|vbscript):/i;
+function mayRunScript(style: string): boolean {
+  if (style.includes('\\') || style.includes('/*')) return true;
+  const lower = style.toLowerCase();
+  if (lower.includes('expression')) return true;
+  return (/[\t\n\r]/.test(lower) ? lower.replace(/[\t\n\r]/g, '') : lower).includes('script');
+}
+
+/** A URL naming script, read as a URL parser reads it: tab and line breaks out, leading controls and spaces trimmed. */
+function isScriptUrl(url: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /^(?:javascript|vbscript):/i.test(url.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, ''));
+}
+
+/**
+ * Style that runs script in browsers long gone (IE's expression(), also
+ * split by a comment as IE read it) or names a script URL. No browser the
+ * app supports acts on either, and no mail needs them: dropped so the output
+ * holds what the sanitizer promises. Decided on the declaration as the
+ * browser tokenizes it, so the same words inside a quoted string stay.
+ */
+function runsScript(declaration: DeclarationScan): boolean {
+  return /expression\s*\(/i.test(declaration.plain) || declaration.urls.some(isScriptUrl);
+}
 
 function restrictScriptInStyle(node: Element): void {
-  dropStyleDeclarations(node, (plain) => SCRIPT_IN_STYLE.test(plain));
+  const style = node.getAttribute('style');
+  if (!style || !mayRunScript(style)) return;
+  dropStyleDeclarations(node, runsScript);
 }
 
 /**
@@ -361,7 +386,7 @@ function restrictPluginResources(node: Element): void {
       return;
     }
   }
-  dropStyleDeclarations(node, styleLoadsFromElsewhere);
+  dropStyleDeclarations(node, (declaration) => styleLoadsFromElsewhere(plainDeclaration(declaration.text)));
 }
 
 export function sanitizePluginBodyHtml(html: string): string {

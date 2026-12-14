@@ -75,7 +75,27 @@ export function styleElementText(css: string): string {
 
 // A url() token also ends at the end of the declaration list: a style
 // attribute's last `url(https://t` needs no closing parenthesis.
-const CSS_URL_PATTERN = /url\(\s*(['"]?)([^)]*?)\1\s*(?:\)|$)/gi;
+const CSS_URL_BODY = /url\(([^)]*)(?:\)|$)/gi;
+
+/**
+ * `css.replace(CSS_URL_PATTERN, (full, quote, inner) => ...)` for every
+ * url(): `inner` is the address without the whitespace around it and
+ * without its quotes when they pair up. The body is matched once and taken
+ * apart in code: a pattern that also matched the whitespace and quotes took
+ * time quadratic in a long unclosed url().
+ */
+const CSS_URL_PATTERN = {
+  [Symbol.replace](css: string, replacer: (full: string, quote: string, inner: string) => string): string {
+    return css.replace(CSS_URL_BODY, (full: string, body: string) => {
+      const trimmed = body.trim();
+      const quote = trimmed[0];
+      if ((quote === '"' || quote === "'") && trimmed.length > 1 && trimmed.endsWith(quote)) {
+        return replacer(full, quote, trimmed.slice(1, -1));
+      }
+      return replacer(full, '', trimmed);
+    });
+  },
+};
 // image-set() takes plain strings as well as url()s.
 const CSS_IMAGE_SET_PATTERN = /(?:-webkit-)?image-set\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi;
 const CSS_STRING_PATTERN = /(['"])(.*?)\1/g;
