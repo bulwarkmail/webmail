@@ -14,9 +14,9 @@
 // another account: those calls don't exist.
 
 import type { InstalledPlugin, Permission } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { FileNode } from '../../jmap/types';
-import { NOT_MINE } from './not-mine';
 import type { AttachmentImageView, AttachmentTextView } from './b.types';
 import type {
   AreaHostFeaturesD, FileAttachResult, FileCreateResult, FileFindQuery, FileInfo,
@@ -42,22 +42,6 @@ import {
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
 import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage, toBase64 } from '@/lib/image-shrink';
 import { readPhotoExif } from '@/lib/exif';
-
-/** Method → permission, joined into PERM_PER_METHOD. Some also need a second one, checked in the method. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {
-  'files.find': 'files:read',
-  'files.list': 'files:read',
-  'files.getText': 'files:read',
-  'files.getImage': 'files:read',
-  // And compose:write (an open draft) or compose:open (a new one).
-  'files.attach': 'files:read',
-  // And email:read.
-  'files.saveAttachments': 'files:write',
-  'files.create': 'files:write',
-  'files.createFolder': 'files:write',
-  'files.move': 'files:write',
-  'files.rename': 'files:write',
-};
 
 /** How long a listing of the user's files serves files.find and files.list. */
 export const FILE_LISTING_TTL_MS = 60_000;
@@ -674,22 +658,21 @@ export async function doFilesRename(plugin: InstalledPlugin, fileArg: unknown, n
   return { file: { ...infoOf({ ...node, name }, drive.nodes), path }, previousName: node.name };
 }
 
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'files.find': return doFilesFind(plugin, args[0]);
-    case 'files.list': return doFilesList(plugin, args[0]);
-    case 'files.getText': return doFilesGetText(plugin, args[0], args[1]);
-    case 'files.getImage': return doFilesGetImage(plugin, args[0], args[1]);
-    case 'files.attach': return doFilesAttach(plugin, args[0], args[1]);
-    case 'files.saveAttachments': return doFilesSaveAttachments(plugin, args[0], args[1], args[2], args[3]);
-    case 'files.create': return doFilesCreate(plugin, args[0]);
-    case 'files.createFolder': return doFilesCreateFolder(plugin, args[0]);
-    case 'files.move': return doFilesMove(plugin, args[0], args[1]);
-    case 'files.rename': return doFilesRename(plugin, args[0], args[1]);
-    default: return NOT_MINE;
-  }
-}
+/** This area's methods, joined into the host's method list. Some also need a second permission, checked in the method. */
+export const METHODS: ApiMethods = {
+  'files.find': { permission: 'files:read', run: (plugin, args) => doFilesFind(plugin, args[0]) },
+  'files.list': { permission: 'files:read', run: (plugin, args) => doFilesList(plugin, args[0]) },
+  'files.getText': { permission: 'files:read', run: (plugin, args) => doFilesGetText(plugin, args[0], args[1]) },
+  'files.getImage': { permission: 'files:read', run: (plugin, args) => doFilesGetImage(plugin, args[0], args[1]) },
+  // And compose:write (an open draft) or compose:open (a new one).
+  'files.attach': { permission: 'files:read', run: (plugin, args) => doFilesAttach(plugin, args[0], args[1]) },
+  // And email:read.
+  'files.saveAttachments': { permission: 'files:write', run: (plugin, args) => doFilesSaveAttachments(plugin, args[0], args[1], args[2], args[3]) },
+  'files.create': { permission: 'files:write', run: (plugin, args) => doFilesCreate(plugin, args[0]) },
+  'files.createFolder': { permission: 'files:write', run: (plugin, args) => doFilesCreateFolder(plugin, args[0]) },
+  'files.move': { permission: 'files:write', run: (plugin, args) => doFilesMove(plugin, args[0], args[1]) },
+  'files.rename': { permission: 'files:write', run: (plugin, args) => doFilesRename(plugin, args[0], args[1]) },
+};
 
 /** This area's flags in api.host.features, right now. */
 export function features(): AreaHostFeaturesD {

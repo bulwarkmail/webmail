@@ -7,7 +7,7 @@
 import type { InstalledPlugin, Permission } from '../plugin-types';
 import type { ApiCallContext, ApiMethods } from './api-method';
 import { pluginHasPermission } from './permissions';
-import { ASSISTANT_PERMS, NOT_MINE, dispatchAssistant } from './assistant';
+import { ASSISTANT_METHOD_TABLES } from './assistant';
 import { ACCOUNT_METHODS } from './host-api-account';
 import { APP_METHODS } from './host-api-app';
 import { CALENDAR_METHODS } from './host-api-calendar';
@@ -29,19 +29,7 @@ import { SIEVE_METHODS } from './host-api-sieve';
 import { STORAGE_METHODS } from './host-api-storage';
 import { UI_METHODS } from './host-api-ui';
 
-/** The AI assistant's host APIs, one table per area (lib/plugin-sandbox/assistant). */
-const ASSISTANT_METHODS: ApiMethods = Object.fromEntries(
-  Object.entries(ASSISTANT_PERMS).map(([method, permission]) => [method, {
-    permission,
-    run: async (plugin: InstalledPlugin, args: unknown[]) => {
-      const result = await dispatchAssistant(plugin, method, args);
-      if (result === NOT_MINE) throw new Error(`Unhandled method "${method}"`);
-      return result;
-    },
-  }]),
-);
-
-/** Every area's table. No method is in more than one (plugin-api-method-table.test.ts). */
+/** Every area's table. No method is in more than one (plugin-api-method-list.test.ts). */
 export const API_AREAS: readonly ApiMethods[] = [
   STORAGE_METHODS,
   UI_METHODS,
@@ -63,7 +51,8 @@ export const API_AREAS: readonly ApiMethods[] = [
   CONFIG_METHODS,
   CRYPTO_METHODS,
   KEYSTORE_METHODS,
-  ASSISTANT_METHODS,
+  // The AI assistant's host APIs, one table per area (lib/plugin-sandbox/assistant).
+  ...ASSISTANT_METHOD_TABLES,
 ];
 
 /** The plugin API: every method a plugin may call. */

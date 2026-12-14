@@ -2,10 +2,10 @@
 // context for the assistant. The text of an attachment, an image
 // attachment shrunk to what a model needs, and a whole conversation.
 
-import type { EmailReadView, InstalledPlugin, Permission } from '../../plugin-types';
+import type { EmailReadView, InstalledPlugin } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { Attachment, Email } from '../../jmap/types';
-import { NOT_MINE } from './not-mine';
 import type { AreaHostFeaturesB, AttachmentImageView, AttachmentTextView } from './b.types';
 import { attachmentExtras, cidAltTexts } from './b.projection';
 import { readNamedEmail, sourceAccount } from '../host-api-mail';
@@ -15,14 +15,6 @@ import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib
 import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage, toBase64 } from '@/lib/image-shrink';
 import { readPhotoExif } from '@/lib/exif';
 import { emailToReadView } from '@/lib/plugin-projection';
-
-/** Method → permission, joined into PERM_PER_METHOD. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {
-  'email.getAttachmentText': 'email:blob-read',
-  'email.getAttachmentImage': 'email:blob-read',
-  'email.getThread': 'email:read',
-  'email.getThreadCount': 'email:read',
-};
 
 /** Attachment reads (text) a plugin may make per minute. */
 export const MAX_ATTACHMENT_TEXT_PER_MINUTE = 30;
@@ -191,16 +183,13 @@ export async function doEmailGetThreadCount(plugin: InstalledPlugin, emailIdArg:
   return Math.max(1, thread?.emailIds?.length ?? 1);
 }
 
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'email.getAttachmentText': return doEmailGetAttachmentText(plugin, args[0], args[1], args[2]);
-    case 'email.getAttachmentImage': return doEmailGetAttachmentImage(plugin, args[0], args[1], args[2]);
-    case 'email.getThread': return doEmailGetThread(plugin, args[0], args[1]);
-    case 'email.getThreadCount': return doEmailGetThreadCount(plugin, args[0], args[1]);
-    default: return NOT_MINE;
-  }
-}
+/** This area's methods, joined into the host's method list. */
+export const METHODS: ApiMethods = {
+  'email.getAttachmentText': { permission: 'email:blob-read', run: (plugin, args) => doEmailGetAttachmentText(plugin, args[0], args[1], args[2]) },
+  'email.getAttachmentImage': { permission: 'email:blob-read', run: (plugin, args) => doEmailGetAttachmentImage(plugin, args[0], args[1], args[2]) },
+  'email.getThread': { permission: 'email:read', run: (plugin, args) => doEmailGetThread(plugin, args[0], args[1]) },
+  'email.getThreadCount': { permission: 'email:read', run: (plugin, args) => doEmailGetThreadCount(plugin, args[0], args[1]) },
+};
 
 /** This area's flags in api.host.features, right now. */
 export function features(): AreaHostFeaturesB {
