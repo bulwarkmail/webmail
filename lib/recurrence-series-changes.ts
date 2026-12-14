@@ -413,6 +413,23 @@ function withSeriesChanges(entry: OverrideEntry, changes: Partial<CalendarEvent>
 }
 
 /**
+ * The series `master` with the categories `keywords` (#1820). An override
+ * that holds a copy of the series' old ones (NEW_OVERRIDE_COPIED_KEYS) takes
+ * the new ones too, as "All occurrences" gives it a new title
+ * (withSeriesChanges); categories an override has of its own stay.
+ */
+export function seriesKeywordsPatch(master: CalendarEvent, keywords: CalendarEvent['keywords']): Partial<CalendarEvent> {
+  const patch: Record<string, unknown> = { keywords };
+  for (const [key, override] of Object.entries(master.recurrenceOverrides ?? {})) {
+    const entry = override as OverrideEntry;
+    if (withSeriesChanges(entry, { keywords }, master, false).keywords !== entry.keywords) {
+      patch[`recurrenceOverrides/${key}/keywords`] = keywords;
+    }
+  }
+  return patch as Partial<CalendarEvent>;
+}
+
+/**
  * Whether `entry`, the override under `key`, changes nothing about its
  * occurrence in `series`: each value it holds is the series' - its start the
  * occurrence's own. The server's bookkeeping in it does not count.

@@ -1581,12 +1581,12 @@ function evaluateBundle(code: string, api: ReturnType<typeof buildPluginApi> | n
       code,
     ) as (...args: unknown[]) => void;
   } catch (err) {
-    throw new Error(`Bundle parse error: ${(err as Error).message}`);
+    throw new Error(`Bundle parse error: ${(err as Error).message}`, { cause: err });
   }
   try {
     fn(mod, mod.exports, requireShim, React, renderer?.ReactDOM ?? backgroundReactDom, ReactJSXRuntime, console);
   } catch (err) {
-    throw new Error(`Bundle evaluation threw: ${(err as Error).message}`);
+    throw new Error(`Bundle evaluation threw: ${(err as Error).message}`, { cause: err });
   }
   const exports = (mod.exports?.default ?? mod.exports) as PluginExports;
   if (!exports || typeof exports !== 'object') {

@@ -65,6 +65,7 @@ export function AuthPage() {
   const [setupIssuerDiscovered, setSetupIssuerDiscovered] = useState(false);
   const setupIssuerTyped = useRef(false);
   const [setupOauthOnly, setSetupOauthOnly] = useState(false);
+  const [setupFullAccess, setSetupFullAccess] = useState(false);
   // A Stalwart admin's own sign-in, asked for when no mail account is signed
   // in here or Stalwart refused the session's token (1.0.3 and later, #1611).
   // Sent with this one request and never kept beyond the open dialog.
@@ -93,6 +94,7 @@ export function AuthPage() {
       })
       .catch(() => {});
     setSetupOauthOnly(currentValue('oauthOnly') === true);
+    setSetupFullAccess(false);
     setSetupNeedsCredential(setupSignIn?.signedIn === false);
     setSetupUsername(setupSignIn?.username ?? '');
     setSetupSecret('');
@@ -115,6 +117,7 @@ export function AuthPage() {
           origin: setupOrigin.trim().replace(/\/+$/, ''),
           issuerUrl: setupIssuer.trim().replace(/\/+$/, ''),
           oauthOnly: setupOauthOnly,
+          fullAccess: setupFullAccess,
           ...(setupNeedsCredential && setupSecret
             ? { stalwartUsername: setupUsername.trim(), stalwartSecret: setupSecret }
             : {}),
@@ -254,6 +257,21 @@ export function AuthPage() {
             />
             Also enable “OAuth only” (hide password login)
           </label>
+          <div>
+            <label className="inline-flex items-center gap-2 text-xs text-foreground select-none cursor-pointer">
+              <input
+                type="checkbox"
+                checked={setupFullAccess}
+                onChange={(e) => setSetupFullAccess(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-input"
+                disabled={setupRunning}
+              />
+              Allow full access
+            </label>
+            <p className="text-[0.6875rem] text-muted-foreground mt-1">
+              Only needed for Stalwart superusers to open this admin dashboard through SSO. Every user’s webmail token can then do everything their account can. Without it, sign-ins get mail, contacts, calendars, files, security and settings (Stalwart 1.0.3 and later).
+            </p>
+          </div>
           {setupNeedsCredential && (
             <div className="space-y-3 rounded-md border border-border p-3">
               <div>

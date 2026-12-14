@@ -5,6 +5,7 @@ import { downloadNameSegment } from './download-name';
 import { answerAt, methodErrorOf, resultOf } from './calls';
 import { jmapError, RateLimitError, RequestTimeoutError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
+import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, isConcurrentRequestRefusal, type ServerQuirks } from './server-quirks';
 import type { JmapCore } from './client';
 import type { JmapCoreHooks } from './session';
 import type { JmapTransport } from './transport';
@@ -38,6 +39,7 @@ interface BlobHost {
   readonly transport: JmapTransport;
   readonly downloadUrl: string;
   readonly session: JmapSession | null;
+  readonly quirks: ServerQuirks;
   confirmTokenBeforeXhr(): Promise<void>;
   timedFetch(url: string, init: RequestInit, headers: Record<string, string>, timeoutMs: number): Promise<Response>;
   authenticatedFetch(url: string, init: RequestInit, options: { timeoutMs: number }): Promise<Response>;
@@ -286,7 +288,7 @@ export class BlobTransfers {
       throw new OfflineUnavailableError();
     }
     try {
-      return await this.host.authenticatedFetch(url, {}, { timeoutMs: TRANSFER_TIMEOUT_MS });
+      return await this.downloadReplayingRefusals(url);
     } catch (error) {
       const gone = interceptor?.blob && isNetworkFailure(error) ? interceptor.unreachable(this.host.client) : false;
       if (interceptor?.blob && (gone instanceof Promise ? await gone : gone)) {
@@ -294,6 +296,22 @@ export class BlobTransfers {
         if (local) return local;
       }
       throw error;
+    }
+  }
+
+  /**
+   * Stalwart counts downloads against maxConcurrentRequests and refuses the
+   * surplus before sending anything, so a message with more inline images
+   * than that showed some blank (#2071). Replay the refusal, as API requests do.
+   */
+  private async downloadReplayingRefusals(url: string): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      const response = await this.host.authenticatedFetch(url, {}, { timeoutMs: TRANSFER_TIMEOUT_MS });
+      if (response.status !== 400 || !this.host.quirks.replayConcurrencyRefusals
+        || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) return response;
+      if (!isConcurrentRequestRefusal(response.status, await response.clone().text().catch(() => ''))) return response;
+      const base = CONCURRENT_REQUEST_RETRY_DELAYS_MS[attempt];
+      await new Promise(r => setTimeout(r, base + Math.random() * base));
     }
   }
 

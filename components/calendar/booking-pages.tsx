@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
@@ -8,7 +9,7 @@ import type { AppointmentRequest, BookingPage } from "@/lib/calendar/booking-pag
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { getEffectiveTimeZone, listTimeZones } from "@/lib/timezone";
-import { loadAttendeeDirectory } from "./participant-availability";
+import { resolveAttendees } from "./participant-availability";
 import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
 
 const field = "block w-full min-w-0 rounded border border-border bg-background p-2 text-sm";
@@ -26,6 +27,7 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
   const [confirm,setConfirm] = useState("");
+  const t = useTranslations("booking_pages");
   const run = useCallback(async (action:string, fields:object = {}) => {
     if (process.env.NEXT_PUBLIC_BULWARK_LITE === "1") return;
     setBusy(true);
@@ -37,17 +39,16 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
         body: JSON.stringify({action,...fields}),
       });
       if (!response.ok) {
-        setMessage(response.status === 400 ? "Check your times. Each must be unique, after the notice period and within one year." :
-          response.status === 409 ? "This request or page has changed. Refresh before continuing." :
-          "Booking pages unavailable. Check your account and connection.");
+        setMessage(response.status === 400 ? t("error_times") :
+          response.status === 409 ? t("error_changed") : t("error_unavailable"));
         return;
       }
       setData(await response.json());
       setCreating(false);
       setCount(1);
-    } catch { setMessage("Could not save or load booking pages. Try again."); }
+    } catch { setMessage(t("error_failed")); }
     finally { setBusy(false); }
-  },[slot]);
+  },[slot, t]);
   useEffect(() => { void run("list"); },[run]);
 
   async function approve(page: BookingPage, row: AppointmentRequest) {
@@ -60,25 +61,23 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
     setMessage("");
     try {
       if (!client?.supportsAvailability?.() || !client.getPrincipalsAvailability) throw new Error();
-      const directory = await loadAttendeeDirectory(client);
-      const email = client.getUsername()?.trim().toLowerCase() ?? "";
-      const id = directory.byEmail.get(email)?.id ?? client.getAccountId();
+      const { ownId: id } = await resolveAttendees(client, []);
       const from = new Date(row.start - page.buffer * 60000);
       const until = new Date(row.start + (page.minutes + page.buffer) * 60000);
       const answer = (await client.getPrincipalsAvailability([id],from,until))[id];
       if (!answer || !("periods" in answer)) throw new Error();
       if (answer.periods.some(p => Date.parse(p.utcStart) < until.getTime() && Date.parse(p.utcEnd) > from.getTime())) {
-        setMessage("Your calendar is busy at this time. Resolve the conflict before approving.");
+        setMessage(t("busy"));
         return;
       }
-      setMessage("No conflict reported. Approving updates the guest page. Create the invitation separately.");
+      setMessage(t("no_conflict"));
     } catch {
-      setMessage("Availability unavailable. Check your calendar manually before confirming approval.");
+      setMessage(t("availability_unknown"));
     } finally { setBusy(false); }
     setConfirm(row.id);
   }
 
-  return <Dialog isOpen title="Booking pages" onClose={onClose} dirty={creating} size="full-on-phone">
+  return <Dialog isOpen title={t("title")} onClose={onClose} dirty={creating} size="full-on-phone">
     <div className="space-y-4 text-sm">
       {creating ? <form onSubmit={e => {
         e.preventDefault();
@@ -92,69 +91,69 @@ export function BookingPages({slot, client, onClose, schedule}: Props) {
         });
       }}>
         <fieldset disabled={busy} className="space-y-3">
-          <label className="block">Appointment type<input className={field} name="title" maxLength={160} required /></label>
-          <label className="block">Public location<input className={field} name="location" maxLength={160} /></label>
-          <label className="block">Time zone<select className={field} name="zone" defaultValue={getEffectiveTimeZone()}>
+          <label className="block">{t("appointment_type")}<input className={field} name="title" maxLength={160} required /></label>
+          <label className="block">{t("location")}<input className={field} name="location" maxLength={160} /></label>
+          <label className="block">{t("time_zone")}<select className={field} name="zone" defaultValue={getEffectiveTimeZone()}>
             {listTimeZones().map(zone => <option key={zone}>{zone}</option>)}
           </select></label>
           <div className="grid gap-3 sm:grid-cols-2">
             {([
-              ["minutes","Duration in minutes",5,720,30],["buffer","Buffer in minutes per side (both appointments add their buffers)",0,240,0],
-              ["notice","Minimum notice in minutes",0,43200,60],["advance","Days ahead to offer",1,365,30],
-            ] as const).map(([name,label,min,max,value]) => <label key={name}>{label}
+              ["minutes","duration",5,720,30],["buffer","buffer",0,240,0],
+              ["notice","notice",0,43200,60],["advance","advance",1,365,30],
+            ] as const).map(([name,label,min,max,value]) => <label key={name}>{t(label)}
               <input className={field} type="number" name={name} defaultValue={value} required min={min} max={max}/>
             </label>)}
           </div>
-          {Array.from({length:count},(_,i) => <label key={i} className="block">Start {i+1}
+          {Array.from({length:count},(_,i) => <label key={i} className="block">{t("start",{number:i+1})}
             <input className={field} type="datetime-local" name="start" required />
           </label>)}
           <div className="flex flex-wrap gap-2">
-            {count < 50 && <Button type="button" variant="outline" onClick={() => setCount(count+1)}>Add time</Button>}
-            {count > 1 && <Button type="button" variant="outline" onClick={() => setCount(count-1)}>Remove last time</Button>}
+            {count < 50 && <Button type="button" variant="outline" onClick={() => setCount(count+1)}>{t("add_time")}</Button>}
+            {count > 1 && <Button type="button" variant="outline" onClick={() => setCount(count-1)}>{t("remove_time")}</Button>}
           </div>
-          <p>Anyone with the link can see the appointment type, location and offered times and submit an unverified email address. Requests require your approval. Publishing does not check or reserve your calendar.</p>
+          <p>{t("publish_note")}</p>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => {setCount(1); setCreating(false);}}>Back</Button>
-            <Button type="submit">Publish page</Button>
+            <Button type="button" variant="outline" onClick={() => {setCount(1); setCreating(false);}}>{t("back")}</Button>
+            <Button type="submit">{t("publish")}</Button>
           </div>
         </fieldset>
       </form> : <fieldset disabled={busy} className="space-y-3">
         <div className="flex gap-2">
-          {data && data.pages.length < 10 && <Button onClick={() => setCreating(true)}>New booking page</Button>}
-          <Button variant="outline" onClick={() => run("list")}>Refresh</Button>
+          {data && data.pages.length < 10 && <Button onClick={() => setCreating(true)}>{t("new")}</Button>}
+          <Button variant="outline" onClick={() => run("list")}>{t("refresh")}</Button>
         </div>
-        {data && <p>Refresh your pages at least every 30 days to keep accepting requests. Changes to calendar access rules can also pause guest links until you refresh.</p>}
-        {data?.pages.length === 0 && <p>No pages yet. Publish specific times for guests to request.</p>}
-        {data?.pages.length === 10 && <p>Delete a paused page to create another. Your limit is ten pages.</p>}
+        {data && <p>{t("refresh_note")}</p>}
+        {data?.pages.length === 0 && <p>{t("empty")}</p>}
+        {data?.pages.length === 10 && <p>{t("limit")}</p>}
         {data?.pages.map(page => <details className="space-y-3 border-t py-2" key={page.key}>
-          <summary className="cursor-pointer break-words">{page.title} ({page.paused ? "paused" : "published"})</summary>
-          <p>{page.minutes} minutes, {page.zone}. {page.requests.length} requests.</p>
-          {!page.paused && <label className="block">Public link<input className={field} readOnly onFocus={e=>e.target.select()}
+          <summary className="cursor-pointer break-words">{t(page.paused ? "page_paused" : "page_published",{title:page.title})}</summary>
+          <p>{t("page_details",{minutes:page.minutes,zone:page.zone,count:page.requests.length})}</p>
+          {!page.paused && <label className="block">{t("public_link")}<input className={field} readOnly onFocus={e=>e.target.select()}
             value={window.location.origin + withBasePath("/book") + "#" + data.owner + "." + page.key} /></label>}
-          <Button variant="outline" onClick={() => run(page.paused ? "resume" : "pause",{page:page.key})}>{page.paused ? "Resume" : "Pause requests"}</Button>
+          <Button variant="outline" onClick={() => run(page.paused ? "resume" : "pause",{page:page.key})}>{page.paused ? t("resume") : t("pause")}</Button>
           {page.paused && page.requests.every(row => row.start <= Date.now()) && <Button variant="outline" onClick={() =>
-            confirm === page.key ? run("delete",{page:page.key}) : setConfirm(page.key)}>{confirm === page.key ? "Confirm deletion" : "Delete page"}</Button>}
+            confirm === page.key ? run("delete",{page:page.key}) : setConfirm(page.key)}>{confirm === page.key ? t("confirm_delete") : t("delete")}</Button>}
           {page.requests.map(row => <section key={row.id} className="space-y-2 border-t pt-2">
-            <h3 className="break-words">{row.email} ({row.status})</h3>
+            <h3 className="break-words">{t(row.status === "approved" ? "request_approved" : "request_pending",{email:row.email})}</h3>
             <p>{new Date(row.start).toLocaleString(undefined,{timeZone:page.zone})}</p>
             <div className="flex gap-2 flex-wrap">
-              {row.start <= Date.now() ? <span>Past appointment</span> : row.status === "pending" ? <Button onClick={() => approve(page,row)}>{confirm === row.id ? "Confirm approval" : "Check and approve"}</Button> :
+              {row.start <= Date.now() ? <span>{t("past")}</span> : row.status === "pending" ? <Button onClick={() => approve(page,row)}>{confirm === row.id ? t("confirm_approval") : t("approve")}</Button> :
                 <Button onClick={() => {
                   onClose();
                   schedule({...meetingEvent({...page, guests:[row]},row.start), locations:page.location ? {
                     place:{"@type":"Location",name:page.location,description:null,locationTypes:null,coordinates:null,timeZone:null,links:null,relativeTo:null},
                   } : null});
-                }}>Create invitation</Button>}
+                }}>{t("create_invitation")}</Button>}
               <Button variant="outline" onClick={() => confirm === "remove"+row.id ?
                 run("remove",{page:page.key,id:row.id,start:row.start}) : setConfirm("remove"+row.id)}>
-                {confirm === "remove"+row.id ? "Confirm removal" : "Remove request"}
+                {confirm === "remove"+row.id ? t("confirm_removal") : t("remove")}
               </Button>
             </div>
-            {row.start > Date.now() && confirm === "remove"+row.id && <p>The time may become available again. Notify the guest and cancel any calendar invitation separately.</p>}
+            {row.start > Date.now() && confirm === "remove"+row.id && <p>{t("remove_note")}</p>}
           </section>)}
         </details>)}
       </fieldset>}
-      <p role="status">{busy ? "Loading…" : message}</p>
+      <p role="status">{busy ? t("loading") : message}</p>
     </div>
   </Dialog>;
 }

@@ -33,6 +33,8 @@ export interface MailTopBarsProps {
   setFilterAnchor: React.Dispatch<React.SetStateAction<HTMLDivElement | null>>;
   setSearchQuery: (query: string) => void;
   setShowShortcutsModal: React.Dispatch<React.SetStateAction<boolean>>;
+  /** The list merges mail from more than one account: the top bar keeps the app name. */
+  spansAccounts: boolean;
   tCommon: ReturnType<typeof useTranslations<"common">>;
   toggleAdvancedSearch: () => void;
 }
@@ -46,7 +48,7 @@ export function renderMailTopBars({
   handleClearSearch, handleInlineApp, handleMailboxSelect, handleManageApps, handleSearch,
   handleSelectContactSuggestion, inlineApp, isAdvancedSearchOpen, isRateLimited, isScheduledView, mvShell,
   rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery, setShowShortcutsModal,
-  tCommon, toggleAdvancedSearch,
+  spansAccounts, tCommon, toggleAdvancedSearch,
 }: MailTopBarsProps) {
   return (
     <>
@@ -86,6 +88,7 @@ export function renderMailTopBars({
             allInboxesReachable ? () => handleMailboxSelect(UNIFIED_MAILBOX_IDS.inbox) : undefined
           }
           allInboxesSelected={allInboxesSelected}
+          spansAccounts={spansAccounts}
         />
       )}
     </>

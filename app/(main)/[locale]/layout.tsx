@@ -26,6 +26,7 @@ import { SidebarAppFramesHost } from "@/components/layout/sidebar-app-frames-hos
 import { FocusRescueHost } from "@/components/layout/focus-rescue";
 import { CommandPaletteHost } from "@/components/command-palette/command-palette";
 import { AccessibilityQuickPanelHost } from "@/components/accessibility/accessibility-quick-panel";
+import { AccountShortcutsHost } from "@/components/layout/account-shortcuts";
 import { PluginConnectDialog } from "@/components/plugins/plugin-connect-dialog";
 import { QuickRuleHost } from "@/components/filters/quick-rule-host";
 import { PluginConsentDialog } from "@/components/plugins/plugin-consent-dialog";
@@ -141,6 +142,7 @@ export default async function LocaleLayout({
                   <SaveAsTemplateHost />
                   <MainWindowOnly>
                     <CommandPaletteHost />
+                    <AccountShortcutsHost />
                   </MainWindowOnly>
                   <AccessibilityQuickPanelHost />
                   <PaneCycleHost />

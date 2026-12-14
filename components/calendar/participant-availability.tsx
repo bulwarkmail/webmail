@@ -95,6 +95,47 @@ export async function loadAttendeeDirectory(client: IJMAPClient): Promise<Attend
   };
 }
 
+/** An attendee as the directory finds them: a user here (`id`), or why they can't be looked up. */
+export interface ResolvedAttendee<T> {
+  attendee: T;
+  /** Trimmed and lowercased. */
+  email: string;
+  id?: string;
+  reason?: "external" | "not_found";
+}
+
+/**
+ * The organiser's principal and each attendee's, the one lookup the
+ * guest-scheduling flows share (Find a time, the scheduling assistant and
+ * approving a booking request). The organiser, empty addresses and repeats
+ * are left out of `people`. Without a directory entry the organiser is
+ * looked up by their account id.
+ */
+export async function resolveAttendees<T extends { email: string }>(
+  client: IJMAPClient,
+  attendees: T[],
+): Promise<{ own: string; ownId: string; people: ResolvedAttendee<T>[]; directoryQueriesOff: boolean }> {
+  const directory = await loadAttendeeDirectory(client);
+  const own = client.getUsername()?.trim().toLowerCase() ?? "";
+  const ownId = directory.byEmail.get(own)?.id ?? client.getAccountId();
+  const seen = new Set<string>([own]);
+  const people: ResolvedAttendee<T>[] = [];
+  let directoryQueriesOff = false;
+  for (const attendee of attendees) {
+    const email = attendee.email.trim().toLowerCase();
+    if (!email || seen.has(email)) continue;
+    seen.add(email);
+    const principal = directory.byEmail.get(email);
+    if (principal) people.push({ attendee, email, id: principal.id });
+    else if (directory.complete) people.push({ attendee, email, reason: "external" });
+    else {
+      if (directory.directoryQueriesOff) directoryQueriesOff = true;
+      people.push({ attendee, email, reason: "not_found" });
+    }
+  }
+  return { own, ownId, people, directoryQueriesOff };
+}
+
 /**
  * The status of every address for the window, or null when the server won't
  * answer free/busy for this user: a lookup refused with `forbidden`.
