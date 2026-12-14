@@ -99,3 +99,29 @@ describe('the plugins master switch', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
+
+// A read-only config without PLUGIN_SIGNING_PQ_KEY_FILE leaves the server on
+// Ed25519 alone (lib/admin/plugin-signing.ts); the admin learns it here.
+describe('the plugin signing notice', () => {
+  const key = { algorithm: 'ed25519', publicKey: 'A'.repeat(43) + '=' };
+
+  afterEach(() => { delete routes['/api/plugin-signing-pubkey']; });
+
+  it('says so when the server lists no hybrid key, and what to do', async () => {
+    routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} };
+    routes['/api/plugin-signing-pubkey'] = { ...key, keys: [] };
+    render(<PluginsPage />);
+    const notice = await screen.findByTestId('plugin-signing-classic-banner');
+    expect(notice.textContent).toContain('Ed25519 only');
+    expect(notice.textContent).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
+  });
+
+  it('stays away when the server signs with the hybrid key', async () => {
+    routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} };
+    routes['/api/plugin-signing-pubkey'] = { ...key, keys: [{ alg: 'mldsa65-ed25519', publicKey: 'AAAA' }] };
+    render(<PluginsPage />);
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/plugin-signing-pubkey')).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId('plugin-signing-classic-banner')).toBeNull();
+  });
+});
