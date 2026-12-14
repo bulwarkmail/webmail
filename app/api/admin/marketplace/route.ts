@@ -22,7 +22,7 @@ import {
   suspiciousCode,
 } from '@/lib/extension-package';
 import { configManager } from '@/lib/admin/config-manager';
-import { checkBundleSignature } from '@/lib/admin/directory-keys';
+import { checkBundleSignature, requirePostQuantumSignatures, rootKeysFor } from '@/lib/admin/directory-keys';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { compareVersions } from '@/lib/version-compare';
 import { RELEASE_VERSION } from '@/lib/release-version';
@@ -63,6 +63,15 @@ import { invalidJsonBody } from '@/lib/api/responses';
 /** Query parameters the UI may pass on to the directory's list endpoint. */
 const FORWARDED = ['q', 'type', 'pluginType', 'tag', 'author', 'sort', 'order', 'page', 'perPage', 'featured'] as const;
 
+/** How the directory signs and whether "Require post-quantum signatures" refuses it, for the page's notice. */
+function directorySigning(directoryUrl: string) {
+  const entry = configManager.getAllWithSources().extensionDirectoryRequirePostQuantum;
+  const setting = entry?.value === 'on' || entry?.value === 'off' ? entry.value : 'auto';
+  const requirePostQuantum = requirePostQuantumSignatures(setting);
+  const trust = rootKeysFor(directoryUrl, configManager.get<string>('extensionDirectoryRootKeys'), requirePostQuantum);
+  return { scheme: trust.scheme, official: trust.official, requirePostQuantum, setting, settingSource: entry?.source ?? 'default' };
+}
+
 /**
  * GET /api/admin/marketplace - Browse the extension directory
  *
@@ -97,6 +106,7 @@ export async function GET(request: NextRequest) {
         channel: getDirectoryChannel(),
         appVersion: APP_VERSION || null,
         directoryUrl,
+        signing: directorySigning(directoryUrl),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -251,6 +261,7 @@ export async function POST(request: NextRequest) {
     const signature = await checkBundleSignature({
       directoryUrl,
       configuredRootKeys: configManager.get<string>('extensionDirectoryRootKeys'),
+      requirePostQuantum: requirePostQuantumSignatures(configManager.get<string>('extensionDirectoryRequirePostQuantum')),
       slug,
       version,
       kind: type,
