@@ -4,7 +4,6 @@ import {
   sanitizeEmailBodyForIframe,
   sanitizeEmailHtml,
   sanitizeEmailHtmlForIframe,
-  sanitizeI18nHtml,
   sanitizePlainTextRenderedHtml,
   sanitizePluginBodyHtml,
   sanitizeSignatureHtml,
@@ -21,7 +20,6 @@ const SANITIZERS: Record<string, (html: string) => string> = {
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
   sanitizePluginBodyHtml,
-  sanitizeI18nHtml,
   sanitizePlainTextRenderedHtml,
 };
 

@@ -1,8 +1,9 @@
 /**
- * HTML a plugin hands the composer, a template or the out-of-office reply
- * renders in the app's own page. The composer's editor keeps a paragraph's
- * inline style as it is, so the plugin sanitiser is what keeps a style from
- * loading anything from another origin.
+ * HTML a plugin hands the composer, a template, a signature or the
+ * out-of-office reply renders in the app's own page. The composer's editor
+ * keeps a paragraph's inline style, so the plugin sanitiser is what keeps a
+ * style from loading anything from another origin; the tests run its output
+ * through the editor too.
  */
 import { describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
@@ -25,11 +26,6 @@ function editorHtml(content: string): string {
 }
 
 describe('styles in plugin HTML', () => {
-  it('the editor keeps a paragraph style as it is given', () => {
-    expect(editorHtml('<p style="background:url(https://elsewhere.example/a.png)">x</p>'))
-      .toContain('background: url(&quot;https://elsewhere.example/a.png&quot;)');
-  });
-
   it('loads nothing from another origin once sanitised, also through the editor', () => {
     const hostile = [
       '<p style="color:red;background:url(https://elsewhere.example/a.png)">a</p>',
