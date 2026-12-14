@@ -1,6 +1,8 @@
-import DOMPurify from 'dompurify';
+import DOMPurify, { type Config } from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, decodeCssEscapes, proxyExternalResourcesOnNode, styleElementText } from './email-external-resources';
+import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
+import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
+import { restrictPolicyCssOnNode } from './email-policy-css';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -37,17 +39,26 @@ export const EMAIL_SANITIZE_CONFIG = {
 };
 
 /**
- * Sanitize with `restrictDataUriResourcesOnNode` applied - the config alone
- * cannot express it, because DOMPurify's data:-URI carve-out for media tags
- * short-circuits ALLOWED_URI_REGEXP and is not removable via config.
+ * Sanitize with `afterAttributes` run on every element once DOMPurify has
+ * cleaned its attributes. DOMPurify's hooks are global, so they are removed
+ * again before anything else can sanitize.
  */
-function sanitizeWithDataUriGuard(html: string, config: typeof EMAIL_SANITIZE_CONFIG): string {
-  DOMPurify.addHook('afterSanitizeAttributes', restrictDataUriResourcesOnNode);
+function sanitizeWithHook(html: string, config: Config, afterAttributes: (node: Element) => void): string {
+  DOMPurify.addHook('afterSanitizeAttributes', afterAttributes);
   try {
     return DOMPurify.sanitize(html, config);
   } finally {
     DOMPurify.removeAllHooks();
   }
+}
+
+/**
+ * Sanitize with `restrictDataUriResourcesOnNode` applied - the config alone
+ * cannot express it, because DOMPurify's data:-URI carve-out for media tags
+ * short-circuits ALLOWED_URI_REGEXP and is not removable via config.
+ */
+function sanitizeWithDataUriGuard(html: string, config: Config): string {
+  return sanitizeWithHook(html, config, restrictDataUriResourcesOnNode);
 }
 
 /**
@@ -177,7 +188,7 @@ export function sanitizeEmailBodyForIframe(
 
   let blockedExternalContent = false;
   const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  let clean = sanitizeWithHook(html, config, (node) => {
     // The frame's policy CSS stays out of the mail's reach. First: it may
     // rewrite a style (comments out), and the passes below judge the result.
     restrictPolicyCssOnNode(node);
@@ -201,13 +212,6 @@ export function sanitizeEmailBodyForIframe(
     restrictDataUriResourcesOnNode(node);
   });
 
-  let clean: string;
-  try {
-    clean = DOMPurify.sanitize(html, config);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
-
   // Collapse empty containers left behind by blocked images.
   if (blockedExternalContent) {
     clean = collapseBlockedImageContainers(clean);
@@ -221,7 +225,7 @@ export function sanitizeEmailBodyForIframe(
  * Allows basic formatting plus <img> for company logos, plus table-based
  * layouts (the de-facto standard for email signatures).
  */
-export const SIGNATURE_SANITIZE_CONFIG = {
+const SIGNATURE_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [
     'p', 'br', 'b', 'strong', 'i', 'em', 'u', 'a', 'span', 'div', 'img',
     'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
@@ -260,12 +264,7 @@ function restrictSignatureImages(node: Element): void {
  */
 export function sanitizeSignatureHtml(html: string): string {
   if (!html?.trim()) return '';
-  DOMPurify.addHook('afterSanitizeAttributes', restrictSignatureImages);
-  try {
-    return DOMPurify.sanitize(html, SIGNATURE_SANITIZE_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
+  return sanitizeWithHook(html, SIGNATURE_SANITIZE_CONFIG, restrictSignatureImages);
 }
 
 const SIGNATURE_DISPLAY_CONFIG = {
@@ -282,18 +281,13 @@ const SIGNATURE_DISPLAY_CONFIG = {
  */
 export function sanitizeSignatureHtmlForDisplay(html: string): string {
   if (!html?.trim()) return '';
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  return sanitizeWithHook(html, SIGNATURE_DISPLAY_CONFIG, (node) => {
     restrictSignatureImages(node);
     if (node.tagName === 'A') {
       node.setAttribute('target', '_blank');
       node.setAttribute('rel', 'noopener noreferrer');
     }
   });
-  try {
-    return DOMPurify.sanitize(html, SIGNATURE_DISPLAY_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
 }
 
 /**
@@ -331,12 +325,7 @@ function restrictPluginImages(node: Element): void {
 
 export function sanitizePluginBodyHtml(html: string): string {
   if (!html?.trim()) return '';
-  DOMPurify.addHook('afterSanitizeAttributes', restrictPluginImages);
-  try {
-    return DOMPurify.sanitize(html, PLUGIN_BODY_SANITIZE_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
+  return sanitizeWithHook(html, PLUGIN_BODY_SANITIZE_CONFIG, restrictPluginImages);
 }
 
 /**
@@ -400,102 +389,4 @@ export function sanitizePlainTextRenderedHtml(html: string): string {
   // target/rel survive the URI check via ADD_URI_SAFE_ATTR (#594); the plaintext
   // linkifier only emits http(s), so no per-scheme handling is needed here.
   return DOMPurify.sanitize(html, PLAIN_TEXT_RENDERED_CONFIG);
-}
-
-/**
- * Media elements where DOMPurify waves any `data:` URI through. Its attribute
- * check short-circuits on `DATA_URI_TAGS` *before* ALLOWED_URI_REGEXP is
- * consulted, and the set can only be extended via config (ADD_DATA_URI_TAGS),
- * never trimmed - so the regexp's careful SVG exclusion is unreachable for
- * these tags and has to be re-applied by hand. `<image>` is absent on purpose:
- * the HTML parser rewrites it to `<img>`.
- */
-const DATA_URI_BYPASS_TAGS = new Set(['IMG', 'VIDEO', 'AUDIO', 'SOURCE', 'TRACK']);
-
-/** Raster image types that stay allowed as a data: URI (mirrors ALLOWED_URI_REGEXP). */
-const RASTER_IMAGE_DATA_URI =
-  /^data:image\/(?:png|jpe?g|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon)[;,]/i;
-
-/**
- * True if a `srcset` value carries a `data:` URI that isn't an allowed inline
- * raster image. srcset candidates are comma-separated, but a data: URI itself
- * contains commas, so the value can't be split into candidates reliably.
- * Instead every `data:` occurrence is checked where it stands: its MIME type
- * must be on the raster allowlist. The token is captured through the first
- * comma so the plain form (`data:image/gif,...`) keeps the `[;,]` terminator
- * the raster regexp requires - same verdict as the src path for the same URI.
- * One disallowed hit condemns the whole attribute. No whitespace
- * pre-normalization here: whitespace splits srcset tokens before the URL
- * parser ever runs, so unlike in `src` it cannot hide a scheme inside a
- * candidate.
- */
-function srcsetHasDisallowedDataUri(srcset: string): boolean {
-  const dataUris = srcset.match(/data:[^,\s]*,?/gi);
-  if (!dataUris) return false;
-  return dataUris.some((uri) => !RASTER_IMAGE_DATA_URI.test(uri));
-}
-
-/**
- * Drop `data:` URIs that aren't inline raster images from media elements.
- * DOMPurify cannot inspect the bytes inside a data: URI, so an SVG payload can
- * carry <script>/<foreignObject> that the surrounding sanitizer never sees -
- * the same reason ALLOWED_URI_REGEXP excludes image/svg+xml for every other
- * element. Browsers render SVG-in-<img> in secure static mode, so this closes
- * the gap between what the sanitizer promises and what it enforces rather than
- * a live script vector.
- */
-export function restrictDataUriResourcesOnNode(node: Element): void {
-  if (!DATA_URI_BYPASS_TAGS.has(node.tagName)) return;
-  for (const attr of ['src', 'href', 'xlink:href']) {
-    const value = node.getAttribute(attr);
-    if (!value) continue;
-    // Mirror the URL parser (and isExternalResourceUrl): C0 controls and
-    // spaces are ignored, so they can't be used to hide the scheme.
-    // eslint-disable-next-line no-control-regex
-    const normalized = value.replace(/[\u0000-\u0020]+/g, '');
-    if (/^data:/i.test(normalized) && !RASTER_IMAGE_DATA_URI.test(normalized)) {
-      node.removeAttribute(attr);
-    }
-  }
-  // DOMPurify URI-tests srcset as one string, so an allowed first candidate
-  // waves every later one through - re-check per candidate. The external
-  // blocker's data-blocked-srcset stash gets the same treatment: it shares
-  // this hook pass with no ordering guarantee, and a stashed disallowed
-  // candidate must not outlive the live attribute.
-  for (const attr of ['srcset', 'data-blocked-srcset']) {
-    const value = node.getAttribute(attr);
-    if (value && srcsetHasDisallowedDataUri(value)) {
-      node.removeAttribute(attr);
-    }
-  }
-}
-
-/** Properties the frame's "No downloads" rules set (NO_SAVE_MEDIA_CSS). */
-const POLICY_PROPERTIES = /(^|;)\s*(?:-webkit-user-drag|user-drag|-webkit-touch-callout)\s*:[^;]*/gi;
-
-/**
- * Keep a mail's CSS from lifting the frame's device-policy rules
- * (buildEmailFrameDocument's policy layer). A mail's @layer rules are taken
- * out of its <style>, so none of its rules joins or precedes that layer, and
- * the properties those rules set are taken out of its inline styles, which
- * beat any layer.
- */
-export function restrictPolicyCssOnNode(node: Element): void {
-  if (node.tagName === 'STYLE') {
-    const css = node.textContent || '';
-    const decoded = css.includes('\\') ? decodeCssEscapes(css) : css;
-    if (/@layer\b/i.test(decoded)) {
-      // An unknown at-rule: the browser drops it with its block.
-      node.textContent = styleElementText(decoded.replace(/@layer\b/gi, '@bulwark-removed-layer'));
-    }
-  }
-  const style = node.getAttribute('style');
-  if (style) {
-    const decoded = style.includes('\\') ? decodeCssEscapes(style) : style;
-    // Comments out too (an unclosed one runs to the end): `/**/-webkit-user-drag`
-    // is the property as the browser reads it.
-    const plain = decoded.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '');
-    const next = plain.replace(POLICY_PROPERTIES, '$1').replace(/^\s*;/, '');
-    if (next !== plain) node.setAttribute('style', next);
-  }
 }

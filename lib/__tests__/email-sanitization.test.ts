@@ -9,10 +9,10 @@ import {
   EMAIL_IFRAME_SANITIZE_CONFIG,
   sanitizeI18nHtml,
   sanitizePluginBodyHtml,
-  restrictDataUriResourcesOnNode,
   sanitizeEmailHtmlForIframe,
   sanitizeEmailBodyForIframe,
 } from '../email-sanitization';
+import { restrictDataUriResourcesOnNode } from '../email-data-uri-guard';
 import {
   isHttpLinkHref,
   isOpenableLinkHref,
