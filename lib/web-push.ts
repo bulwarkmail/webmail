@@ -34,9 +34,9 @@ import {
 // so a globally-shared key meant re-registering account B overwrote A.
 const DEVICE_CLIENT_ID_PREFIX = 'bulwark.push.deviceClientId.v1.';
 const SUBSCRIPTION_ID_PREFIX = 'bulwark.push.subscriptionId.v1.';
-// JMAP account ids the server refused in this account's emailPush map (see
-// emailPushFallbacks). Left out of the map from then on, so a refusal isn't
-// provoked again on every page load. Re-register and disable clear it.
+// Accounts the server refused in the emailPush map, which earlier builds kept
+// per account. Nothing reads it now; enabling push clears it.
+const STALE_EMAIL_PUSH_REFUSED_PREFIX = 'bulwark.push.emailPushRefused.v1.';
 
 function deviceClientIdKey(accountId: string): string {
   return DEVICE_CLIENT_ID_PREFIX + accountId;
@@ -315,9 +315,11 @@ async function writeWithEmailPush<T>(
  * notifications don't reach: mailboxes others share with the user by ACL.
  * Stalwart only fans a subscription out to the user's own account and their
  * groups, whatever the emailPush map says, and leaves emailpush out of
- * exactly those accounts' capabilities.
+ * exactly those accounts' capabilities. A server without emailpush says
+ * nothing about it: none are named there.
  */
 export function mailAccountsWithoutPush(client: IJMAPClient, accountIds: Iterable<string>): string[] {
+  if (!serverSupportsEmailPush(client)) return [];
   const primary = client.getAccountId();
   const others = Array.from(new Set(accountIds)).filter((id) => id && id !== primary);
   return others.filter((id) => !client.hasAccountCapability(EMAIL_PUSH_CAPABILITY, id));
@@ -797,6 +799,7 @@ async function enableWebPushForThisTab(
   // subscription", it would drop the key of a working registration and push
   // would read as off from then on.
   const existingSubs = await params.client.listPushSubscriptions();
+  localStorage.removeItem(STALE_EMAIL_PUSH_REFUSED_PREFIX + accountId);
   const emailPush = serverSupportsEmailPush(params.client)
     ? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
     : null;
