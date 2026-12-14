@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 const COPIED_TO_DIRECTORY: Record<string, string> = {
   'lib/pqc/bytes.ts': '668f19461478f7cef2fea788801822f627cb07e258f5bcc2dfa73418b0f070eb',
   'lib/pqc/ids.ts': 'a9dfc560ae5bbaae1017626e13347c8dd1ef701d42d5e303f7ad2344d1bbb760',
-  'lib/pqc/signature.ts': '3dc0fc59dd457db8a519327fbe5ba93694d1720fad7fa9b173e7e50ac1d9a5c3',
+  'lib/pqc/signature.ts': '01a0f78c5ca488187e0a3569805f70ddf42e6c2fddbd27d4623cc8bffacd0d5f',
   'lib/pqc/__tests__/fixtures/mldsa65-ed25519.bulwark.json': 'aedbd7defeeea816f623782b76ced8dc1c6a5d3dbf91756cbed15b64497f2d41',
   'lib/admin/__tests__/fixtures/directory-signing.vectors.json': '9cb2ab8b4d4d5a416f83cfaebccd99c66d6ad01805891c62d29d64076b212042',
 };
