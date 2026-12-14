@@ -9,6 +9,7 @@ import {
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
 } from '../email-sanitization';
+import { scanDeclarations } from '../style-declarations';
 
 const SANITIZERS: Record<string, (html: string) => string> = {
   sanitizeEmailHtml,
@@ -67,6 +68,51 @@ describe('script in style attributes', () => {
       expect(sanitizeSignatureHtml(html), html).toBe(html);
     }
   });
+});
+
+describe('script hidden behind a number, a hash or any other character', () => {
+  // The same list as the plugin rule's test (plugin-html-styles.test.ts).
+  const prefixes = [
+    '', ' ', '\t', '#', '##', '1', '9', '.5', '-1', '+1', '1e3', '1e', '1%', '-', '--', '+', '.', String.raw`\\`, String.raw`\31 `,
+    '@', '!', '%', '$', '&', '*', ',', ':', '=', '>', '<', '?', '^', '_', '|', '~', '(', ')', '[', ']', '{', '}', '/', '/**/',
+    'é', ' ', 'x', 'u', '"', "'", '<!--', '-->',
+  ];
+  const functions = ['url', 'URL', String.raw`\75 rl`, 'src', 'image-set', 'expression'];
+  const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+  for (const [name, sanitize] of Object.entries(SANITIZERS)) {
+    it(`${name} drops the review's cases`, () => {
+      // After `#url(` or `1url(` the browser reads a plain bracket, so `/*`
+      // starts a comment and the declaration after it is live: it must go.
+      for (const style of [
+        'a:#url(x/*);"*/);background-image:url(javascript:alert(1));"',
+        'a:#url(x/*);"*/);width:expression(alert(1));"',
+        'a:1url(x/*);"*/);background-image:url(javascript:alert(1));"',
+        'a:.5url(x/*);"*/);width:expression(alert(1));"',
+      ]) {
+        expect(sanitize(`<p style="${attr(style)}">x</p>`), style).not.toMatch(/javascript|expression\(/i);
+      }
+    });
+
+    it(`${name} drops it`, () => {
+      for (const tail of ['background-image:url(javascript:alert(1))', 'width:expression(alert(1))']) {
+        for (const prefix of prefixes) {
+          for (const fn of functions) {
+            const style = `a:${prefix}${fn}(x/*);"*/);${tail};"`;
+            // The words may stay inside a string the browser ignores; read as
+            // the browser reads it, no declaration may run them.
+            const div = document.createElement('div');
+            div.innerHTML = sanitize(`<p style="${attr(style)}">x</p>`);
+            const kept = div.firstElementChild?.getAttribute('style') ?? '';
+            for (const declaration of scanDeclarations(kept)) {
+              expect(declaration.urls.join(' '), style).not.toMatch(/javascript:/i);
+              expect(declaration.plain, style).not.toMatch(/expression\s*\(/i);
+            }
+          }
+        }
+      }
+    });
+  }
 });
 
 /** Newsletter-shaped styles: every sanitizer that keeps a style keeps it byte for byte. */

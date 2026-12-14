@@ -373,7 +373,11 @@ function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
   // read as `url()` and strings as `""`, so an address after `url(` here is
   // one written around a comment.
   if (/(?:url|src)\s*\(\s*[^\s)"]/i.test(declaration.plain)) return true;
-  return [...declaration.urls, ...declaration.imageStrings].some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
+  const refs = [...declaration.urls, ...declaration.imageStrings];
+  // No attached or inline picture needs a comment opener in its address; one
+  // there means the text was written to be read two ways.
+  if (refs.some((ref) => ref.includes('/*'))) return true;
+  return refs.some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
 }
 
 /**

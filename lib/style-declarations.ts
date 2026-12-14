@@ -87,6 +87,40 @@ function consumeName(s: string, i: number): [string, number] {
   return [name, i];
 }
 
+const isDigit = (code: number) => code >= 0x30 && code <= 0x39;
+
+/** A number starts at `i`: a digit, or `+`, `-` or `.` before one (CSS Syntax 3, 4.3.10). */
+function startsNumber(s: string, i: number): boolean {
+  const code = s.charCodeAt(i);
+  if (code === 0x2b || code === 0x2d) {
+    const next = s.charCodeAt(i + 1);
+    return isDigit(next) || (next === 0x2e && isDigit(s.charCodeAt(i + 2)));
+  }
+  if (code === 0x2e) return isDigit(s.charCodeAt(i + 1));
+  return isDigit(code);
+}
+
+/** Where the number starting at `i` ends: sign, digits, fraction, exponent. */
+function consumeNumber(s: string, i: number): number {
+  let j = i;
+  if (s.charCodeAt(j) === 0x2b || s.charCodeAt(j) === 0x2d) j++;
+  while (isDigit(s.charCodeAt(j))) j++;
+  if (s.charCodeAt(j) === 0x2e && isDigit(s.charCodeAt(j + 1))) {
+    j += 2;
+    while (isDigit(s.charCodeAt(j))) j++;
+  }
+  const e = s.charCodeAt(j);
+  if (e === 0x45 || e === 0x65) {
+    const next = s.charCodeAt(j + 1);
+    const signed = next === 0x2b || next === 0x2d;
+    if (isDigit(signed ? s.charCodeAt(j + 2) : next)) {
+      j += signed ? 3 : 2;
+      while (isDigit(s.charCodeAt(j))) j++;
+    }
+  }
+  return j;
+}
+
 /** A quoted string from the quote at `i`: its value, where it ends, and whether it was closed. */
 function consumeString(s: string, i: number): [string, number, boolean] {
   const quote = s.charCodeAt(i);
@@ -220,6 +254,33 @@ export function scanDeclarations(style: string): DeclarationScan[] {
       plain += '""';
       sawToken = true;
       i = next;
+      continue;
+    }
+    // A number with the name after it as its unit (`1url`), or a hash
+    // (`#url`): neither is a function, and a `(` after it opens a plain block,
+    // as the browser reads it. Checked before names, as `-1` is a number.
+    if (startsNumber(s, i)) {
+      const numberEnd = consumeNumber(s, i);
+      let end = numberEnd;
+      let unit = '';
+      if (startsName(s, end)) [unit, end] = consumeName(s, end);
+      else if (s.charCodeAt(end) === 0x25) end++;
+      plain += s.slice(i, numberEnd) + (unit || s.slice(numberEnd, end));
+      sawToken = true;
+      i = end;
+      continue;
+    }
+    if (code === 0x23 && (isNameChar(s.charCodeAt(i + 1)) || validEscape(s, i + 1))) {
+      const [name, next] = consumeName(s, i + 1);
+      plain += `#${name}`;
+      sawToken = true;
+      i = next;
+      continue;
+    }
+    if (code === 0x2d && s.charCodeAt(i + 1) === 0x2d && s.charCodeAt(i + 2) === 0x3e) {
+      // `-->`: a token of its own, not a name.
+      plain += ' ';
+      i += 3;
       continue;
     }
     if (startsName(s, i)) {

@@ -11,6 +11,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Paragraph from '@tiptap/extension-paragraph';
 import { styledBlockAttributes } from '../styled-block-attributes';
 import { sanitizePluginBodyHtml } from '@/lib/email-sanitization';
+import { scanDeclarations } from '@/lib/style-declarations';
 
 const ComposerParagraph = Paragraph.extend({
   addAttributes() {
@@ -116,5 +117,57 @@ describe('styles in plugin HTML', () => {
   it('keeps the rest of a style when one part goes', () => {
     expect(sanitizePluginBodyHtml('<p style="color:red;background:url(https://elsewhere.example/a.png);padding:2px">x</p>'))
       .toBe('<p style="color:red;padding:2px">x</p>');
+  });
+});
+
+/**
+ * What comes right before a function decides how the browser reads it: after
+ * a number (`1url(`) or a `#` it is a unit or a hash and a plain bracket, in
+ * which `/*` starts a comment. Read any other way, a later declaration hides.
+ */
+const PREFIXES = [
+  '', ' ', '\t', '#', '##', '1', '9', '.5', '-1', '+1', '1e3', '1e', '1%', '-', '--', '+', '.', String.raw`\\`, String.raw`\31 `,
+  '@', '!', '%', '$', '&', '*', ',', ':', '=', '>', '<', '?', '^', '_', '|', '~', '(', ')', '[', ']', '{', '}', '/', '/**/',
+  'é', ' ', 'x', 'u', '"', "'", '<!--', '-->',
+];
+const FUNCTIONS = ['url', 'URL', String.raw`\75 rl`, 'src', 'image-set', '-webkit-image-set', 'expression'];
+
+/** The style attribute of the first element of sanitized HTML, or '' without one. */
+function keptStyle(html: string): string {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  return div.firstElementChild?.getAttribute('style') ?? '';
+}
+
+describe('a function after a number, a hash or any other character', () => {
+  const attr = (style: string) => style.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+  it('reads the review cases as the browser does', () => {
+    for (const style of [
+      'a:#url(cid:b/*);"*/);background-image:url(https://evil.example/x);"',
+      'a:1url(cid:b/*);"*/);background-image:url(https://evil.example/x);"',
+      'a:.5url(cid:b/*);"*/);background-image:url(https://evil.example/x);"',
+      'a:-1url(cid:b/*);"*/);background-image:url(https://evil.example/x);"',
+      String.raw`a:1\75 rl(cid:b/*);"*/);background-image:url(https://evil.example/x);"`,
+      "a:#url(cid:b/*);'*/);background-image:url(https://evil.example/x);'",
+      'color:red;x:#url(cid:b/*);"*/);background:url(https://evil.example/x) red;"',
+    ]) {
+      expect(sanitizePluginBodyHtml(`<p style="${attr(style)}">x</p>`), style).not.toContain('evil.example');
+    }
+  });
+
+  it('loads nothing from another origin whatever comes before the function', () => {
+    for (const prefix of PREFIXES) {
+      for (const fn of FUNCTIONS) {
+        for (const quote of ['"', "'"]) {
+          const style = `a:${prefix}${fn}(cid:b/*);${quote}*/);background-image:url(https://evil.example/x);${quote}`;
+          // What is left may still hold the words inside a string the browser
+          // ignores; read as the browser reads it, nothing may name the address.
+          const kept = keptStyle(sanitizePluginBodyHtml(`<p style="${attr(style)}">x</p>`));
+          const refs = scanDeclarations(kept).flatMap((d) => [...d.urls, ...d.imageStrings]);
+          expect(refs.join(' '), style).not.toContain('evil.example');
+        }
+      }
+    }
   });
 });
