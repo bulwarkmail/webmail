@@ -103,7 +103,7 @@ export function NotificationSettings() {
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const supported = typeof window !== 'undefined' && isWebPushSupported() && !isDemoMode;
   // "Inbox only" is enforced by the server's emailPush filter; without that
-  // capability (Stalwart < 0.16.16) the toggle would do nothing.
+  // capability the toggle would do nothing.
   const inboxOnlyAvailable = supported && !inApp && !!client && serverSupportsEmailPush(client);
   const [pushStatus, setPushStatus] = useState<PushStatus>(
     supported ? { kind: 'idle' } : { kind: 'unsupported' },

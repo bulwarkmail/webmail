@@ -86,8 +86,8 @@ async function readFeatures(): Promise<TelemetryFeatures> {
 }
 
 // Only what the admin sets in STALWART_VERSION. Stalwart publishes no version
-// a client could read: it sends no Server header (0.16.0 through 1.0), and
-// the version it names elsewhere is a fixed "1.0.0" even on 0.16. Reading the
+// a client could read: it sends no Server header, and the version it names
+// elsewhere is a fixed "1.0.0". Reading the
 // Server header of /.well-known/jmap reported null, or whatever version a
 // reverse proxy in front of Stalwart put there.
 function stalwartVersion(): string | null {

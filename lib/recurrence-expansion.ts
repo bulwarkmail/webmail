@@ -6,8 +6,8 @@
  * implicit byX property addition, and bySetPosition support.
  *
  * Used for servers that do not accept the synthetic ids produced by
- * CalendarEvent/query?expandRecurrences=true in CalendarEvent/set (Stalwart
- * before 0.16.20, see lib/recurrence-instances.ts): raw events (with real,
+ * CalendarEvent/query?expandRecurrences=true in CalendarEvent/set (see
+ * lib/recurrence-instances.ts): raw events (with real,
  * mutable ids) are fetched and recurring series are expanded into individual
  * occurrences in the browser. Occurrences a server already expanded (no
  * recurrence rule of their own) pass through unchanged.

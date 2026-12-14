@@ -85,8 +85,8 @@ export function canonicalTimeZone(tz: string): string | null {
  * way Intl spells it. `auto`, empty or unknown values (a zone synced from a
  * browser with a newer tz database, a hand-edited import) fall back to the
  * browser zone instead of throwing later inside Intl. A zone in another
- * letter case would be refused by Stalwart 1.0 as an argument, and dropped
- * from an event by both 0.16 and 1.0, which stored it as floating.
+ * letter case would be refused by Stalwart as an argument, and dropped from
+ * an event, which it then stored as floating.
  */
 export function resolveTimeZone(setting: string | null | undefined, browserTimeZone = getBrowserTimeZone()): string {
   if (!setting || setting === AUTO_TIME_ZONE) return browserTimeZone;

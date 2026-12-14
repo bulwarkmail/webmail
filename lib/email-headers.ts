@@ -334,8 +334,7 @@ function resultsOnReceipt(above: readonly string[], results: string, trusted: re
  * can as well write a Received line above it that passes trustedHop, so
  * this lets no forgery through that the rule above would stop.
  *
- * This only catches a forged header on its own. Stalwart (0.16 and 1.0)
- * keeps both headers when a signed-in user writes them into a mail they
+ * This only catches a forged header on its own. Stalwart keeps both headers when a signed-in user writes them into a mail they
  * submit over JMAP, and adds nothing above them, so a forged Received line
  * followed by a forged "dkim=pass" arrives exactly like mail from outside.
  * Only the server can tell them apart.

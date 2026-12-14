@@ -78,7 +78,7 @@ async function syncCalendars(ctx: SyncContext, jmap: string): Promise<boolean> {
       const failure = probe[1]?.notUpdated?.[SYNTHETIC_ID_PROBE] as { type?: string } | undefined;
       metaSet(ctx.db, syntheticIdsKey(jmap), failure?.type === 'notFound' ? '1' : '0');
     }
-    // Only ever read as "the last value". 0.16 has no usable /changes for it.
+    // Only ever read as "the last value".
     if (identities?.[0] === 'ParticipantIdentity/get') {
       ctx.db.run("DELETE FROM object WHERE jmap = ? AND type = 'ParticipantIdentity'", [jmap]);
       for (const identity of identities[1].list as Array<{ id: string }>) putObject(ctx.db, jmap, 'ParticipantIdentity', identity.id, identity);

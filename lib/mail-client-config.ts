@@ -2,7 +2,7 @@
  * Server settings for other mail apps (Thunderbird, Apple Mail, Outlook,
  * phone apps), read from the mail server's Mozilla autoconfig document.
  *
- * Stalwart 0.16 and 1.0 both serve
+ * Stalwart serves
  * `/.well-known/autoconfig/mail/config-v1.1.xml?emailaddress=<address>`
  * without sign-in and with `Access-Control-Allow-Origin: *`, so the page reads
  * it directly from the server it is signed in to. No other host is asked.

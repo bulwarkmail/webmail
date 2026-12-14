@@ -36,9 +36,8 @@ export class CalendarSteps {
    * The most participants an event may have, from the account's calendars
    * capability (`maxParticipantsPerEvent`; the primary calendar account's
    * when the account names none), or null when it is not advertised.
-   * Stalwart 1.0 refuses to create or update an event with more ATTENDEEs,
-   * an answer to an invitation included; 0.16 advertises the same value
-   * without enforcing it.
+   * Stalwart refuses to create or update an event with more ATTENDEEs, an
+   * answer to an invitation included.
    */
   getMaxParticipantsPerEvent(accountId?: string): number | null {
     for (const id of [accountId, this.c.api.getCalendarsAccountId()]) {
@@ -52,10 +51,8 @@ export class CalendarSteps {
   }
   /**
    * Whether CalendarEvent/set in the account keeps a link that carries a
-   * blobId, which is how a file is attached to an event. Stalwart 1.0 does
-   * and lists CalendarEvent among the blob capability's supportedTypeNames;
-   * 0.16 lists only Email, Thread and SieveScript, and silently drops such a
-   * link from the event while it keeps links with an href.
+   * blobId, which is how a file is attached to an event. Stalwart does and
+   * lists CalendarEvent among the blob capability's supportedTypeNames.
    */
   supportsCalendarBlobLinks(accountId?: string): boolean {
     const id = accountId || this.c.api.getCalendarsAccountId();
@@ -653,7 +650,7 @@ export class CalendarSteps {
   private syntheticCalendarIdSupport: Promise<boolean> | null = null;
   /**
    * Whether CalendarEvent/set accepts the synthetic ids that
-   * CalendarEvent/query?expandRecurrences=true hands out (Stalwart >= 0.16.20).
+   * CalendarEvent/query?expandRecurrences=true hands out (Stalwart does).
    *
    * Probed once per client with a side-effect-free update of a synthetic id
    * whose event cannot exist (see SYNTHETIC_ID_PROBE): a server that still
@@ -727,9 +724,9 @@ export class CalendarSteps {
   }
   /**
    * The `timeZone` argument for CalendarEvent/get and /query: the user's zone
-   * (getUserTimeZone), or UTC once the server refused it. Stalwart 1.0 fails
+   * (getUserTimeZone), or UTC once the server refused it. Stalwart fails
    * every calendar get and query that names a zone its time zone database
-   * lacks; 0.16 reads such a zone as UTC. The session's first calendar list
+   * lacks. The session's first calendar list
    * checks the zone on the way (requestCalendars); a read that starts before
    * that answer, or without one, sends the user's zone and is repeated with
    * UTC if refused (withCalendarTimeZone).
@@ -846,8 +843,8 @@ export class CalendarSteps {
     }
     // Let the server expand recurring series into one synthetic id per
     // occurrence when it also accepts those ids in CalendarEvent/set
-    // (Stalwart >= 0.16.20; the server needs both range bounds for it).
-    // Older servers keep the client-side expansion in
+    // (Stalwart does; the server needs both range bounds for it). Other
+    // servers keep the client-side expansion in
     // lib/recurrence-expansion.ts, which runs on whatever comes back.
     let expandRecurrences = Boolean(after && before)
       && await this.supportsSyntheticCalendarIds();
@@ -923,8 +920,8 @@ export class CalendarSteps {
    * The longest range an expanded CalendarEvent/query may span, in seconds:
    * `maxExpandedQueryDuration` from the account's calendars capability (the
    * primary calendar account's when the account has none), an iCalendar
-   * duration such as "P365D". Every 0.16 advertises 365 days without
-   * enforcing it; 1.0 refuses a longer range with `expandDurationTooLarge`.
+   * duration such as "P365D". Stalwart refuses a longer range with
+   * `expandDurationTooLarge`.
    */
   #getMaxExpandedQuerySeconds(accountId: string): number | null {
     for (const id of [accountId, this.c.api.getCalendarsAccountId()]) {
@@ -1607,7 +1604,7 @@ export class CalendarSteps {
     }
     const cleanTask = { ...prepareTaskDates(taskData), '@type': 'Task', uid: taskData.uid || generateUUID() };
     // A task moved to another login carries recurrenceRules, which Stalwart
-    // refuses (0.16) or drops (1.0) under that name.
+    // drops under that name.
     cleanRecurrenceRules(cleanTask as Record<string, unknown>);
 
     debug.group('CalendarTask/create', 'tasks');

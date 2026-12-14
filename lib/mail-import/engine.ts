@@ -527,7 +527,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
     for (let attempt = 0; ; attempt++) {
       await waitWhilePaused();
       try {
-        // Into the user's own account: Stalwart (0.16 and 1.0) keeps a blob uploaded to a
+        // Into the user's own account: Stalwart keeps a blob uploaded to a
         // shared account's upload URL where Email/import there can't find it, while one in
         // the user's own account imports into any account the user may add mail to.
         // noHold: offline, uploadBlob would keep the file on this device and answer with a stand-in

@@ -1,7 +1,7 @@
 /**
  * Stalwart names the calendar and address book it creates for a new account
  * "Stalwart Calendar (<address>)" and "Stalwart Address Book (<address>)"
- * (registry defaults, 0.16 and 1.0). Settings show those as plain "Calendar"
+ * (registry defaults). Settings show those as plain "Calendar"
  * and "Contacts" in the user's language, the way the sidebar shows "Sent"
  * instead of the server's folder name. A name the user chose stays as it is.
  */

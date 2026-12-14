@@ -218,7 +218,8 @@ export function normalizeContactPhotoUri(uri: string, mediaType?: string): strin
 /**
  * A contact photo as something to show: a URI (https, or a data: URI with
  * its media type fixed), or a blob that still has to be downloaded. Stalwart
- * 1.0 returns every embedded photo as a blob; 0.16 as a data: URI.
+ * returns every embedded photo as a blob; a card stored by Stalwart 0.16 may
+ * still carry a data: URI.
  */
 export type ContactPhotoRef =
   | { uri: string }

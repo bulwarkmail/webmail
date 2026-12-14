@@ -1903,7 +1903,7 @@ export class SubmissionSteps {
   // all of them, whatever their status or age, against a per-account limit
   // (`maxSubmissions`, 500 by default) and its own purge of old records never
   // runs, so an account that never removes them stops sending for good.
-  // Destroying a record only removes the record - on 0.16 and 1.0 it neither
+  // Destroying a record only removes the record - on Stalwart it neither
   // cancels nor stops the delivery - but a still-pending submission whose
   // record is gone can no longer be cancelled. So only records that can't be
   // cancelled any more are ever destroyed.

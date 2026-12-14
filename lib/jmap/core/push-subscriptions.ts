@@ -34,7 +34,7 @@ export interface PushSubscription {
 }
 
 // PushSubscription accepts a per-account `emailPush` delivery filter.
-// Stalwart >= 0.16.16. Older servers reject the capability in `using` and
+// Servers without it reject the capability in `using` and
 // the `emailPush` property outright, so every push call gates on it.
 export const EMAIL_PUSH_CAPABILITY = 'urn:ietf:params:jmap:emailpush';
 

@@ -160,8 +160,8 @@ export async function activateSieveScript(t: JmapTransport, scriptId: string, ac
 }
 
 export async function deactivateSieveScript(t: JmapTransport, accountId?: string): Promise<void> {
-  // RFC 9661 deactivates with onSuccessDeactivateScript. Stalwart (0.16 and
-  // 1.0) answers onSuccessActivateScript: null without error but leaves the
+  // RFC 9661 deactivates with onSuccessDeactivateScript. Stalwart answers
+  // onSuccessActivateScript: null without error but leaves the
   // script active, so a script could not be removed afterwards.
   await setActiveSieveScript(t, { onSuccessDeactivateScript: true }, accountId, "Failed to deactivate sieve script");
 }

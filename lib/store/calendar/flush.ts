@@ -69,7 +69,7 @@ async function sendSet(ctx: SyncContext, row: PendingRow, args: Record<string, u
   return responseFor(response, 's')[1] as SetResult;
 }
 
-/** Stalwart 1.0 refuses what 0.16 expects inside an override. The client normally learns that from the refusal. */
+/** Stalwart refuses series keys inside an override. The client normally learns that from the refusal. */
 function isSeriesKeyRefusal(error: SetError | undefined): boolean {
   return Boolean(error) && isOverrideSeriesKeyRejection(jmapError(error?.description ?? '', error));
 }

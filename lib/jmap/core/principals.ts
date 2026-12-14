@@ -28,10 +28,9 @@ export interface JmapBusyPeriod {
   busyStatus: 'confirmed' | 'tentative' | 'unavailable' | null;
 }
 
-// The properties a directory listing reads. 0.16's default list is the same;
-// 1.0's adds `capabilities` for every principal and `accounts`, a whole
-// account object with every account capability for the user, their groups
-// and sharers.
+// The properties a directory listing reads. Stalwart's default list adds
+// `capabilities` for every principal and `accounts`, a whole account object
+// with every account capability for the user, their groups and sharers.
 export const PRINCIPAL_PROPERTIES = ["id", "type", "name", "description", "email"] as const;
 
 const PRINCIPALS_USING = usingCapabilities(PRINCIPALS_CAPABILITY);

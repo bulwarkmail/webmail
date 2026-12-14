@@ -89,7 +89,7 @@ export function filterHasSnippetTerms(filter: Record<string, unknown> | undefine
 /**
  * The filter to hand SearchSnippet/get: the query filter with the
  * highlightable terms loosened. As soon as one term is quoted, Stalwart
- * (0.16 and 1.0) marks text only where the words of all terms appear in a
+ * marks text only where the words of all terms appear in a
  * row, so a phrase ANDed with other parts of the query would mark nothing.
  * Phrases are therefore unquoted and their words marked wherever they
  * occur. A trailing `*` (a typed prefix) is dropped as well, so the

@@ -20,7 +20,7 @@ const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
  *
  * Body: standard JMAP request `{ using: string[], methodCalls: [...] }`
  *
- * In Stalwart 0.16 all management operations (password change, app
+ * In Stalwart all management operations (password change, app
  * passwords, API keys, account settings, etc.) are exposed as JMAP
  * methods under the `x:` namespace on the same endpoint.
  */

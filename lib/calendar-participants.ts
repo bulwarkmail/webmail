@@ -421,7 +421,7 @@ export function eventOrganizer(event: CalendarEvent): { name: string; email: str
  * is its organizer's own copy in someone else's account the user writes to -
  * a calendar shared with them, a group's. Stalwart schedules a change from
  * the addresses of the account the event is in, and `isOrigin` is its word
- * that the event's organizer is one of them (0.16 and 1.0 alike): a
+ * that the event's organizer is one of them: a
  * sharee's move of the owner's meeting goes out from the owner. An
  * invitation in that account is `isOrigin: false` and stays the account's
  * own answer to make. Decides whether a change of when the event happens
@@ -492,7 +492,7 @@ export interface ParticipantSaveContext {
  * occurrences). Only an event without an organizer gets the user, and only
  * then is `organizerCalendarAddress` written. Stalwart takes the iCalendar
  * ORGANIZER from it, and from the owner participant when it is not set
- * (0.16 and 1.0 alike), so an event that has an organizer keeps it either
+ * so an event that has an organizer keeps it either
  * way. Participants that stay keep their id and answer
  * (buildParticipantMap), unless the user as the organizer moves the event
  * or changes its recurrence: then the other attendees are asked again, as

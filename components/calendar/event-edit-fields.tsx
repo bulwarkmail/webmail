@@ -234,9 +234,8 @@ function EventGuestFields({ form }: { form: EventForm }) {
             {tFind("directory_off")}
           </p>
         )}
-        {/* Only a warning: 0.16 advertises the limit without enforcing
-            it, Stalwart 1.0 refuses to save more participants - the
-            organizer entry a save adds counts too. */}
+        {/* Stalwart refuses to save more participants - the organizer
+            entry a save adds counts too. */}
         {maxParticipants != null && attendees.length > 0 && attendees.length + 1 > maxParticipants && (
           <p role="status" className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
             <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0" />
