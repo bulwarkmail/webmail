@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -67,7 +67,9 @@ function snapshot(file: string) {
   return { data: readFileSync(full), mtimeMs: statSync(full).mtimeMs };
 }
 
-const marker = () => path.join(dir, 'state', 'plugin-signature-backfill.json');
+/** The marker lives next to the keys, in the config dir; the state dir is not trusted with it. */
+const marker = () => path.join(dir, 'config', 'plugin-signature-backfill.json');
+const stateMarker = () => path.join(dir, 'state', 'plugin-signature-backfill.json');
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'bw-sig-backfill-'));
@@ -125,7 +127,7 @@ describe('the first start of this version', () => {
 
     expect(await backfill.signInstalledBundles()).toEqual({ ed25519: 2, hybrid: 2 });
     expect(existsSync(path.join(plugins, 'beta.sig.json'))).toBe(false);
-    expect((await backfill.pluginSigningStatus()).refused).toEqual([{ id: 'beta', name: 'beta', reason: 'its signature does not match its code' }]);
+    expect((await backfill.pluginSigningStatus()).refused.map((p) => [p.id, p.reason])).toEqual([['beta', 'its signature does not match its code']]);
   });
 
   it('makes no key and reads nothing while no plugin is installed (Low 7)', async () => {
@@ -170,7 +172,7 @@ describe('after the backfill', () => {
     expect(existsSync(path.join(plugins, 'alpha.sig.json'))).toBe(false);
     expect(await signatures.getPluginSignature('alpha', SWAPPED)).toBeNull();
 
-    expect((await backfill.pluginSigningStatus()).refused).toEqual([{ id: 'alpha', name: 'alpha', reason: 'it has no signature' }]);
+    expect((await backfill.pluginSigningStatus()).refused.map((p) => [p.id, p.reason])).toEqual([['alpha', 'it has no signature']]);
   });
 
   it('treats a blank .sig as missing and refuses the bundle', async () => {
@@ -184,7 +186,7 @@ describe('after the backfill', () => {
   it('refuses a hybrid signature whose statement no longer names the entry (permissions edited)', async () => {
     writeRegistry([{ ...entry('alpha'), permissions: ['email:read', 'crypto:full'] }, entry('beta'), entry('gamma')]);
     const { backfill } = await modules();
-    expect((await backfill.pluginSigningStatus()).refused).toEqual([{ id: 'alpha', name: 'alpha', reason: 'its ML-DSA-65 signature is for another version, tier, permissions or code' }]);
+    expect((await backfill.pluginSigningStatus()).refused.map((p) => [p.id, p.reason])).toEqual([['alpha', 'its ML-DSA-65 signature is for another version, tier, permissions, origins, credentials or code']]);
   });
 
   it('signs with a new hybrid key once, only bundles whose Ed25519 signature verifies', async () => {
@@ -199,13 +201,136 @@ describe('after the backfill', () => {
   });
 });
 
+// High 1 (round 2): whoever can write the admin state dir, where the marker
+// used to live, could delete or rewrite it and have the next start sign
+// whatever the store held. The marker now lives next to the keys.
+describe('the marker', () => {
+  beforeEach(async () => {
+    installedWithoutSignatures();
+    await (await modules()).backfill.signInstalledBundles();
+  });
+
+  it('lives next to the keys, not in the admin state dir', () => {
+    expect(existsSync(marker())).toBe(true);
+    expect(existsSync(stateMarker())).toBe(false);
+  });
+
+  it.each([
+    ['deleted from the state dir, where it used to be', () => rmSync(stateMarker(), { force: true })],
+    ['rewritten in the state dir', () => { mkdirSync(path.join(dir, 'state'), { recursive: true }); writeFileSync(stateMarker(), JSON.stringify({ ed25519: false, hybridKey: 'x' })); }],
+  ])('%s: the next start signs nothing for swapped code', async (_name, tamper) => {
+    swapAlpha();
+    tamper();
+    const { backfill, signatures } = await modules();
+
+    expect(await backfill.signInstalledBundles()).toBeNull();
+    expect(await signatures.readEd25519Signature('alpha')).toBeNull();
+    expect(existsSync(path.join(plugins, 'alpha.sig.json'))).toBe(false);
+  });
+
+  it('rewritten in the state dir: no tier or permissions from the registry get signed', async () => {
+    writeRegistry([{ ...entry('alpha'), tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'] } as never, entry('beta'), entry('gamma')]);
+    mkdirSync(path.join(dir, 'state'), { recursive: true });
+    writeFileSync(stateMarker(), JSON.stringify({ ed25519: true, hybridKey: 'x' }));
+    const { backfill } = await modules();
+
+    expect(await backfill.signInstalledBundles()).toBeNull();
+    expect((await backfill.pluginSigningStatus()).refused.map((p) => p.id)).toEqual(['alpha']);
+  });
+});
+
+// With a key from a *_FILE variable nothing next to it can record "done"
+// out of reach of whoever writes the data, so no automatic pass runs at all.
+describe('keys from *_FILE variables', () => {
+  const external = (kind: 'both' | 'ed25519') => {
+    const pem = path.join(dir, 'secrets', 'ed.pem');
+    mkdirSync(path.dirname(pem), { recursive: true });
+    writeFileSync(pem, generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string);
+    vi.stubEnv('PLUGIN_SIGNING_KEY_FILE', pem);
+    if (kind === 'both') {
+      const pq = path.join(dir, 'secrets', 'pq.key');
+      writeFileSync(pq, `{"alg":"mldsa65-ed25519","secretKey":"${Buffer.alloc(64, 3).toString('base64')}"}`);
+      vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', pq);
+    }
+  };
+
+  it('signs nothing at the first start, writes no marker, and lists the plugins for "Sign as installed"', async () => {
+    external('both');
+    installedWithoutSignatures();
+    const { backfill } = await modules();
+
+    expect(await backfill.signInstalledBundles()).toBeNull();
+    expect(existsSync(path.join(plugins, 'alpha.sig'))).toBe(false);
+    expect(existsSync(marker())).toBe(false);
+    const { refused } = await backfill.pluginSigningStatus();
+    expect(refused.map((p) => [p.id, p.reason])).toEqual([['alpha', 'it has no signature'], ['beta', 'it has no signature'], ['gamma', 'it has no signature']]);
+    expect(refused[0].details).toMatchObject({ version: '1.0.0', tier: null, permissions: ['email:read'], bundleHash: sha256(BUNDLES.alpha) });
+  });
+
+  it('signs nothing when the hybrid key in the config dir is deleted while the Ed25519 key is external', async () => {
+    external('ed25519');
+    const { registry } = await modules();
+    for (const id of Object.keys(BUNDLES)) await registry.savePlugin(entry(id) as never, BUNDLES[id]);
+    writeRegistry([{ ...entry('alpha'), tier: 'privileged', permissions: ['crypto:full'] } as never, entry('beta'), entry('gamma')]);
+    rmSync(path.join(dir, 'config', 'plugin-signing-pq.key'));
+    const { backfill, signatures } = await modules();
+
+    expect(await backfill.signInstalledBundles()).toBeNull();
+    expect(await signatures.checkInstallSignatures({ ...entry('beta') }, BUNDLES.beta)).toMatchObject({ ok: false });
+  });
+});
+
+describe('"Sign as installed"', () => {
+  beforeEach(() => installedWithoutSignatures());
+
+  it('signs exactly what the admin saw', async () => {
+    const { backfill, signatures } = await modules();
+    vi.stubEnv('PLUGIN_SIGNING_KEY_FILE', '');
+    const { refused } = await backfill.pluginSigningStatus();
+    // The first start would have signed them; here the admin does.
+    const signed = await backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement })));
+    expect(signed.map((p) => p.id)).toEqual(['alpha', 'beta', 'gamma']);
+    expect((await signatures.checkInstallSignatures(entry('alpha'), BUNDLES.alpha)).ok).toBe(true);
+    expect((await backfill.pluginSigningStatus()).refused).toEqual([]);
+  });
+
+  it('refuses a plugin that changed since the list was shown, and signs none of the list', async () => {
+    const { backfill } = await modules();
+    const { refused } = await backfill.pluginSigningStatus();
+    writeFileSync(path.join(plugins, 'beta.js'), SWAPPED);
+    writeRegistry([entry('alpha'), entry('beta', SWAPPED), entry('gamma')]);
+
+    await expect(backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement })))).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/beta changed/) });
+    expect(existsSync(path.join(plugins, 'alpha.sig'))).toBe(false);
+  });
+});
+
+describe('the status with no plugin installed (Low 5)', () => {
+  it('is "none", and makes no key', async () => {
+    const { backfill } = await modules();
+    expect(await backfill.pluginSigningStatus()).toEqual({ state: 'none', refused: [] });
+    for (const file of ['plugin-signing.key', 'plugin-signing-pq.key']) expect(existsSync(path.join(dir, 'config', file))).toBe(false);
+  });
+});
+
+describe('a registry entry without a version (Low 8)', () => {
+  it('is refused with its own reason', async () => {
+    installedWithoutSignatures();
+    await (await modules()).backfill.signInstalledBundles();
+    const { version: _dropped, ...noVersion } = entry('alpha');
+    writeRegistry([noVersion as never, entry('beta'), entry('gamma')]);
+    const { backfill } = await modules();
+    expect((await backfill.pluginSigningStatus()).refused.map((p) => [p.id, p.reason])).toEqual([['alpha', 'its registry entry is incomplete (no version)']]);
+  });
+});
+
 describe('an install and an uninstall', () => {
   it('write the statement signature and remove both signatures with the bundle', async () => {
     const { registry, signatures } = await modules();
     const code = 'module.exports = { activate() { return "delta"; } };';
     await registry.savePlugin({ ...entry('alpha', code), id: 'delta', name: 'delta' } as never, code);
     const stored = (await signatures.readHybridSignature('delta'))!;
-    expect(JSON.parse(stored.statement!)).toEqual({ id: 'delta', version: '1.0.0', bundleHash: sha256(code), tier: null, permissions: ['email:read'] });
+    expect(JSON.parse(stored.statement!)).toEqual({ id: 'delta', version: '1.0.0', bundleHash: sha256(code), tier: null, permissions: ['email:read'], httpOrigins: [], apiPostPaths: [], frameOrigins: [], credentials: null });
 
     await registry.deletePlugin('delta');
     expect(existsSync(path.join(plugins, 'delta.sig'))).toBe(false);

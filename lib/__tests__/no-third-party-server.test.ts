@@ -30,6 +30,8 @@ vi.mock('@/lib/admin/plugin-registry', () => ({
   getTheme: vi.fn(async () => null),
 }));
 vi.mock('@/lib/admin/plugin-dev', () => ({ listDevPlugins: vi.fn(async () => []) }));
+// The registry here carries no signatures; whether frame origins need one is tested in plugin-bundle-frame-signature.test.ts.
+vi.mock('@/lib/admin/plugin-bundle-signatures', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/plugin-bundle-signatures')>()), frameOriginsSigned: async () => true }));
 
 import { configManager } from '@/lib/admin/config-manager';
 import { isNoThirdPartyTrafficOn, noThirdPartyTrafficState } from '@/lib/admin/third-party-mode';

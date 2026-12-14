@@ -269,6 +269,9 @@ describe('a hybrid key file that is broken', () => {
   it('shows up as broken in the status for the plugins page', async () => {
     delete (globalThis as Record<symbol, unknown>)[GLOBAL_KEY];
     vi.resetModules();
+    // Installed before the key broke.
+    await mkdir(path.join(dir, 'config', 'plugins'), { recursive: true });
+    await writeFile(path.join(dir, 'config', 'plugins', 'registry.json'), JSON.stringify({ plugins: [{ id: 'demo', name: 'Demo', version: '1.0.0', enabled: true, permissions: [] }] }));
     const { pluginSigningStatus } = await import('../plugin-signature-backfill');
     const status = await pluginSigningStatus();
     expect(status.state).toBe('broken');

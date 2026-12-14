@@ -10,9 +10,14 @@ vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => null)
 vi.mock('@/lib/admin/plugin-registry', () => ({
   getPlugin: vi.fn(async () => ({ id: 'demo', enabled: true, bundleHash: 'h' })),
   getPluginBundle: vi.fn(async () => 'module.exports = {}'),
+  isBundleMismatch: () => false,
 }));
-vi.mock('@/lib/admin/plugin-signing', () => ({ signBytes: vi.fn(async () => 'sig') }));
-vi.mock('@/lib/admin/plugin-bundle-signatures', () => ({ getPluginSignature: vi.fn(async () => 'sig'), frameSignatures: vi.fn(async () => []) }));
+const frame = vi.hoisted(() => ({ signatures: vi.fn(async (): Promise<unknown[]> => []) }));
+vi.mock('@/lib/admin/plugin-signing', () => ({
+  signBytes: vi.fn(async () => 'sig'),
+  isSigningKeyMismatch: (e: unknown) => (e as { code?: string } | null)?.code === 'plugin-signing-key-mismatch',
+}));
+vi.mock('@/lib/admin/plugin-bundle-signatures', () => ({ getPluginSignature: vi.fn(async () => 'sig'), frameSignatures: frame.signatures }));
 
 import { GET } from '../route';
 
@@ -32,5 +37,14 @@ describe('GET plugin bundle', () => {
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get('x-bundle-signature')).toBe('sig');
+  });
+
+  // Low 6: a replica with other keys says so, not "temporarily unavailable".
+  it('answers a replica with other keys with the key-mismatch message', async () => {
+    signedIn = true;
+    frame.signatures.mockRejectedValueOnce(Object.assign(new Error('other keys'), { name: 'StoreUnavailableError', code: 'plugin-signing-key-mismatch' }));
+    const res = await get();
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/different keys/);
   });
 });

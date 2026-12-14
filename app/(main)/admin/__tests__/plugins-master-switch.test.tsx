@@ -107,6 +107,10 @@ describe('the plugins master switch', () => {
 describe('the plugin signing notices', () => {
   const ROUTE = '/api/admin/plugin-signing';
   const OK = { state: 'hybrid', sources: { ed25519: 'config', hybrid: 'config' }, refused: [] };
+  const NOTES = {
+    id: 'notes', name: 'Notes', reason: 'it has no signature',
+    details: { version: '1.2.0', tier: null, permissions: ['email:read'], httpOrigins: ['https://api.notes.example'], apiPostPaths: [], frameOrigins: [], credentials: [], bundleHash: 'ab'.repeat(32), statement: 'STATEMENT' },
+  };
 
   beforeEach(() => { routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} }; });
   afterEach(() => { delete routes[ROUTE]; });
@@ -116,12 +120,14 @@ describe('the plugin signing notices', () => {
     render(<PluginsPage />);
     await waitFor(() => expect(calls.some((c) => c.url === ROUTE)).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    return screen.queryAllByTestId(/^plugin-signing-/).map((n) => n.textContent ?? '');
+    return screen.queryAllByTestId(/-banner$/).filter((n) => n.dataset.testid?.startsWith('plugin-signing-')).map((n) => n.textContent ?? '');
   }
 
-  it('says so when plugins are signed with Ed25519 alone, and how to make a key', async () => {
+  it('says so when plugins are signed with Ed25519 alone, what that leaves open, and how to make a key', async () => {
     const [text] = await notices({ ...OK, state: 'ed25519-only', sources: { ed25519: 'config', hybrid: null } });
     expect(text).toContain('Ed25519 only');
+    // Low 4: there the signature covers the code, not the tier or permissions.
+    expect(text).toMatch(/not the tier or permissions/);
     expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
     expect(text).toContain('node scripts/plugin-signing-pq-key.mjs');
   });
@@ -131,9 +137,24 @@ describe('the plugin signing notices', () => {
       .toEqual([expect.stringContaining('plugin-signing-pq.key is not a plugin signing key. Restore it.')]);
   });
 
-  it('lists the plugins browsers refuse, to install them again', async () => {
-    const [text] = await notices({ ...OK, refused: [{ id: 'notes', name: 'Notes', reason: 'it has no signature' }] });
-    expect(text).toMatch(/install them again: Notes \(it has no signature\)/);
+  it('lists the refused plugins with what each would be signed as', async () => {
+    await notices({ ...OK, refused: [NOTES] });
+    const row = screen.getByTestId('plugin-signing-refused-row').textContent ?? '';
+    for (const part of ['Notes', 'it has no signature', 'Version 1.2.0', 'email:read', 'https://api.notes.example', 'ab'.repeat(32)]) expect(row).toContain(part);
+  });
+
+  it('signs them as installed after one confirmation, sending back what it showed', async () => {
+    await notices({ ...OK, refused: [NOTES] });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(writes()).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign as installed' }));
+    await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'notes', statement: 'STATEMENT' }] } }));
+  });
+
+  it('offers no signing for a plugin whose code is missing', async () => {
+    await notices({ ...OK, refused: [{ id: 'gone', name: 'Gone', reason: 'its code is missing' }] });
+    expect(screen.queryByRole('button', { name: 'Sign as installed' })).toBeNull();
   });
 
   it('says where the hybrid key was made when the Ed25519 key is a mounted file', async () => {
@@ -142,7 +163,7 @@ describe('the plugin signing notices', () => {
     expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
   });
 
-  it('shows nothing when all is well', async () => {
-    expect(await notices(OK)).toEqual([]);
+  it.each([['all is well', OK], ['no plugin is installed (Low 5)', { state: 'none', refused: [] }]])('shows nothing when %s', async (_name, status) => {
+    expect(await notices(status)).toEqual([]);
   });
 });

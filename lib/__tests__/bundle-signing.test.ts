@@ -27,7 +27,10 @@ const edSignature = nodeSign(null, Buffer.from(CODE, 'utf-8'), privateKey).toStr
 const ed = (signature: string) => [{ alg: 'ed25519', signature }];
 
 /** The plugin the client loads. */
-const PLUGIN = { id: 'notes', version: '1.2.0', tier: null, permissions: ['email:read', 'ui:toolbar'] };
+const PLUGIN = {
+  id: 'notes', version: '1.2.0', tier: null as string | null, permissions: ['email:read', 'ui:toolbar'],
+  httpOrigins: ['https://api.notes.example'], apiPostPaths: [] as string[], credentials: { notes: { label: 'Notes', scope: 'admin', inject: { type: 'bearer' }, secretKey: 'token', origin: 'https://api.notes.example' } } as unknown,
+};
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const statementOf = (fields: Partial<typeof PLUGIN & { bundleHash: string }> = {}) =>
   statementText({ ...PLUGIN, bundleHash: sha256(CODE), ...fields });
@@ -163,6 +166,11 @@ describe('a server with the hybrid key', () => {
     ['another version', { version: '1.1.0' }],
     ['a privileged tier', { tier: 'privileged' }],
     ['more permissions', { permissions: ['email:read', 'ui:toolbar', 'crypto:full'] }],
+    // Low 3: what it may reach on the network is signed too.
+    ['another web origin', { httpOrigins: ['https://api.notes.example', 'https://evil.example'] }],
+    ['an API path', { apiPostPaths: ['/api/admin/plugins'] }],
+    ['a credential for another server', { credentials: { notes: { label: 'Notes', scope: 'admin', inject: { type: 'bearer' }, secretKey: 'token', origin: 'https://evil.example' } } }],
+    ['no credentials', { credentials: undefined }],
   ])('refuses a signature when the client loads %s', async (_name, change) => {
     await expect(verify(CODE, [hybridSignature], { ...PLUGIN, ...change } as typeof PLUGIN)).resolves.toBe(false);
   });

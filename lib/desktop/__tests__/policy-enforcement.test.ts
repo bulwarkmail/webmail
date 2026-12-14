@@ -54,6 +54,8 @@ vi.mock('@/lib/admin/plugin-dev', () => ({
   readDevBundle: async () => '',
 }));
 vi.mock('@/lib/admin/plugin-signing', () => ({ signBytes: async () => 'sig' }));
+// The registry here carries no signatures; whether frame origins need one is tested in plugin-bundle-frame-signature.test.ts.
+vi.mock('@/lib/admin/plugin-bundle-signatures', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/plugin-bundle-signatures')>()), frameOriginsSigned: async () => true }));
 vi.mock('@/lib/admin/plugin-approvals', async (original) => ({
   ...(await original<object>()),
   decideApproval: vi.fn(async (pluginId: string) => { registry.decided.push(pluginId); return { pluginId, bundleHash: 'a'.repeat(64), status: 'approved' }; }),

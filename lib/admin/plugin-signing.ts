@@ -501,6 +501,11 @@ export async function hybridKeyId(): Promise<string | null> {
   return keys.composite ? keySetFingerprintOf(keys.publicKey, keys.composite) : null;
 }
 
+/** Where each key comes from (the backfill decides on it where its marker may live). */
+export async function keySources(): Promise<SigningKeys['sources']> {
+  return (await currentKeys()).sources;
+}
+
 /** For the admin's plugins page: whether signing works, how, and where the keys come from. */
 export type SigningState =
   | { state: 'hybrid' | 'ed25519-only'; sources: SigningKeys['sources'] }

@@ -87,6 +87,13 @@ export async function GET(
     if (isBundleMismatch(error)) {
       return NextResponse.json({ error: (error as Error).message }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
     }
+    // Before the store's outage: a key mismatch is one by name, and its own text says what to do.
+    if (isSigningKeyMismatch(error)) {
+      return NextResponse.json(
+        { error: 'This instance signs plugins with different keys than the other instances; ask the administrator to give them the same keys.' },
+        { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+      );
+    }
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;
     return NextResponse.json({ error: 'Not found' }, { status: 404 });

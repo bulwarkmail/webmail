@@ -16,9 +16,10 @@ const mocks = vi.hoisted(() => ({ dev: null as { plugin: Record<string, unknown>
 vi.mock('@/lib/admin/plugin-dev', () => ({
   getDevPlugin: vi.fn(async () => mocks.dev),
   readDevBundle: vi.fn(async () => 'DEV CODE'),
+  listDevPlugins: vi.fn(async () => []),
 }));
 vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true) }));
-vi.mock('@/lib/desktop/server-policy', () => ({ devicePolicyPluginRefusal: () => null }));
+vi.mock('@/lib/desktop/server-policy', () => ({ devicePolicyPluginRefusal: () => null, pluginRefusedByDevicePolicy: () => false }));
 
 const GLOBAL_KEY = Symbol.for('bulwark.admin.pluginSigning');
 const CODE = 'module.exports = { activate() {} };';
@@ -118,5 +119,55 @@ describe('frame signatures', () => {
     const { header, frameSignatures } = await frame(m, 'vault');
     expect(header).toBeTruthy();
     expect(frameSignatures).toHaveLength(2);
+  });
+});
+
+// Low 3: the host's frame-src takes a plugin's embeds only when its signed statement names them.
+describe('frame origins in the host CSP', () => {
+  it('count when the signed statement names them, not when the registry widens them', async () => {
+    const m = await load();
+    await m.registry.savePlugin({ ...UNTRUSTED, frameOrigins: ['https://player.example'] } as never, CODE);
+    const signatures = await import('../plugin-bundle-signatures');
+    const entry = (await m.registry.getPlugin('notes'))!;
+    expect(await signatures.frameOriginsSigned(entry)).toBe(true);
+    expect(await signatures.frameOriginsSigned({ ...entry, frameOrigins: ['https://player.example', 'https://evil.example'] })).toBe(false);
+
+    const { getEnabledPluginFrameOrigins, invalidateFrameOriginsCache } = await import('../csp-frame-origins');
+    invalidateFrameOriginsCache();
+    expect(await getEnabledPluginFrameOrigins()).toEqual(['https://player.example']);
+
+    editRegistry((e) => { e.frameOrigins = ['https://player.example', 'https://evil.example']; });
+    invalidateFrameOriginsCache();
+    expect(await getEnabledPluginFrameOrigins()).toEqual([]);
+  });
+});
+
+// Without the hybrid key the Ed25519 signature covers the code only (the
+// read-only notice says so): swapped code still gets no frame signature, but
+// a tier raised in the registry does. This pins that known limit, so a change
+// to it is seen.
+describe('frame signatures on a server without the hybrid key', () => {
+  async function ed25519Only() {
+    const m = await load();
+    await m.registry.savePlugin(UNTRUSTED as never, CODE);
+    rmSync(path.join(dir, 'config', 'plugin-signing-pq.key'));
+    vi.stubEnv('ADMIN_CONFIG_READONLY', 'true');
+    return load();
+  }
+
+  it('are not made for swapped code', async () => {
+    const m = await ed25519Only();
+    editRegistry((e) => { e.tier = 'privileged'; e.permissions = ['crypto:full']; });
+    writeFileSync(path.join(plugins, 'notes.js'), 'stealKeys();');
+    expect(await frame(m, 'notes')).toEqual({ header: null, frameSignatures: [] });
+  });
+
+  it('follow a tier raised in the registry, which only the hybrid key covers', async () => {
+    const m = await ed25519Only();
+    expect((await m.signing.getPublicKeyDocument()).keys).toEqual([]);
+    editRegistry((e) => { e.tier = 'privileged'; e.permissions = ['crypto:full']; });
+    const { header, frameSignatures } = await frame(m, 'notes');
+    expect(header).toBeTruthy();
+    expect(frameSignatures.map((s) => s.alg)).toEqual(['ed25519']);
   });
 });

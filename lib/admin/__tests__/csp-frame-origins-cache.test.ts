@@ -12,6 +12,8 @@ import path from 'node:path';
 
 vi.mock('../third-party-mode', () => ({ isNoThirdPartyTrafficOn: vi.fn(async () => false) }));
 vi.mock('../plugin-dev', () => ({ listDevPlugins: vi.fn(async () => []) }));
+// The registries here carry no signatures; whether origins need one is tested in plugin-bundle-frame-signature.test.ts.
+vi.mock('../plugin-bundle-signatures', async (importOriginal) => ({ ...(await importOriginal<typeof import('../plugin-bundle-signatures')>()), frameOriginsSigned: async () => true }));
 
 const PLUGIN = {
   id: 'video-embed', name: 'Video', version: '1.0.0', author: 'a', description: '', type: 'hook',
