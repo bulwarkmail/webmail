@@ -11,6 +11,7 @@ import { emptyPartition, useAccountTemplatesStore } from '@/stores/account-templ
 import { DEFAULT_POLICY } from '../admin/types';
 import { HIGH_RISK_PERMISSIONS } from '../plugin-sandbox/permission-text';
 import { clearAllHooks, identityHooks } from '../plugin-hooks';
+import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -188,6 +189,47 @@ describe('api.identities.update', () => {
     } finally {
       clearAllHooks();
     }
+  });
+});
+
+describe('api.identities.refresh', () => {
+  const alias = { id: 'id2', name: 'Ann', email: 'ann@custom.example', replyTo: null, bcc: null, textSignature: '', htmlSignature: '', mayDelete: true };
+
+  beforeEach(() => {
+    resetPluginRateLimits();
+    client.getIdentities = vi.fn(async () => [
+      { id: 'id1', name: 'Ann', email: 'ann@example.com', replyTo: null, bcc: null, textSignature: '', htmlSignature: '', mayDelete: true },
+      alias,
+    ]);
+    useAuthStore.setState({ username: 'ann@example.com' });
+  });
+  afterEach(() => {
+    useAuthStore.setState({ username: null });
+  });
+
+  it('loads an address the server just got and resolves once the composer has it', async () => {
+    const list = await call(READ_ONLY, 'identities.refresh') as { email: string }[];
+    expect(client.getIdentities).toHaveBeenCalledTimes(1);
+    expect(list.map((i) => i.email)).toEqual(['ann@example.com', 'ann@custom.example']);
+    expect(useIdentityStore.getState().identities.map((i) => i.email)).toEqual(['ann@example.com', 'ann@custom.example']);
+    expect(useAuthStore.getState().identities.map((i) => i.email)).toContain('ann@custom.example');
+  });
+
+  it('needs identity:read', async () => {
+    await expect(call(ALL, 'identities.refresh')).rejects.toThrow(/lacks permission "identity:read"/);
+    expect(client.getIdentities).not.toHaveBeenCalled();
+  });
+
+  it('says why when the server could not be asked', async () => {
+    client.getIdentities = vi.fn(async () => { throw new Error('server unreachable'); });
+    await expect(call(READ_ONLY, 'identities.refresh')).rejects.toThrow('identities.refresh: server unreachable');
+    expect(useIdentityStore.getState().identities.map((i) => i.id)).toEqual(['id1']);
+  });
+
+  it('allows ten reloads a minute', async () => {
+    for (let i = 0; i < 10; i++) await call(READ_ONLY, 'identities.refresh');
+    await expect(call(READ_ONLY, 'identities.refresh')).rejects.toThrow(/at most 10 reloads a minute/);
+    expect(client.getIdentities).toHaveBeenCalledTimes(10);
   });
 });
 

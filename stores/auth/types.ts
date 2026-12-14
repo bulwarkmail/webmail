@@ -103,7 +103,11 @@ export interface AuthState {
    * Resolves false when the server refuses the password or cannot be reached.
    */
   signInRestoredAccount: (accountId: string, password: string, rememberMe: boolean) => Promise<boolean>;
-  refreshIdentities: () => Promise<void>;
+  /**
+   * Reload the active account's sender identities from the server. Quiet on
+   * failure unless `throwOnError` is set.
+   */
+  refreshIdentities: (options?: { throwOnError?: boolean }) => Promise<void>;
   getClientForAccount: (accountId: string) => JMAPClient | undefined;
   getAllConnectedClients: () => Map<string, JMAPClient>;
   /**
