@@ -469,9 +469,28 @@ describe('one message per Send', () => {
     await act(async () => held.resolve());
     await advance(150);
     await advance(3000);
-    expect(contexts).toHaveLength(2);
     expect(c.send).toHaveBeenCalledOnce();
     expect(c.send.mock.calls[0][0].body).toContain('Late signature');
+  });
+
+  it('does not ask a pre-send check again when the edit left what it looked at as it was (#2130)', async () => {
+    const held = deferred();
+    const contexts: OutgoingContext[] = [];
+    registerPreSendCheck('held', 10, async context => {
+      contexts.push(context);
+      if (contexts.length === 1) await held.promise;
+      return true;
+    });
+    const c = await openComposer(false);
+    await c.sendNow();
+    expect(contexts).toHaveLength(1);
+    fireEvent.input(screen.getByTestId('composer-subject'), { target: { value: 'Late subject' } });
+    await act(async () => held.resolve());
+    await advance(150);
+    await advance(3000);
+    expect(contexts).toHaveLength(1);
+    expect(c.send).toHaveBeenCalledOnce();
+    expect(c.send.mock.calls[0][0].subject).toBe('Late subject');
   });
 
   // review-composer-4 finding 1.
@@ -567,7 +586,8 @@ describe('one message per Send', () => {
     let runs = 0;
     registerPreSendCheck('typing', 10, async () => {
       runs += 1;
-      fireEvent.input(screen.getByTestId('composer-subject'), { target: { value: `Typed ${runs}` } });
+      // A recipient each time: what the check looks at, so it is asked each round.
+      fireEvent.input(within(screen.getByTestId('composer-to')).getByRole('combobox'), { target: { value: `typed${runs}@example.test` } });
       return true;
     });
     const c = await openComposer(false);

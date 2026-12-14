@@ -3204,7 +3204,7 @@ export function EmailComposer({
     return true;
   };
 
-  const confirmDelivery = async (ccAddresses: Recipient[]) => {
+  const confirmDelivery = async (ccAddresses: Recipient[], attempt: SendAttempt) => {
     // Checks other features register (lib/outgoing/send-pipeline.ts), such
     // as the external-recipient confirm. They may ask the user, so a second
     // click meanwhile does nothing.
@@ -3228,7 +3228,7 @@ export function EmailComposer({
     preSendCheckingRef.current = true;
     let checksPassed = false;
     try {
-      checksPassed = await runPreSendChecks(outgoingContext);
+      checksPassed = await runPreSendChecks(outgoingContext, attempt.checksAnswered);
     } finally {
       preSendCheckingRef.current = false;
     }
@@ -3525,7 +3525,8 @@ export function EmailComposer({
   // `userEdits`: what the user did in the composer while it ran. A change
   // nobody made there (a plugin's pre-send check rewriting the subject)
   // doesn't start the checks again: the message they checked goes.
-  type SendAttempt = { cancelled: boolean; userEdits: number };
+  // `checksAnswered`: what each pre-send check said yes to in this Send.
+  type SendAttempt = { cancelled: boolean; userEdits: number; checksAnswered: Map<string, string> };
   // The user changed the message while Send waited: the checks start again
   // on the message as it is now.
   type SendOutcome = 'changed' | void;
@@ -3602,7 +3603,7 @@ export function EmailComposer({
       return;
     }
 
-    const context = await confirmDelivery(ccAddresses);
+    const context = await confirmDelivery(ccAddresses, attempt);
     // Closed or discarded while a check asked: nothing goes.
     if (!context || attempt.cancelled || isSendingRef.current) return;
     if (changed()) return 'changed';
@@ -3618,7 +3619,7 @@ export function EmailComposer({
     if (isSendingRef.current) return;
     // A click while an earlier one still waits or asks does nothing.
     if (sendAttemptRef.current && !sendAttemptRef.current.cancelled) return;
-    const attempt: SendAttempt = { cancelled: false, userEdits: 0 };
+    const attempt: SendAttempt = { cancelled: false, userEdits: 0, checksAnswered: new Map() };
     sendAttemptRef.current = attempt;
     const stopWatching = watchUserEdits(composerRootEl, () => { attempt.userEdits += 1; });
     try {
