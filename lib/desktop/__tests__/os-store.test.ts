@@ -78,7 +78,8 @@ describe('the store and the OS integration', () => {
   });
 
   it('a sleep takes the engine offline; waking brings it back and syncs through the events it already listens to', async () => {
-    const { startOfflineMode, offlineSupported } = await import('@/lib/offline/offline-mode');
+    const { startOfflineMode } = await import('@/lib/offline/offline-mode');
+    const { offlineSupported } = await import('@/lib/offline/availability');
     expect(offlineSupported()).toBe(true);
     const { runSleepHandlers } = await import('../system-events');
     const stop = startOfflineMode();

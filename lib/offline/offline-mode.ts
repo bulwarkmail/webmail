@@ -92,10 +92,9 @@ import {
   type UserChoice,
 } from './state';
 import { effectiveScope, offlineDefaultOn, olderThanCap, platformDefault, userChoiceFor, type EffectiveScope } from './scope';
-export { offlineActive, offlineAllowed, offlineSupported, scopeDecided } from './availability';
 import { hasIndexedDb, offlineActive, offlineAllowed, offlineSupported, policyDecided, scopeDecided } from './availability';
 import { isStandaloneDisplayMode } from '@/lib/standalone-display';
-import { readPersistence, requestPersistence, safariMayDelete } from './storage-health';
+import { readPersistence, requestPersistence } from './storage-health';
 import { nextProgress } from './sync-progress';
 import { flushQueue, LOOKUP_WAIT_MS, SENDING_STALE_MS, settleStaleSends } from './flush';
 import { LEGACY_DB_NAME, moveLegacyOutbox, strandedLegacyMessages } from './migrate-legacy';
@@ -1002,7 +1001,6 @@ export function dismissStoreReset(account: string): void {
   writeHealth(account, { reset: undefined });
 }
 
-export { readPersistence, requestPersistence, safariMayDelete };
 
 // ---- Unsent mail a wipe deletes ----
 

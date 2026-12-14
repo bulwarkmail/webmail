@@ -12,7 +12,7 @@ import { FilesSyncHost as Host, type HostAccount } from "@/lib/files-sync/host";
 import type { FilesNotifyText } from "@/lib/files-sync/notify";
 import { localActivityStore } from "@/lib/files-sync/activity-store";
 import { registerFilesSyncLifecycle, setRunningFilesSyncHost } from "@/lib/files-sync/lifecycle";
-import { scopeDecided } from "@/lib/offline/offline-mode";
+import { scopeDecided } from "@/lib/offline/availability";
 import { subscribePushStateChanges } from "@/lib/push-events";
 import { addSignOutGate } from "@/lib/sign-out-cleanup";
 import { formatFileSize } from "@/lib/utils";
