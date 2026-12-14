@@ -27,7 +27,7 @@ import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-s
 import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-send";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -1578,9 +1578,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     ? t('sidebar.scheduled')
     : (() => {
         const mb = mailboxes.find(m => m.id === selectedMailbox);
-        return mb
-          ? localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`))
-          : t('sidebar.mailboxes.inbox');
+        if (mb) return localizeMailboxName(mb.role, mb.name, (k) => t(`sidebar.mailboxes.${k}`));
+        // The merged folders and the views across accounts, named as the sidebar names them.
+        const unified = UNIFIED_ROLE_BY_ID[selectedMailbox];
+        if (unified) return t(`sidebar.unified_${unified}`);
+        const cross = CROSS_VIEW_BY_ID[selectedMailbox];
+        if (cross) return t(cross === 'all' ? 'sidebar.unified_all_mail' : `sidebar.unified_all_${cross}`);
+        return t('sidebar.mailboxes.inbox');
       })();
   // A send in its Undo window isn't counted in Sent or Scheduled yet (mail-p2-8),
   // nor once its time has come and the server still lists it (mail-p3, p2-1).

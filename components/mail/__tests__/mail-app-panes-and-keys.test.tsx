@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Email, Mailbox } from '@/lib/jmap/types';
+import { CROSS_VIEW_IDS, UNIFIED_MAILBOX_IDS, type Email, type Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -204,6 +204,17 @@ describe("the phone header's folder name", () => {
     render(<MailApp />);
     await ready();
     expect(screen.getByTestId('phone-title')).toHaveTextContent('sidebar.mailboxes.inbox');
+  });
+
+  it.each([
+    ['a merged folder', { isUnifiedView: true, unifiedRole: 'sent', selectedMailbox: UNIFIED_MAILBOX_IDS.sent }, 'sidebar.unified_sent'],
+    ['a view across accounts', { selectedMailbox: CROSS_VIEW_IDS.starred }, 'sidebar.unified_all_starred'],
+  ])('names %s as the sidebar does', async (_name, state, title) => {
+    device.current = { isMobile: true, isCompact: false };
+    useEmailStore.setState(state as never);
+    render(<MailApp />);
+    await ready();
+    expect(screen.getByTestId('phone-title')).toHaveTextContent(title);
   });
 });
 
