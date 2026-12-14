@@ -45,11 +45,17 @@ export function useInstalledExtensions(kind: 'plugins' | 'themes', text: Extensi
 
   /** Turns one entry on or off on the server; returns the error text, or null. */
   async function setEnabled(id: string, enabled: boolean): Promise<string | null> {
-    const res = await apiFetch(endpoint, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, enabled }),
-    });
+    let res: Response;
+    try {
+      res = await apiFetch(endpoint, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, enabled }),
+      });
+    } catch {
+      // No connection: the save goes on with the rest and reports this one.
+      return text.changeError;
+    }
     if (res.ok) {
       setEntries((prev) => prev.map((entry) => (entry.id === id ? { ...entry, enabled } : entry)));
       return null;

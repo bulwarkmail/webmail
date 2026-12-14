@@ -20,6 +20,7 @@ type Call = { url: string; method: string; body: Record<string, unknown>; header
 const calls: Call[] = [];
 const routes: Record<string, unknown> = {};
 const refuse: Record<string, { status: number; body: unknown }> = {};
+const offline = new Set<string>();
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('@/stores/toast-store', () => ({ toast: toasts }));
@@ -28,6 +29,7 @@ vi.mock('@/lib/browser-navigation', () => ({
     const method = init?.method ?? 'GET';
     const path = url.split('?')[0];
     calls.push({ url: path, method, body: JSON.parse(String(init?.body ?? '{}')), headers: (init?.headers ?? {}) as Record<string, string> });
+    if (offline.has(`${method} ${path}`)) throw new TypeError('Failed to fetch');
     const refused = refuse[`${method} ${path}`];
     if (refused) return new Response(JSON.stringify(refused.body), { status: refused.status, headers: { 'content-type': 'application/json' } });
     if (method === 'GET') {
@@ -57,6 +59,7 @@ const writes = () => calls.filter((c) => c.method !== 'GET');
 beforeEach(() => {
   calls.length = 0;
   for (const key of Object.keys(refuse)) delete refuse[key];
+  offline.clear();
   toasts.success.mockReset();
   toasts.error.mockReset();
   routes['/api/admin/plugins'] = [
@@ -118,5 +121,18 @@ describe('themes page save', () => {
     fireEvent.click(await screen.findByRole('switch', { name: "Dusk enabled" }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("Couldn't save everything. Dusk: Could not change the theme"));
+  });
+});
+
+describe('a switch whose request fails', () => {
+  it('ends the save and names the switch', async () => {
+    offline.add('PATCH /api/admin/plugins');
+    render(<PluginsPage />);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Jitsi enabled' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("Couldn't save everything. Jitsi: Could not change the plugin"));
+    // Saving is over: the switches take clicks again.
+    expect((screen.getByRole('switch', { name: 'Jitsi enabled' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
