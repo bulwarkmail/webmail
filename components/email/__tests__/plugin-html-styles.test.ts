@@ -114,6 +114,17 @@ describe('styles in plugin HTML', () => {
     expect(clean).toContain("url('data:image/png;base64,iVBORw0KGgo=')");
   });
 
+  it('reads a no-break space before cid: as the URL parser does, a relative path', () => {
+    for (const style of [
+      'background:url( cid:x/../../../api/x)',
+      'background:url(" cid:x/../../../api/x")',
+      'background:url(﻿cid:x/../../../api/x)',
+      String.raw`background:url(\a0 cid:x/../../../api/x)`,
+    ]) {
+      expect(sanitizePluginBodyHtml(`<p style="${style.replace(/"/g, '&quot;')}">x</p>`), style).not.toContain('api/x');
+    }
+  });
+
   it('keeps the rest of a style when one part goes', () => {
     expect(sanitizePluginBodyHtml('<p style="color:red;background:url(https://elsewhere.example/a.png);padding:2px">x</p>'))
       .toBe('<p style="color:red;padding:2px">x</p>');

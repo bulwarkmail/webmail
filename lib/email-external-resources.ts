@@ -1,6 +1,6 @@
 import { proxiedResourceUrl } from './remote-content-proxy';
 import { parseHtmlSafely } from './email-text';
-import { browserUrlInput, formatSrcset, isAppHostUrl, parseSrcset, resolveLikeBrowser } from './browser-url';
+import { browserUrlInput, formatSrcset, isAppHostUrl, parseSrcset, resolveLikeBrowser, type SrcsetCandidate } from './browser-url';
 import { cssReferences, type CssReference } from './style-declarations';
 
 /**
@@ -71,7 +71,9 @@ const CSS_SPACE_ESCAPE: Record<string, string> = { ' ': '\\20 ', '\t': '\\9 ', '
  * gives the text such a piece stands for.
  */
 export function decodeCssEscapes(value: string): string {
-  return value.replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_full, hex, char) => {
+  // The one white space a hex escape takes is CSS white space only: a
+  // no-break space after it is part of the text.
+  return value.replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|\\(.)/g, (_full, hex, char) => {
     const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
     if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
     return CSS_SPACE_ESCAPE[decoded] ?? decoded;
@@ -270,9 +272,8 @@ export function stripExternalStyleSheetCss(css: string): string {
 
 /** True if a srcset attribute lists at least one external candidate URL. */
 function srcsetHasExternalUrl(srcset: string): boolean {
-  return srcset
-    .split(',')
-    .some((candidate) => isExternalResourceUrl(candidate.trim().split(/\s+/)[0]));
+  // Split by the HTML rules (ASCII white space only), as the own-origin pass does.
+  return parseSrcset(srcset).some((candidate) => isExternalResourceUrl(candidate.url));
 }
 
 /**
@@ -399,18 +400,17 @@ function proxyCssUrls(css: string, proxyBase: string): string {
 function proxySrcset(srcset: string, proxyBase: string): string | null {
   // A data: URI holds commas, so such a list can't be split safely.
   if (/data:/i.test(srcset)) return null;
-  const candidates: string[] = [];
-  for (const part of srcset.split(',')) {
-    const [url, ...descriptors] = part.trim().split(/\s+/);
-    if (!url) continue;
-    if (!isExternalResourceUrl(url)) {
-      candidates.push(part.trim());
+  // Split by the HTML rules (ASCII white space only), as the browser picks.
+  const candidates: SrcsetCandidate[] = [];
+  for (const candidate of parseSrcset(srcset)) {
+    if (!isExternalResourceUrl(candidate.url)) {
+      candidates.push(candidate);
       continue;
     }
-    const proxied = proxiedResourceUrl(url, proxyBase);
-    if (proxied) candidates.push([proxied, ...descriptors].join(' '));
+    const proxied = proxiedResourceUrl(candidate.url, proxyBase);
+    if (proxied) candidates.push({ url: proxied, descriptor: candidate.descriptor });
   }
-  return candidates.length > 0 ? candidates.join(', ') : null;
+  return candidates.length > 0 ? formatSrcset(candidates) : null;
 }
 
 /**

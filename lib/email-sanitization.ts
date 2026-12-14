@@ -4,6 +4,7 @@ import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
 import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
+import { browserUrlInput } from './browser-url';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -413,7 +414,9 @@ function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
   // No attached or inline picture needs a comment opener in its address; one
   // there means the text was written to be read two ways.
   if (refs.some((ref) => ref.includes('/*'))) return true;
-  return refs.some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
+  // Read as the URL parser reads it: only C0 controls and spaces come off the
+  // ends. A no-break space stays, and makes `cid:` a relative path.
+  return refs.some((ref) => !PLUGIN_RESOURCE.test(browserUrlInput(ref)));
 }
 
 /**

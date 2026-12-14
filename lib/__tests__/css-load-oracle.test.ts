@@ -23,7 +23,9 @@ const URL_SHAPES = [
   'url(X)', 'url("X")', "url('X')", 'URL(X)', 'UrL("X")', 'url( X )', 'url(\tX)', 'url(\nX)',
   'url(")X")', "url(')X')", 'url(" )X")', `url("${B}")X")`, `url("${B}22 )X")`, `url('${B}')X')`,
   'url("X', 'url(X', "url('X", 'url("X\')', 'url(\'X")', `url("X${B}`, `url(X${B}`,
-  'url( X)', 'url(﻿X)', 'url( X)', `url(${B}a0 X)`, `url(${B}feff X)`,
+  'url(\u00a0X)', 'url(\ufeffX)', 'url(\u2003X)', `url(${B}a0 X)`, `url(${B}feff X)`,
+  // A hex escape takes one CSS white space after it, never a no-break space.
+  `url(${B}68\u00a0X)`, `url(${B}68\ufeffX)`,
   `url(X${B}20 )`, `url(${B}20 X)`, `url(${B}9 X)`,
   'url(url(X))', 'url(url("X"))', 'url("url(X)")', 'url("a" "X")', 'url(/**/"X")', 'url("X"/**/)',
   `url("${B}\nX")`, 'url("\nX")', 'url(cid:)X)', 'url(#)X)',
