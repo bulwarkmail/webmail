@@ -682,6 +682,8 @@ describe('task alerts across browser DST transitions', () => {
       relativeTo: 'end',
     }, 'Europe/Berlin'))
       .toBe(Date.parse('2027-03-28T02:30:00Z'));
+  });
+});
 
 // "1 day before" is a calendar day in the event's zone, as event ends are: on
 // the day after a clock change it fired an hour off. (#2126)
