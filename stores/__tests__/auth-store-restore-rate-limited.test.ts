@@ -27,6 +27,14 @@ vi.mock('@/lib/jmap/client', () => {
   return { JMAPClient };
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
+// The outage path asks offline mode whether the server is out of reach; its
+// import is slow next to other files. Here it is reachable, with no local copy.
+vi.mock('@/lib/offline/offline-mode', () => ({
+  serverUnreachable: async () => false,
+  offlineSessionFor: async () => null,
+  markStartedOffline: () => {},
+  registerOfflineHooks: () => {},
+}));
 
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
