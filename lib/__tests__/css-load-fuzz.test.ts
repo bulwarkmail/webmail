@@ -35,6 +35,13 @@ const FRAGMENTS = [
   // Whole loads, so a case often holds one that what comes before it may hide.
   'background:url(/../../../api/x);', "background:url('https://t.example/x');", 'background:image-set("/../../../api/x" 1x);',
   '.a{background:url(/../../../api/x)}', '@import "https://t.example/y.css";', 'url("cid:x" ',
+  // At-rules and blocks of a sheet, and what sits in them.
+  '@media screen{', '@font-face{src:', '@charset "x";', '@namespace x ', '@layer x(', '@IMPORT ', '@ImPort url(',
+  'layer(', 'supports(', 'format("woff")', 'type("image/png")', '[title="url(', '[', ']', 'src(', 'image(', 'cross-fade(',
+  'var(--s)', '--s:"/../../../api/x";', 'env(',
+  // `<` and escapes next to it, long escapes and control characters.
+  '<', `${B}75rl(`, `<${B}75rl(`, `${B}3c `, `${B}000075`, `${B}2f*`, `${B}(`, `${B})`, `${B}${B}`, `${B}d800`, `${B}0`,
+  '\0', '\r\n', '\f', '\t', 'https:\\\\t.example/x', '//t.example/x',
 ];
 
 // About 1 ms a case on a fast machine: the default keeps the file to a few seconds.
