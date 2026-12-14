@@ -11,7 +11,7 @@ import { useComposerSession } from "@/components/mail/use-composer-session";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { mailboxesInView, resolveEmailBlobContext, isAggregateListView } from "@/stores/email/routing";
+import { resolveEmailBlobContext, isAggregateListView, trashIdsInView } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { resolveDraftSource, type DraftSource } from "@/lib/draft-source";
 import { toast } from "@/stores/toast-store";
@@ -475,7 +475,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   };
 
   // The Trash of the folders on screen: a draft thrown away there keeps $draft (#1950).
-  const viewTrashIds = () => new Set(mailboxesInView(useEmailStore.getState()).filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+  const viewTrashIds = () => trashIdsInView(useEmailStore.getState());
 
   // Reply on a message with a reply draft opens that draft (compose-p2-6).
   // The open message's draft is known (replyDraft). `readFresh`: after a

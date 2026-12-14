@@ -1,13 +1,13 @@
 "use client";
 
 import { Email } from "@/lib/jmap/types";
-import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
 import { type EmailBlobContext, type EmailActionSource } from "@/stores/email/types";
 import { useEmailStore } from "@/stores/email-store";
 import { annotateScheduledEmails } from "@/stores/email/scheduled";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { settleSent, mergeEchoes, raiseThreadCount, sentEcho, addEcho } from "@/lib/held-send";
-import { threadKeyFor, emailKeyFor } from "@/lib/thread-utils";
+import { threadKeyFor, emailKeyFor, withoutTrashed } from "@/lib/thread-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 
@@ -50,6 +50,10 @@ export function useReaderConversation({
     return { threadClient: source.client, accountId: source.accountId };
   };
   const mvBlobSource = resolveEmailBlobContext(mvConversationRef, client);
+  // Messages just deleted on their own: a conversation fetched before the
+  // server moved them leaves them out too (#2124). Once the move is done the
+  // Trash filter does that, and a message restored from Trash later shows.
+  const hiddenKeysRef = useRef(new Set<string>());
   // Do not render the previous owner's cards while the replacement loads.
   const mvConversation = mvConversationResult?.source.client === mvBlobSource.client
     && mvConversationResult?.source.accountId === mvBlobSource.accountId
@@ -87,8 +91,8 @@ export function useReaderConversation({
         threadId: ref.threadId, emailId: ref.id,
         drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
       };
-      return annotated
-        .filter((e) => e.id === ref.id || !e.keywords?.$draft)
+      return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(useEmailStore.getState()))
+        .filter((e) => e.id === ref.id || (!e.keywords?.$draft && !hiddenKeysRef.current.has(emailKeyFor(e))))
         .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
     })().catch(() => null);
     mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt: Date.now(), promise };
@@ -168,6 +172,32 @@ export function useReaderConversation({
     });
   };
 
+  // A message deleted on its own leaves the conversation on screen.
+  const hideConversationEmail = (email: Email) => {
+    const key = emailKeyFor(email);
+    hiddenKeysRef.current.add(key);
+    setTimeout(() => hiddenKeysRef.current.delete(key), 30_000);
+    dropEcho(email.id);
+  };
+  // A message Undo put back (or whose delete didn't happen) returns to its
+  // conversation, if that is still the one on screen; with only the open
+  // message left it becomes a conversation of two again.
+  const restoreConversationEmail = (email: Email) => {
+    hiddenKeysRef.current.delete(emailKeyFor(email));
+    const open = useEmailStore.getState().selectedEmail;
+    if (!client || !open || open.threadId !== email.threadId) return;
+    setMvConversationResult((prev) => {
+      if (prev && prev.threadId !== email.threadId) return prev;
+      const emails = prev ? prev.emails : [open];
+      if (emails.some((e) => e.id === email.id)) return prev;
+      return {
+        emails: [...emails, email].sort((a, b) => a.receivedAt.localeCompare(b.receivedAt)),
+        source: prev?.source ?? resolveEmailBlobContext(open, client),
+        threadId: email.threadId,
+      };
+    });
+  };
+
   // Only the conversation the message is in: another may be on screen by now.
   const patchMvConversation = (target: Email, patch: (e: Email) => Email) =>
     setMvConversationResult(prev => prev && prev.threadId === target.threadId ? {
@@ -227,5 +257,8 @@ export function useReaderConversation({
       console.error('Failed to mark conversation message read:', error);
     }
   };
-  return { mvConversation, loadMvConversation, echoSentReply, dropEcho, withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead };
+  return {
+    mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
+    withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead,
+  };
 }

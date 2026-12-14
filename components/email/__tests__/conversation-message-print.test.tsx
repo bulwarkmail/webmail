@@ -314,3 +314,58 @@ describe('viewing the source of one conversation message (#1833)', () => {
     expect(screen.queryByTestId('conversation-message-print')).not.toBeInTheDocument();
   });
 });
+
+describe('deleting one message of a conversation (#2124)', () => {
+  const blobSource = { client: { getAccountId: () => 'acc' } as unknown as IJMAPClient, clientAccountId: 'login-a' };
+
+  it.each([
+    ['default layout', false, 'default'],
+    ['Mountain View', false, 'mountain-view'],
+    ['phone thread', true, 'default'],
+  ] as const)("offers Delete in each message's ⋮ in %s, for that message alone", (_, phone, interfaceLayout) => {
+    useSettingsStore.setState({ interfaceLayout });
+    const onDelete = vi.fn();
+    const open = newest();
+    const emails = [older(), open];
+    const { container } = render(phone ? (
+      <ThreadConversationView thread={{ threadId: 't1', emails, latestEmail: open } as never}
+        emails={emails} onBack={() => {}} blobSource={blobSource} onDeleteMessage={onDelete} />
+    ) : (
+      <EmailViewer email={open} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox"
+        mvConversation={emails} conversationPane blobSource={blobSource}
+        onDeleteConversationEmail={(email, source) => onDelete(email, source)} />
+    ));
+    const card = container.querySelector<HTMLElement>(phone
+      ? '[data-conversation-message="m1"]'
+      : '[data-mv-conversation-expanded][data-email-id="m1"]')!;
+    fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
+    fireEvent.click(screen.getByTestId('conversation-message-delete'));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete.mock.calls[0][0].id).toBe('m1');
+    if (!phone) expect(onDelete.mock.calls[0][1]).toMatchObject({ clientAccountId: 'login-a' });
+
+    // The open message's own ⋮ deletes the open message.
+    const menus = [...container.querySelectorAll<HTMLElement>('[data-conversation-message-menu]')].filter((menu) => !card.contains(menu));
+    expect(menus).toHaveLength(1);
+    fireEvent.click(menus[0]);
+    fireEvent.click(screen.getByTestId('conversation-message-delete'));
+    expect(onDelete).toHaveBeenCalledTimes(2);
+    expect(onDelete.mock.calls[1][0].id).toBe('m2');
+  }, 30_000);
+
+  it('offers no Delete for a draft in the phone thread', () => {
+    const draft = mail(3, 'Draft body', { keywords: { $draft: true, $seen: true } });
+    const emails = [older(), draft];
+    const { container } = render(
+      <ThreadConversationView thread={{ threadId: 't1', emails, latestEmail: emails[0] } as never}
+        emails={emails} onBack={() => {}} blobSource={blobSource} onDeleteMessage={vi.fn()} />,
+    );
+    const card = container.querySelector<HTMLElement>('[data-conversation-message="m3"]');
+    const menu = card?.querySelector<HTMLElement>('[data-conversation-message-menu]');
+    if (menu) {
+      fireEvent.click(menu);
+      expect(screen.queryByTestId('conversation-message-delete')).not.toBeInTheDocument();
+    }
+    expect(container.querySelector('[data-conversation-message="m1"]')).not.toBeNull();
+  });
+});
