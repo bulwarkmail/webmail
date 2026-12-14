@@ -102,8 +102,6 @@ describe('app events for plugins', () => {
     expect(useThemeStore.getState().syncServerThemes).toHaveBeenCalledTimes(1);
   });
 
-  // A theme the admin installed used to arrive only once the mail view had
-  // been opened, so Settings opened directly never listed it.
   // A phone app reopened after Android closed it lost the per-session sign-in
   // context: the starts at sign-in and at the token renewal both met a 401
   // before the context was restored, and the plugins stayed off.
@@ -134,6 +132,8 @@ describe('app events for plugins', () => {
     expect(initialize).toHaveBeenCalledTimes(PLUGIN_START_RETRY_MS.length);
   });
 
+  // A theme the admin installed used to arrive only once the mail view had
+  // been opened, so Settings opened directly never listed it.
   it('syncs the server themes once the user is signed in, on any page', () => {
     pathname = '/settings';
     render(<PluginAppEvents />);
