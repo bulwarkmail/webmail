@@ -1300,6 +1300,12 @@ export function resolveStalwartBoot(pathname, mount, locales, shells, preferredL
     if (parts.length === 2 && parts[0] === "oauth" && parts[1] === "callback" && shells.indexOf("auth/callback") !== -1) {
       return { locale: preferredLocale, shell: preferredLocale + "/auth/callback/index.html", canonical: mount + "/" + preferredLocale + "/auth/callback/" };
     }
+    // Message links go through the open-link page, built once outside the
+    // locales (app/(main)/open-link). The address stays: its fragment holds
+    // the link's token.
+    if (parts.length === 1 && parts[0] === "open-link") {
+      return { locale: preferredLocale, shell: "open-link/index.html", canonical: null };
+    }
     locale = preferredLocale;
     at = 0;
   }
