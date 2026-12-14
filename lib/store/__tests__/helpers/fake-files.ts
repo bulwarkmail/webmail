@@ -1,13 +1,9 @@
 /**
- * FakeJmap with files, as measured on both Stalwarts (2026-11-03) and as the
+ * FakeJmap with files, as measured on Stalwart (2026-11-03) and as the
  * client's comments record: `filter: {parentId: null}` is an HTTP 400 that
- * fails the whole request, a folder has null blobId, type and size. What differs
- * between versions is set per server:
- * - `style` is how a node says what it is: `nodeType` (0.16.6 and later, 1.0 as
- *   tested), `blob` (0.16.0-5: nothing but blobId null), `draft` (1.0.0: `@type`
- *   and `mediaType`).
- * - `getAll`: ids null past 500 is silently cut on 0.16 and refused on 1.0.
- * - `queryOmitsFolders`: FileNode/query before 0.16.6.
+ * fails the whole request, a folder has null blobId and size, a node says
+ * what it is in `@type` and its media type in `mediaType`, and ids null past
+ * 500 is refused.
  */
 
 import { TransportError, type StoreSession } from '../../engine/transport';
@@ -37,13 +33,6 @@ export interface FakeNode {
   modified?: string;
 }
 
-export type FolderStyle = 'nodeType' | 'blob' | 'draft';
-
-export interface FakeFilesOptions {
-  style?: FolderStyle;
-  getAll?: 'cut' | 'refuse';
-  queryOmitsFolders?: boolean;
-}
 
 class FilesAccount {
   readonly nodes = new Map<string, FakeNode>();
@@ -52,7 +41,6 @@ class FilesAccount {
 
 export class FakeFiles extends FakeJmap {
   private readonly fileAccounts = new Map<string, FilesAccount>();
-  private readonly options: Required<FakeFilesOptions>;
   private nextNode = 1;
   readonly blobs = new Map<string, Uint8Array>();
   /** In order, with the account. */
@@ -71,10 +59,6 @@ export class FakeFiles extends FakeJmap {
   hangDownloads = false;
   private readonly hanging = new Set<() => void>();
 
-  constructor(options: FakeFilesOptions = {}) {
-    super();
-    this.options = { style: 'nodeType', getAll: 'cut', queryOmitsFolders: false, ...options };
-  }
 
   account(id: string = JMAP_ACCOUNT): FilesAccount {
     let found = this.fileAccounts.get(id);
@@ -132,13 +116,8 @@ export class FakeFiles extends FakeJmap {
   private wire(node: FakeNode, properties: string[] | undefined): Record<string, unknown> {
     const isFolder = node.blobId === null;
     const full: Record<string, unknown> = { id: node.id, parentId: node.parentId, name: node.name, blobId: node.blobId, size: node.size, created: '2026-10-01T00:00:00Z', modified: node.modified ?? '2026-10-01T00:00:00Z' };
-    if (this.options.style === 'draft') {
-      full['@type'] = isFolder ? 'Directory' : 'File';
-      full.mediaType = node.type;
-    } else {
-      full.type = node.type;
-      if (this.options.style === 'nodeType') full.nodeType = isFolder ? 'directory' : 'file';
-    }
+    full['@type'] = isFolder ? 'Directory' : 'File';
+    full.mediaType = node.type;
     if (!properties) return full;
     const out: Record<string, unknown> = { id: node.id };
     for (const p of properties) if (p in full) out[p] = full[p];
@@ -154,10 +133,10 @@ export class FakeFiles extends FakeJmap {
       case 'FileNode/get': {
         const ids = args.ids as string[] | null;
         if (ids && ids.length > 500) throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
-        if (!ids && account.nodes.size > 500 && this.options.getAll === 'refuse') {
+        if (!ids && account.nodes.size > 500) {
           throw Object.assign(new Error('requestTooLarge'), { jmapError: 'requestTooLarge' });
         }
-        const chosen = ids ?? [...account.nodes.keys()].slice(0, 500);
+        const chosen = ids ?? [...account.nodes.keys()];
         const properties = args.properties as string[] | undefined;
         return {
           accountId: args.accountId,
@@ -171,7 +150,7 @@ export class FakeFiles extends FakeJmap {
         // Measured on both servers: this fails the whole request.
         if (filter.parentId === null) throw new TransportError('http', 'JMAP request failed: 400', 400, 'urn:ietf:params:jmap:error:notRequest');
         let list = [...account.nodes.values()];
-        if (this.options.queryOmitsFolders) list = list.filter((n) => n.blobId !== null);
+
         if (filter.parentId) list = list.filter((n) => n.parentId === filter.parentId);
         let position = Number(args.position ?? 0);
         if (args.anchor !== undefined) {

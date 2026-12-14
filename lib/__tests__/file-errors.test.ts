@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { fileErrorKind, folderDepthError, isPartialCopy, partialCopyError } from '../file-errors';
 import { jmapError } from '../jmap/core/errors';
 
-// SetErrors as Stalwart words them (1.0: jmap/src/file/*.rs; 0.16.23:
-// jmap/src/file/set.rs), thrown by the JMAP client through jmapError.
+// SetErrors as Stalwart words them (jmap/src/file/*.rs), thrown by the JMAP
+// client through jmapError.
 const setError = (type: string, description: string, properties?: string[]) =>
   jmapError(description, { type, description, properties });
 
@@ -19,13 +19,13 @@ describe('fileErrorKind', () => {
     expect(fileErrorKind(folderDepthError())).toBe('tooDeep');
   });
 
-  it('explains refused names on 0.16 and 1.0', () => {
+  it('explains refused names', () => {
     expect(fileErrorKind(setError('invalidProperties', 'Name is reserved and cannot be used.', ['name']))).toBe('invalidName');
     expect(fileErrorKind(setError('invalidProperties', 'Name contains a forbidden character.', ['name']))).toBe('invalidName');
     expect(fileErrorKind(setError('invalidProperties', 'Name must be between 1 and 255 octets.', ['name']))).toBe('invalidName');
   });
 
-  it('explains missing rights on 0.16 and 1.0', () => {
+  it('explains missing rights', () => {
     expect(fileErrorKind(setError('forbidden', 'You are not allowed to create file nodes in this folder.'))).toBe('forbidden');
     expect(fileErrorKind(setError('forbidden', 'You do not have access to blobId b2.'))).toBe('forbidden');
     expect(fileErrorKind(setError('forbidden', 'You are not allowed to modify this file node.'))).toBe('forbidden');

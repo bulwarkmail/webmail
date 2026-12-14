@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { fileNodeKind } from '../jmap/filenode-kind';
 
 describe('fileNodeKind', () => {
-  it('takes nodeType as Stalwart 0.16.6+ returns it', () => {
+  it('takes nodeType as fromDraftFileNode sets it', () => {
     expect(fileNodeKind({ nodeType: 'file', blobId: 'b1' })).toBe('file');
     expect(fileNodeKind({ nodeType: 'directory', blobId: null })).toBe('directory');
   });

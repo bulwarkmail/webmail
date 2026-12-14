@@ -6,16 +6,14 @@
  * borrows the app's own JMAP session and Authorization header, so nothing new holds a token or a
  * password. Tests give it a fake server, and the real-server tests a FetchTransport.
  *
- * Reading the whole tree is done as lib/store/files/sync.ts does it, because neither server
- * gives it in one call: `FileNode/get` with ids null stops at maxObjectsInGet on 0.16 and is
- * refused on 1.0 (`requestTooLarge`); past that, ids come from paging FileNode/query from the
- * last id read (`anchor`), and before 0.16.6 that query leaves out folders, so parents still
- * unknown afterwards are read by id. Unlike the Files screen, a listing that breaks off fails:
- * a partial tree would read as files deleted.
+ * Reading the whole tree is done as lib/store/files/sync.ts does it, because the server doesn't
+ * give it in one call: `FileNode/get` with ids null is refused past maxObjectsInGet
+ * (`requestTooLarge`); past that, ids come from paging FileNode/query from the last id read
+ * (`anchor`), and parents still unknown afterwards are read by id. Unlike the Files screen, a
+ * listing that breaks off fails: a partial tree would read as files deleted.
  *
- * Writes follow lib/jmap/client.ts: a folder is a node without blobId, type or size (0.16 makes
- * a 0-byte file of anything else); Stalwart 1.0 wants `@type` and `mediaType` in a create; size
- * is never sent; `onExists: "rename"` is not used here, since a name the engine didn't choose
+ * Writes follow lib/jmap/files.ts: a create names the kind in `@type` and the media type in
+ * `mediaType` (a folder has no blob); size is never sent; `onExists: "rename"` is not used here, since a name the engine didn't choose
  * would be a second copy the disk doesn't know about.
  */
 
@@ -34,7 +32,7 @@ import { JmapMethodError, responseFor, type JmapTransport, type MethodCall, type
 export const FILES_CAPABILITY = 'urn:ietf:params:jmap:filenode';
 export const FILES_USING = ['urn:ietf:params:jmap:core', FILES_CAPABILITY];
 export const QUOTA_CAPABILITY = 'urn:ietf:params:jmap:quota';
-const PROPERTIES = ['id', 'parentId', 'name', 'type', 'blobId', 'size', 'created', 'modified', 'nodeType', '@type', 'mediaType'];
+const PROPERTIES = ['id', 'parentId', 'name', 'blobId', 'size', 'created', 'modified', '@type', 'mediaType'];
 const QUERY_PAGE = 5000;
 const MOST_GETS_PER_REQUEST = 8;
 const MOST_IDS = 2_000_000;
@@ -61,7 +59,7 @@ export class RemoteSetError extends Error {
 
 type Wire = Record<string, unknown> & { id: string };
 
-/** A node as the engine uses it, from either draft. Symlinks (1.0) are left out: nothing to sync. */
+/** A node as the engine uses it. Symlinks are left out: nothing to sync. */
 export function nodeFromWire(raw: Wire): RemoteNode | null {
   const node = fromDraftFileNode(raw as unknown as FileNode & { '@type'?: unknown; mediaType?: unknown });
   const kind = fileNodeKind(node);
@@ -130,12 +128,6 @@ export class FilesRemote {
 
   nameRules(): FileNameRules | null {
     return fileNameRulesFrom(this.limits());
-  }
-
-  /** Stalwart 1.0 (File Storage draft 18): `@type` and `mediaType` in a create. */
-  private usesDraftCreate(): boolean {
-    const limits = this.limits();
-    return !!limits && 'supportedNodeTypes' in limits;
   }
 
   /** The name a new node gets on this server: what the disk had, made acceptable. */
@@ -255,7 +247,7 @@ export class FilesRemote {
   }
 
   private async createNode(props: Record<string, unknown>): Promise<RemoteNode> {
-    const wire = this.usesDraftCreate() ? toDraftFileNodeCreate(props) : props;
+    const wire = toDraftFileNodeCreate(props);
     const result = await this.set({ create: { c: wire } });
     const created = (result.created as Record<string, Wire> | undefined)?.c;
     if (!created) {
@@ -291,7 +283,7 @@ export class FilesRemote {
     return node;
   }
 
-  /** New content for a file. `modified: null` has the server stamp it (1.0 keeps a set one otherwise). */
+  /** New content for a file. `modified: null` has the server stamp it (Stalwart keeps a set one otherwise). */
   async replaceBlob(id: string, blobId: string): Promise<RemoteNode> {
     await this.updateOne(id, { blobId, modified: null });
     const [node] = await this.get([id]);

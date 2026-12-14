@@ -20,10 +20,10 @@ export function fromWireFileNode(node: FileNode): FileNode {
 }
 
 /**
- * A folder Stalwart 1.0 lists only as the way down to something shared
- * with the user: the ancestors of a shared node come back with a name and
- * parent but no dates and every right false. A node the user may read always
- * has both dates, and 0.16 never leaves `modified` out.
+ * A folder Stalwart lists only as the way down to something shared with
+ * the user: the ancestors of a shared node come back with a name and parent
+ * but no dates and every right false. A node the user may read always has
+ * both dates.
  */
 export function isDiscoverableOnly(node: FileNode): boolean {
   const rights = node.myRights;

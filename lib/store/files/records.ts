@@ -8,15 +8,15 @@ import type { StorageAdapter } from '../storage';
 export const FILES_CAPABILITY = 'urn:ietf:params:jmap:filenode';
 export const FILES_USING = ['urn:ietf:params:jmap:core', FILES_CAPABILITY];
 
-/** The client's list (lib/jmap/client.ts). Stalwart leaves out shareWith and myRights unless asked. */
+/** The client's list (lib/jmap/files.ts). Stalwart leaves out shareWith and myRights unless asked. */
 export const FILE_NODE_PROPERTIES = [
-  'id', 'parentId', 'name', 'type', 'blobId', 'size', 'created', 'modified',
-  'nodeType', '@type', 'mediaType', 'shareWith', 'myRights',
+  'id', 'parentId', 'name', 'blobId', 'size', 'created', 'modified',
+  '@type', 'mediaType', 'shareWith', 'myRights',
 ];
 
 export type WireNode = Record<string, unknown> & { id: string };
 
-/** The node's media type, whichever draft named it. */
+/** The node's media type. */
 export function nodeMediaType(node: WireNode): string {
   const { type } = fromDraftFileNode(node as unknown as Partial<FileNode> & { '@type'?: unknown; mediaType?: unknown });
   return typeof type === 'string' && type ? type : 'application/octet-stream';

@@ -2,7 +2,7 @@
 /**
  * The engine against a real Stalwart, with the in-memory disk. Skipped unless asked for:
  *
- *   FILES_SYNC_REAL_URL=https://stalwart.internal.bulwarkmail.org FILES_SYNC_REAL_LABEL=0.16 \
+ *   FILES_SYNC_REAL_URL=https://stalwart.internal.bulwarkmail.org FILES_SYNC_REAL_LABEL=1.2 \
  *   vw exec --env FILES_SYNC_REAL_PASSWORD="vault://<dso-* item>/password" -- npx vitest run lib/files-sync/__tests__/real-server.test.ts
  *
  * Uses the throwaway accounts dso-fs and dso-fs-b (VM 106 ~/desktop-offline/dso_fs_provision.py,
@@ -123,7 +123,6 @@ describe.runIf(run)(`files sync against Stalwart ${LABEL}`, () => {
       'Report.txt', 'report (2).txt', 'trailing dot._',
       'a：b.txt', 'what？.txt', 'quote＂.txt', 'pipe｜star＊.txt', 'less＜more＞.txt', 'back＼slash.txt',
     ]));
-    if (LABEL === '0.16') expect(listing).toContain('CON_.txt');
     expect(disk.read('seed', 'Ärger und Grüße/Übersicht März.txt')).toBe('Grüße aus Köln\n');
     const large = find(before, find(before, seed!.id, 'Large')!.id, 'large 2.bin')!;
     expect(disk.node('seed', 'Large/large 2.bin').size).toBe(large.size);
