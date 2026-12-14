@@ -407,9 +407,7 @@ export const usePluginStore = create<PluginStoreState>()(
           // The bridges are wired when the runtime loads (pluginRuntime).
           // Keep the sandbox locale in step with the app locale. Set it
           // synchronously *before* activation so background instances get the
-          // right locale in their init payload (the bug: the only wiring lived
-          // in the dead activateAllPlugins() path, so the sandbox locale stayed
-          // 'en' forever and plugin i18n never localized). Subscribe once for
+          // right locale in their init payload. Subscribe once for
           // later language switches; those affect plugins/slots loaded after.
           //
           // Use getEffectiveLocale(), NOT the raw store value: the stored

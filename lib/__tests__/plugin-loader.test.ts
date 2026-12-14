@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  exposePluginExternals,
   deactivatePlugin,
   isPluginActive,
   deactivateAllPlugins,
@@ -11,18 +10,6 @@ import { pluginErrorTracker } from '../plugin-hook-bus';
 beforeEach(() => {
   clearAllHooks();
   pluginErrorTracker.resetAll();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  delete (globalThis as any).__PLUGIN_EXTERNALS__;
-});
-
-describe('exposePluginExternals', () => {
-  it('is a no-op that does not publish globals (sandbox injects React per-iframe)', () => {
-    exposePluginExternals();
-    // The blob-import loader that needed window.__PLUGIN_EXTERNALS__ is gone;
-    // exposePluginExternals is kept only as a no-op for legacy callers.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((globalThis as any).__PLUGIN_EXTERNALS__).toBeUndefined();
-  });
 });
 
 describe('isPluginActive', () => {

@@ -546,11 +546,6 @@ export function unloadSandboxedPlugin(pluginId: string): void {
 
 // ─── Bulk ─────────────────────────────────────────────────────
 
-export async function activateAllSandboxed(plugins: InstalledPlugin[]): Promise<void> {
-  const enabled = plugins.filter(p => p.enabled && p.status !== 'error');
-  for (const p of enabled) await loadSandboxedPlugin(p);
-}
-
 export function deactivateAllSandboxed(): void {
   // all() returns a fresh array copy, so iterating while unload -> deregister
   // mutates the underlying registry map is safe. (No circular import: registry
