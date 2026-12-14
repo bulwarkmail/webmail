@@ -9,7 +9,7 @@ const SERVER = 'https://mail.example.com';
 
 // #1750: a password + code sign-in whose token login the server refused
 // (OAuth client, redirect URI or scope) fell back to Basic auth with
-// `password$code`, which Stalwart 0.16 and later never accept, and so ended
+// `password$code`, which Stalwart never accepts, and so ended
 // as "This code is wrong or too old" for a right code.
 describe('auth-store TOTP login answered by the server (#1750)', () => {
   let connectSpy: ReturnType<typeof vi.spyOn>;

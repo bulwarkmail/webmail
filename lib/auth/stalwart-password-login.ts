@@ -15,22 +15,16 @@ import {
 export { STALWART_LOOPBACK_REDIRECT_URI };
 
 /**
- * Exchange a password + (optional) TOTP code for OAuth tokens at Stalwart.
- *
- * Stalwart 0.16+ no longer accepts the legacy `password$totp` convention over
- * HTTP Basic auth: its Basic decoder hardcodes `mfa_token: None` and never
- * splits the secret on `$`, so any TOTP appended to the password is verified
- * verbatim against the password hash and fails. The MFA token must instead be
- * supplied as a distinct field through the structured login endpoint:
+ * Exchange a password + (optional) TOTP code for OAuth tokens at Stalwart,
+ * which takes the TOTP code only as a field of its structured login:
  *   1. POST {serverUrl}/api/auth  -> authenticate with a separate `mfaToken`,
- *      receiving a short-lived authorization `clientCode`.
+ *      receiving the redirect location with a short-lived authorization code
+ *      (see lib/auth/stalwart-login-request.ts).
  *   2. POST {serverUrl}/auth/token (grant_type=authorization_code) -> exchange
  *      the code (with PKCE) for access/refresh tokens.
  *
  * Used by the password+TOTP login (/api/auth/totp-token-exchange) and by the
  * password step-up that mints a paired phone's own grant (/api/auth/pair).
- * The request and answer differ between Stalwart 0.16 and 1.0, see
- * lib/auth/stalwart-login-request.ts.
  */
 
 export interface StalwartPasswordLoginOptions {
@@ -56,7 +50,7 @@ export interface StalwartPasswordLoginOptions {
   clientIp?: string;
   /**
    * `clientId` is the built-in default, not one the admin registered. Stalwart
-   * 1.0 knows no such client, so the login registers its own (see
+   * knows no such client, so the login registers its own (see
    * {@link stalwartDefaultClient}) and signs in with that.
    */
   registerUnknownClient?: boolean;
@@ -85,10 +79,10 @@ export type StalwartPasswordLoginResult =
   | {
       ok: false;
       /**
-       * - `login_endpoint_missing`: no structured login (404) - older server.
+       * - `login_endpoint_missing`: no structured login (404): not a Stalwart.
        * - `login_rejected`: /api/auth refused the request itself: an
        *   unregistered client or redirect, a scope the client may not have,
-       *   bad PKCE (0.16 answers an HTTP error and does not say which).
+       *   bad PKCE.
        * - `totp_required` / `invalid_credentials`: the credential verdict.
        */
       error:
@@ -182,7 +176,7 @@ export function resetStalwartDefaultClients(): void {
   defaultClients.clear();
 }
 
-/** Registers Bulwark as a public client at Stalwart 1.0 (see stalwartClientRegistration). */
+/** Registers Bulwark as a public client at Stalwart (see stalwartClientRegistration). */
 async function registerPublicClient(base: string, upstreamFetch: typeof fetch): Promise<LoginClient | null> {
   try {
     const response = await upstreamFetch(`${base}/auth/register`, {
@@ -208,11 +202,11 @@ async function registerPublicClient(base: string, upstreamFetch: typeof fetch): 
 
 /**
  * The client that tokens from a login with the built-in default client id
- * belong to. Stalwart 0.16 accepts any client id; 1.0 only one it knows, so
- * there the login registers its own (see {@link stalwartPasswordLogin}).
- * Refreshing and revoking those tokens must present the same id: this asks
- * 1.0's client check (GET /api/auth/client, which 0.16 doesn't have) whether
- * the server knows `defaultClientId`, and registers when it doesn't.
+ * belong to. Stalwart accepts only a client id it knows, so the login
+ * registers its own when it doesn't know the default (see
+ * {@link stalwartPasswordLogin}). Refreshing and revoking those tokens must
+ * present the same id: this asks the client check (GET /api/auth/client)
+ * whether the server knows `defaultClientId`, and registers when it doesn't.
  */
 export async function stalwartDefaultClientId(
   serverUrl: string,
@@ -340,7 +334,7 @@ export async function stalwartPasswordLogin(
   // Step 1: structured login with a separate MFA token.
   let client: LoginClient = (opts.registerUnknownClient && cachedDefaultClient(base)) || { clientId: opts.clientId };
   let login = await requestLoginCode(base, upstreamFetch, opts, client, challenge);
-  // Stalwart 1.0 checks the client before the credentials, so the first
+  // Stalwart checks the client before the credentials, so the first
   // attempt costs no failed sign-in.
   if (!login.ok && login.rejection === 'invalid_client' && opts.registerUnknownClient && !client.redirectUri) {
     const registered = await registerPublicClient(base, upstreamFetch);

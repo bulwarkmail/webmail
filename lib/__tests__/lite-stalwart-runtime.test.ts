@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 /**
  * The Stalwart Lite target is a build-time switch (NEXT_PUBLIC_LITE_TARGET),
@@ -128,12 +129,12 @@ describe('Lite on Stalwart: runtime mount and client id', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       calls.push({ url, body: String(init?.body ?? '') });
-      if (url.endsWith('/api/auth')) return new Response(JSON.stringify({ type: 'authenticated', client_code: 'code' }), { status: 200 });
+      if (url.endsWith('/api/auth')) return new Response(JSON.stringify(stalwartAuthenticated(init?.body, 'code')), { status: 200 });
       return new Response(JSON.stringify({ access_token: 'at', refresh_token: 'rt2', expires_in: 60 }), { status: 200 });
     }));
 
     await tokens.liteTokenLogin({ serverUrl: 'https://mail.example.com', username: 'a', password: 'p', redirectUri: 'https://mail.example.com/webmail/' });
-    expect(JSON.parse(calls[0].body).clientId).toBe('app-client');
+    expect(new URLSearchParams(JSON.parse(calls[0].body).query).get('client_id')).toBe('app-client');
     expect(new URLSearchParams(calls[1].body).get('client_id')).toBe('app-client');
 
     // A token issued before the admin changed oauthClientId refreshes with its own client.

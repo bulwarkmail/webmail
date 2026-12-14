@@ -15,6 +15,7 @@ import { rewriteToInternalUrl, serverSideJmapUrl } from '@/lib/stalwart/internal
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
 import { verifyJmapAuth } from '@/lib/auth/verify-jmap-auth';
 import { parseJmapServers, redactJmapServers } from '@/lib/admin/jmap-servers';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 const mockGet = configManager.get as unknown as Mock;
 let plainFetch: Mock;
@@ -107,9 +108,9 @@ describe('server-side requests', () => {
 describe('password sign-in', () => {
   it('posts the login and the token request to the internal URL', async () => {
     configure({ jmapServerUrl: 'https://mail.example.com', jmapInternalServerUrl: 'http://stalwart:8080' });
-    plainFetch.mockImplementation(async (input: unknown) => {
+    plainFetch.mockImplementation(async (input: unknown, init?: RequestInit) => {
       const url = String(input);
-      if (url === 'http://stalwart:8080/api/auth') return Response.json({ type: 'authenticated', client_code: 'c', iss: 'https://mail.example.com' });
+      if (url === 'http://stalwart:8080/api/auth') return Response.json(stalwartAuthenticated(init?.body, 'c'));
       if (url === 'http://stalwart:8080/auth/token') return Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 });
       return new Response('not found', { status: 404 });
     });

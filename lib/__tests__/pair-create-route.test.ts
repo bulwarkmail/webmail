@@ -62,6 +62,7 @@ import { GET as statusGET } from '@/app/api/auth/pair/status/route';
 import { setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { switchableSharedStore } from './helpers/shared-store-down';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 const SERVER = 'https://mail.example.org';
 const CUSTOM_SERVER = 'https://custom.example';
@@ -108,7 +109,17 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
-const authenticated = () => json({ type: 'authenticated', client_code: 'client-code-1' });
+/**
+ * A /api/auth body as these tests look at it: the client and redirect of the
+ * authorization request in `query`, next to the credentials.
+ */
+function loginBody(raw: string): Record<string, unknown> {
+  const body = JSON.parse(raw) as Record<string, unknown>;
+  const query = new URLSearchParams(typeof body.query === 'string' ? body.query : '');
+  return { ...body, clientId: query.get('client_id'), redirectUri: query.get('redirect_uri') };
+}
+
+const authenticated = (body: Record<string, unknown>) => json(stalwartAuthenticated(JSON.stringify(body), 'client-code-1'));
 
 function basicFor(password: string): string {
   return `Basic ${Buffer.from(`${USER}:${password}`).toString('base64')}`;
@@ -131,9 +142,9 @@ function mailServer(opts: ServerOptions = {}): Handler {
     const path = call.url.slice(base.length);
     const basicOk = call.headers.authorization === basicFor(PASSWORD);
     if (path === '/api/auth' && call.method === 'POST') {
-      const body = JSON.parse(call.body) as Record<string, unknown>;
+      const body = loginBody(call.body);
       if (opts.apiAuth) return opts.apiAuth(body);
-      return body.accountSecret === PASSWORD ? authenticated() : json({ type: 'failure' });
+      return body.accountSecret === PASSWORD ? authenticated(body) : json({ type: 'failure' });
     }
     if (path === '/auth/token' && call.method === 'POST') return opts.tokens ? opts.tokens() : json(TOKENS);
     if (path === '/.well-known/jmap' || path === '/jmap/session') {
@@ -161,7 +172,7 @@ function mailServer(opts: ServerOptions = {}): Handler {
 const noStructuredLogin = () => new Response('not found', { status: 404 });
 
 function apiAuthCalls() {
-  return calls.filter((c) => c.url.endsWith('/api/auth')).map((c) => JSON.parse(c.body) as Record<string, unknown>);
+  return calls.filter((c) => c.url.endsWith('/api/auth')).map((c) => loginBody(c.body));
 }
 function tokenCalls() {
   return calls.filter((c) => c.url.endsWith('/auth/token')).map((c) => Object.fromEntries(new URLSearchParams(c.body)));
@@ -387,7 +398,7 @@ describe('pair/create password step-up', () => {
       mfaToken: '123456',
       clientId: 'bulwark-webmail',
       redirectUri: 'bulwarkmobile://auth/callback',
-      codeChallengeMethod: 'S256',
+      consent: true,
     })]);
     const [exchange] = tokenCalls();
     expect(exchange).toMatchObject({
@@ -546,7 +557,7 @@ describe('pair/create password step-up', () => {
     handler = mailServer({
       apiAuth: (body) => (body.clientId === 'bulwark-webmail'
         ? new Response('client not registered', { status: 401 })
-        : body.accountSecret === PASSWORD ? authenticated() : json({ type: 'failure' })),
+        : body.accountSecret === PASSWORD ? authenticated(body) : json({ type: 'failure' })),
     });
     const res = await create({ password: PASSWORD, redirect_uri: `${WEBMAIL}/auth/callback` });
     expect(res.status).toBe(200);
@@ -572,7 +583,7 @@ describe('pair/create password step-up', () => {
     handler = mailServer({
       apiAuth: (body) => (body.redirectUri === 'bulwarkmobile://auth/callback'
         ? new Response('redirect not registered', { status: 400 })
-        : authenticated()),
+        : authenticated(body)),
     });
     const res = await create({ password: PASSWORD, redirect_uri: `${WEBMAIL}/auth/callback` });
     expect(res.status).toBe(200);

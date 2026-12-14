@@ -96,6 +96,7 @@ import { POST as ssoComplete } from '@/app/api/auth/sso/complete/route';
 import { POST as webAppRedeem } from '@/app/api/auth/handoff/web-app/route';
 import { POST as desktopRedeem } from '@/app/api/auth/desktop-handoff/redeem/route';
 import { POST as stalwartContext } from '@/app/api/auth/stalwart-context/route';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 const ORIGIN = 'https://webmail.example';
 const VERIFIER = 'v'.repeat(64);
@@ -143,7 +144,7 @@ beforeEach(() => {
   fetched = [];
   vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
     fetched.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
-    if (String(url).endsWith('/api/auth')) return Response.json({ type: 'authenticated', client_code: 'code-1' });
+    if (String(url).endsWith('/api/auth')) return Response.json(stalwartAuthenticated(init?.body, 'code-1'));
     if (String(url).endsWith('/auth/token')) return Response.json({ access_token: 'at', refresh_token: 'rt-new', expires_in: 3600 });
     return new Response('{}', { status: 200 });
   }));

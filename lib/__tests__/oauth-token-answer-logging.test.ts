@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 // A provider's token answer is never written to the log. An answer without
 // access_token can still hold a refresh or id token, and an error body can
@@ -157,8 +158,8 @@ describe('what goes into the log from a token answer', () => {
   it("logs the status of a password sign-in's refused or garbled token answer, nothing of its body", async () => {
     const { stalwartPasswordLogin } = await import('@/lib/auth/stalwart-password-login');
     let answer = () => Response.json({ error: 'invalid_grant', error_description: 'the grant RT-SENT-SECRET was revoked' }, { status: 400 });
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (String(input).endsWith('/api/auth')
-      ? Response.json({ type: 'authenticated', client_code: 'login-code', iss: 'https://mail.example' })
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (String(input).endsWith('/api/auth')
+      ? Response.json(stalwartAuthenticated(init?.body, 'login-code'))
       : answer())));
     const login = () => stalwartPasswordLogin({
       serverUrl: 'https://mail.example',

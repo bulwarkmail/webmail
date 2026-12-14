@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 // #1550: the password + TOTP sign-in sent a fixed scope, so on Stalwart
 // 1.0.3 its token never reached Account security, whatever Stalwart scopes
@@ -27,7 +28,7 @@ function stalwart(url: unknown, init?: RequestInit) {
   if (String(url).endsWith('/api/auth')) {
     const body = JSON.parse(String(init?.body));
     scopes.push(new URLSearchParams(body.query).get('scope') ?? '');
-    return Response.json({ type: 'authenticated', client_code: 'code-1' });
+    return Response.json(stalwartAuthenticated(init?.body, 'code-1'));
   }
   return Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 });
 }

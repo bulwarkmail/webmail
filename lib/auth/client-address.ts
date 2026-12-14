@@ -18,11 +18,9 @@ NOT_A_CLIENT.addSubnet('::ffff:127.0.0.0', 104, 'ipv6');
  * or fired at the webmail would eventually lock the webmail itself out for
  * everyone. Handing Stalwart the real client address lets it attribute the
  * failure to that client instead, once the admin tells it to read the header:
- * on 0.16 `Http.useXForwarded` (it then prefers a `Forwarded` header and
- * otherwise takes the first `X-Forwarded-For` entry), on 1.0
  * `Http.clientIpSource` = `xForwardedFor` with `forwardedHops` = 1 (the last
  * entry; more when proxies between the webmail and Stalwart append their
- * own). Neither checks where the connection comes from, so only enable it
+ * own). Stalwart doesn't check where the connection comes from, so only enable it
  * when every HTTP client of Stalwart goes through the webmail or a proxy
  * that sets the header. Left at its default, Stalwart ignores the header.
  *
@@ -32,8 +30,8 @@ NOT_A_CLIENT.addSubnet('::ffff:127.0.0.0', 104, 'ipv6');
  * header.
  *
  * Nor is a loopback or unspecified address: it says nothing about the client,
- * and Stalwart 1.0 set to read `X-Forwarded-For` (what stalwart-migrate makes
- * of a 0.16 server behind a proxy) answers 400 to a request naming one.
+ * and Stalwart set to read `X-Forwarded-For` answers 400 to a request naming
+ * one.
  */
 export function forwardedClientHeaders(clientIp: string | undefined): Record<string, string> {
   const family = clientIp ? isIP(clientIp) : 0;

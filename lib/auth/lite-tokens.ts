@@ -1130,7 +1130,7 @@ const probeCache = new Map<string, Promise<boolean | null>>();
 export function probeLiteTokenLogin(serverUrl: string): Promise<boolean | null> {
   const base = withoutTrailingSlashes(serverUrl);
   if (!/^https?:\/\//.test(base)) return Promise.resolve(false);
-  // Served by Stalwart itself (an Application bundle, 0.16+): the page's own
+  // Served by Stalwart itself (an Application bundle): the page's own
   // origin has /api/auth. Probing would only log a 400 for the empty body.
   if (IS_LITE_STALWART && typeof window !== 'undefined' && base === window.location.origin) return Promise.resolve(true);
   let pending = probeCache.get(base);
