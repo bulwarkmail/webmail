@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emailHooks, pluginErrorTracker } from '../plugin-hooks';
+import { emailHooks } from '../plugin-hooks';
+import { pluginErrorTracker } from '../plugin-hook-bus';
 import { linkParamsFrom, splitLinkParams } from '../plugin-link-params';
 import { deliverLinkParams } from '../plugin-composer-hooks';
 import { parseMailto } from '../protocol-handlers/mailto';

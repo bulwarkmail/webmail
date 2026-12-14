@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { canHideFolder } from "@/lib/folder-subscriptions";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import {

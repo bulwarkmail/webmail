@@ -1,19 +1,9 @@
-import { randomBytes } from 'node:crypto';
-import { getStatePath } from '@/lib/admin/paths';
-import { getStore, type CollectionOptions } from '@/lib/shared-store';
+import { getStore } from '@/lib/shared-store';
 import { isValidEmail } from '@/lib/validation';
 import { SchedulingError } from './scheduling-error';
+import { DAY_MS, isOwnerId, isTimeZone, parseRows, randomKey, schedulingCollection } from './scheduling-store';
 
-const day = 86400000;
-export const BOOKINGS_COLLECTION: CollectionOptions = {
-  ttlMs: 400 * day,
-  local: {
-    dir: () => getStatePath('booking-pages'),
-    file: id => id + '.json',
-    idOf: path => /^[a-f0-9]{64}\.json$/.test(path) ? path.slice(0, -5) : null,
-    mode: 0o600,
-  },
-};
+export const BOOKINGS_COLLECTION = schedulingCollection('booking-pages');
 
 export interface AppointmentRequest {
   id: string;
@@ -39,7 +29,6 @@ export interface BookingPage {
 
 type Input = Record<string, unknown>;
 const minute = 60000;
-const random = () => randomBytes(24).toString('hex');
 const bounded = (n: unknown, min: number, max: number): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= min && n <= max;
 const clean = (s: unknown): s is string => typeof s === 'string' && s.length <= 160 && !/[\r\n]/.test(s);
@@ -50,26 +39,26 @@ function publish(input: Input, now: number, version: string): BookingPage {
       !bounded(minutes, 5, 720) || !bounded(buffer, 0, 240) || !bounded(notice, 0, 43200) ||
       !bounded(advance, 1, 365) || notice >= advance * 1440 ||
       !Array.isArray(starts) || !starts.length || starts.length > 50 || new Set(starts).size !== starts.length ||
-      !starts.every(t => bounded(t, now + notice * minute + 1, now + 365 * day))) throw new SchedulingError(400);
-  try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { throw new SchedulingError(400); }
-  return { key: random(), title: title.trim(), location: location.trim(), zone, starts: [...starts].sort((a,b) => a-b),
+      !starts.every(t => bounded(t, now + notice * minute + 1, now + 365 * DAY_MS))) throw new SchedulingError(400);
+  if (!isTimeZone(zone)) throw new SchedulingError(400);
+  return { key: randomKey(), title: title.trim(), location: location.trim(), zone, starts: [...starts].sort((a,b) => a-b),
     minutes, buffer, notice, advance, paused: false, requests: [], version, verified: now };
 }
 
 /** Published windows only. Pending and approved requests both block overlapping
  * slots on every page of the organizer. Calendar events are handled separately. */
 function available(pages: BookingPage[], page: BookingPage, now: number, except?: AppointmentRequest) {
-  return page.starts.filter(start => start > now + page.notice * minute && start <= now + page.advance * day &&
+  return page.starts.filter(start => start > now + page.notice * minute && start <= now + page.advance * DAY_MS &&
     !pages.some(other => other.requests.some(request => request !== except &&
       start - page.buffer * minute < request.start + (other.minutes + other.buffer) * minute &&
       request.start - other.buffer * minute < start + (page.minutes + page.buffer) * minute)));
 }
 
 export async function operateBooking(owner: string, input: Input, guestKey: string | undefined, version: string) {
-  if (!/^[a-f0-9]{64}$/.test(owner)) throw new SchedulingError(404);
+  if (!isOwnerId(owner)) throw new SchedulingError(404);
   const docs = getStore().collection('booking-pages', BOOKINGS_COLLECTION);
   const { action, start, id } = input;
-  const parse = (data?: Buffer | null): BookingPage[] => data ? JSON.parse(data.toString()) : [];
+  const parse = (data?: Buffer | null) => parseRows<BookingPage>(data);
   function find(pages: BookingPage[]) {
     const page = pages.find(p => p.key === (guestKey ?? input.page));
     if (!page || (guestKey !== undefined && page.version !== version)) throw new SchedulingError(404);
@@ -80,7 +69,7 @@ export async function operateBooking(owner: string, input: Input, guestKey: stri
     if (!row) throw new SchedulingError(404);
     return row;
   }
-  const cutoff = Date.now() - 30 * day;
+  const cutoff = Date.now() - 30 * DAY_MS;
   const expired = (p: BookingPage) => Math.max(...p.starts) <= cutoff || p.requests.some(r => r.start <= cutoff);
   if (guestKey !== undefined && action === 'view') {
     let pages = parse((await docs.get(owner))?.data);
@@ -104,13 +93,13 @@ export async function operateBooking(owner: string, input: Input, guestKey: stri
   }
   if (guestKey === undefined && action === 'list') {
     const pages = parse((await docs.get(owner))?.data);
-    if (pages.every(p => p.version === version && p.verified > Date.now() - day && !expired(p))) return { pages };
+    if (pages.every(p => p.version === version && p.verified > Date.now() - DAY_MS && !expired(p))) return { pages };
   }
-  const receipt = random();
+  const receipt = randomKey();
   const result = await docs.update(owner, raw => {
     const now = Date.now();
-    const pages = parse(raw).filter(p => Math.max(...p.starts) + 30 * day > now);
-    for (const p of pages) p.requests = p.requests.filter(r => r.start + 30 * day > now);
+    const pages = parse(raw).filter(p => Math.max(...p.starts) + 30 * DAY_MS > now);
+    for (const p of pages) p.requests = p.requests.filter(r => r.start + 30 * DAY_MS > now);
     if (guestKey !== undefined) {
       const page = find(pages);
       if (action === 'withdraw') {
@@ -119,7 +108,7 @@ export async function operateBooking(owner: string, input: Input, guestKey: stri
         page.requests.splice(page.requests.indexOf(row), 1);
       } else if (action === 'request' || action === 'move') {
         const row = action === 'move' ? lookup(page) : undefined;
-        if (page.paused || !(page.verified > now - 30 * day) || row?.status === 'approved' || typeof start !== 'number' ||
+        if (page.paused || !(page.verified > now - 30 * DAY_MS) || row?.status === 'approved' || typeof start !== 'number' ||
             !available(pages, page, now, row).includes(start)) throw new SchedulingError(409);
         if (row) row.start = start;
         else {

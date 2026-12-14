@@ -3,9 +3,10 @@
 // with an Outlook-style From/Sent/To/Cc/Subject block). The composer builds
 // the default here too when its host hands it no header.
 
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { escapeHtml } from "@/lib/html-escape";
+import { sanitizePluginBodyHtml } from "@/lib/email-sanitization";
 import type { QuoteHeader, QuoteHeaderContext } from "@/lib/plugin-types";
 
 // Localized label set the caller passes in. Labels live on the client where
@@ -151,5 +152,9 @@ export async function buildQuoteHeader(args: BuildArgs): Promise<QuoteHeader> {
     receivedAt: args.email.receivedAt,
     locale: args.locale,
   };
-  return emailHooks.onBuildQuoteHeader.transform<QuoteHeader>(def, ctx);
+  const header = await emailHooks.onBuildQuoteHeader.transform<QuoteHeader>(def, ctx);
+  // A header a plugin wrote goes into the composer and the message: it gets
+  // the plugin rule, like every other plugin HTML. The host's own stays as built.
+  if (!header || typeof header.html !== 'string' || header.html === def.html) return header;
+  return { ...header, html: sanitizePluginBodyHtml(header.html) };
 }

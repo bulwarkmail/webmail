@@ -1,6 +1,9 @@
-import DOMPurify from 'dompurify';
+import DOMPurify, { type Config } from 'dompurify';
 import { applyNewTabToAnchor } from './email-links';
-import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, decodeCssEscapes, proxyExternalResourcesOnNode, styleElementText } from './email-external-resources';
+import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
+import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
+import { restrictPolicyCssOnNode } from './email-policy-css';
+import { dropStyleDeclarations, type DeclarationScan } from './style-declarations';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -37,17 +40,66 @@ export const EMAIL_SANITIZE_CONFIG = {
 };
 
 /**
- * Sanitize with `restrictDataUriResourcesOnNode` applied - the config alone
- * cannot express it, because DOMPurify's data:-URI carve-out for media tags
- * short-circuits ALLOWED_URI_REGEXP and is not removable via config.
+ * Whether a style attribute could hold script at all: anything that hides
+ * words (an escape, a comment) or the words themselves once the tab and
+ * line breaks a URL parser drops are gone. Most styles have none of it, and
+ * then the attribute isn't read further.
  */
-function sanitizeWithDataUriGuard(html: string, config: typeof EMAIL_SANITIZE_CONFIG): string {
-  DOMPurify.addHook('afterSanitizeAttributes', restrictDataUriResourcesOnNode);
+function mayRunScript(style: string): boolean {
+  if (style.includes('\\') || style.includes('/*')) return true;
+  const lower = style.toLowerCase();
+  if (lower.includes('expression')) return true;
+  return (/[\t\n\r]/.test(lower) ? lower.replace(/[\t\n\r]/g, '') : lower).includes('script');
+}
+
+/** A URL naming script, read as a URL parser reads it: tab and line breaks out, leading controls and spaces trimmed. */
+function isScriptUrl(url: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /^(?:javascript|vbscript):/i.test(url.replace(/[\t\n\r]/g, '').replace(/^[\u0000- ]+/, ''));
+}
+
+/**
+ * Style that runs script in browsers long gone (IE's expression(), also
+ * split by a comment as IE read it) or names a script URL. No browser the
+ * app supports acts on either, and no mail needs them: dropped so the output
+ * holds what the sanitizer promises. Decided on the declaration as the
+ * browser tokenizes it, so the same words inside a quoted string stay.
+ */
+function runsScript(declaration: DeclarationScan): boolean {
+  return /expression\s*\(/i.test(declaration.plain) || declaration.urls.some(isScriptUrl);
+}
+
+function restrictScriptInStyle(node: Element): void {
+  const style = node.getAttribute('style');
+  if (!style || !mayRunScript(style)) return;
+  dropStyleDeclarations(node, runsScript);
+}
+
+/**
+ * Sanitize with `afterAttributes` run on every element once DOMPurify has
+ * cleaned its attributes, after the style check every sanitizer shares.
+ * DOMPurify's hooks are global, so they are removed again before anything
+ * else can sanitize.
+ */
+function sanitizeWithHook(html: string, config: Config, afterAttributes?: (node: Element) => void): string {
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    restrictScriptInStyle(node);
+    afterAttributes?.(node);
+  });
   try {
     return DOMPurify.sanitize(html, config);
   } finally {
     DOMPurify.removeAllHooks();
   }
+}
+
+/**
+ * Sanitize with `restrictDataUriResourcesOnNode` applied - the config alone
+ * cannot express it, because DOMPurify's data:-URI carve-out for media tags
+ * short-circuits ALLOWED_URI_REGEXP and is not removable via config.
+ */
+function sanitizeWithDataUriGuard(html: string, config: Config): string {
+  return sanitizeWithHook(html, config, restrictDataUriResourcesOnNode);
 }
 
 /**
@@ -177,7 +229,7 @@ export function sanitizeEmailBodyForIframe(
 
   let blockedExternalContent = false;
   const appOrigin = typeof window === 'undefined' ? null : window.location.origin;
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  let clean = sanitizeWithHook(html, config, (node) => {
     // The frame's policy CSS stays out of the mail's reach. First: it may
     // rewrite a style (comments out), and the passes below judge the result.
     restrictPolicyCssOnNode(node);
@@ -201,13 +253,6 @@ export function sanitizeEmailBodyForIframe(
     restrictDataUriResourcesOnNode(node);
   });
 
-  let clean: string;
-  try {
-    clean = DOMPurify.sanitize(html, config);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
-
   // Collapse empty containers left behind by blocked images.
   if (blockedExternalContent) {
     clean = collapseBlockedImageContainers(clean);
@@ -221,7 +266,7 @@ export function sanitizeEmailBodyForIframe(
  * Allows basic formatting plus <img> for company logos, plus table-based
  * layouts (the de-facto standard for email signatures).
  */
-export const SIGNATURE_SANITIZE_CONFIG = {
+const SIGNATURE_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [
     'p', 'br', 'b', 'strong', 'i', 'em', 'u', 'a', 'span', 'div', 'img',
     'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
@@ -260,12 +305,7 @@ function restrictSignatureImages(node: Element): void {
  */
 export function sanitizeSignatureHtml(html: string): string {
   if (!html?.trim()) return '';
-  DOMPurify.addHook('afterSanitizeAttributes', restrictSignatureImages);
-  try {
-    return DOMPurify.sanitize(html, SIGNATURE_SANITIZE_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
+  return sanitizeWithHook(html, SIGNATURE_SANITIZE_CONFIG, restrictSignatureImages);
 }
 
 const SIGNATURE_DISPLAY_CONFIG = {
@@ -282,18 +322,47 @@ const SIGNATURE_DISPLAY_CONFIG = {
  */
 export function sanitizeSignatureHtmlForDisplay(html: string): string {
   if (!html?.trim()) return '';
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  return sanitizeWithHook(html, SIGNATURE_DISPLAY_CONFIG, (node) => {
     restrictSignatureImages(node);
     if (node.tagName === 'A') {
       node.setAttribute('target', '_blank');
       node.setAttribute('rel', 'noopener noreferrer');
     }
   });
-  try {
-    return DOMPurify.sanitize(html, SIGNATURE_DISPLAY_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
+}
+
+/**
+ * The previews of texts kept for later (templates, signatures, the
+ * out-of-office reply) load nothing but attached (cid:) and inline (data:)
+ * pictures, whoever wrote the text. They render in the app's own page, where
+ * every picture is a request from the app; the page can't tell a text the
+ * user wrote from one a plugin stored. Only the preview changes: the
+ * composer and the message that goes out keep the text as it is stored.
+ */
+function restrictPreviewResources(node: Element): void {
+  blockAppOriginResourcesOnNode(node, typeof window === 'undefined' ? null : window.location.origin);
+  blockExternalResourcesOnNode(node);
+}
+
+/** A stored template's or out-of-office reply's HTML, for its preview in the app page. */
+export function sanitizeEmailHtmlForPreview(html: string): string {
+  return sanitizeWithHook(html, EMAIL_SANITIZE_CONFIG, (node) => {
+    restrictPreviewResources(node);
+    restrictDataUriResourcesOnNode(node);
+  });
+}
+
+/** A stored signature, for its preview in the settings: as sanitizeSignatureHtmlForDisplay, loading nothing remote. */
+export function sanitizeSignatureHtmlForPreview(html: string): string {
+  if (!html?.trim()) return '';
+  return sanitizeWithHook(html, SIGNATURE_DISPLAY_CONFIG, (node) => {
+    restrictSignatureImages(node);
+    restrictPreviewResources(node);
+    if (node.tagName === 'A') {
+      node.setAttribute('target', '_blank');
+      node.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
 }
 
 /**
@@ -313,30 +382,63 @@ const PLUGIN_BODY_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [...SIGNATURE_SANITIZE_CONFIG.ALLOWED_TAGS, 'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'pre', 'code', 's', 'hr'],
 };
 
+/** What plugin-authored HTML may load: parts attached to the message, or raster images inside it. */
+const PLUGIN_RESOURCE = /^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i;
+
+/** Functions whose value the browser only knows when it applies the style. */
+const UNKNOWN_UNTIL_APPLIED = new Set(['var', 'env', 'attr']);
+
 /**
- * Drop images in plugin-authored HTML unless they are embedded. A plugin's
- * network reach is its manifest's `httpOrigins`, enforced by the sandbox
- * CSP; an `https:` image the host page then loads for it is a request to
- * any origin, carrying whatever the plugin put in the URL. A user's own
- * signature may keep remote images (restrictSignatureImages); a plugin's
- * text may not.
+ * Whether a style declaration could make the browser load anything but a
+ * PLUGIN_RESOURCE, decided on the declaration as the browser reads it (see
+ * scanDeclarations). Every address it names counts: url() and src()
+ * contents, strings in image-set() and the other image functions. So does
+ * anything that can't be decided from the text: a declaration the browser
+ * would read differently (an unterminated string, comment or url()), an
+ * at-rule, a custom property, which can carry an address into another
+ * declaration, and var(), env() or attr(), whose value comes from elsewhere.
+ * For plugin HTML the safe side is to lose a style.
  */
-function restrictPluginImages(node: Element): void {
-  if (node.tagName !== 'IMG') return;
-  const src = node.getAttribute('src');
-  if (!src || !/^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
-    node.remove();
+function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
+  if (declaration.incomplete || declaration.atRule || declaration.property.startsWith('--')) return true;
+  // A function named `--x()` is one the page defines (`@function`): it
+  // returns what its author wrote, like var().
+  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name) || name.startsWith('--'))) return true;
+  // `url/**/(https://...)`: the browser reads a word and a bracket and loads
+  // nothing, but older engines read one url(). The scan writes the url()s it
+  // read as `url()` and strings as `""`, so an address after `url(` here is
+  // one written around a comment.
+  if (/(?:url|src)\s*\(\s*[^\s)"]/i.test(declaration.plain)) return true;
+  const refs = [...declaration.urls, ...declaration.imageStrings];
+  // No attached or inline picture needs a comment opener in its address; one
+  // there means the text was written to be read two ways.
+  if (refs.some((ref) => ref.includes('/*'))) return true;
+  return refs.some((ref) => !PLUGIN_RESOURCE.test(ref.trim()));
+}
+
+/**
+ * Keep plugin-authored HTML from loading anything that isn't embedded. A
+ * plugin's network reach is its manifest's `httpOrigins`, enforced by the
+ * sandbox CSP; an image or a style the host page then loads for it is a
+ * request to any origin, carrying whatever the plugin put in the URL. So
+ * images go unless embedded, and so do the style declarations that load
+ * something else; colours and layout stay. A user's own signature may keep
+ * remote images (restrictSignatureImages); a plugin's text may not.
+ */
+function restrictPluginResources(node: Element): void {
+  if (node.tagName === 'IMG') {
+    const src = node.getAttribute('src');
+    if (!src || !PLUGIN_RESOURCE.test(src)) {
+      node.remove();
+      return;
+    }
   }
+  dropStyleDeclarations(node, styleLoadsFromElsewhere);
 }
 
 export function sanitizePluginBodyHtml(html: string): string {
   if (!html?.trim()) return '';
-  DOMPurify.addHook('afterSanitizeAttributes', restrictPluginImages);
-  try {
-    return DOMPurify.sanitize(html, PLUGIN_BODY_SANITIZE_CONFIG);
-  } finally {
-    DOMPurify.removeAllHooks();
-  }
+  return sanitizeWithHook(html, PLUGIN_BODY_SANITIZE_CONFIG, restrictPluginResources);
 }
 
 /**
@@ -363,6 +465,7 @@ export function sanitizeI18nHtml(html: string): string {
     }
   });
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    restrictScriptInStyle(node);
     if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
       node.setAttribute('rel', 'noopener noreferrer');
     }
@@ -399,103 +502,5 @@ const PLAIN_TEXT_RENDERED_CONFIG = {
 export function sanitizePlainTextRenderedHtml(html: string): string {
   // target/rel survive the URI check via ADD_URI_SAFE_ATTR (#594); the plaintext
   // linkifier only emits http(s), so no per-scheme handling is needed here.
-  return DOMPurify.sanitize(html, PLAIN_TEXT_RENDERED_CONFIG);
-}
-
-/**
- * Media elements where DOMPurify waves any `data:` URI through. Its attribute
- * check short-circuits on `DATA_URI_TAGS` *before* ALLOWED_URI_REGEXP is
- * consulted, and the set can only be extended via config (ADD_DATA_URI_TAGS),
- * never trimmed - so the regexp's careful SVG exclusion is unreachable for
- * these tags and has to be re-applied by hand. `<image>` is absent on purpose:
- * the HTML parser rewrites it to `<img>`.
- */
-const DATA_URI_BYPASS_TAGS = new Set(['IMG', 'VIDEO', 'AUDIO', 'SOURCE', 'TRACK']);
-
-/** Raster image types that stay allowed as a data: URI (mirrors ALLOWED_URI_REGEXP). */
-const RASTER_IMAGE_DATA_URI =
-  /^data:image\/(?:png|jpe?g|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon)[;,]/i;
-
-/**
- * True if a `srcset` value carries a `data:` URI that isn't an allowed inline
- * raster image. srcset candidates are comma-separated, but a data: URI itself
- * contains commas, so the value can't be split into candidates reliably.
- * Instead every `data:` occurrence is checked where it stands: its MIME type
- * must be on the raster allowlist. The token is captured through the first
- * comma so the plain form (`data:image/gif,...`) keeps the `[;,]` terminator
- * the raster regexp requires - same verdict as the src path for the same URI.
- * One disallowed hit condemns the whole attribute. No whitespace
- * pre-normalization here: whitespace splits srcset tokens before the URL
- * parser ever runs, so unlike in `src` it cannot hide a scheme inside a
- * candidate.
- */
-function srcsetHasDisallowedDataUri(srcset: string): boolean {
-  const dataUris = srcset.match(/data:[^,\s]*,?/gi);
-  if (!dataUris) return false;
-  return dataUris.some((uri) => !RASTER_IMAGE_DATA_URI.test(uri));
-}
-
-/**
- * Drop `data:` URIs that aren't inline raster images from media elements.
- * DOMPurify cannot inspect the bytes inside a data: URI, so an SVG payload can
- * carry <script>/<foreignObject> that the surrounding sanitizer never sees -
- * the same reason ALLOWED_URI_REGEXP excludes image/svg+xml for every other
- * element. Browsers render SVG-in-<img> in secure static mode, so this closes
- * the gap between what the sanitizer promises and what it enforces rather than
- * a live script vector.
- */
-export function restrictDataUriResourcesOnNode(node: Element): void {
-  if (!DATA_URI_BYPASS_TAGS.has(node.tagName)) return;
-  for (const attr of ['src', 'href', 'xlink:href']) {
-    const value = node.getAttribute(attr);
-    if (!value) continue;
-    // Mirror the URL parser (and isExternalResourceUrl): C0 controls and
-    // spaces are ignored, so they can't be used to hide the scheme.
-    // eslint-disable-next-line no-control-regex
-    const normalized = value.replace(/[\u0000-\u0020]+/g, '');
-    if (/^data:/i.test(normalized) && !RASTER_IMAGE_DATA_URI.test(normalized)) {
-      node.removeAttribute(attr);
-    }
-  }
-  // DOMPurify URI-tests srcset as one string, so an allowed first candidate
-  // waves every later one through - re-check per candidate. The external
-  // blocker's data-blocked-srcset stash gets the same treatment: it shares
-  // this hook pass with no ordering guarantee, and a stashed disallowed
-  // candidate must not outlive the live attribute.
-  for (const attr of ['srcset', 'data-blocked-srcset']) {
-    const value = node.getAttribute(attr);
-    if (value && srcsetHasDisallowedDataUri(value)) {
-      node.removeAttribute(attr);
-    }
-  }
-}
-
-/** Properties the frame's "No downloads" rules set (NO_SAVE_MEDIA_CSS). */
-const POLICY_PROPERTIES = /(^|;)\s*(?:-webkit-user-drag|user-drag|-webkit-touch-callout)\s*:[^;]*/gi;
-
-/**
- * Keep a mail's CSS from lifting the frame's device-policy rules
- * (buildEmailFrameDocument's policy layer). A mail's @layer rules are taken
- * out of its <style>, so none of its rules joins or precedes that layer, and
- * the properties those rules set are taken out of its inline styles, which
- * beat any layer.
- */
-export function restrictPolicyCssOnNode(node: Element): void {
-  if (node.tagName === 'STYLE') {
-    const css = node.textContent || '';
-    const decoded = css.includes('\\') ? decodeCssEscapes(css) : css;
-    if (/@layer\b/i.test(decoded)) {
-      // An unknown at-rule: the browser drops it with its block.
-      node.textContent = styleElementText(decoded.replace(/@layer\b/gi, '@bulwark-removed-layer'));
-    }
-  }
-  const style = node.getAttribute('style');
-  if (style) {
-    const decoded = style.includes('\\') ? decodeCssEscapes(style) : style;
-    // Comments out too (an unclosed one runs to the end): `/**/-webkit-user-drag`
-    // is the property as the browser reads it.
-    const plain = decoded.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '');
-    const next = plain.replace(POLICY_PROPERTIES, '$1').replace(/^\s*;/, '');
-    if (next !== plain) node.setAttribute('style', next);
-  }
+  return sanitizeWithHook(html, PLAIN_TEXT_RENDERED_CONFIG);
 }

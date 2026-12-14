@@ -222,7 +222,8 @@ describe('Lite', () => {
     vi.resetModules();
     vi.doMock('@/lib/lite', async (original) => ({ ...(await original<typeof import('@/lib/lite')>()), IS_LITE: true }));
     try {
-      const { enableOffline, offlineSupported } = await import('../offline-mode');
+      const { enableOffline } = await import('../offline-mode');
+      const { offlineSupported } = await import('../availability');
       const { useOfflineStore: lite } = await import('../state');
       expect(offlineSupported()).toBe(false);
       await enableOffline('a');

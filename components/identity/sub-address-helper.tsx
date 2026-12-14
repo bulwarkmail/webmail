@@ -5,7 +5,7 @@ import { popoverShift } from '@/lib/popover-shift';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import { useTranslations } from 'next-intl';
 import { Plus, Tag, X } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useIdentityStore } from '@/stores/identity-store';

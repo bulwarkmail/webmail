@@ -7,7 +7,7 @@ import { Mail, Phone, Building, Copy, UserPlus, User } from "@/components/icons"
 import { copyWithToast } from "@/lib/clipboard";
 import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { MailtoLink } from "@/components/ui/mailto-link";
 import { useContactStore, findContactByAddress, getContactNameOnly } from "@/stores/contact-store";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";

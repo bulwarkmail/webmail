@@ -87,7 +87,6 @@ export async function GET(request: NextRequest) {
           ...policy,
           signInTheme,
           forceEnabledPlugins: [],
-          approvedPlugins: [],
           pushRelays: [],
           pushRelayUrl: '',
           pushRelayUrlLocked: false,

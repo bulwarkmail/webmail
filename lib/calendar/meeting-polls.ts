@@ -1,18 +1,8 @@
 import { SchedulingError as PollError } from './scheduling-error';
-import { randomBytes } from 'node:crypto';
-import { getStatePath } from '@/lib/admin/paths';
-import { getStore, type CollectionOptions } from '@/lib/shared-store';
+import { DAY_MS, isOwnerId, isTimeZone, parseRows, randomKey, schedulingCollection } from './scheduling-store';
+import { getStore } from '@/lib/shared-store';
 
-export const POLLS_COLLECTION: CollectionOptions = {
-  // Options are bounded to 366 days after creation. Expire inactive accounts too.
-  ttlMs: 400 * 86400000,
-  local: {
-    dir: () => getStatePath('meeting-polls'),
-    file: id => id + '.json',
-    idOf: path => /^[a-f0-9]{64}\.json$/.test(path) ? path.slice(0, -5) : null,
-    mode: 0o600,
-  },
-};
+export const POLLS_COLLECTION = schedulingCollection('meeting-polls');
 
 export type Choice = 'yes' | 'prefer' | 'no';
 export interface MeetingPoll {
@@ -29,8 +19,6 @@ export interface MeetingPoll {
   guests: Array<{ email: string; key: string; votes: Choice[] }>;
 }
 
-const day = 86400000;
-const random = () => randomBytes(24).toString('hex');
 type Input = Record<string, unknown>;
 function create(input: Input, now: number): MeetingPoll | null {
   const { title, zone, starts, minutes, deadline, emails } = input;
@@ -39,21 +27,21 @@ function create(input: Input, now: number): MeetingPoll | null {
       typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 5 || minutes > 1440 ||
       typeof deadline !== 'number' || !Number.isSafeInteger(deadline) || deadline <= now ||
       !Array.isArray(starts) || starts.length < 2 || starts.length > 20 || new Set(starts).size !== starts.length ||
-      !starts.every(t => Number.isSafeInteger(t) && t > deadline && t <= now + 366 * day) ||
+      !starts.every(t => Number.isSafeInteger(t) && t > deadline && t <= now + 366 * DAY_MS) ||
       !Array.isArray(emails) || !emails.length || emails.length > 50 ||
       !emails.every(v => typeof v === 'string' && v.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(v))) return null;
-  try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return null; }
+  if (!isTimeZone(zone)) return null;
   const unique = new Set<string>(emails.map(v => v.toLowerCase()));
   if (unique.size !== emails.length) return null;
-  return { id: random(), title: title.trim(), zone, starts: [...starts].sort((a,b) => a-b), minutes, deadline,
-    status: 'open', guests: emails.map(email => ({ email, key: random(), votes: [] })) };
+  return { id: randomKey(), title: title.trim(), zone, starts: [...starts].sort((a,b) => a-b), minutes, deadline,
+    status: 'open', guests: emails.map(email => ({ email, key: randomKey(), votes: [] })) };
 }
 
 export async function operatePoll(owner: string, input: Input, guestKey?: string, policyVersion = '') {
-  if (!/^[a-f0-9]{64}$/.test(owner)) throw new PollError(404);
+  if (!isOwnerId(owner)) throw new PollError(404);
   const docs = getStore().collection('meeting-polls', POLLS_COLLECTION);
   const { action, id, votes } = input;
-  const parse = (data?: Buffer | null): MeetingPoll[] => data ? JSON.parse(data.toString()) : [];
+  const parse = (data?: Buffer | null) => parseRows<MeetingPoll>(data);
   const find = (rows: MeetingPoll[]) => {
     const poll = rows.find(p => p.id === id);
     if (!poll) throw new PollError(404);
@@ -61,7 +49,7 @@ export async function operatePoll(owner: string, input: Input, guestKey?: string
   };
   const voter = (poll: MeetingPoll) => {
     const guest = poll.guests.find(g => g.key === guestKey);
-    if (!guest || !poll.verified || poll.verified + 30 * day <= Date.now() || poll.policyVersion !== policyVersion || poll.status === 'cancelled') throw new PollError(404);
+    if (!guest || !poll.verified || poll.verified + 30 * DAY_MS <= Date.now() || poll.policyVersion !== policyVersion || poll.status === 'cancelled') throw new PollError(404);
     if (poll.status !== 'open' || Date.now() >= poll.deadline) throw new PollError(409);
     return guest;
   };
@@ -70,10 +58,10 @@ export async function operatePoll(owner: string, input: Input, guestKey?: string
     return { title, starts, minutes, zone, deadline, votes: voter(poll).votes,
       open: status === 'open' && deadline > Date.now() };
   };
-  const fresh = (p: MeetingPoll) => (p.cancelledAt ?? Math.max(...p.starts)) + 30 * day > Date.now();
+  const fresh = (p: MeetingPoll) => (p.cancelledAt ?? Math.max(...p.starts)) + 30 * DAY_MS > Date.now();
   if (action === 'list' && guestKey === undefined) {
     const polls = parse((await docs.get(owner))?.data);
-    if (polls.every(p => fresh(p) && p.policyVersion === policyVersion && p.verified && p.verified > Date.now() - day)) return { polls };
+    if (polls.every(p => fresh(p) && p.policyVersion === policyVersion && p.verified && p.verified > Date.now() - DAY_MS)) return { polls };
     // A verified organizer can resume voting after calendar policy changes.
     const updated = await docs.update(owner, raw => {
       const current = parse(raw).filter(fresh);

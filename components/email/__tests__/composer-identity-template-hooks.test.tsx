@@ -116,8 +116,11 @@ vi.mock('@/stores/settings-store', () => {
     typeof sel === 'function' ? sel(state) : state;
   hook.getState = () => state;
   hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
-  return { useSettingsStore: hook, registerTemplateSyncBridge: () => {} };
+  return { useSettingsStore: hook };
 });
+
+// The template store registers its sync bridge when it loads.
+vi.mock('@/stores/settings-sync', () => ({ registerTemplateSyncBridge: () => {} }));
 
 vi.mock('@/stores/contact-store', () => {
   const state = {

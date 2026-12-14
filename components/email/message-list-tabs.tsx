@@ -14,7 +14,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { isFilterEmpty } from '@/lib/jmap/search-utils';
 import type { Email } from '@/lib/jmap/types';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * Whether an optimistic list update can move category-tab unread totals.

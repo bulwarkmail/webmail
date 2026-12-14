@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JmapCore } from '../client';
-import type { JmapMethodCall } from '../protocol';
+import { JmapCore, call, sendBatch } from '../index';
 import { isConcurrentRequestRefusal, isLoginRefusal, type ServerQuirks } from '../server-quirks';
 
 const SERVER = 'https://jmap.example.test';
@@ -17,12 +16,6 @@ const session = {
   primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a1' },
   capabilities: { 'urn:ietf:params:jmap:core': { maxConcurrentRequests: 4, maxCallsInRequest: 16, maxObjectsInGet: 500, maxObjectsInSet: 500, maxSizeUpload: 1 } },
 };
-
-class Probe extends JmapCore {
-  send(calls: JmapMethodCall[]) {
-    return this.request(calls);
-  }
-}
 
 /** A server that refuses the first API request for being one too many in parallel. */
 function serverRefusingOnce() {
@@ -41,7 +34,7 @@ function serverRefusingOnce() {
 }
 
 async function connected(quirks?: Partial<ServerQuirks>) {
-  const core = new Probe(SERVER, 'me@example.test', 'secret', { quirks });
+  const core = new JmapCore(SERVER, 'me@example.test', 'secret', { quirks });
   await core.connect();
   return core;
 }
@@ -63,7 +56,7 @@ describe('server quirks', () => {
   it('replays a request refused for concurrency by default', async () => {
     const server = serverRefusingOnce();
     const core = await connected();
-    await expect(core.send([['Core/echo', {}, '0']])).resolves.toMatchObject({ methodResponses: [['Core/echo', {}, '0']] });
+    await expect(sendBatch(core.transport, [call('Core/echo', {})])).resolves.toMatchObject({ methodResponses: [['Core/echo', {}, '0']] });
     expect(server.apiCalls()).toBe(2);
     core.disconnect();
   });
@@ -71,7 +64,7 @@ describe('server quirks', () => {
   it('does not replay it with the switch off', async () => {
     const server = serverRefusingOnce();
     const core = await connected({ replayConcurrencyRefusals: false });
-    await expect(core.send([['Core/echo', {}, '0']])).rejects.toThrow();
+    await expect(sendBatch(core.transport, [call('Core/echo', {})])).rejects.toThrow();
     expect(server.apiCalls()).toBe(1);
     core.disconnect();
   });

@@ -92,10 +92,10 @@ describe('generic quick-reply composer actions', () => {
     expect(input).toHaveValue('First replacement third');
   });
 
-  it('unregisters the handle when quick reply is hidden while loading', async () => {
+  it('unregisters the handle when quick reply is hidden by a slow load', async () => {
     const { id, view } = await quickComposer();
     view.rerender(viewer(textEmail(), { isLoading: true }));
-    expect(screen.queryByRole('textbox')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
     expect(composerHandle(id)).toBeNull();
   });
 
@@ -111,12 +111,27 @@ describe('generic quick-reply composer actions', () => {
   });
 });
 
+describe('switching messages', () => {
+  it('keeps the loaded message on screen while the next one loads, until loading is slow', async () => {
+    const view = render(viewer(textEmail()));
+    expect(await screen.findByText('Hello there')).toBeInTheDocument();
+    view.rerender(viewer(textEmail(), { isLoading: true }));
+    // No skeleton for a quick load: the body and the quick reply stay.
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Hello there')).toBeNull());
+    view.rerender(viewer(textEmail('e2')));
+    expect(await screen.findByText('Hello there')).toBeInTheDocument();
+  });
+});
+
 describe('onEmailContentRender', () => {
   it('fires once the body is on screen, once per message', async () => {
     const handler = vi.fn();
     emailHooks.onEmailContentRender.register('test', handler);
 
-    const { rerender } = render(viewer(textEmail(), { isLoading: true }));
+    // The list row, before its body is fetched.
+    const { rerender } = render(viewer({ ...textEmail(), bodyValues: undefined } as Email, { isLoading: true }));
     await act(async () => {});
     expect(handler).not.toHaveBeenCalled();
 

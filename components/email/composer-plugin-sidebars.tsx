@@ -26,7 +26,7 @@ import { get as getActivePlugin } from "@/lib/plugin-sandbox/registry";
 import { panelShortcutOf } from "@/components/plugins/app-side-panel";
 import { onPanelRequest, type PanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { ResizeHandle } from "@/components/layout/resize-handle";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** Width of an open panel until the user drags it. */
 export const COMPOSER_SIDEBAR_WIDTH = 260;

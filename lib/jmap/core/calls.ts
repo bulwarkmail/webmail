@@ -56,8 +56,9 @@ export function requireResult(response: JmapResponse, method: string, fallback: 
  * as an empty list, a refused calendar get or query used to show an empty
  * calendar instead of a failure.
  */
-export function methodResult(response: JmapResponse, callId: string, what: string): JmapResult {
-  const entry = answerFor(response, callId);
+export function methodResult(response: JmapResponse, callId: string, method: string, what = method): JmapResult {
+  // A set can emit an additional implicit response with the same id.
+  const entry = response.methodResponses?.find(([name, , id]) => id === callId && (name === method || name === 'error'));
   if (!entry) throw new Error(`${what} failed: no response`);
   const error = methodErrorOf(entry);
   if (error) throw jmapError(`${what} failed: ${error.description || error.type || 'unknown error'}`, error);
@@ -94,12 +95,15 @@ export function assertSetSucceeded(response: JmapResponse, fallback: string): vo
 export type ErrorPolicy<T> =
   /**
    * Throw an Error with `message`; with `serverReason`, the server's
-   * description (or error type) of a method error comes first.
+   * description (or error type) of a method error comes first. Use
+   * 'description' to prefer the local message over a bare type.
    */
   | {
       onError: 'throw';
       message: string;
-      serverReason?: boolean;
+      serverReason?: boolean | 'description';
+      /** Keep the error type for callers that retry specific refusals. */
+      jmap?: boolean;
       /** What a call that got no answer at all reads as, instead of throwing. */
       ifUnanswered?: T;
     }
@@ -112,21 +116,18 @@ export type ErrorPolicy<T> =
   | { onError: 'fail'; what: string };
 
 /** The result of the answer at `index` when it is `method`'s; otherwise what `policy` says. */
-export function expectResult<T>(response: JmapResponse, method: string, policy: ErrorPolicy<T>, index = 0): T {
-  // 'fail' reads the answer to the call with id `index` (the typed calls send
-  // one call, id "0"), not the first answer: a server may put others before it.
-  const answer = policy.onError === 'fail' ? answerFor(response, String(index)) : answerAt(response, index);
+export function expectResult<T>(response: JmapResponse, method: string, policy: ErrorPolicy<T>, index = 0, callId = String(index)): T {
+  if (policy.onError === 'fail') return methodResult(response, callId, method, policy.what) as T;
+  const answer = answerAt(response, index);
   const result = resultOf(answer, method);
   if (result) return result as T;
   if (policy.onError === 'empty') return policy.empty;
-  if (policy.onError === 'fail') {
-    if (!answer) throw new Error(`${policy.what} failed: no response`);
-    const error = methodErrorOf(answer);
-    if (error) throw jmapError(`${policy.what} failed: ${error.description || error.type || 'unknown error'}`, error);
-    return answer[1] as T;
-  }
   if ('ifUnanswered' in policy && !answer) return policy.ifUnanswered as T;
-  throw new Error(policy.serverReason ? methodErrorMessage(response, policy.message) : policy.message);
+  const error = methodErrorOf(answer);
+  const message = policy.serverReason === 'description'
+    ? error?.description || policy.message
+    : policy.serverReason ? methodErrorMessage(response, policy.message) : policy.message;
+  throw policy.jmap ? jmapError(message, error) : new Error(message);
 }
 
 /** A /get answer (RFC 8620 section 5.1). */

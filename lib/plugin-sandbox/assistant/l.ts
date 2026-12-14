@@ -6,10 +6,10 @@
 // list query. api.email.getListView is the message list on screen: its
 // folder, the search or filter in effect, its first rows and the ticked ones.
 
-import type { InstalledPlugin, Permission } from '../../plugin-types';
+import type { InstalledPlugin } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import type { Mailbox } from '../../jmap/types';
 import type { IJMAPClient } from '../../jmap/client-interface';
-import { NOT_MINE } from './not-mine';
 import { MAX_LIST_VIEW_ROWS, MAX_LIST_VIEW_SELECTION, MAX_MAIL_QUERY_EXCLUDED, MAX_MAIL_QUERY_RESULTS } from './l.types';
 import type { AreaHostFeaturesL, MailListSearch, MailListView, MailQueryResult } from './l.types';
 import { knownMailboxes } from '../host-api-mail';
@@ -22,12 +22,6 @@ import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
 import { useSettingsStore } from '@/stores/settings-store';
 import { emailSummary } from '@/lib/plugin-projection';
-
-/** Method → permission, joined into PERM_PER_METHOD. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {
-  'email.query': 'email:read',
-  'email.getListView': 'email:read',
-};
 
 /** Mail queries a plugin may make per minute (an assistant's answer makes a handful). */
 export const MAX_MAIL_QUERIES_PER_MINUTE = 120;
@@ -226,14 +220,11 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   };
 }
 
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(plugin: InstalledPlugin, method: string, args: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'email.query': return doEmailQuery(plugin, args[0]);
-    case 'email.getListView': return doEmailGetListView(plugin);
-    default: return NOT_MINE;
-  }
-}
+/** This area's methods, joined into the host's method list. */
+export const METHODS: ApiMethods = {
+  'email.query': { permission: 'email:read', run: (plugin, args) => doEmailQuery(plugin, args[0]) },
+  'email.getListView': { permission: 'email:read', run: (plugin) => doEmailGetListView(plugin) },
+};
 
 /** This area's flags in api.host.features, right now. */
 export function features(): AreaHostFeaturesL {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withoutUnsubscribed } from '@/lib/folder-subscriptions';
-import { buildMailboxTree, type MailboxNode } from '@/lib/utils';
+import { buildMailboxTree, type MailboxNode } from '@/lib/mailbox-tree';
 import type { Mailbox } from '@/lib/jmap/types';
 
 // #1398: with "Hide unsubscribed folders" on, the sidebar leaves out folders

@@ -9,7 +9,7 @@ import { useCloseBesideControls } from '@/hooks/use-close-beside-controls';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { onPanelRequest } from '@/lib/plugin-sandbox/panel-requests';
 import { sidePanelLooks, subscribeSidePanels } from '@/lib/plugin-sandbox/side-panels';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { ResizeHandle } from '@/components/layout/resize-handle';
 import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-panel';
 import { PluginIframeSlot } from './plugin-iframe-slot';

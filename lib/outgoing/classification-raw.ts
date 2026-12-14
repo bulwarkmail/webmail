@@ -20,7 +20,7 @@
 import type { ClassificationLabel } from '@/lib/admin/organisation-policy';
 import { labelHeaderLines, type LabelsPolicy } from '@/lib/classification/labels';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { labelsPolicyFor } from './classification';
 import { hasEncryptedEnvelope } from './encrypted-envelope';
 import { LABEL_HEADER_NAMES } from './custom-headers';

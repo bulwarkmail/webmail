@@ -3,13 +3,14 @@
  * probe for Stalwart #718, threads, drafts by thread, a message opened in
  * full with its cut-short body values refetched, and field queries.
  */
+import { sendBatch, call, type Call } from "./core/batch";
 import type { Attachment, Email, Thread } from "./types";
 import { batched } from "./core/request-limits";
 import { KEYWORD_SEEN } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
-import { type JmapMethodCall, type JmapMethodResponse } from "./core/protocol";
+import { type JmapMethodResponse } from "./core/protocol";
 import { answerAt, assertQuerySucceeded, methodErrorMessage, methodErrorOf, resultOf } from "./core/calls";
 import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type KeywordSortPolarity, type SortLevel } from "@/lib/message-list-order";
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults } from "@/lib/email-headers";
@@ -97,7 +98,7 @@ export class MailListSteps {
    * server: not when it advertises a sort-option list without them, and not
    * after it has refused one with `unsupportedSort`. Unknown counts as yes.
    */
-  private keywordSortSupported(accountId: string): boolean {
+  #keywordSortSupported(accountId: string): boolean {
     if (this.keywordSortUnsupported.has(accountId)) return false;
     const options = this.getEmailQuerySortOptions(accountId);
     return options === null || options.includes("hasKeyword");
@@ -111,14 +112,14 @@ export class MailListSteps {
    * same message the mailbox is homogeneous and the probe is inconclusive.
    * Any failure falls back to the RFC reading without caching a verdict.
    */
-  private resolveKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity> {
+  #resolveKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity> {
     const cached = this.keywordSortPolarity.get(accountId);
     if (cached && (cached.value !== null || Date.now() - cached.at < KEYWORD_SORT_PROBE_RETRY_MS)) {
       return Promise.resolve(cached.value ?? "rfc");
     }
     const pending = this.keywordSortProbes.get(accountId);
     if (pending) return pending;
-    const probe = this.probeKeywordSortPolarity(accountId)
+    const probe = this.#probeKeywordSortPolarity(accountId)
       .then((value) => {
         this.keywordSortPolarity.set(accountId, { value, at: Date.now() });
         return value ?? "rfc";
@@ -134,31 +135,31 @@ export class MailListSteps {
     this.keywordSortProbes.set(accountId, probe);
     return probe;
   }
-  private async probeKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity | null> {
-    const response = await this.c.transport.request(this.keywordSortProbeCalls(accountId));
-    return this.readKeywordSortProbe(accountId, response.methodResponses ?? []);
+  async #probeKeywordSortPolarity(accountId: string): Promise<KeywordSortPolarity | null> {
+    const response = await sendBatch(this.c.transport, this.#keywordSortProbeCalls(accountId));
+    return this.#readKeywordSortProbe(accountId, response.methodResponses ?? []);
   }
   /** The probe's three calls (see resolveKeywordSortPolarity). */
-  private keywordSortProbeCalls(accountId: string): JmapMethodCall[] {
+  #keywordSortProbeCalls(accountId: string): Call[] {
     const sortFor = (isAscending: boolean) => [
       { property: "hasKeyword", keyword: KEYWORD_SEEN, isAscending },
       { property: "receivedAt", isAscending: false },
     ];
     return [
-      ["Email/query", { accountId, sort: sortFor(true), limit: 1 }, "asc"],
-      ["Email/query", { accountId, sort: sortFor(false), limit: 1 }, "desc"],
-      ["Email/get", {
+      call("Email/query", { accountId, sort: sortFor(true), limit: 1 }, "asc"),
+      call("Email/query", { accountId, sort: sortFor(false), limit: 1 }, "desc"),
+      call("Email/get", {
         accountId,
         "#ids": { resultOf: "asc", name: "Email/query", path: "/ids" },
         properties: ["id", "keywords"],
-      }, "get"],
+      }, "get"),
     ];
   }
   /**
    * The probe's verdict from the responses to its three calls; null when it
    * was inconclusive. Throws when the probe failed.
    */
-  private readKeywordSortProbe(accountId: string, responses: unknown[][]): KeywordSortPolarity | null {
+  #readKeywordSortProbe(accountId: string, responses: unknown[][]): KeywordSortPolarity | null {
     const response = { methodResponses: responses as JmapMethodResponse[] };
     const ascError = methodErrorOf(answerAt(response, 0));
     if (ascError) {
@@ -186,9 +187,9 @@ export class MailListSteps {
    * `settle` records the verdict from the probe's responses and returns the
    * polarity the list must use; `abandon` frees a probe whose request failed.
    */
-  private keywordSortProbeRider(accountId: string): {
+  #keywordSortProbeRider(accountId: string): {
     guess: KeywordSortPolarity;
-    calls: JmapMethodCall[];
+    calls: Call[];
     settle: (responses: unknown[][]) => KeywordSortPolarity;
     abandon: () => void;
   } | null {
@@ -203,11 +204,11 @@ export class MailListSteps {
     };
     return {
       guess: this.c.api.hasAccountCapability("urn:stalwart:jmap", accountId) ? "inverted" : "rfc",
-      calls: this.keywordSortProbeCalls(accountId),
+      calls: this.#keywordSortProbeCalls(accountId),
       settle: (responses) => {
         let value: KeywordSortPolarity | null;
         try {
-          value = this.readKeywordSortProbe(accountId, responses);
+          value = this.#readKeywordSortProbe(accountId, responses);
         } catch (error) {
           debug.warn("jmap", "Keyword sort polarity probe failed:", error);
           value = null;
@@ -220,14 +221,14 @@ export class MailListSteps {
     };
   }
   /** The Email/query sort for a folder view, with the server's polarity applied. */
-  private async buildListSort(accountId: string, pinnedFirst: boolean, order: SortLevel[]): Promise<{ sort: ReturnType<typeof buildEmailSort>; keywordSortSupported: boolean }> {
+  async #buildListSort(accountId: string, pinnedFirst: boolean, order: SortLevel[]): Promise<{ sort: ReturnType<typeof buildEmailSort>; keywordSortSupported: boolean }> {
     if (!hasKeywordLevels(order, pinnedFirst)) {
       return { sort: buildEmailSort(order), keywordSortSupported: true };
     }
-    if (!this.keywordSortSupported(accountId)) {
+    if (!this.#keywordSortSupported(accountId)) {
       return { sort: buildEmailSort(order, { pinnedFirst, keywordSortSupported: false }), keywordSortSupported: false };
     }
-    const polarity = await this.resolveKeywordSortPolarity(accountId);
+    const polarity = await this.#resolveKeywordSortPolarity(accountId);
     return { sort: buildEmailSort(order, { pinnedFirst, polarity }), keywordSortSupported: true };
   }
   // Throws when the page cannot be read. Answering with an empty page made a
@@ -257,36 +258,36 @@ export class MailListSteps {
     // sort comparator (RFC 8621 §4.4.2); every page of a view must use the
     // same sort or pagination tears, so the sort is built from settings the
     // same way on the first page, load-more and the push refresh.
-    const rider = hasKeywordLevels(order, pinnedFirst === true) && this.keywordSortSupported(targetAccountId)
-      ? this.keywordSortProbeRider(targetAccountId)
+    const rider = hasKeywordLevels(order, pinnedFirst === true) && this.#keywordSortSupported(targetAccountId)
+      ? this.#keywordSortProbeRider(targetAccountId)
       : null;
     const built = rider
       ? { sort: buildEmailSort(order, { pinnedFirst, polarity: rider.guess }), keywordSortSupported: true }
-      : await this.buildListSort(targetAccountId, pinnedFirst === true, order);
+      : await this.#buildListSort(targetAccountId, pinnedFirst === true, order);
     // The drafts' conversations ride along only where the server takes the
     // calls: the list, the drafts' three and the sort probe's.
     const withDraftThreads = this.c.api.getMaxCallsInRequest() >= 6 + (rider?.calls.length ?? 0);
-    const query = (sort: ReturnType<typeof buildEmailSort>, extra: JmapMethodCall[] = []) => this.c.transport.request([
-      ["Email/query", {
+    const query = (sort: ReturnType<typeof buildEmailSort>, extra: Call[] = []) => sendBatch(this.c.transport, [
+      call("Email/query", {
         accountId: targetAccountId,
         filter,
         sort,
         limit,
         position,
         calculateTotal: true,
-      }, "0"],
-      ["Email/get", {
+      }),
+      call("Email/get", {
         accountId: targetAccountId,
         "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
         properties: [...EMAIL_LIST_PROPERTIES],
-      }, "1"],
+      }, "1"),
       // The page's conversation sizes, off the thread ids the Email/get
       // returns (RFC 8620 §3.7 wildcard path): no second round trip, and the
       // list paints with its counts instead of re-rendering for them.
-      ["Thread/get", {
+      call("Thread/get", {
         accountId: targetAccountId,
         "#ids": { resultOf: "1", name: "Email/get", path: "/list/*/threadId" },
-      }, "2"],
+      }, "2"),
       // The conversations the account's drafts belong to, for the list's
       // "Draft" marker (#1798): one keyword query for the whole page, its
       // size bounded by the number of drafts, in the same round trip.
@@ -363,7 +364,7 @@ export class MailListSteps {
   }
   /** The account's drafts and their conversations (#1798), for a list shown without reading a page. */
   async getDraftThreads(accountId?: string): Promise<Record<string, string> | undefined> {
-    const response = await this.c.transport.request(draftThreadCalls(accountId || this.c.accountId));
+    const response = await sendBatch(this.c.transport, draftThreadCalls(accountId || this.c.accountId));
     return draftThreadsFrom(response.methodResponses);
   }
   async getEmailsInMailbox(mailboxId: string): Promise<Email[]> {
@@ -410,7 +411,7 @@ export class MailListSteps {
       addBodyMediaToAttachments(email);
 
       if (email.headers) {
-        await this.parseEmailHeaders(email);
+        await this.#parseEmailHeaders(email);
       }
 
       return email;
@@ -449,7 +450,7 @@ export class MailListSteps {
     addBodyMediaToAttachments(email);
     // A message read from a file was never received by this server: whatever
     // its own Received and Authentication-Results lines say earns it nothing.
-    if (email.headers) await this.parseEmailHeaders(email, true);
+    if (email.headers) await this.#parseEmailHeaders(email, true);
     email.authenticationResultsOnReceipt = false;
     return email;
   }
@@ -461,7 +462,7 @@ export class MailListSteps {
   // the parts actually shown to the user are checked — fetchAllBodyValues also
   // returns truncated text from attachment parts, which must not trigger a
   // refetch. See #884.
-  private hasTruncatedDisplayedBody(email: Email): boolean {
+  #hasTruncatedDisplayedBody(email: Email): boolean {
     const bodyValues = email.bodyValues;
     if (!bodyValues) return false;
     const htmlPartId = email.htmlBody?.[0]?.partId;
@@ -472,7 +473,7 @@ export class MailListSteps {
     );
   }
   async refetchTruncatedBodyValues(emails: Email[], accountId: string): Promise<void> {
-    const truncated = emails.filter((email) => this.hasTruncatedDisplayedBody(email));
+    const truncated = emails.filter((email) => this.#hasTruncatedDisplayedBody(email));
     if (truncated.length === 0) return;
 
     try {
@@ -499,7 +500,7 @@ export class MailListSteps {
       console.error('Failed to refetch truncated body values:', error);
     }
   }
-  private async parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
+  async #parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
     const { parseSpamScore, parseSpamLLM } = await import('@/lib/email-headers');
 
     let headersRecord: Record<string, string | string[]>;
@@ -588,19 +589,19 @@ export class MailListSteps {
     let position = 0;
     while (list.length < limit) {
       const requested = Math.min(pageSize, limit - list.length);
-      const response = await this.c.transport.request([
-        ["Email/query", {
+      const response = await sendBatch(this.c.transport, [
+        call("Email/query", {
           accountId: targetAccountId,
           filter,
           sort: [{ property: "receivedAt", isAscending: false }],
           position,
           limit: requested,
-        }, "0"],
-        ["Email/get", {
+        }),
+        call("Email/get", {
           accountId: targetAccountId,
           "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
           properties: ["id", ...properties],
-        }, "1"],
+        }, "1"),
       ], undefined, opts?.transfer ? { transfer: true } : undefined);
       assertQuerySucceeded(response, 'Email query');
       const [getName, getResult] = answerAt(response, 1) ?? [];
@@ -624,8 +625,8 @@ export class MailListSteps {
     if (!q || !sentMailboxId) return [];
     try {
       const targetAccountId = accountId || this.c.accountId;
-      const response = await this.c.transport.request([
-        ["Email/query", {
+      const response = await sendBatch(this.c.transport, [
+        call("Email/query", {
           accountId: targetAccountId,
           filter: {
             operator: "AND",
@@ -636,13 +637,13 @@ export class MailListSteps {
           },
           sort: [{ property: "receivedAt", isAscending: false }],
           limit,
-        }, "0"],
+        }),
         // Fetch ONLY the recipient fields - no subject/preview/body/attachments.
-        ["Email/get", {
+        call("Email/get", {
           accountId: targetAccountId,
           "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
           properties: ["to", "cc"],
-        }, "1"],
+        }, "1"),
       ]);
       const emails = (answerAt(response, 1)?.[1]?.list || []) as Email[];
       const lower = q.toLowerCase();

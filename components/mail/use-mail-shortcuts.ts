@@ -15,7 +15,7 @@ import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { threadKeyFor } from "@/lib/thread-utils";
-import { getMailboxPath } from "@/lib/utils";
+import { getMailboxPath } from "@/lib/mailbox-tree";
 import { canExport } from "@/lib/device-policy";
 import { guardOfflineMailChanges } from "@/lib/offline-key-guard";
 import { useAppCommands } from "@/lib/app-commands";

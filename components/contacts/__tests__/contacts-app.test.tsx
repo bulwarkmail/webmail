@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -42,6 +42,7 @@ function getRegisteredGroups(): CommandGroup[] {
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
 
 export const alice: ContactCard = {
@@ -278,6 +279,32 @@ describe('ContactsApp', () => {
     expect(toastState.title).toBe('category_deleted');
     await act(async () => { toastState.action!.onClick(); });
     await waitFor(() => expect(useContactStore.getState().contacts.find((c) => c.id === 'c-alice')?.keywords?.Friends).toBe(true));
+  });
+
+  it('says a category rename failed when some contacts kept the old name', async () => {
+    const tagged = { ...alice, keywords: { Friends: true } };
+    renderContacts([tagged, { ...bob, keywords: { Friends: true } }]);
+    const realRename = useContactStore.getState().renameKeyword;
+    const renameKeyword = vi.fn(async () => ({ renamed: ['c-alice'], notRenamed: ['c-bob'] }));
+    act(() => { useContactStore.setState({ renameKeyword }); });
+    onTestFinished(() => {
+      act(() => {
+        useContactStore.setState({ renameKeyword: realRename });
+        useToastStore.setState({ toasts: [] });
+        // The error toast is kept in the notification center: the next phone header would count it.
+        useNotificationCenterStore.getState().clear();
+      });
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'row_actions' }));
+    fireEvent.click(screen.getByText('rename_category'));
+    const field = screen.getByDisplayValue('Friends');
+    fireEvent.change(field, { target: { value: 'Pals' } });
+    fireEvent.submit(field.closest('form')!);
+
+    await waitFor(() => expect(renameKeyword).toHaveBeenCalledWith(null, 'Friends', 'Pals'));
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('category_rename_failed'));
+    expect(useToastStore.getState().toasts.some((toast) => toast.title === 'category_renamed')).toBe(false);
   });
 
   it('has a create button on the phone, as Mail and Files do', () => {

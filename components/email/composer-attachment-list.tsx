@@ -7,7 +7,8 @@ import { attachmentIcon } from "@/components/email/attachment-chips";
 import type { ComposerAttachment } from "@/components/email/composer-attachments";
 import type { useComposerEdits } from "@/hooks/use-composer-edits";
 import { attachmentsForDisplay } from "@/lib/compose/attachment-order";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 
 type ComposerEdits = ReturnType<typeof useComposerEdits<ComposerAttachment>>;
 

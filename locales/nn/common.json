@@ -157,13 +157,6 @@
     "drafts_not_saved": "Ei eller fleire opne meldingar kunne ikkje lagrast som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekund}} att"
   },
-  "totp_reauth": {
-    "title": "Økta er utgått",
-    "description": "Tofaktorkoden din er endra. Skriv inn ein ny kode frå autentiseringsappen for å halde fram.",
-    "oauth_hint": "Be administratoren om å slå på innlogging med OAuth (den innebygde OAuth-støtta i Stalwart eller ein ekstern identitetsleverandør), så slepp du denne førespurnaden.",
-    "code_label": "Autentiseringskode",
-    "verify": "Stadfest"
-  },
   "ux_p3_words": {
     "appearance_description": "Endre korleis {appName} ser ut.",
     "text_size_app": "Skalerer all tekst i appen. 100 % er normal storleik.",
@@ -1241,6 +1234,7 @@
     "drop_files": "Slepp filer for å leggje dei ved",
     "show_less": "Vis mindre",
     "send_failed": "Klarte ikkje sende e-posten",
+    "send_changed_while_sending": "Meldinga vart endra medan ho vart send. Sjekk ho og send ho på nytt.",
     "send_offline": "Du ser ut til å vere fråkopla. Meldinga ligg her enno, send ho på nytt når du er på nett igjen.",
     "archive_after_reply_queued": "Meldinga di blir send når du er på nett igjen. Originalen blir verande i innboksen.",
     "send_timeout": "Tenaren slutta å svare. Sjekk Sendt-mappa før du sender på nytt — meldinga kan ha gått ut.",

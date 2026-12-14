@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { useCalendarStore, resolveMutationTarget } from '../calendar-store';
+import { useCalendarStore } from '../calendar-store';
+import { resolveMutationTarget } from '@/stores/calendar/occurrences';
 import { setClientLookup } from '../client-registry';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent } from '@/lib/jmap/types';
@@ -1121,5 +1122,41 @@ describe('a series created or changed', () => {
     useCalendarStore.setState({ events: [series({ id: 'x', originalId: 'x', baseEventId: 'x', recurrenceRules: null })] });
     await useCalendarStore.getState().updateEvent(client, 'x', { recurrenceRules: series().recurrenceRules });
     expect(client.queryAllCalendarEvents).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('calendar write projections', () => {
+  it('moves and resizes only the addressed instance while the range is unavailable', async () => {
+    const sibling = occurrence({ id: 'sibling', recurrenceId: '2026-09-09T10:00:00' });
+    useCalendarStore.setState({ events: [occurrence(), sibling], dateRange: null });
+    await useCalendarStore.getState().updateEvent(fakeClient(), 'maaaaab', {
+      start: '2026-09-08T11:00:00', duration: 'PT45M',
+    });
+    const [changed, untouched] = useCalendarStore.getState().events;
+    expect(changed).toMatchObject({
+      utcStart: '2026-09-08T09:00:00.000Z', utcEnd: '2026-09-08T09:45:00.000Z',
+    });
+    expect(untouched).toBe(sibling);
+  });
+
+  it('links existing UIDs and creates just the first copy of a new UID with an explicit zero duration', async () => {
+    const batch = vi.fn().mockResolvedValue({ created: ['new'], failed: [] });
+    const client = fakeClient({
+      getCalendarEvents: vi.fn().mockResolvedValue([
+        { uid: 'here', id: 'a', calendarIds: { dest: true } },
+        { uid: 'elsewhere', id: 'b', calendarIds: { source: true } },
+      ]),
+      batchCreateCalendarEvents: batch,
+    });
+    const count = await useCalendarStore.getState().importEvents(client, [
+      { uid: 'here' }, { uid: 'elsewhere' }, { uid: 'new', title: 'First' }, { uid: 'new', title: 'Second' },
+    ], 'dest');
+    expect(count).toBe(2);
+    expect(client.updateCalendarEvent).toHaveBeenCalledWith(
+      'b', { calendarIds: { source: true, dest: true } }, undefined, undefined,
+    );
+    expect(batch).toHaveBeenCalledWith([
+      expect.objectContaining({ uid: 'new', title: 'First', duration: 'PT0S', calendarIds: { dest: true } }),
+    ], undefined, false);
   });
 });

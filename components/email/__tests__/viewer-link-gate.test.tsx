@@ -5,7 +5,8 @@
 import { render, act, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { clearAllHooks, pluginErrorTracker, uiHooks } from '@/lib/plugin-hooks';
+import { clearAllHooks, uiHooks } from '@/lib/plugin-hooks';
+import { pluginErrorTracker } from '@/lib/plugin-hook-bus';
 import type { ExternalLinkContext } from '@/lib/plugin-types';
 
 vi.mock('@/hooks/use-media-query', () => ({

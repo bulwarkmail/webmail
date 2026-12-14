@@ -11,7 +11,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu 
 import { isContextMenuKey, useContextMenu } from "@/hooks/use-context-menu";
 import { useLongPress } from "@/hooks/use-long-press";
 import { IconButton } from "@/components/ui/icon-button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { ContactCard, AddressBook } from "@/lib/jmap/types";
 import { getContactDisplayName, TRUSTED_SENDERS_BOOK_NAME } from "@/stores/contact-store";
 import { useAccountStore } from "@/stores/account-store";
@@ -64,6 +64,20 @@ const COLLAPSED_KEY = "contacts-sidebar-collapsed";
  */
 export function isTrustedSendersBook(book: AddressBook): boolean {
   return !book.isShared && book.name === TRUSTED_SENDERS_BOOK_NAME;
+}
+
+/** A sidebar section's fold chevron and title, inside the button that folds it. */
+function SectionTitle({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+  return (
+    <>
+      {collapsed ? (
+        <ChevronRight className="w-3 h-3 text-muted-foreground" />
+      ) : (
+        <ChevronDown className="w-3 h-3 text-muted-foreground" />
+      )}
+      <span className="text-xs font-medium text-muted-foreground">{children}</span>
+    </>
+  );
 }
 
 export function ContactsSidebar({
@@ -386,14 +400,7 @@ export function ContactsSidebar({
                   onClick={() => toggleSection("addressBooks")}
                   className="flex items-center gap-1 flex-1 text-start"
                 >
-                  {collapsed.addressBooks ? (
-                    <ChevronRight className="w-3 h-3 text-muted-foreground" />
-                  ) : (
-                    <ChevronDown className="w-3 h-3 text-muted-foreground" />
-                  )}
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("address_books.title")}
-                  </span>
+                  <SectionTitle collapsed={collapsed.addressBooks}>{t("address_books.title")}</SectionTitle>
                 </button>
                 <IconButton
                   label={t("address_books.manage")}
@@ -429,14 +436,7 @@ export function ContactsSidebar({
               onClick={() => toggleSection("groups")}
               className="flex items-center gap-1 px-3 py-1 w-full text-start group"
             >
-              {collapsed.groups ? (
-                <ChevronRight className="w-3 h-3 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="w-3 h-3 text-muted-foreground" />
-              )}
-              <span className="text-xs font-medium text-muted-foreground">
-                {t("tabs.groups")}
-              </span>
+              <SectionTitle collapsed={collapsed.groups}>{t("tabs.groups")}</SectionTitle>
             </button>
 
             {!collapsed.groups && sortedGroups.map((group) => {
@@ -469,14 +469,7 @@ export function ContactsSidebar({
             onClick={() => toggleSection("categories")}
             className="flex items-center gap-1 px-3 py-1 w-full text-start group"
           >
-            {collapsed.categories ? (
-              <ChevronRight className="w-3 h-3 text-muted-foreground" />
-            ) : (
-              <ChevronDown className="w-3 h-3 text-muted-foreground" />
-            )}
-            <span className="text-xs font-medium text-muted-foreground">
-              {t("detail.categories")}
-            </span>
+            <SectionTitle collapsed={collapsed.categories}>{t("detail.categories")}</SectionTitle>
           </button>
 
           {!collapsed.categories && (

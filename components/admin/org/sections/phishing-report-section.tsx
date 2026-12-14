@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { Info } from '@/components/icons';
 import { SettingItem, SettingsSection } from '@/components/settings/settings-section';
 import { isPhishingReportAddress, type PhishingReportFormat } from '@/lib/admin/organisation-policy';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { InheritNote } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';

@@ -1,5 +1,7 @@
+import { calendarEmail } from '@/lib/calendar-address';
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { downloadBlob } from "@/lib/download-blob";
+import { exportFileStem } from "@/lib/export-filename";
 import { descriptionAsText } from "@/lib/calendar-description";
 import { escapeIcsText, foldIcsLine, icsParamValue } from "@/lib/ics-format";
 
@@ -97,7 +99,7 @@ function pushAlerts(lines: string[], event: CalendarEvent): void {
 // calendarAddress, older data in email or sendTo.
 function participantAddress(p: CalendarParticipant): string {
   const address = p.email || p.calendarAddress || p.sendTo?.imip || "";
-  return address.replace(/^mailto:/i, "").trim();
+  return calendarEmail(address).trim();
 }
 
 // The days taken out of a series (RFC 5545 EXDATE), in the form of DTSTART.
@@ -172,7 +174,7 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
     const owner = Object.values(event.participants).find((p) => p.roles?.owner && participantAddress(p));
     const organizerEmail = owner
       ? participantAddress(owner)
-      : (event.organizerCalendarAddress || "").replace(/^mailto:/i, "").trim();
+      : calendarEmail(event.organizerCalendarAddress || "").trim();
     const organizer = owner ?? Object.values(event.participants).find(
       (p) => organizerEmail && participantAddress(p).toLowerCase() === organizerEmail.toLowerCase(),
     );
@@ -203,12 +205,7 @@ export function eventToICS(event: CalendarEvent, options: EventICSOptions = {}):
   return lines.map(foldIcsLine).join("\r\n") + "\r\n";
 }
 
-function sanitizeFilename(name: string): string {
-  const cleaned = name.replace(/[\\/:*?"<>|]/g, "_").trim();
-  return cleaned || "event";
-}
-
 export function downloadEventICS(event: CalendarEvent): void {
   const ics = eventToICS(event);
-  downloadBlob(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${sanitizeFilename(event.title || "event")}.ics`);
+  downloadBlob(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${exportFileStem(event.title ?? "", "event")}.ics`);
 }

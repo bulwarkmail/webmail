@@ -3,6 +3,7 @@
  * shared accounts, folders and copies, the draft's create form for older
  * servers, and the name rules and depth limit the server sets.
  */
+import { invoke, sendBatch, call } from "./core/batch";
 import type { FileNode, FileNodeRights } from "./types";
 import type { FileNodeListings } from "./client-interface";
 import { batched } from "./core/request-limits";
@@ -11,8 +12,7 @@ import { fileNodeDepth } from "./filenode-depth";
 import { jmapError } from "./core/errors";
 import type { ClientHost } from "./client-host";
 import { scopedId, splitScopedId } from "./scoped-ids";
-import { FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities, type JmapMethodCall } from "./core/protocol";
-import { answerAt } from "./core/calls";
+import { FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
 import { acceptedFileName, fileNameRulesFrom, type FileNameRules } from "@/lib/file-name-rules";
 import { folderDepthError, partialCopyError } from "@/lib/file-errors";
 import { mediaTypeEssence, OCTET_STREAM } from "@/lib/media-type";
@@ -41,38 +41,31 @@ export class FileSteps {
     "shareWith", "myRights",
   ];
   // Accounts (primary + shared/group) that can hold FileNodes.
-  private getFilesCapableAccountIds(): string[] {
+  getFilesCapableAccountIds(): string[] {
     return this.c.capableAccountIds(FILENODE_CAPABILITY, this.c.api.getFilesAccountId());
   }
   async getFileNodes(ids: string[] | null, properties?: string[]): Promise<FileNode[]> {
     // A node of a shared drive is known as "accountId:nodeId" (namespaceFileNode):
     // read it in its owner's account and hand it back under the same name.
-    const shared = ids && ids.length > 0 ? this.resolveFileNodeId(ids[0]) : null;
+    const shared = ids && ids.length > 0 ? this.#resolveFileNodeId(ids[0]) : null;
     if (shared && shared.accountId !== this.c.api.getFilesAccountId()) {
-      const rawIds = ids!.map((id) => this.resolveFileNodeId(id)).filter((node) => node.accountId === shared.accountId).map((node) => node.id as string);
-      const response = await this.c.transport.request(
-        [["FileNode/get", { accountId: shared.accountId, ids: rawIds, properties: properties || FileSteps.FILE_NODE_PROPERTIES }, "fn0"]],
-        this.fileUsing(),
+      const rawIds = ids!.map((id) => this.#resolveFileNodeId(id)).filter((node) => node.accountId === shared.accountId).map((node) => node.id as string);
+      const result = await invoke(this.c.transport,
+        call("FileNode/get", {
+          accountId: shared.accountId, ids: rawIds, properties: properties || FileSteps.FILE_NODE_PROPERTIES
+        }, "fn0"),
+        { onError: 'throw', message: "FileNode/get failed", serverReason: 'description' }, this.fileUsing(),
       );
-      const result = answerAt(response);
-      if (!result || result[0] === "error") {
-        throw new Error(result?.[1]?.description || "FileNode/get failed");
-      }
-      return ((result[1].list || []) as FileNode[]).map((node) => this.namespaceFileNode(fromWireFileNode(node), shared.accountId));
+      return ((result.list || []) as FileNode[]).map((node) => this.#namespaceFileNode(fromWireFileNode(node), shared.accountId));
     }
     const accountId = this.c.api.getFilesAccountId();
     const args: Record<string, unknown> = { accountId, ids, properties: properties || FileSteps.FILE_NODE_PROPERTIES };
 
-    const response = await this.c.transport.request(
-      [["FileNode/get", args, "fn0"]],
-      this.fileUsing(),
+    const result = await invoke(this.c.transport,
+      call("FileNode/get", args, "fn0"),
+      { onError: 'throw', message: "FileNode/get failed", serverReason: 'description' }, this.fileUsing(),
     );
-
-    const result = answerAt(response);
-    if (!result || result[0] === "error") {
-      throw new Error(result?.[1]?.description || "FileNode/get failed");
-    }
-    return ((result[1].list || []) as FileNode[]).map(fromWireFileNode);
+    return ((result.list || []) as FileNode[]).map(fromWireFileNode);
   }
   async listFileNodes(parentId: string | null): Promise<FileNode[]> {
     // FileNode/query omits folder nodes on older Stalwart (see listAllFileNodes),
@@ -91,7 +84,7 @@ export class FileSteps {
    * single root file).
    */
   async listAllFileNodes(): Promise<FileNode[]> {
-    const nodes = await this.fetchAllFileNodes(this.c.api.getFilesAccountId());
+    const nodes = await this.#fetchAllFileNodes(this.c.api.getFilesAccountId());
     return nodes.map(fromWireFileNode);
   }
   /**
@@ -104,12 +97,11 @@ export class FileSteps {
    * batches. Stalwart before 0.16.6 leaves folders out of FileNode/query, so
    * parents that are still unknown afterwards are fetched by id.
    */
-  private async fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
+  async #fetchAllFileNodes(accountId: string): Promise<FileNode[]> {
     const using = this.fileUsing();
     const properties = FileSteps.FILE_NODE_PROPERTIES;
 
-    const response = await this.c.transport.request(
-      [["FileNode/get", { accountId, ids: null, properties }, "fng0"]],
+    const response = await sendBatch(this.c.transport, [call("FileNode/get", { accountId, ids: null, properties }, "fng0")],
       using,
     );
 
@@ -119,9 +111,9 @@ export class FileSteps {
     const tooMany = getResult?.[0] === "error" && getResult[1]?.type === "requestTooLarge";
     if (!getResult || (getResult[0] === "error" && !tooMany)) {
       console.error('[Files] FileNode/get error:', getResult?.[1]);
-      throw new Error(getResult?.[1]?.description || "FileNode list failed");
+      throw new Error((getResult?.[0] === "error" && getResult[1].description) || "FileNode list failed");
     }
-    const firstPage = tooMany ? [] : ((getResult[1].list || []) as FileNode[]).map(fromDraftFileNode);
+    const firstPage = getResult[0] === "error" ? [] : ((getResult[1].list || []) as FileNode[]).map(fromDraftFileNode);
     const maxObjects = this.c.api.getMaxObjectsInGet();
     if (!tooMany && firstPage.length < maxObjects) return firstPage;
 
@@ -130,10 +122,10 @@ export class FileSteps {
     // round trips rather than one per batch - the tree is re-read on every
     // navigation.
     const fetchByIds = async (ids: string[]) => {
-      const calls = batched(ids, maxObjects).map((batch, i): JmapMethodCall =>
-        ["FileNode/get", { accountId, ids: batch, properties }, `fng${i + 1}`]);
+      const calls = batched(ids, maxObjects).map((batch, i) =>
+        call("FileNode/get", { accountId, ids: batch, properties }, `fng${i + 1}`));
       for (const group of batched(calls, this.c.api.getMaxCallsInRequest())) {
-        const batchResponse = await this.c.transport.request(group, using);
+        const batchResponse = await sendBatch(this.c.transport, group, using);
         for (const result of batchResponse.methodResponses || []) {
           if (result[0] !== "FileNode/get") {
             throw new Error(result[1]?.description || "FileNode/get failed");
@@ -146,23 +138,19 @@ export class FileSteps {
     try {
       const missing = new Set<string>();
       for (let position = 0; position < FILE_NODE_MAX_IDS;) {
-        const queryResponse = await this.c.transport.request(
-          [["FileNode/query", { accountId, filter: {}, position, limit: FILE_NODE_QUERY_PAGE, calculateTotal: true }, "fnq0"]],
-          using,
+        const queryResult = await invoke(this.c.transport,
+          call("FileNode/query", { accountId, filter: {}, position, limit: FILE_NODE_QUERY_PAGE, calculateTotal: true }, "fnq0"),
+          { onError: 'throw', message: "FileNode/query failed", serverReason: 'description' }, using,
         );
-        const queryResult = answerAt(queryResponse);
-        if (!queryResult || queryResult[0] !== "FileNode/query") {
-          throw new Error(queryResult?.[1]?.description || "FileNode/query failed");
-        }
         // The server may clamp `limit`, so only an empty page or a reached
         // total ends the listing - never a page shorter than the one asked for.
-        const pageIds = (queryResult[1].ids || []) as string[];
+        const pageIds = (queryResult.ids || []) as string[];
         if (pageIds.length === 0) break;
         for (const id of pageIds) {
           if (!known.has(id)) missing.add(id);
         }
         position += pageIds.length;
-        const total = queryResult[1].total;
+        const total = queryResult.total;
         if (typeof total === "number" && position >= total) break;
       }
       await fetchByIds([...missing]);
@@ -203,7 +191,7 @@ export class FileSteps {
       const isPrimary = accountId === primaryId;
       const account = this.c.accounts[accountId];
       try {
-        const nodes = await this.fetchAllFileNodes(accountId);
+        const nodes = await this.#fetchAllFileNodes(accountId);
         for (const node of nodes) {
           const wire = fromWireFileNode(node);
           all.push({
@@ -239,7 +227,7 @@ export class FileSteps {
   ): Promise<void> {
     const node = targetAccountId
       ? { accountId: targetAccountId, id: fileNodeId }
-      : this.resolveFileNodeId(fileNodeId);
+      : this.#resolveFileNodeId(fileNodeId);
     const accountId = node.accountId;
     const wireRights = rights && this.isLegacyFileNodeServer(accountId) ? toLegacyRights(rights) : rights;
     await this.c.setShareWith("FileNode/set", accountId, node.id as string, principalId, wireRights, this.fileUsing(), "Failed to update file share");
@@ -250,7 +238,7 @@ export class FileSteps {
    * never contain ':'), and a write must go to that account with the bare id.
    * `null` is the primary account's root.
    */
-  private resolveFileNodeId(id: string | null): { accountId: string; id: string | null } {
+  #resolveFileNodeId(id: string | null): { accountId: string; id: string | null } {
     const primary = this.c.api.getFilesAccountId();
     if (id === null) return { accountId: primary, id: null };
     const scoped = splitScopedId(id);
@@ -259,7 +247,7 @@ export class FileSteps {
     }
     return { accountId: primary, id };
   }
-  private fileNodeCapability(accountId: string): Record<string, unknown> | undefined {
+  #fileNodeCapability(accountId: string): Record<string, unknown> | undefined {
     return this.c.api.getAccountCapability("urn:ietf:params:jmap:filenode", accountId) as Record<string, unknown> | undefined;
   }
   /**
@@ -268,9 +256,9 @@ export class FileSteps {
    * come without any (see getFilesCapableAccountIds), so the user's own
    * files account stands in.
    */
-  private fileNodeLimits(accountId?: string): Record<string, unknown> | undefined {
+  #fileNodeLimits(accountId?: string): Record<string, unknown> | undefined {
     const own = this.c.api.getFilesAccountId();
-    return this.fileNodeCapability(accountId || own) ?? this.fileNodeCapability(own);
+    return this.#fileNodeCapability(accountId || own) ?? this.#fileNodeCapability(own);
   }
   /**
    * Stalwart before 0.16.6 implements an older File Storage draft (old
@@ -278,7 +266,7 @@ export class FileSteps {
    * added `forbiddenNameChars` to the capability, which tells them apart.
    */
   isLegacyFileNodeServer(accountId: string): boolean {
-    const cap = this.fileNodeCapability(accountId);
+    const cap = this.#fileNodeCapability(accountId);
     return !!cap && !("forbiddenNameChars" in cap);
   }
   /**
@@ -286,31 +274,31 @@ export class FileSteps {
    * `mediaType` in a create (see toDraftFileNodeCreate). Of the drafts
    * Stalwart has shipped, only that one lists `supportedNodeTypes`.
    */
-  private usesDraftFileNodeCreate(accountId: string): boolean {
-    const limits = this.fileNodeLimits(accountId);
+  #usesDraftFileNodeCreate(accountId: string): boolean {
+    const limits = this.#fileNodeLimits(accountId);
     return !!limits && "supportedNodeTypes" in limits;
   }
   /** Naming rules for new FileNodes in `accountId`, if the server publishes any. */
   getFileNameRules(accountId?: string): FileNameRules | null {
-    return fileNameRulesFrom(this.fileNodeLimits(accountId));
+    return fileNameRulesFrom(this.#fileNodeLimits(accountId));
   }
   /**
    * How deep a node may sit (`maxFileNodeDepth`: 64 on Stalwart 1.0), or
    * null for no limit (0.16 advertises null).
    */
   getMaxFileNodeDepth(accountId?: string): number | null {
-    const depth = this.fileNodeLimits(accountId)?.maxFileNodeDepth;
+    const depth = this.#fileNodeLimits(accountId)?.maxFileNodeDepth;
     return typeof depth === 'number' && depth > 0 ? depth : null;
   }
   /** The `type` to create a file node in `accountId` with. */
-  private fileNodeType(accountId: string, type: string | null | undefined): string {
+  #fileNodeType(accountId: string, type: string | null | undefined): string {
     // Stalwart 1.0 only takes a bare, valid media type; servers before
     // 0.16.6 refuse more than 30 characters (most OOXML types).
     const essence = mediaTypeEssence(type);
     return this.isLegacyFileNodeServer(accountId) && essence.length > 30 ? OCTET_STREAM : essence;
   }
   /** Namespace a node created in `accountId` the way the listings do. */
-  private namespaceFileNode(node: FileNode, accountId: string): FileNode {
+  #namespaceFileNode(node: FileNode, accountId: string): FileNode {
     if (accountId === this.c.api.getFilesAccountId()) return node;
     return {
       ...node,
@@ -323,8 +311,8 @@ export class FileSteps {
    * nodes of their own account, so a parent in another account is refused
    * instead of being sent (the server would read it as a local id).
    */
-  private parentInAccount(parentId: string | null, accountId: string): string | null {
-    const parent = this.resolveFileNodeId(parentId);
+  #parentInAccount(parentId: string | null, accountId: string): string | null {
+    const parent = this.#resolveFileNodeId(parentId);
     if (parent.accountId !== accountId) {
       throw new Error('Files cannot be moved between accounts');
     }
@@ -334,7 +322,7 @@ export class FileSteps {
    * FileNode/set `create` of one node. `onExists: "rename"` (Stalwart 0.16.6+,
    * ignored before) turns a name clash into "name (2)" instead of a failure.
    */
-  private async createFileNodeIn(
+  async #createFileNodeIn(
     accountId: string,
     props: Record<string, unknown>,
     what: string,
@@ -344,31 +332,27 @@ export class FileSteps {
     const baseName = acceptedFileName(String(props.name ?? ''), this.getFileNameRules(accountId));
     for (let attempt = 1; ; attempt++) {
       const name = attempt === 1 ? baseName : numberedFileName(baseName, attempt);
-      const wire = this.usesDraftFileNodeCreate(accountId)
+      const wire = this.#usesDraftFileNodeCreate(accountId)
         ? toDraftFileNodeCreate({ ...props, name })
         : { ...props, name };
-      const response = await this.c.transport.request(
-        [["FileNode/set", { accountId, onExists: "rename", create: { n0: wire } }, "fns0"]],
-        this.fileUsing(),
+      const result = await invoke(this.c.transport,
+        call("FileNode/set", { accountId, onExists: "rename", create: { n0: wire } }, "fns0"),
+        { onError: 'throw', message: "FileNode/set create failed", serverReason: 'description', jmap: true }, this.fileUsing(),
       );
-      const result = answerAt(response);
-      if (!result || result[0] === "error") {
-        throw jmapError(result?.[1]?.description || "FileNode/set create failed", result?.[1]);
-      }
-      const created = result[1].created?.n0;
+      const created = result.created?.n0;
       if (created) {
         // The create response carries only server-set properties; keep the
         // ones sent so callers can rely on name/parentId/type.
         return withDecodedName(fromDraftFileNode({ ...wire, ...created } as FileNode));
       }
-      const err = result[1].notCreated?.n0;
+      const err = result.notCreated?.n0;
       // Servers before 0.16.6 ignore onExists and refuse the clash instead.
       if (attempt < 20 && /already exists/i.test(err?.description ?? '')) continue;
       throw jmapError(err?.description || `Failed to create ${what}`, err);
     }
   }
   async createFileDirectory(name: string, parentId: string | null): Promise<FileNode> {
-    const parent = this.resolveFileNodeId(parentId);
+    const parent = this.#resolveFileNodeId(parentId);
 
     // A FileNode is a folder (container) only when it has no content - i.e. no
     // blobId, type or size, so the server stores it with `file == null`. Sending
@@ -380,8 +364,8 @@ export class FileSteps {
       dirProps.parentId = parent.id;
     }
 
-    const created = await this.createFileNodeIn(parent.accountId, dirProps, 'directory');
-    return this.namespaceFileNode(created, parent.accountId);
+    const created = await this.#createFileNodeIn(parent.accountId, dirProps, 'directory');
+    return this.#namespaceFileNode(created, parent.accountId);
   }
   /**
    * `size` is not sent: every server works it out from the blob, and
@@ -391,14 +375,11 @@ export class FileSteps {
     if (blobIds.length === 0 || fromAccountId === toAccountId) {
       return Object.fromEntries(blobIds.map((id) => [id, id]));
     }
-    const response = await this.c.transport.request([
-      ["Blob/copy", { fromAccountId, accountId: toAccountId, blobIds }, "bc0"],
-    ]);
-    const [name, result] = answerAt(response) ?? [];
-    if (name !== "Blob/copy" || !result) {
-      throw jmapError(result?.description || result?.type || "Blob/copy failed", result);
-    }
-    const copied = (result.copied ?? {}) as Record<string, string>;
+    const result = await invoke(this.c.transport,
+      call("Blob/copy", { fromAccountId, accountId: toAccountId, blobIds }, "bc0"),
+      { onError: 'throw', message: "Blob/copy failed", serverReason: true, jmap: true },
+    );
+    const copied = result.copied ?? {};
     const missing = blobIds.filter((id) => !copied[id]);
     if (missing.length > 0) {
       const error = (result.notCopied ?? {})[missing[0]];
@@ -407,67 +388,57 @@ export class FileSteps {
     return copied;
   }
   async createFileNode(name: string, blobId: string, type: string, _size: number, parentId: string | null): Promise<FileNode> {
-    const parent = this.resolveFileNodeId(parentId);
+    const parent = this.#resolveFileNodeId(parentId);
 
-    const fileProps: Record<string, unknown> = { name, type: this.fileNodeType(parent.accountId, type), blobId };
+    const fileProps: Record<string, unknown> = { name, type: this.#fileNodeType(parent.accountId, type), blobId };
     if (parent.id !== null) {
       fileProps.parentId = parent.id;
     }
 
-    const created = await this.createFileNodeIn(parent.accountId, fileProps, 'file node');
-    return this.namespaceFileNode(created, parent.accountId);
+    const created = await this.#createFileNodeIn(parent.accountId, fileProps, 'file node');
+    return this.#namespaceFileNode(created, parent.accountId);
   }
   async updateFileNode(id: string, updates: Partial<Pick<FileNode, 'name' | 'parentId'>>): Promise<void> {
-    const node = this.resolveFileNodeId(id);
+    const node = this.#resolveFileNodeId(id);
     const patch: Record<string, unknown> = { ...updates };
     if ('parentId' in updates) {
-      patch.parentId = this.parentInAccount(updates.parentId ?? null, node.accountId);
+      patch.parentId = this.#parentInAccount(updates.parentId ?? null, node.accountId);
     }
 
-    const response = await this.c.transport.request(
-      [["FileNode/set", {
+    const result = await invoke(this.c.transport,
+      call("FileNode/set", {
         accountId: node.accountId,
         update: { [node.id as string]: patch },
-      }, "fns0"]],
-      this.fileUsing(),
+      }, "fns0"),
+      { onError: 'throw', message: "FileNode/set update failed", serverReason: 'description', jmap: true }, this.fileUsing(),
     );
-
-    const result = answerAt(response);
-    if (!result || result[0] === "error") {
-      throw jmapError(result?.[1]?.description || "FileNode/set update failed", result?.[1]);
-    }
-    const refused = result[1].notUpdated?.[node.id as string];
+    const refused = result.notUpdated?.[node.id as string];
     if (refused) {
       throw jmapError(refused.description || "Failed to update file node", refused);
     }
   }
   async replaceFileNodeBlob(id: string, blobId: string): Promise<void> {
-    const node = this.resolveFileNodeId(id);
-    const response = await this.c.transport.request(
-      [["FileNode/set", {
+    const node = this.#resolveFileNodeId(id);
+    const result = await invoke(this.c.transport,
+      call("FileNode/set", {
         accountId: node.accountId,
         // `modified: null` has the server stamp the change: Stalwart 1.0
         // leaves a client-set `modified` alone on a content change (see
         // updateFileNodeBlob in lib/wopi/files.ts); 0.16 bumps it anyway.
         update: { [node.id as string]: { blobId, modified: null } },
-      }, "fns0"]],
-      this.fileUsing(),
+      }, "fns0"),
+      { onError: 'throw', message: "FileNode/set update failed", serverReason: 'description', jmap: true }, this.fileUsing(),
     );
-
-    const result = answerAt(response);
-    if (!result || result[0] === "error") {
-      throw jmapError(result?.[1]?.description || "FileNode/set update failed", result?.[1]);
-    }
-    const refused = result[1].notUpdated?.[node.id as string];
+    const refused = result.notUpdated?.[node.id as string];
     if (refused) {
       throw jmapError(refused.description || "Failed to replace the file's content", refused);
     }
   }
   /** Group FileNode ids by the account that owns them. */
-  private groupFileNodeIds<T>(entries: Array<[string, T]>): Map<string, Array<{ id: string; rawId: string; value: T }>> {
+  #groupFileNodeIds<T>(entries: Array<[string, T]>): Map<string, Array<{ id: string; rawId: string; value: T }>> {
     const groups = new Map<string, Array<{ id: string; rawId: string; value: T }>>();
     for (const [id, value] of entries) {
-      const node = this.resolveFileNodeId(id);
+      const node = this.#resolveFileNodeId(id);
       const list = groups.get(node.accountId) ?? [];
       list.push({ id, rawId: node.id as string, value });
       groups.set(node.accountId, list);
@@ -486,7 +457,7 @@ export class FileSteps {
     const updated: string[] = [];
     const notUpdated: Record<string, string> = {};
 
-    for (const [accountId, nodes] of this.groupFileNodeIds(entries)) {
+    for (const [accountId, nodes] of this.#groupFileNodeIds(entries)) {
       for (const batch of batched(nodes, this.c.api.getMaxObjectsInSet())) {
         const byRawId = new Map(batch.map(n => [n.rawId, n.id]));
         const update: Record<string, Record<string, unknown>> = {};
@@ -494,7 +465,7 @@ export class FileSteps {
           const patch: Record<string, unknown> = { ...n.value };
           if ('parentId' in n.value) {
             try {
-              patch.parentId = this.parentInAccount(n.value.parentId ?? null, accountId);
+              patch.parentId = this.#parentInAccount(n.value.parentId ?? null, accountId);
             } catch (error) {
               notUpdated[n.id] = error instanceof Error ? error.message : 'not updated';
               continue;
@@ -504,18 +475,13 @@ export class FileSteps {
         }
         if (Object.keys(update).length === 0) continue;
 
-        const response = await this.c.transport.request(
-          [["FileNode/set", { accountId, update }, "fns0"]],
-          this.fileUsing(),
+        const result = await invoke(this.c.transport,
+          call("FileNode/set", { accountId, update }, "fns0"),
+          { onError: 'throw', message: "FileNode/set update failed", serverReason: 'description' }, this.fileUsing(),
         );
 
-        const result = answerAt(response);
-        if (!result || result[0] === "error") {
-          throw new Error(result?.[1]?.description || "FileNode/set update failed");
-        }
-
-        const updatedMap: Record<string, unknown> = result[1].updated || {};
-        const notUpdatedMap: Record<string, { description?: string }> = result[1].notUpdated || {};
+        const updatedMap: Record<string, unknown> = result.updated || {};
+        const notUpdatedMap: Record<string, { description?: string }> = result.notUpdated || {};
         for (const rawId of Object.keys(notUpdatedMap)) {
           notUpdated[byRawId.get(rawId) ?? rawId] = notUpdatedMap[rawId]?.description || 'not updated';
         }
@@ -532,24 +498,19 @@ export class FileSteps {
   async destroyFileNodes(ids: string[]): Promise<{ destroyed: string[]; notDestroyed: string[] }> {
     const destroyed: string[] = [];
 
-    for (const [accountId, nodes] of this.groupFileNodeIds(ids.map(id => [id, null] as [string, null]))) {
+    for (const [accountId, nodes] of this.#groupFileNodeIds(ids.map(id => [id, null] as [string, null]))) {
       for (const batch of batched(nodes, this.c.api.getMaxObjectsInSet())) {
         const byRawId = new Map(batch.map(n => [n.rawId, n.id]));
-        const response = await this.c.transport.request(
-          [["FileNode/set", {
+        const result = await invoke(this.c.transport,
+          call("FileNode/set", {
             accountId,
             destroy: batch.map(n => n.rawId),
             onDestroyRemoveChildren: true,
-          }, "fns0"]],
-          this.fileUsing(),
+          }, "fns0"),
+          { onError: 'throw', message: "FileNode/set destroy failed", serverReason: 'description', jmap: true }, this.fileUsing(),
         );
 
-        const result = answerAt(response);
-        if (!result || result[0] === "error") {
-          throw jmapError(result?.[1]?.description || "FileNode/set destroy failed", result?.[1]);
-        }
-
-        const notDestroyedMap: Record<string, { type?: string; description?: string }> = result[1].notDestroyed || {};
+        const notDestroyedMap: Record<string, { type?: string; description?: string }> = result.notDestroyed || {};
         const notDestroyedIds = Object.keys(notDestroyedMap);
 
         if (notDestroyedIds.length > 0) {
@@ -557,7 +518,7 @@ export class FileSteps {
           throw jmapError(firstError?.description || `Failed to delete ${notDestroyedIds.length} file(s)`, firstError);
         }
 
-        destroyed.push(...((result[1].destroyed || []) as string[]).map(rawId => byRawId.get(rawId) ?? rawId));
+        destroyed.push(...((result.destroyed || []) as string[]).map(rawId => byRawId.get(rawId) ?? rawId));
       }
     }
 
@@ -578,12 +539,12 @@ export class FileSteps {
    * `listings` lets the copies of one paste share the trees they read.
    */
   async copyFileNode(id: string, newName: string, parentId: string | null, listings?: FileNodeListings): Promise<FileNode> {
-    const source = this.resolveFileNodeId(id);
-    const target = this.resolveFileNodeId(parentId);
+    const source = this.#resolveFileNodeId(id);
+    const target = this.#resolveFileNodeId(parentId);
     const listing = (accountId: string): Promise<FileNode[]> => {
       let nodes = listings?.get(accountId);
       if (!nodes) {
-        nodes = this.fetchAllFileNodes(accountId);
+        nodes = this.#fetchAllFileNodes(accountId);
         listings?.set(accountId, nodes);
       }
       return nodes;
@@ -641,10 +602,10 @@ export class FileSteps {
       const props: Record<string, unknown> = { name };
       if (parent !== null) props.parentId = parent;
       if (!isFolderNode(node)) {
-        props.type = this.fileNodeType(target.accountId, node.type);
+        props.type = this.#fileNodeType(target.accountId, node.type);
         props.blobId = node.blobId;
       }
-      const created = await this.createFileNodeIn(target.accountId, props, 'copy');
+      const created = await this.#createFileNodeIn(target.accountId, props, 'copy');
       (made[level] ??= []).push(created.id);
       return created;
     };
@@ -656,14 +617,14 @@ export class FileSteps {
     };
 
     const root = await createCopy(plan.node, newName, target.id, 0);
-    const copy = this.namespaceFileNode(root, target.accountId);
+    const copy = this.#namespaceFileNode(root, target.accountId);
     try {
       await copyChildren(plan, root.id, 1);
     } catch (error) {
       // Take the half-made copy away again and report what stopped it. A
       // large copy runs for minutes: whatever someone put into its folders
       // meanwhile stays, and so do the folders holding it.
-      const kept = await this.destroyFileNodesBottomUp(target.accountId, made);
+      const kept = await this.#destroyFileNodesBottomUp(target.accountId, made);
       if (kept > 0) {
         console.warn(`[Files] ${kept} node(s) of a failed copy were left in place`);
         throw partialCopyError(error);
@@ -680,21 +641,20 @@ export class FileSteps {
    * the same call (`willDestroy`), hence one call per level. Returns how many
    * of the nodes are still there.
    */
-  private async destroyFileNodesBottomUp(accountId: string, levels: string[][]): Promise<number> {
+  async #destroyFileNodesBottomUp(accountId: string, levels: string[][]): Promise<number> {
     let kept = 0;
     for (let level = levels.length - 1; level >= 0; level--) {
       for (const batch of batched(levels[level] ?? [], this.c.api.getMaxObjectsInSet())) {
         try {
-          const response = await this.c.transport.request(
-            [["FileNode/set", { accountId, destroy: batch }, "fns0"]],
-            this.fileUsing(),
+          const result = await invoke(this.c.transport,
+            call("FileNode/set", { accountId, destroy: batch }, "fns0"),
+            { onError: 'empty', empty: undefined }, this.fileUsing(),
           );
-          const result = answerAt(response);
-          if (!result || result[0] === "error") {
+          if (!result) {
             kept += batch.length;
             continue;
           }
-          const refused = Object.values(result[1].notDestroyed || {}) as Array<{ type?: string } | null>;
+          const refused = Object.values(result.notDestroyed || {}) as Array<{ type?: string } | null>;
           // Gone already is as good as destroyed.
           kept += refused.filter(err => err?.type !== "notFound").length;
         } catch {

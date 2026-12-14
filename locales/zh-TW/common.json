@@ -157,13 +157,6 @@
     "drafts_not_saved": "有一封或多封開啟中的郵件無法儲存為草稿。",
     "seconds_left": "剩下 {seconds, plural, other {# 秒}}"
   },
-  "totp_reauth": {
-    "title": "工作階段已過期",
-    "description": "您的雙重驗證碼已變更。請輸入驗證器應用程式中的新驗證碼以繼續。",
-    "oauth_hint": "若不想再看到此提示，請請管理員啟用 OAuth 登入（Stalwart 內建的 OAuth 或外部身分提供者）。",
-    "code_label": "驗證碼",
-    "verify": "驗證"
-  },
   "ux_p3_words": {
     "appearance_description": "變更 {appName} 的外觀。",
     "text_size_app": "縮放應用程式中的所有文字。100% 為正常大小。",
@@ -1240,6 +1233,7 @@
     "drop_files": "拖放要附加的檔案",
     "show_less": "顯示較少",
     "send_failed": "傳送郵件失敗",
+    "send_changed_while_sending": "郵件在傳送過程中有所變更。請檢查後重新傳送。",
     "send_timeout": "伺服器停止回應。再次傳送前，請先檢查「寄件備份」信件匣，因為郵件可能已經寄出。",
     "submission_quota": "伺服器上此帳戶的已寄出郵件記錄過多。Bulwark 已移除可以移除的記錄；如果問題持續發生，請要求管理員提高郵件提交數量上限。",
     "submission_limit": "由於達到上限，伺服器拒絕傳送此郵件：{reason}",

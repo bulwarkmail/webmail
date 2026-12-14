@@ -3,11 +3,10 @@
  * reading, setting and patching the private and shared entries, and the
  * settings kept on the Inbox.
  */
+import { invoke, sendBatch, call } from "./core/batch";
 import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath,escapeMetadataPathSegment, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
 import { debug } from "@/lib/debug";
-import { jmapError, type JmapErrorInfo } from "./core/errors";
 import type { ClientHost } from "./client-host";
-import { answerAt } from "./core/calls";
 
 export class MetadataSteps {
   constructor(private readonly c: ClientHost) {}
@@ -36,9 +35,9 @@ export class MetadataSteps {
     try {
       // A request of its own: a server that can't answer it must not take
       // other calls down with it.
-      const response = await this.c.transport.request([
-        ["Mailbox/query", { accountId: id, filter: { role: "inbox" } }, "q"],
-        ["Mailbox/get", { accountId: id, "#ids": { resultOf: "q", name: "Mailbox/query", path: "/ids" }, properties: ["id", property] }, "g"],
+      const response = await sendBatch(this.c.transport, [
+        call("Mailbox/query", { accountId: id, filter: { role: "inbox" } }, "q"),
+        call("Mailbox/get", { accountId: id, "#ids": { resultOf: "q", name: "Mailbox/query", path: "/ids" }, properties: ["id", property] }, "g"),
       ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY]);
       const get = response.methodResponses?.find((r) => r[0] === "Mailbox/get");
       const inbox = (get?.[1] as { list?: Array<Record<string, unknown>> } | undefined)?.list?.[0];
@@ -68,7 +67,7 @@ export class MetadataSteps {
     if (value !== null && metadataValueBytes(value) > MAX_METADATA_ENTRY_BYTES) {
       throw new MetadataTooLargeError(`The entry is larger than ${MAX_METADATA_ENTRY_BYTES} bytes`);
     }
-    await this.updateInboxMetadata(id, { [`${property}/${namespaceFor(key)}`]: value }, options);
+    await this.#updateInboxMetadata(id, { [`${property}/${namespaceFor(key)}`]: value }, options);
   }
   /**
    * Whether the account advertises vendor metadata on mailboxes, whatever
@@ -95,7 +94,7 @@ export class MetadataSteps {
     for (const { path, value } of patches) {
       update[[`metadata/${namespaceFor(key)}`, ...path.map(escapeMetadataPathSegment)].join("/")] = value;
     }
-    return { newState: await this.updateInboxMetadata(id, update) };
+    return { newState: await this.#updateInboxMetadata(id, update) };
   }
   /** Whether the account advertises the user's own (private) metadata on mailboxes. */
   advertisesPrivateBulwarkMetadata(accountId?: string): boolean {
@@ -114,24 +113,21 @@ export class MetadataSteps {
     if (changes.length === 0) return {};
     const update: Record<string, unknown> = {};
     for (const change of changes) update[metadataChangePath(change, options)] = change.value;
-    return { newState: await this.updateInboxMetadata(id, update, options) };
+    return { newState: await this.#updateInboxMetadata(id, update, options) };
   }
   /** One Mailbox/set of the Inbox's metadata; answers the new Mailbox state. */
-  private async updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean }): Promise<string | undefined> {
+  async #updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean }): Promise<string | undefined> {
     let inboxId = this.metadataInboxIds.get(id);
     if (!inboxId) {
       await this.getBulwarkMetadata(id, options);
       inboxId = this.metadataInboxIds.get(id);
       if (!inboxId) throw new MetadataUnsupportedError();
     }
-    const response = await this.c.transport.request([
-      ["Mailbox/set", { accountId: id, update: { [inboxId]: update } }, "0"],
-    ], ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY]);
-    const [method, result] = answerAt(response) ?? [];
-    if (method !== "Mailbox/set") {
-      throw jmapError((result as JmapErrorInfo | undefined)?.description || "Failed to save metadata", result as JmapErrorInfo | undefined);
-    }
-    const notUpdated = (result as { notUpdated?: Record<string, { type?: string; description?: string }> }).notUpdated?.[inboxId];
+    const result = await invoke(this.c.transport,
+      call("Mailbox/set", { accountId: id, update: { [inboxId]: update } }),
+      { onError: 'throw', message: "Failed to save metadata", serverReason: 'description', jmap: true }, ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY],
+    );
+    const notUpdated = result.notUpdated?.[inboxId];
     if (notUpdated) {
       if (/exceeds the maximum/i.test(notUpdated.description ?? "")) throw new MetadataTooLargeError(notUpdated.description!);
       if (notUpdated.type === "invalidPatch") throw new MetadataPatchError(notUpdated.description || "A parent of the patched value does not exist");

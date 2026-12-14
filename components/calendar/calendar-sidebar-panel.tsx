@@ -7,10 +7,12 @@ import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state"
 import { IconButton } from "@/components/ui/icon-button";
 import { useTranslations } from "next-intl";
 import { Check, ChevronDown, ChevronRight, EyeOff, MoreVertical, Pencil, RefreshCw, Star, Trash2, Cake, User, Plus, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX, Share, CursorText } from "@/components/icons";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/date-format";
 import type { Calendar } from "@/lib/jmap/types";
 import { CalendarColorPicker } from "@/components/settings/calendar-management-settings";
-import { useCalendarStore, type CalendarViewMode } from "@/stores/calendar-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
 import { useAccountStore } from "@/stores/account-store";

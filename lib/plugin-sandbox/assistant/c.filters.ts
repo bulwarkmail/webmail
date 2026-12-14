@@ -18,7 +18,7 @@ import {
 import { insertRuleAtTop, mailboxSievePath } from '../../filters/quick-rules';
 import { isValidSieveHeaderName } from '../../sieve/generator';
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
-import { generateUUID } from '../../utils';
+import { generateUUID } from '../../uuid';
 import { isPlainRecord, readId, readObject, readString, sessionClient } from '../host-api-input';
 import { isSharedOut } from '../../mailbox-shared-out';
 import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';
@@ -107,7 +107,8 @@ function readCondition(entry: unknown, method: string, i: number): FilterConditi
   const at = `conditions[${i}]`;
   const c = readObject(entry, method, at, ['field', 'op', 'value', 'headerName']);
   const field = c.field as FilterRuleField;
-  const ops = FILTER_FIELD_OPS[field];
+  // Own keys only: a field named "constructor" is not one.
+  const ops = typeof field === 'string' && Object.hasOwn(FILTER_FIELD_OPS, field) ? FILTER_FIELD_OPS[field] : undefined;
   if (!ops) throw new Error(`${method}: ${at}.field must be one of ${Object.keys(FILTER_FIELD_OPS).join(', ')}`);
   const op = c.op as FilterRuleOp;
   if (!ops.includes(op)) throw new Error(`${method}: ${at}.op for ${field} must be one of ${ops.join(', ')}`);

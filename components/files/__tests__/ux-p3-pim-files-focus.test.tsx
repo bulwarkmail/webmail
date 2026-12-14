@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FileBrowser } from '../file-browser';
 import { useFileStore, type FileResource } from '@/stores/file-store';
@@ -76,7 +76,12 @@ describe('Files says "cancelled" as the rest of the app does', () => {
     const en = JSON.parse(readFileSync(path.join(process.cwd(), 'locales/en/common.json'), 'utf8'));
     expect(en.ux_p3_pim_pc.upload_cancelled).toBe('Upload cancelled');
     expect(en.ux_p3_pim_pc.download_cancelled).toBe('Download cancelled');
-    const app = readFileSync(path.join(process.cwd(), 'components/files/files-app.tsx'), 'utf8');
+    // The page and the hooks that hold its state.
+    const dir = path.join(process.cwd(), 'components/files');
+    const app = readdirSync(dir).filter((file) => file === 'files-app.tsx' || /^use-files-.*\.ts$/.test(file))
+      .map((file) => readFileSync(path.join(dir, file), 'utf8'))
+      .join('\n');
+    expect(app).toMatch(/upload_cancelled/);
     expect(app).not.toMatch(/t\("(upload|download)_canceled/);
   });
 });

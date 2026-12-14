@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { AppIcon } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface EmptyStateProps {
   icon?: AppIcon;

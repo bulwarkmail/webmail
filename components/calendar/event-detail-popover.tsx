@@ -1,5 +1,6 @@
 "use client";
 
+import { EventDateTime } from "./event-date-time";
 import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { createPortal } from "react-dom";
@@ -9,15 +10,12 @@ import { useOutsidePress } from "@/hooks/use-dismiss";
 import { IconButton } from "@/components/ui/icon-button";
 import { LinkifiedText } from "@/components/ui/linkified-text";
 import {
-  X, Clock, MapPin, Video, Users, Repeat, Bell, AlignLeft,
+  X, MapPin, Video, Users, Repeat, Bell, AlignLeft,
   Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save,
 } from "@/components/icons";
-import { format, isSameDay } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
-import { parseDuration, getEventColor } from "./event-card";
-import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
-import { eventZonedTimes, zonedTimesText } from "@/lib/event-time-zone";
+import { getEventColor } from "@/lib/calendar-event-color";
 import { buildRecurrenceSummary } from "./recurrence-editor";
 import { formatEventAlertsLabel } from "./alert-list-editor";
 import {
@@ -124,22 +122,6 @@ export function computePosition(
     top: clampTop(anchorRect.top),
     left: clampLeft(rtl ? anchorRect.left + POPOVER_GAP : anchorRect.right - POPOVER_WIDTH - POPOVER_GAP),
   };
-}
-
-/** "1 hr 30 min", "1 Std. 30 Min.": the language's own short units (pim-p2-19). */
-export function formatDurationDisplay(minutes: number, locale: string): string {
-  const unit = (value: number, name: "hour" | "minute") => {
-    try {
-      return new Intl.NumberFormat(locale, { style: "unit", unit: name, unitDisplay: "short" }).format(value);
-    } catch {
-      return `${value}${name === "hour" ? "h" : "min"}`;
-    }
-  };
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return unit(m, "minute");
-  if (m === 0) return unit(h, "hour");
-  return `${unit(h, "hour")} ${unit(m, "minute")}`;
 }
 
 /**
@@ -271,17 +253,6 @@ export function EventDetailPopover({
   const resolveContactName = useContactNameResolver();
 
   const color = paint(getEventColor(event, calendar));
-  const startDate = getEventStartDate(event);
-  const durationMinutes = parseDuration(event.duration);
-  const endDate = getEventEndDate(event);
-  const displayEndDate = getEventDisplayEndDate(event);
-  const isMultiDay = !isSameDay(startDate, displayEndDate);
-  // An event on another zone's clock shows its own times too (pim-2).
-  const zoned = eventZonedTimes(event, startDate, endDate);
-  const zonedText = zoned
-    ? zonedTimesText(zoned, startDate, endDate, timeFormat === "12h" ? "h:mm a" : "HH:mm", locale)
-    : null;
-
   const locationName = useMemo(() => primaryLocationName(event) ?? null, [event]);
   // Re-computes the location link once the config is known (#903).
   const noThirdParty = useNoThirdPartyTraffic();
@@ -346,11 +317,6 @@ export function EventDetailPopover({
   );
 
   const answerView = useAnswerView(event, calendar, currentUserEmails, canRsvp && !!userParticipantId);
-
-  const formatTime = useCallback(
-    (d: Date) => format(d, timeFormat === "12h" ? "h:mm a" : "HH:mm"),
-    [timeFormat]
-  );
 
   useLayoutEffect(() => {
     if (!popoverRef.current) return;
@@ -566,64 +532,10 @@ export function EventDetailPopover({
         "px-4 py-2 space-y-2.5 overflow-y-auto",
         isMobile ? "flex-1" : "min-h-0"
       )} style={isMobile ? undefined : { maxHeight: MAX_HEIGHT - 140 }}>
-        {/* Date & Time */}
-        <div className="flex items-start gap-2.5">
-          <Clock className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-          <div className="text-sm">
-            {isMultiDay ? (
-              event.showWithoutTime ? (
-                <>
-                  {/* One range as the language writes it (pim-13). */}
-                  <div className="font-medium text-foreground">
-                    {formatDateRangeLabel(startDate, displayEndDate, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
-                  </div>
-                  <div className="text-muted-foreground">{t("events.all_day")}</div>
-                </>
-              ) : (
-                <>
-                  <div className="font-medium text-foreground">
-                    {formatEventDate(startDate)}
-                    <span className="ms-1.5 font-normal text-muted-foreground">
-                      {formatTime(startDate)}
-                    </span>
-                  </div>
-                  <div className="font-medium text-foreground">
-                    {formatEventDate(endDate)}
-                    <span className="ms-1.5 font-normal text-muted-foreground">
-                      {formatTime(endDate)}
-                    </span>
-                  </div>
-                  <div className="text-muted-foreground text-xs">
-                    ({formatDurationDisplay(durationMinutes, locale)})
-                  </div>
-                  {zoned && zonedText && (
-                    <div className="text-muted-foreground text-xs" data-testid="event-zone-times">
-                      {tEvent("zone_only", { times: zonedText.times, zone: zoned.zone })}
-                    </div>
-                  )}
-                </>
-              )
-            ) : (
-              <>
-                <span className="font-medium text-foreground">
-                  {formatEventDate(startDate)}
-                </span>
-                {event.showWithoutTime ? (
-                  <span className="text-muted-foreground ms-1.5">{t("events.all_day")}</span>
-                ) : zoned && zonedText ? (
-                  <div className="text-muted-foreground" data-testid="event-zone-times">
-                    {tEvent("zone_times", { times: zonedText.times, zone: zoned.zone, local: zonedText.local })}
-                  </div>
-                ) : (
-                  <div className="text-muted-foreground">
-                    <bdi dir="ltr">{formatTime(startDate)} – {formatTime(endDate)}</bdi>
-                    <span className="ms-1.5 text-xs">({formatDurationDisplay(durationMinutes, locale)})</span>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
+        <EventDateTime event={event} display={{
+          t, tEvent, locale, timeDisplayFmt: timeFormat === "12h" ? "h:mm a" : "HH:mm",
+          formatEventDate, formatDateRangeLabel,
+        }} />
 
         {/* Location */}
         {locationName && (

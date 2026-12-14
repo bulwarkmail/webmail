@@ -8,7 +8,7 @@ import { toast } from "@/stores/toast-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 import type { EventAttachment } from "@/lib/calendar-attachments";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { Calendar, CalendarEvent } from "@/lib/jmap/types";

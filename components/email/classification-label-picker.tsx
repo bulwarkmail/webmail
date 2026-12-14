@@ -6,7 +6,7 @@ import { Check, ChevronDown, LabelIcon } from '@/components/icons';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import type { ClassificationLabel } from '@/lib/admin/organisation-policy';
 import { textColorOn } from '@/lib/classification/labels';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export interface ClassificationPickerHandle {
   /** Opens the picker with the focus on it (Send without a required label). */

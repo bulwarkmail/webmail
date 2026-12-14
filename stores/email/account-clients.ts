@@ -6,7 +6,7 @@ import { dedupeUnifiedAccounts, unifiedServerKey, type UnifiedAccountClient } fr
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { resolveActionClient, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
+import { loginClient, resolveActionClient, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 
 /**
@@ -73,6 +73,8 @@ export async function loadAccountMailboxes(
   const withShared = opts.withShared ?? false;
   try {
     const { mailboxes, fresh } = await unifiedMailboxesFor(client, withShared);
+    // Signed out meanwhile: the list is that session's, not the next one's.
+    if (loginClient(accountId) !== client) return true;
     const state = emailState();
     if (!fresh && state.accountMailboxes[accountId] && (!withShared || state.accountSharedMailboxes[accountId])) return true;
     // With the shared ones the list is getAllMailboxes: own folders go where

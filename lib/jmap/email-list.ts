@@ -3,7 +3,7 @@
  * opened message ask for, and what rides along with a list page (thread
  * sizes, the drafts' conversations).
  */
-import type { JmapMethodCall } from './core/protocol';
+import { call, type Call } from "./core/batch";
 import { KEYWORD_DRAFT } from './patch-pointer';
 import { scopedId } from './scoped-ids';
 import type { Email, Thread } from './types';
@@ -168,20 +168,20 @@ export function draftThreadsFrom(methodResponses: unknown[] | undefined): Record
 }
 
 /** The calls that read the account's drafts and their conversations (#1798). */
-export function draftThreadCalls(accountId: string): JmapMethodCall[] {
+export function draftThreadCalls(accountId: string): Call[] {
   return [
-    ["Email/query", {
+    call("Email/query", {
       accountId,
       filter: { hasKeyword: KEYWORD_DRAFT },
       sort: [{ property: "receivedAt", isAscending: false }],
       limit: DRAFT_THREADS_LIMIT,
-    }, "draftIds"],
-    ["Email/get", {
+    }, "draftIds"),
+    call("Email/get", {
       accountId,
       "#ids": { resultOf: "draftIds", name: "Email/query", path: "/ids" },
       properties: ["id", "threadId", "mailboxIds"],
-    }, "draftThreads"],
-    ["Mailbox/query", { accountId, filter: { role: "trash" } }, "draftTrash"],
+    }, "draftThreads"),
+    call("Mailbox/query", { accountId, filter: { role: "trash" } }, "draftTrash"),
   ];
 }
 

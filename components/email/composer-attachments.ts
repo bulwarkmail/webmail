@@ -2,6 +2,13 @@ import { normalizeCid, isReportPart } from "@/lib/attachment-visibility";
 import { unnamedAttachmentName } from "@/lib/attachment-name";
 
 export type ComposerAttachment = {
+  /**
+   * Which file this is, while the composer is open: new for every file the
+   * user adds, kept when a save or a copy re-points its blobId. A file put
+   * in the place of another with the same name, type and size is another
+   * one. Absent on parts a draft or forward started with.
+   */
+  key?: string;
   file?: File;
   // The desktop app's Edit: which session's file this is. See useComposerEdits.
   editSessionId?: string;
@@ -139,6 +146,15 @@ export function draftAttachmentRefs(list: ComposerAttachment[]): DraftAttachment
       ...(att.sourceJmapAccountId ? { sourceJmapAccountId: att.sourceJmapAccountId } : {}),
       ...(att.editBlocked ? { editBlocked: true } : {}),
     }));
+}
+
+/**
+ * What tells one attachment from another when comparing two states of a
+ * message. Not the blobId: every draft save re-points parts at the new
+ * version, which would look like an edit each time.
+ */
+export function attachmentIdentity({ key, name, type, size, cid }: ComposerAttachment) {
+  return { key: key ?? null, name, type, size, cid: cid ?? null };
 }
 
 /** Where an attachment's blob lives: the login, the JMAP owner within it, and the id. */

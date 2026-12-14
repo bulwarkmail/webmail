@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { SettingItem, Select, ToggleSwitch } from './settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import {
   MAX_SORT_LEVELS,
   ORDER_PRESETS,

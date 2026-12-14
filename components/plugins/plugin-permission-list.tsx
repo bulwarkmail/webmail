@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle } from '@/components/icons';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { HIGH_RISK_PERMISSIONS, permissionKey, visiblePermissions } from '@/lib/plugin-sandbox/permission-text';
 
 interface PluginPermissionListProps {

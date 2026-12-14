@@ -6,11 +6,12 @@
  */
 
 // The client: session, auth, requests, push and blobs, with the app's hooks.
-export { JmapCore, type JmapCoreHooks, type PageLifecycle } from './client';
+export { JmapCore } from './client';
+export type { JmapCoreHooks, PageLifecycle } from './session';
 export type { JmapTransport, RequestOptions, SessionLimits } from './transport';
 export { type InterceptedClient, type JmapInterceptor, type RequestPlan, type UploadedBlob, isNetworkFailure, OfflineUnavailableError } from './interceptor';
 export { DEFAULT_SERVER_QUIRKS, type ServerQuirks } from './server-quirks';
-export type { PushStreamBudget } from './push-budget';
+export { PushStreamBudget } from './push-budget';
 
 // The wire: capabilities, requests and push objects.
 export {
@@ -27,6 +28,7 @@ export {
   assertQuerySucceeded, assertSetSucceeded, expectResult,
   type ErrorPolicy, type GetResult, type QueryResult, type SetResult, type ChangesResult,
 } from './calls';
+export { call, invoke, sendBatch, type BatchResponse, type Call, type Method, type SetMethod, type ResultOf } from './batch';
 export { getObjects, queryObjects, setObjects, changesOf } from './methods';
 export {
   jmapError, jmapSetError, isJmapSetError, jmapErrorType, jmapErrorProperties, jmapErrorFailedIds,
@@ -34,6 +36,7 @@ export {
   type JmapError, type JmapErrorInfo,
 } from './errors';
 export { retryAfterMs, uploadRefusedError, uploadRateLimit, retryAfterMinutes, type UploadError } from './upload-errors';
+export { confirmDismissal, type JmapShareNotification } from './notifications';
 export { BLOB_CAPABILITY, type BlobBatch } from './blobs';
 
 // The typed calls and RFC objects, one namespace per data type.

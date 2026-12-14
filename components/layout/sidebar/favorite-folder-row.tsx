@@ -2,7 +2,7 @@
 
 import {
 } from "@/components/icons";
-import { MailboxNode } from "@/lib/utils";
+import { MailboxNode } from "@/lib/mailbox-tree";
 import {
 } from "@/lib/keyword-nesting";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
