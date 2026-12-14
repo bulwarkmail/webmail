@@ -78,6 +78,89 @@ export type ToolbarCompact = false | 'secondary' | 'all';
 type Translate = ReturnType<typeof useTranslations>;
 type ContextMenuState = ReturnType<typeof useContextMenu<null>>;
 
+/** Puts back a measured answer: the labels dropped and the items hidden. */
+function applyKnownAnswer(el: HTMLElement, items: HTMLElement[], known: { hidden: Set<number>; compact: ToolbarCompact }) {
+  if (known.compact) el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, known.compact);
+  else el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
+  for (const item of items) item.style.display = known.hidden.has(Number(item.dataset.overflowPriority)) ? 'none' : '';
+}
+
+/**
+ * Measures which of the toolbar's items give way, and hides them: their
+ * labels first, then the optional buttons, then the labels of the main ones,
+ * then those too. Reads every width in one pass.
+ */
+function measureToolbarOverflow(el: HTMLElement, items: HTMLElement[]): { hidden: Set<number>; compact: ToolbarCompact } {
+  // Show all items, with their labels, to measure their natural widths
+  items.forEach(item => { item.style.display = ''; });
+  el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
+  const leftGroup = el.firstElementChild as HTMLElement;
+  const rightGroup = el.lastElementChild as HTMLElement;
+  const mainGap = parseFloat(getComputedStyle(el).gap) || 0;
+  // Temporarily prevent flex shrinking so we can measure natural widths
+  leftGroup.style.flexShrink = '0';
+  rightGroup.style.flexShrink = '0';
+  el.style.overflow = 'hidden';
+  const containerWidth = el.clientWidth;
+  const overflowNow = () => leftGroup.scrollWidth + rightGroup.scrollWidth + mainGap - (containerWidth + 1);
+  let overflow = overflowNow();
+  // Labels and buttons give way in this order (mail-p2-15): the labels
+  // of the optional buttons; then those buttons, into the More menu; then
+  // the names of Reply, Reply all, Forward, Archive, Delete and Move
+  // (icons keep their tooltips); then, in a reader too narrow even for
+  // their icons, the main buttons too.
+  let compact: ToolbarCompact = false;
+  const hidden = new Set<number>();
+  const priorities = items.map((item) => Number(item.dataset.overflowPriority || 0));
+  const groupIds = new Map<Element, string>([[leftGroup, 'left'], [rightGroup, 'right']]);
+  const groupOf = (item: HTMLElement) => {
+    const parent = item.parentElement;
+    if (!parent) return '';
+    if (!groupIds.has(parent)) groupIds.set(parent, String(groupIds.size));
+    return groupIds.get(parent)!;
+  };
+  const gapOf = () => ({
+    left: parseFloat(getComputedStyle(leftGroup).gap) || 0,
+    right: parseFloat(getComputedStyle(rightGroup).gap) || 0,
+  });
+  // Measure every width in one pass and decide from the numbers (see
+  // planToHide) rather than hiding items one by one and re-reading.
+  // fits false: hiding all of `order` still wouldn't make it fit.
+  const planHide = (order: number[]) => {
+    const ordered = order.map((i) => items[i]);
+    const measured = ordered.map((item) => ({ width: item.offsetWidth, group: groupOf(item) }));
+    const plan = planToHide(measured, overflow, gapOf());
+    return { ordered, plan };
+  };
+  if (overflow > 0) {
+    compact = 'secondary';
+    el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, compact);
+    overflow = overflowNow();
+  }
+  if (overflow > 0) {
+    const order = toolbarHideOrder(priorities, REQUIRED_TOOLBAR_PRIORITIES);
+    const optional = order.filter((i) => !(REQUIRED_TOOLBAR_PRIORITIES as readonly number[]).includes(priorities[i]));
+    let { ordered, plan } = planHide(optional);
+    if (!plan.fits) {
+      compact = 'all';
+      el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, compact);
+      overflow = overflowNow();
+      ({ ordered, plan } = planHide(order));
+    }
+    if (overflow > 0) {
+      for (const i of plan.hide) {
+        ordered[i].style.display = 'none';
+        hidden.add(Number(ordered[i].dataset.overflowPriority));
+      }
+    }
+  }
+  // Restore layout
+  leftGroup.style.flexShrink = '';
+  rightGroup.style.flexShrink = '';
+  el.style.overflow = '';
+  return { hidden, compact };
+}
+
 /**
  * Which toolbar items give way to the More menu, measured whenever the
  * toolbar or what is on it changes. The answers per look of the toolbar are
@@ -159,79 +242,11 @@ export function useReaderToolbarOverflow({
       const key = layoutKey(items);
       const known = toolbarWidthRef.current !== undefined ? measuredToolbarRef.current.get(key) : undefined;
       if (known) {
-        if (known.compact) el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, known.compact);
-        else el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
-        for (const item of items) item.style.display = known.hidden.has(Number(item.dataset.overflowPriority)) ? 'none' : '';
+        applyKnownAnswer(el, items, known);
         applyHidden(known.hidden);
         return;
       }
-      // Show all items, with their labels, to measure their natural widths
-      items.forEach(item => { item.style.display = ''; });
-      el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
-      const leftGroup = el.firstElementChild as HTMLElement;
-      const rightGroup = el.lastElementChild as HTMLElement;
-      const mainGap = parseFloat(getComputedStyle(el).gap) || 0;
-      // Temporarily prevent flex shrinking so we can measure natural widths
-      leftGroup.style.flexShrink = '0';
-      rightGroup.style.flexShrink = '0';
-      el.style.overflow = 'hidden';
-      const containerWidth = el.clientWidth;
-      const overflowNow = () => leftGroup.scrollWidth + rightGroup.scrollWidth + mainGap - (containerWidth + 1);
-      let overflow = overflowNow();
-      // Labels and buttons give way in this order (mail-p2-15): the labels
-      // of the optional buttons; then those buttons, into the More menu; then
-      // the names of Reply, Reply all, Forward, Archive, Delete and Move
-      // (icons keep their tooltips); then, in a reader too narrow even for
-      // their icons, the main buttons too.
-      let compact: ToolbarCompact = false;
-      const hidden = new Set<number>();
-      const priorities = items.map((item) => Number(item.dataset.overflowPriority || 0));
-      const groupIds = new Map<Element, string>([[leftGroup, 'left'], [rightGroup, 'right']]);
-      const groupOf = (item: HTMLElement) => {
-        const parent = item.parentElement;
-        if (!parent) return '';
-        if (!groupIds.has(parent)) groupIds.set(parent, String(groupIds.size));
-        return groupIds.get(parent)!;
-      };
-      const gapOf = () => ({
-        left: parseFloat(getComputedStyle(leftGroup).gap) || 0,
-        right: parseFloat(getComputedStyle(rightGroup).gap) || 0,
-      });
-      // Measure every width in one pass and decide from the numbers (see
-      // planToHide) rather than hiding items one by one and re-reading.
-      // fits false: hiding all of `order` still wouldn't make it fit.
-      const planHide = (order: number[]) => {
-        const ordered = order.map((i) => items[i]);
-        const measured = ordered.map((item) => ({ width: item.offsetWidth, group: groupOf(item) }));
-        const plan = planToHide(measured, overflow, gapOf());
-        return { ordered, plan };
-      };
-      if (overflow > 0) {
-        compact = 'secondary';
-        el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, compact);
-        overflow = overflowNow();
-      }
-      if (overflow > 0) {
-        const order = toolbarHideOrder(priorities, REQUIRED_TOOLBAR_PRIORITIES);
-        const optional = order.filter((i) => !(REQUIRED_TOOLBAR_PRIORITIES as readonly number[]).includes(priorities[i]));
-        let { ordered, plan } = planHide(optional);
-        if (!plan.fits) {
-          compact = 'all';
-          el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, compact);
-          overflow = overflowNow();
-          ({ ordered, plan } = planHide(order));
-        }
-        if (overflow > 0) {
-          for (const i of plan.hide) {
-            ordered[i].style.display = 'none';
-            hidden.add(Number(ordered[i].dataset.overflowPriority));
-          }
-        }
-      }
-      // Restore layout
-      leftGroup.style.flexShrink = '';
-      rightGroup.style.flexShrink = '';
-      el.style.overflow = '';
+      const { hidden, compact } = measureToolbarOverflow(el, items);
       const answers = measuredToolbarRef.current;
       if (answers.size >= 8) answers.delete(answers.keys().next().value!);
       answers.set(key, { hidden, compact });
