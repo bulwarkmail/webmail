@@ -80,6 +80,7 @@ import type { RescuedDraft } from "@/lib/popout/channel";
 import { useDraftVersion, useDraftSession, useDraftSaving } from "./use-draft-saving";
 import { prepareComposerDelivery } from "./prepare-composer-delivery";
 import { pluginWriteRunning } from "@/lib/plugin-sandbox/composer-registry";
+import { watchUserEdits } from "@/lib/compose/user-edits";
 import { buildComposerBody, buildComposerMessage, outgoingParts } from "./build-composer-message";
 import type { ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { bodyInlineCids, copyForeignBlobs, refreshInlineUploads, type InlineImage } from "@/components/email/composer-blobs";
@@ -538,32 +539,6 @@ const PLUGIN_SELECTION_DELAY_MS = 150;
 /** How often one Send checks the message again after the user changed it during the checks. */
 const SEND_CHECK_ROUNDS = 5;
 
-// keydown too: the editor handles Enter and Backspace itself, with no input
-// event. mousedown: a suggestion list picks on it and is gone before the click.
-const USER_EDIT_EVENTS = ['input', 'change', 'click', 'mousedown', 'keydown', 'drop', 'paste', 'cut'] as const;
-
-/**
- * Calls `onEdit` for what the user does in the composer, or in one of its
- * menus that open outside it, until the returned function is called. Not
- * for dialogs: answering one changes nothing in the message. Not for a
- * plugin's write either, which fires `input` in the field like typing, and
- * `change` once the field loses focus: typing is heard through `input`, so
- * `change` counts only where it is the one event (a select, a box, files).
- */
-function watchUserEdits(root: HTMLElement | null, onEdit: () => void): () => void {
-  if (typeof document === 'undefined') return () => {};
-  const listener = (event: Event) => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target || pluginWriteRunning()) return;
-    if (event.type === 'change' && (target instanceof HTMLTextAreaElement
-      || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'file'].includes(target.type)))) return;
-    if (root?.contains(target) || target.closest('[role="menu"], [role="listbox"]')) onEdit();
-  };
-  for (const type of USER_EDIT_EVENTS) document.addEventListener(type, listener, true);
-  return () => {
-    for (const type of USER_EDIT_EVENTS) document.removeEventListener(type, listener, true);
-  };
-}
 const EMPTY_SELECTION = { text: '', empty: true } as const;
 
 // The formatting toolbar, opened once, stays open on this device: "1"
