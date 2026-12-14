@@ -13,31 +13,7 @@ import { noThirdPartyTraffic } from '../third-party-mode';
 import { closeEventStream, openEventStream, OUTSIDE_OFF_MESSAGE } from './event-streams';
 import { proxyAccounts, proxyCancel, proxyConnect, proxyDisconnect, proxyFetch } from './proxy-client';
 import { MAX_PLUGIN_FETCH_BYTES } from './host-api-input';
-
-// ─── Cross-origin allow-list ──────────────────────────────────
-
-function originMatchesAllowlist(url: URL, allowlist: string[]): boolean {
-  if (url.protocol !== 'https:') return false;
-  for (const entry of allowlist) {
-    let parsed: URL;
-    try { parsed = new URL(entry.replace('*.', '')); } catch { continue; }
-    if (parsed.protocol !== 'https:') continue;
-    const port = url.port || '';
-    const expectedPort = parsed.port || '';
-    if (port !== expectedPort) continue;
-    if (entry.includes('*.')) {
-      const suffix = '.' + parsed.hostname.toLowerCase();
-      const host = url.hostname.toLowerCase();
-      if (host.endsWith(suffix)) {
-        const prefix = host.slice(0, host.length - suffix.length);
-        if (prefix.length > 0 && !prefix.includes('.')) return true;
-      }
-    } else if (url.hostname.toLowerCase() === parsed.hostname.toLowerCase()) {
-      return true;
-    }
-  }
-  return false;
-}
+import { originInHttpOrigins } from './http-origins';
 
 // ─── http.post (same-origin /api/*) ───────────────────────────
 
@@ -310,7 +286,7 @@ function outsideTarget(plugin: InstalledPlugin, rawUrl: unknown): { url: URL; al
   if (allowlist.length === 0) {
     throw new Error(`Plugin "${plugin.id}" has no httpOrigins declared`);
   }
-  if (!originMatchesAllowlist(url, allowlist)) {
+  if (!originInHttpOrigins(url, allowlist)) {
     throw new Error(`Origin ${url.origin} not in plugin httpOrigins allowlist`);
   }
   return { url, allowlist };
@@ -341,7 +317,7 @@ async function doHttpFetch(plugin: InstalledPlugin, rawUrl: string, init?: Plugi
   if (res.url) {
     let finalUrl: URL | null = null;
     try { finalUrl = new URL(res.url); } catch { /* opaque */ }
-    if (!finalUrl || !originMatchesAllowlist(finalUrl, allowlist)) {
+    if (!finalUrl || !originInHttpOrigins(finalUrl, allowlist)) {
       void res.body?.cancel().catch(() => {});
       throw new Error(`Request was redirected to ${finalUrl?.origin ?? 'an unknown origin'}, which is not in plugin httpOrigins allowlist`);
     }
@@ -370,7 +346,7 @@ export const NETWORK_METHODS: ApiMethods = {
     permission: 'http:fetch',
     run: (plugin, args, context) => {
       const { url, allowlist } = outsideTarget(plugin, args[0]);
-      openEventStream(plugin.id, url, (to) => originMatchesAllowlist(to, allowlist), args[1], context?.eventSink ?? null);
+      openEventStream(plugin.id, url, (to) => originInHttpOrigins(to, allowlist), args[1], context?.eventSink ?? null);
     },
   },
   'http.closeEventStream': { permission: 'http:fetch', run: (plugin, args) => { closeEventStream(plugin.id, args[0]); } },
