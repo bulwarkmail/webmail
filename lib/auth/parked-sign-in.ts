@@ -69,7 +69,7 @@ export function clearClientOAuthFlow(): void {
   sessionStorage.removeItem(ADD_ACCOUNT_KEY);
 }
 
-function parkRemember(remember: boolean): void {
+export function parkRemember(remember: boolean): void {
   sessionStorage.setItem(REMEMBER_KEY, String(remember));
 }
 
@@ -78,7 +78,7 @@ export function readParkedRemember(): boolean {
   return typeof window === 'undefined' || sessionStorage.getItem(REMEMBER_KEY) !== 'false';
 }
 
-function parkCookieSlot(slot: number): void {
+export function parkCookieSlot(slot: number): void {
   sessionStorage.setItem(COOKIE_SLOT_KEY, String(slot));
 }
 

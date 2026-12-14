@@ -20,6 +20,7 @@
  */
 
 import { apiFetch } from '@/lib/browser-navigation';
+import { parkCookieSlot, parkRemember } from '@/lib/auth/parked-sign-in';
 import { IS_LITE } from '@/lib/lite';
 import { generateCodeChallenge, generateCodeVerifier } from '@/lib/oauth/pkce';
 import { getDesktopBridge } from './bridge';
@@ -214,8 +215,8 @@ export async function runDesktopBrowserSignIn(options: {
     if (result.iss && answer.issuer && result.iss !== answer.issuer) return { kind: 'failed', error: 'issuer_mismatch' };
 
     // What the auth store's exchange reads. The code never goes near an address bar.
-    sessionStorage.setItem('oauth_remember', String(remember));
-    sessionStorage.setItem('oauth_cookie_slot', String(slot));
+    parkRemember(remember);
+    parkCookieSlot(slot);
     sessionStorage.setItem(DESKTOP_CLIENT_ID_KEY, answer.client_id);
     try {
       return (await redeem(serverUrl, result.code, verifier, redirectUri)) ? { kind: 'signed-in' } : { kind: 'failed', error: 'exchange' };
