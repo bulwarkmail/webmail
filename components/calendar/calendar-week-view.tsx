@@ -14,6 +14,7 @@ import { useWeekDays, useAllDayLayout } from "./use-week-layout";
 import { isDisplayToday } from "@/lib/timezone";
 import { useDisplayHours } from "@/hooks/use-display-hours";
 import { useTimeGridFocus } from "@/hooks/use-time-grid-focus";
+import { isInMonthRange, useMonthRangeSelect } from "@/hooks/use-month-range-select";
 import { dayKey } from "@/lib/calendar-scroll-window";
 import { PluginDayLabel } from "./plugin-day-label";
 import { useCvdColor } from "@/hooks/use-cvd-color";
@@ -29,6 +30,8 @@ interface CalendarWeekViewProps extends TimeGridProps {
   onOpenDay?: (date: Date) => void;
   /** A click on a day in the all-day row: a new all-day event there. */
   onCreateAllDay?: (date: Date) => void;
+  /** The first and last selected days, both inclusive. */
+  onCreateRange?: (start: Date, end: Date) => void;
   firstDayOfWeek?: number;
 }
 
@@ -47,7 +50,7 @@ const MIN_COL_WIDTH = 80;
 function useWeekGrid(props: CalendarWeekViewProps) {
   const {
     selectedDate, focus, events, rangeStart, rangeEnd, firstDayOfWeek = 1, isMobile, revealAt,
-    onCreateAtTime,
+    onCreateAtTime, onCreateAllDay, onCreateRange, onContextMenuEmpty,
   } = props;
   const t = useTranslations("calendar");
   const tCal = useTranslations("ux_p3_pim_cal");
@@ -134,7 +137,15 @@ function useWeekGrid(props: CalendarWeekViewProps) {
     return max;
   }, [days, dayEventRows, tasksByDay, visibleStartIndex, visibleColumns]);
 
-  const hasAllDay = maxContentRows > 0;
+  // With a calendar to create in, the row stays for a click or a drag across days (#2038).
+  const hasAllDay = maxContentRows > 0 || !!onCreateAllDay || !!onCreateRange;
+  const allDaySelection = useMonthRangeSelect({
+    scrollRef: rootRef,
+    enabled: !!onCreateRange,
+    onCreateRange: (start, end) => onCreateRange?.(start, end),
+    onContextMenuDay: onContextMenuEmpty ? (e, day) => onContextMenuEmpty(e, day, undefined, true) : undefined,
+  });
+  const [focusedAllDayKey, setFocusedAllDayKey] = useState<string | null>(null);
 
   const DEFAULT_ALL_DAY_MAX_ROWS = 3;
   const [isAllDayExpanded, setIsAllDayExpanded] = useState(false);
@@ -174,7 +185,7 @@ function useWeekGrid(props: CalendarWeekViewProps) {
     compact, tCal, canToggleHours, showAllHours, configuredHours, toggleAllHours, intlFormatter,
     tabStopDayKey, tasksByDay, dayEventRows, maxContentRows, DEFAULT_ALL_DAY_MAX_ROWS,
     isAllDayExpanded, inViewKeys, t, allDayHeight, isExpandable, setIsAllDayExpanded, paint,
-    allDaySegments, spanInView,
+    allDaySegments, spanInView, allDaySelection, focusedAllDayKey, setFocusedAllDayKey,
   };
 }
 
@@ -276,13 +287,37 @@ function WeekAllDayRow({ layout }: { layout: WeekGridLayout }) {
   const {
     days, tasksByDay, dayEventRows, maxContentRows, DEFAULT_ALL_DAY_MAX_ROWS, isAllDayExpanded,
     inViewKeys, t, gutterClass, columnsStyle, allDayHeight, isExpandable, setIsAllDayExpanded,
-    paint, allDaySegments, calendarMap, spanInView,
+    paint, allDaySegments, calendarMap, spanInView, allDaySelection, focusedAllDayKey, setFocusedAllDayKey,
+    tabStopDayKey, isInView, rootRef, intlFormatter,
   } = layout;
   const {
     calendars, onSelectEvent, onHoverEvent, onHoverLeave, onContextMenuEvent, onContextMenuEmpty,
-    onReplyEvent, onCreateAllDay, pendingPreview, onToggleTaskComplete, onSelectTask,
+    onReplyEvent, onCreateAllDay, onCreateRange, pendingPreview, onToggleTaskComplete, onSelectTask,
     currentUserEmails, selectedEventId,
   } = layout.props;
+  const allDayHighlight = allDaySelection.selection ?? (pendingPreview?.allDay ? pendingPreview : null);
+  const allDayTabStop = focusedAllDayKey && isInView(focusedAllDayKey) ? focusedAllDayKey : tabStopDayKey;
+  const slotDateLabel = (day: Date) => intlFormatter.dateTime(day, { weekday: "long", month: "long", day: "numeric" });
+  // Enter creates the picked days, or the one in focus; Shift+arrows widen the pick (#2038).
+  const handleAllDayKeyDown = (e: React.KeyboardEvent<HTMLElement>, day: Date, index: number) => {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Escape" && allDaySelection.clearKeyboard()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (!allDaySelection.commitKeyboard()) onCreateAllDay?.(day);
+    }
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === "rtl";
+    const next = days[index + ((e.key === "ArrowRight") !== rtl ? 1 : -1)];
+    if (!e.shiftKey) allDaySelection.clearKeyboard();
+    if (!next) return;
+    if (e.shiftKey) allDaySelection.extendTo(day, next);
+    rootRef.current?.querySelector<HTMLElement>(`[data-all-day="${dayKey(next)}"]`)?.focus();
+  };
   return (
     <div className="flex border-b border-border" role="row">
       <div
@@ -314,13 +349,19 @@ function WeekAllDayRow({ layout }: { layout: WeekGridLayout }) {
       </div>
       <div
         data-testid="all-day-grid"
-        className="relative grid border-s border-border overflow-hidden"
+        data-all-day-row
+        {...allDaySelection.pointerHandlers}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) allDaySelection.clearKeyboard();
+        }}
+        className="relative grid border-s border-border overflow-hidden select-none"
         style={{ ...columnsStyle, height: allDayHeight }}
       >
         {days.map((day, dayIndex) => {
           const key = format(day, "yyyy-MM-dd");
           const dayTasks = tasksByDay.get(key) || [];
           const baseRow = dayEventRows[dayIndex];
+          const picked = isInMonthRange(day, allDayHighlight);
           const showPreview = pendingPreview?.allDay && isSameDay(pendingPreview.start, day);
           const previewColor = showPreview
             ? paint(calendars.find((c) => c.id === pendingPreview!.calendarId)?.color || "#3b82f6")
@@ -329,8 +370,20 @@ function WeekAllDayRow({ layout }: { layout: WeekGridLayout }) {
             <div
               key={key}
               role="gridcell"
-              className={cn("relative bg-background min-h-[28px] border-e border-border last:border-e-0", onCreateAllDay && "cursor-pointer hover:bg-muted/30")}
-              onClick={onCreateAllDay ? () => onCreateAllDay(day) : undefined}
+              data-all-day={key}
+              aria-label={slotDateLabel(day)}
+              aria-selected={onCreateRange ? picked : undefined}
+              tabIndex={onCreateAllDay || onCreateRange ? (key === allDayTabStop ? 0 : -1) : undefined}
+              onFocus={(e) => { if (e.target === e.currentTarget) setFocusedAllDayKey(key); }}
+              onKeyDown={(e) => handleAllDayKeyDown(e, day, dayIndex)}
+              className={cn(
+                "relative min-h-[28px] border-e border-border last:border-e-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                onCreateAllDay && "cursor-pointer hover:bg-muted/30",
+                picked ? "bg-primary/15 hover:bg-primary/15" : "bg-background",
+              )}
+              onClick={onCreateAllDay ? () => {
+                if (!allDaySelection.wasDragging.current) onCreateAllDay(day);
+              } : undefined}
               onContextMenu={onContextMenuEmpty ? (e) => onContextMenuEmpty(e, day, undefined, true) : undefined}
             >
               {/* Events starting on this day, drawn across the days they span. */}

@@ -157,7 +157,8 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
           {...timed}
           onSelectDate={handleSelectDate}
           onOpenDay={handleOpenDay}
-          onCreateAllDay={handleGridCreateAllDay}
+          onCreateAllDay={canCreateEvents ? handleGridCreateAllDay : undefined}
+          onCreateRange={canCreateEvents ? handleGridCreateDays : undefined}
           firstDayOfWeek={firstDayOfWeek}
         />
       );
