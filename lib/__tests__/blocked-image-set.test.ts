@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { sanitizeEmailBodyForIframe } from '../email-sanitization';
+import { stripExternalStyleSheetCss } from '../email-external-resources';
 
 describe('an unclosed image-set() in blocked mode', () => {
   for (const style of [
@@ -51,5 +52,66 @@ describe('a closed image-set() in blocked mode', () => {
     expect(kept).toContain('cid:a');
     expect(kept).toContain('cid:b');
     expect(blocked).toBe(false);
+  });
+});
+
+describe('an escaped quote, bracket or line break in a string', () => {
+  const blocked = (html: string) => sanitizeEmailBodyForIframe(html, true);
+  const styleOf = (html: string) => {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    return div.querySelector('div')?.getAttribute('style')?.replace(/\s/g, '') ?? '';
+  };
+
+  for (const [label, name] of [
+    ['a backslash and the quote', String.raw`x\"y.png`],
+    ['the quote as a number', String.raw`x\22 y.png`],
+    ['a closing bracket', String.raw`x\)y.png`],
+    ['a bracket as a number', String.raw`x\29 y.png`],
+  ] as const) {
+    it(`keeps the declarations after an image-set() whose string holds ${label}`, () => {
+      const style = `background-image:image-set("https://t.example/a.png" 1x, "${name}" 2x);color:red;font-weight:bold`;
+      const { html, blockedExternalContent } = blocked(`<div style='${style}'>x</div>`);
+      const kept = styleOf(html);
+      expect(kept).not.toContain('t.example');
+      expect(kept).toContain('color:red');
+      expect(kept).toContain('font-weight:bold');
+      expect(blockedExternalContent).toBe(true);
+    });
+
+    it(`keeps the rules after an image-set() whose string holds ${label}`, () => {
+      const sheet = [
+        `.a{background-image:image-set("https://t.example/a.png" 1x, "${name}" 2x)}`,
+        '.b{color:red}',
+        '.c{border:1px solid rgb(0,0,0)}',
+      ].join('\n');
+      const cleaned = stripExternalStyleSheetCss(sheet);
+      expect(cleaned).not.toContain('t.example');
+      expect(cleaned).toContain('.b{color:red}');
+      expect(cleaned).toContain('.c{border:1px solid rgb(0,0,0)}');
+    });
+  }
+
+  it('blocks an address written with an escaped line break in it', () => {
+    const { html, blockedExternalContent } = blocked(String.raw`<div style='background-image:image-set("https://t.exa\a mple/q" 1x);color:red'>x</div>`);
+    expect(styleOf(html)).not.toContain('image-set("https');
+    expect(blockedExternalContent).toBe(true);
+  });
+
+  it('reads an escape that names no character without failing', () => {
+    for (const escape of [String.raw`\110000`, String.raw`\FFFFFF`, String.raw`\D800`]) {
+      const { html, blockedExternalContent } = blocked(`<div style='color:${escape} red;background:url(https://t.example/q)'>x</div>`);
+      expect(styleOf(html), escape).not.toContain('t.example');
+      expect(blockedExternalContent, escape).toBe(true);
+    }
+  });
+
+  it('keeps an address with an escaped bracket in one piece', () => {
+    const { html, blockedExternalContent } = blocked(String.raw`<div style='background:url(https://t.example/a\)b);color:red'>x</div>`);
+    const kept = styleOf(html);
+    expect(kept).not.toContain('t.example');
+    expect(kept).not.toContain('b)');
+    expect(kept).toContain('color:red');
+    expect(blockedExternalContent).toBe(true);
   });
 });

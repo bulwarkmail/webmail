@@ -47,20 +47,38 @@ export function isExternalResourceUrl(value: string | null | undefined): boolean
   return /^[a-z][a-z0-9+.-]*:/i.test(normalized) && !/^(?:data|blob|cid):/i.test(normalized);
 }
 
+/** A hex escape's character: nothing for zero, U+FFFD for a surrogate or a number past the last code point, as the browser reads them. */
+function codePointText(code: number): string {
+  if (!code) return '';
+  return code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '�' : String.fromCodePoint(code);
+}
+
+/** Characters that end or open something when they stand unescaped: quotes, brackets, the backslash. */
+const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
+
 /**
  * Decode CSS escape sequences so escaped tracking URLs can be recognised.
  * `\68ttp://x` and `\000068ttp://x` both decode to `http://x` (the `cssEscape`
  * bypass). Handles the two CSS escape forms: 1-6 hex digits (optionally
  * followed by one whitespace) and a backslash before any other character.
+ *
+ * The result is read as CSS again, so an escaped quote, bracket, backslash
+ * or line break stays escaped (`\"`, `\22 ` and `\a ` come out as `\"` and
+ * `\a `): decoded, it would end a string or a url() that the browser reads
+ * on. cssEscapedText gives the text such a piece stands for.
  */
 export function decodeCssEscapes(value: string): string {
   return value.replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_full, hex, char) => {
-    if (hex) {
-      const code = parseInt(hex, 16);
-      return code ? String.fromCodePoint(code) : '';
-    }
-    return char ?? '';
+    const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
+    if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
+    if (decoded === '\n' || decoded === '\r' || decoded === '\f') return '\\a ';
+    return decoded;
   });
+}
+
+/** The text of a string or url() body after decodeCssEscapes, with the escapes it kept taken out. */
+function cssEscapedText(value: string): string {
+  return value.includes('\\') ? value.replace(/\\a ?|\\([\s\S]?)/g, (_full, char: string | undefined) => char ?? '') : value;
 }
 
 /**
@@ -74,8 +92,9 @@ export function styleElementText(css: string): string {
 }
 
 // A url() token also ends at the end of the declaration list: a style
-// attribute's last `url(https://t` needs no closing parenthesis.
-const CSS_URL_BODY = /url\(([^)]*)(?:\)|$)/gi;
+// attribute's last `url(https://t` needs no closing parenthesis. An escaped
+// bracket is part of the address.
+const CSS_URL_BODY = /url\(((?:\\[\s\S]?|[^)\\])*)(?:\)|$)/gi;
 
 /**
  * `css.replace(CSS_URL_PATTERN, (full, quote, inner) => ...)` for every
@@ -90,16 +109,17 @@ const CSS_URL_PATTERN = {
       const trimmed = body.trim();
       const quote = trimmed[0];
       if ((quote === '"' || quote === "'") && trimmed.length > 1 && trimmed.endsWith(quote)) {
-        return replacer(full, quote, trimmed.slice(1, -1));
+        return replacer(full, quote, cssEscapedText(trimmed.slice(1, -1)));
       }
-      return replacer(full, '', trimmed);
+      return replacer(full, '', cssEscapedText(trimmed));
     });
   },
 };
 const CSS_IMAGE_SET_OPEN = /(?:-webkit-)?image-set\(/gi;
 // A string also ends at the end of the text: the browser reads one that is
-// never closed as a string all the same.
-const CSS_STRING_PATTERN = /(['"])(.*?)(?:\1|$)/g;
+// never closed as a string all the same. An escaped quote is part of it;
+// cssEscapedText gives the text the match's inside stands for.
+const CSS_STRING_PATTERN = /(['"])((?:\\[\s\S]?|(?!\1)[^\\\n])*)(?:\1|$)/g;
 const CSS_CLOSER: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 /**
@@ -128,6 +148,8 @@ function replaceImageSets(css: string, replacer: (full: string, args: string) =>
       } else if (ch === '/' && css[i + 1] === '*') {
         const end = css.indexOf('*/', i + 2);
         i = end < 0 ? css.length : end + 2;
+      } else if (ch === '\\') {
+        i += 2;
       } else {
         if (CSS_CLOSER[ch]) closers.push(CSS_CLOSER[ch]);
         else if (ch === closers[closers.length - 1]) closers.pop();
@@ -146,7 +168,7 @@ function replaceImageSets(css: string, replacer: (full: string, args: string) =>
 function imageSetHasExternalUrl(args: string): boolean {
   let found = false;
   args.replace(CSS_STRING_PATTERN, (full, _q, inner: string) => {
-    if (isExternalResourceUrl(inner)) found = true;
+    if (isExternalResourceUrl(cssEscapedText(inner))) found = true;
     return full;
   });
   return found || styleHasExternalCssUrl(args);
@@ -344,7 +366,8 @@ function proxyCssUrls(css: string, proxyBase: string): string {
   const proxied = (inner: string) => proxiedResourceUrl(inner, proxyBase);
   return replaceImageSets(decodeCssEscapes(css), (full, args) => {
     if (!imageSetHasExternalUrl(args)) return full;
-    const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => {
+    const rewritten = args.replace(CSS_STRING_PATTERN, (str, q: string, escaped: string) => {
+      const inner = cssEscapedText(escaped);
       if (!isExternalResourceUrl(inner)) return str;
       const url = proxied(inner);
       return url ? `${q}${url}${q}` : `${q}${q}`;
@@ -533,7 +556,7 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
     let found = false;
     text.replace(CSS_URL_PATTERN, (full, _q, inner: string) => { if (appUrl(inner)) found = true; return full; });
     replaceImageSets(text, (full, args) => {
-      args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(inner)) found = true; return str; });
+      args.replace(CSS_STRING_PATTERN, (str, _q2, inner: string) => { if (appUrl(cssEscapedText(inner))) found = true; return str; });
       return full;
     });
     if (/@import\s+(['"])/i.test(text)) found = true;
@@ -546,7 +569,7 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
     return isExternalResourceUrl(inner) ? full : '';
   });
   return replaceImageSets(withoutImports, (full, args) =>
-    full.replace(args, () => args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(inner) ? `${q}${q}` : str))))
+    full.replace(args, () => args.replace(CSS_STRING_PATTERN, (str, q: string, inner: string) => (appUrl(cssEscapedText(inner)) ? `${q}${q}` : str))))
     .replace(CSS_URL_PATTERN, (full, _q, inner: string) => (appUrl(inner) ? 'url()' : full));
 }
 
