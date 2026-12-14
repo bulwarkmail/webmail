@@ -1585,6 +1585,16 @@ describe('enableWebPush with a mailbox shared by ACL', () => {
     expect(creates[0].emailPush).toEqual(EXPECTED_EMAIL_PUSH);
   });
 
+  it('clears the list of refused accounts earlier builds kept', async () => {
+    const stale = `bulwark.push.emailPushRefused.v1.${ACCOUNT_ID}`;
+    localStorage.setItem(stale, JSON.stringify([ACL_ACCOUNT_ID]));
+    const client = makeClient([], { emailPushCapability: true, accounts: SESSION_1_0 });
+
+    await enableWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false });
+
+    expect(localStorage.getItem(stale)).toBeNull();
+  });
+
   it('does not narrow the map on overQuota', async () => {
     const client = makeClient([], { emailPushCapability: true, accounts: SESSION_1_0 });
     client.createPushSubscription = vi.fn(async () => {
@@ -1741,6 +1751,12 @@ describe('mailAccountsWithoutPush', () => {
 
     expect(mailAccountsWithoutPush(client, [ACCOUNT_ID, GROUP_ACCOUNT_ID, GROUP_ACCOUNT_ID])).toEqual([]);
     expect(mailAccountsWithoutPush(client, [])).toEqual([]);
+  });
+
+  it('names no account on a server without emailpush, whose push covers every account', () => {
+    const client = makeClient([], { emailPushCapability: false, accounts: SESSION_1_0 });
+
+    expect(mailAccountsWithoutPush(client, [GROUP_ACCOUNT_ID, ACL_ACCOUNT_ID])).toEqual([]);
   });
 });
 
