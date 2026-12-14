@@ -107,17 +107,25 @@ describe('the plugins master switch', () => {
 describe('the plugin signing notices', () => {
   const ROUTE = '/api/admin/plugin-signing';
   const OK = { state: 'hybrid', sources: { ed25519: 'config', hybrid: 'config' }, refused: [] };
-  const SHAPE = { version: '1.2.0', tier: null, permissions: ['email:read'], httpOrigins: ['https://api.notes.example'], apiPostPaths: [], frameOrigins: [], credentials: [], bundleHash: 'ab'.repeat(32) };
-  /** Left unsigned by the upgrade: never signed with these keys. */
-  const NOTES = { id: 'notes', name: 'Notes', reason: 'it has no signature', details: { ...SHAPE, statement: 'STATEMENT', signedAs: null, changes: [] } };
-  const TODO = { id: 'todo', name: 'Todo', reason: 'it has no signature', details: { ...SHAPE, statement: 'TODO-STATEMENT', signedAs: null, changes: [] } };
+  const SHAPE = { version: '1.2.0', tier: null, permissions: ['email:read'], httpOrigins: [], apiPostPaths: [], frameOrigins: [], credentials: [], bundleHash: 'ab'.repeat(32) };
+  const NONE = { kind: 'none', ed25519: 'missing' };
+  /** Left unsigned by the upgrade, default tier, reaching nothing more: may be signed with others. */
+  const NOTES = { id: 'notes', name: 'Notes', reason: 'it has no signature', details: { ...SHAPE, statement: 'STATEMENT', record: NONE, signedAs: null, changes: [], bulk: true } };
+  const TODO = { id: 'todo', name: 'Todo', reason: 'it has no signature', details: { ...SHAPE, statement: 'TODO-STATEMENT', record: NONE, signedAs: null, changes: [], bulk: true } };
+  /** Unsigned too, but it talks to a web origin: the admin reads it on its own. */
+  const WEB = { id: 'web', name: 'Web', reason: 'it has no signature', details: { ...SHAPE, httpOrigins: ['https://api.notes.example'], statement: 'WEB-STATEMENT', record: NONE, signedAs: null, changes: [], bulk: false } };
   /** Signed as a default plugin, raised in the registry since. */
   const RAISED = {
     id: 'alpha', name: 'Alpha', reason: 'its ML-DSA-65 signature is for another version, tier, permissions, origins, credentials or code',
     details: {
       ...SHAPE, tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'], statement: 'RAISED-STATEMENT',
-      signedAs: SHAPE, changes: ['tier', 'permissions'],
+      record: { kind: 'signed' }, signedAs: SHAPE, changes: ['tier', 'permissions'], bulk: false,
     },
+  };
+  /** Raised, with its statement file replaced: nothing stored says what it was. */
+  const UNVERIFIABLE = {
+    id: 'beta', name: 'Beta', reason: 'its ML-DSA-65 signature does not verify',
+    details: { ...RAISED.details, statement: 'BETA-STATEMENT', record: { kind: 'unverifiable' }, signedAs: null, changes: [], bulk: false },
   };
 
   beforeEach(() => { routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} }; });
@@ -134,7 +142,7 @@ describe('the plugin signing notices', () => {
   it('says so when plugins are signed with Ed25519 alone, what that leaves open, and how to make a key', async () => {
     const [text] = await notices({ ...OK, state: 'ed25519-only', sources: { ed25519: 'config', hybrid: null } });
     expect(text).toContain('Ed25519 only');
-    // Low 4 and 10: there the signature covers the code, not the tier, permissions or reach.
+    // There the signature covers the code only: the notice names what it leaves open.
     expect(text).toMatch(/not the tier, permissions or what the plugin may reach \(origins, paths, credentials\)/);
     expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
     expect(text).toContain('node scripts/plugin-signing-pq-key.mjs');
@@ -146,13 +154,36 @@ describe('the plugin signing notices', () => {
   });
 
   it('lists the refused plugins with what each would be signed as, in words', async () => {
-    await notices({ ...OK, refused: [NOTES] });
+    await notices({ ...OK, refused: [WEB] });
     const row = screen.getByTestId('plugin-signing-refused-row').textContent ?? '';
-    for (const part of ['Notes', 'it has no signature', 'Version 1.2.0', 'Read your email (email:read)', 'strict sandbox', 'https://api.notes.example', 'ab'.repeat(32)]) expect(row).toContain(part);
-    expect(screen.getByTestId('plugin-signing-signed-as').textContent).toMatch(/Never signed/);
+    for (const part of ['Web', 'it has no signature', 'Version 1.2.0', 'Read your email (email:read)', 'strict sandbox', 'https://api.notes.example', 'ab'.repeat(32)]) expect(row).toContain(part);
+    expect(screen.getByTestId('plugin-signing-signed-as').textContent).toBe('No signature this server can check.');
   });
 
-  // Medium 2: a plugin raised in the registry since it was signed shows what it was, what it is, and what changed.
+  it.each([
+    [{ kind: 'none', ed25519: 'valid' }, 'Not signed with ML-DSA-65 yet.'],
+    [{ kind: 'none', ed25519: 'mismatch' }, 'No signature this server can check.'],
+    [{ kind: 'unverifiable' }, 'Signed with a key this server doesn\'t have, or altered. What it was signed as can\'t be checked.'],
+    [{ kind: 'other-plugin', names: 'beta' }, 'Its signature file belongs to another plugin (beta).'],
+  ])('says what the stored signature files are (%j)', async (record, text) => {
+    await notices({ ...OK, refused: [{ ...WEB, details: { ...WEB.details, record } }] });
+    expect(screen.getByTestId('plugin-signing-signed-as').textContent).toBe(text);
+  });
+
+  // The store's writer can replace a raised plugin's statement file: the row then says what is
+  // there, and signing it asks on its own, with the reason and what it is now.
+  it('asks on its own, destructively, before signing a row whose signature can\'t be checked', async () => {
+    await notices({ ...OK, refused: [NOTES, UNVERIFIABLE, TODO] });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Sign as installed' })[1]);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toMatch(/Sign Beta as it is now\?/);
+    expect(dialog.textContent).toMatch(/Signed with a key this server doesn't have, or altered/);
+    expect(dialog.textContent).toMatch(/Privileged: runs outside the strict sandbox.*Full access to this app \(crypto:full\)/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign as installed' }));
+    await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'beta', statement: 'BETA-STATEMENT' }] } }));
+  });
+
+  // A plugin raised in the registry since it was signed shows what it was, what it is, and what changed.
   it('shows what a changed plugin was signed as next to what it is now, with the changes marked', async () => {
     await notices({ ...OK, refused: [RAISED] });
     expect(screen.getByTestId('plugin-signing-signed-as').textContent).toMatch(/Signed as:.*strict sandbox.*Read your email \(email:read\)/);
@@ -174,17 +205,21 @@ describe('the plugin signing notices', () => {
     await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'alpha', statement: 'RAISED-STATEMENT' }] } }));
   });
 
-  it('signs one row at a time, and all at once only the rows that did not change', async () => {
-    await notices({ ...OK, refused: [NOTES, RAISED, TODO] });
-    expect(screen.getAllByRole('button', { name: 'Sign as installed' })).toHaveLength(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Sign all 2 unchanged as installed' }));
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Sign as installed' }));
+  it('signs one row at a time, and all at once only the rows the server marks for it, named in the question', async () => {
+    await notices({ ...OK, refused: [NOTES, RAISED, WEB, UNVERIFIABLE, TODO] });
+    expect(screen.getAllByRole('button', { name: 'Sign as installed' })).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign 2 default plugins as installed' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toMatch(/Notes: Default: runs in the strict sandbox\. Permissions: Read your email \(email:read\)\./);
+    expect(dialog.textContent).toMatch(/Todo: Default: runs in the strict sandbox/);
+    expect(dialog.textContent).not.toMatch(/Alpha|Web:|Beta/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign as installed' }));
     await waitFor(() => expect(writes()).toContainEqual({ url: ROUTE, method: 'POST', body: { plugins: [{ id: 'notes', statement: 'STATEMENT' }, { id: 'todo', statement: 'TODO-STATEMENT' }] } }));
   });
 
   it('signs a row as installed after one confirmation, sending back what it showed', async () => {
     await notices({ ...OK, refused: [NOTES] });
-    expect(screen.queryByRole('button', { name: /Sign all/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /default plugins/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Sign as installed' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(writes()).toEqual([]);
@@ -203,7 +238,7 @@ describe('the plugin signing notices', () => {
     expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
   });
 
-  it.each([['all is well', OK], ['no plugin is installed (Low 5)', { state: 'none', refused: [] }]])('shows nothing when %s', async (_name, status) => {
+  it.each([['all is well', OK], ['no plugin is installed', { state: 'none', refused: [] }]])('shows nothing when %s', async (_name, status) => {
     expect(await notices(status)).toEqual([]);
   });
 });

@@ -1,12 +1,11 @@
 // The one-time signing of installed plugin bundles at start, the admin's
 // "Sign as installed", and the state of plugin signing for the plugins page.
 //
-// Installs from 1.10.0 to 1.14.2 stored no `<id>.sig`; the server used to sign
-// such a bundle on its first request. That signed whatever the store held at
-// the time. Now it happens once, at the first start of this version: every
-// stored bundle without a usable `<id>.sig` is signed, then a marker records
-// that it is done. After it a bundle without a valid signature is refused and
-// listed on the plugins page.
+// Installs from 1.10.0 to 1.14.2 stored no `<id>.sig`. Requests never sign
+// (whatever the store holds at the time would get signed), so these are signed
+// once, at the first start of this version: every stored bundle without a
+// usable `<id>.sig` is signed, then a marker records that it is done. After it
+// a bundle without a valid signature is refused and listed on the plugins page.
 //
 // The hybrid signatures follow the same rule, once per hybrid key: when a
 // hybrid key is new (first start with it, or a new key after a rotation),
@@ -25,7 +24,6 @@
 // all: the plugins page lists those plugins, and the admin signs them with
 // "Sign as installed" after seeing what each one is.
 
-import { createHash } from 'node:crypto';
 import { logger } from '@/lib/logger';
 import { getStore } from '@/lib/shared-store';
 import { adminConfigDocs, isStoreUnavailable } from './admin-store';
@@ -39,13 +37,14 @@ import {
   hybridSignatureId,
   readEd25519Signature,
   readHybridSignature,
+  sha256Hex,
   signForInstall,
+  stringList,
   statementFor,
   storeSignatures,
 } from './plugin-bundle-signatures';
-import { parseStatement, statementText } from '@/lib/plugin-sandbox/bundle-statement';
+import { canonicalCredentials, parseStatement } from '@/lib/plugin-sandbox/bundle-statement';
 import { BACKFILL_MARKER_ID, BACKFILL_MARKER_KV, type KeySource } from './plugin-signing';
-
 
 interface Marker {
   /** Bundles without an Ed25519 signature were signed once. */
@@ -90,6 +89,12 @@ export interface BackfillResult {
  * or null when it did not run.
  */
 export async function signInstalledBundles(): Promise<BackfillResult | null> {
+  // Under the registry's write lock, like an install: an update can't land between
+  // reading a bundle and writing its signatures.
+  return withRegistryLock('plugins', () => signInstalledBundlesNow());
+}
+
+async function signInstalledBundlesNow(): Promise<BackfillResult | null> {
   const { plugins } = await getPluginRegistry();
   if (plugins.length === 0) return null;
   const { hybridKeyId, keySources, signBytes, signStatementHybrid, verifyBytes, verifyStatementHybrid } = await import('./plugin-signing');
@@ -135,7 +140,6 @@ export async function signInstalledBundles(): Promise<BackfillResult | null> {
   return result;
 }
 
-/** What the admin sees of a refused plugin before signing it as installed. */
 /** A plugin as the admin sees it: what it is now, or what it was signed as. */
 export interface PluginShape {
   version: string;
@@ -152,6 +156,25 @@ export interface PluginShape {
 /** What may differ between what a plugin was signed as and what it is now. */
 export type ShapeField = 'version' | 'code' | 'tier' | 'permissions' | 'httpOrigins' | 'apiPostPaths' | 'frameOrigins' | 'credentials';
 
+/**
+ * What the stored signature files say about a refused plugin, as far as this
+ * server can check. The store's writer can remove or replace those files,
+ * so only `signed` proves anything; the other states say what is there.
+ *
+ * - signed: its statement verifies under the current key (signedAs).
+ * - none: no statement file, or one that doesn't parse. With a valid
+ *   Ed25519 signature that is a plugin not signed with ML-DSA-65 yet;
+ *   without one, nothing this server can check.
+ * - unverifiable: a statement for this plugin that doesn't verify under the
+ *   current key: made with another key, or altered.
+ * - other-plugin: a statement that names another plugin.
+ */
+export type SignatureRecord =
+  | { kind: 'signed' }
+  | { kind: 'none'; ed25519: 'valid' | 'missing' | 'mismatch' }
+  | { kind: 'unverifiable' }
+  | { kind: 'other-plugin'; names: string };
+
 export interface RefusedPlugin {
   id: string;
   name: string;
@@ -160,17 +183,22 @@ export interface RefusedPlugin {
   details?: PluginShape & {
     /** What "Sign as installed" signs; sent back with the request, so nothing else gets signed. */
     statement: string;
-    /**
-     * What it was last signed as: its stored statement, when that verifies
-     * under the current key. Null: never signed with the hybrid key, or with
-     * a key this server no longer has.
-     */
+    record: SignatureRecord;
+    /** What it was last signed as: its stored statement, when that verifies under the current key. */
     signedAs: PluginShape | null;
     /**
      * What differs from what was signed. 'code' alone when only the
      * Ed25519 signature is there to tell (it covers the code).
      */
     changes: ShapeField[];
+    /**
+     * Whether it may be signed together with others, without a question of
+     * its own: nothing stored speaks against it (`none`, no changes), and it
+     * reaches nothing beyond the strict sandbox (default tier, no web
+     * origins, API paths or credentials). Everything else needs the admin
+     * to read the row.
+     */
+    bulk: boolean;
   };
 }
 
@@ -198,8 +226,6 @@ export async function pluginSigningStatus(): Promise<PluginSigningStatus> {
   return { ...state, refused };
 }
 
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
-
 function credentialSummary(credentials: ServerPlugin['credentials']): string[] {
   return Object.entries(credentials ?? {}).map(([id, spec]) => {
     const where = spec.origin ?? ('originKey' in spec && spec.originKey ? `the server in setting ${spec.originKey}` : 'a server the user enters');
@@ -218,31 +244,37 @@ function changedFields(then: PluginShape, now: PluginShape, credentialsThen: unk
   for (const field of ['permissions', 'httpOrigins', 'apiPostPaths', 'frameOrigins'] as const) {
     if (sortedJson(then[field]) !== sortedJson(now[field])) out.push(field);
   }
-  if (statementText({ id: '', version: '', bundleHash: '', credentials: credentialsThen }) !== statementText({ id: '', version: '', bundleHash: '', credentials: credentialsNow })) {
-    out.push('credentials');
-  }
+  if (JSON.stringify(canonicalCredentials(credentialsThen)) !== JSON.stringify(canonicalCredentials(credentialsNow))) out.push('credentials');
   return out;
 }
 
-/** What the stored hybrid signature says this plugin was signed as, when it verifies under the current key. */
-async function signedShape(plugin: ServerPlugin): Promise<{ shape: PluginShape; credentials: unknown } | null> {
+/** What the stored signature files say (SignatureRecord), with the signed shape when the statement verifies. */
+async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ record: SignatureRecord; signed: { shape: PluginShape; credentials: unknown } | null }> {
   const stored = await readHybridSignature(plugin.id);
   const statement = parseStatement(stored?.statement);
-  if (!stored || !statement || statement.id !== plugin.id) return null;
-  const { verifyStatementHybrid } = await import('./plugin-signing');
-  if (!(await verifyStatementHybrid(stored, 'install'))) return null;
+  const { verifyBytes, verifyStatementHybrid } = await import('./plugin-signing');
+  if (!stored || !statement) {
+    const ed25519 = await readEd25519Signature(plugin.id);
+    const state = !ed25519 ? 'missing' : (await verifyBytes(code, ed25519)) ? 'valid' : 'mismatch';
+    return { record: { kind: 'none', ed25519: state }, signed: null };
+  }
+  if (statement.id !== plugin.id) return { record: { kind: 'other-plugin', names: statement.id.slice(0, 80) }, signed: null };
+  if (!(await verifyStatementHybrid(stored, 'install'))) return { record: { kind: 'unverifiable' }, signed: null };
   return {
-    shape: {
-      version: statement.version,
-      tier: statement.tier,
-      permissions: statement.permissions,
-      httpOrigins: statement.httpOrigins,
-      apiPostPaths: statement.apiPostPaths,
-      frameOrigins: statement.frameOrigins,
-      credentials: credentialSummary(statement.credentials as ServerPlugin['credentials']),
-      bundleHash: statement.bundleHash,
+    record: { kind: 'signed' },
+    signed: {
+      shape: {
+        version: statement.version,
+        tier: statement.tier,
+        permissions: statement.permissions,
+        httpOrigins: statement.httpOrigins,
+        apiPostPaths: statement.apiPostPaths,
+        frameOrigins: statement.frameOrigins,
+        credentials: credentialSummary(statement.credentials as ServerPlugin['credentials']),
+        bundleHash: statement.bundleHash,
+      },
+      credentials: statement.credentials,
     },
-    credentials: statement.credentials,
   };
 }
 
@@ -262,18 +294,20 @@ async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
   const now: PluginShape = {
     version: plugin.version,
     tier: plugin.tier ?? null,
-    permissions: strings(plugin.permissions),
-    httpOrigins: strings(plugin.httpOrigins),
-    apiPostPaths: strings(plugin.apiPostPaths),
-    frameOrigins: strings(plugin.frameOrigins),
+    permissions: stringList(plugin.permissions),
+    httpOrigins: stringList(plugin.httpOrigins),
+    apiPostPaths: stringList(plugin.apiPostPaths),
+    frameOrigins: stringList(plugin.frameOrigins),
     credentials: credentialSummary(plugin.credentials),
-    bundleHash: createHash('sha256').update(code).digest('hex'),
+    bundleHash: sha256Hex(code),
   };
-  const signed = await signedShape(plugin);
+  const { record, signed } = await signatureRecord(plugin, code);
   const changes: ShapeField[] = signed
     ? changedFields(signed.shape, now, signed.credentials, plugin.credentials)
-    : check.reason === 'its signature does not match its code' ? ['code'] : [];
-  return { ...base, details: { ...now, statement: statementFor(plugin, code), signedAs: signed?.shape ?? null, changes } };
+    : record.kind === 'none' && record.ed25519 === 'mismatch' ? ['code'] : [];
+  const reachesNothingMore = now.tier !== 'privileged' && now.credentials.length === 0 && now.httpOrigins.length === 0 && now.apiPostPaths.length === 0;
+  const bulk = record.kind === 'none' && changes.length === 0 && reachesNothingMore;
+  return { ...base, details: { ...now, statement: statementFor(plugin, code), record, signedAs: signed?.shape ?? null, changes, bulk } };
 }
 
 /** A plugin could not be signed as installed; the message says which and why. */
@@ -307,13 +341,21 @@ async function signAsInstalledNow(requested: Array<{ id: string; statement: stri
     if (typeof plugin.version !== 'string' || statementFor(plugin, code) !== statement) {
       throw new SignAsInstalledError(`Plugin ${id} changed since the list was shown; reload the page and check it again`, 409);
     }
+    // Several at once only for plugins that may be signed together (RefusedPlugin.bulk);
+    // every other one is signed on its own, after its own question.
+    if (requested.length > 1) {
+      const refused = await refusalOf(plugin);
+      if (refused && !refused.details?.bulk) {
+        throw new SignAsInstalledError(`Plugin ${id} needs to be signed on its own, after reading what it is; nothing was signed`, 409);
+      }
+    }
     work.push({ plugin, code });
   }
   const signed: Array<{ id: string; version: string; bundleHash: string }> = [];
   await lease.assertHeld();
   for (const { plugin, code } of work) {
     await storeSignatures(plugin.id, await signForInstall(plugin, code));
-    signed.push({ id: plugin.id, version: plugin.version, bundleHash: createHash('sha256').update(code).digest('hex') });
+    signed.push({ id: plugin.id, version: plugin.version, bundleHash: sha256Hex(code) });
   }
   return signed;
 }

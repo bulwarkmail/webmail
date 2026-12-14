@@ -341,6 +341,10 @@ export async function readHistoryEntry<K extends ExtensionKind>(kind: K, id: str
     const code = await readText(kind, `${stored.dir}/bundle.js`);
     if (code === null || hashOf([code]) !== stored.contentHash) throw damaged();
     const entry = stored.entry as ServerPlugin;
+    // The kept entry must be the version this copy is kept as: a folder can't hand back another signed version.
+    if (entry.version !== stored.version) {
+      throw new HistoryError(`The kept copy of ${id} ${version} holds version ${String(entry.version).slice(0, 40)}; it was not restored. Install ${version} again instead`, 409);
+    }
     const ed25519 = parseEd25519Signature(await readText(kind, `${stored.dir}/bundle.sig`));
     if (!ed25519) {
       throw new HistoryError(`The kept copy of ${id} ${version} was kept before Bulwark kept signatures with it, so it can't be checked; install ${version} again instead`, 409);

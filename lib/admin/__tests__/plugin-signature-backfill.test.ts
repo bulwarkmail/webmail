@@ -108,6 +108,20 @@ describe('the first start of this version', () => {
     expect((await backfill.pluginSigningStatus()).refused).toEqual([]);
   });
 
+  it('waits for an install that holds the registry lock before it signs anything', async () => {
+    installedWithoutSignatures();
+    const { backfill, registry } = await modules();
+    let release!: () => void;
+    const install = registry.withRegistryLock('plugins', () => new Promise<void>((resolve) => { release = resolve; }));
+    const pass = backfill.signInstalledBundles();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(existsSync(path.join(plugins, 'alpha.sig'))).toBe(false);
+
+    release();
+    await install;
+    expect(await pass).toEqual({ ed25519: 3, hybrid: 3 });
+  });
+
   it('treats a blank or broken .sig as missing', async () => {
     installedWithoutSignatures();
     writeFileSync(path.join(plugins, 'alpha.sig'), '\n');
@@ -130,7 +144,7 @@ describe('the first start of this version', () => {
     expect((await backfill.pluginSigningStatus()).refused.map((p) => [p.id, p.reason])).toEqual([['beta', 'its signature does not match its code']]);
   });
 
-  it('makes no key and reads nothing while no plugin is installed (Low 7)', async () => {
+  it('makes no key and reads nothing while no plugin is installed', async () => {
     const { backfill } = await modules();
     expect(await backfill.signInstalledBundles()).toBeNull();
     for (const file of ['plugin-signing.key', 'plugin-signing-pq.key']) expect(existsSync(path.join(dir, 'config', file))).toBe(false);
@@ -149,7 +163,7 @@ describe('the first start of this version', () => {
   });
 });
 
-// High 1: after the backfill nothing is signed outside an install.
+// After the backfill nothing is signed outside an install.
 describe('after the backfill', () => {
   beforeEach(async () => {
     installedWithoutSignatures();
@@ -201,9 +215,9 @@ describe('after the backfill', () => {
   });
 });
 
-// High 1 (round 2): whoever can write the admin state dir, where the marker
-// used to live, could delete or rewrite it and have the next start sign
-// whatever the store held. The marker now lives next to the keys.
+// The marker lives next to the keys. Whoever can write the admin state dir
+// or the bundle store can't delete or rewrite it to make the next start sign
+// whatever the store holds.
 describe('the marker', () => {
   beforeEach(async () => {
     installedWithoutSignatures();
@@ -216,7 +230,7 @@ describe('the marker', () => {
   });
 
   it.each([
-    ['deleted from the state dir, where it used to be', () => rmSync(stateMarker(), { force: true })],
+    ['deleted from the state dir, which is not read', () => rmSync(stateMarker(), { force: true })],
     ['rewritten in the state dir', () => { mkdirSync(path.join(dir, 'state'), { recursive: true }); writeFileSync(stateMarker(), JSON.stringify({ ed25519: false, hybridKey: 'x' })); }],
   ])('%s: the next start signs nothing for swapped code', async (_name, tamper) => {
     swapAlpha();
@@ -305,7 +319,7 @@ describe('"Sign as installed"', () => {
   });
 });
 
-// Medium 2 (round 3): what a refused plugin was signed as, next to what it is now.
+// What a refused plugin was signed as, next to what it is now.
 describe('what a refused plugin was signed as', () => {
   beforeEach(async () => {
     installedWithoutSignatures();
@@ -330,17 +344,74 @@ describe('what a refused plugin was signed as', () => {
     expect((await backfill.pluginSigningStatus()).refused[0].details?.changes).toEqual(['code', 'httpOrigins', 'credentials']);
   });
 
-  it('says "never signed" (no signedAs) for a statement that does not verify', async () => {
-    writeRegistry([{ ...entry('alpha'), permissions: ['email:read', 'email:send'] } as never, entry('beta'), entry('gamma')]);
+  // The store's writer can remove or replace the signature files. A row whose files don't
+  // prove anything says what is there, and is never signed together with others.
+  const RAISED = { tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'] };
+  const raiseAlpha = () => writeRegistry([{ ...entry('alpha'), ...RAISED } as never, entry('beta'), entry('gamma')]);
+  const alphaRow = async () => (await (await modules()).backfill.pluginSigningStatus()).refused.find((p) => p.id === 'alpha')!;
+
+  it('calls a statement that does not verify unverifiable, not "never signed", and leaves it out of bulk signing', async () => {
+    raiseAlpha();
     const stored = JSON.parse(readFileSync(path.join(plugins, 'alpha.sig.json'), 'utf8'));
-    const forged = JSON.stringify(JSON.parse(stored.statement)).replace('"email:read"', '"email:read","email:send"');
-    writeFileSync(path.join(plugins, 'alpha.sig.json'), JSON.stringify({ ...stored, statement: forged }));
-    const { backfill } = await modules();
-    expect((await backfill.pluginSigningStatus()).refused[0].details).toMatchObject({ signedAs: null, changes: [] });
+    // The current statement, with the signature of the old one.
+    const current = (await modules()).signatures.statementFor({ ...entry('alpha'), ...RAISED } as never, BUNDLES.alpha);
+    writeFileSync(path.join(plugins, 'alpha.sig.json'), JSON.stringify({ ...stored, statement: current }));
+    expect((await alphaRow()).details).toMatchObject({ record: { kind: 'unverifiable' }, signedAs: null, changes: [], bulk: false });
+  });
+
+  it('calls a deleted statement none, and leaves the privileged plugin out of bulk signing', async () => {
+    raiseAlpha();
+    rmSync(path.join(plugins, 'alpha.sig.json'));
+    expect((await alphaRow()).details).toMatchObject({ record: { kind: 'none', ed25519: 'valid' }, signedAs: null, changes: [], bulk: false });
+  });
+
+  it('calls another plugin\'s statement file other-plugin, and leaves it out of bulk signing', async () => {
+    raiseAlpha();
+    writeFileSync(path.join(plugins, 'alpha.sig.json'), readFileSync(path.join(plugins, 'beta.sig.json')));
+    expect((await alphaRow()).details).toMatchObject({ record: { kind: 'other-plugin', names: 'beta' }, signedAs: null, bulk: false });
+  });
+
+  it('leaves out of bulk signing every row after a key change: nothing proves what they were', async () => {
+    rmSync(path.join(dir, 'config', 'plugin-signing-pq.key'));
+    // A key from a file, so the start runs no pass for the new key.
+    vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', path.join(dir, 'new-pq.key'));
+    writeFileSync(path.join(dir, 'new-pq.key'), `{"alg":"mldsa65-ed25519","secretKey":"${Buffer.alloc(64, 8).toString('base64')}"}`);
+    const { refused } = await (await modules()).backfill.pluginSigningStatus();
+    expect(refused.map((p) => [p.id, p.details?.record.kind, p.details?.bulk])).toEqual([['alpha', 'unverifiable', false], ['beta', 'unverifiable', false], ['gamma', 'unverifiable', false]]);
   });
 });
 
-// Low 8 (round 3): "Sign as installed" runs under the registry's write lock.
+// Bulk signing: only plugins nothing stored speaks against, that reach nothing beyond the strict sandbox.
+describe('signing several plugins at once', () => {
+  beforeEach(() => installedWithoutSignatures());
+
+  it('takes default plugins without web origins, API paths or credentials', async () => {
+    const { backfill } = await modules();
+    const { refused } = await backfill.pluginSigningStatus();
+    expect(refused.map((p) => [p.id, p.details?.record, p.details?.bulk])).toEqual([
+      ['alpha', { kind: 'none', ed25519: 'missing' }, true], ['beta', { kind: 'none', ed25519: 'missing' }, true], ['gamma', { kind: 'none', ed25519: 'missing' }, true],
+    ]);
+  });
+
+  it.each([
+    ['a privileged plugin', { tier: 'privileged', permissions: ['crypto:full'] }],
+    ['a plugin with web origins', { httpOrigins: ['https://api.example'] }],
+    ['a plugin with API paths', { apiPostPaths: ['/api/contacts'] }],
+    ['a plugin with credentials', { credentials: { k: { label: 'K', scope: 'admin', inject: { type: 'bearer' }, secretKey: 's', origin: 'https://api.example' } } }],
+  ])('leaves out %s, and the server refuses it in a list', async (_name, change) => {
+    writeRegistry([{ ...entry('alpha'), ...change } as never, entry('beta'), entry('gamma')]);
+    const { backfill } = await modules();
+    const { refused } = await backfill.pluginSigningStatus();
+    expect(refused.find((p) => p.id === 'alpha')?.details?.bulk).toBe(false);
+    await expect(backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement }))))
+      .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/alpha needs to be signed on its own/) });
+    expect(existsSync(path.join(plugins, 'beta.sig'))).toBe(false);
+    // On its own it can be signed.
+    await expect(backfill.signAsInstalled([{ id: 'alpha', statement: refused.find((p) => p.id === 'alpha')!.details!.statement }])).resolves.toHaveLength(1);
+  });
+});
+
+// "Sign as installed" runs under the registry's write lock.
 describe('"Sign as installed" next to an install', () => {
   it('waits for an install that holds the registry lock, so it never writes over its signatures', async () => {
     installedWithoutSignatures();
@@ -361,7 +432,7 @@ describe('"Sign as installed" next to an install', () => {
   });
 });
 
-describe('the status with no plugin installed (Low 5)', () => {
+describe('the status with no plugin installed', () => {
   it('is "none", and makes no key', async () => {
     const { backfill } = await modules();
     expect(await backfill.pluginSigningStatus()).toEqual({ state: 'none', refused: [] });
@@ -369,7 +440,7 @@ describe('the status with no plugin installed (Low 5)', () => {
   });
 });
 
-describe('a registry entry without a version (Low 8)', () => {
+describe('a registry entry without a version', () => {
   it('is refused with its own reason', async () => {
     installedWithoutSignatures();
     await (await modules()).backfill.signInstalledBundles();

@@ -80,6 +80,21 @@ describe('rolling back to a kept version', () => {
     await expect(history.readHistoryEntry('plugin', 'alpha', '1.0.0')).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/not the one that was signed/) });
   });
 
+  // The current 2.0.0, with its valid signatures, copied into the folder kept as 1.0.0:
+  // "Roll back to 1.0.0" must not reinstall 2.0.0.
+  it('refuses a kept folder that holds another version than it is kept as', async () => {
+    const live = path.join(dir, 'config', 'plugins');
+    writeFileSync(path.join(kept, 'bundle.js'), readFileSync(path.join(live, 'alpha.js')));
+    writeFileSync(path.join(kept, 'bundle.sig'), readFileSync(path.join(live, 'alpha.sig')));
+    writeFileSync(path.join(kept, 'bundle.sig.json'), readFileSync(path.join(live, 'alpha.sig.json')));
+    editEntry((stored) => {
+      stored.contentHash = sha256(V2);
+      stored.entry = { ...stored.entry, version: '2.0.0' };
+    });
+    const { history } = await modules();
+    await expect(history.readHistoryEntry('plugin', 'alpha', '1.0.0')).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/holds version 2\.0\.0/) });
+  });
+
   it('refuses a version kept before signatures were kept with it, and says to install it again', async () => {
     rmSync(path.join(kept, 'bundle.sig'));
     rmSync(path.join(kept, 'bundle.sig.json'));
