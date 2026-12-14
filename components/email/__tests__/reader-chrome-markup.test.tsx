@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { clearAllHooks } from '@/lib/plugin-hooks';
@@ -158,14 +158,16 @@ describe('reader chrome markup', () => {
     device.isMobile = true;
     const { container } = show();
     fireEvent.click(screen.getAllByRole('button', { name: 'more_actions' })[0]);
-    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    // Settled once the panel has taken the focus (a frame after it opens).
+    await waitFor(() => expect(container.querySelector('[role="menu"]')!.contains(document.activeElement)).toBe(true));
     expect(markup(container.querySelector('[role="menu"]'))).toMatchSnapshot();
   });
 
   it('the desktop ⋮ menu, opened', async () => {
     show();
     fireEvent.click(screen.getAllByRole('button', { name: 'more_actions' })[0]);
-    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    // Settled once the menu is placed and has taken the focus.
+    await waitFor(() => expect(document.querySelector('[role="menu"]')!.contains(document.activeElement)).toBe(true));
     expect(markup(document.querySelector('[role="menu"]'))).toMatchSnapshot();
   });
 });

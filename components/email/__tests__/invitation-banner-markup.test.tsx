@@ -271,7 +271,10 @@ describe('invitation banner markup', () => {
     mocks.clientMock.parseCalendarEvents.mockResolvedValue([cancelled]);
     mocks.clientMock.queryCalendarEvents.mockResolvedValue([{ id: 'ev-1', ...cancelled, status: 'confirmed', recurrenceId: null, recurrenceRules: null }]);
     mocks.calendarState.events = [{ id: 'ev-1', ...cancelled }];
-    expect(markup((await shown(mail('CANCEL'))).firstElementChild)).toMatchSnapshot();
+    const container = await shown(mail('CANCEL'));
+    // The stored events the removal would take are looked up after the parse.
+    await screen.findByText('remove_from_calendar');
+    expect(markup(container.firstElementChild)).toMatchSnapshot();
   });
 
   it('shows an invitation of another login', async () => {
