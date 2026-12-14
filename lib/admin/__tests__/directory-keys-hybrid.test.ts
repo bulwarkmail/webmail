@@ -17,6 +17,7 @@ import {
   OFFICIAL_DIRECTORY,
   PINNED_ROOT_KEYS,
   POST_QUANTUM_REQUIRED_FROM,
+  parsePostQuantumSetting,
   requirePostQuantumSignatures,
   rootKeysFor,
   type RootKey,
@@ -53,7 +54,8 @@ function directory(served: Served = {}) {
     asked.push(path);
     if (path === '/api/v3/keys') return Response.json(served.keyring ?? v.keyring);
     if (path === '/api/v2/keys') return served.v1Keyring ? Response.json(served.v1Keyring) : new Response('', { status: 404 });
-    if (path === `/api/v3/bundles/${v.release.slug}/${v.release.version}/signature`) {
+    // The same document for every version: the check must notice it names another one.
+    if (path.startsWith(`/api/v3/bundles/${v.release.slug}/`) && path.endsWith('/signature')) {
       return served.documentStatus ? new Response('', { status: served.documentStatus }) : Response.json(served.document ?? v.signatureDocument);
     }
     return new Response('', { status: 404 });
@@ -124,7 +126,7 @@ describe('a directory held to post-quantum signatures', () => {
 
   it('refuses other bytes, and the signature for another version', async () => {
     expect((await check({ data: new TextEncoder().encode('other bytes') })).result).toMatchObject({ status: 'invalid', reason: expect.stringContaining('not the one the directory signed') });
-    expect((await check({ version: '1.0.1' })).result).toMatchObject({ status: 'invalid' });
+    expect((await check({ version: '1.0.1' })).result).toMatchObject({ status: 'invalid', reason: 'the signature is for vector-plugin 1.0.0, not vector-plugin 1.0.1' });
   });
 
   it('refuses a keyring v2 signed by its hybrid root that lists an Ed25519 key', async () => {
@@ -165,23 +167,50 @@ describe('a directory whose roots are Ed25519 only', () => {
 });
 
 describe('root keys', () => {
-  it('hold the official directory to v2 once a hybrid root is pinned, with only that root', () => {
+  it('hold the official directory to v2 once a hybrid root is pinned, with only that root', async () => {
     const pinned: Record<string, RootKey> = { ...PINNED_ROOT_KEYS, [hybridRootId]: { alg: 'mldsa65-ed25519', publicKey: hybridRoot } };
-    const trust = rootKeysFor(OFFICIAL_DIRECTORY, null, false, pinned);
+    const trust = await rootKeysFor(OFFICIAL_DIRECTORY, null, false, pinned);
     expect(trust).toMatchObject({ scheme: 'hybrid', official: true, refusal: null });
     expect(Object.keys(trust.roots)).toEqual([hybridRootId]);
   });
 
-  it('keep the official directory on Ed25519 while no hybrid root is pinned, whatever the setting says', () => {
-    expect(rootKeysFor(OFFICIAL_DIRECTORY, null, true)).toMatchObject({ scheme: 'ed25519', official: true, refusal: null });
+  it('keep the official directory on Ed25519 while no hybrid root is pinned, whatever the setting says', async () => {
+    expect(await rootKeysFor(OFFICIAL_DIRECTORY, null, true)).toMatchObject({ scheme: 'ed25519', official: true, refusal: null });
     expect(Object.values(PINNED_ROOT_KEYS).some((k) => k.alg === 'mldsa65-ed25519')).toBe(false);
   });
 
-  it('refuse a configured entry with an unknown algorithm instead of reading it as Ed25519', () => {
-    expect(rootKeysFor(DIR, `ed448:${v.ed25519RootKey}`, false).refusal).toMatch(/unknown key algorithm ed448/);
-    expect(rootKeysFor(DIR, `${v.ed25519RootKey},not a key`, false).refusal).toMatch(/can't be read/);
-    expect(rootKeysFor(DIR, `mldsa65-ed25519:${v.ed25519RootKey}`, false).refusal).toMatch(/1984 bytes/);
-    expect(rootKeysFor(DIR, `ed25519:${v.ed25519RootKey}`, false)).toMatchObject({ scheme: 'ed25519', refusal: null });
+  it('refuse a configured entry with an unknown algorithm instead of reading it as Ed25519', async () => {
+    expect((await rootKeysFor(DIR, `ed448:${v.ed25519RootKey}`, false)).refusal).toMatch(/"ed448:" is not a key algorithm this release knows; expected/);
+    expect((await rootKeysFor(DIR, `${v.ed25519RootKey},not a key`, false)).refusal).toMatch(/can't be read/);
+    expect((await rootKeysFor(DIR, `mldsa65-ed25519:${v.ed25519RootKey}`, false)).refusal).toMatch(/a mldsa65-ed25519 key is 1984/);
+    expect(await rootKeysFor(DIR, `ed25519:${v.ed25519RootKey}`, false)).toMatchObject({ scheme: 'ed25519', refusal: null });
+  });
+
+  it('say which form a hex, PEM or labelled entry is, and which one is expected', async () => {
+    const expected = /expected the base64 of a raw 32-byte Ed25519 public key, or mldsa65-ed25519:<base64>/;
+    const hex = Buffer.from(v.ed25519RootKey, 'base64').toString('hex');
+    const hexRefusal = (await rootKeysFor(DIR, hex, false)).refusal;
+    expect(hexRefusal).toMatch(/looks like hex/);
+    expect(hexRefusal).toMatch(expected);
+    const pem = `-----BEGIN PUBLIC KEY-----MCowBQYDK2VwAyEA${v.ed25519RootKey}-----END PUBLIC KEY-----`;
+    expect((await rootKeysFor(DIR, pem, false)).refusal).toMatch(/is a PEM block; expected/);
+    expect((await rootKeysFor(DIR, `main:${v.ed25519RootKey}`, false)).refusal).toMatch(/"main:" is not a key algorithm this release knows; expected/);
+  });
+
+  it('refuse a configured hybrid root whose Ed25519 half is weak', async () => {
+    const identity = new Uint8Array(32);
+    identity[0] = 1; // the identity point: of small order
+    const weak = Buffer.concat([Buffer.from(hybridRoot, 'base64').subarray(0, 1952), identity]).toString('base64');
+    expect((await rootKeysFor(DIR, `mldsa65-ed25519:${weak}`, false)).refusal).toMatch(/Ed25519 half that can't be a public key/);
+  });
+
+  it('refuse a self-hosted directory with no root key while post-quantum signatures are required', async () => {
+    expect(await rootKeysFor(DIR, null, false)).toMatchObject({ scheme: 'none', refusal: null });
+    expect((await rootKeysFor(DIR, null, true)).refusal).toMatch(/post-quantum signatures are required \(Require post-quantum signatures\), and no root key is configured.*EXTENSION_DIRECTORY_ROOT_KEYS/);
+    expect((await rootKeysFor(OFFICIAL_DIRECTORY, null, true)).refusal).toBeNull();
+    const { result } = await check({ configured: '', requirePostQuantum: true });
+    expect(result).toMatchObject({ status: 'invalid', reason: expect.stringContaining('no root key is configured') });
+    expect((await check({ configured: '', requirePostQuantum: false })).result).toEqual({ status: 'unsigned' });
   });
 });
 
@@ -211,6 +240,19 @@ describe('"Require post-quantum signatures"', () => {
     expect(new Date().toISOString()).toBe('2030-01-01T00:00:00.000Z');
     expect(requirePostQuantumSignatures('auto')).toBe(true);
     expect(requirePostQuantumSignatures(undefined)).toBe(true);
+  });
+
+  it('reads on, off and auto in any case, true and 1 as on, false and 0 as off, and anything else as on with an error', () => {
+    for (const value of ['on', 'ON', 'On', 'true', 'TRUE', '1', true, 1]) expect(parsePostQuantumSetting(value)).toEqual({ setting: 'on', error: null });
+    for (const value of ['off', 'OFF', 'false', '0', false, 0]) expect(parsePostQuantumSetting(value)).toEqual({ setting: 'off', error: null });
+    for (const value of ['auto', 'AUTO', '', undefined, null]) expect(parsePostQuantumSetting(value)).toEqual({ setting: 'auto', error: null });
+    const typo = parsePostQuantumSetting('yes please');
+    expect(typo.setting).toBe('on');
+    expect(typo.error).toMatch(/EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM is "yes please", which is none of auto, on or off/);
+    vi.useFakeTimers();
+    vi.setSystemTime(POST_QUANTUM_REQUIRED_FROM - 1);
+    expect(requirePostQuantumSignatures('yes please')).toBe(true);
+    expect(requirePostQuantumSignatures('OFF')).toBe(false);
   });
 
   it('follows the admin either way, before and after the date', () => {

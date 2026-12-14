@@ -23,8 +23,8 @@ vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn(async () => {}) }));
 vi.mock('@/lib/admin/config-manager', () => ({
   configManager: {
     ensureLoaded: vi.fn(async () => {}),
-    // A directory with no root keys: bundles install unsigned.
-    get: vi.fn((key: string) => (key === 'extensionDirectoryRootKeys' ? '' : 'https://extensions.test')),
+    // A directory with no root keys and post-quantum signatures not required: bundles install unsigned.
+    get: vi.fn((key: string) => (key === 'extensionDirectoryRootKeys' ? '' : key === 'extensionDirectoryRequirePostQuantum' ? 'off' : 'https://extensions.test')),
   },
 }));
 

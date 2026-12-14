@@ -22,7 +22,7 @@ import {
   suspiciousCode,
 } from '@/lib/extension-package';
 import { configManager } from '@/lib/admin/config-manager';
-import { checkBundleSignature, requirePostQuantumSignatures, rootKeysFor } from '@/lib/admin/directory-keys';
+import { checkBundleSignature, parsePostQuantumSetting, requirePostQuantumFromConfig, rootKeysFor } from '@/lib/admin/directory-keys';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { compareVersions } from '@/lib/version-compare';
 import { RELEASE_VERSION } from '@/lib/release-version';
@@ -63,13 +63,26 @@ import { invalidJsonBody } from '@/lib/api/responses';
 /** Query parameters the UI may pass on to the directory's list endpoint. */
 const FORWARDED = ['q', 'type', 'pluginType', 'tag', 'author', 'sort', 'order', 'page', 'perPage', 'featured'] as const;
 
-/** How the directory signs and whether "Require post-quantum signatures" refuses it, for the page's notice. */
-function directorySigning(directoryUrl: string) {
+/**
+ * How the directory signs, whether "Require post-quantum signatures" refuses
+ * it, and what in the configuration can't be read, for the page's notice: a
+ * broken setting shows as soon as the page opens, not only at an install.
+ */
+async function directorySigning(directoryUrl: string) {
   const entry = configManager.getAllWithSources().extensionDirectoryRequirePostQuantum;
-  const setting = entry?.value === 'on' || entry?.value === 'off' ? entry.value : 'auto';
-  const requirePostQuantum = requirePostQuantumSignatures(setting);
-  const trust = rootKeysFor(directoryUrl, configManager.get<string>('extensionDirectoryRootKeys'), requirePostQuantum);
-  return { scheme: trust.scheme, official: trust.official, requirePostQuantum, setting, settingSource: entry?.source ?? 'default' };
+  const { setting, error } = parsePostQuantumSetting(entry?.value);
+  const requirePostQuantum = requirePostQuantumFromConfig(entry?.value);
+  const trust = await rootKeysFor(directoryUrl, configManager.get<string>('extensionDirectoryRootKeys'), requirePostQuantum);
+  if (trust.refusal) logger.warn('Marketplace: installs from the directory are refused', { reason: trust.refusal });
+  return {
+    scheme: trust.scheme,
+    official: trust.official,
+    requirePostQuantum,
+    setting,
+    settingSource: entry?.source ?? 'default',
+    settingError: error,
+    refusal: trust.refusal,
+  };
 }
 
 /**
@@ -106,7 +119,7 @@ export async function GET(request: NextRequest) {
         channel: getDirectoryChannel(),
         appVersion: APP_VERSION || null,
         directoryUrl,
-        signing: directorySigning(directoryUrl),
+        signing: await directorySigning(directoryUrl),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -261,7 +274,7 @@ export async function POST(request: NextRequest) {
     const signature = await checkBundleSignature({
       directoryUrl,
       configuredRootKeys: configManager.get<string>('extensionDirectoryRootKeys'),
-      requirePostQuantum: requirePostQuantumSignatures(configManager.get<string>('extensionDirectoryRequirePostQuantum')),
+      requirePostQuantum: requirePostQuantumFromConfig(configManager.get<string>('extensionDirectoryRequirePostQuantum')),
       slug,
       version,
       kind: type,

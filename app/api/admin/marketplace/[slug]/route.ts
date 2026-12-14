@@ -3,7 +3,7 @@ import { requireAdminAuth } from '@/lib/admin/session';
 import { logger } from '@/lib/logger';
 import { openPackage, readManifest, readText } from '@/lib/extension-package';
 import { configManager } from '@/lib/admin/config-manager';
-import { checkBundleSignature, requirePostQuantumSignatures, type SignatureCheck } from '@/lib/admin/directory-keys';
+import { checkBundleSignature, requirePostQuantumFromConfig, type SignatureCheck } from '@/lib/admin/directory-keys';
 import { RELEASE_VERSION } from '@/lib/release-version';
 import {
   APP_VERSION,
@@ -143,7 +143,7 @@ export async function GET(
           signature = await checkBundleSignature({
             directoryUrl,
             configuredRootKeys: configManager.get<string>('extensionDirectoryRootKeys'),
-            requirePostQuantum: requirePostQuantumSignatures(configManager.get<string>('extensionDirectoryRequirePostQuantum')),
+            requirePostQuantum: requirePostQuantumFromConfig(configManager.get<string>('extensionDirectoryRequirePostQuantum')),
             slug,
             version: preview.version,
             kind: type,

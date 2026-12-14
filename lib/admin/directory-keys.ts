@@ -32,6 +32,7 @@ import { canonicalJson } from '@/lib/extension-package';
 import { isStoreUnavailableError } from '@/lib/shared-store';
 import { fromBase64, utf8 } from '@/lib/pqc/bytes';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
+import { logger } from '@/lib/logger';
 import { DIRECTORY_KEYRINGS_ID, directoryKeyringDocs } from './extension-store';
 
 export const OFFICIAL_DIRECTORY = 'https://extensions.bulwarkmail.org';
@@ -56,14 +57,46 @@ export const PINNED_ROOT_KEYS: Readonly<Record<string, RootKey>> = {
 /** The default of "Require post-quantum signatures" turns on at this moment. */
 export const POST_QUANTUM_REQUIRED_FROM = Date.UTC(2030, 0, 1);
 
+export interface PostQuantumSetting {
+  setting: 'auto' | 'on' | 'off';
+  /** Set when the value is none of those: it is then read as 'on' (fail closed). */
+  error: string | null;
+}
+
 /**
- * extensionDirectoryRequirePostQuantum: 'on', 'off', or 'auto' (the default):
- * off before POST_QUANTUM_REQUIRED_FROM, on from then.
+ * extensionDirectoryRequirePostQuantum as written: auto, on or off, in any
+ * case, also true/1 for on and false/0 for off (env values). Empty is auto.
+ * Anything else is a configuration error and reads as on, so a typo never
+ * turns the check off.
  */
-export function requirePostQuantumSignatures(setting: unknown, now: number = Date.now()): boolean {
+export function parsePostQuantumSetting(value: unknown): PostQuantumSetting {
+  if (value === undefined || value === null || value === '') return { setting: 'auto', error: null };
+  const text = String(value).trim().toLowerCase();
+  if (text === 'auto') return { setting: 'auto', error: null };
+  if (text === 'on' || text === 'true' || text === '1') return { setting: 'on', error: null };
+  if (text === 'off' || text === 'false' || text === '0') return { setting: 'off', error: null };
+  return {
+    setting: 'on',
+    error: `EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM is "${String(value).slice(0, 40)}", which is none of auto, on or off; until it is fixed, post-quantum signatures are required`,
+  };
+}
+
+/**
+ * Whether "Require post-quantum signatures" applies now: on, off, or for
+ * auto (the default) off before POST_QUANTUM_REQUIRED_FROM and on from then.
+ */
+export function requirePostQuantumSignatures(value: unknown, now: number = Date.now()): boolean {
+  const { setting } = parsePostQuantumSetting(value);
   if (setting === 'on') return true;
   if (setting === 'off') return false;
   return now >= POST_QUANTUM_REQUIRED_FROM;
+}
+
+/** requirePostQuantumSignatures for the configured value; a value that is none of the known ones is logged (it reads as on). */
+export function requirePostQuantumFromConfig(value: unknown): boolean {
+  const { error } = parsePostQuantumSetting(value);
+  if (error) logger.warn(`Marketplace: ${error}`);
+  return requirePostQuantumSignatures(value);
 }
 
 const STATEMENT_TYPE = 'https://extensions.bulwarkmail.org/release/v1';
@@ -111,19 +144,25 @@ async function hybridVerify(publicKeyB64: string, data: string, signatureB64: st
 export interface DirectoryTrust {
   /** The roots its keyring may be signed by: only hybrid ones when `scheme` is 'hybrid'. */
   roots: Record<string, RootKey>;
-  /** 'hybrid': keyring and signature v2 only. 'ed25519': v1. 'none': no root keys, bundles install unsigned. */
+  /** 'hybrid': keyring and signature v2 only. 'ed25519': v1. 'none': no root keys, bundles install unsigned unless refused. */
   scheme: 'hybrid' | 'ed25519' | 'none';
   official: boolean;
   /** Set when nothing from this directory may be installed, and why. */
   refusal: string | null;
 }
 
+const EXPECTED_ROOT_KEY = 'expected the base64 of a raw 32-byte Ed25519 public key, or mldsa65-ed25519:<base64> for a post-quantum root key';
+
 /**
  * One entry of extensionDirectoryRootKeys: `mldsa65-ed25519:<base64>`,
  * `ed25519:<base64>`, or base64 alone for Ed25519 as before. Any other
- * `<alg>:` is refused, never read as Ed25519.
+ * `<alg>:` is refused, never read as Ed25519. A hybrid root is checked like
+ * any hybrid key: canonical, 1984 bytes, an Ed25519 half that isn't weak.
+ * The messages say which form was found and which is expected.
  */
-function parseRootKey(entry: string): { keyId: string; key: RootKey } | string {
+async function parseRootKey(entry: string): Promise<{ keyId: string; key: RootKey } | string> {
+  const shown = entry.length > 24 ? `${entry.slice(0, 24)}...` : entry;
+  if (entry.includes('-----BEGIN')) return `${shown} is a PEM block; ${EXPECTED_ROOT_KEY}`;
   const colon = entry.indexOf(':');
   const alg = colon >= 0 ? entry.slice(0, colon) : ALG_ED25519;
   const text = colon >= 0 ? entry.slice(colon + 1) : entry;
@@ -132,32 +171,36 @@ function parseRootKey(entry: string): { keyId: string; key: RootKey } | string {
     try {
       raw = fromBase64(text);
     } catch {
-      return `${entry.slice(0, 40)}... is not canonical base64`;
+      return `${shown} is not canonical base64; ${EXPECTED_ROOT_KEY}`;
     }
-    if (raw.length !== HYBRID_KEY_BYTES) return `a ${ALG_MLDSA65_ED25519} key is ${HYBRID_KEY_BYTES} bytes`;
+    if (raw.length !== HYBRID_KEY_BYTES) return `${shown} is ${raw.length} bytes, a ${ALG_MLDSA65_ED25519} key is ${HYBRID_KEY_BYTES}`;
+    const { isAcceptableCompositePublicKey } = await import('@/lib/pqc/signature');
+    if (!(await isAcceptableCompositePublicKey(raw))) return `${shown} has an Ed25519 half that can't be a public key (not canonical, of small order or with a torsion part)`;
     return { keyId: keyIdOf(raw), key: { alg, publicKey: text } };
   }
   if (alg === ALG_ED25519) {
+    if (/^(?:[0-9a-f]{2})+$/i.test(text) && text.length !== 44) return `${shown} looks like hex; ${EXPECTED_ROOT_KEY}`;
     const raw = Buffer.from(text, 'base64');
-    if (raw.length !== ED25519_KEY_BYTES) return `${entry.slice(0, 40)} is not a base64 Ed25519 key`;
+    if (raw.length !== ED25519_KEY_BYTES) return `${shown} is not a 32-byte key; ${EXPECTED_ROOT_KEY}`;
     return { keyId: keyIdOf(raw), key: { alg, publicKey: text } };
   }
-  return `unknown key algorithm ${alg.slice(0, 40)}`;
+  return `"${alg.slice(0, 24)}:" is not a key algorithm this release knows; ${EXPECTED_ROOT_KEY}`;
 }
 
 /**
  * The root keys and the scheme a directory is held to: the pinned roots for
  * the official directory (only the hybrid ones once one is pinned), plus the
  * configured ones. Any hybrid root holds the directory to v2 and leaves the
- * Ed25519 roots out. A custom directory with only Ed25519 roots is refused
- * when `requirePostQuantum` is on. `pinned` is for the tests.
+ * Ed25519 roots out. With `requirePostQuantum` on, a custom directory with
+ * only Ed25519 roots, or with none, is refused: every install must then be
+ * checked with a hybrid signature. `pinned` is for the tests.
  */
-export function rootKeysFor(
+export async function rootKeysFor(
   directoryUrl: string,
   configured: string | undefined | null,
   requirePostQuantum: boolean,
   pinned: Readonly<Record<string, RootKey>> = PINNED_ROOT_KEYS,
-): DirectoryTrust {
+): Promise<DirectoryTrust> {
   const official = new URL(directoryUrl).origin === OFFICIAL_DIRECTORY;
   const keys: Record<string, RootKey> = {};
   if (official) {
@@ -165,7 +208,7 @@ export function rootKeysFor(
     Object.assign(keys, Object.fromEntries(pinnedHybrid.length > 0 ? pinnedHybrid : Object.entries(pinned)));
   }
   for (const part of (configured ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
-    const parsed = parseRootKey(part);
+    const parsed = await parseRootKey(part);
     if (typeof parsed === 'string') {
       return { roots: {}, scheme: 'none', official, refusal: `the configured root keys (EXTENSION_DIRECTORY_ROOT_KEYS) can't be read: ${parsed}` };
     }
@@ -173,14 +216,19 @@ export function rootKeysFor(
   }
   const hybrid = Object.entries(keys).filter(([, k]) => k.alg === ALG_MLDSA65_ED25519);
   if (hybrid.length > 0) return { roots: Object.fromEntries(hybrid), scheme: 'hybrid', official, refusal: null };
-  if (Object.keys(keys).length === 0) return { roots: {}, scheme: 'none', official, refusal: null };
+  if (Object.keys(keys).length === 0) {
+    const refusal = !official && requirePostQuantum
+      ? 'post-quantum signatures are required (Require post-quantum signatures), and no root key is configured for this directory: add its mldsa65-ed25519:<base64> root key to EXTENSION_DIRECTORY_ROOT_KEYS'
+      : null;
+    return { roots: {}, scheme: 'none', official, refusal };
+  }
   const refusal = !official && requirePostQuantum
-    ? 'the directory signs with Ed25519 only, and post-quantum signatures are required (Require post-quantum signatures)'
+    ? 'the directory signs with Ed25519 only, and post-quantum signatures are required (Require post-quantum signatures): add its mldsa65-ed25519:<base64> root key to EXTENSION_DIRECTORY_ROOT_KEYS'
     : null;
   return { roots: keys, scheme: 'ed25519', official, refusal };
 }
 
-interface KeyringKey { keyId: string; alg?: string; publicKey: string; status: 'active' | 'retired' | 'revoked' }
+interface KeyringKey { keyId: string; alg?: string; publicKey: string; status: string }
 interface Keyring { _type: string; rootKeyId: string; issuedAt: string; keys: KeyringKey[]; signature: string }
 interface KeyringV2 { _type: string; rootKeyId: string; issuedAt: string; keys: KeyringKey[]; signature: { alg: string; value: string } }
 
@@ -229,11 +277,29 @@ export function clearKeyringCache(): void {
   keyringCache.clear();
 }
 
-/** JSON from the directory, refused past MAX_DOCUMENT_BYTES. */
+/** JSON from the directory, refused as soon as it passes MAX_DOCUMENT_BYTES, before the rest is read. */
 async function readDocument(res: Response): Promise<unknown> {
-  const text = await res.text();
-  if (text.length > MAX_DOCUMENT_BYTES) throw new Error('the directory answered with a document that is too large');
-  return JSON.parse(text);
+  const tooLarge = () => new Error('the directory answered with a document that is too large');
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_DOCUMENT_BYTES) {
+    await res.body?.cancel().catch(() => {});
+    throw tooLarge();
+  }
+  if (!res.body) return JSON.parse(await res.text());
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_DOCUMENT_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
 type Scheme = 'ed25519' | 'hybrid';
@@ -305,7 +371,7 @@ export type SignatureCheck =
 interface BundleOpts {
   directoryUrl: string;
   configuredRootKeys?: string | null;
-  /** The admin's "Require post-quantum signatures", resolved: requirePostQuantumSignatures(setting). */
+  /** The admin's "Require post-quantum signatures", resolved: requirePostQuantumSignatures(value). */
   requirePostQuantum: boolean;
   slug: string;
   version: string;
@@ -351,11 +417,21 @@ async function keysOrReason(opts: BundleOpts, scheme: Scheme, roots: Record<stri
   }
 }
 
-/** The listed, unrevoked key that signed, or why there is none. */
-function signingKey(keys: KeyringKey[], keyId: string): KeyringKey | string {
+/**
+ * The listed key that signed, or why it may not. A status this release
+ * doesn't know is refused. `retired` is accepted in the Ed25519 keyring (the
+ * directory re-signs every served version when its worker starts, and old
+ * webmails always took it) and refused in keyring v2: a statement doesn't
+ * carry when it was signed, so "signed before it was retired" can't be told
+ * from a signature made later with a leaked retired key. The directory keeps
+ * the old key active until every version carries the new key's signature.
+ */
+function signingKey(keys: KeyringKey[], keyId: string, scheme: Scheme): KeyringKey | string {
   const key = keys.find((k) => k.keyId === keyId);
   if (!key) return `signed with an unknown key (${keyId})`;
   if (key.status === 'revoked') return `signed with a revoked key (${keyId})`;
+  if (key.status === 'retired' && scheme === 'hybrid') return `signed with a retired key (${keyId}): the directory has to sign this version again with its current key`;
+  if (key.status !== 'active' && key.status !== 'retired') return `signed with a key of unknown status (${keyId})`;
   return key;
 }
 
@@ -384,7 +460,7 @@ async function checkEd25519(opts: BundleOpts, roots: Record<string, RootKey>): P
   if (typeof statement === 'string') return { status: 'invalid', reason: statement };
   const keys = await keysOrReason(opts, 'ed25519', roots);
   if (!Array.isArray(keys)) return keys;
-  const key = signingKey(keys, keyId);
+  const key = signingKey(keys, keyId, 'ed25519');
   if (typeof key === 'string') return { status: 'invalid', reason: key };
   if (!ed25519Verify(key.publicKey, text, signature)) return { status: 'invalid', reason: 'the signature does not match' };
   return matchStatement(statement, keyId, opts);
@@ -418,7 +494,7 @@ async function checkHybrid(opts: BundleOpts, roots: Record<string, RootKey>): Pr
 
   const keys = await keysOrReason(opts, 'hybrid', roots);
   if (!Array.isArray(keys)) return keys;
-  const key = signingKey(keys, doc.keyId);
+  const key = signingKey(keys, doc.keyId, 'hybrid');
   if (typeof key === 'string') return { status: 'invalid', reason: key };
   if (key.alg !== ALG_MLDSA65_ED25519 || !(await hybridVerify(key.publicKey, text, doc.signature, SIGNATURE_CONTEXTS.directoryRelease))) {
     return { status: 'invalid', reason: 'the signature does not match' };
@@ -431,7 +507,7 @@ async function checkHybrid(opts: BundleOpts, roots: Record<string, RootKey>): Pr
  * must sign it in the scheme rootKeysFor holds it to; one without may not.
  */
 export async function checkBundleSignature(opts: BundleOpts): Promise<SignatureCheck> {
-  const trust = rootKeysFor(opts.directoryUrl, opts.configuredRootKeys, opts.requirePostQuantum);
+  const trust = await rootKeysFor(opts.directoryUrl, opts.configuredRootKeys, opts.requirePostQuantum);
   if (trust.refusal) return { status: 'invalid', reason: trust.refusal };
   if (trust.scheme === 'none') return { status: 'unsigned' };
   return trust.scheme === 'hybrid' ? checkHybrid(opts, trust.roots) : checkEd25519(opts, trust.roots);
