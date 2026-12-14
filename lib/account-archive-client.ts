@@ -85,16 +85,19 @@ export async function restoreArchive(archived: ArchivedAccount[], rememberMeAllo
   const active = accounts.accounts.find(a => a.id === accounts.activeAccountId);
   const rememberMe = rememberMeAllowed && !!active?.rememberMe;
   const result = restoreAccounts(archived);
-  let signedIn = 0, signInFailed = 0;
+  let signedIn = 0, signInFailed = 0, serverTooOld = 0;
   for (const entry of archived) {
     if (!entry.password) continue;
     const id = generateAccountId(entry.username, entry.serverUrl);
     const account = useAccountStore.getState().getAccountById(id);
     if (!account || account.authMode !== 'basic' || useAuthStore.getState().getClientForAccount(id)) continue;
-    if (await useAuthStore.getState().signInRestoredAccount(id, entry.password, rememberMe)) signedIn++;
+    const outcome = await useAuthStore.getState().signInRestoredAccount(id, entry.password, rememberMe);
+    if (outcome === true) signedIn++;
     else signInFailed++;
+    // Its server is too old for Bulwark: the summary says so, not only that it failed.
+    if (outcome === 'server_too_old') serverTooOld++;
   }
   const waiting = archived.filter(e => useAccountStore.getState()
     .getAccountById(generateAccountId(e.username, e.serverUrl))?.awaitingSignIn).length;
-  return { ...result, signedIn, signInFailed, waiting };
+  return { ...result, signedIn, signInFailed, serverTooOld, waiting };
 }

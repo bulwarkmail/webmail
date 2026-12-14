@@ -24,12 +24,13 @@ export function archiveErrorText(t: BackupT, err: unknown): string {
   return t(`errors.${KNOWN_ERRORS.includes(code) ? code : 'storage_failed'}`);
 }
 
-/** What a restore did, in one status line. */
-export function restoreSummary(t: BackupT, result: Awaited<ReturnType<typeof restoreArchive>>): string {
+/** What a restore did, in one status line. `tLoginError` is `login.error`. */
+export function restoreSummary(t: BackupT, tLoginError: BackupT, result: Awaited<ReturnType<typeof restoreArchive>>): string {
   return [
     t(result.waiting ? 'restored' : 'restored_signed_in', result),
     result.signedIn ? t('signed_in', { count: result.signedIn }) : '',
     result.signInFailed ? t('sign_in_failed', { count: result.signInFailed }) : '',
+    result.serverTooOld ? tLoginError('server_too_old') : '',
     result.skipped ? t('skipped', { count: result.skipped }) : '',
   ].join(' ').trim();
 }
@@ -37,6 +38,7 @@ export function restoreSummary(t: BackupT, result: Awaited<ReturnType<typeof res
 /** Save this browser's account list, encrypted, under the active account; restore it on another device. */
 export function AccountArchiveSettings() {
   const t = useTranslations('settings.account.backup');
+  const tLoginError = useTranslations('login.error');
   const tCommon = useTranslations('common');
   const id = useId();
   const username = useAuthStore(s => s.username);
@@ -89,7 +91,7 @@ export function AccountArchiveSettings() {
   const restore = () => run(async () => {
     const envelope = await fetchArchive(owner);
     if (!envelope) { setSaved(false); throw new Error('storage_failed'); }
-    return restoreSummary(t, await restoreArchive(await decryptArchive(owner, envelope, password), rememberMeEnabled));
+    return restoreSummary(t, tLoginError, await restoreArchive(await decryptArchive(owner, envelope, password), rememberMeEnabled));
   });
   const remove = async () => {
     const ok = await confirm({

@@ -8,7 +8,10 @@ vi.mock('@/lib/jmap/client', () => {
   class JMAPClient {
     constructor(public serverUrl: string, public username: string, public password: string) {}
     static withBearer() { throw new Error('not used'); }
-    async connect() { if (this.password === 'wrong') throw new Error('Authentication failed'); }
+    async connect() {
+      if (this.password === 'wrong') throw new Error('Authentication failed');
+      if (this.password === 'on-0.16') throw new Error('STALWART_TOO_OLD');
+    }
     getSessionUsername() { return this.username; }
     getUsername() { return this.username; }
     async getIdentities() { return [{ id: 'a', email: this.username, name: this.username, mayDelete: false }]; }
@@ -129,6 +132,9 @@ it('signs in to a restored account with its saved password without leaving the a
   const active = useAuthStore.getState().activeAccountId;
 
   expect(await useAuthStore.getState().signInRestoredAccount(alice, 'wrong', true)).toBe(false);
+  expect(useAccountStore.getState().getAccountById(alice)?.awaitingSignIn).toBe(true);
+  // A server too old for Bulwark is named, not just a failed sign-in.
+  expect(await useAuthStore.getState().signInRestoredAccount(alice, 'on-0.16', true)).toBe('server_too_old');
   expect(useAccountStore.getState().getAccountById(alice)?.awaitingSignIn).toBe(true);
 
   expect(await useAuthStore.getState().signInRestoredAccount(alice, 'alice-pw', true)).toBe(true);

@@ -63,6 +63,12 @@ describe('restoreArchive', () => {
     expect(result).toMatchObject({ added: 3, signedIn: 1, signInFailed: 1, waiting: 2 });
   });
 
+  it('counts the accounts whose server is too old for Bulwark', async () => {
+    auth.signIn.mockImplementation(async (_id: string, password: string) => (password === 'old' ? 'server_too_old' : false));
+    const result = await restoreArchive([entry('a@example.com', 'old'), entry('b@example.com', 'stale')], true);
+    expect(result).toMatchObject({ signedIn: 0, signInFailed: 2, serverTooOld: 1 });
+  });
+
   it('remembers the restored sign-ins only when the restoring account is remembered', async () => {
     auth.signIn.mockResolvedValue(true);
     const owner = add('owner@example.com', 'basic');
