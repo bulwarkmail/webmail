@@ -46,7 +46,7 @@ async function modules() {
   };
 }
 
-const entry = (id: string, code = BUNDLES[id]) => ({ id, name: id, version: '1.0.0', author: 'a', description: '', type: 'hook', enabled: true, entrypoint: 'index.js', permissions: ['email:read'], bundleHash: sha256(code), installedAt: 'x', updatedAt: 'x' });
+const entry = (id: string, code = BUNDLES[id]) => ({ id, name: id, version: '1.0.0', author: 'a', description: '', type: 'hook', enabled: true, entrypoint: 'index.js', permissions: ['ui:toolbar'], bundleHash: sha256(code), installedAt: 'x', updatedAt: 'x' });
 
 function writeRegistry(entries: Array<ReturnType<typeof entry>>) {
   writeFileSync(path.join(plugins, 'registry.json'), JSON.stringify({ plugins: entries }));
@@ -281,7 +281,7 @@ describe('keys from *_FILE variables', () => {
     expect(existsSync(marker())).toBe(false);
     const { refused } = await backfill.pluginSigningStatus();
     expect(refused.map((p) => [p.id, p.reason])).toEqual([['alpha', 'it has no signature'], ['beta', 'it has no signature'], ['gamma', 'it has no signature']]);
-    expect(refused[0].details).toMatchObject({ version: '1.0.0', tier: null, permissions: ['email:read'], bundleHash: sha256(BUNDLES.alpha) });
+    expect(refused[0].details).toMatchObject({ version: '1.0.0', tier: null, permissions: ['ui:toolbar'], bundleHash: sha256(BUNDLES.alpha) });
   });
 
   it('signs nothing when the hybrid key in the config dir is deleted while the Ed25519 key is external', async () => {
@@ -334,7 +334,7 @@ describe('what a refused plugin was signed as', () => {
     const { backfill } = await modules();
     const [alpha] = (await backfill.pluginSigningStatus()).refused;
     expect(alpha.id).toBe('alpha');
-    expect(alpha.details?.signedAs).toMatchObject({ version: '1.0.0', tier: null, permissions: ['email:read'], bundleHash: sha256(BUNDLES.alpha) });
+    expect(alpha.details?.signedAs).toMatchObject({ version: '1.0.0', tier: null, permissions: ['ui:toolbar'], bundleHash: sha256(BUNDLES.alpha) });
     expect(alpha.details).toMatchObject({ tier: 'privileged', permissions: ['crypto:full', 'email:read', 'email:send'] });
     expect(alpha.details?.changes).toEqual(['tier', 'permissions']);
   });
@@ -388,8 +388,8 @@ describe('what a refused plugin was signed as', () => {
 describe('signing several plugins at once', () => {
   beforeEach(() => installedWithoutSignatures());
 
-  it('takes default plugins that only read and show something, and reach nothing beyond the app', async () => {
-    writeRegistry([{ ...entry('alpha'), permissions: ['email:read', 'contacts:read', 'ui:toolbar', 'ui:sidebar-widget', 'compose:open'] } as never, entry('beta'), entry('gamma')]);
+  it('takes default plugins that receive no user data, and reach nothing beyond the app', async () => {
+    writeRegistry([{ ...entry('alpha'), permissions: ['ui:toolbar', 'ui:sidebar-widget', 'ui:email-banner', 'compose:open', 'ui:observe'] } as never, entry('beta'), entry('gamma')]);
     const { backfill } = await modules();
     const { refused } = await backfill.pluginSigningStatus();
     expect(refused.map((p) => [p.id, p.details?.record, p.details?.bulk])).toEqual([
@@ -403,6 +403,12 @@ describe('signing several plugins at once', () => {
     ['a plugin with API paths', { apiPostPaths: ['/api/contacts'] }],
     ['a plugin with credentials', { credentials: { k: { label: 'K', scope: 'admin', inject: { type: 'bearer' }, secretKey: 's', origin: 'https://api.example' } } }],
     ['a plugin with an embed', { frameOrigins: ['https://evil.example'] }],
+    ['a plugin that reads mail', { permissions: ['ui:toolbar', 'email:read'] }],
+    ['a plugin that reads contacts', { permissions: ['contacts:read'] }],
+    ['a plugin that reads settings', { permissions: ['settings:read'] }],
+    ['a plugin that sees the user name at sign-in', { permissions: ['auth:observe'] }],
+    ['a plugin that sees shortcut keys', { permissions: ['ui:keyboard'] }],
+    ['a plugin that sees toasts', { permissions: ['ui:notifications'] }],
     ['a plugin that sends mail', { permissions: ['email:read', 'email:send'] }],
     ['a plugin that writes filters', { permissions: ['email:read', 'filters:write'] }],
     ['a plugin with a permission this version does not know', { permissions: ['email:read', 'email:teleport'] }],
@@ -416,6 +422,24 @@ describe('signing several plugins at once', () => {
     expect(existsSync(path.join(plugins, 'beta.sig'))).toBe(false);
     // On its own it can be signed.
     await expect(backfill.signAsInstalled([{ id: 'alpha', statement: refused.find((p) => p.id === 'alpha')!.details!.statement }])).resolves.toHaveLength(1);
+  });
+});
+
+// external-link-warning gets links:check by its id without listing it (permissions.ts): that
+// counts for bulk signing and shows in its row.
+describe('a plugin that gets a permission by its id', () => {
+  it('is signed on its own, and its row names what it gets', async () => {
+    installedWithoutSignatures();
+    const code = 'module.exports = { activate() { return "links"; } };';
+    writeFileSync(path.join(plugins, 'external-link-warning.js'), code);
+    writeRegistry([entry('alpha'), { ...entry('alpha', code), id: 'external-link-warning', name: 'Link warning', permissions: [] } as never]);
+    const { backfill } = await modules();
+    const { refused } = await backfill.pluginSigningStatus();
+    const links = refused.find((p) => p.id === 'external-link-warning')!;
+    expect(links.details).toMatchObject({ permissions: [], grantedById: ['links:check'], bulk: false, changes: [] });
+    expect(refused.find((p) => p.id === 'alpha')?.details).toMatchObject({ grantedById: [], bulk: true });
+    await expect(backfill.signAsInstalled(refused.map((p) => ({ id: p.id, statement: p.details!.statement }))))
+      .rejects.toMatchObject({ status: 409, message: expect.stringMatching(/external-link-warning needs to be signed on its own/) });
   });
 });
 
@@ -582,7 +606,7 @@ describe('an install and an uninstall', () => {
     const code = 'module.exports = { activate() { return "delta"; } };';
     await registry.savePlugin({ ...entry('alpha', code), id: 'delta', name: 'delta' } as never, code);
     const stored = (await signatures.readHybridSignature('delta'))!;
-    expect(JSON.parse(stored.statement!)).toEqual({ id: 'delta', version: '1.0.0', bundleHash: sha256(code), tier: null, permissions: ['email:read'], httpOrigins: [], apiPostPaths: [], frameOrigins: [], credentials: null });
+    expect(JSON.parse(stored.statement!)).toEqual({ id: 'delta', version: '1.0.0', bundleHash: sha256(code), tier: null, permissions: ['ui:toolbar'], httpOrigins: [], apiPostPaths: [], frameOrigins: [], credentials: null });
 
     await registry.deletePlugin('delta');
     expect(existsSync(path.join(plugins, 'delta.sig'))).toBe(false);

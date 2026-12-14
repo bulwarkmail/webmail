@@ -45,6 +45,7 @@ import {
 } from './plugin-bundle-signatures';
 import { canonicalCredentials, parseStatement } from '@/lib/plugin-sandbox/bundle-statement';
 import type { Permission } from '@/lib/plugin-types';
+import { grantedWithoutManifest } from '@/lib/plugin-sandbox/permissions';
 import { BACKFILL_MARKER_ID, BACKFILL_MARKER_KV, type KeySource } from './plugin-signing';
 
 interface Marker {
@@ -210,6 +211,11 @@ export interface RefusedPlugin {
     changes: ShapeField[];
     /** Whether it may be signed together with others (mayBeSignedTogether). */
     bulk: boolean;
+    /**
+     * What an admin-installed plugin of this id gets without listing it
+     * (permissions.ts). Not in a signature, but it counts for `bulk`.
+     */
+    grantedById: Permission[];
   };
 }
 
@@ -292,35 +298,21 @@ async function signatureRecord(plugin: ServerPlugin, code: string): Promise<{ re
 }
 
 /**
- * What each permission lets a plugin do, for signing several plugins at once.
- * `together`: it only reads or shows something; on its own, in the strict
- * sandbox without embeds, web origins, API paths or credentials, it can't
- * get anything out. `alone`: it sends, writes, changes the account or what
- * the user sees, or needs the privileged tier; such a plugin is signed on its
- * own, after the admin read its row. A permission added to ALL_PERMISSIONS
- * has to be sorted here before this compiles; a name this table doesn't know
- * counts as `alone`.
+ * Which permissions a plugin may hold and still be signed together with
+ * others, for "Sign as installed". `together`: it shows something or opens
+ * the composer for the user, and receives no user data. `alone`: it receives
+ * the user's data, sends, writes, changes the account or what the user sees,
+ * or needs the privileged tier; such a plugin is signed on its own, after the
+ * admin read its row. Data a plugin can read can leave the app without any
+ * permission (api.ui.openExternalUrl opens any http(s) address on the user's
+ * next click), so reading counts as `alone`. A slot's content props are gated
+ * by the data permissions (lib/plugin-slot-catalog.ts), so a `ui:*` slot
+ * permission alone hands the plugin no user data. A permission added to
+ * ALL_PERMISSIONS has to be sorted here before this compiles; a name this
+ * table doesn't know counts as `alone`.
  */
 const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
-  // Reads.
-  'email:read': 'together',
-  'email:blob-read': 'together',
-  'compose:read': 'together',
-  'compose:check': 'together',
-  'calendar:read': 'together',
-  'contacts:read': 'together',
-  'files:read': 'together',
-  'identity:read': 'together',
-  'filters:read': 'together',
-  'tasks:read': 'together',
-  'templates:read': 'together',
-  'vacation:read': 'together',
-  'settings:read': 'together',
-  'security:read': 'together',
-  'account:read': 'together',
-  'directory:read': 'together',
-  'auth:observe': 'together',
-  // Shows something in the app, or opens the composer for the user to send.
+  // Shows something, or opens the composer for the user to send; receives no user data.
   'compose:open': 'together',
   'app:lifecycle': 'together',
   'ui:observe': 'together',
@@ -331,7 +323,6 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'ui:contact-cryptokeys': 'together',
   'ui:email-details': 'together',
   'ui:download-file': 'together',
-  'ui:notifications': 'together',
   'ui:notices': 'together',
   'ui:message-list-tabs': 'together',
   'ui:composer-toolbar': 'together',
@@ -340,7 +331,6 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'ui:settings-section': 'together',
   'ui:context-menu': 'together',
   'ui:navigation-rail': 'together',
-  'ui:keyboard': 'together',
   'ui:calendar-action': 'together',
   'ui:message-list': 'together',
   'ui:contacts': 'together',
@@ -349,6 +339,31 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
   'ui:commands': 'together',
   'ui:app-page': 'together',
   'ui:side-panel': 'together',
+  // Receives the user's data.
+  'email:read': 'alone',
+  'email:blob-read': 'alone',
+  'compose:read': 'alone',
+  'compose:check': 'alone',
+  'calendar:read': 'alone',
+  'contacts:read': 'alone',
+  'files:read': 'alone',
+  'identity:read': 'alone',
+  'filters:read': 'alone',
+  'tasks:read': 'alone',
+  'templates:read': 'alone',
+  'vacation:read': 'alone',
+  // Trusted senders' addresses, tag names.
+  'settings:read': 'alone',
+  // The display name.
+  'security:read': 'alone',
+  'account:read': 'alone',
+  'directory:read': 'alone',
+  // The username (an address) at sign-in.
+  'auth:observe': 'alone',
+  // Toasts' text: an event's title, another plugin's message.
+  'ui:notifications': 'alone',
+  // The keys of the app's shortcuts as the user presses them.
+  'ui:keyboard': 'alone',
   // Sends or moves data out.
   'email:send': 'alone',
   'email:raw-send': 'alone',
@@ -385,7 +400,7 @@ const SIGNING_TOGETHER: Record<Permission, 'together' | 'alone'> = {
 /**
  * Whether a plugin may be signed together with others, without a question of
  * its own: the default tier, no embeds, web origins, API paths or
- * credentials, and only permissions that read or show something
+ * credentials, and only permissions that receive no user data
  * (SIGNING_TOGETHER). Everything else needs the admin to read its row.
  */
 function mayBeSignedTogether(shape: PluginShape): boolean {
@@ -423,8 +438,10 @@ async function refusalOf(plugin: ServerPlugin): Promise<RefusedPlugin | null> {
   const changes: ShapeField[] = signed
     ? changedFields(signed.shape, now, signed.credentials, plugin.credentials)
     : record.kind === 'none' && record.ed25519 === 'mismatch' ? ['code'] : [];
-  const bulk = record.kind === 'none' && changes.length === 0 && mayBeSignedTogether(now);
-  return { ...base, details: { ...now, statement: statementFor(plugin, code), record, signedAs: signed?.shape ?? null, changes, bulk } };
+  // What the plugin gets by its id counts like what it lists.
+  const grantedById = grantedWithoutManifest(plugin.id).filter((p) => !now.permissions.includes(p));
+  const bulk = record.kind === 'none' && changes.length === 0 && mayBeSignedTogether({ ...now, permissions: [...now.permissions, ...grantedById] });
+  return { ...base, details: { ...now, statement: statementFor(plugin, code), record, signedAs: signed?.shape ?? null, changes, bulk, grantedById } };
 }
 
 /** A plugin could not be signed as installed; the message says which and why. */

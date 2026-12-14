@@ -21,6 +21,11 @@ const PREDATING_MANIFESTS: ReadonlyMap<string, readonly Permission[]> = new Map(
   ['external-link-warning', ['links:check']],
 ]);
 
+/** What an admin-installed plugin of this id gets without listing it (the signing page counts it too). */
+export function grantedWithoutManifest(id: string): readonly Permission[] {
+  return PREDATING_MANIFESTS.get(id) ?? [];
+}
+
 /**
  * Whether `plugin` may use `perm`: the manifest must declare it, and an
  * admin must have installed the plugin (managed) or the user must have

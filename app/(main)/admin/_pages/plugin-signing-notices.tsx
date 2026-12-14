@@ -37,6 +37,7 @@ interface Question {
 interface Props {
   status: PluginSigningStatus | null;
   reload: () => void;
+  /** The page's confirm dialog (useConfirmDialog). */
   ask: (question: Question) => boolean | Promise<boolean>;
   setMessage: (message: { type: 'success' | 'error'; text: string } | null) => void;
 }
@@ -93,7 +94,7 @@ function useDescribe() {
 }
 
 /** One plugin shape in plain words, with the fields that changed marked. */
-function Shape({ label, shape, changes, testId }: { label: string; shape: PluginShape; changes: ShapeField[]; testId: string }) {
+function Shape({ label, shape, changes, testId, byId = [] }: { label: string; shape: PluginShape; changes: ShapeField[]; testId: string; byId?: string[] }) {
   const describe = useDescribe();
   const changed = (field: ShapeField) => changes.includes(field);
   const part = (field: ShapeField, text: string) => (
@@ -107,6 +108,7 @@ function Shape({ label, shape, changes, testId }: { label: string; shape: Plugin
       {part('version', `Version ${shape.version}.`)}{' '}
       {part('tier', `${describe.tier(shape)}.`)}{' '}
       {part('permissions', `Permissions: ${describe.permissions(shape)}.`)}{' '}
+      {byId.length > 0 && <>{`Also by its id: ${describe.permissions({ ...shape, permissions: byId })}.`}{' '}</>}
       {part('httpOrigins', `Web origins: ${listed(shape.httpOrigins)}.`)}{' '}
       {part('apiPostPaths', `API paths: ${listed(shape.apiPostPaths)}.`)}{' '}
       {part('frameOrigins', `Embeds: ${listed(shape.frameOrigins)}.`)}{' '}
@@ -128,7 +130,7 @@ function RefusedRow({ plugin, signing, onSign }: { plugin: RefusedPlugin; signin
           {d.signedAs
             ? <Shape label={recordText(d.record)} shape={d.signedAs} changes={[]} testId="plugin-signing-signed-as" />
             : <p data-testid="plugin-signing-signed-as" className="mt-1 text-muted-foreground">{recordText(d.record)}</p>}
-          <Shape label="Now:" shape={d} changes={d.changes} testId="plugin-signing-now" />
+          <Shape label="Now:" shape={d} changes={d.changes} testId="plugin-signing-now" byId={d.grantedById} />
           <Button className="mt-2" variant="outline" size="xs" disabled={signing} onClick={() => onSign([plugin])}>
             Sign as installed
           </Button>
@@ -146,7 +148,7 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
   if (status.state === 'broken') return <Notice id="plugin-signing-broken-banner" text={`Plugin signing doesn't work: ${status.message}`} />;
 
   // Signed together only what the server marks for it (RefusedPlugin.bulk): no signature files, the
-  // default tier, nothing beyond the app, and permissions that only read or show something.
+  // default tier, nothing beyond the app, and permissions that hand the plugin no user data.
   const bulk = status.refused.filter((p) => p.details?.bulk);
   /** Everything a signature would cover that reaches beyond the app, in words. */
   const inWords = (p: RefusedPlugin) => {
@@ -157,7 +159,8 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
       d.apiPostPaths.length > 0 ? ` API paths: ${d.apiPostPaths.join(', ')}.` : '',
       d.credentials.length > 0 ? ` Credentials: ${d.credentials.join(', ')}.` : '',
     ].join('');
-    return `${p.name}: ${describe.tier(d)}. Permissions: ${describe.permissions(d)}.${reach}`;
+    const byId = (d.grantedById ?? []).length > 0 ? ` Also by its id: ${describe.permissions({ ...d, permissions: d.grantedById })}.` : '';
+    return `${p.name}: ${describe.tier(d)}. Permissions: ${describe.permissions(d)}.${byId}${reach}`;
   };
 
   /** The question for one plugin that is not signed together with others: why it needs reading. */
@@ -190,8 +193,8 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
     const question: Question = plugins.length === 1
       ? oneQuestion(plugins[0])
       : {
-          title: `Sign ${plugins.length} plugins as installed?`,
-          message: `${plugins.map(inWords).join(' ')} Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade to this version.`,
+          title: `Sign ${plugins.length} plugins without access to user data as installed?`,
+          message: `${plugins.map(inWords).join(' ')} None of them reads mail, contacts, files or settings, sends anything or reaches beyond the app. Bulwark then vouches for them, and browsers load them again. Do this only right after the upgrade to this version.`,
           confirmText: 'Sign as installed',
           cancelText: 'Cancel',
         };
@@ -237,7 +240,7 @@ export function PluginSigningNotices({ status, reload, ask, setMessage }: Props)
           </ul>
           {bulk.length > 1 && (
             <Button className="mt-3 ml-6" variant="outline" size="sm" disabled={signing} onClick={() => void sign(bulk)}>
-              Sign {bulk.length} read-only plugins as installed
+              Sign {bulk.length} plugins without access to user data as installed
             </Button>
           )}
         </div>
