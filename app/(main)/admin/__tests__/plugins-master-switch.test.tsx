@@ -222,8 +222,33 @@ describe('the plugin signing notices', () => {
   });
 
   // A registry entry of the wrong shape has nothing to sign: only its reason and the way back.
+  // The status comes from the real registry read and signing status, over a registry.json whose
+  // permissions are text (Bulwark 1.14.2 or earlier, or a store writer).
+  async function damagedStatus() {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bw-damaged-page-'));
+    const plugins = path.join(dir, 'config', 'plugins');
+    fs.mkdirSync(plugins, { recursive: true });
+    fs.writeFileSync(path.join(plugins, 'bad.js'), 'module.exports = {};');
+    fs.writeFileSync(path.join(plugins, 'registry.json'), JSON.stringify({ plugins: [{
+      id: 'bad', name: 'Bad', version: '1.0.0', author: 'a', description: '', type: 'hook', enabled: true, entrypoint: 'index.js',
+      permissions: 'email:send crypto:full', installedAt: 'x', updatedAt: 'x',
+    }] }));
+    vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'config'));
+    vi.stubEnv('ADMIN_STATE_DIR', path.join(dir, 'state'));
+    try {
+      const { pluginSigningStatus } = await import('@/lib/admin/plugin-signature-backfill');
+      return JSON.parse(JSON.stringify(await pluginSigningStatus()));
+    } finally {
+      vi.unstubAllEnvs();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
   it('shows a damaged entry with its reason and no button', async () => {
-    await notices({ ...OK, refused: [{ id: 'bad', name: 'Bad', reason: 'its registry entry is damaged: permissions is not a list' }] });
+    await notices(await damagedStatus());
     const row = screen.getByTestId('plugin-signing-refused-row').textContent ?? '';
     expect(row).toContain('Bad (bad): its registry entry is damaged: permissions is not a list');
     expect(row).toContain('Install it again.');
