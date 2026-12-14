@@ -97,8 +97,9 @@ describe('storeIdBeside', () => {
   });
 });
 
+
 describe('isSyntheticIdMutationUnsupported', () => {
-  it('recognises the pre-0.16.20 rejections for update and destroy', () => {
+  it('recognises the refusals for update and destroy', () => {
     expect(isSyntheticIdMutationUnsupported(new Error('Updating synthetic ids is not yet supported.'))).toBe(true);
     expect(isSyntheticIdMutationUnsupported(new Error('Deleting synthetic ids is not yet supported.'))).toBe(true);
     expect(isSyntheticIdMutationUnsupported('Updating synthetic ids is not yet supported.')).toBe(true);
@@ -258,21 +259,12 @@ describe('isOverrideSeriesKeyRejection', () => {
 });
 
 describe('resolveOverrideKey', () => {
-  it('uses recurrenceId when the base event has an override under it (or none at all)', () => {
-    const occ = { start: '2026-09-08T10:00:00', recurrenceId: '2026-09-08T10:00:00' };
-    expect(resolveOverrideKey(occ, null)).toBe('2026-09-08T10:00:00');
-    expect(resolveOverrideKey(occ, { '2026-09-08T10:00:00': { title: 'x' } })).toBe('2026-09-08T10:00:00');
-    expect(resolveOverrideKey(occ, { '2026-09-07T10:00:00': { title: 'x' } })).toBe('2026-09-08T10:00:00');
-  });
-
-  it('finds a moved override by its start when the server reported the new start as recurrenceId', () => {
-    const moved = { start: '2026-09-09T14:00:00', recurrenceId: '2026-09-09T14:00:00' };
-    const overrides = { '2026-09-09T10:00:00': { start: '2026-09-09T14:00:00', title: 'Moved' } };
-    expect(resolveOverrideKey(moved, overrides)).toBe('2026-09-09T10:00:00');
+  it('uses recurrenceId, also for a moved occurrence', () => {
+    expect(resolveOverrideKey({ recurrenceId: '2026-09-08T10:00:00' })).toBe('2026-09-08T10:00:00');
   });
 
   it('is null without a recurrenceId', () => {
-    expect(resolveOverrideKey({ start: '2026-09-08T09:00:00', recurrenceId: null }, null)).toBeNull();
+    expect(resolveOverrideKey({ recurrenceId: null })).toBeNull();
   });
 });
 
@@ -313,13 +305,12 @@ describe('hydrateRecurrenceInstances', () => {
     expect(out.timeZone).toBeNull();
   });
 
-  it('repairs the recurrenceId of a moved override reported under its new start', () => {
+  it('gives a moved override without a duration of its own the series duration', () => {
     const [out] = hydrateRecurrenceInstances([instance({
-      id: 'eaaaaab', start: '2026-09-09T14:00:00', recurrenceId: '2026-09-09T14:00:00', title: 'Moved',
+      id: 'eaaaaab', start: '2026-09-09T14:00:00', recurrenceId: '2026-09-09T10:00:00', title: 'Moved',
       utcStart: '2026-09-09T12:00:00Z', utcEnd: '2026-09-09T21:59:59Z', duration: 'PT9H59M59S',
     })], bases);
     expect(out.recurrenceId).toBe('2026-09-09T10:00:00');
-    // The override sets no duration: the occurrence inherits the base's.
     expect(out.duration).toBe('PT1H');
     expect(out.utcEnd).toBe('2026-09-09T13:00:00.000Z');
   });

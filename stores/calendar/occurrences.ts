@@ -1,7 +1,6 @@
 import type { CalendarEventUpdateOptions, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
-import { getEventStartDate } from '@/lib/calendar-utils';
 import { hasAnsweredAttendees } from '@/lib/calendar-participants';
 import { withOwnAlertIds } from '@/lib/calendar-alerts';
 import {
@@ -21,7 +20,6 @@ import {
   type OverridePatchOptions,
 } from '@/lib/recurrence-instances';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
-import { addDays, format } from 'date-fns';
 import { stripLocalAccountPrefix, splitLoginId } from '@/lib/cross-account-ids';
 
 /**
@@ -127,8 +125,9 @@ export function hasExpandedOccurrencesOf(events: CalendarEvent[], baseId: string
   );
 }
 
-// Clients whose CalendarEvent/set rejected a synthetic id: skip the doomed
-// attempt and go straight to the base-event override for them.
+// Clients whose CalendarEvent/set rejected a synthetic id (the local store,
+// for an occurrence it doesn't hold): skip the doomed attempt and go straight
+// to the base-event override for them.
 const syntheticIdRejected = new WeakSet<object>();
 
 // Clients whose server refused series keys inside a recurrence override
@@ -171,10 +170,10 @@ export async function updateBaseEvent(
 
 /**
  * Patch one expanded occurrence through its synthetic id, with only what one
- * occurrence may carry (`buildOccurrencePatch`). A server that predates
- * synthetic-id writes rejects it; the change is then written as a recurrence
- * override on the base event instead (the way Bulwark did it before), and
- * that client is remembered as needing the fallback. `patchFor` builds the
+ * occurrence may carry (`buildOccurrencePatch`). Where that is refused
+ * (isSyntheticIdMutationUnsupported), the change is written as a recurrence
+ * override on the base event instead, and that client is remembered as
+ * needing the fallback. `patchFor` builds the
  * change; the base-event override asks it for the series keys as well.
  */
 export async function updateOccurrence(
@@ -322,27 +321,6 @@ export function reachesOnlyUnanswered(
 }
 
 /**
- * `occurrence` as the server expands it now, found by its recurrence id
- * among the occurrences of its series around it. Stalwart 0.16.20 numbers
- * the occurrences of a series, and an override renumbers them; the ids are
- * stable from 0.16.21 on.
- */
-async function occurrenceAgain(
-  client: IJMAPClient,
-  occurrence: CalendarEvent,
-  targetAccountId: string | undefined,
-): Promise<CalendarEvent> {
-  const start = getEventStartDate(occurrence);
-  const day = (offset: number) => format(addDays(start, offset), "yyyy-MM-dd'T'00:00:00");
-  const around = await client.queryCalendarEvents(
-    { uid: occurrence.uid, after: day(-2), before: day(3) }, undefined, undefined, targetAccountId,
-  );
-  const found = around.find((e) => e.recurrenceId === occurrence.recurrenceId && isServerRecurrenceInstance(e));
-  if (!found) throw new Error('Cannot find the occurrence again after giving it its own override');
-  return found;
-}
-
-/**
  * Change one occurrence that has no override yet so that the change reaches
  * every attendee who has not declined. Stalwart sends an occurrence that
  * gets its own override, like a new event, only to attendees who have not
@@ -368,12 +346,12 @@ export async function updateNewOverrideForEveryone(
       (options) => withNewOverrideDetails(occurrence, {}, options),
       false, target.targetAccountId,
     );
-    // Written through the synthetic id: change it there too.
+    // Written through the synthetic id, which the override keeps: change it
+    // there too, now as a change of an existing override.
     if (!syntheticIdRejected.has(client)) {
-      const again = await occurrenceAgain(client, occurrence, target.targetAccountId);
       await updateOccurrence(
-        client, again, again.id,
-        (options) => withNewOverrideDetails(again, updates, options),
+        client, occurrence, target.realId,
+        (options) => (options.seriesKeys ? withNewOverrideDetails(occurrence, updates, options) : updates),
         sendSchedulingMessages, target.targetAccountId,
       );
       return;

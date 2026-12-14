@@ -2,23 +2,21 @@
  * Server-side recurrence instances ("synthetic ids").
  *
  * `CalendarEvent/query` with `expandRecurrences: true` returns one synthetic
- * id per occurrence in the range instead of the stored base event. Since
- * Stalwart 0.16.20 those ids are also accepted by `CalendarEvent/set`: an
- * update on a synthetic id writes a `recurrenceOverrides` entry for that one
- * occurrence, a destroy excludes it. Older servers reject both with
- * `invalidProperties` ("… synthetic ids is not yet supported."), in which
- * case Bulwark keeps expanding recurrences in the browser
- * (lib/recurrence-expansion.ts) and patches the base event itself.
+ * id per occurrence in the range instead of the stored base event. Stalwart
+ * also takes those ids in `CalendarEvent/set`: an update on a synthetic id
+ * writes a `recurrenceOverrides` entry for that one occurrence, a destroy
+ * excludes it. A server without them (SYNTHETIC_ID_PROBE tells) has Bulwark
+ * expand recurrences in the browser (lib/recurrence-expansion.ts) and patch
+ * the base event itself.
  *
- * What an expanded occurrence looks like (verified against 0.16.19):
+ * What an expanded occurrence looks like:
  * - `id` is synthetic, `baseEventId` is the stored event's id; a
  *   non-recurring event in the range gets a synthetic id too.
  * - `recurrenceId` / `recurrenceIdTimeZone` are set for occurrences of a
  *   series, `recurrenceRule` / `recurrenceOverrides` are stripped.
  * - all-day occurrences lose `showWithoutTime` and are stamped with the
  *   request time zone.
- * - the ids are positional and reshuffle whenever the series' overrides
- *   change, so the visible range has to be refetched after mutating one.
+ * - the visible range is refetched after mutating one.
  */
 
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
@@ -31,9 +29,9 @@ import { RECURRENCE_OVERRIDE_IMMUTABLE_KEYS } from '@/lib/recurrence-overrides';
 /**
  * A synthetic id whose event can never exist: expansion 0 of document
  * `u32::MAX` (`Id::from_parts(1, u32::MAX)` in Stalwart's base32 alphabet).
- * A pre-0.16.20 server rejects an update on it as `invalidProperties`
- * before looking anything up; a server that supports synthetic ids answers
- * `notFound`. Either way nothing is written, which makes it a safe probe.
+ * A server that supports synthetic ids answers an update on it `notFound`;
+ * one that doesn't refuses it. Either way nothing is written, which makes it
+ * a safe probe.
  */
 export const SYNTHETIC_ID_PROBE = 'h333333';
 
@@ -71,9 +69,9 @@ const OCCURRENCE_REJECTED_KEYS = [
 
 /**
  * Properties of the whole series, plus the client's plural rule names.
- * Stalwart 1.0 refuses them inside a recurrence override, and on a synthetic
- * id unless they equal the base event's value; 0.16.20 to 0.16.23 drop them
- * there (jmap/src/calendar_event/validate.rs, is_series_property).
+ * Stalwart refuses them inside a recurrence override, and on a synthetic id
+ * unless they equal the base event's value (jmap/src/calendar_event/validate.rs,
+ * is_series_property).
  */
 const SERIES_KEYS = [
   '@type',
@@ -137,17 +135,6 @@ export function storeIdBeside(
     return own === rawId && event.id.endsWith(suffix) ? event.id.slice(0, event.id.length - suffix.length) : null;
   }
   return event.id.endsWith(own) ? event.id.slice(0, event.id.length - own.length) + rawId : null;
-}
-
-/**
- * Whether a `CalendarEvent/set` failure is a pre-0.16.20 server refusing a
- * synthetic id ("Updating/Deleting synthetic ids is not yet supported.").
- */
-export function isSyntheticIdMutationUnsupported(error: unknown): boolean {
-  const message = error instanceof Error
-    ? error.message
-    : typeof error === 'string' ? error : '';
-  return /synthetic ids?\b.*\bnot (?:yet )?supported/i.test(message);
 }
 
 function firstPointerSegment(key: string): string {
@@ -241,21 +228,21 @@ export function isOverrideSeriesKeyRejection(error: unknown): boolean {
 type OverrideMap = NonNullable<CalendarEvent['recurrenceOverrides']>;
 
 /**
- * Given an expanded occurrence, find the key of its entry in the base
- * event's `recurrenceOverrides`. Normally that is `recurrenceId`; a
- * pre-0.16.20 server reports a moved occurrence's *new* start as its
- * recurrenceId, in which case the entry is found by that start instead.
+ * Whether a `CalendarEvent/set` failure refuses a synthetic id ("Updating/
+ * Deleting synthetic ids is not yet supported."): a server without
+ * synthetic-id writes, and the local store for an occurrence it doesn't hold
+ * (lib/store/calendar/methods.ts).
  */
-export function resolveOverrideKey(
-  instance: Pick<CalendarEvent, 'start' | 'recurrenceId'>,
-  overrides: OverrideMap | null | undefined,
-): string | null {
-  if (!instance.recurrenceId) return null;
-  if (!overrides || instance.recurrenceId in overrides) return instance.recurrenceId;
-  for (const [key, override] of Object.entries(overrides)) {
-    if (override && override.start === instance.start) return key;
-  }
-  return instance.recurrenceId;
+export function isSyntheticIdMutationUnsupported(error: unknown): boolean {
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === 'string' ? error : '';
+  return /synthetic ids?\b.*\bnot (?:yet )?supported/i.test(message);
+}
+
+/** The key of an expanded occurrence's entry in the base event's `recurrenceOverrides`: its recurrenceId. */
+export function resolveOverrideKey(instance: Partial<Pick<CalendarEvent, 'recurrenceId'>>): string | null {
+  return instance.recurrenceId || null;
 }
 
 /** `value` as JSON with the members of every object in a fixed order: equal values, equal strings. */
@@ -403,7 +390,7 @@ function collapseDuplicateInstances(
   const collapse = (group: CalendarEvent[]): CalendarEvent => {
     const first = group[0];
     const base = first.baseEventId ? bases.get(first.baseEventId) : undefined;
-    const key = base ? resolveOverrideKey(first, base.recurrenceOverrides) : null;
+    const key = base ? resolveOverrideKey(first) : null;
     const entry = key ? base?.recurrenceOverrides?.[key] as Record<string, unknown> | undefined : undefined;
     if (!entry) {
       return group.reduce((a, b) => (Object.keys(b).length > Object.keys(a).length ? b : a));
@@ -500,8 +487,7 @@ export function hydrateRecurrenceInstances(
       hydrated.timeZone = base.timeZone ?? null;
     }
 
-    const overrideKey = resolveOverrideKey(instance, base.recurrenceOverrides);
-    if (overrideKey) hydrated.recurrenceId = overrideKey;
+    const overrideKey = resolveOverrideKey(instance);
     const override = overrideKey ? base.recurrenceOverrides?.[overrideKey] : undefined;
     fillReplyStub(hydrated, base, override);
     if (override && override.duration == null && base.duration && hydrated.duration !== base.duration) {
@@ -558,7 +544,7 @@ function knownOverrides(occurrence: Partial<CalendarEvent>): OverrideMap | null 
 export function createsOverride(occurrence: Partial<CalendarEvent>): boolean {
   const overrides = knownOverrides(occurrence);
   if (overrides === undefined || !occurrence.recurrenceId) return false;
-  const key = resolveOverrideKey({ start: occurrence.start ?? '', recurrenceId: occurrence.recurrenceId }, overrides);
+  const key = resolveOverrideKey(occurrence);
   return !!key && !(overrides && key in overrides);
 }
 
@@ -592,7 +578,7 @@ export function buildFallbackOverridePatch(
   instance: OccurrenceOverrideContext & Pick<CalendarEvent, 'duration'>,
   patch: Partial<CalendarEvent>,
 ): Partial<CalendarEvent> | null {
-  const key = resolveOverrideKey(instance, instance.recurrenceOverrides);
+  const key = resolveOverrideKey(instance);
   if (!key) return null;
   const existing = (instance.recurrenceOverrides?.[key] ?? {}) as Record<string, unknown>;
   const { updated: _updated, ...kept } = existing;
@@ -607,7 +593,7 @@ export function buildFallbackOverridePatch(
 export function buildFallbackExcludePatch(
   instance: OccurrenceOverrideContext,
 ): Partial<CalendarEvent> | null {
-  const key = resolveOverrideKey(instance, instance.recurrenceOverrides);
+  const key = resolveOverrideKey(instance);
   if (!key) return null;
   return overrideEntryPatch(instance, key, { excluded: true });
 }
@@ -665,7 +651,7 @@ export interface OverridePatchOptions {
 function withOverrideOrganizer(occurrence: Partial<CalendarEvent>, patch: Partial<CalendarEvent>): Partial<CalendarEvent> {
   if (!occurrence.organizerCalendarAddress || 'organizerCalendarAddress' in patch || !occurrence.recurrenceId) return patch;
   const overrides = knownOverrides(occurrence);
-  const key = resolveOverrideKey({ start: occurrence.start ?? '', recurrenceId: occurrence.recurrenceId }, overrides);
+  const key = resolveOverrideKey(occurrence);
   const entry = key ? overrides?.[key] : undefined;
   if (!entry || 'organizerCalendarAddress' in entry) return patch;
   return { ...patch, organizerCalendarAddress: occurrence.organizerCalendarAddress };
