@@ -15,7 +15,8 @@
 // request, but only for code whose install signature holds.
 
 import { createHash } from 'node:crypto';
-import { pluginDocs } from './extension-store';
+import { deleteDocIfThere, pluginDocs } from './extension-store';
+import { isStoreUnavailable } from './admin-store';
 import { getCachedBundle } from './bundle-cache';
 import { EXTENSION_ID_RE } from './extension-id';
 import { ALG_ED25519, ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
@@ -39,14 +40,13 @@ const ED25519_SIGNATURE_RE = /^[A-Za-z0-9+/]{86}==$/;
 export const ed25519SignatureId = (id: string) => `${id}.sig`;
 export const hybridSignatureId = (id: string) => `${id}.sig.json`;
 
-const sha256Hex = (code: string) => createHash('sha256').update(code).digest('hex');
+/** SHA-256 of a bundle's UTF-8 bytes, lowercase hex: its `bundleHash`. */
+export const sha256Hex = (code: string) => createHash('sha256').update(code).digest('hex');
 const signing = () => import('./plugin-signing');
 
-function isStoreUnavailable(error: unknown): boolean {
-  return (error as Error | null)?.name === 'StoreUnavailableError';
-}
 
-const listOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((p): p is string => typeof p === 'string') : []);
+/** The strings of a registry list; anything else in it, or no list, is left out. */
+export const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((p): p is string => typeof p === 'string') : []);
 
 /** The statement for this registry entry and these bytes. */
 export function statementFor(plugin: SignedPlugin, code: string): string {
@@ -55,10 +55,10 @@ export function statementFor(plugin: SignedPlugin, code: string): string {
     version: plugin.version,
     bundleHash: sha256Hex(code),
     tier: plugin.tier ?? null,
-    permissions: listOf(plugin.permissions),
-    httpOrigins: listOf(plugin.httpOrigins),
-    apiPostPaths: listOf(plugin.apiPostPaths),
-    frameOrigins: listOf(plugin.frameOrigins),
+    permissions: stringList(plugin.permissions),
+    httpOrigins: stringList(plugin.httpOrigins),
+    apiPostPaths: stringList(plugin.apiPostPaths),
+    frameOrigins: stringList(plugin.frameOrigins),
     credentials: plugin.credentials,
   });
 }
@@ -101,20 +101,13 @@ export async function storeSignatures(id: string, signatures: InstallSignatures)
   const docs = pluginDocs();
   await docs.put(ed25519SignatureId(id), signatures.ed25519);
   if (signatures.hybrid) await docs.put(hybridSignatureId(id), JSON.stringify(signatures.hybrid));
-  else await removeDoc(hybridSignatureId(id));
+  else await deleteDocIfThere(pluginDocs(), hybridSignatureId(id));
 }
 
 export async function removeSignatures(id: string): Promise<void> {
-  for (const doc of [ed25519SignatureId(id), hybridSignatureId(id)]) await removeDoc(doc);
+  for (const doc of [ed25519SignatureId(id), hybridSignatureId(id)]) await deleteDocIfThere(pluginDocs(), doc);
 }
 
-async function removeDoc(doc: string): Promise<void> {
-  try {
-    await pluginDocs().delete(doc);
-  } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
-  }
-}
 
 async function readDoc(doc: string): Promise<string | null> {
   try {
@@ -226,7 +219,7 @@ export async function checkInstallSignatures(plugin: SignedPlugin, code: string)
  * there gets no frame signature either, so its code never runs on the plugin
  * origin, next to what the privileged plugins keep.
  */
-export function runsPrivileged(plugin: { tier?: string | null; permissions?: unknown }): boolean {
+function runsPrivileged(plugin: { tier?: string | null; permissions?: unknown }): boolean {
   return plugin.tier === 'privileged' && Array.isArray(plugin.permissions) && plugin.permissions.includes('crypto:full');
 }
 
@@ -273,7 +266,7 @@ export async function frameOriginsSigned(plugin: SignedPlugin & { bundleHash?: s
   const stored = await readHybridSignature(plugin.id);
   const statement = parseStatement(stored?.statement);
   if (!stored || !statement || statement.id !== plugin.id || statement.version !== plugin.version || statement.bundleHash !== plugin.bundleHash) return false;
-  if (JSON.stringify(statement.frameOrigins) !== JSON.stringify([...new Set(listOf(plugin.frameOrigins))].sort())) return false;
+  if (JSON.stringify(statement.frameOrigins) !== JSON.stringify([...new Set(stringList(plugin.frameOrigins))].sort())) return false;
   const verified = verifiedStatements();
   const key = `${stored.statement}
 ${stored.signature}`;

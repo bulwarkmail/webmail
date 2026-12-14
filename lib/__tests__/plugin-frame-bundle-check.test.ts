@@ -61,7 +61,7 @@ describe('a frame whose document names the hybrid key', () => {
     await expect(check(CODE + ';', [frameSignature], hybridMeta)).rejects.toThrow(/not the one the server signed/);
   });
 
-  // Medium 4: the frame signature names the plugin and version too.
+  // The frame signature names the plugin and version too.
   it.each([
     ['another plugin', { id: 'other', version: '2.0.0' }],
     ['another version', { id: 'vault', version: '1.0.0' }],

@@ -79,7 +79,7 @@ export function isSigningKeyMismatch(error: unknown): boolean {
 /** The fingerprint of the Ed25519 key every replica's is compared with (shared mode). */
 export const SHARED_FINGERPRINT_NAME = 'plugin-signing-key-fingerprint';
 /** The fingerprint of the Ed25519 and the hybrid key together (shared mode). */
-export const SHARED_KEY_SET_FINGERPRINT_NAME = 'plugin-signing-key-set-fingerprint';
+const SHARED_KEY_SET_FINGERPRINT_NAME = 'plugin-signing-key-set-fingerprint';
 
 /**
  * The loaded keys, on globalThis: Next evaluates this module once per bundle
@@ -114,7 +114,7 @@ function parseKey(pem: string, source: string): KeyPair {
 }
 
 /** The text of a hybrid key file. */
-export function compositeKeyText(secretKey: Uint8Array): string {
+function compositeKeyText(secretKey: Uint8Array): string {
   return `${JSON.stringify({ alg: ALG_MLDSA65_ED25519, secretKey: toBase64(secretKey) })}\n`;
 }
 
@@ -576,7 +576,7 @@ export async function verifyBytes(bytes: Uint8Array | string, signature: string)
 }
 
 /** What a hybrid signature is for: the install of a bundle, or running it in a privileged frame. */
-export type SignatureUse = 'install' | 'frame';
+type SignatureUse = 'install' | 'frame';
 
 const USE_CONTEXT: Record<SignatureUse, SignatureContext> = {
   install: SIGNATURE_CONTEXTS.pluginBundle,

@@ -96,7 +96,7 @@ describe('frame signatures', () => {
     expect(await frame(m, 'notes')).toEqual({ header: null, frameSignatures: [] });
   });
 
-  // Medium 3: swapped code keeps its old install signature, which no longer holds.
+  // Swapped code keeps its old install signature, which no longer holds.
   it('are not made for code swapped after the install', async () => {
     const m = await load();
     await m.registry.savePlugin(PRIVILEGED, CODE);
@@ -105,7 +105,7 @@ describe('frame signatures', () => {
     expect(await frame(m, 'vault')).toEqual({ header: null, frameSignatures: [] });
   });
 
-  // Medium 3: tier and permissions come from the signed statement, not from the registry.
+  // Tier and permissions come from the signed statement, not from the registry.
   it('are not made for a plugin made privileged in the registry after its install', async () => {
     const m = await load();
     await m.registry.savePlugin(UNTRUSTED as never, CODE);
@@ -123,7 +123,7 @@ describe('frame signatures', () => {
   });
 });
 
-// Low 3: the host's frame-src takes a plugin's embeds only when its signed statement names them.
+// The host's frame-src takes a plugin's embeds only when its signed statement names them.
 describe('frame origins in the host CSP', () => {
   it('count when the signed statement names them, not when the registry widens them', async () => {
     const m = await load();

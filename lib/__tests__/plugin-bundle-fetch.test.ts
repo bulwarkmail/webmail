@@ -77,7 +77,7 @@ describe('downloadManagedBundle', () => {
     await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/signature verification failed: its signature does not verify/);
   });
 
-  // High 2: a server with a key document signs every bundle.
+  // A server with a key document signs every bundle.
   it('refuses an unsigned bundle from a server that signs, whatever the tier', async () => {
     mocks.apiFetch.mockResolvedValue(response('code'));
     await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/not signed/);
@@ -153,7 +153,7 @@ describe('downloadManagedBundle from a server with the hybrid key', () => {
     await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/different keys/);
   });
 
-  // High 2: no signature at all is no way around the hybrid key.
+  // No signature at all is no way around the hybrid key.
   it('refuses a bundle with no signature at all (blank .sig, empty document)', async () => {
     routes(response('code'), jsonResponse({ signatures: [] }));
     await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/not signed/);

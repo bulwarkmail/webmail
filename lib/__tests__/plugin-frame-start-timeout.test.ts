@@ -1,7 +1,7 @@
 // A frame on the plugin origin whose code never says it is ready (its
 // document and its code came from instances of different versions while an
-// update rolls out) used to leave the plugin starting for ever. The host now
-// gives up with a message the user can act on.
+// update rolls out): the host gives up after a while, with a message the
+// user can act on, instead of leaving the plugin starting for ever.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '../plugin-types';
 

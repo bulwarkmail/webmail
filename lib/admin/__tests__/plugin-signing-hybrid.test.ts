@@ -210,7 +210,7 @@ describe('the hybrid key with a shared store', () => {
     await expect(lagging.getPublicKeyDocument()).rejects.toMatchObject({ code: 'plugin-signing-key-mismatch' });
   });
 
-  // Medium 5: the check holds whatever the start order, not only at load.
+  // The check holds whatever the start order, not only at load.
   it('is caught when the replica without a hybrid key started first', async () => {
     // Both replicas have the same Ed25519 key: the store's, and the lagging one's mounted file.
     const edPem = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
@@ -245,7 +245,7 @@ describe('the hybrid key with a shared store', () => {
   });
 });
 
-// Medium 6: a broken hybrid key refuses installs with what to do, and the plugins page shows it.
+// A broken hybrid key refuses installs with what to do, and the plugins page shows it.
 describe('a hybrid key file that is broken', () => {
   beforeEach(async () => {
     await (await replica()).getPublicKeyBase64();

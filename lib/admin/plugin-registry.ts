@@ -6,10 +6,10 @@ import { announceChange } from '@/lib/shared-store/changes';
 import { assertWritable, isConfigReadOnly } from './paths';
 import { isStoreUnavailable } from './admin-store';
 import { cacheBundle, getCachedBundle } from './bundle-cache';
-import { pluginDocs, themeDocs } from './extension-store';
+import { deleteDocIfThere, pluginDocs, themeDocs } from './extension-store';
 import { forgetVersion, purgeHistory, snapshotPlugin, snapshotTheme } from './extension-history';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
-import { removeSignatures, signForInstall, storeSignatures } from './plugin-bundle-signatures';
+import { removeSignatures, sha256Hex, signForInstall, storeSignatures } from './plugin-bundle-signatures';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -158,7 +158,7 @@ interface ThemeRegistry {
 // announces area `plugins` or `themes` so every replica drops what it
 // derived from the old registry (the CSP frame origins, for one).
 
-export type RegistryKind = 'plugins' | 'themes';
+type RegistryKind = 'plugins' | 'themes';
 
 interface RegistryGlobals {
   /** One change at a time per registry in this process. */
@@ -232,11 +232,7 @@ async function readText(kind: RegistryKind, id: string): Promise<string | null> 
 
 /** Delete a document; only a store outage counts as a failure (a file that is gone already is fine). */
 async function removeDoc(kind: RegistryKind, id: string): Promise<void> {
-  try {
-    await docsFor(kind).delete(id);
-  } catch (error) {
-    if (isStoreUnavailable(error)) throw error;
-  }
+  await deleteDocIfThere(docsFor(kind), id);
 }
 
 /** How long a registry lease lasts (renewed every third of it) and how long a change waits for one. */
@@ -324,7 +320,6 @@ export function isBundleMismatch(error: unknown): boolean {
   return (error as Error | null)?.name === 'BundleMismatchError';
 }
 
-const sha256Hex = (data: string) => createHash('sha256').update(data).digest('hex');
 
 // ─── Plugin Operations ───────────────────────────────────────
 

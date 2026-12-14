@@ -95,7 +95,7 @@ describe('the signature document of a bundle', () => {
     expect(mocks.frame).toHaveBeenCalledWith(expect.objectContaining({ id: 'pp' }), 'DEV CODE', { trusted: true });
   });
 
-  // Medium 5: a replica without the deployment's keys says so instead of serving Ed25519 alone.
+  // A replica without the deployment's keys says so instead of serving Ed25519 alone.
   it('answers 503 on a replica whose keys are not the deployment\'s', async () => {
     mocks.plugin = { ...PLUGIN };
     mocks.keys = async () => { throw Object.assign(new Error('no ML-DSA-65 key'), { code: 'plugin-signing-key-mismatch', name: 'StoreUnavailableError' }); };

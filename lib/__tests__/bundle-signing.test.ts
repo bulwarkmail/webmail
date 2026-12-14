@@ -158,7 +158,7 @@ describe('a server with the hybrid key', () => {
     await expect(verify(CODE + ' ', [hybridSignature])).resolves.toBe(false);
   });
 
-  // Medium 4: the signature names the plugin, so a bundle and its signature
+  // The signature names the plugin, so a bundle and its signature
   // files copied to another plugin, or served under another version, tier or
   // permissions, no longer pass.
   it.each([
@@ -166,7 +166,7 @@ describe('a server with the hybrid key', () => {
     ['another version', { version: '1.1.0' }],
     ['a privileged tier', { tier: 'privileged' }],
     ['more permissions', { permissions: ['email:read', 'ui:toolbar', 'crypto:full'] }],
-    // Low 3: what it may reach on the network is signed too.
+    // What it may reach on the network is signed too.
     ['another web origin', { httpOrigins: ['https://api.notes.example', 'https://evil.example'] }],
     ['an API path', { apiPostPaths: ['/api/admin/plugins'] }],
     ['a credential for another server', { credentials: { notes: { label: 'Notes', scope: 'admin', inject: { type: 'bearer' }, secretKey: 'token', origin: 'https://evil.example' } } }],
@@ -222,7 +222,7 @@ describe('a key document with keys this version cannot use', () => {
     await expect(verify(CODE, [hybridSignature])).resolves.toBe(false);
   });
 
-  // Low 9: `keys` that is there but not a list counts as a broken key, not as none.
+  // `keys` that is there but not a list counts as a broken key, not as none.
   it.each([[{}], ['x'], [7]])('takes no Ed25519 signature when keys is %j', async (keys) => {
     serve({ ...OLD_SHAPE, keys });
     await expect(verify(CODE, ed(edSignature))).resolves.toBe(false);

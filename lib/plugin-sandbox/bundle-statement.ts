@@ -67,7 +67,8 @@ function canonicalValue(value: unknown): unknown {
   return value;
 }
 
-function canonicalCredentials(value: unknown): Record<string, unknown> | null {
+/** Credentials as a statement holds them: null, or the object with its keys sorted at every level. */
+export function canonicalCredentials(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length === 0) return null;
   return canonicalValue(value) as Record<string, unknown>;
 }

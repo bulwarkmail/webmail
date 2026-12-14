@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { getStore, type CollectionOptions, type DocCollection } from '@/lib/shared-store';
-import { ADMIN_STATE_COLLECTION } from './admin-store';
+import { ADMIN_STATE_COLLECTION, isStoreUnavailable } from './admin-store';
 import { getConfigDir, getStateDir } from './paths';
 
 /**
@@ -65,6 +65,15 @@ export const DIRECTORY_KEYRINGS_ID = 'directory-keyrings.json';
 export const directoryKeyringsOptions: CollectionOptions = {
   local: { dir: () => getStateDir(), mode: 0o600 },
 };
+
+/** Delete a document; only a store outage counts as a failure (a document that is gone already is fine). */
+export async function deleteDocIfThere(docs: DocCollection, id: string): Promise<void> {
+  try {
+    await docs.delete(id);
+  } catch (error) {
+    if (isStoreUnavailable(error)) throw error;
+  }
+}
 
 export function pluginDocs(): DocCollection {
   return getStore().collection(PLUGINS_COLLECTION, pluginsOptions);

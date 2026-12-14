@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 
-// A bundle without a stored signature used to be signed on its first
-// request (trust on first use). Whoever could write the bundle store could
-// then swap a bundle, delete its signature and have the server sign the new
-// code. Requests now sign nothing: the bundle is served without a
-// signature, and browsers refuse it (bundle-fetch.ts); the one-time backfill
-// at start (plugin-signature-backfill.ts) covers installs older than 1.15.0.
+// Requests sign nothing: a bundle without a stored signature is served
+// without one, and browsers refuse it (bundle-fetch.ts). Signing on request
+// would sign whatever the store holds at the time, so anyone who can write
+// the bundle store could swap a bundle, delete its signature and have the
+// server sign the new code. Installs older than 1.15.0 are covered by the
+// one-time pass at start (plugin-signature-backfill.ts).
 
 vi.mock('@/lib/auth/instance-details', () => ({ canSeeInstanceDetails: vi.fn(async () => true) }));
 vi.mock('@/lib/admin/plugin-dev', () => ({ getDevPlugin: vi.fn(async () => null), readDevBundle: vi.fn() }));
@@ -20,7 +20,7 @@ let dir: string;
 const plugins = () => path.join(dir, 'config', 'plugins');
 
 beforeEach(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'bw-sig-tofu-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'bw-sig-on-request-'));
   const pem = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
   writeFileSync(path.join(dir, 'key.pem'), pem);
   vi.stubEnv('ADMIN_CONFIG_DIR', path.join(dir, 'config'));

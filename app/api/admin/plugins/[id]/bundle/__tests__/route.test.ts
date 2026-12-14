@@ -39,7 +39,7 @@ describe('GET plugin bundle', () => {
     expect(res.headers.get('x-bundle-signature')).toBe('sig');
   });
 
-  // Low 6: a replica with other keys says so, not "temporarily unavailable".
+  // A replica with other keys says so, not "temporarily unavailable".
   it('answers a replica with other keys with the key-mismatch message', async () => {
     signedIn = true;
     frame.signatures.mockRejectedValueOnce(Object.assign(new Error('other keys'), { name: 'StoreUnavailableError', code: 'plugin-signing-key-mismatch' }));

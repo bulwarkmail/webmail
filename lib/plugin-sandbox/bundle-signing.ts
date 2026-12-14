@@ -40,7 +40,7 @@ import { parseStatement, sha256Hex, statementMismatch, type ExpectedPlugin } fro
 const ED25519_PUBLIC_KEY_LENGTH = 32;
 
 /** The host's keys as the key document gives them. */
-export interface PluginSigningKeys {
+interface PluginSigningKeys {
   /** Raw 32-byte Ed25519 key, or null. */
   ed25519: Uint8Array | null;
   /** The hybrid key (1984 bytes), or null. */
@@ -53,7 +53,7 @@ export interface PluginSigningKeys {
 }
 
 /** The key document could not be had: the server answered with an error, or not at all. */
-export class PluginSigningKeysUnavailableError extends Error {
+class PluginSigningKeysUnavailableError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'PluginSigningKeysUnavailableError';
@@ -73,8 +73,8 @@ function decode(value: unknown): Uint8Array | null {
   }
 }
 
-/** Reads a key document. A document with no usable key at all counts as broken (throws). Exported for the tests. */
-export async function parseKeyDocument(data: unknown): Promise<PluginSigningKeys> {
+/** Reads a key document. A document with no usable key at all counts as broken (throws). */
+async function parseKeyDocument(data: unknown): Promise<PluginSigningKeys> {
   if (!data || typeof data !== 'object') throw new PluginSigningKeysUnavailableError('The server\'s plugin signing keys are unreadable');
   const doc = data as { algorithm?: unknown; publicKey?: unknown; keys?: unknown };
   let ed25519: Uint8Array | null = null;
