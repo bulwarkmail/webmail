@@ -18,6 +18,54 @@ import type { LoginPage } from "./use-login-page";
 /** The form's submit (password, token, the desktop app's hand-off), and the dev and demo sign-ins. */
 export function createLoginSubmitActions(page: LoginPage & LoginSuggestionActions & LoginProviderActions) {
   const { accessToken, allowCustomJmapEndpoint, customServerMode, desktopPolicy, formData, isDesktopHandoff, isMobileHandoff, jmapEndpoint, login, loginDemo, loginWithToken, mobileChallenge, mobileHandoffPayloadRef, mobileRedirectUri, mobileState, offerMobileHandoff, params, persistSession, reauthenticateAccount, rememberMeEnabled, resolveCustomServer, router, saveUsername, selectedServer, serverUrl, setDemoLoading, setDesktopNotice, setDesktopPolicyNotice, setHandoffError, setPendingHandoff, signInWithToken, startLiteOAuth, tBrowser, tDesktop, tDesktopPolicy, totpCode } = page;
+  // The desktop app opened this page in the user's browser. Nothing leaves this page until
+  // the user says yes: the password is only checked, and a two-factor code can't be, as it
+  // works once. This browser gets no session of its own out of any of it.
+  const submitToDesktopApp = async (effectiveServerUrl: string) => {
+    const failed = (reason: string) => {
+      useAuthStore.setState({
+        isLoading: false,
+        error: reason === "invalid_credentials" || reason === "totp_required" ? reason : reason === "too_many_attempts" ? null : "server_error",
+      });
+      setDesktopNotice(reason === "too_many_attempts" ? tBrowser("too_many") : null);
+    };
+    const { username, password } = formData;
+    const totp = totpCode || undefined;
+    useAuthStore.setState({ isLoading: true, error: null });
+    setHandoffError(null);
+    setDesktopNotice(null);
+    if (!totp) {
+      const checked = await checkDesktopSignIn({ serverUrl: effectiveServerUrl, serverId: selectedServer?.id, username, password });
+      if ("error" in checked) {
+        failed(checked.error);
+        return;
+      }
+    }
+    useAuthStore.setState({ isLoading: false });
+    const prefix = getPathPrefix(params.locale as string);
+    setPendingHandoff({
+      url: null,
+      resolveUrl: async () => {
+        const parked = await parkDesktopSignIn({
+          challenge: mobileChallenge,
+          state: mobileState,
+          serverUrl: effectiveServerUrl,
+          serverId: selectedServer?.id,
+          username,
+          password,
+          totp,
+          redirectUri: `${window.location.origin}${prefix}/${params.locale}/auth/callback`,
+        });
+        if ("error" in parked) {
+          failed(parked.error);
+          return null;
+        }
+        return buildMobileHandoffCodeUrl(mobileRedirectUri, parked.code, mobileState);
+      },
+      username,
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -30,52 +78,8 @@ export function createLoginSubmitActions(page: LoginPage & LoginSuggestionAction
       if (!resolved) return;
       effectiveServerUrl = resolved;
     }
-    // The desktop app opened this page in the user's browser. Nothing leaves this page until
-    // the user says yes: the password is only checked, and a two-factor code can't be, as it
-    // works once. This browser gets no session of its own out of any of it.
     if (isDesktopHandoff) {
-      const failed = (reason: string) => {
-        useAuthStore.setState({
-          isLoading: false,
-          error: reason === "invalid_credentials" || reason === "totp_required" ? reason : reason === "too_many_attempts" ? null : "server_error",
-        });
-        setDesktopNotice(reason === "too_many_attempts" ? tBrowser("too_many") : null);
-      };
-      const { username, password } = formData;
-      const totp = totpCode || undefined;
-      useAuthStore.setState({ isLoading: true, error: null });
-      setHandoffError(null);
-      setDesktopNotice(null);
-      if (!totp) {
-        const checked = await checkDesktopSignIn({ serverUrl: effectiveServerUrl, serverId: selectedServer?.id, username, password });
-        if ("error" in checked) {
-          failed(checked.error);
-          return;
-        }
-      }
-      useAuthStore.setState({ isLoading: false });
-      const prefix = getPathPrefix(params.locale as string);
-      setPendingHandoff({
-        url: null,
-        resolveUrl: async () => {
-          const parked = await parkDesktopSignIn({
-            challenge: mobileChallenge,
-            state: mobileState,
-            serverUrl: effectiveServerUrl,
-            serverId: selectedServer?.id,
-            username,
-            password,
-            totp,
-            redirectUri: `${window.location.origin}${prefix}/${params.locale}/auth/callback`,
-          });
-          if ("error" in parked) {
-            failed(parked.error);
-            return null;
-          }
-          return buildMobileHandoffCodeUrl(mobileRedirectUri, parked.code, mobileState);
-        },
-        username,
-      });
+      await submitToDesktopApp(effectiveServerUrl);
       return;
     }
     // The device's OS policy, also on an instance: nothing is sent to a server it refuses.
