@@ -100,28 +100,49 @@ describe('the plugins master switch', () => {
   });
 });
 
-// A read-only config without PLUGIN_SIGNING_PQ_KEY_FILE leaves the server on
-// Ed25519 alone (lib/admin/plugin-signing.ts); the admin learns it here.
-describe('the plugin signing notice', () => {
-  const key = { algorithm: 'ed25519', publicKey: 'A'.repeat(43) + '=' };
+// What the admin has to know about plugin signing (/api/admin/plugin-signing):
+// a read-only config without PLUGIN_SIGNING_PQ_KEY_FILE leaves the server on
+// Ed25519 alone, a broken key file stops installs, and plugins whose signature
+// is missing or doesn't match are refused until they are installed again.
+describe('the plugin signing notices', () => {
+  const ROUTE = '/api/admin/plugin-signing';
+  const OK = { state: 'hybrid', sources: { ed25519: 'config', hybrid: 'config' }, refused: [] };
 
-  afterEach(() => { delete routes['/api/plugin-signing-pubkey']; });
+  beforeEach(() => { routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} }; });
+  afterEach(() => { delete routes[ROUTE]; });
 
-  it('says so when the server lists no hybrid key, and what to do', async () => {
-    routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} };
-    routes['/api/plugin-signing-pubkey'] = { ...key, keys: [] };
+  async function notices(status: unknown): Promise<string[]> {
+    routes[ROUTE] = status;
     render(<PluginsPage />);
-    const notice = await screen.findByTestId('plugin-signing-classic-banner');
-    expect(notice.textContent).toContain('Ed25519 only');
-    expect(notice.textContent).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
+    await waitFor(() => expect(calls.some((c) => c.url === ROUTE)).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return screen.queryAllByTestId(/^plugin-signing-/).map((n) => n.textContent ?? '');
+  }
+
+  it('says so when plugins are signed with Ed25519 alone, and how to make a key', async () => {
+    const [text] = await notices({ ...OK, state: 'ed25519-only', sources: { ed25519: 'config', hybrid: null } });
+    expect(text).toContain('Ed25519 only');
+    expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
+    expect(text).toContain('node scripts/plugin-signing-pq-key.mjs');
   });
 
-  it('stays away when the server signs with the hybrid key', async () => {
-    routes['/api/admin/policy'] = { features: { pluginsEnabled: true }, themePolicy: {} };
-    routes['/api/plugin-signing-pubkey'] = { ...key, keys: [{ alg: 'mldsa65-ed25519', publicKey: 'AAAA' }] };
-    render(<PluginsPage />);
-    await waitFor(() => expect(calls.some((c) => c.url === '/api/plugin-signing-pubkey')).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(screen.queryByTestId('plugin-signing-classic-banner')).toBeNull();
+  it('shows why signing is broken', async () => {
+    expect(await notices({ state: 'broken', message: 'plugin-signing-pq.key is not a plugin signing key. Restore it.', refused: [] }))
+      .toEqual([expect.stringContaining('plugin-signing-pq.key is not a plugin signing key. Restore it.')]);
+  });
+
+  it('lists the plugins browsers refuse, to install them again', async () => {
+    const [text] = await notices({ ...OK, refused: [{ id: 'notes', name: 'Notes', reason: 'it has no signature' }] });
+    expect(text).toMatch(/install them again: Notes \(it has no signature\)/);
+  });
+
+  it('says where the hybrid key was made when the Ed25519 key is a mounted file', async () => {
+    const [text] = await notices({ ...OK, sources: { ed25519: 'file', hybrid: 'store' } });
+    expect(text).toContain('the shared store');
+    expect(text).toContain('PLUGIN_SIGNING_PQ_KEY_FILE');
+  });
+
+  it('shows nothing when all is well', async () => {
+    expect(await notices(OK)).toEqual([]);
   });
 });

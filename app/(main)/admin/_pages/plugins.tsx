@@ -25,27 +25,51 @@ import { offerToTurnOnPlugins, turnOnNote } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
 import { useExtensionIcons } from './use-extension-icons';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
-import { ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
+import type { PluginSigningStatus } from '@/lib/admin/plugin-signature-backfill';
 
-/**
- * Whether the server signs plugin bundles with Ed25519 alone: a read-only
- * config without PLUGIN_SIGNING_PQ_KEY_FILE (lib/admin/plugin-signing.ts).
- * False while unknown.
- */
-function useClassicSigningOnly(): boolean {
-  const [classicOnly, setClassicOnly] = useState(false);
+/** How plugins are signed here (/api/admin/plugin-signing); null while unknown. */
+function usePluginSigningStatus(): PluginSigningStatus | null {
+  const [status, setStatus] = useState<PluginSigningStatus | null>(null);
   useEffect(() => {
     let cancelled = false;
-    apiFetch('/api/plugin-signing-pubkey')
+    apiFetch('/api/admin/plugin-signing')
       .then((res) => (res.ok ? res.json() : null))
-      .then((doc: { keys?: Array<{ alg?: unknown }> } | null) => {
-        if (cancelled || !Array.isArray(doc?.keys)) return;
-        setClassicOnly(!doc.keys.some((key) => key?.alg === ALG_MLDSA65_ED25519));
-      })
+      .then((doc: PluginSigningStatus | null) => { if (!cancelled && doc && typeof doc.state === 'string') setStatus(doc); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
-  return classicOnly;
+  return status;
+}
+
+const KEY_PLACE = { config: 'the data dir', store: 'the shared store' } as const;
+
+/** One line per thing the admin has to know about plugin signing. */
+function PluginSigningNotices({ status }: { status: PluginSigningStatus | null }) {
+  if (!status) return null;
+  const notices: Array<{ id: string; text: string }> = [];
+  if (status.state === 'broken') {
+    notices.push({ id: 'plugin-signing-broken-banner', text: `Plugin signing doesn't work: ${status.message}` });
+  } else {
+    if (status.state === 'ed25519-only') {
+      notices.push({ id: 'plugin-signing-classic-banner', text: 'Plugins are signed with Ed25519 only, because the admin config is read-only and has no ML-DSA-65 key. Make a key file with node scripts/plugin-signing-pq-key.mjs <file>, set PLUGIN_SIGNING_PQ_KEY_FILE to it and restart.' });
+    } else if (status.sources.ed25519 === 'file' && status.sources.hybrid && status.sources.hybrid !== 'file') {
+      notices.push({ id: 'plugin-signing-key-place-banner', text: `The ML-DSA-65 signing key was made in ${KEY_PLACE[status.sources.hybrid]}, while the Ed25519 key is the file PLUGIN_SIGNING_KEY_FILE names. Set PLUGIN_SIGNING_PQ_KEY_FILE to keep both outside.` });
+    }
+    if (status.refused.length > 0) {
+      const list = status.refused.map((p) => `${p.name} (${p.reason})`).join(', ');
+      notices.push({ id: 'plugin-signing-refused-banner', text: `Browsers refuse these plugins until you install them again: ${list}.` });
+    }
+  }
+  return (
+    <>
+      {notices.map((notice) => (
+        <p key={notice.id} role="status" data-testid={notice.id} className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {notice.text}
+        </p>
+      ))}
+    </>
+  );
 }
 
 export function PluginsPage() {
@@ -70,7 +94,7 @@ export function PluginsPage() {
   const [savingPolicy, setSavingPolicy] = useState(false);
   const iconFor = useExtensionIcons();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
-  const classicSigningOnly = useClassicSigningOnly();
+  const signingStatus = usePluginSigningStatus();
 
   // A policy that can't be loaded leaves the defaults.
   const fetchPolicy = useCallback(() => loadPolicy().catch(() => {}), [loadPolicy]);
@@ -175,12 +199,7 @@ export function PluginsPage() {
               Plugins are off for users. Nothing on this page runs for anyone until you turn them on.
             </p>
           )}
-          {classicSigningOnly && (
-            <p role="status" data-testid="plugin-signing-classic-banner" className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              Plugins are signed with Ed25519 only, because the admin config is read-only and has no ML-DSA-65 key. Set PLUGIN_SIGNING_PQ_KEY_FILE to a key file and restart.
-            </p>
-          )}
+          <PluginSigningNotices status={signingStatus} />
           <SettingItem label="Plugins" description="Load and run plugins for users at all. Off hides the plugin system everywhere.">
             <ToggleSwitch checked={pluginsEnabled} onChange={(v) => setFeature('pluginsEnabled', v)} />
           </SettingItem>
