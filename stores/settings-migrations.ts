@@ -24,66 +24,23 @@ import { legacyExplicitSettings, sameSettingValue } from './settings-policy';
  * returns the persisted record so each bump only needs to handle its own delta.
  */
 export function migrateSettings(persisted: unknown, version: number): SettingsState {
+  // Upgrades start at 1.10.0, which stored version 7. An older copy starts
+  // over from the defaults.
+  if (version < 7) return {} as SettingsState;
   const state = persisted as Record<string, unknown>;
-  if (version < 2 && state.listDensity) {
-    state.density = state.listDensity;
-    delete state.listDensity;
-  }
   if (!isSendDelaySeconds(state.sendDelaySeconds)) {
     state.sendDelaySeconds = 0;
   }
-  if (version < 3 && typeof state.protocolOpenMode !== 'string' && typeof state.protocolMailtoOpenMode === 'string') {
-    state.protocolOpenMode = state.protocolMailtoOpenMode;
-  }
-  delete state.protocolMailtoOpenMode;
   // Plain wording became the only wording: the switch is gone.
   delete state.plainLanguage;
   // Never read: drafts save 2 s after the last change.
   delete state.autoSaveDraftInterval;
-  // v4: `dateFormat` was repurposed from 'regional'|'iso'|'custom' to
-  // 'smart'|'relative'|'full'. The old setting was never read anywhere,
-  // so every persisted value maps to the new default.
-  if (version < 4) {
-    state.dateFormat = 'smart';
-  }
-  // v5: allMailFolderIds went from a global `string[] | null` to a
-  // per-account `Record<accountId, string[]>`. The legacy global list
-  // can't be attributed to a specific account here (the active account
-  // isn't known at migrate time), so it's dropped - each account starts
-  // "not configured" (defaults to all no-role folders).
-  if (version < 5 || !isPlainRecord(state.allMailFolderIds)) {
+  // Per-account maps: anything else (a synced or hand-edited copy) becomes
+  // an empty one, so per-account readers never see another shape.
+  if (!isPlainRecord(state.allMailFolderIds)) {
     state.allMailFolderIds = {};
   }
-  // "All accounts" was reworked into the account-bounded "Unified
-  // Mailbox". The standalone __all_mail__ view (`enableAllMailView`) was
-  // folded into the unified "All mail" entry (`enableCrossAllView`), and a
-  // `unifiedCrossAccount` toggle now governs whether the views span every
-  // logged-in account. Existing users keep their current behaviour:
-  //  - if any cross view was on, they were already cross-account -> keep it on
-  //  - else if only standalone All Mail was on, enable the account-bounded
-  //    unified "All mail" entry (folder selection carries over via allMailFolderIds)
-  // Guarded at <7 (not <6) so users who stopped at main's interim v6
-  // identity-map bump - which shipped without this rework - still receive it.
-  if (version < 7) {
-    const hadCross = !!(state.enableCrossUnreadView || state.enableCrossStarredView || state.enableCrossAllView);
-    if (hadCross) {
-      state.unifiedCrossAccount = true;
-    } else if (state.enableAllMailView) {
-      state.enableUnifiedMailbox = true;
-      state.enableCrossAllView = true;
-      state.unifiedCrossAccount = false;
-    }
-    delete state.enableAllMailView;
-    if (typeof state.unifiedCrossAccount !== 'boolean') state.unifiedCrossAccount = false;
-    // The reworked unified mailbox spans the account's own folders plus its
-    // shared/group folders, so enable shared inclusion for every migrated
-    // configuration (matches the new-install default).
-    state.includeGroupInUnified = true;
-  }
-  // Per-account default-identity map (issue #507). Coerce any
-  // missing/legacy value to an empty record. Guarded at <6 so users who
-  // already received it via main's v6 bump keep their populated map.
-  if (version < 6 || !isPlainRecord(state.preferredIdentityIds)) {
+  if (!isPlainRecord(state.preferredIdentityIds)) {
     state.preferredIdentityIds = {};
   }
   // Before the v8 step: a beep or a tinted list from before
@@ -258,9 +215,6 @@ function migrateTrustedSendersBookDefault(state: Record<string, unknown>): void 
  * they can apply without a version number.
  */
 export function migrateImportedSettings(settings: Record<string, unknown>): void {
-  if (typeof settings.protocolOpenMode !== 'string' && typeof settings.protocolMailtoOpenMode === 'string') {
-    settings.protocolOpenMode = settings.protocolMailtoOpenMode;
-  }
   migrateAnimationsSetting(settings);
   migrateNotificationSoundDefault(settings);
   migrateTintListRowsDefault(settings);

@@ -221,7 +221,7 @@ describe('settings store notifications', () => {
     `);
   });
 
-  it('loading a stored copy from an old version notifies the same way', async () => {
+  it('loading a stored copy from before 1.10.0 notifies once and writes the defaults back', async () => {
     localStorage.setItem('settings-storage', JSON.stringify({
       state: { listDensity: 'compact', sendDelaySeconds: 0, tintListRowsByTag: true, emailKeywords: [] },
       version: 1,
@@ -230,13 +230,7 @@ describe('settings store notifications', () => {
     expect(result).toMatchInlineSnapshot(`
       {
         "notices": [
-          [
-            "allMailFolderIds",
-            "density",
-            "emailKeywords",
-            "explicitSettings",
-            "preferredIdentityIds",
-          ],
+          [],
         ],
         "writes": 1,
       }
