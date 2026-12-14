@@ -1793,7 +1793,7 @@ exports[`sanitizer corpus > input 52 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background:url(javascript:alert(1))">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(javascript:alert(1))">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:url(javascript:alert(1))">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url(javascript:alert(1))">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(javascript:alert(1))">x</div>",
   "stripExternalCssUrls": "<div style="background:url())">x</div>",
@@ -1827,7 +1827,7 @@ exports[`sanitizer corpus > input 53 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background-image:url('https://tracker.example/a.png')">x</div>",
   "stripExternalCssUrls": "<div style="background-image:url()">x</div>",
@@ -1861,7 +1861,7 @@ exports[`sanitizer corpus > input 54 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background:url(&quot;https://tracker.example/b.png&quot;)">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(&quot;https://tracker.example/b.png&quot;)">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:url(&quot;https://tracker.example/b.png&quot;)">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url(&quot;https://tracker.example/b.png&quot;)">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(&quot;https://tracker.example/b.png&quot;)">x</div>",
   "stripExternalCssUrls": "<div style="background:url(&quot;https://tracker.example/b.png&quot;)">x</div>",
@@ -1929,7 +1929,7 @@ exports[`sanitizer corpus > input 56 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="behavior:url(x.htc);-moz-binding:url(x.xml#xss)">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="behavior:url(x.htc);-moz-binding:url(x.xml#xss)">x</div>",
-  "sanitizePluginBodyHtml": "<div style="behavior:url(x.htc);-moz-binding:url(x.xml#xss)">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="behavior:url(x.htc);-moz-binding:url(x.xml#xss)">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="behavior:url(x.htc);-moz-binding:url(x.xml#xss)">x</div>",
   "stripExternalCssUrls": "<div style="behavior:url(x.htc);-moz-binding:url(x.xml#xss)">x</div>",
@@ -2133,7 +2133,7 @@ exports[`sanitizer corpus > input 62 1`] = `
   "sanitizeEmailHtmlForIframe": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td><img src="https://tracker.example/d.png"></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
   "sanitizeI18nHtml": "",
   "sanitizePlainTextRenderedHtml": "",
-  "sanitizePluginBodyHtml": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
+  "sanitizePluginBodyHtml": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
   "sanitizeSignatureHtml": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td><img src="https://tracker.example/d.png"></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
   "sanitizeSignatureHtmlForDisplay": "<table bgcolor="#fff"><tbody><tr><td style="padding:4px;background:url(https://tracker.example/c.png)"><table style="width:100%"><tbody><tr><td style="color:red"><table><tbody><tr><td><img src="https://tracker.example/d.png"></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table>",
   "stripExternalCssUrls": "<table background="https://tracker.example/t.png" bgcolor="#fff"><tr><td style="padding:4px;background:url()"><table style="width:100%"><tr><td style="color:red"><table><tr><td><img src="https://tracker.example/d.png"></td></tr></table></td></tr></table></td></tr></table>",
@@ -3357,7 +3357,7 @@ exports[`sanitizer corpus > input 98 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background:url('h ttps://../../api/css')">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:url('h ttps://../../api/css')">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:url('h ttps://../../api/css')">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url('h ttps://../../api/css')">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url('h ttps://../../api/css')">x</div>",
   "stripExternalCssUrls": "<div style="background:url()">x</div>",
@@ -3391,7 +3391,7 @@ exports[`sanitizer corpus > input 99 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background:image-set('c id:/../api/set' 1x)">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:image-set('c id:/../api/set' 1x)">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:image-set('c id:/../api/set' 1x)">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:image-set('c id:/../api/set' 1x)">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:image-set('c id:/../api/set' 1x)">x</div>",
   "stripExternalCssUrls": "<div style="background:image-set('c id:/../api/set' 1x)">x</div>",
@@ -5159,7 +5159,7 @@ exports[`sanitizer corpus > input 151 1`] = `
   "sanitizeEmailHtmlForIframe": "<table><tbody><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p id="p" style="color:#111">Headline</p></td></tr></tbody></table>",
   "sanitizeI18nHtml": "Headline",
   "sanitizePlainTextRenderedHtml": "<p style="color:#111">Headline</p>",
-  "sanitizePluginBodyHtml": "<table><tbody><tr><td style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p style="color:#111">Headline</p></td></tr></tbody></table>",
+  "sanitizePluginBodyHtml": "<table><tbody><tr><td style="background-color:#ffffff"><p style="color:#111">Headline</p></td></tr></tbody></table>",
   "sanitizeSignatureHtml": "<table><tbody><tr><td style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p style="color:#111">Headline</p></td></tr></tbody></table>",
   "sanitizeSignatureHtmlForDisplay": "<table><tbody><tr><td style="background-color:#ffffff;background-image:url(https://example.com/hero.jpg)"><p style="color:#111">Headline</p></td></tr></tbody></table>",
   "stripExternalCssUrls": "<table><tr><td id="hero" background="https://example.com/hero.jpg" style="background-color:#ffffff;background-image:url()"><p id="p" style="color:#111">Headline</p></td></tr></table>",
@@ -10427,7 +10427,7 @@ exports[`sanitizer corpus > input 303 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(\\68ttps://tracker.example/p.png)">x</div>",
   "stripExternalCssUrls": "<div style="background:url()">x</div>",
@@ -10582,7 +10582,7 @@ https://tracker.example/a.png">
   "sanitizePluginBodyHtml": "
         
         
-        <div style="background:url(\\68ttps://tracker.example/d.png)">bg</div>
+        <div>bg</div>
       ",
   "sanitizeSignatureHtml": "
         <img src="https://tracker.example/a.png">
@@ -12146,7 +12146,7 @@ exports[`sanitizer corpus > input 351 1`] = `
   "sanitizeEmailHtmlForIframe": "<div style="background:url(https://t.example/bg.png)"></div>",
   "sanitizeI18nHtml": "",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(https://t.example/bg.png)"></div>",
-  "sanitizePluginBodyHtml": "<div style="background:url(https://t.example/bg.png)"></div>",
+  "sanitizePluginBodyHtml": "<div></div>",
   "sanitizeSignatureHtml": "<div style="background:url(https://t.example/bg.png)"></div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(https://t.example/bg.png)"></div>",
   "stripExternalCssUrls": "<div style="background:url()"></div>",
@@ -12520,7 +12520,7 @@ exports[`sanitizer corpus > input 362 1`] = `
   "sanitizeEmailHtmlForIframe": "<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tbody><tr><td>y</td></tr></tbody></table>",
   "sanitizeI18nHtml": "xy",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(ftp://evil.test/bg.gif)">x</div>y",
-  "sanitizePluginBodyHtml": "<div style="background:url(ftp://evil.test/bg.gif)">x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
+  "sanitizePluginBodyHtml": "<div>x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
   "sanitizeSignatureHtml": "<div style="background:url(ftp://evil.test/bg.gif)">x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(ftp://evil.test/bg.gif)">x</div><table><tbody><tr><td>y</td></tr></tbody></table>",
   "stripExternalCssUrls": "<img src="ftp://evil.test/f.gif"><div style="background:url()">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>",
@@ -12690,7 +12690,7 @@ exports[`sanitizer corpus > input 367 1`] = `
   "sanitizeEmailHtmlForIframe": "<div id="bg" style="background:url(/api/bg); color: red">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(/api/bg); color: red">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:url(/api/bg); color: red">x</div>",
+  "sanitizePluginBodyHtml": "<div style=" color: red">x</div>",
   "sanitizeSignatureHtml": "<div style="background:url(/api/bg); color: red">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(/api/bg); color: red">x</div>",
   "stripExternalCssUrls": "<div id="bg" style="background:url(/api/bg); color: red">x</div>",
@@ -12724,7 +12724,7 @@ exports[`sanitizer corpus > input 368 1`] = `
   "sanitizeEmailHtmlForIframe": "<div id="esc" style="background:url(\\2f api\\2f esc)">x</div>",
   "sanitizeI18nHtml": "x",
   "sanitizePlainTextRenderedHtml": "<div style="background:url(\\2f api\\2f esc)">x</div>",
-  "sanitizePluginBodyHtml": "<div style="background:url(\\2f api\\2f esc)">x</div>",
+  "sanitizePluginBodyHtml": "<div>x</div>",
   "sanitizeSignatureHtml": "<div style="background:url(\\2f api\\2f esc)">x</div>",
   "sanitizeSignatureHtmlForDisplay": "<div style="background:url(\\2f api\\2f esc)">x</div>",
   "stripExternalCssUrls": "<div id="esc" style="background:url(\\2f api\\2f esc)">x</div>",
@@ -15696,7 +15696,7 @@ exports[`sanitizer corpus > input 427 1`] = `
       
       
       <table><tbody><tr><td>x</td></tr></tbody></table>
-      <div style="background-image: url('https://t.example/e.png'); color: red">x</div>
+      <div style=" color: red">x</div>
       
     ",
   "sanitizeSignatureHtml": "
@@ -15833,7 +15833,7 @@ exports[`sanitizer corpus > input 429 1`] = `
       <div style="background: \\75 rl(https://t.example/esc.png)">x</div>
     ",
   "sanitizePluginBodyHtml": "
-      <div style="background: \\75 rl(https://t.example/esc.png)">x</div>
+      <div>x</div>
     ",
   "sanitizeSignatureHtml": "
       <div style="background: \\75 rl(https://t.example/esc.png)">x</div>

@@ -3,6 +3,7 @@ import { applyNewTabToAnchor } from './email-links';
 import { restrictDataUriResourcesOnNode } from './email-data-uri-guard';
 import { blockAppOriginResourcesOnNode, blockExternalResourcesOnNode, collapseBlockedImageContainers, proxyExternalResourcesOnNode } from './email-external-resources';
 import { restrictPolicyCssOnNode } from './email-policy-css';
+import { dropStyleDeclarations } from './style-declarations';
 
 /**
  * Unified DOMPurify configuration for email content
@@ -307,25 +308,50 @@ const PLUGIN_BODY_SANITIZE_CONFIG = {
   ALLOWED_TAGS: [...SIGNATURE_SANITIZE_CONFIG.ALLOWED_TAGS, 'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'pre', 'code', 's', 'hr'],
 };
 
+/** What plugin-authored HTML may load: parts attached to the message, or raster images inside it. */
+const PLUGIN_RESOURCE = /^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i;
+
 /**
- * Drop images in plugin-authored HTML unless they are embedded. A plugin's
- * network reach is its manifest's `httpOrigins`, enforced by the sandbox
- * CSP; an `https:` image the host page then loads for it is a request to
- * any origin, carrying whatever the plugin put in the URL. A user's own
- * signature may keep remote images (restrictSignatureImages); a plugin's
- * text may not.
+ * Whether a style declaration (as plainDeclaration gives it) loads anything
+ * but a PLUGIN_RESOURCE: a url() or src() it names, a string in an
+ * image-set(), or an @import.
  */
-function restrictPluginImages(node: Element): void {
-  if (node.tagName !== 'IMG') return;
-  const src = node.getAttribute('src');
-  if (!src || !/^(?:cid:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
-    node.remove();
+function styleLoadsFromElsewhere(plain: string): boolean {
+  if (/@import/i.test(plain)) return true;
+  for (const ref of plain.matchAll(/(?:url|src)\(\s*(?:(["'])([\s\S]*?)\1|([^)]*))/gi)) {
+    if (!PLUGIN_RESOURCE.test((ref[2] ?? ref[3] ?? '').trim())) return true;
   }
+  for (const set of plain.matchAll(/image-set\(([^)]*)/gi)) {
+    for (const ref of set[1].matchAll(/(["'])([\s\S]*?)\1/g)) {
+      if (!PLUGIN_RESOURCE.test(ref[2].trim())) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Keep plugin-authored HTML from loading anything that isn't embedded. A
+ * plugin's network reach is its manifest's `httpOrigins`, enforced by the
+ * sandbox CSP; an image or a style the host page then loads for it is a
+ * request to any origin, carrying whatever the plugin put in the URL. So
+ * images go unless embedded, and so do the style declarations that load
+ * something else; colours and layout stay. A user's own signature may keep
+ * remote images (restrictSignatureImages); a plugin's text may not.
+ */
+function restrictPluginResources(node: Element): void {
+  if (node.tagName === 'IMG') {
+    const src = node.getAttribute('src');
+    if (!src || !PLUGIN_RESOURCE.test(src)) {
+      node.remove();
+      return;
+    }
+  }
+  dropStyleDeclarations(node, styleLoadsFromElsewhere);
 }
 
 export function sanitizePluginBodyHtml(html: string): string {
   if (!html?.trim()) return '';
-  return sanitizeWithHook(html, PLUGIN_BODY_SANITIZE_CONFIG, restrictPluginImages);
+  return sanitizeWithHook(html, PLUGIN_BODY_SANITIZE_CONFIG, restrictPluginResources);
 }
 
 /**

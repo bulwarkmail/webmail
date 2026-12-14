@@ -15,7 +15,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { updateIdentityWithHooks, useIdentityStore } from '@/stores/identity-store';
 import { useVacationStore } from '@/stores/vacation-store';
 import { identityToView, templateToView, vacationToView } from '../plugin-projection';
-import { sanitizeEmailHtml, sanitizePluginBodyHtml, sanitizeSignatureHtml } from '../email-sanitization';
+import { sanitizePluginBodyHtml, sanitizeSignatureHtml } from '../email-sanitization';
 import { htmlToPlainText } from '../html-to-text';
 import { isPeriodBoundary } from '../sieve/period';
 import {
@@ -229,7 +229,7 @@ export async function doVacationSet(input: unknown): Promise<VacationView | null
   if (data.textBody !== undefined) updates.textBody = readString(data.textBody, method, 'textBody', MAX_VACATION_BODY);
   if (data.htmlBody !== undefined) {
     const html = data.htmlBody === null ? '' : readString(data.htmlBody, method, 'htmlBody', MAX_VACATION_BODY);
-    updates.htmlBody = html && htmlToPlainText(html).trim() ? sanitizeEmailHtml(html) : null;
+    updates.htmlBody = html && htmlToPlainText(html).trim() ? sanitizePluginBodyHtml(html) : null;
     if (updates.htmlBody && updates.textBody === undefined) {
       updates.textBody = htmlToPlainText(updates.htmlBody, { paragraphSpacing: true });
     }

@@ -204,6 +204,17 @@ describe('api.vacation', () => {
     expect(useVacationStore.getState().subject).toBe('Out');
   });
 
+  it('keeps pictures and styles from other origins out of the reply, like a template', async () => {
+    await call(ALL, 'vacation.set', {
+      isEnabled: true,
+      htmlBody: '<p style="color:red;background:url(https://elsewhere.example/a.png)">Away</p><img src="https://elsewhere.example/b.gif"><table background="https://elsewhere.example/c.png"><tbody><tr><td>x</td></tr></tbody></table>',
+    });
+    const [updates] = client.setVacationResponse.mock.calls[0];
+    expect(updates.htmlBody).not.toContain('elsewhere.example');
+    expect(updates.htmlBody).toContain('color:red');
+    expect(updates.htmlBody).toContain('Away');
+  });
+
   it('refuses bad input and needs vacation:write', async () => {
     await expect(call(ALL, 'vacation.set', { subject: 'x' })).rejects.toThrow(/isEnabled must be true or false/);
     await expect(call(ALL, 'vacation.set', { isEnabled: true, fromDate: 'next week' })).rejects.toThrow(/fromDate must be a date/);
