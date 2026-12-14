@@ -99,9 +99,22 @@ export async function signInstalledBundles(opts: { retryAfterMs?: number } = {})
     return await run();
   } catch (error) {
     if (!isRegistryBusy(error)) throw error;
-    await new Promise((resolve) => setTimeout(resolve, opts.retryAfterMs ?? 60_000));
-    return run();
+    // The wait holds no process open, and a shutdown during it ends it without the second try.
+    const proceed = await new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => { pendingRetry = null; resolve(true); }, opts.retryAfterMs ?? 60_000);
+      timer.unref?.();
+      pendingRetry = () => { clearTimeout(timer); pendingRetry = null; resolve(false); };
+    });
+    return proceed ? run() : null;
   }
+}
+
+/** Ends the wait of a pass that found the registry busy, if one waits: it returns null then. */
+let pendingRetry: (() => void) | null = null;
+
+/** At shutdown: drop the pass's second try, and its timer. */
+export function cancelSigningRetry(): void {
+  pendingRetry?.();
 }
 
 async function signInstalledBundlesNow(lease: RegistryLease): Promise<BackfillResult | null> {

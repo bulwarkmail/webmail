@@ -581,6 +581,25 @@ describe('the pass at start with a shared store', () => {
     expect(await store.kv.get('plugin-signature-backfill')).not.toBeNull();
   });
 
+  // The pause before the second try holds no process open, and a shutdown ends it.
+  it('waits for the second try on a timer that keeps no process alive, and drops it at shutdown', async () => {
+    await store.leases.acquire('extension-registry-plugins', 'other-replica', 60_000);
+    const { backfill } = await shortWait();
+    const unref = vi.fn();
+    const realSetTimeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      const timer = realSetTimeout(fn, ms);
+      if (ms === 60_000) { const realUnref = timer.unref.bind(timer); unref.mockImplementation(realUnref); timer.unref = unref as never; }
+      return timer;
+    }) as typeof setTimeout);
+    const pass = backfill.signInstalledBundles();
+    await vi.waitFor(() => expect(unref).toHaveBeenCalled());
+    vi.mocked(globalThis.setTimeout).mockRestore();
+    backfill.cancelSigningRetry();
+    expect(await pass).toBeNull();
+    expect(await store.kv.get('plugin-signature-backfill')).toBeNull();
+  });
+
   it('says the registry was busy, not that the store is down, when it stays held', async () => {
     await store.leases.acquire('extension-registry-plugins', 'other-replica', 60_000);
     const { backfill } = await shortWait();
