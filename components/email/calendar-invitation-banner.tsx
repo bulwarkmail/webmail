@@ -2,28 +2,16 @@
 
 import { answerInvitation, joinAddress, joinedInvitation } from '@/lib/calendar-rsvp';
 import { uninvitedReplier } from '@/lib/calendar-forward';
-import { createPortal } from 'react-dom';
+
 import {
-  ArrowRight,
-  CalendarCheck,
   CalendarX,
-  Clock,
-  MapPin,
-  Loader2,
-  Check,
-  HelpCircle,
-  X,
-  AlertCircle,
   ChevronDown,
   ChevronUp,
-  Repeat,
-  Forward,
-  UserPlus, CalendarEvent as CalendarEventIcon, User, CalendarPlus,
+  CalendarEvent as CalendarEventIcon,
 } from '@/components/icons';
 import { useTranslations, useLocale } from 'next-intl';
 import { InvitationPrintSync } from '@/lib/print/invitation-print';
 import { useRouter } from '@/i18n/navigation';
-import { isDocumentRTL } from '@/i18n/direction';
 
 import { useCalendarStore } from '@/stores/calendar-store';
 
@@ -45,16 +33,15 @@ import { planCancellationRemoval, sameRecurrenceId } from '@/lib/calendar-cancel
 import { cn } from '@/lib/cn';
 import { getEventStartDate } from '@/lib/calendar-utils';
 
-import { sanitizeColor } from '@/lib/calendar-event-color';
-import { RecipientPopover } from './recipient-popover';
 import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
 
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
 import { buildRecurrenceSummary } from '@/components/calendar/recurrence-editor';
 import { emailKeyFor } from '@/lib/thread-utils';
-import { getActorMessage, getBannerInfo, getBannerTitle, getMethodIconTone, getParticipationLabel, getParticipationTone, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
+import { getActorMessage, getBannerInfo, getBannerTitle, getMethodIconTone, getParticipationLabel, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
 import { loadOwnInvitationCopy, loadSharedInvitationCopy } from './invitation-copies';
+import { renderInvitationActions, renderInvitationDetails, renderInvitationError, renderInvitationLoading } from './invitation-banner-parts';
 import { buildInvitationChangeItems, buildProposalPatch, cancellationTargets, counterTarget } from './invitation-proposal';
 import { useInvitationAccounts } from "./use-invitation-accounts";
 import { useInvitationState } from "./use-invitation-state";
@@ -438,35 +425,9 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     }
   };
 
-  if (state === 'loading') {
-    return (
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-muted text-muted-foreground flex items-center justify-center flex-shrink-0 shadow-sm">
-          <CalendarEventIcon className="w-5 h-5" />
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          <span>{t('loading')}</span>
-        </div>
-      </div>
-    );
-  }
+  if (state === 'loading') return renderInvitationLoading(t);
 
-  if (state === 'error') {
-    return (
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-          <AlertCircle className="w-5 h-5" />
-        </div>
-        <div className="flex flex-col min-w-0">
-          <span className="text-sm text-destructive">{t('parse_error')}</span>
-          {parseError && (
-            <span className="text-xs text-muted-foreground truncate" title={parseError}>{parseError}</span>
-          )}
-        </div>
-      </div>
-    );
-  }
+  if (state === 'error') return renderInvitationError(t, parseError);
 
   const iconTone = getMethodIconTone(method, actorSummary?.participationStatus);
 
@@ -606,336 +567,20 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
           </div>
         </div>
 
-        {/* Meta rows */}
-        {showDetails && summary && (summary.start || summary.location || summary.attendeeCount > 0) && (
-          <div className="flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
-            {summary.start && (
-              <span className="flex items-center gap-1.5 min-w-0">
-                <Clock className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate" data-testid="invitation-when">
-                  {formatSchedule(summary)}
-                </span>
-              </span>
-            )}
-            {seriesRule && (
-              <span className="flex items-center gap-1.5 min-w-0" data-testid="invitation-repeats">
-                <Repeat className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate">{tSeries('repeats', { rule: seriesRule })}</span>
-              </span>
-            )}
-            {summary.location && (
-              <span className="flex items-center gap-1.5 min-w-0">
-                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate">{summary.location}</span>
-              </span>
-            )}
-            {summary.attendeeCount > 0 && (
-              <span className="text-muted-foreground">{t('attendees', { count: summary.attendeeCount })}</span>
-            )}
-          </div>
-        )}
-
-        {/* Organizer row (clickable, left-aligned) */}
-        {showDetails && summary?.organizer && (
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground min-w-0">
-            <User className="w-3.5 h-3.5 flex-shrink-0" />
-            <span className="flex-shrink-0">{t('organizer_label')}</span>
-            {summary.organizerEmail ? (
-              <RecipientPopover
-                name={summary.organizer}
-                email={summary.organizerEmail}
-                className="text-sm truncate"
-              />
-            ) : (
-              <span className="truncate text-foreground">{summary.organizer}</span>
-            )}
-          </div>
-        )}
-
-        {/* Status pills */}
-        {showDetails && hasStatusPills && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {parsedEvent?.status && parsedEvent.status !== 'confirmed' && (
-              <span className={cn(
-                "rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
-                parsedEvent.status === 'cancelled'
-                  ? "bg-destructive/15 text-destructive"
-                  : "bg-warning/15 text-warning",
-              )}>
-                {t(`event_status_${parsedEvent.status}`)}
-              </span>
-            )}
-            {existingEvent && (
-              <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.6875rem] font-medium text-success">
-                {t('already_in_calendar')}
-              </span>
-            )}
-            {userIsOrganizer && (
-              <span className="rounded-full bg-info/15 px-2 py-0.5 text-[0.6875rem] font-medium text-info">
-                {t('organizer_role')}
-              </span>
-            )}
-            {participationLabel && myParticipant && (
-              <span className={cn(
-                'rounded-full px-2 py-0.5 text-[0.6875rem] font-medium',
-                getParticipationTone(currentRsvp),
-              )}>
-                {t('your_response', { status: participationLabel })}
-              </span>
-            )}
-            {userIsOptional && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground" data-testid="invitation-optional">
-                {t('optional_role')}
-              </span>
-            )}
-            {actionNotice && (
-              <span className="rounded-full bg-success/15 px-2 py-0.5 text-[0.6875rem] font-medium text-success">
-                {actionNotice}
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Info / actor messages */}
-        {showDetails && (bannerInfo || declinedInfo || actorMessage || replier || actorSummary?.participationComment) && (
-          <div className="space-y-0.5 text-xs text-muted-foreground">
-            {bannerInfo && <p className="leading-relaxed">{bannerInfo}</p>}
-            {declinedInfo && <p className="leading-relaxed" data-testid="invitation-declined-occurrences">{declinedInfo}</p>}
-            {cancellationOutdated && <p className="leading-relaxed">{t('cancel_outdated')}</p>}
-            {actorMessage && <p>{actorMessage}</p>}
-            {replier && <p data-testid="invitation-replier-not-invited">{tForward('not_invited', { name: replier.name || replier.email })}</p>}
-            {actorSummary?.participationComment && (
-              <p className="italic">{t('actor_note', { comment: actorSummary.participationComment })}</p>
-            )}
-          </div>
-        )}
-
-        {/* Trust warning */}
-        {showDetails && trustMessage && trustAssessment && (
-          <div className={cn(
-            'flex items-start gap-2 text-sm rounded-md px-3 py-2 border',
-            trustAssessment.level === 'warning'
-              ? 'bg-destructive/10 text-destructive border-destructive/30'
-              : 'bg-warning/10 text-warning border-warning/30',
-          )}>
-            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-            <span className="flex-1">{trustMessage}</span>
-          </div>
-        )}
-
-        {/* A cancellation that may not remove the meeting */}
-        {showDetails && cancelNotice && (
-          <div className="flex items-start gap-2 text-sm rounded-md px-3 py-2 border bg-warning/10 text-warning border-warning/30">
-            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-            <span className="flex-1">{cancelNotice}</span>
-          </div>
-        )}
-
-        {/* Proposed changes */}
-        {showDetails && proposedChanges.length > 0 && (
-          <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5 text-xs">
-            <div className="font-medium text-foreground mb-1.5">{t('proposed_changes')}</div>
-            <div className="space-y-1.5">
-              {proposedChanges.map((change) => (
-                <div key={change.label}>
-                  <span className="font-medium text-foreground">{change.label}: </span>
-                  <span className="text-muted-foreground">{t('change_from_to', { before: change.before, after: change.after })}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Action error */}
-        {showDetails && actionError && (
-          <div className="flex items-start gap-2 text-sm rounded-md px-3 py-2 bg-destructive/10 text-destructive border border-destructive/30">
-            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-            <span className="flex-1">{actionError}</span>
-          </div>
-        )}
-
-        {/* Actions */}
-        {showActionsRow && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {canRespond && (
-            <>
-              <button
-                onClick={() => handleRsvp('accepted')}
-                disabled={isProcessing}
-                aria-pressed={currentRsvp === 'accepted'}
-                className={cn(
-                  "inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors min-h-[36px] disabled:opacity-50 border",
-                  currentRsvp === 'accepted'
-                    ? "bg-success/15 text-success border-success/30"
-                    : "text-muted-foreground hover:text-success border-border hover:border-success/30 hover:bg-success/10",
-                )}
-              >
-                <Check className="w-3.5 h-3.5" />
-                {t('accept')}
-              </button>
-              <button
-                onClick={() => handleRsvp('tentative')}
-                disabled={isProcessing}
-                aria-pressed={currentRsvp === 'tentative'}
-                className={cn(
-                  "inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors min-h-[36px] disabled:opacity-50 border",
-                  currentRsvp === 'tentative'
-                    ? "bg-warning/15 text-warning border-warning/30"
-                    : "text-muted-foreground hover:text-warning border-border hover:border-warning/30 hover:bg-warning/10",
-                )}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                {t('maybe')}
-              </button>
-              <button
-                onClick={() => handleRsvp('declined')}
-                disabled={isProcessing}
-                aria-pressed={currentRsvp === 'declined'}
-                className={cn(
-                  "inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-md transition-colors min-h-[36px] disabled:opacity-50 border",
-                  currentRsvp === 'declined'
-                    ? "bg-destructive/15 text-destructive border-destructive/30"
-                    : "text-muted-foreground hover:text-destructive border-border hover:border-destructive/30 hover:bg-destructive/10",
-                )}
-              >
-                <X className="w-3.5 h-3.5" />
-                {t('decline')}
-              </button>
-              {isSeries && (
-                <span className="text-xs text-muted-foreground" data-testid="invitation-answers-series">{tSeries('answers_series')}</span>
-              )}
-              <div className="w-px h-5 bg-border mx-1" />
-            </>
-          )}
-
-          {supportsCalendar && !existingEvent && allowsImport && !isResponseOnly && !isCancellation && (
-            <>
-              <button
-                ref={pickerTriggerRef}
-                onClick={() => {
-                  if (calendars.length <= 1) {
-                    handleImport();
-                    return;
-                  }
-                  if (showCalendarPicker) {
-                    setShowCalendarPicker(false);
-                    return;
-                  }
-                  if (pickerTriggerRef.current) {
-                    const rect = pickerTriggerRef.current.getBoundingClientRect();
-                    setPickerPosition(
-                      isDocumentRTL()
-                        ? { top: rect.bottom + 4, right: window.innerWidth - rect.right }
-                        : { top: rect.bottom + 4, left: rect.left }
-                    );
-                  }
-                  setShowCalendarPicker(true);
-                }}
-                disabled={isProcessing}
-                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px] disabled:opacity-50"
-              >
-                <CalendarPlus className="w-3.5 h-3.5" />
-                {t('add_to_calendar')}
-                {calendars.length > 1 && <ChevronDown className="w-3 h-3" />}
-              </button>
-
-              {showCalendarPicker && calendars.length > 1 && pickerPosition && typeof document !== 'undefined' && createPortal(
-                <div
-                  className="fixed w-52 bg-background rounded-lg shadow-lg border border-border z-50 py-1"
-                  style={{ top: pickerPosition.top, left: pickerPosition.left, right: pickerPosition.right }}
-                >
-                  <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
-                    {t('select_calendar')}
-                  </div>
-                  {calendars.map((cal) => (
-                    <button
-                      key={cal.id}
-                      onClick={() => {
-                        setShowCalendarPicker(false);
-                        handleImport(cal.id);
-                      }}
-                      className="w-full px-3 py-1.5 text-sm text-start hover:bg-muted flex items-center gap-2"
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: sanitizeColor(cal.color) }}
-                      />
-                      <span className="truncate text-foreground">{shownName.calendar(cal)}</span>
-                    </button>
-                  ))}
-                </div>,
-                document.body,
-              )}
-            </>
-          )}
-
-          {canRemoveCancelled && (
-            <button
-              onClick={handleRemoveCancelled}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-destructive px-3 py-1.5 rounded-md border border-border hover:border-destructive/30 hover:bg-destructive/10 transition-colors min-h-[36px] disabled:opacity-50"
-            >
-              <CalendarX className="w-3.5 h-3.5" />
-              {t('remove_from_calendar')}
-            </button>
-          )}
-
-          {canApplyProposal && (
-            <button
-              onClick={handleApplyProposal}
-              disabled={isProcessing}
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px] disabled:opacity-50"
-            >
-              <CalendarCheck className="w-3.5 h-3.5" />
-              {t('apply_proposal')}
-            </button>
-          )}
-
-          {replier && (
-            <button
-              onClick={handleAddReplier}
-              disabled={isProcessing}
-              data-testid="invitation-add-replier"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px] disabled:opacity-50"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              {tForward('add_replier', { name: replier.name || replier.email })}
-            </button>
-          )}
-
-          {canForward && (
-            <button
-              onClick={() => onForward?.()}
-              data-testid="invitation-forward"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
-            >
-              <Forward className="w-3.5 h-3.5" />
-              {tForward('menu')}
-            </button>
-          )}
-
-          {supportsCalendar && (existingEvent || parsedEvent) && (
-            <button
-              onClick={handleViewInCalendar}
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md hover:bg-muted transition-colors min-h-[36px]"
-            >
-              <CalendarEventIcon className="w-3.5 h-3.5" />
-              {viewActionLabel}
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          )}
-
-          {!supportsCalendar && (
-            <span className="text-xs text-muted-foreground italic" data-invitation-other-account={otherLogin ? '' : undefined}>
-              {otherLogin ? tRouting('invitation_other_account') : t('no_calendar')}
-            </span>
-          )}
-
-          {isProcessing && (
-            <Loader2 className="w-4 h-4 animate-spin text-muted-foreground ms-auto" />
-          )}
-        </div>
-        )}
+        {renderInvitationDetails({
+          actionError, actionNotice, actorMessage, actorSummary, bannerInfo, cancelNotice, cancellationOutdated,
+          currentRsvp, declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent,
+          participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries,
+          trustAssessment, trustMessage, userIsOptional, userIsOrganizer,
+        })}
+        {renderInvitationActions({
+          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp,
+          existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
+          handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
+          parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
+          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
+          viewActionLabel,
+        })}
       </div>
     </div>
   );
