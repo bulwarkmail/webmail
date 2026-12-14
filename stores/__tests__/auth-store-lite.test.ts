@@ -23,6 +23,7 @@ import {
   saveLiteRefreshToken,
 } from '@/lib/auth/lite-tokens';
 import { readLiteOAuthFlow, saveLiteOAuthFlow } from '@/lib/auth/lite-oauth';
+import { stalwartAuthenticated } from '@/lib/__tests__/helpers/stalwart-login';
 
 type FetchInput = Parameters<typeof fetch>[0];
 type FetchInit = Parameters<typeof fetch>[1];
@@ -74,7 +75,7 @@ function stalwartFetch(options: {
     }
     if (url === `${SERVER}/api/auth`) {
       if (options.loginStatus) return new Response('nope', { status: options.loginStatus });
-      return jsonResponse(options.loginAnswer ?? { type: 'authenticated', client_code: 'CODE' });
+      return jsonResponse(options.loginAnswer ?? stalwartAuthenticated(init?.body, 'CODE'));
     }
     if (url === `${SERVER}/auth/token`) {
       const params = new URLSearchParams(String(init?.body));

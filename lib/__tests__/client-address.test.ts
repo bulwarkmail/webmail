@@ -19,9 +19,8 @@ describe('forwardedClientHeaders', () => {
     expect(forwardedClientHeaders('not-an-ip')).toEqual({});
   });
 
-  // Stalwart 1.0 with `clientIpSource: xForwardedFor` (what stalwart-migrate
-  // sets for a 0.16 server that used X-Forwarded-For) answers 400 Bad Request
-  // to any request whose forwarded client is a loopback address. 0.16 took it.
+  // Stalwart with `clientIpSource: xForwardedFor` answers 400 Bad Request to
+  // any request whose forwarded client is a loopback address.
   it('forwards nothing for a loopback address', () => {
     expect(forwardedClientHeaders('127.0.0.1')).toEqual({});
     expect(forwardedClientHeaders('127.8.9.10')).toEqual({});

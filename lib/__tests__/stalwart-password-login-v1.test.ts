@@ -12,10 +12,10 @@ import {
   stalwartPasswordLogin,
 } from '@/lib/auth/stalwart-password-login';
 
-// Stalwart 1.0 changed its structured login: the authorization request goes in
-// as a query string (`query`), the answer carries the redirect location with
-// the code instead of `client_code`, and only clients it knows may sign in.
-// The answers below are the ones both servers gave live (0.16.27, 1.0.0).
+// Stalwart's structured login: the authorization request goes in as a query
+// string (`query`), the answer carries the redirect location with the code,
+// and only clients it knows may sign in. The answers below are the ones the
+// server gave live (1.0.0).
 
 const SERVER = 'https://mail.example.org';
 const REDIRECT = 'https://webmail.example/en/auth/callback';
@@ -33,7 +33,7 @@ function stub(handler: Handler) {
   }));
 }
 
-/** Stalwart 1.0's /api/auth: knows `known` clients, answers with the redirect location. */
+/** Stalwart's /api/auth: knows `known` clients, answers with the redirect location. */
 function v1(known: string[], registered = 'swc1.registered'): Handler {
   return (call) => {
     if (call.url === `${SERVER}/api/auth`) {
@@ -72,12 +72,6 @@ function v1(known: string[], registered = 'swc1.registered'): Handler {
   };
 }
 
-/** Stalwart 0.16's /api/auth: any client id, answers with client_code. */
-const v016: Handler = (call) => {
-  if (call.url === `${SERVER}/api/auth`) return Response.json({ type: 'authenticated', client_code: 'old-code', iss: SERVER });
-  if (call.url === `${SERVER}/auth/token`) return Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 });
-  return Response.json({ type: 'about:blank', status: 404, title: 'Not Found' }, { status: 404 });
-};
 
 function login(clientId: string, registerUnknownClient = false) {
   return stalwartPasswordLogin({
@@ -99,7 +93,7 @@ beforeEach(() => {
   resetStalwartDefaultClients();
 });
 
-describe('stalwartPasswordLogin on Stalwart 1.0', () => {
+describe('stalwartPasswordLogin', () => {
   it('signs in with a client the server knows, reading the code from the location', async () => {
     stub(v1(['webmail']));
     const result = await login('webmail');
@@ -109,6 +103,13 @@ describe('stalwartPasswordLogin on Stalwart 1.0', () => {
     expect(tokenParams().get('redirect_uri')).toBe(REDIRECT);
     const body = JSON.parse(calls[0].body);
     expect(new URLSearchParams(body.query).get('scope')).toContain('urn:ietf:params:oauth:scope:mail');
+    // Only the query form: no field-style authorization parameters.
+    expect(Object.keys(body).sort()).toEqual(['accountName', 'accountSecret', 'consent', 'mfaToken', 'query', 'type']);
+  });
+
+  it('takes no client_code: only a location carries the code', async () => {
+    stub(() => Response.json({ type: 'authenticated', client_code: 'old-code' }));
+    expect(await login('webmail')).toMatchObject({ ok: false, error: 'login_rejected' });
   });
 
   it('registers its own client when the default one is unknown, then signs in with it', async () => {
@@ -158,32 +159,13 @@ describe('stalwartPasswordLogin on Stalwart 1.0', () => {
   });
 });
 
-describe('stalwartPasswordLogin on Stalwart 0.16', () => {
-  it('signs in with the default client and the field-style request', async () => {
-    stub(v016);
-    const result = await login('bulwark-webmail', true);
-
-    expect(result).toMatchObject({ ok: true, clientId: 'bulwark-webmail' });
-    const body = JSON.parse(calls[0].body);
-    expect(body).toMatchObject({ clientId: 'bulwark-webmail', redirectUri: REDIRECT, codeChallengeMethod: 'S256', mfaToken: '123456' });
-    expect(tokenParams().get('code')).toBe('old-code');
-    expect(calls.some((c) => c.url.endsWith('/auth/register'))).toBe(false);
-  });
-});
-
 describe('stalwartDefaultClientId', () => {
-  it('keeps the default client on 0.16, which has no client check', async () => {
-    stub(v016);
-    expect(await stalwartDefaultClientId(SERVER, 'bulwark-webmail', true)).toBe('bulwark-webmail');
-    expect(calls.some((c) => c.url.endsWith('/auth/register'))).toBe(false);
-  });
-
-  it('names the registered client on 1.0, where the default one is unknown', async () => {
+  it('names the registered client where the default one is unknown', async () => {
     stub(v1(['swc1.registered']));
     expect(await stalwartDefaultClientId(SERVER, 'bulwark-webmail', true)).toBe('swc1.registered');
   });
 
-  it('keeps a default client the admin registered on 1.0', async () => {
+  it('keeps a default client the admin registered', async () => {
     stub(v1(['bulwark-webmail']));
     expect(await stalwartDefaultClientId(SERVER, 'bulwark-webmail', true)).toBe('bulwark-webmail');
   });

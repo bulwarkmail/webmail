@@ -33,8 +33,8 @@ import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
  *
- * Stalwart 0.16+ rejects TOTP over HTTP Basic, so a TOTP login goes through
- * its structured login endpoint instead (see stalwartPasswordLogin). This
+ * Stalwart rejects TOTP over HTTP Basic, so a TOTP login goes through its
+ * structured login endpoint instead (see stalwartPasswordLogin). This
  * route drives that flow server-side (avoiding browser CORS against the mail
  * server, same as OAuth discovery) and keeps the refresh token in the slot's
  * httpOnly cookie.

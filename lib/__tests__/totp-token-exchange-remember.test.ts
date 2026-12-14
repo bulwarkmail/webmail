@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 // A password + TOTP sign-in keeps its refresh token in a cookie. Without
 // "Remember me" that cookie was still written for 30 days, so the session
@@ -38,8 +39,8 @@ function login(rememberMe?: boolean) {
 
 beforeEach(() => {
   written.length = 0;
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown) => (String(url).endsWith('/api/auth')
-    ? Response.json({ type: 'authenticated', client_code: 'code-1' })
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => (String(url).endsWith('/api/auth')
+    ? Response.json(stalwartAuthenticated(init?.body, 'code-1'))
     : Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 }))));
 });
 

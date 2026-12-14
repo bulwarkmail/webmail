@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 // On a failed login the route handed back the first 500 bytes of the
 // upstream error body. With custom JMAP endpoints on and no configured
@@ -74,7 +75,7 @@ describe('totp-token-exchange client secret', () => {
     const handler = vi.fn(async (url: unknown, init?: { body?: unknown }) => {
       bodies.push(String(init?.body ?? ''));
       return String(url).endsWith('/api/auth')
-        ? Response.json({ type: 'authenticated', client_code: 'code-1' })
+        ? Response.json(stalwartAuthenticated(init?.body, 'code-1'))
         : Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 });
     });
     return { bodies, handler };

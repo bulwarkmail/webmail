@@ -110,7 +110,7 @@ const discoveryCache = new Map<string, LiteOAuthDiscovery>();
 
 /**
  * Asks Stalwart which provider signs `username` in. `null` when the server
- * has no such endpoint (not Stalwart, or older than 0.16), the answer is
+ * has no such endpoint (not Stalwart), the answer is
  * unusable, or the request failed; callers then keep the password form.
  */
 export async function liteDiscoverOAuth(

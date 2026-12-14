@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 /**
  * The sign-in routes forward the credential to the mail server from this
@@ -74,7 +75,7 @@ function installFakeServer() {
       const body = JSON.parse(String(init?.body)) as { accountSecret: string; mfaToken?: string };
       if (body.accountSecret !== PASSWORD) return json({ type: 'failure' });
       if (!body.mfaToken) return json({ type: 'mfaRequired' });
-      return json({ type: 'authenticated', client_code: 'code-1' });
+      return json(stalwartAuthenticated(init?.body, 'code-1'));
     }
     if (url === `${SERVER}/auth/token`) {
       return json({ access_token: 'at', expires_in: 3600, refresh_token: 'rt' });

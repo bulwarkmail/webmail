@@ -8,6 +8,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 // The password login posts the password, the authorization code, the PKCE
 // verifier and the client secret to an admin-configured server. A redirect
@@ -34,10 +35,10 @@ async function serve(handler: (req: http.IncomingMessage, body: string, res: htt
   return { origin: `http://127.0.0.1:${port}`, received };
 }
 
-function stalwart(req: http.IncomingMessage, _body: string, res: http.ServerResponse) {
+function stalwart(req: http.IncomingMessage, body: string, res: http.ServerResponse) {
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify(req.url?.endsWith('/api/auth')
-    ? { type: 'authenticated', client_code: 'code-1' }
+    ? stalwartAuthenticated(body, 'code-1')
     : { access_token: 'at', refresh_token: 'rt', expires_in: 3600 }));
 }
 

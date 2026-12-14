@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { stalwartAuthenticated } from './helpers/stalwart-login';
 
 // With custom JMAP endpoints allowed and a default server configured, a
 // password + TOTP sign-in to a server the user typed went to the default
@@ -24,15 +25,15 @@ vi.mock('@/lib/admin/config-manager', () => ({
 }));
 
 const contacted: string[] = [];
-function stalwart(url: unknown) {
+function stalwart(url: unknown, init?: RequestInit) {
   contacted.push(new URL(String(url)).origin);
   return String(url).endsWith('/api/auth')
-    ? Response.json({ type: 'authenticated', client_code: 'code-1' })
+    ? Response.json(stalwartAuthenticated(init?.body, 'code-1'))
     : Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 });
 }
 vi.mock('@/lib/security/url-guard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/security/url-guard')>();
-  return { ...actual, isPublicHttpUrl: async () => true, fetchPublicUrl: async (url: unknown) => stalwart(url) };
+  return { ...actual, isPublicHttpUrl: async () => true, fetchPublicUrl: async (url: unknown, init?: RequestInit) => stalwart(url, init) };
 });
 
 function login(serverUrl: string) {
@@ -47,7 +48,7 @@ beforeEach(() => {
   for (const key of Object.keys(config)) delete config[key];
   config.jmapServerUrl = 'https://mail.example.org';
   contacted.length = 0;
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown) => stalwart(url)));
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => stalwart(url, init)));
 });
 
 describe('totp-token-exchange upstream', () => {

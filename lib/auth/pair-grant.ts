@@ -171,9 +171,8 @@ export async function mintGrantWithPassword(opts: PasswordGrantOptions): Promise
     logger.warn('Pair step-up: structured login refused both clients', { first: first.error, second: second.error });
   }
 
-  // 2./3. Basic auth. A TOTP account cannot use it on Stalwart 0.16 (it
-  // answers 402 when the password is right), so with a code there is nothing
-  // left to try.
+  // 2./3. Basic auth. A TOTP account cannot use it (Stalwart answers 402
+  // when the password is right), so with a code there is nothing left to try.
   const authHeader = `Basic ${Buffer.from(`${opts.username}:${opts.password}`).toString('base64')}`;
   try {
     await verifyJmapIdentity(opts.serverUrl, authHeader, opts.username, { trusted: opts.trusted });
