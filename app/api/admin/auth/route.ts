@@ -38,9 +38,9 @@ function signInUnavailable(): NextResponse {
 
 /**
  * Check if the current user is a Stalwart admin by attempting an
- * admin-only JMAP method call. Stalwart v0.16 removed the REST management
- * API (including the /api/account permissions endpoint) and exposes all
- * administration through JMAP under the `urn:stalwart:jmap` capability.
+ * admin-only JMAP method call. Stalwart has no REST management API (no
+ * /api/account permissions endpoint) and exposes all administration through
+ * JMAP under the `urn:stalwart:jmap` capability.
  *
  * `x:Tenant/query` requires `sysTenantQuery`, which Stalwart's default roles
  * grant to the server-wide superuser only. The dashboard configures the

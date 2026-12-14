@@ -129,8 +129,7 @@ const DELIVERY_STATUS_CALL_ID = 'deliveryStatus';
  * so the set response alone reads as a success - even when every recipient
  * was refused and nothing was queued (#1123). Stalwart answers this way to a
  * relay it doesn't allow ("550 5.1.2 Relay not allowed.") and to a throttle
- * that is used up ("452 4.4.5 Rate limit exceeded, try again later."), on
- * 0.16 and 1.0 alike.
+ * that is used up ("452 4.4.5 Rate limit exceeded, try again later.").
  *
  * A creation-id reference (RFC 8620 §5.3), not a `#ids` result reference:
  * Stalwart does not evaluate result references into /set responses.

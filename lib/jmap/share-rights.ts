@@ -6,8 +6,8 @@
  * What Stalwart stores differs from what it was sent in places:
  * - 1.0 keeps `maySetSeen` and `maySetKeywords` of a mailbox as one right, so
  *   a "read" grant (seen yes, keywords no) reads back with both true.
- * - v1.0.0 adds `maySetMetadata` to every type. Bulwark never sends it (0.16
- *   would refuse the property), and the server stores false.
+ * - Stalwart adds `maySetMetadata` to every type. Bulwark never sends it,
+ *   and the server stores false.
  * So presets are compared on the rights they define, and the mailbox
  * keyword right is allowed to follow the seen right.
  */

@@ -8,9 +8,9 @@ import { debug } from '@/lib/debug';
 /**
  * Contact media that live as blobs, and writing a newly picked photo.
  *
- * Stalwart 1.0 returns every embedded PHOTO, LOGO and SOUND as
- * `{kind, blobId, mediaType}`; 0.16 returns data: URIs and refuses a blobId
- * in `media`.
+ * Stalwart returns every embedded PHOTO, LOGO and SOUND as
+ * `{kind, blobId, mediaType}`. A server without blob media (see
+ * supportsContactBlobMedia) takes data: URIs.
  */
 
 /** Where the blobs of a card can be downloaded. */

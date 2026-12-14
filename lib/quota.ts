@@ -34,7 +34,7 @@ export function toStorageQuota(quotas: JmapQuota[]): StorageQuota | null {
 /**
  * Picks the storage quota Files counts against out of a Quota/get list: an octets quota whose
  * types name FileNode (the one with the fewest other types, if several), else one that names no
- * types and so covers everything. Stalwart 1.0 and 0.16 both send one shared quota, `scope`
+ * types and so covers everything. Stalwart sends one shared quota, `scope`
  * account, types Email, SieveScript, FileNode, CalendarEvent and ContactCard, and only when the
  * account has a limit; with none the list is empty.
  */

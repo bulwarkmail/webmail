@@ -25,7 +25,7 @@ import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 const ADDRESS_FIELDS = new Set<FilterCondition['field']>(['from', 'to', 'cc']);
 
 /**
- * Header names Stalwart's Sieve compiler accepts (sieve-rs, 0.16 and 1.0).
+ * Header names Stalwart's Sieve compiler accepts (sieve-rs).
  * Anything else - a space, a dot, a colon - fails the whole script with
  * "Invalid header name".
  */

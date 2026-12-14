@@ -169,7 +169,7 @@ export interface JmapCalendarEventFilter {
   operator?: 'AND' | 'OR' | 'NOT';
   conditions?: JmapCalendarEventFilter[];
   inCalendars?: string[];
-  /** One calendar: what Stalwart (0.16 and 1.0) takes; 0.16 refuses `inCalendars`. */
+  /** One calendar, as Stalwart takes it. */
   inCalendar?: string;
   after?: string;
   before?: string;

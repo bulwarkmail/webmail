@@ -161,8 +161,8 @@ export function useCalendarSave(
         setShowEventModal(false);
         setEditEvent(null);
       } catch (error) {
-        // The server refuses to send the invitations (Stalwart 0.16.21+ fails
-        // the whole save then). Offer to keep the event without them.
+        // The server refuses to send the invitations (Stalwart fails the
+        // whole save then). Offer to keep the event without them.
         if (error instanceof SchedulingDeniedError && sendSchedulingMessages) {
           const ok = await confirmAction({
             title: t("notifications.invitations_denied_title"),

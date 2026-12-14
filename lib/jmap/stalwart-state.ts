@@ -4,8 +4,7 @@
  * Stalwart writes a state as `n` (initial), `s` + the change id, or `r` + an
  * intermediate position (a /changes call cut short by maxChanges). The change
  * id is LEB128-encoded, then written in base32 with Stalwart's own alphabet
- * (jmap-proto types/state.rs, utils codec/base32_custom.rs; the same from
- * 0.16.0 through 1.0). Change ids only grow on a healthy server, which is what
+ * (jmap-proto types/state.rs, utils codec/base32_custom.rs). Change ids only grow on a healthy server, which is what
  * lets a client notice a state that went backwards.
  */
 

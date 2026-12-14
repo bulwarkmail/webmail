@@ -14,8 +14,8 @@ import { answerFields, oauthErrorCode } from '@/lib/oauth/answer-summary';
 
 // Fallback OAuth client id used when no client is configured. The password+TOTP
 // login route mints tokens against the mail server's built-in OAuth with this
-// id (Stalwart 0.16 accepts any client id unless `require_client_registration`
-// is enabled; 1.0 gets a client of its own, see defaultClientOptions), so
+// id (Stalwart gets a client of its own where it knows none by that id, see
+// defaultClientOptions), so
 // refreshing/revoking those tokens must fall back to the same id instead of
 // failing on the missing OAUTH_CLIENT_ID (#873).
 export const DEFAULT_CLIENT_ID = 'bulwark-webmail';

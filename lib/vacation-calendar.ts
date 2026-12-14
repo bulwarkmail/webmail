@@ -3,8 +3,8 @@
  *
  * While an out-of-office reply with a start and an end is on, Bulwark keeps
  * one busy event for it in the account's default calendar. The event is
- * found again by a fixed UID per account (`bulwark-ooo-<accountId>`; 0.16
- * rejects vendor properties, a UID survives every CalDAV client). It is
+ * found again by a fixed UID per account (`bulwark-ooo-<accountId>`; a UID
+ * survives every CalDAV client). It is
  * timed, or all-day when both ends are midnight in the user's time zone;
  * busy, public, without participants, and never sends invitations.
  *
@@ -13,7 +13,7 @@
  * at hand. That second rule works on any device and for anyone who changes
  * the reply (a delegate, the owner), also where the settings don't sync
  * (Lite, sync off). The event also carries the keyword OOO_KEYWORD (a
- * CATEGORIES value, which 0.16 and 1.0 both keep): on a device with no
+ * CATEGORIES value, which Stalwart keeps): on a device with no
  * record, a marked event found when the reply is loaded counts as Bulwark's.
  * When none of these hold, someone edited it, and Bulwark leaves it alone. Switching the reply or the block off removes an
  * event that hasn't started and ends one that has at once; a reply that
