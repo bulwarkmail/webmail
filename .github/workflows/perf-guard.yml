@@ -40,8 +40,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+      # Firefox only for the post-quantum check's privileged-frame case below.
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox
 
       # The same bundler the Docker image uses, with the dev mock compiled in.
       - name: Build
@@ -82,3 +83,12 @@ jobs:
         env:
           CI: "true"
         run: npm run test:pqc-browser
+
+      # A privileged frame's bundle check where the browser has no ML-DSA of
+      # its own (noble), against signatures from the server's signer.
+      - name: Run privileged-frame signature check in Firefox
+        if: success() || failure()
+        env:
+          CI: "true"
+          PQC_BROWSERS: firefox
+        run: npm run test:pqc-browser -- --project=firefox --grep "privileged frame"

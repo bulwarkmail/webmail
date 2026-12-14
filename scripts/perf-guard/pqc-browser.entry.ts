@@ -1,6 +1,7 @@
 /**
  * What pqc-browser.spec.ts loads into the page, bundled by esbuild: lib/pqc
- * with both implementations reachable, the window handover of this build and
+ * with both implementations reachable, a privileged frame's bundle check, the
+ * window handover of this build and
  * of the build before X-Wing, app lock's vault and its Web Lock, and timing
  * helpers.
  */
@@ -14,6 +15,7 @@ import * as vault from '@/lib/app-lock/vault';
 import { preloadSealing } from '@/lib/app-lock/sealing-code';
 import { withVaultLock, withVaultLockIfFree } from '@/lib/app-lock/vault-lock';
 import { importLockKey } from '@/lib/app-lock/crypto';
+import { assertBundleSigned } from '@/lib/plugin-sandbox/frame-bundle-check';
 
 declare global {
   interface Window {
@@ -45,6 +47,8 @@ const api = {
     noble: { mldsa: nobleMlDsa65, ed25519: nobleEd25519 },
   },
   compositeForKnownAnswers,
+  /** What a privileged frame runs before a bundle (frame-bundle-check.ts). */
+  frameCheck: assertBundleSigned,
   popout,
   popoutBefore,
   appLock: { vault, preloadSealing, withVaultLock, withVaultLockIfFree, importLockKey },
