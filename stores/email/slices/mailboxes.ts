@@ -293,11 +293,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       const isInitialLoad = get().mailboxes.length === 0;
       if (isInitialLoad) set({ isLoading: true, error: null });
       try {
-        // Prefer the state-reporting variant so a later Mailbox push can be
-        // resolved as a delta (applyMailboxDelta) instead of this full refetch.
-        const fetched = client.getAllMailboxesWithState
-          ? await client.getAllMailboxesWithState()
-          : { mailboxes: await client.getAllMailboxes(), states: {} };
+        // With their states, so a later Mailbox push can be resolved as a
+        // delta (applyMailboxDelta) instead of this full refetch.
+        const fetched = await client.getAllMailboxesWithState();
         if (stale()) return;
         const mailboxes = fetched.mailboxes;
 
@@ -370,7 +368,6 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       if (!isClientOnScreen(client)) return false;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      if (!client.getMailboxChanges || !client.getMailboxesByIds) return false;
       const states = { ...get().mailboxSyncStates };
       let mailboxes = get().mailboxes;
       if (mailboxes.length === 0) return false;
