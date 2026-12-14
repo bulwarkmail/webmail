@@ -754,7 +754,9 @@ describe('a lock and an unlock without the X-Wing code', () => {
       await hanging.sealLocal('contact-storage', 'Ada');
       await hanging.sealLocal('notification-center', '[]');
       events.push('locked');
-      expect(await hanging.openSealedDrafts(await importLockKey(raw))).toEqual([{ subject: 'a' }, { subject: 'b' }, { subject: 'c' }]);
+      // Sealed within one millisecond, the three come back in no fixed order.
+      const opened = await hanging.openSealedDrafts(await importLockKey(raw)) as Array<{ subject: string }>;
+      expect(opened.map((draft) => draft.subject).sort()).toEqual(['a', 'b', 'c']);
       events.push('unlocked');
       arrive(await vi.importActual('@/lib/pqc/seal'));
       await code.whenSealingLoaded();

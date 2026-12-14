@@ -1,4 +1,4 @@
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime } from '@/lib/date-format';
 
 /**
  * The release time of a scheduled message, for lists and banners.

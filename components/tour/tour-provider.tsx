@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useShallow } from "zustand/react/shallow";
 import { useCalendarStore } from "@/stores/calendar-store";
-import { useWebDAVStore } from "@/stores/webdav-store";
+import { useFileStore } from "@/stores/file-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { getTourSteps, isTourStepOnPage, proTabOfTourStep, type TourStep } from "./tour-steps";
@@ -61,7 +61,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { isDemoMode } = useAuthStore(useShallow((state) => ({ isDemoMode: state.isDemoMode })));
   const { supportsCalendar } = useCalendarStore(useShallow((state) => ({ supportsCalendar: state.supportsCalendar })));
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled('calendarEnabled'));
-  const { supportsWebDAV } = useWebDAVStore(useShallow((state) => ({ supportsWebDAV: state.supportsWebDAV })));
+  const filesEnabled = usePolicyStore((s) => s.isFeatureEnabled('filesEnabled'));
+  // Opening Files probes FileNode once more; a failed probe hides it too.
+  const filesProbe = useFileStore((s) => s.supportsFiles);
   const tourCompleted = useSettingsStore((s) => s.tourCompleted);
   const showOnboardingOnNewDevices = useSettingsStore((s) => s.showOnboardingOnNewDevices);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
@@ -80,7 +82,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const allSteps = getTourSteps({
     isDemoMode,
     supportsCalendar: supportsCalendar && calendarEnabled,
-    supportsWebDAV: supportsWebDAV !== false,
+    supportsFiles: (client?.supportsFiles?.() ?? false) && filesEnabled && filesProbe !== false,
     supportsContacts: (client?.supportsContacts?.() ?? false) && contactsEnabled,
     touch,
     phone,

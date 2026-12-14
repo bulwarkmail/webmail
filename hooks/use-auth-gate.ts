@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { redirectToLogin, saveRedirectAfterLogin, useAuthStore } from "@/stores/auth-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { redirectToLogin, saveRedirectAfterLogin } from "@/stores/auth/login-redirect";
 
 function goToLogin(): void {
   saveRedirectAfterLogin();

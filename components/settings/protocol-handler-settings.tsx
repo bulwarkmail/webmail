@@ -8,7 +8,7 @@ import { getPathPrefix } from "@/lib/browser-navigation";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { productName } from "@/lib/product-name";
 import { useSettingsStore } from "@/stores/settings-store";
-import type { ProtocolOpenMode } from "@/stores/settings-store";
+import type { ProtocolOpenMode } from "@/stores/settings-state";
 import { toast } from "@/stores/toast-store";
 import { SettingsSection, SettingItem, Select } from "./settings-section";
 

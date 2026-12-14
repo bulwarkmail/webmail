@@ -157,13 +157,6 @@
     "drafts_not_saved": "Uno o más mensajes abiertos no se pudieron guardar como borradores.",
     "seconds_left": "{seconds, plural, one {Queda # segundo} other {Quedan # segundos}}"
   },
-  "totp_reauth": {
-    "title": "La sesión ha caducado",
-    "description": "Tu código de doble factor ha cambiado. Introduce un código nuevo de tu aplicación de autenticación para continuar.",
-    "oauth_hint": "Para que este aviso no vuelva a aparecer, pide a tu administrador que active el inicio de sesión con OAuth (el OAuth integrado de Stalwart o un proveedor de identidad externo).",
-    "code_label": "Código de autenticación",
-    "verify": "Verificar"
-  },
   "ux_p3_words": {
     "appearance_description": "Cambia el aspecto de {appName}.",
     "text_size_app": "Escala todo el texto de la aplicación. El 100 % es el tamaño normal.",
@@ -1235,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" supera el tamaño que permite el servidor ({max} por archivo)",
     "attachments_total_too_large": "Los adjuntos superarían el límite del servidor de {max} por mensaje",
     "send_failed": "Error al enviar el correo",
+    "send_changed_while_sending": "El mensaje cambió mientras se enviaba. Revísalo y vuelve a enviarlo.",
     "smime_sign_on": "Firma S/MIME activada",
     "smime_sign_off": "Firma S/MIME desactivada",
     "smime_encrypt_on": "Cifrado S/MIME activado",

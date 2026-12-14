@@ -10,7 +10,7 @@ import { useRecoveryStore } from "@/stores/recovery-store";
 import { toast } from "@/stores/toast-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useDeletedItemsRecovery } from "@/hooks/use-deleted-items-recovery";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { classifyArchiveError, visibleArchivedItems, type ArchivedEmail } from "@/lib/recovery/archived-items";
 
 type ListState =

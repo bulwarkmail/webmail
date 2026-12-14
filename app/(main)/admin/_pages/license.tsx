@@ -17,7 +17,7 @@ import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
 import { EXPIRY_NOTICE_DAYS, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { nextRun, timeAgo } from './time-text';
 

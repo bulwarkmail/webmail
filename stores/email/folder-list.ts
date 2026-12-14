@@ -162,13 +162,39 @@ export function refillAfterKeywordChange(get: StoreGet, client: IJMAPClient, cha
  * same Mailbox/get, folder page and tag counts a second time.
  */
 export function pendingInitialData(client: IJMAPClient): Promise<void> | 'done' | undefined {
-  const target = client as IJMAPClient & { __prefetchPromise?: Promise<void>; __initialDataLoaded?: boolean };
-  if (target.__prefetchPromise) return target.__prefetchPromise;
+  const running = runningInitialLoads.get(client);
+  if (running) return running;
   // Good for the one bootstrap that follows the login; any later one (an
   // account switch back to this client) refreshes as before.
-  if (!target.__initialDataLoaded) return undefined;
-  delete target.__initialDataLoaded;
+  if (!loadedInitialData.delete(client)) return undefined;
   return 'done';
+}
+
+/** The initial data load running for each client (prefetchInitialData). */
+const runningInitialLoads = new WeakMap<IJMAPClient, Promise<void>>();
+
+/** The clients whose initial load brought folders, until the bootstrap after it asks (pendingInitialData). */
+const loadedInitialData = new WeakSet<IJMAPClient>();
+
+/**
+ * Runs `load`, the initial data load of `client`, unless one is running:
+ * then its promise is handed out, so overlapping callers (login() and a slow
+ * page effect) share one. `load` resolves with whether it brought folders.
+ * Keyed by the client, so nothing outlives it.
+ */
+export function runInitialDataLoad(client: IJMAPClient, load: () => Promise<boolean>): Promise<void> {
+  const running = runningInitialLoads.get(client);
+  if (running) return running;
+  const promise = (async () => {
+    try {
+      if (await load()) loadedInitialData.add(client);
+      else loadedInitialData.delete(client);
+    } finally {
+      runningInitialLoads.delete(client);
+    }
+  })();
+  runningInitialLoads.set(client, promise);
+  return promise;
 }
 
 /** What a folder's list is remembered as (see lib/folder-list-cache). */

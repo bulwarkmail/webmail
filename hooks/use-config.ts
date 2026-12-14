@@ -328,17 +328,22 @@ export function useConfig(): AppConfig {
       return;
     }
 
+    // A reader gone by the time the answer comes is left alone: after a test
+    // its window may be gone too, and setting state then throws (#2095).
+    let mounted = true;
     fetchConfig()
       .then((data) => {
-        setConfig(configState(data));
+        if (mounted) setConfig(configState(data));
       })
       .catch((err) => {
+        if (!mounted) return;
         setConfig((prev) => ({
           ...prev,
           isLoading: false,
           error: err.message,
         }));
       });
+    return () => { mounted = false; };
   }, []);
 
   return config;

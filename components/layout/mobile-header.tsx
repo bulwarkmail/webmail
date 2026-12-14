@@ -8,7 +8,7 @@ import { useUIStore } from "@/stores/ui-store";
 import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 import { PhoneHeaderMenu } from "@/components/layout/phone-header-actions";

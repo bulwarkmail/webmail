@@ -12,7 +12,8 @@ import {
 } from '@/lib/admin/organisation-policy';
 import { announcementParts } from '@/lib/org-announcement';
 import { routing } from '@/i18n/routing';
-import { cn, generateUUID } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { generateUUID } from '@/lib/uuid';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';

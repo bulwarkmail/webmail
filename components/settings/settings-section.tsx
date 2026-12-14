@@ -3,7 +3,7 @@
 import { ReactNode, createContext, isValidElement, useContext, useEffect, useId, useState, useCallback, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { OrgLockedNote } from './org-locked-note';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Button, TOUCH_HIT_AREA } from '@/components/ui/button';
 import { TermInfo, type GlossaryId } from '@/components/ui/term';
 import { useSettingsStore } from '@/stores/settings-store';

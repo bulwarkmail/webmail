@@ -157,13 +157,6 @@
     "drafts_not_saved": "Ühte või mitut avatud kirja ei õnnestunud mustandina salvestada.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekundit}} jäänud"
   },
-  "totp_reauth": {
-    "title": "Seanss on aegunud",
-    "description": "Teie kaheastmelise tuvastuse kood on muutunud. Jätkamiseks sisestage autentimisrakendusest uus kood.",
-    "oauth_hint": "Et see küsimus ei korduks, paluge administraatoril lülitada sisse OAuth-sisselogimine (Stalwarti sisseehitatud OAuth või väline identiteedipakkuja).",
-    "code_label": "Autentimiskood",
-    "verify": "Kinnita"
-  },
   "ux_p3_words": {
     "appearance_description": "Muuda rakenduse {appName} välimust.",
     "text_size_app": "Muudab kogu rakenduse teksti suurust. 100% on tavaline suurus.",
@@ -1241,6 +1234,7 @@
     "drop_files": "Manustamiseks lohista failid siia",
     "show_less": "Näita vähem",
     "send_failed": "Kirja saatmine ebaõnnestus",
+    "send_changed_while_sending": "Sõnum muutus saatmise ajal. Kontrolli seda ja saada uuesti.",
     "send_offline": "Paistab, et oled võrgust väljas. Kiri on alles, saada see uuesti, kui oled taas ühenduses.",
     "archive_after_reply_queued": "Kiri saadetakse, kui oled taas võrgus. Algne kiri jääb postkasti.",
     "send_timeout": "Server lakkas vastamast. Enne uuesti saatmist kontrolli oma saadetud kirjade kausta — sõnum võis siiski välja minna.",

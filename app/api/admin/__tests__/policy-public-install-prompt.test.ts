@@ -28,7 +28,7 @@ vi.mock('@/lib/admin/audit', () => ({ auditLog: vi.fn() }));
 
 import { GET } from '@/app/api/admin/policy/route';
 
-const BASE = { restrictions: {}, features: {}, defaults: {}, themePolicy: {}, forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [] };
+const BASE = { restrictions: {}, features: {}, defaults: {}, themePolicy: {}, forceEnabledPlugins: [], forceEnabledThemes: [] };
 
 async function publicPolicy() {
   const res = await GET(new NextRequest('https://webmail.example/api/admin/policy'));

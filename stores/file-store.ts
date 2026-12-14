@@ -4,8 +4,10 @@ import { create } from 'zustand';
 import type { FileNodeListings, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
+import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
 import { jmapError } from '@/lib/jmap/core/errors';
+import { splitScopedId } from '@/lib/jmap/scoped-ids';
 import { folderDepthError } from '@/lib/file-errors';
 import { imageBlobUrl } from '@/lib/file-preview';
 import { fileHooks } from '@/lib/plugin-hooks';
@@ -247,32 +249,6 @@ interface FileState {
   openSharedNode: (id: string, sharedFilesName: (ownerName: string) => string) => Promise<boolean>;
 }
 
-const DIRECTORY_TYPES = new Set(['d', 'application/x-directory', 'text/directory', 'httpd/unix-directory', 'inode/directory']);
-
-// Legacy builds encoded the folder hierarchy into flat node names using a path
-// separator. Depending on the build / how the data was created (folder upload,
-// WebDAV) this is either a plain "/" or the Unicode DIVISION SLASH (U+2215) that
-// older webmail used to dodge Stalwart's "/" rejection. We accept both so the
-// one-time migration into the real parentId hierarchy can't miss data (#379).
-const LEGACY_PATH_SEPS = ['∕', '/', '⁄', '／'];
-
-function lastLegacySepIndex(name: string): number {
-  let idx = -1;
-  for (const sep of LEGACY_PATH_SEPS) {
-    const i = name.lastIndexOf(sep);
-    if (i > idx) idx = i;
-  }
-  return idx;
-}
-
-// Whether an old build's `type` marks a node as a directory. Only meaningful for
-// detecting legacy "folder" nodes that were really stored as 0-byte files; it is
-// NOT how a real folder is identified (see isFolder).
-function isDirectoryType(type: string | undefined): boolean {
-  if (!type) return false;
-  return DIRECTORY_TYPES.has(type) || type.includes('directory');
-}
-
 // Whether a FileNode is a folder, by `nodeType` or else by having no content
 // blob (see fileNodeKind). A `type` of "d" doesn't make one: older builds
 // created "folders" as blob-backed files, which can't hold children (#379).
@@ -453,9 +429,8 @@ export function resourceServerRef(
   resource: Pick<FileResource, 'id' | 'ownerAccountId'>,
 ): { accountId?: string; id: string } {
   const owner = resource.ownerAccountId;
-  if (owner && resource.id.startsWith(`${owner}:`)) {
-    return { accountId: owner, id: resource.id.slice(owner.length + 1) };
-  }
+  const scoped = splitScopedId(resource.id);
+  if (owner && scoped?.accountId === owner) return { accountId: owner, id: scoped.id };
   return { accountId: owner, id: resource.id };
 }
 
@@ -527,6 +502,200 @@ function replacedView(id: string, file: File, type: string | undefined, folderPa
     id, name: file.name, type: 'file', size: file.size, mimeType: type || file.type || 'application/octet-stream',
     path: folderPath, modified: new Date().toISOString(),
   };
+}
+
+/** The files plugins let go up, asked one by one; `pathOf` is the folder a file lands in. */
+async function uploadsPluginsAllow(files: File[], pathOf: (file: File) => string): Promise<File[]> {
+  const allowed: File[] = [];
+  for (const file of files) {
+    if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: pathOf(file) })) {
+      allowed.push(file);
+    }
+  }
+  return allowed;
+}
+
+type BlobUpload = Awaited<ReturnType<IJMAPClient['uploadBlob']>>;
+
+/**
+ * Uploads one file's content, shown as file `at.current` of `at.totalFiles`
+ * under `at.name`. The progress ends at the full size unless `signal` stopped it.
+ */
+async function uploadBlobShowingProgress(
+  client: IJMAPClient,
+  file: File,
+  at: { name: string; current: number; totalFiles: number },
+  signal: AbortSignal,
+  show: (progress: UploadProgress) => void,
+): Promise<BlobUpload> {
+  show({ ...at, loaded: 0, total: file.size });
+  const upload = await client.uploadBlob(file, {
+    signal,
+    onProgress: (loaded, total) => show({ ...at, loaded, total }),
+  });
+  if (!signal.aborted) show({ ...at, loaded: file.size, total: file.size });
+  return upload;
+}
+
+/**
+ * Files uploaded content: as new content of `replaceId` when given (same
+ * node, same shares), else as a new file `name` in `parentId`. Plugins hear
+ * of it with `path`, the folder it is in.
+ */
+async function fileUploadedBlob(
+  client: IJMAPClient,
+  file: File,
+  name: string,
+  upload: BlobUpload,
+  parentId: string | null,
+  replaceId: string | undefined,
+  path: string,
+): Promise<void> {
+  if (replaceId) {
+    await client.replaceFileNodeBlob(replaceId, upload.blobId);
+    void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, upload.type, path));
+    return;
+  }
+  const node = await client.createFileNode(name, upload.blobId, upload.type || file.type || 'application/octet-stream', file.size, parentId);
+  void fileHooks.onAfterFileUpload.emit(fileToView(node, path));
+}
+
+/** A file's path inside an uploaded folder ("Photos/2024/a.jpg"), or its name. */
+function relativePathOf(file: File): string {
+  return (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+}
+
+/** The folder part of a relative path; '' for the top. */
+function dirOf(relativePath: string): string {
+  const slash = relativePath.lastIndexOf('/');
+  return slash >= 0 ? relativePath.slice(0, slash) : '';
+}
+
+function levelsOf(path: string): number {
+  return path ? path.split('/').length : 0;
+}
+
+/** What of a folder upload lands right in the target folder: a dropped file, or the top folder of its path. */
+function topOf(file: File): UploadConflict {
+  const relativePath = relativePathOf(file);
+  const slash = relativePath.indexOf('/');
+  return slash >= 0 ? { name: relativePath.slice(0, slash), kind: 'folder' } : { name: relativePath, kind: 'file' };
+}
+
+/** Every folder path of an upload, parents before their folders. */
+function folderPathsOf(files: File[]): string[] {
+  const dirs = new Set<string>();
+  for (const file of files) {
+    const parts = relativePathOf(file).split('/');
+    for (let i = 1; i < parts.length; i++) {
+      dirs.add(parts.slice(0, i).join('/'));
+    }
+  }
+  return [...dirs].sort((a, b) => levelsOf(a) - levelsOf(b));
+}
+
+/**
+ * The folders of an uploaded folder tree in the target folder, each path
+ * mapped to its node; '' is the target itself. A top folder the user chose
+ * to replace takes the new content in, with its subfolders reused and files
+ * of the same name replaced. A folder that can't be created keeps its error,
+ * and everything inside it is skipped with that error instead of landing in
+ * the folder the upload started in.
+ */
+class UploadFolders {
+  private readonly ids: Map<string, string | null>;
+  private readonly errors = new Map<string, unknown>();
+  // Folder paths of the upload that are existing folders (merged into).
+  private readonly merged = new Set<string>();
+  private tree: FileNode[] | null = null;
+  private readonly maxDepth: number | null;
+  private baseDepth = 0;
+
+  constructor(
+    private readonly client: IJMAPClient,
+    private readonly target: string | null,
+    private readonly targetPath: string,
+    /** Nodes in the target to replace, by "folder:<name>" or "file:<name>". */
+    private readonly replacing: Map<string, string>,
+  ) {
+    this.ids = new Map([['', target]]);
+    this.maxDepth = client.getMaxFileNodeDepth?.() ?? null;
+  }
+
+  private listNodes(): Promise<FileNode[]> {
+    return isCrossAccountId(this.target)
+      ? this.client.listAllFileNodesAcrossAccounts()
+      : this.client.listAllFileNodes();
+  }
+
+  private async childNamed(parentId: string | null, name: string, kind: 'file' | 'directory'): Promise<string | undefined> {
+    this.tree ??= await this.listNodes();
+    return this.tree.find(n => (n.parentId ?? null) === parentId && n.name === name && fileNodeKind(n) === kind)?.id;
+  }
+
+  // Stalwart 1.0 refuses nodes deeper than maxFileNodeDepth (64). Find out
+  // up front what won't fit below the target folder.
+  async measureDepth(): Promise<void> {
+    if (this.maxDepth === null || this.target === null) return;
+    try {
+      this.baseDepth = fileNodeDepth(await this.listNodes(), this.target);
+    } catch {
+      // The server still refuses what doesn't fit.
+    }
+  }
+
+  private tooDeep(levels: number): boolean {
+    return this.maxDepth !== null && this.baseDepth + levels > this.maxDepth;
+  }
+
+  /** Creates (or merges into) every folder of `paths`, parents first. */
+  async create(paths: string[], signal: AbortSignal): Promise<void> {
+    for (const dir of paths) {
+      if (signal.aborted) break;
+      const slash = dir.lastIndexOf('/');
+      const parentPath = slash >= 0 ? dir.slice(0, slash) : '';
+      const dirName = slash >= 0 ? dir.slice(slash + 1) : dir;
+      const parentId = this.ids.get(parentPath);
+      if (parentId === undefined) {
+        this.errors.set(dir, this.errors.get(parentPath));
+        continue;
+      }
+      if (this.tooDeep(levelsOf(dir))) {
+        this.errors.set(dir, folderDepthError());
+        continue;
+      }
+      try {
+        const existingId = parentPath === ''
+          ? this.replacing.get(`folder:${dirName}`)
+          : this.merged.has(parentPath) ? await this.childNamed(parentId, dirName, 'directory') : undefined;
+        if (existingId) {
+          this.ids.set(dir, existingId);
+          this.merged.add(dir);
+          continue;
+        }
+        const created = await this.client.createFileDirectory(dirName, parentId);
+        this.ids.set(dir, created.id);
+        void fileHooks.onDirectoryCreate.emit(fileToView(created, joinPath(this.targetPath, parentPath)));
+      } catch (err) {
+        this.errors.set(dir, err);
+      }
+    }
+  }
+
+  /** The folder a file of folder `dirPath` goes into, or why it can't go there. */
+  folderOf(dirPath: string): { id: string | null } | { error: unknown } {
+    const id = this.ids.get(dirPath);
+    if (id === undefined) return { error: this.errors.get(dirPath) };
+    if (this.tooDeep(levelsOf(dirPath) + 1)) return { error: folderDepthError() };
+    return { id };
+  }
+
+  /** The file a new one of that name replaces in folder `dirPath`, if any. */
+  async fileToReplace(dirPath: string, name: string, parentId: string | null): Promise<string | undefined> {
+    return dirPath === ''
+      ? this.replacing.get(`file:${name}`)
+      : this.merged.has(dirPath) ? this.childNamed(parentId, name, 'file') : undefined;
+  }
 }
 
 function getUniqueName(name: string, existingNames: Set<string>): string {
@@ -679,6 +848,52 @@ async function reportMoves(items: FileResource[], toPath: string, moveOne: (r: F
   }
 }
 
+const FAVORITES_KEY = 'files-favorites';
+const RECENT_FILES_KEY = 'files-recent-files';
+
+/** Keeps a list (starred folders, recent files) on this device; blocked storage keeps it for the session only. */
+function keepOnDevice(key: string, list: unknown[]): void {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* ignore */ }
+}
+
+/** What plugins are told about a listed node, by id. */
+function nodeView(allFolders: FileResource[], resources: FileResource[], id: string): FileResourceView {
+  const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
+  return known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id);
+}
+
+/**
+ * After node `id` (a folder at `path`, or a file) is deleted or trashed:
+ * stars on the folder and below it and its recent-files entry drop off,
+ * `extra` goes into the same update, and the view steps out to the parent
+ * when it stood in the folder. `before` is the state the action started from.
+ */
+async function leaveRemovedNode(
+  before: Pick<FileState, 'favorites' | 'recentFiles' | 'pathStack' | 'navigate' | 'refresh'>,
+  id: string,
+  path: string | null,
+  extra: Partial<FileState> = {},
+): Promise<void> {
+  const { favorites, recentFiles, pathStack, navigate, refresh } = before;
+  const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
+  // Recent files only know their own id; drop the one removed, the rest are
+  // pruned by the next listing.
+  const nextRecent = recentFiles.filter(r => r.id !== id);
+  useFileStore.setState({ favorites: nextFavorites, recentFiles: nextRecent, ...extra });
+  keepOnDevice(FAVORITES_KEY, nextFavorites);
+  keepOnDevice(RECENT_FILES_KEY, nextRecent);
+
+  // Standing in the removed folder or below it: step out to its parent.
+  const idx = pathStack.findIndex(s => s.id === id);
+  if (idx > 0) {
+    const parent = pathStack[idx - 1];
+    useFileStore.setState({ pathStack: pathStack.slice(0, idx) });
+    await navigate(parent.id, parent.name);
+    return;
+  }
+  await refresh();
+}
+
 export const useFileStore = create<FileState>((set, get) => ({
   currentParentId: null,
   currentPath: '/',
@@ -700,10 +915,10 @@ export const useFileStore = create<FileState>((set, get) => ({
   hasListed: false,
   trashCount: 0,
   favorites: (() => {
-    try { return JSON.parse(localStorage.getItem('files-favorites') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); } catch { return []; }
   })(),
   recentFiles: (() => {
-    try { return JSON.parse(localStorage.getItem('files-recent-files') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(RECENT_FILES_KEY) || '[]'); } catch { return []; }
   })(),
 
   initClient: (client: IJMAPClient, accountId?: string | null) => {
@@ -753,196 +968,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   migrateLegacyFlatNodes: async () => {
     const { client } = get();
     if (!client) return false;
-
-    let allNodes: FileNode[];
-    try {
-      allNodes = await client.listAllFileNodes();
-    } catch {
-      return false;
-    }
-
-    // Split an encoded name into its real path segments, accepting any of the
-    // legacy separators and dropping empty segments (leading / trailing / dup
-    // separators). A non-legacy name yields a single segment.
-    const splitSegments = (name: string): string[] => {
-      let parts = [name];
-      for (const sep of LEGACY_PATH_SEPS) parts = parts.flatMap(p => p.split(sep));
-      return parts.filter(Boolean);
-    };
-
-    // A legacy "folder marker": an old build stored folders as 0-byte files with
-    // a directory-ish `type` and a blob. The server treats these as files, so
-    // nothing can be parented under them - they must be replaced by real folders.
-    const isLegacyDirMarker = (n: FileNode) => !isFolder(n) && isDirectoryType(n.type);
-
-    const legacy = allNodes.filter(n => lastLegacySepIndex(n.name) >= 0);
-    const markers = allNodes.filter(isLegacyDirMarker);
-    if (legacy.length === 0 && markers.length === 0) return false;
-
-    // Real folders that already exist, indexed by the canonical path they
-    // represent, so we reuse them instead of creating duplicates. Keying on the
-    // JSON-encoded segment array avoids separator-collisions between levels.
-    const pathKey = (segs: string[]) => JSON.stringify(segs);
-    const existingDirByPath = new Map<string, FileNode>();
-    for (const n of allNodes) {
-      if (!isFolder(n)) continue;
-      const segs = splitSegments(n.name);
-      if (segs.length > 0) existingDirByPath.set(pathKey(segs), n);
-    }
-
-    // Per-node rename+reparent operations to apply. Crucially, every parentId
-    // here points at a node we have already ensured is a real folder, so the
-    // server's "parent must be a folder" check can't reject them (#379).
-    const updates: Record<string, { name: string; parentId: string | null }> = {};
-    const dirIdByPath = new Map<string, string | null>();
-    dirIdByPath.set('', null); // root
-    let skipped = 0;
-    let createdDirs = 0;
-    let creationBroken = false;
-
-    // Ensure a real folder exists for the given path, returning its id. Reuses an
-    // existing folder at that path (scheduling it for rename/reparent into the
-    // real hierarchy) or creates a fresh one. Sequential because a create hits
-    // the server and deeper levels depend on its id.
-    const ensureDir = async (segs: string[]): Promise<string | null> => {
-      if (segs.length === 0) return null;
-      const key = pathKey(segs);
-      if (dirIdByPath.has(key)) return dirIdByPath.get(key)!;
-      const parentId = await ensureDir(segs.slice(0, -1));
-      const leaf = segs[segs.length - 1];
-      const existing = existingDirByPath.get(key);
-      if (existing) {
-        // Reuse it; only rewrite if its name/parent isn't already correct.
-        if (existing.name !== leaf || (existing.parentId ?? null) !== parentId) {
-          updates[existing.id] = { name: leaf, parentId };
-        }
-        dirIdByPath.set(key, existing.id);
-        return existing.id;
-      }
-      const created = await client.createFileDirectory(leaf, parentId);
-      // Safety net: a real folder has no content blob. If the server (or a stale
-      // build of createFileDirectory) hands back a blob-backed node, it is NOT a
-      // folder - abort before we delete anything irreversible (see below).
-      if (!isFolder(created)) {
-        creationBroken = true;
-        throw new Error('createFileDirectory returned a non-folder (has a blobId)');
-      }
-      createdDirs++;
-      dirIdByPath.set(key, created.id);
-      return created.id;
-    };
-
-    const placeDir = async (segs: string[], label: string) => {
-      try {
-        await ensureDir(segs);
-      } catch (err) {
-        skipped++;
-        if (!creationBroken) console.warn('[Files] migration: could not create folder', JSON.stringify(label), '→', err instanceof Error ? err.message : String(err));
-      }
-    };
-
-    // Move the legacy marker files out of the way (a reversible rename) so their
-    // names are free for the real folders created in their place. They are only
-    // DELETED at the very end, once the real hierarchy is safely in place - so a
-    // failure can never leave a folder both gone and not recreated.
-    const renamedMarkers: { id: string; name: string }[] = [];
-    for (const m of markers) {
-      try {
-        await client.updateFileNode(m.id, { name: `__bulwark_migrating__.${m.id}` });
-        renamedMarkers.push({ id: m.id, name: m.name });
-      } catch (err) {
-        console.warn('[Files] migration: could not set aside marker', JSON.stringify(m.name), '→', err instanceof Error ? err.message : String(err));
-      }
-    }
-
-    // Recreate folders that existed only as markers, reparent any real folders
-    // that still carry an encoded name, then reparent the content files.
-    for (const m of markers) {
-      const segs = splitSegments(m.name);
-      if (segs.length > 0) await placeDir(segs, m.name);
-    }
-    for (const node of legacy) {
-      if (!isFolder(node) || isLegacyDirMarker(node)) continue;
-      const segs = splitSegments(node.name);
-      if (segs.length > 0) await placeDir(segs, node.name);
-    }
-    for (const node of legacy) {
-      if (isFolder(node) || isLegacyDirMarker(node)) continue;
-      const segs = splitSegments(node.name);
-      if (segs.length === 0) { skipped++; continue; }
-      try {
-        const parentId = await ensureDir(segs.slice(0, -1));
-        updates[node.id] = { name: segs[segs.length - 1], parentId };
-      } catch (err) {
-        skipped++;
-        if (!creationBroken) console.warn('[Files] migration: could not place', JSON.stringify(node.name), '→', err instanceof Error ? err.message : String(err));
-      }
-    }
-
-    // If folder creation is fundamentally broken, restore the markers we set
-    // aside and bail out without deleting or reparenting anything. No data lost.
-    if (creationBroken) {
-      console.error('[Files] migration aborted: the server did not return real folders ' +
-        '(createFileDirectory produced blob-backed nodes). Restoring markers; nothing was deleted.');
-      for (const m of renamedMarkers) {
-        try { await client.updateFileNode(m.id, { name: m.name }); } catch { /* best effort */ }
-      }
-      set({ migrationProgress: null });
-      return false;
-    }
-
-    const updateIds = Object.keys(updates);
-    set({ migrationProgress: { current: 0, total: updateIds.length } });
-
-    let migrated = 0;
-    let firstError: string | null = null;
-    const CHUNK = 100;
-    try {
-      for (let i = 0; i < updateIds.length; i += CHUNK) {
-        const slice = updateIds.slice(i, i + CHUNK);
-        const batch: Record<string, { name: string; parentId: string | null }> = {};
-        for (const id of slice) batch[id] = updates[id];
-        try {
-          const { updated, notUpdated } = await client.updateFileNodes(batch);
-          migrated += updated.length;
-          const failedIds = Object.keys(notUpdated);
-          if (failedIds.length > 0 && !firstError) firstError = notUpdated[failedIds[0]];
-          for (const id of failedIds) {
-            console.error('[Files] migration: server rejected node', id, '→', notUpdated[id]);
-          }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          if (!firstError) firstError = msg;
-          console.error('[Files] migration: batch failed →', msg);
-        }
-        set({ migrationProgress: { current: Math.min(i + CHUNK, updateIds.length), total: updateIds.length } });
-      }
-    } finally {
-      set({ migrationProgress: null });
-    }
-
-    // The real hierarchy is now in place, so the set-aside marker files are empty
-    // and safe to delete. Done last, on purpose: until here nothing irreversible
-    // has happened.
-    let removedMarkers = 0;
-    if (renamedMarkers.length > 0) {
-      try {
-        const { destroyed } = await client.destroyFileNodes(renamedMarkers.map(m => m.id));
-        removedMarkers = destroyed.length;
-      } catch (err) {
-        console.warn('[Files] migration: could not remove emptied markers →', err instanceof Error ? err.message : String(err));
-      }
-    }
-
-    const didWork = migrated > 0 || createdDirs > 0 || removedMarkers > 0;
-    if (!didWork && (legacy.length > 0 || markers.length > 0)) {
-      console.error(`[Files] migration found ${legacy.length} legacy node(s) but changed nothing ` +
-        `(skipped ${skipped}, first error: ${firstError ?? 'none'}).`);
-    } else if (didWork) {
-      console.info(`[Files] migration reparented ${migrated} file(s), created ${createdDirs} folder(s), ` +
-        `removed ${removedMarkers} legacy marker(s) (skipped ${skipped}).`);
-    }
-    return didWork;
+    return migrateLegacyFlatNodes(client, (migrationProgress) => set({ migrationProgress }));
   },
 
   navigate: async (parentId: string | null, name?: string) => {
@@ -1036,7 +1062,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       const existingIds = new Set(allNodes.filter(n => !inTrash.has(n.id)).map(n => n.id));
       const prunedRecent = recentFiles.filter(r => existingIds.has(r.id));
       if (prunedRecent.length !== recentFiles.length) {
-        try { localStorage.setItem('files-recent-files', JSON.stringify(prunedRecent)); } catch { /* ignore */ }
+        keepOnDevice(RECENT_FILES_KEY, prunedRecent);
         set({ resources, allFolders, trashCount: trashed.length, recentFiles: prunedRecent, isLoading: false, hasListed: true });
       } else {
         set({ resources, allFolders, trashCount: trashed.length, isLoading: false, hasListed: true });
@@ -1122,20 +1148,11 @@ export const useFileStore = create<FileState>((set, get) => ({
 
     const abortController = new AbortController();
     set({ uploadAbortController: abortController });
-    set({ uploadProgress: { name: file.name, loaded: 0, total: file.size, current: 1, totalFiles: 1 } });
-
     try {
+      const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: 1, totalFiles: 1 },
+        abortController.signal, (uploadProgress) => set({ uploadProgress }));
       if (abortController.signal.aborted) return;
-      const { blobId, type } = await client.uploadBlob(file, {
-        signal: abortController.signal,
-        onProgress: (loaded, total) => {
-          set({ uploadProgress: { name: file.name, loaded, total, current: 1, totalFiles: 1 } });
-        },
-      });
-      if (abortController.signal.aborted) return;
-      set({ uploadProgress: { name: file.name, loaded: file.size, total: file.size, current: 1, totalFiles: 1 } });
-      const node = await client.createFileNode(file.name, blobId, type || file.type || 'application/octet-stream', file.size, currentParentId);
-      void fileHooks.onAfterFileUpload.emit(fileToView(node, currentPath));
+      await fileUploadedBlob(client, file, file.name, upload, currentParentId, undefined, currentPath);
     } finally {
       set({ uploadProgress: null, uploadAbortController: null });
     }
@@ -1149,12 +1166,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
 
     // Plugins may hold back single files; the rest go up.
-    const files: File[] = [];
-    for (const file of allFiles) {
-      if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: currentPath })) {
-        files.push(file);
-      }
-    }
+    const files = await uploadsPluginsAllow(allFiles, () => currentPath);
     if (files.length === 0) return report;
 
     // A name that is taken: ask Replace, Keep both or Skip (pim-10).
@@ -1170,42 +1182,25 @@ export const useFileStore = create<FileState>((set, get) => ({
     const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
     const kept = files.filter(f => choices.get(f.name) !== 'skip');
     if (kept.length < files.length) report.skipped = files.length - kept.length;
-    files.splice(0, files.length, ...kept);
-    if (files.length === 0) return report;
+    if (kept.length === 0) return report;
 
     const abortController = new AbortController();
     set({ uploadAbortController: abortController });
-    const totalFiles = files.length;
     const existingNames = new Set(resources.map(r => r.name));
 
-    for (let i = 0; i < files.length; i++) {
+    for (let i = 0; i < kept.length; i++) {
       if (abortController.signal.aborted) break;
-      const file = files[i];
+      const file = kept[i];
+      // New content for the node that is there: same id, same shares.
       const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
       const uniqueName = replaceId ? file.name : getUniqueName(file.name, existingNames);
       existingNames.add(uniqueName);
-      set({ uploadProgress: { name: file.name, loaded: 0, total: file.size, current: i + 1, totalFiles } });
-
       try {
-        const idx = i;
-        const { blobId, type } = await client.uploadBlob(file, {
-          signal: abortController.signal,
-          onProgress: (loaded, total) => {
-            set({ uploadProgress: { name: file.name, loaded, total, current: idx + 1, totalFiles } });
-          },
-        });
+        const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
+          abortController.signal, (uploadProgress) => set({ uploadProgress }));
         if (abortController.signal.aborted) break;
-        set({ uploadProgress: { name: file.name, loaded: file.size, total: file.size, current: i + 1, totalFiles } });
-        if (replaceId) {
-          // New content for the node that is there: same id, same shares.
-          await client.replaceFileNodeBlob(replaceId, blobId);
-          report.uploaded++;
-          void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, type, currentPath));
-          continue;
-        }
-        const node = await client.createFileNode(uniqueName, blobId, type || file.type || 'application/octet-stream', file.size, currentParentId);
+        await fileUploadedBlob(client, file, uniqueName, upload, currentParentId, replaceId, currentPath);
         report.uploaded++;
-        void fileHooks.onAfterFileUpload.emit(fileToView(node, currentPath));
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') break;
         report.failed.push({ name: file.name, error: err });
@@ -1233,31 +1228,12 @@ export const useFileStore = create<FileState>((set, get) => ({
     assertCanAddTo(options?.into?.id ?? get().currentParentId);
     const { parentId: currentParentId, path: currentPath, existing: resources } = await uploadTarget(get(), options?.into);
 
-    const relativePathOf = (file: File) => (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
-    const dirOf = (relativePath: string) => {
-      const slash = relativePath.lastIndexOf('/');
-      return slash >= 0 ? relativePath.slice(0, slash) : '';
-    };
-    const levelsOf = (path: string) => (path ? path.split('/').length : 0);
-
     // Ask plugins about every file before anything is created, so a folder
     // that only held refused files is not created either.
-    const files: File[] = [];
-    for (const file of allFiles) {
-      const path = joinPath(currentPath, dirOf(relativePathOf(file)));
-      if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path })) {
-        files.push(file);
-      }
-    }
+    const files = await uploadsPluginsAllow(allFiles, (file) => joinPath(currentPath, dirOf(relativePathOf(file))));
     if (files.length === 0) return report;
 
-    // What lands right in the target folder: a dropped file, or the top
-    // folder of each path. A name that is taken there asks first (pim-10).
-    const topOf = (file: File): UploadConflict => {
-      const relativePath = relativePathOf(file);
-      const slash = relativePath.indexOf('/');
-      return slash >= 0 ? { name: relativePath.slice(0, slash), kind: 'folder' } : { name: relativePath, kind: 'file' };
-    };
+    // A name that is taken right in the target folder asks first (pim-10).
     const choices = await askUploadConflicts(files.map(topOf), resources, options?.resolveConflicts);
     if (!choices) {
       report.canceled = true;
@@ -1265,134 +1241,35 @@ export const useFileStore = create<FileState>((set, get) => ({
     }
     const kept = files.filter(f => choices.get(topOf(f).name) !== 'skip');
     if (kept.length < files.length) report.skipped = files.length - kept.length;
-    files.splice(0, files.length, ...kept);
-    if (files.length === 0) return report;
-    // Replace: a file gets new content; a folder takes the new content in,
-    // with its subfolders reused and files of the same name replaced.
+    if (kept.length === 0) return report;
     const replacing = new Map(resources
       .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
       .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
-    let tree: FileNode[] | null = null;
-    const loadTree = async () => {
-      tree ??= isCrossAccountId(currentParentId)
-        ? await client.listAllFileNodesAcrossAccounts()
-        : await client.listAllFileNodes();
-      return tree;
-    };
-    const childNamed = async (parentId: string | null, name: string, kind: 'file' | 'directory') =>
-      (await loadTree()).find(n => (n.parentId ?? null) === parentId && n.name === name && fileNodeKind(n) === kind)?.id;
-    // Folder paths of the upload that are existing folders (merged into).
-    const mergedDirs = new Set<string>();
 
     const abortController = new AbortController();
     set({ uploadAbortController: abortController });
-    const totalFiles = files.length;
+    const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
+    await folders.measureDepth();
+    await folders.create(folderPathsOf(kept), abortController.signal);
 
-    // Collect unique directory paths (relative to the dropped folder) and
-    // create them as real nested directories, mapping each path to its node id.
-    const dirs = new Set<string>();
-    for (const file of files) {
-      const parts = relativePathOf(file).split('/');
-      for (let i = 1; i < parts.length; i++) {
-        dirs.add(parts.slice(0, i).join('/'));
-      }
-    }
-
-    // Stalwart 1.0 refuses nodes deeper than maxFileNodeDepth (64). Find out
-    // up front what won't fit below the current folder.
-    const maxDepth = client.getMaxFileNodeDepth?.() ?? null;
-    let baseDepth = 0;
-    if (maxDepth !== null && currentParentId !== null) {
-      try {
-        const nodes = isCrossAccountId(currentParentId)
-          ? await client.listAllFileNodesAcrossAccounts()
-          : await client.listAllFileNodes();
-        baseDepth = fileNodeDepth(nodes, currentParentId);
-      } catch {
-        // The server still refuses what doesn't fit.
-      }
-    }
-    const tooDeep = (levels: number) => maxDepth !== null && baseDepth + levels > maxDepth;
-
-    // Map a directory path to its created node id. Root ('') maps to the
-    // current folder we are uploading into. A folder that can't be created
-    // keeps its error, and everything inside it is skipped with that error
-    // instead of landing in the folder the upload started in.
-    const dirIds = new Map<string, string | null>([['', currentParentId]]);
-    const dirErrors = new Map<string, unknown>();
-
-    const sortedDirs = [...dirs].sort((a, b) => levelsOf(a) - levelsOf(b));
-    for (const dir of sortedDirs) {
+    // Upload files into their containing folder.
+    for (let i = 0; i < kept.length; i++) {
       if (abortController.signal.aborted) break;
-      const slash = dir.lastIndexOf('/');
-      const parentPath = slash >= 0 ? dir.slice(0, slash) : '';
-      const dirName = slash >= 0 ? dir.slice(slash + 1) : dir;
-      const parentId = dirIds.get(parentPath);
-      if (parentId === undefined) {
-        dirErrors.set(dir, dirErrors.get(parentPath));
-        continue;
-      }
-      if (tooDeep(levelsOf(dir))) {
-        dirErrors.set(dir, folderDepthError());
-        continue;
-      }
-      try {
-        const existingId = parentPath === ''
-          ? replacing.get(`folder:${dirName}`)
-          : mergedDirs.has(parentPath) ? await childNamed(parentId, dirName, 'directory') : undefined;
-        if (existingId) {
-          dirIds.set(dir, existingId);
-          mergedDirs.add(dir);
-          continue;
-        }
-        const created = await client.createFileDirectory(dirName, parentId);
-        dirIds.set(dir, created.id);
-        void fileHooks.onDirectoryCreate.emit(fileToView(created, joinPath(currentPath, parentPath)));
-      } catch (err) {
-        dirErrors.set(dir, err);
-      }
-    }
-
-    // Upload files into their containing directory.
-    for (let i = 0; i < files.length; i++) {
-      if (abortController.signal.aborted) break;
-      const file = files[i];
+      const file = kept[i];
       const relativePath = relativePathOf(file);
       const dirPath = dirOf(relativePath);
-      const parentId = dirIds.get(dirPath);
-      if (parentId === undefined) {
-        report.failed.push({ name: relativePath, error: dirErrors.get(dirPath) });
+      const folder = folders.folderOf(dirPath);
+      if ('error' in folder) {
+        report.failed.push({ name: relativePath, error: folder.error });
         continue;
       }
-      if (tooDeep(levelsOf(dirPath) + 1)) {
-        report.failed.push({ name: relativePath, error: folderDepthError() });
-        continue;
-      }
-
-      set({ uploadProgress: { name: relativePath, loaded: 0, total: file.size, current: i + 1, totalFiles } });
-
       try {
-        const idx = i;
-        const { blobId, type } = await client.uploadBlob(file, {
-          signal: abortController.signal,
-          onProgress: (loaded, total) => {
-            set({ uploadProgress: { name: relativePath, loaded, total, current: idx + 1, totalFiles } });
-          },
-        });
+        const upload = await uploadBlobShowingProgress(client, file, { name: relativePath, current: i + 1, totalFiles: kept.length },
+          abortController.signal, (uploadProgress) => set({ uploadProgress }));
         if (abortController.signal.aborted) break;
-        set({ uploadProgress: { name: relativePath, loaded: file.size, total: file.size, current: i + 1, totalFiles } });
-        const replaceId = dirPath === ''
-          ? replacing.get(`file:${file.name}`)
-          : mergedDirs.has(dirPath) ? await childNamed(parentId, file.name, 'file') : undefined;
-        if (replaceId) {
-          await client.replaceFileNodeBlob(replaceId, blobId);
-          report.uploaded++;
-          void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, type, joinPath(currentPath, dirPath)));
-          continue;
-        }
-        const node = await client.createFileNode(file.name, blobId, type || file.type || 'application/octet-stream', file.size, parentId);
+        const replaceId = await folders.fileToReplace(dirPath, file.name, folder.id);
+        await fileUploadedBlob(client, file, file.name, upload, folder.id, replaceId, joinPath(currentPath, dirPath));
         report.uploaded++;
-        void fileHooks.onAfterFileUpload.emit(fileToView(node, joinPath(currentPath, dirPath)));
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') break;
         report.failed.push({ name: relativePath, error: err });
@@ -1420,7 +1297,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
     const nextRecentFiles = recentFiles.filter(r => r.id !== resource.id);
     set({ recentFiles: nextRecentFiles });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(nextRecentFiles)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, nextRecentFiles);
     await refresh();
     return true;
   },
@@ -1450,7 +1327,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const nextRecentFiles = recentFiles.filter(r => !deletedIdSet.has(r.id));
     set({ selectedResources: new Set() });
     set({ recentFiles: nextRecentFiles });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(nextRecentFiles)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, nextRecentFiles);
     await refresh();
     return true;
   },
@@ -1852,7 +1729,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const favorite = !favorites.includes(path);
     const next = favorite ? [...favorites, path] : favorites.filter(f => f !== path);
     set({ favorites: next });
-    try { localStorage.setItem('files-favorites', JSON.stringify(next)); } catch { /* ignore */ }
+    keepOnDevice(FAVORITES_KEY, next);
     if (fileHooks.onFileFavoriteToggle.size > 0) {
       void fileHooks.onFileFavoriteToggle.emit({ file: favoriteFolderView(allFolders, path), favorite });
     }
@@ -1865,7 +1742,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     const filtered = recentFiles.filter(r => r.id !== id);
     const next = [entry, ...filtered].slice(0, 20);
     set({ recentFiles: next });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(next)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, next);
   },
 
   revealNode: async (id: string) => {
@@ -1903,8 +1780,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!client) return false;
     const node = allFolders.find(f => f.id === id);
     const oldPath = folderPath(allFolders, id);
-    const known = node ?? resources.find(r => r.id === id);
-    const file = known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id);
+    const file = nodeView(allFolders, resources, id);
     if (!(await fileHooks.onBeforeFileRename.intercept({ file, newName }))) return false;
     await client.updateFileNode(id, { name: newName });
     void fileHooks.onFileRename.emit({ file: { ...file, name: newName }, previousName: file.name });
@@ -1914,7 +1790,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       const next = favorites.map(f => (isUnder(f, oldPath) ? newPath + f.slice(oldPath.length) : f));
       if (next.some((f, i) => f !== favorites[i])) {
         set({ favorites: next });
-        try { localStorage.setItem('files-favorites', JSON.stringify(next)); } catch { /* ignore */ }
+        keepOnDevice(FAVORITES_KEY, next);
       }
     }
     set({
@@ -1933,35 +1809,16 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   deleteNode: async (id: string) => {
-    const { client, allFolders, resources, favorites, recentFiles, pathStack, navigate, refresh } = get();
+    const before = get();
+    const { client, allFolders, resources } = before;
     if (!client) return false;
     const path = folderPath(allFolders, id);
-    const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
-    const files = [known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id)];
+    const files = [nodeView(allFolders, resources, id)];
     if (!(await fileHooks.onBeforeFileDelete.intercept({ files }))) return false;
     const result = await client.destroyFileNodes([id]);
     const deleted = destroyedViews(files, result);
     if (deleted.length > 0) void fileHooks.onAfterFileDelete.emit({ files: deleted });
-
-    const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
-    // Recent files only know their own id; drop the one deleted, the rest are
-    // pruned by the next listing.
-    const nextRecent = recentFiles.filter(r => r.id !== id);
-    set({ favorites: nextFavorites, recentFiles: nextRecent });
-    try {
-      localStorage.setItem('files-favorites', JSON.stringify(nextFavorites));
-      localStorage.setItem('files-recent-files', JSON.stringify(nextRecent));
-    } catch { /* ignore */ }
-
-    // Standing in the deleted folder or below it: step out to its parent.
-    const idx = pathStack.findIndex(s => s.id === id);
-    if (idx > 0) {
-      const parent = pathStack[idx - 1];
-      set({ pathStack: pathStack.slice(0, idx) });
-      await navigate(parent.id, parent.name);
-      return true;
-    }
-    await refresh();
+    await leaveRemovedNode(before, id, path);
     return true;
   },
 
@@ -2004,23 +1861,21 @@ export const useFileStore = create<FileState>((set, get) => ({
         trashBatchId: batch.id,
       },
     });
-    try {
-      localStorage.setItem('files-favorites', JSON.stringify(nextFavorites));
-      localStorage.setItem('files-recent-files', JSON.stringify(nextRecent));
-    } catch { /* ignore */ }
+    keepOnDevice(FAVORITES_KEY, nextFavorites);
+    keepOnDevice(RECENT_FILES_KEY, nextRecent);
     await refresh();
     return trashed.length;
   },
 
   trashNode: async (id: string) => {
-    const { client, allFolders, resources, favorites, recentFiles, pathStack, navigate, refresh } = get();
+    const before = get();
+    const { client, allFolders, resources } = before;
     if (!client) return false;
     const nodes = await client.listAllFileNodes();
     const node = nodes.find(n => n.id === id);
     if (!node) return false;
     const path = folderPath(allFolders, id);
-    const known = allFolders.find(f => f.id === id) ?? resources.find(r => r.id === id);
-    const files = [known ? resourceToView(known, parentPath(allFolders, known.parentId)) : unknownNodeView(id)];
+    const files = [nodeView(allFolders, resources, id)];
     if (!(await fileHooks.onBeforeFileDelete.intercept({ files }))) return false;
 
     const trash = await ensureTrashFolder(client, nodes);
@@ -2032,12 +1887,7 @@ export const useFileStore = create<FileState>((set, get) => ({
       throw err;
     }
     void fileHooks.onAfterFileDelete.emit({ files });
-
-    const nextFavorites = path ? favorites.filter(f => !isUnder(f, path)) : favorites;
-    const nextRecent = recentFiles.filter(r => r.id !== id);
-    set({
-      favorites: nextFavorites,
-      recentFiles: nextRecent,
+    await leaveRemovedNode(before, id, path, {
       lastAction: {
         type: 'move',
         entries: [{ id, from: { parentId: node.parentId ?? null }, to: { parentId: batch.id } }],
@@ -2045,20 +1895,6 @@ export const useFileStore = create<FileState>((set, get) => ({
         trashBatchId: batch.id,
       },
     });
-    try {
-      localStorage.setItem('files-favorites', JSON.stringify(nextFavorites));
-      localStorage.setItem('files-recent-files', JSON.stringify(nextRecent));
-    } catch { /* ignore */ }
-
-    // Standing in the deleted folder or below it: step out to its parent.
-    const idx = pathStack.findIndex(s => s.id === id);
-    if (idx > 0) {
-      const parent = pathStack[idx - 1];
-      set({ pathStack: pathStack.slice(0, idx) });
-      await navigate(parent.id, parent.name);
-      return true;
-    }
-    await refresh();
     return true;
   },
 
@@ -2155,7 +1991,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   removeRecentFile: (id: string) => {
     const next = get().recentFiles.filter(r => r.id !== id);
     set({ recentFiles: next });
-    try { localStorage.setItem('files-recent-files', JSON.stringify(next)); } catch { /* ignore */ }
+    keepOnDevice(RECENT_FILES_KEY, next);
   },
 
   undoLastAction: async () => {

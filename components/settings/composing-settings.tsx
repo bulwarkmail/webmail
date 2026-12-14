@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useSettingsStore, undoSendOptions } from '@/stores/settings-store';
-import type { MentionAddsRecipientTo, ReplyIdentityMatch, ReplyQuoteDisplay, SendDelaySeconds } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { undoSendOptions } from '@/stores/settings-state';
+import type { MentionAddsRecipientTo, ReplyIdentityMatch, ReplyQuoteDisplay, SendDelaySeconds } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { SettingsSection, SettingItem, Select, ToggleSwitch } from './settings-section';

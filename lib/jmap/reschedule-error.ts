@@ -10,3 +10,16 @@ export class RescheduleRestoredError extends Error {
     this.name = 'RescheduleRestoredError';
   }
 }
+
+/**
+ * A reschedule canceled the original submission and no submission for the
+ * message exists any more: it is not sent and not scheduled. `inDrafts` says
+ * whether the copy was put back in Drafts; when false it is still in Sent.
+ * `reason` is why the replacement failed.
+ */
+export class RescheduleDroppedError extends Error {
+  constructor(message: string, readonly inDrafts: boolean, readonly reason?: unknown) {
+    super(`Reschedule failed and the message is no longer scheduled: ${message}`);
+    this.name = 'RescheduleDroppedError';
+  }
+}

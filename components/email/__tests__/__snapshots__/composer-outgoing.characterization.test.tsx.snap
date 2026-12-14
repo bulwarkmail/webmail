@@ -135,7 +135,6 @@ exports[`what the composer saves as a draft > a new rich-text message 1`] = `
   "body": "Draft <text>
 
 -- 
-
 Best,
 Mé & "co"",
   "cc": [],
@@ -218,7 +217,6 @@ exports[`what the composer saves as a draft > a re-opened draft, replacing its p
   "body": "Body
 
 -- 
-
 The <team>",
   "cc": [],
   "draftId": "draft-1",
@@ -254,7 +252,6 @@ exports[`what the composer saves as a draft > a reply whose signature goes below
 > Line "three"
 
 -- 
-
 Best,
 Mé & "co"",
   "cc": [],
@@ -435,7 +432,6 @@ exports[`what the composer sends > a message from a sub-address of an identity w
   "body": "Body
 
 -- 
-
 The <team>",
   "cc": [],
   "composerId": "<composer id>",
@@ -470,7 +466,6 @@ exports[`what the composer sends > a message with a From override 1`] = `
   "body": "Body
 
 -- 
-
 Best,
 Mé & "co"",
   "cc": [],
@@ -573,7 +568,6 @@ exports[`what the composer sends > a new rich-text message with the signature an
 second line
 
 -- 
-
 Best,
 Mé & "co"",
   "cc": [
@@ -729,7 +723,6 @@ exports[`what the composer sends > a re-opened reply draft with its attachments,
   "body": "Draft body & text
 
 -- 
-
 Best,
 Mé & "co"",
   "cc": [
@@ -882,7 +875,6 @@ exports[`what the composer sends > a reply with the composer's own quote header,
   ],
   "bcc": [],
   "body": "-- 
-
 Best,
 Mé & "co"
 
@@ -981,7 +973,6 @@ exports[`what the composer sends > a template applied to a new rich-text message
 thanks & <bye>
 
 -- 
-
 Best,
 Mé & "co"",
   "cc": [

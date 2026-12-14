@@ -157,13 +157,6 @@
     "drafts_not_saved": "Een of meer geopende berichten konden niet als concept worden opgeslagen.",
     "seconds_left": "Nog {seconds, plural, one {# seconde} other {# seconden}}"
   },
-  "totp_reauth": {
-    "title": "Sessie verlopen",
-    "description": "Je tweestapscode is veranderd. Voer een nieuwe code uit je authenticator-app in om door te gaan.",
-    "oauth_hint": "Vraag je beheerder om aanmelden via OAuth aan te zetten (de ingebouwde OAuth van Stalwart of een externe identiteitsprovider), dan krijg je deze vraag niet meer.",
-    "code_label": "Verificatiecode",
-    "verify": "Bevestigen"
-  },
   "ux_p3_words": {
     "appearance_description": "Wijzig hoe {appName} eruitziet.",
     "text_size_app": "Schaalt alle tekst in de app. 100% is de normale grootte.",
@@ -1235,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",
     "send_failed": "E-mail verzenden mislukt",
+    "send_changed_while_sending": "Het bericht is gewijzigd terwijl het werd verzonden. Controleer het en verstuur het opnieuw.",
     "smime_sign_on": "S/MIME-ondertekening ingeschakeld",
     "smime_sign_off": "S/MIME-ondertekening uitgeschakeld",
     "smime_encrypt_on": "S/MIME-versleuteling ingeschakeld",

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { densityVarsFor, type Density, type InterfaceLayout } from '@/stores/settings-store';
+import { densityVarsFor, type Density } from '@/lib/density';
+import type { InterfaceLayout } from '@/stores/settings-state';
 
 // Mountain View has three row rhythms of its own and the app has four
 // densities. The four are laid over its scale rather than left meaning

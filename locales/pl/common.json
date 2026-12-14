@@ -157,13 +157,6 @@
     "drafts_not_saved": "Nie udało się zapisać jako szkice co najmniej jednej otwartej wiadomości.",
     "seconds_left": "{seconds, plural, one {Została # sekunda} few {Zostały # sekundy} many {Zostało # sekund} other {Zostało # sekundy}}"
   },
-  "totp_reauth": {
-    "title": "Sesja wygasła",
-    "description": "Twój kod dwuskładnikowy się zmienił. Aby kontynuować, wpisz nowy kod z aplikacji uwierzytelniającej.",
-    "oauth_hint": "Aby ta prośba się nie powtarzała, poproś administratora o włączenie logowania przez OAuth (wbudowany OAuth w Stalwart lub zewnętrzny dostawca tożsamości).",
-    "code_label": "Kod uwierzytelniający",
-    "verify": "Zweryfikuj"
-  },
   "ux_p3_words": {
     "appearance_description": "Zmień wygląd aplikacji {appName}.",
     "text_size_app": "Skaluje cały tekst w aplikacji. 100% to normalny rozmiar.",
@@ -1237,6 +1230,7 @@
     "drop_files": "Upuść pliki, aby załączyć",
     "show_less": "Pokaż mniej",
     "send_failed": "Nie udało się wysłać wiadomości",
+    "send_changed_while_sending": "Wiadomość zmieniła się podczas wysyłania. Sprawdź ją i wyślij ponownie.",
     "send_timeout": "Serwer przestał odpowiadać. Przed ponownym wysłaniem sprawdź folder Wysłane — wiadomość mogła już zostać wysłana.",
     "submission_quota": "Serwer przechowuje zbyt wiele rekordów wysłanych wiadomości dla tego konta. Bulwark usunął te, które mógł; jeśli to się powtarza, poproś administratora o podniesienie limitu wysyłek e-mail.",
     "submission_limit": "Serwer odmówił wysłania wiadomości, ponieważ osiągnięto limit: {reason}",

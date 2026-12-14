@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Key } from "@/components/icons";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { Email } from "@/lib/jmap/types";
 import { listVerificationCode } from "@/lib/verification-code";
 import { useSettingsStore } from "@/stores/settings-store";

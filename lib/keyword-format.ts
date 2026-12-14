@@ -7,7 +7,7 @@
  * a name with nowhere to fit, which `useShortenedText` measures against the
  * room actually available.
  */
-import type { KeywordDefinition } from "@/stores/settings-store";
+import type { KeywordDefinition } from "@/stores/settings-keywords";
 import { KEYWORD_SEPARATOR, keywordLevels } from "./keyword-nesting";
 
 /** Stands in for one level left out of a name. */

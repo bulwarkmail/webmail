@@ -519,9 +519,9 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   // reader as plugins enriched it, so the reader and the reply docked under
   // it show the message being answered, and its quote header and the
   // composer are built from that same message.
-  // What a veto restores: what was open before the press, the same object,
-  // or nothing (the phone's conversation opens no message of its own). The
-  // phone's conversation and its pane stay as they were.
+  // The message is selected once plugins have let the reply go ahead: a veto
+  // leaves the reader, the phone's conversation and its pane as they were,
+  // and a message opened only for the reply isn't marked read.
   //
   // A reply with no text of its own opens the reply draft saved for the
   // message instead (compose-p2-6), without asking plugins again, as any
@@ -539,16 +539,13 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     if (email) {
       const hooks = REPLY_HOOKS[mode];
       source = await hooks.enrich(email);
-      selectEmail(source);
       const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
         mode: hooks.pluginMode,
       });
-      if (!ok) {
-        selectEmail(openBefore);
-        return;
-      }
+      if (!ok) return;
+      selectEmail(source);
       await prepareComposerQuoteHeader(source, mode);
     } else {
       setComposerQuoteHeader(null);

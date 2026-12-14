@@ -32,7 +32,7 @@ import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { isOfflineNow, useOfflineStore } from "@/lib/offline/state";
 import { isPopoutPath } from "@/lib/popout/window-role";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -40,7 +40,7 @@ import { usePolicyStore } from "@/stores/policy-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { toast } from "@/stores/toast-store";
 import { useZoneText, ZoneCard, zoneGridClass } from "./file-drop-zones";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 /** How long leaving the page may take to save an open composer. */
 const FLUSH_BEFORE_LEAVING_MS = 5000;

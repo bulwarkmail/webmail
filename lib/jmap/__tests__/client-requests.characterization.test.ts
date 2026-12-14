@@ -8,7 +8,7 @@
  * change to either shows up here.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { JMAPClient } from '../client';
+import { JMAPClient, clientHostOf } from '../client';
 import type { CalendarEvent } from '../types';
 import { useSettingsStore } from '@/stores/settings-store';
 import { installFakeServer, PRIMARY, SERVER, SERVER_MODES, SHARED, stable, type FakeServer } from './fake-jmap-server';
@@ -234,18 +234,25 @@ const GETTERS: Record<string, Invoke> = {
 let server: FakeServer;
 let client: JMAPClient;
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00Z') });
   // The client sends the user's time zone with calendar calls. Pinned, so the
   // requests read the same on a machine in any zone.
   useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  server = installFakeServer();
+});
+
+async function connect(successCase?: string) {
+  server = installFakeServer({
+    futureRelease: successCase === 'rescheduleEmailSubmission',
+    fileId: successCase === 'copyFileNode' ? 'f1' : undefined,
+    inboxMetadata: ['setBulwarkMetadata', 'patchBulwarkMetadata', 'updateBulwarkMetadata'].includes(successCase ?? ''),
+  });
   client = new JMAPClient(SERVER, 'me@example.test', 'secret');
   await client.connect();
   server.requests.length = 0;
-});
+}
 
 afterEach(() => {
   client.disconnect();
@@ -263,8 +270,17 @@ async function outcome(invoke: Invoke): Promise<unknown> {
   }
 }
 
+it('rejects a Blob/copy answer missing the requested blob', async () => {
+  await connect();
+  vi.spyOn(clientHostOf(client).transport, 'request').mockResolvedValueOnce({
+    methodResponses: [['Blob/copy', { copied: { other: 'copy-other' } }, 'bc0']],
+  });
+  await expect(client.copyBlobs(SHARED, ['b1'], PRIMARY)).rejects.toThrow('Blob/copy did not copy the blob');
+});
+
 describe.each(SERVER_MODES)('JMAPClient requests, server mode %s', (mode) => {
   it.each(Object.keys(CASES))('%s', async (name) => {
+    await connect(mode === 'ok' ? name : undefined);
     server.mode = mode;
     if (mode === 'throw') {
       // A read that fails on the connection is sent once more after a second; no need to wait for it.
@@ -272,12 +288,19 @@ describe.each(SERVER_MODES)('JMAPClient requests, server mode %s', (mode) => {
       vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => realSetTimeout(fn, ms === 1000 ? 0 : ms)) as typeof setTimeout);
     }
     const result = await outcome(CASES[name]);
+    if (mode === 'ok') {
+      expect(result).not.toHaveProperty('error');
+      if (name === 'createSieveScript') expect(result).toMatchObject({ value: { name: 'filters', isActive: true } });
+      if (name === 'rescheduleEmailSubmission') expect(result).toMatchObject({ value: { emailSubmissionId: 'new-replacement', sendAt: '2026-06-02T12:00:00.000Z' } });
+      if (name === 'copyBlobs') expect(result).toEqual({ value: { b1: 'copy-b1' } });
+    }
     expect(stable({ requests: server.requests, result })).toMatchSnapshot();
   });
 });
 
 describe('JMAPClient session getters', () => {
   it.each(Object.keys(GETTERS))('%s', async (name) => {
+    await connect();
     expect(stable(await outcome(GETTERS[name]))).toMatchSnapshot();
     expect(server.requests).toEqual([]);
   });

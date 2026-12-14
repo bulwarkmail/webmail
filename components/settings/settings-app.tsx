@@ -5,7 +5,7 @@ import { usePaneWidth } from "@/hooks/use-pane-width";
 import { LEGACY_TAB_MAP, MOVED_SECTIONS } from "@/lib/settings-tabs";
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from '@/i18n/navigation';
-import { useTranslations, useMessages } from 'next-intl';
+import { useTranslations, useMessages, useLocale } from 'next-intl';
 import {
   ArrowLeft,
   ChevronRight,
@@ -56,6 +56,7 @@ import { RECOVERY_SETTINGS_TAB } from '@/lib/recovery/archived-items';
 import { useRestriction } from '@/hooks/use-restriction';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { offersForSlot as pluginOffersForSlot, subscribe as pluginRegistrySubscribe, get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
+import { pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
 import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
@@ -82,7 +83,7 @@ import { ResizeHandle } from '@/components/layout/resize-handle';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';
 import { usePolicyStore } from '@/stores/policy-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import {
   type SettingsSearchEntry,
   type SettingsSearchTab,
@@ -327,6 +328,12 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   );
   const pluginPageIds = useMemo(() => new Set(pluginPageOffers.map((offer) => offer.pluginId)), [pluginPageOffers]);
   const pluginSectionIds = useMemo(() => new Set(pluginSettingsOffers.map((offer) => offer.pluginId)), [pluginSettingsOffers]);
+  // A plugin's entry carries its name, translated when its locales have it.
+  const locale = useLocale();
+  const pluginTabLabel = (pluginId: string): string => {
+    const active = getActivePlugin(pluginId);
+    return (active && pluginName(active.plugin, locale)) || pluginId;
+  };
   // Consume the one-shot deep-link key so a section gear only steers this one
   // open, never the persisted default for future Settings-button clicks.
   useEffect(() => {
@@ -767,14 +774,14 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     // with both gets the page entry only, with the section on its page.
     ...pluginPageOffers.map((offer): TabDef => ({
       id: `${PLUGIN_PAGE_PREFIX}${offer.pluginId}` as PluginPageTabId,
-      label: getActivePlugin(offer.pluginId)?.plugin.name || offer.pluginId,
+      label: pluginTabLabel(offer.pluginId),
       icon: Puzzle,
       group: 'apps',
       sub: true,
     })),
     ...pluginSettingsOffers.filter((offer) => !pluginPageIds.has(offer.pluginId)).map((offer): TabDef => ({
       id: `plugin:${offer.pluginId}` as PluginTabId,
-      label: getActivePlugin(offer.pluginId)?.plugin.name ?? offer.pluginId,
+      label: pluginTabLabel(offer.pluginId),
       icon: Puzzle,
       group: 'apps',
       sub: true,

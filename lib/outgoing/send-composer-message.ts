@@ -20,6 +20,10 @@ export interface ComposerMessage extends ComposerSendExtras {
   inReplyTo?: string[];
   references?: string[];
   delayedUntil?: string;
+  /** The id plugins know this composer by, for onAfterEmailSend. */
+  composerId?: string;
+  /** "File in folder": file the message and the original it answers here. */
+  fileInMailboxId?: string;
 }
 
 /**

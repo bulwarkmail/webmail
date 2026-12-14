@@ -42,6 +42,7 @@ import type {
 import { AddressBook, ContactCard } from '../jmap/types';
 import { withAssistantRuntime } from './assistant/runtime';
 import { DEFAULT_API_TIMEOUT_MS, NETWORK_API_TIMEOUT_MS } from './api-timeouts';
+import { apiErrorFromHost, apiTimeoutError } from './api-errors';
 import { EncryptionAtRestConfig, PublicKeyInput } from '@/stores/account-security-store';
 
 // ─── Module-scope state ──────────────────────────────────────
@@ -382,7 +383,7 @@ function callApi(method: string, args: unknown[], timeoutMs: number = DEFAULT_AP
         const entry = pendingApi.get(id);
         if (!entry) return;
         pendingApi.delete(id);
-        entry.reject(new Error(`API call ${method} timed out after ${Math.round(timeoutMs / 1000)}s`));
+        entry.reject(apiTimeoutError(method, timeoutMs));
       }, timeoutMs);
     }
   });
@@ -725,13 +726,19 @@ function buildCoreApi(manifest: PluginManifest) {
       /** Upload bytes to the mail server (email:blob-write); pass the blob id to a composer's onAttach. */
       uploadBlob: (content: Uint8Array, name: string, type: string) =>
         callApi('jmap.uploadBlob', [content, name, type]) as Promise<{ blobId: string; size: number; type: string; }>,
-      /** Submit a fully-formed raw RFC822 message (already signed/encrypted). */
+      /**
+       * Submit a fully-formed raw RFC822 message (already signed/encrypted).
+       * Rejects with an error named SendUnconfirmedError (code
+       * 'send_unconfirmed') when the answer was lost and the message may have
+       * gone out: don't send it again. A second send of the same Message-ID
+       * is refused that way until the server shows the first didn't arrive.
+       */
       sendRaw: (
         rawBytes: ArrayBuffer | ArrayBufferView,
         identityId: string,
         opts?: { delayedUntil?: string; envelopeRecipients?: string[] },
       ) => callApi('jmap.sendRaw', [rawBytes, identityId, opts]),
-      /** Submit without putting in sent box a fully-formed raw RFC822 message (already signed/encrypted). */
+      /** Submit without putting in sent box a fully-formed raw RFC822 message (already signed/encrypted). Unconfirmed as with sendRaw. */
       submitRaw: (
         rawBytes: ArrayBuffer | ArrayBufferView,
         identityId: string,
@@ -1405,6 +1412,13 @@ function buildCoreApi(manifest: PluginManifest) {
     // (identity:read); change one with identity:write.
     identities: {
       /**
+       * Reload the identities from the mail server, after the plugin added
+       * an address to the account, so the composer offers it right away.
+       * Resolves to the same list as api.user.getIdentities(). Needs
+       * identity:read; at most 10 calls a minute.
+       */
+      refresh: () => callApi('identities.refresh', [], NETWORK_API_TIMEOUT_MS),
+      /**
        * Change the name, reply-to addresses or signatures of one identity.
        * The address can't be changed. An HTML signature is sanitised like
        * one typed into Settings. Resolves to the identity as changed, or null
@@ -1827,7 +1841,7 @@ function handleHostMessage(ev: MessageEvent): void {
       if (!pending) return;
       pendingApi.delete(msg.id);
       if (msg.ok) pending.resolve(msg.result);
-      else pending.reject(new Error(msg.error ?? 'api error'));
+      else pending.reject(apiErrorFromHost(msg));
       break;
     }
 

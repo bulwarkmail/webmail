@@ -9,10 +9,10 @@ import {
   EMAIL_IFRAME_SANITIZE_CONFIG,
   sanitizeI18nHtml,
   sanitizePluginBodyHtml,
-  restrictDataUriResourcesOnNode,
   sanitizeEmailHtmlForIframe,
   sanitizeEmailBodyForIframe,
 } from '../email-sanitization';
+import { restrictDataUriResourcesOnNode } from '../email-data-uri-guard';
 import {
   isHttpLinkHref,
   isOpenableLinkHref,
@@ -30,7 +30,6 @@ import {
 } from '../email-external-resources';
 import {
   parseHtmlSafely,
-  hasRichFormatting,
   plainTextToSafeHtml,
 } from '../email-text';
 
@@ -240,54 +239,6 @@ describe('email-sanitization', () => {
       const doc = parseHtmlSafely(malformed);
       expect(doc).toBeInstanceOf(Document);
       expect(doc.body.textContent).toContain('Unclosed');
-    });
-  });
-
-  describe('hasRichFormatting', () => {
-    it('should detect tables', () => {
-      const html = '<table><tr><td>Data</td></tr></table>';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect images', () => {
-      const html = '<img src="pic.jpg">';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect inline styles', () => {
-      const html = '<div style="color: red;">Styled</div>';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect formatting tags', () => {
-      expect(hasRichFormatting('<b>Bold</b>')).toBe(true);
-      expect(hasRichFormatting('<strong>Strong</strong>')).toBe(true);
-      expect(hasRichFormatting('<em>Emphasized</em>')).toBe(true);
-    });
-
-    it('should detect headings', () => {
-      expect(hasRichFormatting('<h1>Title</h1>')).toBe(true);
-      expect(hasRichFormatting('<h3>Subtitle</h3>')).toBe(true);
-    });
-
-    it('should detect lists', () => {
-      expect(hasRichFormatting('<ul><li>Item</li></ul>')).toBe(true);
-      expect(hasRichFormatting('<ol><li>Item</li></ol>')).toBe(true);
-    });
-
-    it('should return false for plain text', () => {
-      const plain = '<p>Just plain text</p>';
-      expect(hasRichFormatting(plain)).toBe(false);
-    });
-
-    it('should return false for simple paragraphs', () => {
-      const simple = '<p>Line 1</p><p>Line 2</p>';
-      expect(hasRichFormatting(simple)).toBe(false);
-    });
-
-    it('should handle empty HTML', () => {
-      expect(hasRichFormatting('')).toBe(false);
-      expect(hasRichFormatting('   ')).toBe(false);
     });
   });
 

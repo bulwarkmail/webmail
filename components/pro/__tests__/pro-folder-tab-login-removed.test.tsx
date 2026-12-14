@@ -13,8 +13,8 @@ vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => null }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/hooks/use-media-query', () => ({ useDeviceDetection: () => ({ isMobile: false }) }));
 vi.mock('@/hooks/use-pane-context', () => ({ usePaneId: () => 'main' }));
-vi.mock('@/lib/utils', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/lib/utils')>(),
+vi.mock('@/lib/date-format', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/date-format')>(),
   formatDate: () => 'today',
 }));
 

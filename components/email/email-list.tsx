@@ -20,7 +20,7 @@ import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { useCopyToAccount, useEmailExport, requestPrint } from "@/hooks/use-message-file-actions";
 import { BatchTagButton } from "./batch-tag-button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { cleanMailListPreview } from "@/lib/mail-list-preview";
 import { Trash2, Mail, MailX, MailOpen, Loader2, SearchX, AlertTriangle, CalendarClock, ShieldCheck, ShieldAlert, Archive, MoreVertical, X, FolderX, FolderInput, FishHook } from "@/components/icons";
 import { createPortal } from "react-dom";
@@ -88,7 +88,7 @@ import { sortChoiceFor } from "./mail-list-menus";
 import { listDateGroupLabel, sectionThreadsByDate, type ListDateSection } from "@/lib/list-date-groups";
 import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { getEffectiveLocale } from "@/i18n/detect-locale";
-import { resolveDateLocale } from "@/lib/utils";
+import { resolveDateLocale } from "@/lib/date-format";
 import { PluginSearchResults } from "./plugin-search-results";
 import { FolderRetentionLine } from "./retention-notice";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
@@ -1530,10 +1530,10 @@ export function EmailList({
         <div
           role="alert"
           data-testid="email-list-error-banner"
-          className="px-4 py-2 border-b border-destructive/30 bg-destructive/10 text-destructive flex items-center justify-between gap-2 text-sm"
+          className="px-4 py-2 border-b border-border bg-muted/30 flex items-center justify-between gap-2"
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
+          <div className="flex items-center gap-2 min-w-0 text-sm text-muted-foreground">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-destructive" />
             <span className="truncate">{tNotifications('error_loading')}</span>
           </div>
           <Button

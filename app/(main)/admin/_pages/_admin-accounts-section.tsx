@@ -5,7 +5,7 @@ import { Plus, X } from '@/components/icons';
 import type { AdminAccountEntry } from '@/lib/admin/admin-accounts';
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export interface AdminAccountServerOption {
   url: string;

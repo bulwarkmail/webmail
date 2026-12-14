@@ -22,7 +22,7 @@ import {
   Search,
   UnfoldVertical, CalendarDot, ListCheck,
 } from "@/components/icons";
-import type { CalendarViewMode } from "@/stores/calendar-store";
+import type { CalendarViewMode } from "@/stores/calendar/types";
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, textWidth } from "./kit";
 import { AppShellSkeleton, type RailLabels } from "./shell";

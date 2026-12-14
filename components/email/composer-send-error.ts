@@ -1,3 +1,4 @@
+import { unconfirmedWithoutCopy } from "@/lib/outgoing/unconfirmed";
 import { isServerOutage } from "@/lib/jmap/offline-hooks";
 import { RequestTimeoutError } from "@/lib/jmap/core/errors";
 import { RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
@@ -20,7 +21,7 @@ type Translate = (key: string, values?: Record<string, string>) => string;
  */
 export function composerSendErrorToast(
   err: unknown,
-  { t, tOffline, tOfflineNotes }: { t: Translate; tOffline: Translate; tOfflineNotes: Translate },
+  { t, tViewer, tOffline, tOfflineNotes }: { t: Translate; tViewer: Translate; tOffline: Translate; tOfflineNotes: Translate },
 ): { title: string; options?: { message?: string } } {
   if (err instanceof RecipientsRejectedError) {
     // Nothing went out; the message stays open here so the addresses
@@ -31,6 +32,9 @@ export function composerSendErrorToast(
   // server and gone out, with only the answer lost. Saying "send failed"
   // would invite a re-send and a duplicate, so point at Sent instead (#702).
   // The same goes for a send the server answered without confirming it.
+  if (err instanceof SendUnconfirmedError && !err.keepsCopy) {
+    return { title: unconfirmedWithoutCopy(tViewer('undo_send_failed')) };
+  }
   if (err instanceof RequestTimeoutError || err instanceof SendUnconfirmedError) return { title: t('send_timeout') };
   if (err instanceof ScheduleTooLateError) return { title: t('schedule_send_too_late') };
   // At a full submission quota only an administrator can help.

@@ -157,13 +157,6 @@
     "drafts_not_saved": "Én eller flere åpne meldinger kunne ikke lagres som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} igjen"
   },
-  "totp_reauth": {
-    "title": "Økten er utløpt",
-    "description": "Tofaktorkoden din er endret. Skriv inn en ny kode fra autentiseringsappen for å fortsette.",
-    "oauth_hint": "Be administratoren om å slå på pålogging med OAuth (Stalwarts innebygde OAuth eller en ekstern identitetsleverandør), så slipper du denne forespørselen.",
-    "code_label": "Autentiseringskode",
-    "verify": "Bekreft"
-  },
   "ux_p3_words": {
     "appearance_description": "Endre hvordan {appName} ser ut.",
     "text_size_app": "Skalerer all tekst i appen. 100 % er normal størrelse.",
@@ -1240,6 +1233,7 @@
     "drop_files": "Slipp filer for å legge ved",
     "show_less": "Vis færre",
     "send_failed": "Kunne ikke sende e-post",
+    "send_changed_while_sending": "Meldingen ble endret mens den ble sendt. Sjekk den og send den på nytt.",
     "send_timeout": "Serveren sluttet å svare. Sjekk Sendt-mappen før du sender på nytt – meldingen kan ha blitt sendt.",
     "submission_quota": "Serveren har for mange registreringer av sendte meldinger for denne kontoen. Bulwark fjernet dem den kunne; hvis dette fortsetter, be administratoren din om å øke grensen for innsending av e-post.",
     "submission_limit": "Serveren nektet å sende meldingen fordi en grense er nådd: {reason}",

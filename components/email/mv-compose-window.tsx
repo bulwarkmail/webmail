@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { MvComposeWindowContext, type MvComposeWindowState } from "@/components/email/mv-compose-context";
 
 /**

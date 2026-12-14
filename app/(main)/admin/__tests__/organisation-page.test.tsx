@@ -42,7 +42,7 @@ import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '@/components/admi
 const POLICY = {
   restrictions: { density: { locked: true, value: 'compact' } },
   features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: { session: { idleMinutes: 30 } },
   scopes: [{ id: 'team', label: 'Team', match: { groups: ['org-team@example.org'] }, policy: {} }],
 };

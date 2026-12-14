@@ -3,9 +3,7 @@ import { getActiveLocalAccountId, indexAccounts } from '@/lib/global-search/acco
 import type { ContactHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 import { getContactDisplayName, getContactPrimaryEmail, useContactStore } from '@/stores/contact-store';
-
-/** Pro-shell store namespace: `${localAccountId}::${id}` (see contact-store). */
-const STORE_DELIMITER = '::';
+import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 
 function contactFields(contact: ContactCard): string[] {
   const fields: string[] = [getContactDisplayName(contact)];
@@ -94,7 +92,7 @@ export const contactsProvider: SearchProvider = {
     const hits = found.slice(0, limit).map((contact) => toHit(
       { ...contact, localAccountId: account.localAccountId },
       account,
-      `${account.localAccountId}${STORE_DELIMITER}${contact.id}`,
+      `${buildCrossAccountIdPrefix(account.localAccountId)}${contact.id}`,
       'remote',
       addressBooks,
     ));

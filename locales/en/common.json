@@ -157,13 +157,6 @@
     "drafts_not_saved": "One or more open messages could not be saved as drafts.",
     "seconds_left": "{seconds, plural, one {# second} other {# seconds}} left"
   },
-  "totp_reauth": {
-    "title": "Session expired",
-    "description": "Your two-factor code has changed. Enter a new code from your authenticator app to continue.",
-    "oauth_hint": "To stop this prompt from coming back, ask your administrator to turn on OAuth sign-in (Stalwart's built-in OAuth or an external identity provider).",
-    "code_label": "Authentication code",
-    "verify": "Verify"
-  },
   "ux_p3_words": {
     "appearance_description": "Change how {appName} looks.",
     "text_size_app": "Scales all text in the app. 100% is the normal size.",
@@ -1241,6 +1234,7 @@
     "drop_files": "Drop files to attach",
     "show_less": "Show less",
     "send_failed": "Failed to send email",
+    "send_changed_while_sending": "The message changed while it was being sent. Check it and send again.",
     "send_offline": "You seem to be offline. The message is still here, send it again once you are back online.",
     "archive_after_reply_queued": "Your message will be sent when you are back online. The original stays in your Inbox.",
     "send_timeout": "The server stopped responding. Check your Sent folder before sending again — the message may have gone out.",
