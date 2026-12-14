@@ -6,7 +6,7 @@ import { cancelConnectFor, forgetCredentials } from '@/lib/plugin-sandbox/connec
 import { create } from 'zustand';
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { InstalledPlugin, PluginStatus, PluginTier } from '@/lib/plugin-types';
-import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
+import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -19,7 +19,7 @@ import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
 import { sha256Hex } from '@/lib/plugin-sandbox/bundle-integrity';
-import { checkManagedShape, downloadManagedBundle, type ShapeCheck } from '@/lib/plugin-sandbox/bundle-fetch';
+import { checkManagedShape, downloadManagedBundle, type ShapeCheck, type UncheckedState } from '@/lib/plugin-sandbox/bundle-fetch';
 import { parseStatement, statementMismatch } from '@/lib/plugin-sandbox/bundle-statement';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { coerceSetting, effectiveSettings } from '@/lib/plugin-settings';
@@ -779,7 +779,7 @@ async function syncServerPlugins(
       // The signature couldn't be checked and what the server lists differs from what was:
       // not on this page.
       if (outcome.shape.kind === 'unchecked') {
-        if (local) holdUncheckedPlugin(local, outcome.shape.keyGone, set);
+        if (local) holdUncheckedPlugin(local, outcome.shape.state, set);
         continue;
       }
 
@@ -880,7 +880,15 @@ async function fetchServerBundles(
     let code: string | null = null;
     if (needsBundle) {
       code = await downloadPluginBundle(sp);
-      if (!code) return null;
+      if (!code) {
+        // The new version can't be had or checked now. The old one keeps running only when the
+        // server lists the same shape for it (an update of the code alone); an admin's narrowing
+        // or widening by a new version waits for a check.
+        if (local.signedStatement && !keptShapeMatches(local, sp)) {
+          return { sp, isNew: false, needsBundle: false, refused: false as const, shape: { kind: 'unchecked' as const, state: 'unchecked' as const } };
+        }
+        return null;
+      }
     }
     // Also with the bundle cached: what the server lists must be what a signature covers.
     let shape = await pluginShape(sp, local.signedStatement);
@@ -898,18 +906,20 @@ async function fetchServerBundles(
 }
 
 /**
- * checkManagedShape, logged; null when the key or signature document can't be
- * had, so the sync changes nothing for this plugin and it keeps what it was
- * verified as.
+ * checkManagedShape, logged. `unchecked` when the check can't run (a key or
+ * signature document that can't be had, an error in the check, a hybrid key
+ * gone or changed); the sync then decides on the kept statement
+ * (keptStatementMatches) and stores nothing of it.
  */
-async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedStatement'] | null): Promise<ShapeCheck | { kind: 'unchecked'; keyGone: boolean }> {
+async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedStatement'] | null): Promise<ShapeCheck | { kind: 'unchecked'; state: UncheckedState }> {
   try {
     const shape = await checkManagedShape(sp, known);
     if (shape.kind === 'refused') console.error(`[plugin-store] Refusing plugin "${sp.id}": ${shape.reason}`);
     return shape;
   } catch (err) {
     console.error(`[plugin-store] Could not check the signature of plugin "${sp.id}": ${err instanceof Error ? err.message : String(err)}`);
-    return { kind: 'unchecked', keyGone: (err as { name?: unknown; keyGone?: unknown } | null)?.name === 'ShapeUncheckedError' && (err as { keyGone?: unknown }).keyGone === true };
+    const state = (err as { name?: unknown } | null)?.name === 'ShapeUncheckedError' ? (err as { state?: UncheckedState }).state : undefined;
+    return { kind: 'unchecked', state: state === 'key-gone' || state === 'key-changed' ? state : 'unchecked' };
   }
 }
 
@@ -919,18 +929,29 @@ function keptStatementMatches(local: InstalledPlugin, sp: ServerPluginInfo): boo
   return !!kept && !!sp.bundleHash && sp.bundleHash === local.bundleHash && statementMismatch(kept, sp, sp.bundleHash) === null;
 }
 
+/** Whether the server lists the kept statement's shape (tier, permissions, reach), whatever version and code. */
+function keptShapeMatches(local: InstalledPlugin, sp: ServerPluginInfo): boolean {
+  const kept = parseStatement(local.signedStatement?.statement);
+  return !!kept && statementMismatch(kept, { ...sp, version: kept.version }, kept.bundleHash) === null;
+}
+
 /** Doesn't start a plugin this page couldn't check; nothing of it is stored, the next start checks again. */
 function holdUncheckedPlugin(
   local: InstalledPlugin,
-  keyGone: boolean,
+  why: UncheckedState,
   set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
 ): void {
   deactivatePlugin(local.id);
   set(state => ({
     plugins: state.plugins.map(p => (p.id === local.id
-      ? { ...p, signatureUnchecked: keyGone ? 'key-gone' as const : 'unchecked' as const, status: 'error' as const, error: keyGone ? PLUGIN_SIGNING_KEY_GONE_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR }
+      ? { ...p, signatureUnchecked: why, status: 'error' as const, error: uncheckedError(why) }
       : p)),
   }));
+}
+
+/** The card's code for a plugin this page couldn't check (plugins.settings.error_*). */
+export function uncheckedError(why: UncheckedState): string {
+  return why === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR : why === 'key-changed' ? PLUGIN_SIGNING_KEY_CHANGED_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR;
 }
 
 /** Stops a plugin the server's last answer refuses; its record, data and bundle stay. */

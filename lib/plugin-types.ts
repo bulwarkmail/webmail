@@ -255,6 +255,7 @@ export interface InstalledTheme {
 export const PLUGIN_SERVER_REFUSED_ERROR = 'server-refused';
 export const PLUGIN_SIGNATURE_UNCHECKED_ERROR = 'signature-unchecked';
 export const PLUGIN_SIGNING_KEY_GONE_ERROR = 'signing-key-gone';
+export const PLUGIN_SIGNING_KEY_CHANGED_ERROR = 'signing-key-changed';
 
 export interface InstalledPlugin {
   /** From the manifest: see PluginManifest.credentials. */
@@ -321,8 +322,11 @@ export interface InstalledPlugin {
    * from the kept statement: the plugin doesn't start on this page. Never
    * stored (partialize); the next start checks again. `key-gone`: the server
    * no longer lists the hybrid key this plugin was verified under.
+   * `key-changed`: the server lists another hybrid key than the one the kept
+   * signature was made with, and has no signature under it yet (a rotation
+   * before the plugins are signed again).
    */
-  signatureUnchecked?: 'unchecked' | 'key-gone';
+  signatureUnchecked?: 'unchecked' | 'key-gone' | 'key-changed';
   /**
    * Validated allowlist of external HTTPS origins this plugin may target via
    * `api.http.fetch()`. Carried over from the manifest at install time.

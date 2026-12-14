@@ -92,7 +92,9 @@ async function signed(shape: Shape, secretKey = hybrid.secretKey) {
 /** What the server answers: the key document, its plugin list, the bundle and the signature document. */
 let server: { keys: unknown; plugins: unknown[]; signatures: unknown[] };
 /** A route that fails: an HTTP status, or 'network' for a request that never gets an answer. */
-let failing: { keys?: number | 'network'; signatures?: number | 'network' };
+let failing: { keys?: number | 'network'; signatures?: number | 'network'; bundle?: number | 'network' };
+/** A 200 from the signature route that isn't the document: raw text, or a JSON value. */
+let signatureBody: { text: string } | { json: unknown } | null;
 const asked = (path: string) => mocks.apiFetch.mock.calls.filter(([url]) => String(url).startsWith(path)).length;
 
 function fail(how: number | 'network'): Response {
@@ -103,8 +105,12 @@ function fail(how: number | 'network'): Response {
 function route(url: string): Response {
   if (url === '/api/plugin-signing-pubkey') return failing.keys ? fail(failing.keys) : Response.json(server.keys);
   if (url === '/api/plugins') return Response.json({ plugins: server.plugins, themes: [] });
-  if (url.includes('/bundle/signature')) return failing.signatures ? fail(failing.signatures) : Response.json({ signatures: server.signatures, frameSignatures: [] });
-  if (url.includes('/bundle')) return new Response(CODE, { headers: { 'X-Bundle-Signature': ED_SIGNATURE } });
+  if (url.includes('/bundle/signature')) {
+    if (failing.signatures) return fail(failing.signatures);
+    if (signatureBody) return 'text' in signatureBody ? new Response(signatureBody.text, { headers: { 'content-type': 'text/html' } }) : Response.json(signatureBody.json);
+    return Response.json({ signatures: server.signatures, frameSignatures: [] });
+  }
+  if (url.includes('/bundle')) return failing.bundle ? fail(failing.bundle) : new Response(CODE, { headers: { 'X-Bundle-Signature': ED_SIGNATURE } });
   return new Response(null, { status: 404 });
 }
 
@@ -129,6 +135,7 @@ beforeEach(async () => {
   mocks.saveCode.mockResolvedValue(undefined);
   mocks.verifyThrows = false;
   failing = {};
+  signatureBody = null;
   server = { keys: WITH_HYBRID, plugins: [ALPHA], signatures: [await signed({})] };
   usePluginStore.setState({ plugins: [], initialized: false });
 });
@@ -367,5 +374,113 @@ describe('a plugin the server refuses', () => {
     alpha = (await start())!;
     expect(alpha).toMatchObject({ refusedByServer: undefined, status: 'enabled' });
     expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha' }));
+  });
+});
+
+// An admin narrows a plugin by shipping a new version. While its bundle or the documents to check it
+// can't be had, the old version runs only if the server lists the same shape for the new one.
+describe('a new version that can\'t be downloaded or checked', () => {
+  const WIDE = { permissions: ['ui:toolbar', 'email:send'] };
+  const NEXT = { version: '1.1.0', bundleHash: 'b'.repeat(64) };
+  beforeEach(() => mocks.codeIds.mockResolvedValue(['alpha']));
+
+  it.each([
+    ['the key document answers 500', () => { failing.keys = 500; }],
+    ['the signature route answers 503', () => { failing.signatures = 503; }],
+    ['the bundle route answers 503', () => { failing.bundle = 503; }],
+    ['the bundle route gets no answer', () => { failing.bundle = 'network'; }],
+  ])('does not run the old, wider version of a plugin narrowed by a new one while %s', async (_name, breakIt) => {
+    usePluginStore.setState({ plugins: [await installedAlpha(WIDE)] });
+    server.plugins = [{ ...ALPHA, ...NEXT }];
+    breakIt();
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(alpha).toMatchObject({ version: '1.0.0', signatureUnchecked: 'unchecked', error: 'signature-unchecked' });
+    expect(alpha.refusedByServer).toBeUndefined();
+  });
+
+  it('keeps running the old version when the new one changes nothing but the code', async () => {
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    server.plugins = [{ ...ALPHA, ...NEXT }];
+    failing.keys = 500;
+    const alpha = (await start())!;
+    expect(alpha).toMatchObject({ version: '1.0.0', permissions: ['ui:toolbar'] });
+    expect(alpha.signatureUnchecked).toBeUndefined();
+    expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha', version: '1.0.0', permissions: ['ui:toolbar'] }));
+  });
+});
+
+// A signature route that answers 200 with something else than the document couldn't give it:
+// that is no refusal. A document with no signature is one.
+describe('a signature route that answers 200 without the document', () => {
+  beforeEach(async () => {
+    mocks.codeIds.mockResolvedValue(['alpha']);
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    server.plugins = [{ ...ALPHA, permissions: ['ui:toolbar', 'email:send'] }];
+  });
+
+  it.each([
+    ['an empty object', { json: {} }],
+    ['an HTML page after a redirect', { text: '<!doctype html><title>Sign in</title>' }],
+    ['signatures that are not a list', { json: { signatures: { alg: 'mldsa65-ed25519' } } }],
+    ['a list instead of the document', { json: [] }],
+  ])('%s: the plugin waits for a check, and nothing is stored as a refusal', async (_name, body) => {
+    signatureBody = body as never;
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(alpha).toMatchObject({ signatureUnchecked: 'unchecked' });
+    expect(alpha.refusedByServer).toBeUndefined();
+  });
+
+  it('a well-formed document without a signature: refused', async () => {
+    signatureBody = { json: { signatures: [], frameSignatures: [] } };
+    const alpha = (await start())!;
+    expect(alpha.refusedByServer).toMatch(/no ML-DSA-65 signature/);
+  });
+});
+
+// A key rotation before the plugins are signed again under the new key: the kept signature doesn't
+// verify under the key the server lists now, and the server has none that does.
+describe('a key rotation', () => {
+  const ROTATED = { algorithm: 'ed25519', publicKey: ED_KEY, keys: [{ alg: 'mldsa65-ed25519', publicKey: b64(otherHybrid.publicKey) }] };
+  beforeEach(async () => {
+    mocks.codeIds.mockResolvedValue(['alpha']);
+    usePluginStore.setState({ plugins: [await installedAlpha()] });
+    server.keys = ROTATED;
+  });
+
+  it.each([
+    ['still serves the old signatures', async () => { server.signatures = [await signed({})]; }],
+    ['serves no signature yet', async () => { server.signatures = []; }],
+  ])('holds a changed plugin and says the key changed while the server %s, and stores nothing', async (_name, setUp) => {
+    await setUp();
+    server.plugins = [{ ...ALPHA, permissions: ['ui:toolbar', 'email:read'] }];
+    const alpha = (await start())!;
+    expect(loadPlugin).not.toHaveBeenCalled();
+    expect(alpha).toMatchObject({ signatureUnchecked: 'key-changed', error: 'signing-key-changed' });
+    expect(alpha.refusedByServer).toBeUndefined();
+  });
+
+  it('keeps a plugin the server lists unchanged running on what this browser verified', async () => {
+    server.signatures = [];
+    const alpha = (await start())!;
+    expect(alpha).toMatchObject({ permissions: ['ui:toolbar'], status: 'enabled' });
+    expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha' }));
+  });
+
+  it('adopts the signature under the new key once the plugin is signed again', async () => {
+    server.signatures = [await signed({}, otherHybrid.secretKey)];
+    const alpha = (await start())!;
+    expect(alpha).toMatchObject({ permissions: ['ui:toolbar'], status: 'enabled' });
+    expect(alpha.signatureUnchecked).toBeUndefined();
+  });
+
+  // A signature under the new key that names another shape is a refusal, rotation or not.
+  it('still refuses a wider list that the new key signed differently', async () => {
+    server.plugins = [{ ...ALPHA, permissions: ['ui:toolbar', 'email:send'] }];
+    server.signatures = [await signed({}, otherHybrid.secretKey)];
+    const alpha = (await start())!;
+    expect(alpha.refusedByServer).toMatch(/other permissions/);
+    expect(alpha.signatureUnchecked).toBeUndefined();
   });
 });

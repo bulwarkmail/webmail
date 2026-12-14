@@ -45,7 +45,7 @@ import { isHookHandedOver } from './host-features';
 import { hookArgsFor, hookResultFor } from './hook-payload';
 import { rememberDeclaredHooks } from '../plugin-send-guards';
 import type { SlotName } from '../plugin-types';
-import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '../plugin-types';
+import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '../plugin-types';
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 
@@ -288,7 +288,8 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
   if (plugin.managed && (plugin.refusedByServer || plugin.signatureUnchecked)) {
     storeAccessor?.setPluginStatus(plugin.id, 'error', plugin.refusedByServer
       ? PLUGIN_SERVER_REFUSED_ERROR
-      : plugin.signatureUnchecked === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR);
+      : plugin.signatureUnchecked === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR
+        : plugin.signatureUnchecked === 'key-changed' ? PLUGIN_SIGNING_KEY_CHANGED_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR);
     return;
   }
   // The device's OS policy. On an instance this is the only gate there is: the

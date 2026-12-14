@@ -11,7 +11,7 @@
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { ALG_ED25519 } from '@/lib/pqc/ids';
-import { getPluginSigningKeys, shapeSignature, signatureProblem } from './bundle-signing';
+import { getPluginSigningKeys, NO_HYBRID_SIGNATURE, SIGNATURE_DOES_NOT_VERIFY, shapeSignature, signatureProblem } from './bundle-signing';
 import { FRAME_SIGNATURE_HEADER, type BundleSignature } from './protocol';
 import type { ExpectedPlugin } from './bundle-statement';
 
@@ -50,7 +50,13 @@ async function fetchSignatureDocument(pluginId: string, bundleHash?: string | nu
   if (res.status === 404) return null;
   const body = await res.json().catch(() => null) as { signatures?: unknown; frameSignatures?: unknown; error?: unknown } | null;
   if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error.slice(0, 300) : `HTTP ${res.status}`);
-  return { signatures: signatureList(body?.signatures), frameSignatures: signatureList(body?.frameSignatures) };
+  // A 200 that isn't the document (a proxy's HTML page after a redirect, an empty object):
+  // the document couldn't be had, which says nothing about the plugin.
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !Array.isArray(body.signatures)
+    || (body.frameSignatures !== undefined && !Array.isArray(body.frameSignatures))) {
+    throw new Error('the server answered with something other than the signature document');
+  }
+  return { signatures: signatureList(body.signatures), frameSignatures: signatureList(body.frameSignatures) };
 }
 
 /**
@@ -88,12 +94,16 @@ export interface ManagedBundleRef extends ExpectedPlugin {
 
 /**
  * checkManagedShape couldn't run: the key or signature document can't be had,
- * or the check itself failed. `keyGone`: the plugin was verified under a
- * hybrid key the server no longer lists. Told apart by name, not instanceof
- * (one class per bundle copy).
+ * or the check itself failed. `state`: `key-gone` when the plugin was verified
+ * under a hybrid key the server no longer lists; `key-changed` when the server
+ * lists another hybrid key and has no signature under it for this plugin yet
+ * (a key rotation before the plugins are signed again). Told apart by name,
+ * not instanceof (one class per bundle copy).
  */
+export type UncheckedState = 'unchecked' | 'key-gone' | 'key-changed';
+
 export class ShapeUncheckedError extends Error {
-  constructor(message: string, readonly keyGone = false, options?: { cause?: unknown }) {
+  constructor(message: string, readonly state: UncheckedState = 'unchecked', options?: { cause?: unknown }) {
     super(message, options);
     this.name = 'ShapeUncheckedError';
   }
@@ -135,32 +145,41 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
   try {
     keys = await getPluginSigningKeys();
   } catch (err) {
-    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), false, { cause: err });
+    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), 'unchecked', { cause: err });
   }
   if (!keys || !keys.hybridRequired) {
-    if (known) throw new ShapeUncheckedError('the server no longer lists the hybrid signing key this plugin was verified under', true);
+    if (known) throw new ShapeUncheckedError('the server no longer lists the hybrid signing key this plugin was verified under', 'key-gone');
     return { kind: 'unsigned' };
   }
   if (!plugin.bundleHash) return { kind: 'refused', reason: 'the server lists no hash for its code' };
   // The download's signature is used once, by the check that follows it.
   const fromDownload = verifiedAtDownload.get(downloadKey(plugin.id, plugin.bundleHash));
   verifiedAtDownload.delete(downloadKey(plugin.id, plugin.bundleHash));
+  // The kept signature no longer verifies at all: made under a key the server doesn't use now.
+  let keptUnderOtherKey = false;
   for (const candidate of [known, fromDownload]) {
     if (!candidate) continue;
     const found = await shapeSignature([candidate], plugin, plugin.bundleHash);
     if ('signature' in found) return { kind: 'verified', signature: found.signature };
     if ('unavailable' in found) throw new ShapeUncheckedError(found.unavailable);
+    if (candidate === known && 'problem' in found && found.problem === SIGNATURE_DOES_NOT_VERIFY) keptUnderOtherKey = true;
   }
   let doc;
   try {
     doc = await fetchSignatureDocument(plugin.id, plugin.bundleHash);
   } catch (err) {
-    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), false, { cause: err });
+    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), 'unchecked', { cause: err });
   }
   const found = await shapeSignature(doc?.signatures ?? [], plugin, plugin.bundleHash);
   if ('signature' in found) return { kind: 'verified', signature: found.signature };
   if ('unavailable' in found) throw new ShapeUncheckedError(found.unavailable);
   if ('unsigned' in found) return { kind: 'unsigned' };
+  // A rotation the server hasn't signed this plugin under yet: the kept signature doesn't verify
+  // under the current key, and the server has none that does. A signature that verifies but
+  // names something else stays a refusal, so this can't hide one.
+  if (keptUnderOtherKey && (found.problem === SIGNATURE_DOES_NOT_VERIFY || found.problem === NO_HYBRID_SIGNATURE)) {
+    throw new ShapeUncheckedError('the server\'s signing key changed and this plugin is not signed under the new key yet', 'key-changed');
+  }
   return { kind: 'refused', reason: found.problem };
 }
 

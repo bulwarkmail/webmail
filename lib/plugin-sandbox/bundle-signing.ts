@@ -131,6 +131,10 @@ export function invalidatePluginSigningKeyCache(): void {
   keysPromise = null;
 }
 
+/** The problems hybridSignatureFor names, for callers that tell them apart. */
+export const NO_HYBRID_SIGNATURE = 'it has no ML-DSA-65 signature';
+export const SIGNATURE_DOES_NOT_VERIFY = 'its signature does not verify';
+
 /** Hybrid signatures that verified on this page, per key, by statement and signature: a sync checks them every start. */
 const verifiedHybrid = new WeakMap<Uint8Array, Set<string>>();
 
@@ -149,12 +153,12 @@ async function hybridSignatureFor(
   const given = signatures.find((s) => s.alg === ALG_MLDSA65_ED25519);
   const signature = decode(given?.signature);
   const statement = parseStatement(given?.statement);
-  if (!given || !signature || !statement) return { problem: 'it has no ML-DSA-65 signature' };
+  if (!given || !signature || !statement) return { problem: NO_HYBRID_SIGNATURE };
   const seen = `${given.statement}\n${given.signature}`;
   const verified = verifiedHybrid.get(keys.hybrid) ?? new Set<string>();
   if (!verified.has(seen)) {
     const { verifyComposite } = await pqcSignature();
-    if (!(await verifyComposite(keys.hybrid, utf8(given.statement!), signature, SIGNATURE_CONTEXTS.pluginBundle))) return { problem: 'its signature does not verify' };
+    if (!(await verifyComposite(keys.hybrid, utf8(given.statement!), signature, SIGNATURE_CONTEXTS.pluginBundle))) return { problem: SIGNATURE_DOES_NOT_VERIFY };
     verified.add(seen);
     verifiedHybrid.set(keys.hybrid, verified);
   }

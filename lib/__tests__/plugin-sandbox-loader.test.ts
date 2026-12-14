@@ -116,6 +116,8 @@ describe('loadSandboxedPlugin for a plugin the server refused', () => {
     expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signature-unchecked' });
     await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-gone' }));
     expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-gone' });
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-changed' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-changed' });
     expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
   });
 });
