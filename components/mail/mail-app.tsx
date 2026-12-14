@@ -28,7 +28,7 @@ import { useMailAttachments } from "@/components/mail/use-mail-attachments";
 import { useMailSearch } from "@/components/mail/use-mail-search";
 import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-search-controls";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
-import { addEcho, mergeEchoes, nextSendTime, raiseThreadCount, scheduledShownTotal, sentEcho, settleSent, withoutHeldSend } from "@/lib/held-send";
+import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-send";
 
 // Neither the viewer (5k+ lines, postal-mime/dompurify) nor the composer (the
 // entire TipTap/ProseMirror stack) is needed to paint the mail list, and both
@@ -75,7 +75,7 @@ import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts
 import { lazyComponent } from "@/lib/lazy-component";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveUnstampedEmailAccountId, resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
-import { annotateScheduledEmails, annotateScheduledEmail } from "@/stores/email/scheduled";
+import { annotateScheduledEmail } from "@/stores/email/scheduled";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
@@ -83,7 +83,6 @@ import { listRowSource, type DraftSource } from "@/lib/draft-source";
 import { toast } from "@/stores/toast-store";
 import { fileWithOriginalTargets } from "@/lib/outgoing/file-with-original";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
-import { findReplyDraft, threadDrafts } from "@/lib/reply-drafts";
 import { keywordRestorePoints, recordQuietUndo, undoKeywordAction, undoLabels } from "@/lib/email-action-toast";
 import { ShareNotificationToaster } from "@/components/layout/share-notification-toaster";
 import { TeamAssignDialogHost } from "@/components/team-mailboxes/team-actions";
@@ -186,7 +185,6 @@ import { openComposerWindow } from "@/lib/popout/open";
 import { openComposerInWindow } from "@/lib/popout/compose-in-window";
 import { keepRescuedDraft, onRescuedDraft, takeRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { getQuoteBodies } from "@/lib/email-composer-utils";
-import { emailHooks } from "@/lib/plugin-hooks";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 // Resets that run on every open, folder switch and search (cursorOnly, openFailure, the
 // conversation and reply draft) used to draw the whole page once more for nothing.
@@ -201,6 +199,8 @@ import { useSharedSentRecipients } from "@/hooks/use-shared-sent-recipients";
 import { MailConversationSkeleton, MailSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useSkeletonLabels } from "@/components/boot-skeleton/use-skeleton-labels";
 import { useMailHistory } from "@/components/mail/use-mail-history";
+import { useReplyDrafts } from "@/components/mail/use-reply-drafts";
+import { useReaderConversation } from "@/components/mail/use-reader-conversation";
 
 export interface MailAppProps {
   /**
@@ -1827,249 +1827,20 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     client, selectedEmail, viewingAccountId, viewMailboxes, selectedMailbox, searchQuery, searchFilters, searchMailboxId,
   });
 
-  // Mountain View reads a message inside its conversation, as Gmail does: load
-  // the rest of the thread (list properties only) whenever another opens.
-  const mvConversationThreadId = readerConversationView && !cursorOnly ? (selectedEmail?.threadId ?? null) : null;
-  const mvConversationRef = readerConversationView && !cursorOnly ? selectedEmail : null;
-  const mvConversationRoute = (ref: Email, fallback: NonNullable<typeof client>) => {
-    const source = resolveEmailBlobContext(ref, fallback);
-    return { threadClient: source.client, accountId: source.accountId };
-  };
-  const mvBlobSource = resolveEmailBlobContext(mvConversationRef, client);
-  // Do not render the previous owner's cards while the replacement loads.
-  const mvConversation = mvConversationResult?.source.client === mvBlobSource.client
-    && mvConversationResult?.source.accountId === mvBlobSource.accountId
-    && mvConversationResult?.threadId === mvConversationThreadId
-    ? mvConversationResult.emails : null;
-  // Fetches the conversation around `ref`, oldest first. Opening a message
-  // starts this next to the message fetch, and the effect below picks up that
-  // same request rather than sending a second one.
-  // `source`: where `ref` is, when the caller knows it better than the view
-  // on screen (a link names its account).
-  const loadMvConversation = (ref: Email, fallback: NonNullable<typeof client>, source?: EmailBlobContext): Promise<Email[] | null> => {
-    const { threadClient, accountId } = source ? { threadClient: source.client, accountId: source.accountId } : mvConversationRoute(ref, fallback);
-    if (!threadClient) return Promise.resolve(null);
-    const pending = mvConversationLoadRef.current;
-    // Bare ids overlap across shared owners and across connected clients.
-    if (pending?.client === threadClient && pending.accountId === accountId
-      && pending.threadId === ref.threadId && pending.emailId === ref.id
-      && Date.now() - pending.startedAt < 10_000) return pending.promise;
-    const promise = (async () => {
-      const thread = await threadClient.getThread(ref.threadId, accountId);
-      const ids = thread?.emailIds ?? [];
-      if (ids.length < 2) return null;
-      const emails = await threadClient.getSomeEmails(ids, accountId);
-      for (const e of emails) {
-        // Carry the open message's source stamps, so opening one of these
-        // in a merged view reaches the right account.
-        e.accountId = ref.accountId;
-        e.accountLabel = ref.accountLabel;
-        e.sourceClientAccountId = ref.sourceClientAccountId;
-        e.sourceAccountId = ref.sourceAccountId;
-      }
-      const scheduledSubmissionByEmailId = useEmailStore.getState().scheduledSubmissionByEmailId;
-      const annotated = annotateScheduledEmails(emails, scheduledSubmissionByEmailId);
-      conversationDraftsRef.current = {
-        threadId: ref.threadId, emailId: ref.id,
-        drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
-      };
-      return annotated
-        .filter((e) => e.id === ref.id || !e.keywords?.$draft)
-        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
-    })().catch(() => null);
-    mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt: Date.now(), promise };
-    return promise;
-  };
+  const {
+    mvConversation, loadMvConversation, echoSentReply, dropEcho, withLoadedBodies, handleLoadConversationEmail,
+    handleMarkConversationEmailRead,
+  } = useReaderConversation({
+    client, conversationDraftsRef, cursorOnly, markAsRead, mvConversationLoadRef, mvConversationResult,
+    mvConversationSettledRef, readerConversationView, selectedEmail, setMvConversationLoading,
+    setMvConversationResult,
+  });
 
-  useEffect(() => {
-    const settled = mvConversationSettledRef.current;
-    mvConversationSettledRef.current = null;
-    if (!mvConversationThreadId || !client || !mvConversationRef) {
-      setMvConversationResult(null);
-      setMvConversationLoading(null);
-      return;
-    }
-    if (settled && settled.emailId === mvConversationRef.id && settled.threadId === mvConversationThreadId
-      && settled.client === mvBlobSource.client && settled.accountId === mvBlobSource.accountId) {
-      // The open already has the conversation on screen with the message.
-      setMvConversationLoading(null);
-      return;
-    }
-    let cancelled = false;
-    setMvConversationResult(null);
-    setMvConversationLoading(mvConversationThreadId);
-    void loadMvConversation(mvConversationRef, client).then((conversation) => {
-      if (cancelled) return;
-      setMvConversationResult(conversation ? {
-        emails: conversation, source: mvBlobSource, threadId: mvConversationThreadId,
-      } : null);
-      setMvConversationLoading(null);
-    });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message, not on every list refresh
-  }, [mvConversationThreadId, mvConversationRef?.id, mvBlobSource.client, mvBlobSource.accountId, client]);
-
-  // mail-p2-1: a reply that went out shows at the end of the open
-  // conversation at once, then the server's reading of the thread replaces
-  // it (a moment later, and again after a few seconds for a server that
-  // threads new mail late).
-  const confirmConversation = async (ref: Email) => {
-    if (!client || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return;
-    mvConversationLoadRef.current = null;
-    const fresh = await loadMvConversation(ref, client);
-    if (!fresh || useEmailStore.getState().selectedEmail?.threadId !== ref.threadId) return;
-    // A reply read back in its Undo window carries its send time; once that
-    // has passed it went out, whatever the scheduled list said then.
-    const settled = settleSent(fresh);
-    setMvConversationResult((prev) => prev && prev.threadId === ref.threadId
-      ? { ...prev, emails: mergeEchoes(settled, prev.emails) }
-      : prev);
-    // The list row counts the reply too, once the server has it (mail-p3, p2-1).
-    useEmailStore.setState((state) => {
-      const counts = raiseThreadCount(state.threadEmailCounts, threadKeyFor(ref), fresh.length);
-      return counts ? { threadEmailCounts: counts } : {};
-    });
-  };
-  const echoSentReply = (replied: Email | null | undefined, sent: {
-    emailId?: string; to: string[]; cc?: string[]; subject: string; text: string; fromEmail?: string; fromName?: string;
-  }) => {
-    if (!replied || !client || !readerConversationView) return;
-    const open = useEmailStore.getState().selectedEmail;
-    if (!open || open.threadId !== replied.threadId) return;
-    const echo = sentEcho({ ...sent, threadId: replied.threadId });
-    setMvConversationResult((prev) => {
-      if (prev && prev.threadId === replied.threadId) return { ...prev, emails: addEcho(prev.emails, echo) };
-      if (prev) return prev;
-      // A message alone so far: it becomes a conversation of two.
-      return { emails: [open, echo], source: resolveEmailBlobContext(open, client), threadId: replied.threadId };
-    });
-    for (const delay of [2000, 9000]) setTimeout(() => { void confirmConversation(open); }, delay);
-  };
-  const dropEcho = (emailId: string | undefined) => {
-    if (!emailId) return;
-    setMvConversationResult((prev) => {
-      if (!prev || !prev.emails.some((e) => e.id === emailId)) return prev;
-      const emails = prev.emails.filter((e) => e.id !== emailId);
-      return emails.length > 1 ? { ...prev, emails } : null;
-    });
-  };
-
-  // The open message's reply draft (compose-p2-6), also in Mountain View,
-  // whose conversation leaves drafts out (#1937). Not on a phone, whose
-  // conversation lists them.
-  const replyDraftMessageIds = String(selectedEmail?.messageId ?? '');
-  useEffect(() => {
-    const open = selectedEmail;
-    if (!client || !open || open.keywords?.$draft || isMobile || isScheduledView || !replyDraftMessageIds) {
-      setReplyDraft(null);
-      return;
-    }
-    const fresh = replyDraftScan?.emailId === open.id;
-    const noted = conversationDraftsRef.current;
-    const known = noted && noted.threadId === open.threadId && noted.emailId === open.id ? noted.drafts : null;
-    if (!fresh && !known) {
-      // The conversation isn't here yet: keep what this message had.
-      setReplyDraft((prev) => (prev?.emailId === open.id ? prev : null));
-      return;
-    }
-    if (!fresh && known?.length === 0) {
-      setReplyDraft(null);
-      return;
-    }
-    const { client: threadClient, accountId, clientAccountId } = resolveEmailBlobContext(open, client);
-    if (!threadClient) return;
-    let cancelled = false;
-    void (async () => {
-      const drafts = fresh ? await threadDrafts(threadClient, open.threadId, accountId).catch(() => []) : known ?? [];
-      const found = await findReplyDraft(drafts, open, (id) => threadClient.getEmail(id, accountId), viewTrashIds());
-      if (cancelled) return;
-      setReplyDraft(found ? {
-        emailId: open.id,
-        draft: { ...found, sourceClientAccountId: open.sourceClientAccountId, sourceAccountId: open.sourceAccountId },
-        source: { accountId, localAccountId: clientAccountId ?? activeAccountId ?? undefined },
-      } : null);
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message and what can change its drafts
-  }, [selectedEmail?.id, replyDraftMessageIds, mvConversationResult, replyDraftScan, client, isMobile, isScheduledView]);
-  // A composer closing may have saved, sent or discarded a reply draft.
-  const scanReplyDrafts = () => {
-    const open = useEmailStore.getState().selectedEmail;
-    if (open) setReplyDraftScan((prev) => ({ emailId: open.id, n: (prev?.n ?? 0) + 1 }));
-  };
-  const composerWasOpenRef = useRef(showComposer);
-  useEffect(() => {
-    if (composerWasOpenRef.current && !showComposer) scanReplyDrafts();
-    composerWasOpenRef.current = showComposer;
-  }, [showComposer]);
-  const discardReplyDraft = () => {
-    const kept = replyDraft;
-    if (!kept) return;
-    setReplyDraft(null);
-    discardWithUndo(() => {
-      void handleDiscardDraft(kept.draft.id, kept.source).then(scanReplyDrafts);
-    }, { discarded: tComposeUx('draft_discarded'), undo: tComposeUx('undo') }, () => setReplyDraft(kept));
-  };
-
-  // Only the conversation the message is in: another may be on screen by now.
-  const patchMvConversation = (target: Email, patch: (e: Email) => Email) =>
-    setMvConversationResult(prev => prev && prev.threadId === target.threadId ? {
-      ...prev, emails: prev.emails.map(e => e.id === target.id ? patch(e) : e),
-    } : prev);
-  // The conversation an open fetched, with the bodies its cards loaded while
-  // the open was on its way: those cards ask only once. (#2010)
-  const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
-    if (!prev || prev.threadId !== threadId) return emails;
-    const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [e.id, e]));
-    return emails.map((e) => (e.bodyValues ? e : loaded.get(e.id) ?? e));
-  };
-
-  // An unfolded conversation message needs its body: the thread fetch above
-  // only carries list properties.
-  const handleLoadConversationEmail = async (target: Email): Promise<Email | null> => {
-    if (!client) return null;
-    const { threadClient, accountId } = mvConversationRoute(target, client);
-    if (!threadClient) return null;
-    const fetched = await threadClient.getEmail(target.id, accountId);
-    if (!fetched) return null;
-    const full: Email = {
-      ...fetched,
-      accountId: target.accountId,
-      accountLabel: target.accountLabel,
-      sourceClientAccountId: target.sourceClientAccountId,
-      sourceAccountId: target.sourceAccountId,
-    };
-    patchMvConversation(target, (e) => ({ ...full, keywords: e.keywords }));
-    return full;
-  };
-
-  // Reading an unfolded message marks it read. Older messages of the thread
-  // are often not in the loaded list (another folder, an older page), where
-  // the store's markAsRead has nothing to update, so those go to the server
-  // directly. (#1222)
-  const handleMarkConversationEmailRead = async (target: Email) => {
-    if (!client || target.keywords?.$seen) return;
-    try {
-      if (useEmailStore.getState().emails.some((e) => e.id === target.id)) {
-        await markAsRead(client, target.id, true, emailKeyFor(target));
-        // Still unread: a plugin stopped it, so the copy here stays unread too.
-        if (!useEmailStore.getState().emails.find((e) => emailKeyFor(e) === emailKeyFor(target))?.keywords?.$seen) return;
-      } else {
-        // Not in the store's list, so the store action can't ask plugins.
-        if (emailHooks.onBeforeEmailReadStateChange.size > 0
-          && !(await emailHooks.onBeforeEmailReadStateChange.intercept({ emailIds: [target.id], read: true }))) {
-          return;
-        }
-        const { threadClient, accountId } = mvConversationRoute(target, client);
-        if (!threadClient) return;
-        await threadClient.markAsRead(target.id, true, accountId);
-        void emailHooks.onEmailReadStateChange.emit({ emailIds: [target.id], read: true });
-      }
-      patchMvConversation(target, (e) => ({ ...e, keywords: { ...e.keywords, $seen: true } }));
-    } catch (error) {
-      console.error('Failed to mark conversation message read:', error);
-    }
-  };
+  const { scanReplyDrafts, discardReplyDraft } = useReplyDrafts({
+    activeAccountId, client, conversationDraftsRef, handleDiscardDraft, isMobile, isScheduledView,
+    mvConversationResult, replyDraft, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
+    showComposer, tComposeUx, viewTrashIds,
+  });
 
   // Show loading state while checking auth
   // The sidebar is memoised; handlers that keep their identity across renders
