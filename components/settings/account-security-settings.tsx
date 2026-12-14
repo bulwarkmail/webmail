@@ -29,6 +29,27 @@ import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { MailAppsSetup } from './mail-apps-setup';
 import { MaskedAddressesSection } from './masked-addresses-section';
 
+/** The title line of a section on this page: its icon and name, which the settings search finds. */
+function SectionTitle({ icon: Icon, title, className, children }: { icon: typeof Lock; title: string; className?: string; children?: React.ReactNode }) {
+  return (
+    <div className={cn('flex items-center gap-2', className)}>
+      <Icon className="w-4 h-4 text-muted-foreground" />
+      <h4 data-search-label={title} className="text-sm font-medium text-foreground">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
+/** A section whose content is still loading. */
+function SectionLoading({ icon, title }: { icon: typeof Lock; title: string }) {
+  return (
+    <div className="space-y-2">
+      <SectionTitle icon={icon} title={title} className="mb-2" />
+      <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
 /** Ids that tie a visible label to its field: labelFor("key"). */
 function useLabelIds() {
   const base = useId();
@@ -84,10 +105,7 @@ function PasswordChangeSection() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 mb-2">
-        <Password className="w-4 h-4 text-muted-foreground" />
-        <h4 data-search-label={t('password.title')} className="text-sm font-medium text-foreground">{t('password.title')}</h4>
-      </div>
+      <SectionTitle icon={Password} title={t('password.title')} className="mb-2" />
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label htmlFor={labelFor("current")} className="text-xs text-muted-foreground mb-1 block">{t('password.current')}</label>
@@ -471,25 +489,15 @@ function CredentialSection({ icon: Icon, i18nNamespace, entries, onCreate, onRem
   };
 
   if (isLoadingAuth) {
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Icon className="w-4 h-4 text-muted-foreground" />
-          <h4 data-search-label={tk('title')} className="text-sm font-medium text-foreground">{tk('title')}</h4>
-        </div>
-        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <SectionLoading icon={Icon} title={tk('title')} />;
   }
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Icon className="w-4 h-4 text-muted-foreground" />
-          <h4 data-search-label={tk('title')} className="text-sm font-medium text-foreground">{tk('title')}</h4>
+        <SectionTitle icon={Icon} title={tk('title')}>
           {i18nNamespace === 'app_passwords' && <TermInfo id="app_password" />}
-        </div>
+        </SectionTitle>
         <Button variant="outline" size="sm" onClick={() => setShowAdd(!showAdd)}>
           <Plus className="w-3 h-3 me-1" />
           {tk('new')}
@@ -714,25 +722,15 @@ function PublicKeysSection() {
   };
 
   if (isLoadingAuth) {
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Lock className="w-4 h-4 text-muted-foreground" />
-          <h4 data-search-label={t('encryption.section_title')} className="text-sm font-medium text-foreground">{t('encryption.section_title')}</h4>
-        </div>
-        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-      </div>
-    );
+    return <SectionLoading icon={Lock} title={t('encryption.section_title')} />;
   }
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Lock className="w-4 h-4 text-muted-foreground" />
-          <h4 data-search-label={t('encryption.section_title')} className="text-sm font-medium text-foreground">{t('encryption.section_title')}</h4>
+        <SectionTitle icon={Lock} title={t('encryption.section_title')}>
           <TermInfo id="encryption_at_rest" />
-        </div>
+        </SectionTitle>
         <Button variant="outline" size="sm" onClick={() => setShowAdd(!showAdd)}>
           <Plus className="w-3 h-3 me-1" />
           {tk('add')}
@@ -1270,10 +1268,7 @@ export function LinkDeviceSection() {
   return (
     <div className="space-y-3">
       <p className="sr-only" aria-live="polite">{announcement}</p>
-      <div className="flex items-center gap-2">
-        <QrCode className="w-4 h-4 text-muted-foreground" />
-        <h4 data-search-label={t('link_device.title')} className="text-sm font-medium text-foreground">{t('link_device.title')}</h4>
-      </div>
+      <SectionTitle icon={QrCode} title={t('link_device.title')} />
       <p className="text-xs text-muted-foreground">{t('link_device.description')}</p>
 
       {phase === 'password' && (
@@ -1505,12 +1500,10 @@ export function AccountSecuritySettings() {
             <PasswordChangeSection />
             <div className="border-t border-border" />
             <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Shield className="w-4 h-4 text-muted-foreground" />
-                {/* Named like its row, "Two-step sign-in", not "Two-factor authentication" (settings-p2-18). */}
-                <h4 data-search-label={t('totp.label')} className="text-sm font-medium text-foreground">{t('totp.label')}</h4>
+              {/* Named like its row, "Two-step sign-in", not "Two-factor authentication" (settings-p2-18). */}
+              <SectionTitle icon={Shield} title={t('totp.label')} className="mb-3">
                 <TermInfo id="two_factor" />
-              </div>
+              </SectionTitle>
               <TotpSection />
             </div>
           </div>
