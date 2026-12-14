@@ -248,7 +248,9 @@ describe('"Require post-quantum signatures"', () => {
     for (const value of ['auto', 'AUTO', '', undefined, null]) expect(parsePostQuantumSetting(value)).toEqual({ setting: 'auto', error: null });
     const typo = parsePostQuantumSetting('yes please');
     expect(typo.setting).toBe('on');
-    expect(typo.error).toMatch(/EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM is "yes please", which is none of auto, on or off/);
+    expect(typo.error).toMatch(/\(EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM or extensionDirectoryRequirePostQuantum in the admin config\) is "yes please", which is none of auto, on or off/);
+    expect(parsePostQuantumSetting('yes', 'env').error).toMatch(/^EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM is "yes"/);
+    expect(parsePostQuantumSetting('yes', 'admin').error).toMatch(/^Require post-quantum signatures \(extensionDirectoryRequirePostQuantum in the admin config\) is "yes"/);
     vi.useFakeTimers();
     vi.setSystemTime(POST_QUANTUM_REQUIRED_FROM - 1);
     expect(requirePostQuantumSignatures('yes please')).toBe(true);

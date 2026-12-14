@@ -69,7 +69,16 @@ export interface PostQuantumSetting {
  * Anything else is a configuration error and reads as on, so a typo never
  * turns the check off.
  */
-export function parsePostQuantumSetting(value: unknown): PostQuantumSetting {
+export type SettingSource = 'admin' | 'env' | 'default';
+
+/** Where a bad value of the setting was written, for the message that names it. */
+function settingOrigin(source: SettingSource | undefined): string {
+  if (source === 'admin') return 'Require post-quantum signatures (extensionDirectoryRequirePostQuantum in the admin config)';
+  if (source === 'env') return 'EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM';
+  return 'Require post-quantum signatures (EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM or extensionDirectoryRequirePostQuantum in the admin config)';
+}
+
+export function parsePostQuantumSetting(value: unknown, source?: SettingSource): PostQuantumSetting {
   if (value === undefined || value === null || value === '') return { setting: 'auto', error: null };
   const text = String(value).trim().toLowerCase();
   if (text === 'auto') return { setting: 'auto', error: null };
@@ -77,7 +86,7 @@ export function parsePostQuantumSetting(value: unknown): PostQuantumSetting {
   if (text === 'off' || text === 'false' || text === '0') return { setting: 'off', error: null };
   return {
     setting: 'on',
-    error: `EXTENSION_DIRECTORY_REQUIRE_POST_QUANTUM is "${String(value).slice(0, 40)}", which is none of auto, on or off; until it is fixed, post-quantum signatures are required`,
+    error: `${settingOrigin(source)} is "${String(value).slice(0, 40)}", which is none of auto, on or off; until it is fixed, post-quantum signatures are required`,
   };
 }
 
@@ -93,8 +102,8 @@ export function requirePostQuantumSignatures(value: unknown, now: number = Date.
 }
 
 /** requirePostQuantumSignatures for the configured value; a value that is none of the known ones is logged (it reads as on). */
-export function requirePostQuantumFromConfig(value: unknown): boolean {
-  const { error } = parsePostQuantumSetting(value);
+export function requirePostQuantumFromConfig(value: unknown, source?: SettingSource): boolean {
+  const { error } = parsePostQuantumSetting(value, source);
   if (error) logger.warn(`Marketplace: ${error}`);
   return requirePostQuantumSignatures(value);
 }
@@ -104,6 +113,13 @@ const STATEMENT_TYPE_V2 = 'https://extensions.bulwarkmail.org/release/v2';
 const KEYRING_TYPE = 'https://extensions.bulwarkmail.org/keyring/v1';
 const KEYRING_TYPE_V2 = 'https://extensions.bulwarkmail.org/keyring/v2';
 const KEYRING_TTL_MS = 10 * 60_000;
+/**
+ * A signature by a key the cached keyring doesn't list (the directory has just
+ * rotated) fetches the keyring again, once per install, and only when the
+ * cached one is at least this old, so a directory can't make every install
+ * fetch it.
+ */
+export const KEYRING_REFETCH_FLOOR_MS = 60_000;
 const ED25519_KEY_BYTES = 32;
 const HYBRID_KEY_BYTES = 1984;
 /** A keyring v2 is about 2.7 KB per key plus 4.5 KB of signature; a signature document about 5 KB. */
@@ -304,11 +320,13 @@ async function readDocument(res: Response): Promise<unknown> {
 
 type Scheme = 'ed25519' | 'hybrid';
 
-async function onlineKeys(directoryUrl: string, scheme: Scheme, rootKeys: Record<string, RootKey>, fetchImpl: typeof fetch): Promise<KeyringKey[]> {
+/** `refresh`: past KEYRING_REFETCH_FLOOR_MS, fetch again although the cached keyring is still fresh. */
+async function onlineKeys(directoryUrl: string, scheme: Scheme, rootKeys: Record<string, RootKey>, fetchImpl: typeof fetch, refresh = false): Promise<KeyringKey[]> {
   const origin = new URL(directoryUrl).origin;
   const cacheKey = `${scheme} ${origin}`;
   const cached = keyringCache.get(cacheKey);
-  if (cached && Date.now() - cached.at < KEYRING_TTL_MS) return cached.keys;
+  const age = cached ? Date.now() - cached.at : Infinity;
+  if (cached && age < (refresh ? KEYRING_REFETCH_FLOOR_MS : KEYRING_TTL_MS)) return cached.keys;
   const path = scheme === 'hybrid' ? '/api/v3/keys' : '/api/v2/keys';
   const res = await fetchImpl(new URL(path, directoryUrl).toString(), { signal: AbortSignal.timeout(10_000), headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`the directory's ${scheme === 'hybrid' ? 'post-quantum ' : ''}keyring could not be loaded (${res.status})`);
@@ -406,15 +424,31 @@ function readStatement(text: string, type: string): Statement | string {
 }
 
 /** The online keys, or an invalid result. The shared store being down is thrown: the install answers 503. */
-async function keysOrReason(opts: BundleOpts, scheme: Scheme, roots: Record<string, RootKey>): Promise<KeyringKey[] | SignatureCheck> {
+async function keysOrReason(opts: BundleOpts, scheme: Scheme, roots: Record<string, RootKey>, refresh = false): Promise<KeyringKey[] | SignatureCheck> {
   try {
-    return await onlineKeys(opts.directoryUrl, scheme, roots, opts.fetchImpl ?? fetch);
+    return await onlineKeys(opts.directoryUrl, scheme, roots, opts.fetchImpl ?? fetch, refresh);
   } catch (err) {
     // The shared store being down says nothing about the bundle: the
     // install answers 503 instead of calling it badly signed.
     if (isStoreUnavailableError(err)) throw err;
     return { status: 'invalid', reason: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/**
+ * The keyring entry of the key that signed. A key the cached keyring doesn't
+ * list fetches the keyring once more (see KEYRING_REFETCH_FLOOR_MS) before it
+ * counts as unknown.
+ */
+async function keyFor(opts: BundleOpts, scheme: Scheme, roots: Record<string, RootKey>, keyId: string): Promise<KeyringKey | SignatureCheck> {
+  let keys = await keysOrReason(opts, scheme, roots);
+  if (!Array.isArray(keys)) return keys;
+  if (!keys.some((k) => k.keyId === keyId)) {
+    keys = await keysOrReason(opts, scheme, roots, true);
+    if (!Array.isArray(keys)) return keys;
+  }
+  const key = signingKey(keys, keyId, scheme);
+  return typeof key === 'string' ? { status: 'invalid', reason: key } : key;
 }
 
 /**
@@ -458,10 +492,8 @@ async function checkEd25519(opts: BundleOpts, roots: Record<string, RootKey>): P
   const text = Buffer.from(statementB64, 'base64').toString('utf8');
   const statement = readStatement(text, STATEMENT_TYPE);
   if (typeof statement === 'string') return { status: 'invalid', reason: statement };
-  const keys = await keysOrReason(opts, 'ed25519', roots);
-  if (!Array.isArray(keys)) return keys;
-  const key = signingKey(keys, keyId, 'ed25519');
-  if (typeof key === 'string') return { status: 'invalid', reason: key };
+  const key = await keyFor(opts, 'ed25519', roots, keyId);
+  if (!('publicKey' in key)) return key;
   if (!ed25519Verify(key.publicKey, text, signature)) return { status: 'invalid', reason: 'the signature does not match' };
   return matchStatement(statement, keyId, opts);
 }
@@ -492,10 +524,8 @@ async function checkHybrid(opts: BundleOpts, roots: Record<string, RootKey>): Pr
   if (typeof statement === 'string') return { status: 'invalid', reason: statement };
   if (statement.alg !== ALG_MLDSA65_ED25519) return { status: 'invalid', reason: 'unknown signature statement' };
 
-  const keys = await keysOrReason(opts, 'hybrid', roots);
-  if (!Array.isArray(keys)) return keys;
-  const key = signingKey(keys, doc.keyId, 'hybrid');
-  if (typeof key === 'string') return { status: 'invalid', reason: key };
+  const key = await keyFor(opts, 'hybrid', roots, doc.keyId);
+  if (!('publicKey' in key)) return key;
   if (key.alg !== ALG_MLDSA65_ED25519 || !(await hybridVerify(key.publicKey, text, doc.signature, SIGNATURE_CONTEXTS.directoryRelease))) {
     return { status: 'invalid', reason: 'the signature does not match' };
   }

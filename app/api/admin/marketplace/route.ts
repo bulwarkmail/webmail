@@ -70,17 +70,19 @@ const FORWARDED = ['q', 'type', 'pluginType', 'tag', 'author', 'sort', 'order', 
  */
 async function directorySigning(directoryUrl: string) {
   const entry = configManager.getAllWithSources().extensionDirectoryRequirePostQuantum;
-  const { setting, error } = parsePostQuantumSetting(entry?.value);
-  const requirePostQuantum = requirePostQuantumFromConfig(entry?.value);
+  const { setting, error } = parsePostQuantumSetting(entry?.value, entry?.source);
+  const requirePostQuantum = requirePostQuantumFromConfig(entry?.value, entry?.source);
   const trust = await rootKeysFor(directoryUrl, configManager.get<string>('extensionDirectoryRootKeys'), requirePostQuantum);
   if (trust.refusal) logger.warn('Marketplace: installs from the directory are refused', { reason: trust.refusal });
+  // The setting decides only for a self-hosted directory without a post-quantum root.
+  const settingApplies = !trust.official && trust.scheme !== 'hybrid';
   return {
     scheme: trust.scheme,
     official: trust.official,
     requirePostQuantum,
     setting,
     settingSource: entry?.source ?? 'default',
-    settingError: error,
+    settingError: settingApplies ? error : null,
     refusal: trust.refusal,
   };
 }
