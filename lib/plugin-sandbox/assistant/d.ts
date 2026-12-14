@@ -36,12 +36,11 @@ import { readNamedEmail } from '../host-api-mail';
 import { doComposeOpen } from '../host-api-compose';
 import { composerHandle } from '../composer-registry';
 import {
-  isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate,
+  isPlainRecord, readId, readInteger, readObject, readString, sessionClient, withinRate,
 } from '../host-api-input';
 // The readers (pdf.js, the Office reader) load only when a file is read.
 import { DEFAULT_TEXT_CHARS, MAX_TEXT_CHARS, MAX_TEXT_SOURCE_BYTES } from '@/lib/attachment-text/types';
-import { DEFAULT_IMAGE_SIDE, MAX_IMAGE_SIDE, MIN_IMAGE_SIDE, shrinkImage, toBase64 } from '@/lib/image-shrink';
-import { readPhotoExif } from '@/lib/exif';
+import { imageView, readImageOptions } from './b.image';
 
 /** How long a listing of the user's files serves files.find and files.list. */
 export const FILE_LISTING_TTL_MS = 60_000;
@@ -292,37 +291,18 @@ export async function doFilesGetText(plugin: InstalledPlugin, fileArg: unknown, 
   return { ...base, size: data.byteLength, ...result };
 }
 
-const IMAGE_NAME = /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif|tiff?)$/i;
-
-/** A picture the browser can draw; SVG is left out (it can load remote content). */
-function isRasterImage(name: string, type: string): boolean {
-  const mediaType = type.split(';')[0].trim().toLowerCase();
-  if (mediaType === 'image/svg+xml' || /\.svgz?$/i.test(name)) return false;
-  return mediaType.startsWith('image/') || IMAGE_NAME.test(name);
-}
-
 /** A picture file, shrunk in the app as api.email.getAttachmentImage does (see AttachmentImageView). */
 export async function doFilesGetImage(plugin: InstalledPlugin, fileArg: unknown, optionsArg?: unknown): Promise<AttachmentImageView> {
   const method = 'files.getImage';
   readId(fileArg, method, 'fileId');
   const opts = readObject(optionsArg, method, 'options', ['maxSide', 'exif'], true);
-  const maxSide = opts.maxSide === undefined ? DEFAULT_IMAGE_SIDE : readInteger(opts.maxSide, method, 'maxSide', MIN_IMAGE_SIDE, MAX_IMAGE_SIDE);
-  const wantExif = opts.exif === undefined ? false : readBoolean(opts.exif, method, 'exif');
+  const image = readImageOptions(method, opts);
   const { client, node } = await readableFile(method, plugin, fileArg);
-  const name = node.name || 'image';
-  const sourceType = node.type || 'application/octet-stream';
-  const answer = (status: AttachmentImageView['status'], width = 0, height = 0): AttachmentImageView => ({ name, type: sourceType, width, height, data: '', status });
-  if (!isRasterImage(name, sourceType)) return answer('unsupported');
-  if ((node.size || 0) > MAX_TEXT_SOURCE_BYTES) return answer('too_big');
-  const data = await fetchNode(client, node);
-  if (!data) return answer('too_big');
-  const shrunk = await shrinkImage(new Blob([data], { type: sourceType }), { maxSide });
-  if (shrunk.status !== 'ok' || !shrunk.bytes || !shrunk.type) return answer(shrunk.status === 'ok' ? 'failed' : shrunk.status, shrunk.width, shrunk.height);
-  const exif = wantExif ? readPhotoExif(data) : null;
-  return {
-    name, type: shrunk.type, width: shrunk.width ?? 0, height: shrunk.height ?? 0, data: toBase64(shrunk.bytes), status: 'ok',
-    ...(exif && Object.keys(exif).length ? { exif } : {}),
-  };
+  return imageView(
+    { name: node.name || 'image', type: node.type || 'application/octet-stream', size: node.size || 0 },
+    image,
+    () => fetchNode(client, node),
+  );
 }
 
 // ─── Attaching ───
