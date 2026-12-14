@@ -51,7 +51,9 @@ export type PasswordGrantError =
   | 'invalid_credentials'
   | 'totp_required'
   | 'server_unreachable'
-  | 'pairing_unavailable';
+  | 'pairing_unavailable'
+  /** A Stalwart older than Bulwark supports (see discoveredStalwartFloor). */
+  | 'server_too_old';
 
 export type PasswordGrantResult = { ok: true; grant: PairingGrant } | { ok: false; error: PasswordGrantError };
 
@@ -112,6 +114,8 @@ function verdict(result: StalwartPasswordLoginResult): PasswordGrantResult | nul
     case 'login_unreachable':
     case 'invalid_server_url':
       return { ok: false, error: 'server_unreachable' };
+    case 'server_too_old':
+      return { ok: false, error: 'server_too_old' };
     default:
       return null;
   }

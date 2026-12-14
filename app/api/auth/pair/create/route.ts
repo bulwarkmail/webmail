@@ -84,6 +84,7 @@ const STEP_UP_ERRORS = {
   totp_required: 401,
   server_unreachable: 502,
   pairing_unavailable: 502,
+  server_too_old: 409,
 } as const;
 
 // The answer stands; a count that couldn't be settled stays a failure (the safe side).

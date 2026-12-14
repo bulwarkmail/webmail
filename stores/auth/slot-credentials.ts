@@ -165,6 +165,8 @@ function liteErrorStatus(err: LiteLoginError): number {
     case 'invalid_credentials':
     case 'refresh_rejected':
       return 401;
+    case 'server_too_old':
+      return 409;
     default:
       return err.status && err.status >= 500 ? err.status : 502;
   }
