@@ -1245,13 +1245,8 @@ export function registerOfflineHooks(): void {
   void moveLegacyOutbox();
 }
 
-/** Runs offline mode in this tab. Safe to call more than once. */
-export function startOfflineMode(): () => void {
-  if (!started && !offlineSupported()) void noteStrandedMail();
-  if (started || !offlineSupported()) return () => {};
-  started = true;
-  registerOfflineHooks();
-
+/** The browser and the desktop app going offline and online, and the tab coming back to front. */
+function listenForConnectivity(): void {
   const onOnline = () => {
     useOfflineStore.setState({ browserOffline: false });
     void getStore().setOnline(true).catch(() => {});
@@ -1280,52 +1275,60 @@ export function startOfflineMode(): () => void {
   };
   document.addEventListener('visibilitychange', onVisible);
   cleanups.push(() => document.removeEventListener('visibilitychange', onVisible));
+}
 
-  // Another tab switched it off for an account (or everyone signed out
-  // there): stop here too, and don't write anything for that account. One
-  // switched on there has to be opened here if this tab owns the store.
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === OFFLINE_SCOPE_KEY || event.key === null) useOfflineStore.setState({ choices: readStoredChoices() });
-    if (event.key === OFFLINE_HEALTH_KEY || event.key === null) {
-      const before = useOfflineStore.getState().health;
-      const health = readStoredHealth();
-      useOfflineStore.setState({ health });
-      // Another tab cleared an account that stays on: if this tab owns the store, it opens the new one.
-      for (const id of useOfflineStore.getState().enabled) {
-        if (health[id]?.clearedAt && health[id].clearedAt !== before[id]?.clearedAt) {
-          void getStore().ensureOpen(id).catch(() => {});
-          void refreshQueueState();
-          void refreshUsage();
-        }
+/**
+ * Another tab switched it off for an account (or everyone signed out
+ * there): stop here too, and don't write anything for that account. One
+ * switched on there has to be opened here if this tab owns the store.
+ */
+function followOtherTabs(event: StorageEvent): void {
+  if (event.key === OFFLINE_SCOPE_KEY || event.key === null) useOfflineStore.setState({ choices: readStoredChoices() });
+  if (event.key === OFFLINE_HEALTH_KEY || event.key === null) {
+    const before = useOfflineStore.getState().health;
+    const health = readStoredHealth();
+    useOfflineStore.setState({ health });
+    // Another tab cleared an account that stays on: if this tab owns the store, it opens the new one.
+    for (const id of useOfflineStore.getState().enabled) {
+      if (health[id]?.clearedAt && health[id].clearedAt !== before[id]?.clearedAt) {
+        void getStore().ensureOpen(id).catch(() => {});
+        void refreshQueueState();
+        void refreshUsage();
       }
     }
-    if (event.key !== OFFLINE_ACCOUNTS_KEY && event.key !== null) return;
-    const next = readEnabledFrom(event.key === null ? null : event.newValue);
-    const before = useOfflineStore.getState().enabled;
-    const removed = before.filter((id) => !next.includes(id));
-    for (const id of removed) {
-      const timer = syncTimers.get(id);
-      if (timer) clearTimeout(timer);
-      syncTimers.delete(id);
-    }
-    useOfflineStore.setState({ enabled: next });
-    for (const id of next) if (!before.includes(id)) void getStore().ensureOpen(id).catch(() => {});
-    void refreshQueueState();
-  };
-  window.addEventListener('storage', onStorage);
-  cleanups.push(() => window.removeEventListener('storage', onStorage));
+  }
+  if (event.key !== OFFLINE_ACCOUNTS_KEY && event.key !== null) return;
+  const next = readEnabledFrom(event.key === null ? null : event.newValue);
+  const before = useOfflineStore.getState().enabled;
+  const removed = before.filter((id) => !next.includes(id));
+  for (const id of removed) {
+    const timer = syncTimers.get(id);
+    if (timer) clearTimeout(timer);
+    syncTimers.delete(id);
+  }
+  useOfflineStore.setState({ enabled: next });
+  for (const id of next) if (!before.includes(id)) void getStore().ensureOpen(id).catch(() => {});
+  void refreshQueueState();
+}
 
-  // The organisation's word, on every policy fetch (and the cached copy at
-  // an offline start), and once another account's groups are known.
+/**
+ * The organisation's word, on every policy fetch (and the cached copy at an
+ * offline start), and once another account's groups are known.
+ */
+function followPolicy(): void {
   cleanups.push(usePolicyStore.subscribe((state, prev) => {
     if (state.rawPolicy !== prev.rawPolicy || state.loaded !== prev.loaded || state.subject !== prev.subject || state.subjectPending !== prev.subjectPending) enforcePolicy();
   }));
   cleanups.push(useAccountSubjects.subscribe(() => enforcePolicy()));
   enforcePolicy();
+}
 
-  // An account signed out or removed takes its data with it. One the app
-  // dropped by itself doesn't: its session ran out, or the server can't
-  // confirm it right now, and that says nothing against the mail on this device.
+/**
+ * An account signed out or removed takes its data with it. One the app
+ * dropped by itself doesn't: its session ran out, or the server can't
+ * confirm it right now, and that says nothing against the mail on this device.
+ */
+function followAccountsGone(): void {
   cleanups.push(onAccountRemoved((id, reason) => {
     if (reason === 'explicit') void wipeAccount(id);
   }));
@@ -1334,10 +1337,14 @@ export function startOfflineMode(): () => void {
   const sweeping = setInterval(() => void sweepAccountsGone(), EVICTED_SWEEP_MS);
   cleanups.push(() => clearInterval(sweeping));
   void checkStorageAccess();
+}
 
-  // Session, then a sync, for every account signed in with offline mode on.
-  // A client that just became real is what the waiting mail was waiting for:
-  // the flush at the start may have run before it was connected.
+/**
+ * Session, then a sync, for every account signed in with offline mode on.
+ * A client that just became real is what the waiting mail was waiting for:
+ * the flush at the start may have run before it was connected.
+ */
+function followSignIns(): void {
   const flushedFor = new WeakSet<object>();
   const syncSignedIn = () => {
     applyDefaultOn();
@@ -1358,7 +1365,10 @@ export function startOfflineMode(): () => void {
     if (state.client !== prev.client || state.connectedAccountsRevision !== prev.connectedAccountsRevision) syncSignedIn();
   }));
   syncSignedIn();
+}
 
+/** The regular sync and the reconnect probe. */
+function startTimers(): void {
   const interval = setInterval(() => {
     for (const account of useOfflineStore.getState().enabled) scheduleSync(account, 0);
   }, SYNC_INTERVAL_MS);
@@ -1374,7 +1384,10 @@ export function startOfflineMode(): () => void {
     if (staleCheck) clearTimeout(staleCheck);
     staleCheck = null;
   });
+}
 
+/** Asking the browser to keep the local copy, where offline mode is on. */
+function askForPersistence(): void {
   if (useOfflineStore.getState().enabled.length > 0) {
     void tellServiceWorker(true);
     void readPersistence().then((state) => {
@@ -1385,6 +1398,23 @@ export function startOfflineMode(): () => void {
   const onInstalled = () => { if (useOfflineStore.getState().enabled.length > 0) void requestPersistence(); };
   window.addEventListener('appinstalled', onInstalled);
   cleanups.push(() => window.removeEventListener('appinstalled', onInstalled));
+}
+
+/** Runs offline mode in this tab. Safe to call more than once. */
+export function startOfflineMode(): () => void {
+  if (!started && !offlineSupported()) void noteStrandedMail();
+  if (started || !offlineSupported()) return () => {};
+  started = true;
+  registerOfflineHooks();
+
+  listenForConnectivity();
+  window.addEventListener('storage', followOtherTabs);
+  cleanups.push(() => window.removeEventListener('storage', followOtherTabs));
+  followPolicy();
+  followAccountsGone();
+  followSignIns();
+  startTimers();
+  askForPersistence();
   void (async () => {
     await moveLegacyOutbox();
     await refreshQueueState();
