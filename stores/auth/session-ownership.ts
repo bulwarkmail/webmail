@@ -142,6 +142,11 @@ function otherSlotOwner(slot: number, targetId: string | undefined): SlotHolder 
   return stored && stored.id !== targetId ? stored : undefined;
 }
 
+/** Who has `slot`, in this tab's list or in the stored one. */
+export function slotHolder(slot: number): SlotHolder | undefined {
+  return otherSlotOwner(slot, undefined);
+}
+
 /** The stored list no longer has the target waiting for this sign-in on its slot. */
 function targetGoneFromStoredList(target: AccountEntry): boolean {
   const stored = storedAccounts();

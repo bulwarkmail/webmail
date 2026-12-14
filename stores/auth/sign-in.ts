@@ -2,7 +2,7 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { useAccountStore } from '@/stores/account-store';
 import { fetchConfig } from '@/hooks/use-config';
 import { debug } from '@/lib/debug';
-import { generateAccountId, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { getPathPrefix, getLocaleFromPath, apiFetch } from '@/lib/browser-navigation';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
@@ -159,6 +159,27 @@ async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promis
 }
 
 /**
+ * A new account the full account list would turn away at the end, refused
+ * before the sign-in writes anything to a slot.
+ */
+function refuseNewAccountPastLimit(username: string, serverUrl: string): void {
+  const accountStore = useAccountStore.getState();
+  const max = getMaxAccounts();
+  if (accountStore.accounts.length >= max && !accountStore.hasAccount(username, serverUrl)) {
+    throw new Error(`Maximum of ${max} accounts reached`);
+  }
+}
+
+/**
+ * A provider sign-in learns its account only once it is redeemed. With every
+ * slot in use the next number is past the last one, which the routes would
+ * take as slot 0, someone else's: refused before anything is written.
+ */
+function refuseSlotPastLast(slot: number): void {
+  if (slot >= MAX_ACCOUNT_SLOTS) throw new Error(`Maximum of ${MAX_ACCOUNT_SLOTS} accounts reached`);
+}
+
+/**
  * What a failed sign-in leaves. A sign-out during the attempt (its slot went
  * to the account on screen) may already have put another account up, with
  * its client held: that one stays as it is.
@@ -187,6 +208,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const target = signInTarget(serverUrl, targetId);
         const accountId = generateAccountId(username, serverUrl);
         if (target && accountId !== target.id) throw new Error('Invalid username or password');
+        if (!target) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = accountStore.hasAccount(username, serverUrl)
           ? (accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot())
           : accountStore.getNextCookieSlot();
@@ -263,6 +285,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
         const accountStore = useAccountStore.getState();
         const accountId = generateAccountId(username, serverUrl);
+        if (!target) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
@@ -312,6 +335,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const accountStore = useAccountStore.getState();
         const target = signInTarget(serverUrl, readSignInTarget());
         const slot = target?.cookieSlot ?? readParkedCookieSlot(MAX_ACCOUNT_SLOTS) ?? accountStore.getNextCookieSlot();
+        refuseSlotPastLast(slot);
         // The login page parks "Remember me" when the box is offered. Lite
         // parks it with its own flow, whose tokens follow it.
         const remember = IS_LITE ? readLiteOAuthFlow()?.persistent ?? true : readParkedRemember();
@@ -407,6 +431,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const target = targetId ? accountStore.getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
         const slot = target?.cookieSlot ?? accountStore.getNextCookieSlot();
+        refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
 
@@ -457,6 +482,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
         const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
+        refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
         const res = await apiFetch('/api/auth/desktop-handoff/redeem', {
