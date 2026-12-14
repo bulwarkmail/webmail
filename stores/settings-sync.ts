@@ -305,11 +305,9 @@ function takePendingSync(): SettingsSyncJob | null {
 }
 
 // --- Template sync bridge ---------------------------------------------------
-// Templates ride along in the synced settings blob (#825), but template-store
-// cannot be imported statically from here: it reaches this module through
-// lib/utils -> lib/debug, and the resulting import cycle leaves one side's
-// bindings uninitialized depending on which module loads first. Instead,
-// template-store registers itself here during its own module init.
+// Templates ride along in the synced settings blob (#825). This module does
+// not import template-store: template-store registers itself here during its
+// own module init, and this module reaches it only through the bridge.
 interface TemplateSyncBridge {
   /**
    * The templates of the account `accountId` (the one being synced, or the

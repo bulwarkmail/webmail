@@ -1106,7 +1106,7 @@ function SidebarImpl({
   };
 
   // `buildMailboxTree()` groups shared mailboxes that carry no accountId under
-  // the placeholder id "unknown" (lib/utils.ts). Such a node cannot be a valid
+  // the placeholder id "unknown" (lib/mailbox-tree.ts). Such a node cannot be a valid
   // JMAP mutation target, so it gets no folder-creation menu at all rather than
   // a menu that would create the folder in a non-existent account.
   const sharedAccountMenuId = (accountId?: string) =>

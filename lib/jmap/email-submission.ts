@@ -334,7 +334,7 @@ export function generateMessageId(fromEmail: string): string {
   // FTM fix (2026-08-22): crypto.randomUUID() only exists in SECURE contexts (https/localhost).
   // On a plain-http LAN origin it is undefined, so this line threw AFTER the draft was saved and
   // BEFORE EmailSubmission/set — send silently failed with drafts piling up. generateUUID() from
-  // lib/utils falls back to crypto.getRandomValues, which insecure contexts do provide.
+  // lib/uuid falls back to crypto.getRandomValues, which insecure contexts do provide.
   return `${Date.now().toString(36)}.${generateUUID()}@${domain}`;
 }
 
