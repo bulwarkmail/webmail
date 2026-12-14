@@ -103,5 +103,5 @@ export type ClientKind = 'server' | 'demo';
 export type ClientFeature = 'emailChanges' | 'listAttachments' | 'parseEmailBlob';
 
 /** The server and demo share the flat client API. Only the server
- * client has a transport and a credential renewal hook. */
-export type IJMAPClient = Omit<JMAPClient, 'renewPasswordWith' | 'transport'>;
+ * client has a transport. */
+export type IJMAPClient = Omit<JMAPClient, 'transport'>;

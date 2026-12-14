@@ -35,12 +35,12 @@ interface PasswordSignIn {
 type TokenExchange = { accessToken: string; expiresIn: number } | { accessToken: null; unavailable: boolean };
 
 /**
- * Stalwart 0.16+ dropped the `password$totp` basic-auth convention;
- * the MFA code must be exchanged for tokens via the structured login
- * endpoint (handled server-side). Token auth also survives TOTP
- * rotation, unlike basic auth which embeds the ~30s code per request.
- * Answers that end the sign-in are thrown; the rest say whether the
- * server has no token login (`unavailable`), for the Basic fallback.
+ * Stalwart takes the MFA code only through the structured login endpoint
+ * (handled server-side), which exchanges it for tokens. Answers that end
+ * the sign-in are thrown, and so is every failure of a sign-in with a
+ * code: there is no other way to send one. The rest say whether the
+ * server has no token login (`unavailable`), for the Basic fallback of a
+ * password-only sign-in.
  */
 async function exchangePassword({ serverUrl, username, password, totp, rememberMe, cookieSlot }: PasswordSignIn): Promise<TokenExchange> {
   try {
@@ -70,33 +70,31 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
     }
     // The server took the password and code but would not issue
     // tokens (in Lite: an OAuth client with a secret, which a
-    // browser cannot send). A server with the structured login
-    // endpoint is 0.16+ and refuses `password$totp` over Basic,
-    // so the legacy fallback would only pop the browser's
-    // Basic-auth dialog and then report a wrong code.
+    // browser cannot send).
     if (totp && errorBody?.error === 'token_exchange_failed') {
       throw new Error('TOKEN_EXCHANGE_FAILED');
     }
-    // For the same reason, only a server without that endpoint
-    // (404) gets the code over Basic. Any other answer is the
-    // server's verdict: a refused authorization request (OAuth
-    // client, redirect URI or scope) would otherwise end as "This
-    // code is wrong" for a right code (#1750).
-    if (totp && tokenRes.status !== 404) {
+    // Any other answer to a sign-in with a code is the server's
+    // verdict: a refused authorization request (OAuth client, redirect
+    // URI or scope) would otherwise end as "This code is wrong" for a
+    // right code (#1750). A server without the endpoint (404) cannot
+    // take a code at all.
+    if (totp) {
       debug.warn('auth', 'TOTP login refused by the server:', tokenRes.status, errorBody);
       throw new TokenLoginAnswer(
         errorBody?.error === 'invalid_credentials' ? 'Invalid username or password'
-          : errorBody?.error === 'login_failed' ? 'LOGIN_REFUSED'
+          : errorBody?.error === 'login_failed' || tokenRes.status === 404 ? 'LOGIN_REFUSED'
             : `Token login failed: ${tokenRes.status}`,
       );
     }
-    debug.warn('auth', 'TOTP login exchange failed, trying legacy basic auth:', tokenRes.status, errorBody);
+    debug.warn('auth', 'Token login exchange failed, trying basic auth:', tokenRes.status, errorBody);
     return { accessToken: null, unavailable: tokenRes.status === 404 };
   } catch (err) {
     if (err instanceof TokenLoginAnswer) throw err;
     if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED')) throw err;
+    if (totp) throw err;
     // Unreachable (a server without /api/auth rarely answers CORS).
-    debug.warn('auth', 'TOTP login exchange error, trying legacy basic auth:', err);
+    debug.warn('auth', 'Token login exchange error, trying basic auth:', err);
     return { accessToken: null, unavailable: true };
   }
 }
@@ -136,19 +134,6 @@ async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promis
     const client = JMAPClient.withBearer(serverUrl, exchange.accessToken, username, () => get().refreshAccessToken({ accountId }), exchange.expiresIn);
     await client.connect();
     return { client, token: exchange, tokenLoginUnavailable: false };
-  }
-  if (totp) {
-    // Legacy fallback for pre-0.16 Stalwart, which accepts the TOTP
-    // appended to the password over basic auth.
-    if (await precheckCredentials(serverUrl, { username, password: `${password}$${totp}` })) {
-      throw new Error('Invalid username or password');
-    }
-    const client = new JMAPClient(serverUrl, username, `${password}$${totp}`);
-    await client.connect();
-    const { useTotpReauthStore } = await import('@/stores/totp-reauth-store');
-    client.enableTotpReauth(password, () => useTotpReauthStore.getState().requestTotp());
-    debug.log('auth', 'TOTP re-auth enabled (legacy basic-auth path)');
-    return { client, token: null, tokenLoginUnavailable: exchange.unavailable };
   }
   // Lite on a server without token login (or one that blocks the
   // browser's /api/auth call): plain Basic auth; the session is
