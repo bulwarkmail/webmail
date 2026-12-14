@@ -11,7 +11,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { moveSourceMailboxId } from "@/stores/email/moves";
-import { isClientOnScreen, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
+import { isClientOnScreen, loginClient, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { dropFromSelection } from "@/stores/email/row-patches";
 import type { BatchFailure, SourceBatch } from "@/stores/email/source-batches";
 import { batchFailureMessage, groupBySource, isOneOfRows, notFoundFailures, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
@@ -302,7 +302,9 @@ export async function refreshMailboxesForViewingAccount(fallbackClient: IJMAPCli
     const client = resolveActionClient(fallbackClient);
     const mailboxes = await client.getMailboxes();
     if (viewingId) {
-      // Kept per login, so it is written under that login also after an account switch.
+      // Kept per login, so it is written under that login also after an
+      // account switch, as long as that login is still signed in.
+      if (loginClient(viewingId) !== client) return;
       setEmailState((state) => ({
         accountMailboxes: { ...state.accountMailboxes, [viewingId]: mailboxes },
       }));
