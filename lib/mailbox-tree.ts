@@ -88,6 +88,136 @@ function deduplicateMailboxes(mailboxes: Mailbox[]): Mailbox[] {
   return result;
 }
 
+/**
+ * Links `mailboxes` into trees by parentId. A mailbox whose parent is not
+ * among them becomes a root; those with a parentId are returned as orphans.
+ */
+function linkMailboxes(mailboxes: Mailbox[]): { roots: MailboxNode[]; orphans: { id: string; name: string; parentId: string }[] } {
+  const nodes = new Map<string, MailboxNode>();
+  for (const mailbox of mailboxes) {
+    nodes.set(mailbox.id, { ...mailbox, children: [], depth: 0 });
+  }
+  const roots: MailboxNode[] = [];
+  const orphans: { id: string; name: string; parentId: string }[] = [];
+  for (const mailbox of mailboxes) {
+    const node = nodes.get(mailbox.id)!;
+    const parent = mailbox.parentId ? nodes.get(mailbox.parentId) : undefined;
+    if (parent) {
+      parent.children.push(node);
+    } else {
+      if (mailbox.parentId) orphans.push({ id: mailbox.id, name: mailbox.name, parentId: mailbox.parentId });
+      roots.push(node);
+    }
+  }
+  return { roots, orphans };
+}
+
+/** Sets every node's depth from its place in the tree, `baseDepth` at the top. */
+function recalculateDepths(nodes: MailboxNode[], baseDepth: number): void {
+  for (const node of nodes) {
+    node.depth = baseDepth;
+    if (node.children.length > 0) {
+      recalculateDepths(node.children, baseDepth + 1);
+    }
+  }
+}
+
+function maxDepth(nodes: MailboxNode[]): number {
+  let max = 0;
+  for (const node of nodes) {
+    max = Math.max(max, node.depth);
+    if (node.children.length > 0) max = Math.max(max, maxDepth(node.children));
+  }
+  return max;
+}
+
+/**
+ * A virtual top-level node for one shared account, holding that account's
+ * mailboxes. This places shared accounts as peers of the primary account's
+ * folders rather than nesting them under a "Shared Folders" wrapper.
+ * (GitHub #151)
+ */
+function sharedAccountNode(accountId: string, accountMailboxes: Mailbox[]): MailboxNode {
+  const accountRootNodes = linkMailboxes(accountMailboxes).roots;
+
+  // Render the shared account's mailboxes flush with primary-account
+  // mailboxes (depth 0) so the indents line up. The virtual account
+  // node visually wraps them via its chevron/header rather than via
+  // an extra indent level. (GitHub #151)
+  recalculateDepths(accountRootNodes, 0);
+
+  // Create virtual account folder node at top level (depth 0)
+  const accountName = accountMailboxes[0]?.accountName || accountId;
+  return {
+    id: `shared-account-${accountId}`,
+    name: accountName,
+    sortOrder: 1000, // After all own folders
+    totalEmails: accountMailboxes.reduce((sum, mb) => sum + mb.totalEmails, 0),
+    unreadEmails: accountMailboxes.reduce((sum, mb) => sum + mb.unreadEmails, 0),
+    totalThreads: 0,
+    unreadThreads: 0,
+    myRights: {
+      mayReadItems: true,
+      mayAddItems: false,
+      mayRemoveItems: false,
+      maySetSeen: false,
+      maySetKeywords: false,
+      mayCreateChild: false,
+      mayRename: false,
+      mayDelete: false,
+      maySubmit: false,
+    },
+    isSubscribed: true,
+    accountId: accountId,
+    accountName: accountName,
+    isShared: true,
+    children: accountRootNodes,
+    depth: 0,
+  };
+}
+
+/** Smart multi-level sorting, children included. */
+function sortMailboxNodes(nodes: MailboxNode[]): void {
+  nodes.sort((a, b) => {
+    // 1. Priority: Own folders before shared folders
+    if (a.isShared !== b.isShared) {
+      return a.isShared ? 1 : -1;
+    }
+
+    // 2. Priority: user-defined order. When a folder has been explicitly
+    // reordered its sortOrder is non-zero and takes precedence over the
+    // default role/name ordering below. Untouched folders keep sortOrder 0,
+    // so the default arrangement is unchanged until the user drags something.
+    if (a.sortOrder !== b.sortOrder) {
+      return a.sortOrder - b.sortOrder;
+    }
+
+    // 3. Priority: Role-based ordering (inbox first, trash last, etc.)
+    const aPriority = a.role ? (ROLE_PRIORITY[a.role] ?? 999) : 999;
+    const bPriority = b.role ? (ROLE_PRIORITY[b.role] ?? 999) : 999;
+    if (aPriority !== bPriority) {
+      return aPriority - bPriority;
+    }
+
+    // 4. Priority: Year folders (e.g., "2025", "2024") sorted numerically descending
+    const aIsYear = /^\d{4}$/.test(a.name);
+    const bIsYear = /^\d{4}$/.test(b.name);
+    if (aIsYear && bIsYear) {
+      return parseInt(b.name) - parseInt(a.name); // Descending: 2025, 2024, 2023...
+    }
+
+    // 5. Fallback: Alphabetical by name
+    return a.name.localeCompare(b.name);
+  });
+
+  // Recursively sort children
+  nodes.forEach(node => {
+    if (node.children.length > 0) {
+      sortMailboxNodes(node.children);
+    }
+  });
+}
+
 // Build a hierarchical tree structure from flat mailbox array
 export function buildMailboxTree(mailboxes: Mailbox[]): MailboxNode[] {
   debug.log('jmap', `[Mailbox Tree] Building tree from ${mailboxes.length} mailboxes`);
@@ -103,44 +233,7 @@ export function buildMailboxTree(mailboxes: Mailbox[]): MailboxNode[] {
   const ownMailboxes = deduplicated.filter(mb => !mb.isShared);
   const sharedMailboxes = deduplicated.filter(mb => mb.isShared);
 
-  const mailboxMap = new Map<string, MailboxNode>();
-  const rootMailboxes: MailboxNode[] = [];
-
-  // First pass: create nodes for own mailboxes
-  ownMailboxes.forEach(mailbox => {
-    mailboxMap.set(mailbox.id, {
-      ...mailbox,
-      children: [],
-      depth: 0
-    });
-  });
-
-  // Helper to recursively recalculate depths after tree is built
-  const recalculateDepths = (nodes: MailboxNode[], baseDepth: number) => {
-    for (const node of nodes) {
-      node.depth = baseDepth;
-      if (node.children.length > 0) {
-        recalculateDepths(node.children, baseDepth + 1);
-      }
-    }
-  };
-
-  // Second pass: build tree structure for own mailboxes
-  const orphanedMailboxes: { id: string; name: string; parentId: string }[] = [];
-  ownMailboxes.forEach(mailbox => {
-    const node = mailboxMap.get(mailbox.id)!;
-
-    if (mailbox.parentId && mailboxMap.has(mailbox.parentId)) {
-      const parent = mailboxMap.get(mailbox.parentId)!;
-      parent.children.push(node);
-    } else {
-      // Root level mailbox or orphaned mailbox
-      if (mailbox.parentId) {
-        orphanedMailboxes.push({ id: mailbox.id, name: mailbox.name, parentId: mailbox.parentId });
-      }
-      rootMailboxes.push(node);
-    }
-  });
+  const { roots: rootMailboxes, orphans: orphanedMailboxes } = linkMailboxes(ownMailboxes);
 
   if (orphanedMailboxes.length > 0) {
     debug.warn('jmap', `[Mailbox Tree] ${orphanedMailboxes.length} orphaned mailbox(es) moved to root level (missing parent):`,
@@ -148,145 +241,28 @@ export function buildMailboxTree(mailboxes: Mailbox[]): MailboxNode[] {
     );
   }
 
-  // Third pass: correctly calculate depths from the root down
+  // Correctly calculate depths from the root down
   recalculateDepths(rootMailboxes, 0);
 
-  // Log tree depth statistics
-  const maxDepth = (nodes: MailboxNode[]): number => {
-    let max = 0;
-    for (const node of nodes) {
-      max = Math.max(max, node.depth);
-      if (node.children.length > 0) max = Math.max(max, maxDepth(node.children));
-    }
-    return max;
-  };
   debug.log('jmap', `[Mailbox Tree] Built tree: ${rootMailboxes.length} root nodes, ` +
     `max depth: ${maxDepth(rootMailboxes)}, ` +
     `total own: ${ownMailboxes.length}, shared: ${sharedMailboxes.length}`
   );
 
-  // For each shared account, create a virtual top-level account node
-  // containing that account's mailboxes. This places shared accounts as
-  // peers of the primary account's folders rather than nesting them under
-  // a "Shared Folders" wrapper. (GitHub #151)
-  if (sharedMailboxes.length > 0) {
-    // Group shared mailboxes by account
-    const accountGroups = new Map<string, Mailbox[]>();
-    sharedMailboxes.forEach(mb => {
-      const accountId = mb.accountId || 'unknown';
-      if (!accountGroups.has(accountId)) {
-        accountGroups.set(accountId, []);
-      }
-      accountGroups.get(accountId)!.push(mb);
-    });
+  // Group shared mailboxes by account, one top-level node per account.
+  const accountGroups = new Map<string, Mailbox[]>();
+  sharedMailboxes.forEach(mb => {
+    const accountId = mb.accountId || 'unknown';
+    if (!accountGroups.has(accountId)) {
+      accountGroups.set(accountId, []);
+    }
+    accountGroups.get(accountId)!.push(mb);
+  });
+  accountGroups.forEach((accountMailboxes, accountId) => {
+    rootMailboxes.push(sharedAccountNode(accountId, accountMailboxes));
+  });
 
-    accountGroups.forEach((accountMailboxes, accountId) => {
-      // Create nodes for this account's mailboxes
-      const accountMailboxMap = new Map<string, MailboxNode>();
-      const accountRootNodes: MailboxNode[] = [];
-
-      accountMailboxes.forEach(mailbox => {
-        accountMailboxMap.set(mailbox.id, {
-          ...mailbox,
-          children: [],
-          depth: 0,
-        });
-      });
-
-      // Build tree for this account's mailboxes
-      accountMailboxes.forEach(mailbox => {
-        const node = accountMailboxMap.get(mailbox.id)!;
-
-        if (mailbox.parentId && accountMailboxMap.has(mailbox.parentId)) {
-          const parent = accountMailboxMap.get(mailbox.parentId)!;
-          parent.children.push(node);
-        } else {
-          accountRootNodes.push(node);
-        }
-      });
-
-      // Render the shared account's mailboxes flush with primary-account
-      // mailboxes (depth 0) so the indents line up. The virtual account
-      // node visually wraps them via its chevron/header rather than via
-      // an extra indent level. (GitHub #151)
-      recalculateDepths(accountRootNodes, 0);
-
-      // Create virtual account folder node at top level (depth 0)
-      const accountName = accountMailboxes[0]?.accountName || accountId;
-      const accountNode: MailboxNode = {
-        id: `shared-account-${accountId}`,
-        name: accountName,
-        sortOrder: 1000, // After all own folders
-        totalEmails: accountMailboxes.reduce((sum, mb) => sum + mb.totalEmails, 0),
-        unreadEmails: accountMailboxes.reduce((sum, mb) => sum + mb.unreadEmails, 0),
-        totalThreads: 0,
-        unreadThreads: 0,
-        myRights: {
-          mayReadItems: true,
-          mayAddItems: false,
-          mayRemoveItems: false,
-          maySetSeen: false,
-          maySetKeywords: false,
-          mayCreateChild: false,
-          mayRename: false,
-          mayDelete: false,
-          maySubmit: false,
-        },
-        isSubscribed: true,
-        accountId: accountId,
-        accountName: accountName,
-        isShared: true,
-        children: accountRootNodes,
-        depth: 0,
-      };
-
-      rootMailboxes.push(accountNode);
-    });
-  }
-
-  // Smart multi-level sorting
-  const sortNodes = (nodes: MailboxNode[]) => {
-    nodes.sort((a, b) => {
-      // 1. Priority: Own folders before shared folders
-      if (a.isShared !== b.isShared) {
-        return a.isShared ? 1 : -1;
-      }
-
-      // 2. Priority: user-defined order. When a folder has been explicitly
-      // reordered its sortOrder is non-zero and takes precedence over the
-      // default role/name ordering below. Untouched folders keep sortOrder 0,
-      // so the default arrangement is unchanged until the user drags something.
-      if (a.sortOrder !== b.sortOrder) {
-        return a.sortOrder - b.sortOrder;
-      }
-
-      // 3. Priority: Role-based ordering (inbox first, trash last, etc.)
-      const aPriority = a.role ? (ROLE_PRIORITY[a.role] ?? 999) : 999;
-      const bPriority = b.role ? (ROLE_PRIORITY[b.role] ?? 999) : 999;
-      if (aPriority !== bPriority) {
-        return aPriority - bPriority;
-      }
-
-      // 4. Priority: Year folders (e.g., "2025", "2024") sorted numerically descending
-      const aIsYear = /^\d{4}$/.test(a.name);
-      const bIsYear = /^\d{4}$/.test(b.name);
-      if (aIsYear && bIsYear) {
-        return parseInt(b.name) - parseInt(a.name); // Descending: 2025, 2024, 2023...
-      }
-
-      // 5. Fallback: Alphabetical by name
-      return a.name.localeCompare(b.name);
-    });
-
-    // Recursively sort children
-    nodes.forEach(node => {
-      if (node.children.length > 0) {
-        sortNodes(node.children);
-      }
-    });
-  };
-
-  sortNodes(rootMailboxes);
+  sortMailboxNodes(rootMailboxes);
 
   return rootMailboxes;
 }
