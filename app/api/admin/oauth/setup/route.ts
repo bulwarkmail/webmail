@@ -259,22 +259,27 @@ const ACCOUNT_SCOPES: ClientAccess = {
 };
 
 /**
- * Whether the server has Stalwart's scopes. Stalwart publishes no version,
- * but it lists the scopes in its discovery document from 1.0.3 on: a server
- * without them is older than Bulwark supports, or not Stalwart.
+ * Whether the server lists Stalwart's scopes. Stalwart publishes no version,
+ * but it lists them in its discovery document from 1.0.3 on, the oldest
+ * version Bulwark supports. `unknown`: the document couldn't be read.
  */
-async function hasStalwartScopes(creds: ServerCreds): Promise<boolean> {
+async function stalwartScopes(creds: ServerCreds): Promise<'listed' | 'missing' | 'unknown'> {
   try {
     const res = await fetchWithTimeout(`${creds.serverUrl}/.well-known/oauth-authorization-server`, {
       method: 'GET',
     }, creds);
-    if (!res.ok) return false;
+    if (!res.ok) return 'unknown';
     const metadata = await res.json() as { scopes_supported?: unknown };
-    return Array.isArray(metadata.scopes_supported) && metadata.scopes_supported.includes(STALWART_SCOPE_FULL);
+    if (!Array.isArray(metadata.scopes_supported)) return 'unknown';
+    return metadata.scopes_supported.includes(STALWART_SCOPE_FULL) ? 'listed' : 'missing';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
+
+const STALWART_TOO_OLD =
+  'This server runs a Stalwart older than 1.0.3. Bulwark needs Stalwart 1.0.3 or later. '
+  + 'Update Stalwart, or use Bulwark 1.22 until then.';
 
 /**
  * A public client for Bulwark Mobile with the webmail's access, so the app's
@@ -480,6 +485,10 @@ export async function POST(request: NextRequest) {
       );
     }
     const { accountId } = account;
+    // The clients set up below need Stalwart's scopes.
+    if (await stalwartScopes(creds) === 'missing') {
+      return NextResponse.json({ error: STALWART_TOO_OLD }, { status: 409 });
+    }
     // Named as a contact of the clients it creates.
     const owner = adminSecret ? (account.username || adminUsername) : (session?.username ?? '');
 
@@ -498,7 +507,7 @@ export async function POST(request: NextRequest) {
       // own sign-in is not limited that way.
       const error = adminSecret
         ? 'Stalwart denied OAuthClient/query - this Stalwart account lacks admin permissions.'
-        : await hasStalwartScopes(creds)
+        : await stalwartScopes(creds) === 'listed'
           ? SESSION_REFUSED
           : 'Stalwart denied OAuthClient/query - your Stalwart account likely lacks admin permissions. '
             + 'Enter a Stalwart admin sign-in below to run the setup as that account.';
