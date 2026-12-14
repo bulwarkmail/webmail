@@ -612,7 +612,9 @@ export function MvListToolbar({
             className="shrink-0"
           />
           <span className="ms-2 text-sm text-muted-foreground truncate">
-            {tBatch("selected_messages", { count: selectionCount })}
+            {disableThreading
+              ? tBatch("selected_messages", { count: selectionCount })
+              : tRoot("mail_list_extra.selected_conversations", { count: selectionRows })}
           </span>
         </>
       )}

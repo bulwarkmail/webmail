@@ -446,6 +446,15 @@ describe('MvListToolbar archive and move toasts', () => {
     await waitFor(() => expect(titles()).toContain('mail_p2_list.conversations_moved_to'));
   });
 
+  it.each([
+    ['conversations', false, 'mail_list_extra.selected_conversations'],
+    ['messages with conversations off', true, 'selected_messages'],
+  ])("names the selection in %s, as the list's bar does", (_what, disableThreading, label) => {
+    useSettingsStore.setState({ disableThreading } as never);
+    render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   it('counts messages with conversations off', async () => {
     useSettingsStore.setState({ disableThreading: true } as never);
     render(<MvListToolbar loadedCount={2} onRefresh={() => {}} />);
