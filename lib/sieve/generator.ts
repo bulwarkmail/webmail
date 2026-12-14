@@ -5,20 +5,23 @@ import { VACATION_FORWARD_MARKER, isValidVacationForward, normalizeVacationForwa
 import { isValidVacationAudience, normalizeVacationAudience } from '@/lib/sieve/vacation-audience';
 import { usesRegex } from '@/lib/sieve/regex';
 import { renderServerRules } from '@/lib/sieve/server-rules';
-
-const HEADER_MAP: Record<string, string> = {
-  from: 'From',
-  to: 'To',
-  cc: 'Cc',
-  subject: 'Subject',
-};
+import {
+  ATTACHMENT_ANY_TEST,
+  ATTACHMENT_NAME_HEADERS,
+  EXTERNAL_RULES_HEADER,
+  FLAGGED_FLAG,
+  HEADER_BY_FIELD,
+  METADATA_BEGIN,
+  METADATA_END,
+  RULE_COMMENT_PREFIX,
+  SEEN_FLAG,
+  VACATION_COMMENT,
+  escapeSieveString,
+} from '@/lib/sieve/strings';
+import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
 /** Fields whose header holds addresses, so the `address` test applies. */
 const ADDRESS_FIELDS = new Set<FilterCondition['field']>(['from', 'to', 'cc']);
-
-function escapeString(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-}
 
 /**
  * Header names Stalwart's Sieve compiler accepts (sieve-rs, 0.16 and 1.0).
@@ -35,7 +38,7 @@ export function isValidSieveHeaderName(name: string): boolean {
 function conditionHeaderName(condition: FilterCondition): string {
   return condition.field === 'header'
     ? (condition.headerName?.trim() || 'X-Unknown')
-    : HEADER_MAP[condition.field];
+    : HEADER_BY_FIELD[condition.field as keyof typeof HEADER_BY_FIELD];
 }
 
 // Normalise the condition value to a non-empty string array. Single-value
@@ -51,9 +54,9 @@ function toValueList(value: string | string[]): string[] {
 // so existing scripts and tests stay byte-identical.
 function formatStringArg(values: string[], transform: (s: string) => string = (s) => s): string {
   if (values.length === 1) {
-    return `"${escapeString(transform(values[0]))}"`;
+    return `"${escapeSieveString(transform(values[0]))}"`;
   }
-  return `[${values.map((v) => `"${escapeString(transform(v))}"`).join(', ')}]`;
+  return `[${values.map((v) => `"${escapeSieveString(transform(v))}"`).join(', ')}]`;
 }
 
 function generateCondition(condition: FilterCondition): string {
@@ -122,13 +125,14 @@ function generateCondition(condition: FilterCondition): string {
     // Multiple extensions become a Sieve value-list ["*.pdf*", "*.xml*"]
     // = OR within the condition (any item matches → test passes).
     if (comparator === 'has_any') {
-      return `header :mime :anychild :contains "Content-Disposition" "attachment"`;
+      return ATTACHMENT_ANY_TEST;
     }
     const normalised = values.map((v) => v.replace(/^[.*]+/, '').trim()).filter(Boolean);
-    return `header :mime :anychild :matches ["Content-Disposition", "Content-Type"] ${formatStringArg(normalised, (ext) => `*.${ext}*`)}`;
+    const headers = ATTACHMENT_NAME_HEADERS.map((h) => `"${h}"`).join(', ');
+    return `header :mime :anychild :matches [${headers}] ${formatStringArg(normalised, (ext) => `*.${ext}*`)}`;
   }
 
-  const headerName = escapeString(conditionHeaderName(condition));
+  const headerName = escapeSieveString(conditionHeaderName(condition));
 
   // RFC 5228 §5.1: `address` compares the parsed address, so the display
   // name and the angle brackets play no part. `header :contains` would let
@@ -164,10 +168,10 @@ function generateCondition(condition: FilterCondition): string {
 const FLAG_ACTIONS = new Set<FilterAction['type']>(['mark_read', 'star', 'add_label']);
 
 function fileintoTarget(action: FilterAction, useMailboxId: boolean): string {
-  const path = `"${escapeString(action.value || '')}"`;
+  const path = `"${escapeSieveString(action.value || '')}"`;
   // RFC 9042: the path is the fallback when the id no longer exists.
   return useMailboxId && action.mailboxId
-    ? `:mailboxid "${escapeString(action.mailboxId)}" ${path}`
+    ? `:mailboxid "${escapeSieveString(action.mailboxId)}" ${path}`
     : path;
 }
 
@@ -185,17 +189,17 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
       case 'copy':
         return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
       case 'forward':
-        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeString(action.value || '')}";`;
+        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(action.value || '')}";`;
       case 'mark_read':
-        return 'addflag "\\\\Seen";';
+        return `addflag "${escapeSieveString(SEEN_FLAG)}";`;
       case 'star':
-        return 'addflag "\\\\Flagged";';
+        return `addflag "${escapeSieveString(FLAGGED_FLAG)}";`;
       case 'add_label':
-        return `addflag "$label:${escapeString(action.value || '')}";`;
+        return `addflag "${KEYWORD_PREFIX}${escapeSieveString(action.value || '')}";`;
       case 'discard':
         return 'discard;';
       case 'reject':
-        return `reject "${escapeString(action.value || '')}";`;
+        return `reject "${escapeSieveString(action.value || '')}";`;
       case 'keep':
         // A bare `keep;` delivers to the "default place", which on Stalwart is
         // Junk for a message its spam filter has already classified, so an
@@ -441,9 +445,9 @@ export function generateScript(
   const metadataJson = JSON.stringify(metadata).replace(/\*\//g, '*\\/');
   const lines: string[] = [];
 
-  lines.push('/* @metadata:begin');
+  lines.push(METADATA_BEGIN);
   lines.push(metadataJson);
-  lines.push('@metadata:end */');
+  lines.push(METADATA_END);
   lines.push('');
 
   const useMailboxId = options.extensions?.includes('mailboxid') ?? false;
@@ -487,16 +491,16 @@ export function generateScript(
     // The "# Vacation auto-reply" comment marks the block as Bulwark's, so
     // the parser does not re-import it as an external rule.
     lines.push('');
-    lines.push('# Vacation auto-reply');
+    lines.push(VACATION_COMMENT);
     // Stalwart 1.2 counts "managed" as included only through a literal name
     // without :global, as written here.
-    const include = `include :personal :optional "${escapeString(options.vacationScriptName ?? VACATION_SCRIPT_NAME)}";`;
+    const include = `include :personal :optional "${escapeSieveString(options.vacationScriptName ?? VACATION_SCRIPT_NAME)}";`;
     if (audience) {
       // Only senders from (or not from) the account's own domains. The reply
       // goes to the envelope sender, so that is the address to judge: a From
       // header can name a colleague on mail from anywhere, and the reply
       // meant for colleagues would go to whoever sent it.
-      const domains = audience.domains.map(d => `"${escapeString(d)}"`).join(', ');
+      const domains = audience.domains.map(d => `"${escapeSieveString(d)}"`).join(', ');
       const senders = `${audience.only === 'external' ? 'not ' : ''}envelope :domain :is "from" [${domains}]`;
       if (audiencePeriod?.length) {
         const during = audiencePeriod.length === 1 ? audiencePeriod[0] : `allof(${audiencePeriod.join(', ')})`;
@@ -513,12 +517,12 @@ export function generateScript(
 
   if (vacation?.isEnabled) {
     lines.push('');
-    lines.push('# Vacation auto-reply');
+    lines.push(VACATION_COMMENT);
     const vacationParts: string[] = [];
     if (vacation.subject) {
-      vacationParts.push(`:subject "${escapeString(vacation.subject)}"`);
+      vacationParts.push(`:subject "${escapeSieveString(vacation.subject)}"`);
     }
-    vacationParts.push(`"${escapeString(vacation.textBody || '')}"`);
+    vacationParts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
     lines.push(`vacation ${vacationParts.join(' ')};`);
   }
 
@@ -529,7 +533,7 @@ export function generateScript(
     lines.push('');
     lines.push(VACATION_FORWARD_MARKER);
     lines.push(`if ${condition} {`);
-    lines.push(`    redirect ${forward.keepCopy ? ':copy ' : ''}"${escapeString(forward.to)}";`);
+    lines.push(`    redirect ${forward.keepCopy ? ':copy ' : ''}"${escapeSieveString(forward.to)}";`);
     // Without a copy kept here, no rule below may file it either.
     if (!forward.keepCopy) lines.push('    stop;');
     lines.push('}');
@@ -562,7 +566,7 @@ export function generateScript(
 
     lines.push('');
     // A line break in the name would end the comment and start a command.
-    lines.push(`# Rule: ${rule.name.replace(/\s+/g, ' ')}`);
+    lines.push(`${RULE_COMMENT_PREFIX}${rule.name.replace(/\s+/g, ' ')}`);
 
     const conditions = rule.conditions.map(generateCondition);
     let conditionStr: string;
@@ -614,7 +618,7 @@ export function generateScript(
     .filter((block) => block.length > 0);
   if (externalBlocks.length > 0) {
     lines.push('');
-    lines.push('# --- External rules (managed outside Bulwark) ---');
+    lines.push(EXTERNAL_RULES_HEADER);
     lines.push(externalBlocks.join('\n\n'));
   }
 

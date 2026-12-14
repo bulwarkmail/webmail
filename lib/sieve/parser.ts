@@ -14,6 +14,20 @@ import { isPeriodBoundary } from '@/lib/sieve/period';
 import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { extractServerRules } from '@/lib/sieve/server-rules';
+import {
+  ATTACHMENT_ANY_TEST_RE,
+  ATTACHMENT_NAME_HEADERS,
+  EXTERNAL_RULES_HEADER_RE,
+  FLAGGED_FLAG,
+  METADATA_BEGIN,
+  METADATA_END,
+  RULE_COMMENT_RE,
+  SEEN_FLAG,
+  VACATION_COMMENT_RE,
+  fieldForHeader,
+  unescapeSieveString,
+} from '@/lib/sieve/strings';
+import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
 export interface ParseResult {
   rules: FilterRule[];
@@ -39,25 +53,7 @@ export interface ParseResult {
 
 const OPAQUE: ParseResult = { rules: [], isOpaque: true, externalRequires: [] };
 
-const METADATA_BEGIN = '/* @metadata:begin';
-const METADATA_END = '@metadata:end */';
-
 const NEXTCLOUD_BLOCK_MARKER = "### Nextcloud Mail: Filters ### DON'T EDIT ###";
-
-const BULWARK_EXTERNAL_HEADER_RE =
-  /^[ \t]*#[ \t]*---[ \t]*External rules \(managed outside Bulwark\)[ \t]*---[ \t]*\r?\n/m;
-
-const FIELD_FROM_HEADER: Record<string, FilterConditionField> = {
-  from: 'from',
-  to: 'to',
-  cc: 'cc',
-  subject: 'subject',
-};
-
-/** Own keys only: a header named "constructor" is not a field. */
-function fieldFromHeader(lc: string): FilterConditionField | undefined {
-  return Object.hasOwn(FIELD_FROM_HEADER, lc) ? FIELD_FROM_HEADER[lc] : undefined;
-}
 
 function isValidCondition(c: unknown): boolean {
   if (!c || typeof c !== 'object') return false;
@@ -133,10 +129,6 @@ function detectVacationOnlyScript(content: string): ParseResult | null {
     vacation: { isEnabled: true, subject, textBody },
     externalRequires: [],
   };
-}
-
-function unescapeSieveString(s: string): string {
-  return s.replace(/\\(.)/g, '$1');
 }
 
 function skipStringLit(s: string, i: number): number {
@@ -367,7 +359,7 @@ function splitStatements(body: string): string[] {
 
 function normalizeHeaderName(name: string): { field: FilterConditionField; headerName?: string } {
   const lc = name.toLowerCase();
-  const field = fieldFromHeader(lc);
+  const field = fieldForHeader(lc);
   if (field) return { field };
   return { field: 'header', headerName: name };
 }
@@ -443,7 +435,7 @@ function parseAtom(raw: string): FilterCondition | null {
   // Match attachment-aware :mime :anychild tests before the generic header
   // pattern - emitted by our own generator for field === 'attachment'.
   // has_any: ":contains Content-Disposition attachment"
-  let m = /^header\s+:mime\s+:anychild\s+:contains\s+"Content-Disposition"\s+"attachment"$/.exec(s);
+  let m = ATTACHMENT_ANY_TEST_RE.exec(s);
   if (m) {
     return { field: 'attachment', comparator: 'has_any', value: '' };
   }
@@ -457,7 +449,7 @@ function parseAtom(raw: string): FilterCondition | null {
   const tryHasType = (rawHeaders: string, rawValue: string): FilterCondition | null => {
     // Header part: accept either a single quoted string or a 2-element list
     // containing exactly Content-Disposition + Content-Type (in any order).
-    const single = /^"Content-Disposition"$/.exec(rawHeaders.trim());
+    const single = rawHeaders.trim() === `"${ATTACHMENT_NAME_HEADERS[0]}"`;
     const listForm = /^\[\s*((?:"(?:[^"\\]|\\.)*"\s*,?\s*)+)\]$/.exec(rawHeaders.trim());
     let headersOk = false;
     if (single) {
@@ -468,7 +460,7 @@ function parseAtom(raw: string): FilterCondition | null {
       const re = /"((?:[^"\\]|\\.)*)"/g;
       let mm: RegExpExecArray | null;
       while ((mm = re.exec(inner)) !== null) items.push(unescapeSieveString(mm[1]));
-      const expected = new Set(['Content-Disposition', 'Content-Type']);
+      const expected = new Set<string>(ATTACHMENT_NAME_HEADERS);
       const got = new Set(items);
       headersOk =
         items.length === expected.size &&
@@ -506,7 +498,7 @@ function parseAtom(raw: string): FilterCondition | null {
   if (m) {
     const [, partBefore, partAfter, headerName, rawTail] = m;
     if (negated || (partBefore && partAfter)) return null;
-    const field = fieldFromHeader(unescapeSieveString(headerName).toLowerCase());
+    const field = fieldForHeader(unescapeSieveString(headerName));
     const value = parseValueTail(rawTail);
     if (!field || field === 'subject' || value === null) return null;
     const part = partBefore ?? partAfter;
@@ -631,9 +623,9 @@ function parseAction(raw: string): FilterAction | null {
   m = /^addflag\s+"((?:[^"\\]|\\.)*)"$/.exec(s);
   if (m) {
     const flag = unescapeSieveString(m[1]);
-    if (flag === '\\Seen') return { type: 'mark_read' };
-    if (flag === '\\Flagged') return { type: 'star' };
-    if (flag.startsWith('$label:')) return { type: 'add_label', value: flag.slice('$label:'.length) };
+    if (flag === SEEN_FLAG) return { type: 'mark_read' };
+    if (flag === FLAGGED_FLAG) return { type: 'star' };
+    if (flag.startsWith(KEYWORD_PREFIX)) return { type: 'add_label', value: flag.slice(KEYWORD_PREFIX.length) };
     return null;
   }
 
@@ -837,7 +829,7 @@ function extractNextcloudRegions(content: string): {
 }
 
 function stripBulwarkExternalHeader(content: string): string {
-  return content.replace(BULWARK_EXTERNAL_HEADER_RE, '');
+  return content.replace(EXTERNAL_RULES_HEADER_RE, '');
 }
 
 function parseExternalRules(
@@ -941,7 +933,7 @@ export function parseScript(content: string): ParseResult {
     const filteredExternal = external.rules.filter(r => {
       const raw = r.rawBlock || '';
       // The name ends with its line, and may be empty.
-      const match = raw.match(/#\s*Rule:[ \t]*(.*?)[ \t]*$/m);
+      const match = raw.match(RULE_COMMENT_RE);
       if (match) {
         // The generator writes the name on one line, its whitespace runs
         // collapsed; compared as written, "Foo  Bar" would come back as
@@ -950,7 +942,7 @@ export function parseScript(content: string): ParseResult {
         const name = oneLine(match[1]);
         if (bulwarkRules.some(b => oneLine(b.name) === name)) return false;
       }
-      if (/#\s*Vacation auto-reply/i.test(raw)) return false;
+      if (VACATION_COMMENT_RE.test(raw)) return false;
       // The generator writes the forwarding block from the metadata again.
       // Only written while switched on, so only then is such a block Bulwark's.
       if (metadata.vacationForward?.enabled && VACATION_FORWARD_MARKER_RE.test(raw)) return false;
@@ -966,12 +958,12 @@ export function parseScript(content: string): ParseResult {
     if (metadata.includeVacation === true) {
       for (const r of external.rules) {
         const raw = r.rawBlock || '';
-        if (!/#\s*Vacation auto-reply/i.test(raw)) continue;
+        if (!VACATION_COMMENT_RE.test(raw)) continue;
         // The statement on its own line: an audience domain like
         // "include.example" on the test above it is not one.
         const statement = raw.match(/^[ \t]*include\b[^;"]*"((?:[^"\\]|\\.)*)"[ \t]*;/m);
         if (statement?.[1]) {
-          vacationScriptName = statement[1].replace(/\\([\s\S])/g, '$1');
+          vacationScriptName = unescapeSieveString(statement[1]);
           // The audience test opens its block right before the statement.
           vacationAudienceIdle = !!metadata.vacationAudience && !/\{\s*$/.test(raw.slice(0, statement.index));
           break;
