@@ -401,7 +401,9 @@ const UNKNOWN_UNTIL_APPLIED = new Set(['var', 'env', 'attr']);
  */
 function styleLoadsFromElsewhere(declaration: DeclarationScan): boolean {
   if (declaration.incomplete || declaration.atRule || declaration.property.startsWith('--')) return true;
-  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name))) return true;
+  // A function named `--x()` is one the page defines (`@function`): it
+  // returns what its author wrote, like var().
+  if (declaration.functions.some((name) => UNKNOWN_UNTIL_APPLIED.has(name) || name.startsWith('--'))) return true;
   // `url/**/(https://...)`: the browser reads a word and a bracket and loads
   // nothing, but older engines read one url(). The scan writes the url()s it
   // read as `url()` and strings as `""`, so an address after `url(` here is

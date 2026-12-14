@@ -277,10 +277,19 @@ export function scanDeclarations(style: string): DeclarationScan[] {
       i = next;
       continue;
     }
+    // `-->` and `<!--` are tokens of their own: the name after one starts
+    // fresh (`<!--url(` is a url, not `--url(`), and a declaration that opens
+    // with one has no property.
     if (code === 0x2d && s.charCodeAt(i + 1) === 0x2d && s.charCodeAt(i + 2) === 0x3e) {
-      // `-->`: a token of its own, not a name.
       plain += ' ';
+      sawToken = true;
       i += 3;
+      continue;
+    }
+    if (code === 0x3c && s.charCodeAt(i + 1) === 0x21 && s.charCodeAt(i + 2) === 0x2d && s.charCodeAt(i + 3) === 0x2d) {
+      plain += ' ';
+      sawToken = true;
+      i += 4;
       continue;
     }
     if (startsName(s, i)) {

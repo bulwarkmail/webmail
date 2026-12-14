@@ -10,8 +10,8 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Paragraph from '@tiptap/extension-paragraph';
 import { styledBlockAttributes } from '../styled-block-attributes';
+import { transformStyleAttribute } from 'lightningcss';
 import { sanitizePluginBodyHtml } from '@/lib/email-sanitization';
-import { scanDeclarations } from '@/lib/style-declarations';
 
 const ComposerParagraph = Paragraph.extend({
   addAttributes() {
@@ -132,6 +132,17 @@ const PREFIXES = [
 ];
 const FUNCTIONS = ['url', 'URL', String.raw`\75 rl`, 'src', 'image-set', '-webkit-image-set', 'expression'];
 
+/**
+ * What a style attribute would load, read by a CSS parser that is not ours
+ * (lightningcss, the parser Firefox's is built on). The sanitiser's own
+ * scanner can't be the judge here: where it misreads, it would agree with
+ * itself.
+ */
+function loadsOf(style: string): string[] {
+  const { dependencies } = transformStyleAttribute({ code: Buffer.from(style), analyzeDependencies: true, errorRecovery: true });
+  return (dependencies ?? []).map((dependency) => ('url' in dependency ? dependency.url : dependency.type));
+}
+
 /** The style attribute of the first element of sanitized HTML, or '' without one. */
 function keptStyle(html: string): string {
   const div = document.createElement('div');
@@ -151,6 +162,13 @@ describe('a function after a number, a hash or any other character', () => {
       String.raw`a:1\75 rl(cid:b/*);"*/);background-image:url(https://evil.example/x);"`,
       "a:#url(cid:b/*);'*/);background-image:url(https://evil.example/x);'",
       'color:red;x:#url(cid:b/*);"*/);background:url(https://evil.example/x) red;"',
+      // `<!--` is a token of its own, so `url(` after it is a url, in which
+      // `/*` and an escaped quote are part of the address.
+      'a:<!--url(/*);background-image:url(https://evil.example/x);b:*/)',
+      String.raw`a:<!--url(\""abc);background-image:url(https://evil.example/x);b:")`,
+      String.raw`a:<!--\75 rl(/*);background-image:url(https://evil.example/x);b:*/)`,
+      'color:red;a:<!--url(/*);background-image:url(https://evil.example/x);b:*/)',
+      'a:-->url(/*);background-image:url(https://evil.example/x);b:*/)',
     ]) {
       expect(sanitizePluginBodyHtml(`<p style="${attr(style)}">x</p>`), style).not.toContain('evil.example');
     }
@@ -159,15 +177,25 @@ describe('a function after a number, a hash or any other character', () => {
   it('loads nothing from another origin whatever comes before the function', () => {
     for (const prefix of PREFIXES) {
       for (const fn of FUNCTIONS) {
-        for (const quote of ['"', "'"]) {
-          const style = `a:${prefix}${fn}(cid:b/*);${quote}*/);background-image:url(https://evil.example/x);${quote}`;
+        const styles = [
+          // The address hides in what reads as a comment or a string when the
+          // function is a url, and the other way round.
+          `a:${prefix}${fn}(cid:b/*);"*/);background-image:url(https://evil.example/x);"`,
+          `a:${prefix}${fn}(cid:b/*);'*/);background-image:url(https://evil.example/x);'`,
+          `a:${prefix}${fn}(/*);background-image:url(https://evil.example/x);b:*/)`,
+          String.raw`a:${prefix}${fn}(\""abc);background-image:url(https://evil.example/x);b:")`,
+        ];
+        for (const style of styles) {
           // What is left may still hold the words inside a string the browser
-          // ignores; read as the browser reads it, nothing may name the address.
+          // ignores; read as a browser's parser reads it, nothing may load them.
           const kept = keptStyle(sanitizePluginBodyHtml(`<p style="${attr(style)}">x</p>`));
-          const refs = scanDeclarations(kept).flatMap((d) => [...d.urls, ...d.imageStrings]);
-          expect(refs.join(' '), style).not.toContain('evil.example');
+          expect(loadsOf(kept).join(' '), `${style} -> ${kept}`).not.toContain('evil.example');
         }
       }
     }
+  });
+
+  it('drops a function the page would define itself', () => {
+    expect(sanitizePluginBodyHtml('<p style="color:red;background:--pick(1)">x</p>')).toBe('<p style="color:red">x</p>');
   });
 });
