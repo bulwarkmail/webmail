@@ -842,6 +842,15 @@ export function ConversationEmailBody({
     remoteProxyBase,
     watermark,
     noPrint: devices.noPrint,
+    // For printing the whole conversation, which sanitizes every body again
+    // under one remote-content rule: the body shown in place of an empty one.
+    decoded: decodedBodyShown
+      ? {
+        html: decoded.tnefHtml || (decoded.tnefText ? null : decoded.embeddedHtml),
+        text: decoded.tnefHtml ? null : decoded.tnefText || (decoded.embeddedHtml ? null : decoded.embeddedText),
+        attachments: visibleAttachments,
+      }
+      : null,
   }));
 
   return (

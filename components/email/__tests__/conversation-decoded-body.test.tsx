@@ -34,6 +34,7 @@ vi.stubGlobal('ResizeObserver', NoopResizeObserver);
 
 const { ConversationEmailBody } = await import('../thread-conversation-view');
 const { useConversationExternalContent } = await import('../use-conversation-external-content');
+const { prepareConversationPrint } = await import('../print-conversation');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 
@@ -144,5 +145,30 @@ describe('remote content set to Block', () => {
     const { result } = renderHook(() => useConversationExternalContent());
     act(() => result.current.allow('e1'));
     expect(result.current.isAllowedUntrusted(forwarded as never)).toBe(false);
+  });
+});
+
+describe('printing the whole conversation', () => {
+  it('prints the attached message shown in place of an empty body, its remote content as the print rule says', async () => {
+    const { container } = render(<ConversationEmailBody email={forwarded as never} allowExternal onAllowExternal={() => {}} />);
+    await waitFor(() => expect(frameDoc(container)).toContain('Words of the attached message'));
+    const open = { ...forwarded, id: 'e0', bodyValues: { '1': { value: '<p>Open one</p>' } }, attachments: [] };
+    const fields = await prepareConversationPrint({
+      messages: [open, forwarded] as never,
+      openMessage: open as never,
+      openFields: { subject: 's', sender: '', to: '', cc: '', date: '', attachments: '', bodyHtml: '<p>Open one</p>', plain: false },
+      source: { client, accountId: 'me' } as never,
+      externalBlocked: true,
+      remoteProxyBase: null,
+      plainView: false,
+      hideInlineImages: true,
+      timeFormat: '24h',
+      noSubject: 'no subject',
+      unknownSender: 'unknown',
+      linksOffText: { title: 'off', note: 'off' },
+    });
+    expect(fields[1].bodyHtml).toContain('Words of the attached message');
+    expect(fields[1].bodyHtml).not.toContain(' src="https://tracker.example/pixel.png"');
+    expect(fields[1].attachments).toContain('data.zip');
   });
 });
