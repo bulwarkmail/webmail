@@ -498,8 +498,27 @@ describe('email-sanitization', () => {
 
     it('removes a remote @import (bare-string form)', () => {
       expect(stripExternalStyleSheetCss('@import "http://tracker.example/s.css";\n#x{color:red}'))
-        .toBe('\n#x{color:red}');
-      expect(stripExternalStyleSheetCss("@import '//tracker.example/s.css';")).toBe('');
+        .toBe(' \n#x{color:red}');
+      expect(stripExternalStyleSheetCss("@import '//tracker.example/s.css';")).toBe(' ');
+    });
+
+    it('takes out an @import only where a statement starts', () => {
+      // In another rule's prelude it names nothing, and cutting it out would
+      // join `/` and `*` into a comment opener.
+      const css = '.z{} /@import "https://t.example/y.css";* "*/ .a{color:red} "';
+      expect(stripExternalStyleSheetCss(css)).toBe(css);
+      // Nor in another at-rule's prelude, which would then take the string after it.
+      const nested = '@import @import "https://t.example/y.css"; "/api/x.css";';
+      expect(stripExternalStyleSheetCss(nested)).toBe(nested);
+      expect(stripExternalStyleSheetCss('.a{} @import "https://t.example/y.css"; .b{}')).toBe('.a{}   .b{}');
+    });
+
+    it('never joins what stands around a replacement into a new token', () => {
+      // `none` doesn't run on into the name after the function it replaces.
+      expect(stripExternalCssUrls('background:image-set("https://t.example/a.png" 1x)x'))
+        .toBe('background:none x');
+      expect(stripExternalCssUrls('background:image-set("https://t.example/a.png" 1x)(a)'))
+        .toBe('background:none (a)');
     });
 
     it('neutralises a remote @import url() form', () => {

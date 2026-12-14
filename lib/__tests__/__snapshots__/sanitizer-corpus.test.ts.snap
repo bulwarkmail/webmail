@@ -1474,7 +1474,7 @@ exports[`sanitizer corpus > input 43 1`] = `
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<style> p{color:red}</style><p>x</p>",
+    "html": "<style>  p{color:red}</style><p>x</p>",
   },
   "collapseBlockedImageContainers": "<style>@import url(https://evil.example/x.css); p{color:red}</style><p>x</p>",
   "parkRemoteResources": {
@@ -1504,11 +1504,11 @@ exports[`sanitizer corpus > input 44 1`] = `
   },
   "bodyBlocked": {
     "blockedExternalContent": true,
-    "html": "<style></style>",
+    "html": "<style> </style>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<style></style>",
+    "html": "<style> </style>",
   },
   "collapseBlockedImageContainers": "<style>@import 'https://evil.example/y.css';</style>",
   "parkRemoteResources": {
@@ -1525,7 +1525,7 @@ exports[`sanitizer corpus > input 44 1`] = `
   "sanitizeSignatureHtml": "",
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<style>@import 'https://evil.example/y.css';</style>",
-  "stripExternalStyleSheetCss": "<style></style>",
+  "stripExternalStyleSheetCss": "<style>@import 'https://evil.example/y.css';</style>",
   "withoutAppOriginResources": "<style>@import 'https://evil.example/y.css';</style>",
 }
 `;
@@ -7012,11 +7012,11 @@ exports[`sanitizer corpus > input 206 1`] = `
   },
   "bodyBlocked": {
     "blockedExternalContent": true,
-    "html": "<p>hi</p><style>p{background:url()} \\3c /style>\\3c img src=x onerror=alert(1)>\\3c meta http-equiv=refresh content="0;url=https://example.org/"></style><p>end</p>",
+    "html": "<p>hi</p><style>p{background:url()} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<p>hi</p><style>p{background:url("https://mail.example/api/remote-content/aHR0cHM6Ly9leGFtcGxlLm9yZy9hLnBuZw")} \\3c /style>\\3c img src=x onerror=alert(1)>\\3c meta http-equiv=refresh content="0;url=https://example.org/"></style><p>end</p>",
+    "html": "<p>hi</p><style>p{background:url("https://mail.example/api/remote-content/aHR0cHM6Ly9leGFtcGxlLm9yZy9hLnBuZw")} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>",
   },
   "collapseBlockedImageContainers": "<p>hi</p><style>p{background:url(https://example.org/a.png)} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>",
   "parkRemoteResources": {
@@ -7032,8 +7032,8 @@ exports[`sanitizer corpus > input 206 1`] = `
   "sanitizePluginBodyHtml": "<p>hi</p><p>end</p>",
   "sanitizeSignatureHtml": "<p>hi</p><p>end</p>",
   "sanitizeSignatureHtmlForDisplay": "<p>hi</p><p>end</p>",
-  "stripExternalCssUrls": "<p>hi</p><style>p{background:url()} </style><img src=x onerror=alert(1)><meta http-equiv=refresh content="0;url=https://example.org/"></style><p>end</p>",
-  "stripExternalStyleSheetCss": "<p>hi</p><style>p{background:url()} </style><img src=x onerror=alert(1)><meta http-equiv=refresh content="0;url=https://example.org/"></style><p>end</p>",
+  "stripExternalCssUrls": "<p>hi</p><style>p{background:url()} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>",
+  "stripExternalStyleSheetCss": "<p>hi</p><style>p{background:url()} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>",
   "withoutAppOriginResources": "<p>hi</p><style>p{background:url(https://example.org/a.png)} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>",
 }
 `;
@@ -9817,7 +9817,7 @@ exports[`sanitizer corpus > input 285 1`] = `
 #x{color:red}",
   "stripExternalCssUrls": "@import "http://tracker.example/s.css";
 #x{color:red}",
-  "stripExternalStyleSheetCss": "
+  "stripExternalStyleSheetCss": " 
 #x{color:red}",
   "withoutAppOriginResources": "@import "http://tracker.example/s.css";
 #x{color:red}",
@@ -9853,7 +9853,7 @@ exports[`sanitizer corpus > input 286 1`] = `
   "sanitizeSignatureHtml": "@import '//tracker.example/s.css';",
   "sanitizeSignatureHtmlForDisplay": "@import '//tracker.example/s.css';",
   "stripExternalCssUrls": "@import '//tracker.example/s.css';",
-  "stripExternalStyleSheetCss": "",
+  "stripExternalStyleSheetCss": " ",
   "withoutAppOriginResources": "@import '//tracker.example/s.css';",
 }
 `;
@@ -12805,15 +12805,15 @@ exports[`sanitizer corpus > input 371 1`] = `
 {
   "bodyAllowed": {
     "blockedExternalContent": false,
-    "html": "<style>.a { background: url() } .b { background: url(https://images.example/c.png) } </style>",
+    "html": "<style>.a { background: url() } .b { background: url(https://images.example/c.png) }  </style>",
   },
   "bodyBlocked": {
     "blockedExternalContent": true,
-    "html": "<style>.a { background: url() } .b { background: url() } </style>",
+    "html": "<style>.a { background: url() } .b { background: url() }  </style>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<style>.a { background: url() } .b { background: url("https://mail.example/api/remote-content/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS9jLnBuZw") } </style>",
+    "html": "<style>.a { background: url() } .b { background: url("https://mail.example/api/remote-content/aHR0cHM6Ly9pbWFnZXMuZXhhbXBsZS9jLnBuZw") }  </style>",
   },
   "collapseBlockedImageContainers": "<style>.a { background: url("/api/sheet") } .b { background: url(https://images.example/c.png) } @import "/api/import.css";</style>",
   "parkRemoteResources": {
@@ -12831,7 +12831,7 @@ exports[`sanitizer corpus > input 371 1`] = `
   "sanitizeSignatureHtmlForDisplay": "",
   "stripExternalCssUrls": "<style>.a { background: url("/api/sheet") } .b { background: url() } @import "/api/import.css";</style>",
   "stripExternalStyleSheetCss": "<style>.a { background: url("/api/sheet") } .b { background: url() } @import "/api/import.css";</style>",
-  "withoutAppOriginResources": "<style>.a { background: url() } .b { background: url(https://images.example/c.png) } </style>",
+  "withoutAppOriginResources": "<style>.a { background: url() } .b { background: url(https://images.example/c.png) }  </style>",
 }
 `;
 
@@ -15795,7 +15795,7 @@ exports[`sanitizer corpus > input 429 1`] = `
   "bodyProxied": {
     "blockedExternalContent": false,
     "html": "
-      <style> .x { background: url("https://mail.example/api/remote-content/aHR0cHM6Ly90LmV4YW1wbGUvcy5wbmc") }</style>
+      <style>  .x { background: url("https://mail.example/api/remote-content/aHR0cHM6Ly90LmV4YW1wbGUvcy5wbmc") }</style>
       <div id="e" style="background: url(&quot;https://mail.example/api/remote-content/aHR0cHM6Ly90LmV4YW1wbGUvZXNjLnBuZw&quot;)">x</div>
     ",
   },
@@ -15843,11 +15843,11 @@ exports[`sanitizer corpus > input 429 1`] = `
     ",
   "stripExternalCssUrls": "
       <style>@import url(); .x { background: url() }</style>
-      <div id="e" style="background: url(https://t.example/esc.png)">x</div>
+      <div id="e" style="background: \\75 rl(https://t.example/esc.png)">x</div>
     ",
   "stripExternalStyleSheetCss": "
       <style>@import url(); .x { background: url() }</style>
-      <div id="e" style="background: url(https://t.example/esc.png)">x</div>
+      <div id="e" style="background: \\75 rl(https://t.example/esc.png)">x</div>
     ",
   "withoutAppOriginResources": "
       <style>@import url(https://t.example/sheet.css); .x { background: url(https://t.example/s.png) }</style>
