@@ -96,8 +96,9 @@ const CSS_URL_PATTERN = {
     });
   },
 };
-// image-set() takes plain strings as well as url()s.
-const CSS_IMAGE_SET_PATTERN = /(?:-webkit-)?image-set\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi;
+// image-set() takes plain strings as well as url()s. Like a url(), it also
+// ends at the end of a style: the browser closes it there.
+const CSS_IMAGE_SET_PATTERN = /(?:-webkit-)?image-set\(([^()]*(?:\([^()]*\)[^()]*)*)(?:\)|$)/gi;
 const CSS_STRING_PATTERN = /(['"])(.*?)\1/g;
 
 function imageSetHasExternalUrl(args: string): boolean {
