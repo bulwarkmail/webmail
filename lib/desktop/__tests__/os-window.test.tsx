@@ -91,6 +91,14 @@ describe('the policy keeps refreshing', () => {
 });
 
 describe('dragging an attachment out', () => {
+  // DownloadURL is a Chromium entry: the browser drag is offered where it works.
+  let agent: { mockRestore: () => void } | undefined;
+  beforeEach(() => {
+    agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36',
+    );
+  });
+  afterEach(() => agent?.mockRestore());
   const blobUrl = 'blob:https://app/1';
   const source = {
     name: 'report.pdf',
