@@ -2,7 +2,7 @@
 
 import { LoginFrame } from "@/components/auth/login-frame";
 import { AlertCircle, Loader2, Play } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { withBasePath } from "@/lib/browser-navigation";
 import { LoginCornerControls, LoginFooter, loginHasFooter } from "./login-chrome";

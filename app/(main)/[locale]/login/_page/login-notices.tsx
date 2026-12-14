@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, Info, X } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { wipeNoteText } from "@/components/offline/device-wipe-host";
 import type { LoginPage } from "./use-login-page";
 

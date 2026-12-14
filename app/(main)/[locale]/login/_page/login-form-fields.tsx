@@ -1,7 +1,7 @@
 "use client";
 
 import { X, Password, EyeOff, Eye, ArrowBigUpDash, Shield } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Input } from "@/components/ui/input";
 import type { LoginParts } from "./login-actions";
 import type { LoginPage } from "./use-login-page";

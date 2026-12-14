@@ -2,7 +2,7 @@
 
 import { Accessibility, Sun, Moon, Monitor } from "@/components/icons";
 import { LoginLanguagePicker } from "@/components/auth/login-language-picker";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { ContextMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { openAccessibilityPanel } from "@/components/accessibility/accessibility-quick-panel";
 import { HelpLinks } from "@/components/layout/help-links";

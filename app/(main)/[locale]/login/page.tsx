@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { LoginSkeleton } from "@/components/boot-skeleton/login-skeleton";
 import { LoginFrame } from "@/components/auth/login-frame";
 import { AlertCircle, Loader2, LogIn } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { WebAppCodeEntry } from "@/components/auth/web-app-code-entry";
 import { parkSignInTarget } from "@/lib/auth/parked-sign-in";
