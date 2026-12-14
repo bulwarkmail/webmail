@@ -28,7 +28,6 @@ import type {
   RegionalSnapshot,
 } from './protocol';
 import { BUNDLE_KEY_META, HOST_ORIGIN_META } from './protocol';
-import { assertBundleSigned } from './frame-bundle-check';
 import { themeSnapshotToCSS, type ThemeSnapshot } from './host-theme';
 import { backgroundReactDom, backgroundUiKit } from './ui-kit/background-kit';
 import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent } from './ui-kit/floating-dropdown-bridge';
@@ -1783,6 +1782,8 @@ async function handleInit(payload: InitPayload): Promise<void> {
     // On the plugin origin the page that frames us is the one thing this
     // origin is kept apart from, so its word is not enough for what runs here.
     if (hostOriginOfDocument() !== null) {
+      // Loaded only in frames on the plugin origin, with the verifier behind it.
+      const { assertBundleSigned } = await import('./frame-bundle-check');
       const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
       await assertBundleSigned(payload.code, payload.codeSignatures, key);
     }
