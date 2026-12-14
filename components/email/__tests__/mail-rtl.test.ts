@@ -11,6 +11,15 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(__dirname, '../../..');
 const mailFiles = [
   'components/mail/mail-app.tsx',
+  'components/mail/mail-top-bars.tsx',
+  'components/mail/mail-folder-column.tsx',
+  'components/mail/mail-search-bar.tsx',
+  'components/mail/mail-list.tsx',
+  'components/mail/mail-continue-draft-banner.tsx',
+  'components/mail/mail-phone-conversation.tsx',
+  'components/mail/mail-reader.tsx',
+  'components/mail/mail-page-composer.tsx',
+  'components/mail/mail-dialogs.tsx',
   'components/email/email-viewer.tsx',
   'components/email/email-composer.tsx',
   'components/email/plugin-search-results.tsx',
@@ -52,6 +61,15 @@ describe('Mail in right-to-left languages', () => {
 describe('Mail icons', () => {
   const iconFiles = [
     'components/mail/mail-app.tsx',
+    'components/mail/mail-top-bars.tsx',
+    'components/mail/mail-folder-column.tsx',
+    'components/mail/mail-search-bar.tsx',
+    'components/mail/mail-list.tsx',
+    'components/mail/mail-continue-draft-banner.tsx',
+    'components/mail/mail-phone-conversation.tsx',
+    'components/mail/mail-reader.tsx',
+    'components/mail/mail-page-composer.tsx',
+    'components/mail/mail-dialogs.tsx',
     'components/email/email-viewer.tsx',
     'components/email/email-context-menu.tsx',
     'components/email/mv-list-toolbar.tsx',
