@@ -47,14 +47,15 @@ export function isExternalResourceUrl(value: string | null | undefined): boolean
   return /^[a-z][a-z0-9+.-]*:/i.test(normalized) && !/^(?:data|blob|cid):/i.test(normalized);
 }
 
-/** A hex escape's character: nothing for zero, U+FFFD for a surrogate or a number past the last code point, as the browser reads them. */
+/** A hex escape's character: U+FFFD for zero, a surrogate or a number past the last code point, as the browser reads them. */
 function codePointText(code: number): string {
-  if (!code) return '';
-  return code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '�' : String.fromCodePoint(code);
+  return !code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code);
 }
 
 /** Characters that end or open something when they stand unescaped: quotes, brackets, the backslash. */
 const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
+/** White space, which separates two words when it stands unescaped: kept as the hex escape of its code. */
+const CSS_SPACE_ESCAPE: Record<string, string> = { ' ': '\\20 ', '\t': '\\9 ', '\n': '\\a ', '\r': '\\a ', '\f': '\\a ' };
 
 /**
  * Decode CSS escape sequences so escaped tracking URLs can be recognised.
@@ -63,22 +64,25 @@ const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
  * followed by one whitespace) and a backslash before any other character.
  *
  * The result is read as CSS again, so an escaped quote, bracket, backslash
- * or line break stays escaped (`\"`, `\22 ` and `\a ` come out as `\"` and
- * `\a `): decoded, it would end a string or a url() that the browser reads
- * on. cssEscapedText gives the text such a piece stands for.
+ * or white space stays escaped (`\"`, `\22 ` and `\9` come out as `\"` and
+ * `\9 `): decoded, it would end a string, a url() or a word that the
+ * browser reads on (`width:600px\9` is no width to it). cssEscapedText
+ * gives the text such a piece stands for.
  */
 export function decodeCssEscapes(value: string): string {
   return value.replace(/\\([0-9a-fA-F]{1,6})\s?|\\(.)/g, (_full, hex, char) => {
     const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
     if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
-    if (decoded === '\n' || decoded === '\r' || decoded === '\f') return '\\a ';
-    return decoded;
+    return CSS_SPACE_ESCAPE[decoded] ?? decoded;
   });
 }
 
 /** The text of a string or url() body after decodeCssEscapes, with the escapes it kept taken out. */
 function cssEscapedText(value: string): string {
-  return value.includes('\\') ? value.replace(/\\a ?|\\([\s\S]?)/g, (_full, char: string | undefined) => char ?? '') : value;
+  if (!value.includes('\\')) return value;
+  return value.replace(/\\(20|9|a) |\\([\s\S]?)/g, (_full, hex: string | undefined, char: string | undefined) => (
+    hex ? String.fromCharCode(parseInt(hex, 16)) : char ?? ''
+  ));
 }
 
 /**
@@ -94,7 +98,7 @@ export function styleElementText(css: string): string {
 // A url() token also ends at the end of the declaration list: a style
 // attribute's last `url(https://t` needs no closing parenthesis. An escaped
 // bracket is part of the address.
-const CSS_URL_BODY = /url\(((?:\\[\s\S]?|[^)\\])*)(?:\)|$)/gi;
+const CSS_URL_BODY = /url\(((?:\\[\s\S]|[^)\\])*)(?:\)|\\?$)/gi;
 
 /**
  * `css.replace(CSS_URL_PATTERN, (full, quote, inner) => ...)` for every
@@ -108,8 +112,12 @@ const CSS_URL_PATTERN = {
     return css.replace(CSS_URL_BODY, (full: string, body: string) => {
       const trimmed = body.trim();
       const quote = trimmed[0];
-      if ((quote === '"' || quote === "'") && trimmed.length > 1 && trimmed.endsWith(quote)) {
-        return replacer(full, quote, cssEscapedText(trimmed.slice(1, -1)));
+      if (quote === '"' || quote === "'") {
+        // The string as the browser reads it: to its closing quote, or to the
+        // end of the body when a bracket inside the string cut the body short.
+        // What is read is then the start of the address the browser loads.
+        const inner = (quote === '"' ? /^"((?:\\[\s\S]|[^"\\])*)/ : /^'((?:\\[\s\S]|[^'\\])*)/).exec(trimmed)?.[1] ?? '';
+        return replacer(full, quote, cssEscapedText(inner));
       }
       return replacer(full, '', cssEscapedText(trimmed));
     });
@@ -119,7 +127,7 @@ const CSS_IMAGE_SET_OPEN = /(?:-webkit-)?image-set\(/gi;
 // A string also ends at the end of the text: the browser reads one that is
 // never closed as a string all the same. An escaped quote is part of it;
 // cssEscapedText gives the text the match's inside stands for.
-const CSS_STRING_PATTERN = /(['"])((?:\\[\s\S]?|(?!\1)[^\\\n])*)(?:\1|$)/g;
+const CSS_STRING_PATTERN = /(['"])((?:\\[\s\S]|(?!\1)[^\\\n])*)(?:\1|\\?$)/g;
 const CSS_CLOSER: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 /**

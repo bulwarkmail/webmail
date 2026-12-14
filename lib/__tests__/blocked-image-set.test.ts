@@ -115,3 +115,23 @@ describe('an escaped quote, bracket or line break in a string', () => {
     expect(blockedExternalContent).toBe(true);
   });
 });
+
+describe('an escape only an old browser read as nothing', () => {
+  const kept = (style: string) => {
+    const { html } = sanitizeEmailBodyForIframe(`<div style='${style}'>x</div>`, true);
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    return div.querySelector('div')?.getAttribute('style') ?? '';
+  };
+
+  it('stays one when the style is written back', () => {
+    // `600px\9` is no length to a browser of today; `600px` would be.
+    const width = kept(String.raw`width:600px\9;background:url(https://t.example/q)`);
+    expect(width).not.toContain('t.example');
+    expect(width).not.toMatch(/width:600px\s*(;|$)/);
+    const colour = kept(String.raw`color:red\0;background:url(https://t.example/q)`);
+    expect(colour).not.toMatch(/color:red\s*(;|$)/);
+    const spaced = kept(String.raw`font-family:a\20 b;background:url(https://t.example/q)`);
+    expect(spaced).not.toMatch(/font-family:a b/);
+  });
+});

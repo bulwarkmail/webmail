@@ -5,7 +5,7 @@
  * (`[ ]+$` inside a long value) takes about sixteen times as long, and
  * the ratio fails it on a slow machine as on a fast one.
  */
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { expectLinear } from './helpers/linear-time';
 import { browserUrlInput, parseSrcset } from '../browser-url';
 import { sanitizeEmailBodyForIframe } from '../email-sanitization';
@@ -55,5 +55,27 @@ describe('time on the message path', () => {
       ['mx.example; dkim=pass header.d=a.example'],
       ['mx.example'],
     ), 4_000);
+  }, 120_000);
+});
+
+describe('escapes in a string that stops at a line break', () => {
+  // A pattern that can read `\` + character two ways tries every split when
+  // the string never closes: twice the time for each escape more. The steps
+  // are small enough that such a pattern fails here in a second, not hours.
+  const style = (n: number) => `background:image-set("${String.raw`\5c x`.repeat(n)}\n)`;
+  const timed = (run: () => void) => {
+    const started = performance.now();
+    run();
+    return performance.now() - started;
+  };
+
+  it('costs the same per escape, however many there are', () => {
+    for (const blocked of [false, true]) {
+      for (const n of [10, 12, 14, 16]) {
+        const ms = timed(() => sanitizeEmailBodyForIframe(`<div style='${style(n)}'>x</div>`, blocked));
+        expect(ms, `${n} escapes, blocked ${blocked}`).toBeLessThan(400);
+      }
+      expectLinear(`escapes, blocked ${blocked}`, (n) => sanitizeEmailBodyForIframe(`<div style='${style(n)}'>x</div>`, blocked), 5_000);
+    }
   }, 120_000);
 });
