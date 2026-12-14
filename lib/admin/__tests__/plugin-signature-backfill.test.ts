@@ -552,6 +552,35 @@ describe('the pass at start with a shared store', () => {
     expect(await store.kv.get('plugin-signature-backfill')).not.toBeNull();
   });
 
+  // The lease runs out while the pass works (this replica stalled, another took over): it stops
+  // before its next write, sets no marker, and the next start does the rest.
+  it('stops before the next write when it loses the lease, and the next start finishes', async () => {
+    const { registry } = await modules();
+    await registry.savePlugin(entry('beta') as never, BUNDLES.beta);
+    const { pluginDocs } = await import('../extension-store');
+    for (const id of ['alpha', 'beta']) for (const file of [`${id}.sig`, `${id}.sig.json`]) await pluginDocs().delete(file);
+
+    const { backfill, signatures } = await modules();
+    const holder = store.leases.holder.bind(store.leases);
+    // The pass asks whether it still holds the lease right before each write: the first time it
+    // does, after that another replica holds it.
+    let asked = 0;
+    const spy = vi.spyOn(store.leases, 'holder').mockImplementation(async (name: string) => (asked++ === 0 ? holder(name) : 'other-replica'));
+    await expect(backfill.signInstalledBundles({ retryAfterMs: 50 })).rejects.toMatchObject({ name: 'StoreUnavailableError' });
+    expect(asked).toBe(2);
+    expect(await signatures.readEd25519Signature('alpha')).not.toBeNull();
+    expect(await signatures.readHybridSignature('alpha')).toBeNull();
+    expect(await signatures.readEd25519Signature('beta')).toBeNull();
+    expect(await store.kv.get('plugin-signature-backfill')).toBeNull();
+
+    spy.mockRestore();
+    const next = await modules();
+    expect(await next.backfill.signInstalledBundles()).toEqual({ ed25519: 1, hybrid: 2 });
+    expect(await next.signatures.readHybridSignature('alpha')).not.toBeNull();
+    expect(await next.signatures.readEd25519Signature('beta')).not.toBeNull();
+    expect(await store.kv.get('plugin-signature-backfill')).not.toBeNull();
+  });
+
   it('says the registry was busy, not that the store is down, when it stays held', async () => {
     await store.leases.acquire('extension-registry-plugins', 'other-replica', 60_000);
     const { backfill } = await shortWait();
