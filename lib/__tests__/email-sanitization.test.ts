@@ -20,7 +20,6 @@ import {
 } from '../email-links';
 import {
   isExternalResourceUrl,
-  decodeCssEscapes,
   styleHasExternalUrl,
   stripExternalCssUrls,
   stripExternalStyleSheetCss,
@@ -406,19 +405,6 @@ describe('email-sanitization', () => {
     });
   });
 
-  describe('decodeCssEscapes', () => {
-    it('decodes hex escapes (cssEscape bypass)', () => {
-      expect(decodeCssEscapes('\\68ttp://x')).toBe('http://x');
-      expect(decodeCssEscapes('\\000068ttps://x')).toBe('https://x');
-      // Hex escape consumes one trailing whitespace separator.
-      expect(decodeCssEscapes('\\68 ttp')).toBe('http');
-    });
-
-    it('decodes single-character escapes', () => {
-      expect(decodeCssEscapes('\\h\\t\\t\\p')).toBe('http');
-    });
-  });
-
   describe('styleHasExternalUrl / stripExternalCssUrls', () => {
     it('detects and strips plain external url()', () => {
       const style = 'background:url(https://tracker.example/p.png)';
@@ -548,6 +534,55 @@ describe('email-sanitization', () => {
       expect(stripExternalStyleSheetCss('.a{background:image(attr(data-x))} .b{src:src(var(--s))}'))
         .toBe('.a{background:none} .b{src:url()}');
       expect(styleHasExternalUrl('background-image:image-set(var(--s) 1x)')).toBe(true);
+    });
+
+    it('takes out an image function holding anything its grammar has no place for', () => {
+      for (const inner of [
+        'if(media(all): "/api/x"; else: "/api/x")', 'if(supports(display:block): "/api/x")', 'if(style(--c:1): "/api/x")',
+        '--f()', '--f("/api/x")', 'inherit(--s)', 'foo("/api/x")', '(a)', '[a]', 'unknownword', 'light-dark("/a", "/b")',
+        'linear-gradient(var(--c), red)', 'type(--t())',
+      ]) {
+        expect(stripExternalCssUrls(`background-image:image-set(${inner} 1x)`), inner).toBe('background-image:none');
+      }
+      expect(stripExternalStyleSheetCss('@function --f() { result: "/api/x"; } .a{background-image:image-set(--f() 1x)}'))
+        .toBe('@function --f() { result: "/api/x"; } .a{background-image:none}');
+    });
+
+    it('keeps gradients, colours, calc() resolutions and type() inside an image function', () => {
+      for (const style of [
+        'background-image:image-set(linear-gradient(to right, #fff 0%, rgb(0 0 0 / 50%) 100%) 1x, "cid:a" calc(1x + 1x))',
+        'background-image:-webkit-image-set(url(cid:a) 1x, url(cid:b) 2x)',
+        'background-image:cross-fade(radial-gradient(circle at center, red, transparent) 30%, url(cid:a))',
+        'background-image:image-set("cid:a.avif" type("image/avif") 1x, "cid:a.jpg" type("image/jpeg") 1x)',
+        'background-image:image(ltr "cid:a", oklch(0.7 0.1 200))',
+        'background:-webkit-gradient(linear, left top, left bottom, from(#fff), to(#000), color-stop(0.5, red))',
+      ]) {
+        expect(stripExternalCssUrls(style), style).toBe(style);
+        expect(styleHasExternalUrl(style), style).toBe(false);
+      }
+    });
+
+    it('keeps a url() with known modifiers and takes out one with anything else after its string', () => {
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" crossorigin(anonymous) referrerpolicy(no-referrer))}'))
+        .toBe('.a{background:url("cid:a" crossorigin(anonymous) referrerpolicy(no-referrer))}');
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" var(--x))}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" "/api/x")}')).toBe('.a{background:url()}');
+    });
+
+    it('takes out a src() without a string, and judges one with a string as a url()', () => {
+      expect(stripExternalStyleSheetCss('.a{background:src(cid-a)}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:src("https://t.example/a.png")}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:src("cid:a")}')).toBe('.a{background:src("cid:a")}');
+    });
+
+    it('drops an @import whose prelude holds more than layer(), supports() and a media query', () => {
+      const kept = '@import "cid:a" layer(base.x) supports(display:grid) screen and (min-width: 600px), print;';
+      expect(stripExternalStyleSheetCss(kept)).toBe(kept);
+      for (const prelude of ['foo(x)', '"b"', '#x', 'url(cid:b)', '@x', 'layer(var(--l))', 'supports(a;b)']) {
+        expect(stripExternalStyleSheetCss(`@import "cid:a" ${prelude}; .a{color:red}`), prelude).toBe('  .a{color:red}');
+      }
+      // A block ends the at-rule.
+      expect(stripExternalStyleSheetCss('@import "cid:a" {} .a{color:red}')).toBe('  .a{color:red}');
     });
 
     it('neutralises a remote @import url() form', () => {

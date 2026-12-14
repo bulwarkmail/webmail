@@ -48,38 +48,6 @@ export function isExternalResourceUrl(value: string | null | undefined): boolean
   return /^[a-z][a-z0-9+.-]*:/i.test(normalized) && !/^(?:data|blob|cid):/i.test(normalized);
 }
 
-/** A hex escape's character: U+FFFD for zero, a surrogate or a number past the last code point, as the browser reads them. */
-function codePointText(code: number): string {
-  return !code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code);
-}
-
-/** Characters that end or open something when they stand unescaped: quotes, brackets, the backslash. */
-const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
-/** White space, which separates two words when it stands unescaped: kept as the hex escape of its code. */
-const CSS_SPACE_ESCAPE: Record<string, string> = { ' ': '\\20 ', '\t': '\\9 ', '\n': '\\a ', '\r': '\\a ', '\f': '\\a ' };
-
-/**
- * Decode CSS escape sequences so escaped tracking URLs can be recognised.
- * `\68ttp://x` and `\000068ttp://x` both decode to `http://x` (the `cssEscape`
- * bypass). Handles the two CSS escape forms: 1-6 hex digits (optionally
- * followed by one whitespace) and a backslash before any other character.
- *
- * The result is read as CSS again, so an escaped quote, bracket, backslash
- * or white space stays escaped (`\"`, `\22 ` and `\9` come out as `\"` and
- * `\9 `): decoded, it would end a string, a url() or a word that the
- * browser reads on (`width:600px\9` is no width to it). cssReferences
- * reads the text such a piece stands for.
- */
-export function decodeCssEscapes(value: string): string {
-  // The one white space a hex escape takes is CSS white space only: a
-  // no-break space after it is part of the text.
-  return value.replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|\\(.)/g, (_full, hex, char) => {
-    const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
-    if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
-    return CSS_SPACE_ESCAPE[decoded] ?? decoded;
-  });
-}
-
 /**
  * CSS as a <style> element's text, safe to serialize. The text is
  * serialized as it is, and the HTML parser reads a style element's text as
@@ -219,6 +187,7 @@ export function stripExternalStyleSheetCss(css: string): string {
   if (!css) return css;
   return editCss(css, (ref) => {
     if (ref.kind === 'opaque') return dropOpaque(ref);
+    if (ref.kind === 'import' && ref.unknownPrelude) return dropImport(ref);
     if (!isExternalResourceUrl(ref.value)) return null;
     // A remote sheet named by a string goes; one named by a url() keeps an
     // empty url().
@@ -342,6 +311,7 @@ function proxyCssUrls(css: string, proxyBase: string, dropImports = false): stri
   return editCss(css, (ref) => {
     const span = { start: ref.start, end: ref.end };
     if (ref.kind === 'opaque') return dropOpaque(ref);
+    if (ref.kind === 'import' && ref.unknownPrelude) return dropImport(ref);
     if (ref.kind === 'import') return dropImports ? dropImport(ref) : null;
     if (!isExternalResourceUrl(ref.value) || ref.value.startsWith(proxyBase)) return null;
     const url = proxiedResourceUrl(ref.value, proxyBase);
@@ -523,6 +493,7 @@ function stripAppOriginCssUrls(css: string, origin: string): string {
     // A sheet named by a string stays only when it is remote: the other
     // passes judge it there. One on the app's origin goes, in every mode.
     if (ref.kind === 'opaque') return dropOpaque(ref);
+    if (ref.kind === 'import' && ref.unknownPrelude) return dropImport(ref);
     if (ref.kind === 'import') return ref.form === 'string' && !isExternalResourceUrl(ref.value) ? dropImport(ref) : null;
     if (!isAppOriginResourceUrl(ref.value, origin)) return null;
     return { ...span, text: ref.kind === 'image' ? `${ref.quote}${ref.quote}` : 'url()' };

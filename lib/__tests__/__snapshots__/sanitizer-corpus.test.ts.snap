@@ -1942,15 +1942,15 @@ exports[`sanitizer corpus > input 57 1`] = `
 {
   "bodyAllowed": {
     "blockedExternalContent": false,
-    "html": "<div style=";color:red">x</div>",
+    "html": "<div style="color:red">x</div>",
   },
   "bodyBlocked": {
     "blockedExternalContent": false,
-    "html": "<div style=";color:red">x</div>",
+    "html": "<div style="color:red">x</div>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<div style=";color:red">x</div>",
+    "html": "<div style="color:red">x</div>",
   },
   "collapseBlockedImageContainers": "<div style="-webkit-user-drag:element;-webkit-touch-callout:default;color:red">x</div>",
   "parkRemoteResources": {
@@ -1976,15 +1976,15 @@ exports[`sanitizer corpus > input 58 1`] = `
 {
   "bodyAllowed": {
     "blockedExternalContent": false,
-    "html": "<div style="">x</div>",
+    "html": "<div>x</div>",
   },
   "bodyBlocked": {
     "blockedExternalContent": false,
-    "html": "<div style="">x</div>",
+    "html": "<div>x</div>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<div style="">x</div>",
+    "html": "<div>x</div>",
   },
   "collapseBlockedImageContainers": "<div style="/**/-webkit-user-drag:auto">x</div>",
   "parkRemoteResources": {
@@ -2044,15 +2044,15 @@ exports[`sanitizer corpus > input 60 1`] = `
 {
   "bodyAllowed": {
     "blockedExternalContent": false,
-    "html": "<div style="">x</div>",
+    "html": "<div>x</div>",
   },
   "bodyBlocked": {
     "blockedExternalContent": false,
-    "html": "<div style="">x</div>",
+    "html": "<div>x</div>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<div style="">x</div>",
+    "html": "<div>x</div>",
   },
   "collapseBlockedImageContainers": "<div style="-webkit-user-\\64 rag:auto">x</div>",
   "parkRemoteResources": {
@@ -3166,15 +3166,15 @@ exports[`sanitizer corpus > input 93 1`] = `
 {
   "bodyAllowed": {
     "blockedExternalContent": false,
-    "html": "<p>hi</p><img id="pic" src="cid:p@x" style=" color: red;">",
+    "html": "<p>hi</p><img id="pic" src="cid:p@x" style=" color: red">",
   },
   "bodyBlocked": {
     "blockedExternalContent": false,
-    "html": "<p>hi</p><img id="pic" src="cid:p@x" style=" color: red;">",
+    "html": "<p>hi</p><img id="pic" src="cid:p@x" style=" color: red">",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<p>hi</p><img id="pic" src="cid:p@x" style=" color: red;">",
+    "html": "<p>hi</p><img id="pic" src="cid:p@x" style=" color: red">",
   },
   "collapseBlockedImageContainers": "<p>hi</p><img id="pic" src="cid:p@x" style="-webkit-touch-callout: default !important; color: red; -WEBKIT-user-drag:element">",
   "parkRemoteResources": {
@@ -3268,15 +3268,15 @@ exports[`sanitizer corpus > input 96 1`] = `
 {
   "bodyAllowed": {
     "blockedExternalContent": false,
-    "html": "<p id="t" style="color: red;; margin: 0">x</p>",
+    "html": "<p id="t" style="color: red; margin: 0">x</p>",
   },
   "bodyBlocked": {
     "blockedExternalContent": false,
-    "html": "<p id="t" style="color: red;; margin: 0">x</p>",
+    "html": "<p id="t" style="color: red; margin: 0">x</p>",
   },
   "bodyProxied": {
     "blockedExternalContent": false,
-    "html": "<p id="t" style="color: red;; margin: 0">x</p>",
+    "html": "<p id="t" style="color: red; margin: 0">x</p>",
   },
   "collapseBlockedImageContainers": "<p id="t" style="color: red; /**/-webkit-user-drag: element; margin: 0">x</p>",
   "parkRemoteResources": {

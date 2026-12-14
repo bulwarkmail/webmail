@@ -457,10 +457,11 @@ export interface CssSpan {
  *   (image-set(), image(), cross-fade() and their -webkit- forms), which
  *   the browser may load like a url(); the span is the string with its
  *   quotes.
- * - `opaque`: an image function or a src() that holds var(), env() or
- *   attr(): the browser puts its address together when it applies the
- *   style, so no pass can judge it where it is written. The span is the
- *   outermost such function, `replacement` what takes its place.
+ * - `opaque`: an image function, url() or src() whose arguments the reader
+ *   doesn't know (IMAGE_GRAMMAR): var(), if(), a custom function or anything
+ *   else may give it an address when the style is applied, so no pass can
+ *   judge it where it is written. The span is the outermost such function,
+ *   `replacement` what takes its place.
  */
 export interface CssReference extends CssSpan {
   kind: 'url' | 'import' | 'image' | 'opaque';
@@ -476,11 +477,13 @@ export interface CssReference extends CssSpan {
    * rule's prelude could hand that rule what follows.
    */
   atStart?: boolean;
+  /** An import whose prelude holds something besides layer(), supports() and a media query: every pass drops it. */
+  unknownPrelude?: boolean;
   /** Where an import's string or url() is written. */
   address?: CssSpan;
   /** The outermost image function the reference is written in, if any. */
   imageFunction?: CssSpan;
-  /** What an opaque reference's function is replaced by: `none` for an image, `url()` for src(). */
+  /** What an opaque reference's function is replaced by: `none` for an image, `url()` for url() and src(). */
   replacement?: string;
 }
 
@@ -491,27 +494,136 @@ function nextSignificantToken(s: string, i: number): CssToken {
   return t;
 }
 
-/** Functions that put a value together when the style is applied. */
-const SUBSTITUTIONS = new Set(['var', 'env', 'attr']);
+/**
+ * What the reader knows inside an image function, a url() and an @import's
+ * prelude. Anything else there makes the image function or url() opaque, or
+ * the import dropped, so CSS the reader doesn't know fails closed.
+ *
+ * - `image`: an image function's own arguments (CSS Images 4: image-set(),
+ *   image(), cross-fade() and their -webkit- forms): a string (judged as an
+ *   address), a url() or src() with a string (judged), another image
+ *   function, a gradient, a colour, calc() and the like, type(), a number,
+ *   resolution or percentage, a keyword, commas.
+ * - `paint`: gradients and colours (CSS Images 3, CSS Color 4 and 5):
+ *   numbers, angles, percentages, colours and their keywords, calc() and
+ *   the like, `/` and commas. None takes a string or an address.
+ * - `math`: calc(), min(), max(), clamp(): numbers and operators.
+ * - `type`: type()'s string names a MIME type, not an address.
+ * - `url`: after a url()'s or src()'s string, its modifiers (CSS Values 4:
+ *   crossorigin(), integrity(), referrerpolicy()), which hold keywords and
+ *   strings that are no addresses.
+ * - `layer`: an @import's layer(): a dotted name.
+ * - `query`: an @import's supports() and media query blocks: a condition,
+ *   which loads nothing (a url() in it is judged as any other).
+ */
+type Grammar = 'image' | 'paint' | 'math' | 'type' | 'url' | 'modifier' | 'layer' | 'query';
 
-/** The outermost open image function or src(), and its opaque reference once one is found. */
+const GRADIENTS = new Set(['linear-gradient', 'radial-gradient', 'conic-gradient', 'repeating-linear-gradient', 'repeating-radial-gradient', 'repeating-conic-gradient']
+  .flatMap((name) => [name, `-webkit-${name}`, `-moz-${name}`, `-o-${name}`]).concat(['-webkit-gradient']));
+const COLOURS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix']);
+const MATH = new Set(['calc', '-webkit-calc', '-moz-calc', 'min', 'max', 'clamp']);
+/** -webkit-gradient()'s colour stops. */
+const WEBKIT_STOPS = new Set(['from', 'to', 'color-stop']);
+const MODIFIERS = new Set(['crossorigin', 'integrity', 'referrerpolicy']);
+
+/**
+ * Keywords of those grammars: the named colours, gradient directions,
+ * shapes and sizes, colour spaces and hue interpolation, relative colour
+ * channels, image()'s direction and math constants. A word can't carry an
+ * address; an unknown one is still taken as CSS the reader doesn't know.
+ */
+const KEYWORDS = new Set([
+  'transparent', 'currentcolor', 'none', 'to', 'at', 'left', 'right', 'top', 'bottom', 'center', 'circle', 'ellipse',
+  'closest-side', 'closest-corner', 'farthest-side', 'farthest-corner', 'contain', 'cover', 'from', 'in', 'linear', 'radial',
+  'srgb', 'srgb-linear', 'display-p3', 'a98-rgb', 'prophoto-rgb', 'rec2020', 'lab', 'oklab', 'xyz', 'xyz-d50', 'xyz-d65',
+  'hsl', 'hwb', 'lch', 'oklch', 'shorter', 'longer', 'increasing', 'decreasing', 'hue',
+  'r', 'g', 'b', 'h', 's', 'l', 'w', 'a', 'c', 'x', 'y', 'z', 'alpha', 'ltr', 'rtl', 'e', 'pi', 'infinity', '-infinity', 'nan',
+  'aliceblue', 'antiquewhite', 'aqua', 'aquamarine', 'azure', 'beige', 'bisque', 'black', 'blanchedalmond', 'blue', 'blueviolet',
+  'brown', 'burlywood', 'cadetblue', 'chartreuse', 'chocolate', 'coral', 'cornflowerblue', 'cornsilk', 'crimson', 'cyan',
+  'darkblue', 'darkcyan', 'darkgoldenrod', 'darkgray', 'darkgreen', 'darkgrey', 'darkkhaki', 'darkmagenta', 'darkolivegreen',
+  'darkorange', 'darkorchid', 'darkred', 'darksalmon', 'darkseagreen', 'darkslateblue', 'darkslategray', 'darkslategrey',
+  'darkturquoise', 'darkviolet', 'deeppink', 'deepskyblue', 'dimgray', 'dimgrey', 'dodgerblue', 'firebrick', 'floralwhite',
+  'forestgreen', 'fuchsia', 'gainsboro', 'ghostwhite', 'gold', 'goldenrod', 'gray', 'green', 'greenyellow', 'grey', 'honeydew',
+  'hotpink', 'indianred', 'indigo', 'ivory', 'khaki', 'lavender', 'lavenderblush', 'lawngreen', 'lemonchiffon', 'lightblue',
+  'lightcoral', 'lightcyan', 'lightgoldenrodyellow', 'lightgray', 'lightgreen', 'lightgrey', 'lightpink', 'lightsalmon',
+  'lightseagreen', 'lightskyblue', 'lightslategray', 'lightslategrey', 'lightsteelblue', 'lightyellow', 'lime', 'limegreen',
+  'linen', 'magenta', 'maroon', 'mediumaquamarine', 'mediumblue', 'mediumorchid', 'mediumpurple', 'mediumseagreen',
+  'mediumslateblue', 'mediumspringgreen', 'mediumturquoise', 'mediumvioletred', 'midnightblue', 'mintcream', 'mistyrose',
+  'moccasin', 'navajowhite', 'navy', 'oldlace', 'olive', 'olivedrab', 'orange', 'orangered', 'orchid', 'palegoldenrod',
+  'palegreen', 'paleturquoise', 'palevioletred', 'papayawhip', 'peachpuff', 'peru', 'pink', 'plum', 'powderblue', 'purple',
+  'rebeccapurple', 'red', 'rosybrown', 'royalblue', 'saddlebrown', 'salmon', 'sandybrown', 'seagreen', 'seashell', 'sienna',
+  'silver', 'skyblue', 'slateblue', 'slategray', 'slategrey', 'snow', 'springgreen', 'steelblue', 'tan', 'teal', 'thistle',
+  'tomato', 'turquoise', 'violet', 'wheat', 'white', 'whitesmoke', 'yellow', 'yellowgreen',
+]);
+
+/** The grammar of a function opened inside `parent`, or null when the reader doesn't know it there. */
+function childGrammar(parent: Grammar, name: string): Grammar | null {
+  switch (parent) {
+    case 'image':
+      if (IMAGE_FUNCTIONS.has(name)) return 'image';
+      if (GRADIENTS.has(name) || COLOURS.has(name)) return 'paint';
+      if (MATH.has(name)) return 'math';
+      return name === 'type' ? 'type' : null;
+    case 'paint':
+      if (COLOURS.has(name) || WEBKIT_STOPS.has(name)) return 'paint';
+      return MATH.has(name) ? 'math' : null;
+    case 'math':
+      return MATH.has(name) ? 'math' : null;
+    case 'url':
+      return MODIFIERS.has(name) ? 'modifier' : null;
+    case 'query':
+      return 'query';
+    default:
+      return null;
+  }
+}
+
+/** Whether a token other than a function, a bracket or a url() stands where `grammar` allows it. */
+function allows(grammar: Grammar, s: string, t: CssToken): boolean {
+  if (t.type === 'whitespace' || t.type === 'comment') return true;
+  const delim = t.type === 'delim' ? s[t.start] : '';
+  switch (grammar) {
+    case 'image':
+      return t.type === 'string' || t.type === 'number' || t.type === 'hash' || delim === ','
+        || (t.type === 'ident' && KEYWORDS.has(t.value.toLowerCase()));
+    case 'paint':
+    case 'math':
+      return t.type === 'number' || (grammar === 'paint' && t.type === 'hash') || ',/+-*'.includes(delim || '?')
+        || (t.type === 'ident' && KEYWORDS.has(t.value.toLowerCase()));
+    case 'type':
+      return t.type === 'string';
+    case 'modifier':
+      return t.type === 'ident' || t.type === 'string';
+    case 'layer':
+      return t.type === 'ident' || delim === '.';
+    case 'query':
+      return t.type !== 'at-keyword' && t.type !== 'cdo' && t.type !== 'cdc' && !(delim === ';');
+    default:
+      return false;
+  }
+}
+
+/** What a frame's contents may hold, and who is told when they hold something else. */
+interface Check {
+  grammar: Grammar;
+  trip: () => void;
+}
+
+/** The outermost open image function, and its opaque reference once one is found. */
 interface Loader {
   span: CssSpan;
-  replacement: string;
   opaque: CssReference | null;
 }
 
 /** An open block or function, as cssReferences reads it. */
 interface RefFrame {
   closer: number;
-  /** The image function or src() this frame opens, when it is the outermost one. */
-  loader: Loader | null;
   /** The image function this frame opens, when it is the outermost one. */
-  outerImage: CssSpan | null;
-  /** Whether this frame is an image function, whose own strings are addresses. */
-  image: boolean;
-  /** The url() or src() reference this frame is the function of. */
+  loader: Loader | null;
+  /** The url(), src() or opaque reference this frame is the function of. */
   ref: CssReference | null;
+  /** What the frame may hold, when the reader checks it (inside an image function, a url() or an import's prelude). */
+  check: Check | null;
   /**
    * Whether the next token inside starts a statement: in a `{}` block after
    * its `{`, a `;` or an inner block; never inside a function or `()`/`[]`.
@@ -522,6 +634,18 @@ interface RefFrame {
 /** Whether statements stand in a frame: the text itself and `{}` blocks. */
 const startsStatements = (frame: RefFrame) => frame.closer === 0 || frame.closer === 0x7d;
 
+/** Where each at-keyword named `name` (ignoring case, escapes read) is written, as the browser tokenizes `css`. */
+export function atKeywordSpans(css: string, name: string): CssSpan[] {
+  const s = preprocessed(css);
+  const out: CssSpan[] = [];
+  for (let i = 0; i < s.length;) {
+    const t = nextToken(s, i);
+    if (t.type === 'at-keyword' && t.value.toLowerCase() === name) out.push({ start: t.start, end: t.end });
+    i = t.end;
+  }
+  return out;
+}
+
 /**
  * Every url(), @import, image function string and opaque image function in
  * a style attribute or a sheet, read token by token as CSS Syntax 3 reads it
@@ -531,7 +655,9 @@ const startsStatements = (frame: RefFrame) => frame.closer === 0 || frame.closer
  * with an address is reported, with whether it stands where a statement
  * starts; such a statement ends at the next `;` outside brackets, at the
  * end of a block that follows it, at the end of the block it is in, or at
- * the end of the text, where the browser ends the at-rule.
+ * the end of the text, where the browser ends the at-rule. Inside an image
+ * function, a url() and an import's prelude only what the grammars above
+ * allow passes.
  */
 export function cssReferences(css: string): CssReference[] {
   const s = preprocessed(css);
@@ -542,18 +668,23 @@ export function cssReferences(css: string): CssReference[] {
   const pending: Array<{ ref: CssReference; depth: number }> = [];
   // The import written with url() that waits for its url() to be read.
   let awaitingUrl: CssReference | null = null;
+  // The import at a statement start whose prelude is being read, at its depth.
+  let prelude: { ref: CssReference; depth: number; check: Check } | null = null;
   // The text itself is a statement context; each open bracket or function is a frame.
-  const top: RefFrame = { closer: 0, loader: null, outerImage: null, image: false, ref: null, statementStart: true };
+  const top: RefFrame = { closer: 0, loader: null, ref: null, check: null, statementStart: true };
   const frames: RefFrame[] = [];
   const current = () => frames[frames.length - 1] ?? top;
-  // The outermost image function, and the outermost image function or src(), that are open.
-  let image: CssSpan | null = null;
+  // The outermost image function that is open.
   let loader: Loader | null = null;
   const settle = (end: number, atDepth: number) => {
-    while (pending.length > 0 && pending[pending.length - 1].depth >= atDepth) pending.pop()!.ref.end = end;
+    while (pending.length > 0 && pending[pending.length - 1].depth >= atDepth) {
+      const { ref } = pending.pop()!;
+      ref.end = end;
+      if (prelude?.ref === ref) prelude = null;
+    }
   };
   const report = (ref: CssReference) => {
-    if (image) ref.imageFunction = image;
+    if (loader) ref.imageFunction = loader.span;
     out.push(ref);
     if (ref.kind === 'url' && awaitingUrl) {
       awaitingUrl.value = ref.value;
@@ -565,49 +696,73 @@ export function cssReferences(css: string): CssReference[] {
     current().statementStart = false;
     frames.push({ ...frame, statementStart: block });
   };
+  const opaqueImage = (found: Loader) => () => {
+    if (found.opaque) return;
+    found.opaque = { kind: 'opaque', start: found.span.start, end: found.span.end, quote: '', value: '', replacement: 'none' };
+    out.push(found.opaque);
+  };
+  const opaqueUrl = (ref: CssReference) => () => {
+    ref.kind = 'opaque';
+    ref.replacement = 'url()';
+  };
+  /** The check of the frame a token stands in: its own, or the import prelude's at its depth. */
+  const checkHere = (): Check | null => current().check ?? (prelude && frames.length === prelude.depth ? prelude.check : null);
 
   let i = 0;
   while (i < s.length) {
     const t = nextToken(s, i);
     i = t.end;
+    const check = checkHere();
+    const atPrelude = !current().check && check !== null;
     switch (t.type) {
       // Nothing that starts or continues a statement.
       case 'whitespace':
       case 'comment':
+        break;
       case 'cdo':
       case 'cdc':
+        if (check) check.trip();
         break;
       case 'at-keyword': {
+        if (check) check.trip();
         const atStart = current().statementStart;
         current().statementStart = false;
         if (t.value.toLowerCase() !== 'import') break;
         // The address: white space and comments may come first.
         const address = nextSignificantToken(s, t.end);
+        let ref: CssReference | null = null;
         if (address.type === 'string') {
-          const ref: CssReference = {
+          ref = {
             kind: 'import', form: 'string', atStart, start: t.start, end: address.end,
             quote: s[address.start], value: address.value, address: { start: address.start, end: address.end },
           };
           report(ref);
-          if (atStart) pending.push({ ref, depth: frames.length });
           i = address.end;
         } else if (address.type === 'url' || (address.type === 'function' && address.value.toLowerCase() === 'url')) {
-          const ref: CssReference = { kind: 'import', form: 'url', atStart, start: t.start, end: s.length, quote: '', value: '' };
+          ref = { kind: 'import', form: 'url', atStart, start: t.start, end: s.length, quote: '', value: '' };
           report(ref);
-          if (atStart) pending.push({ ref, depth: frames.length });
           awaitingUrl = ref;
           // The url() itself is read on as any other.
           i = address.start;
+        }
+        if (ref && atStart) {
+          pending.push({ ref, depth: frames.length });
+          const dropped = ref;
+          prelude = { ref, depth: frames.length, check: { grammar: 'query', trip: () => { dropped.unknownPrelude = true; } } };
         }
         break;
       }
       case 'url':
         current().statementStart = false;
+        // In a prelude only the import's own address.
+        if (atPrelude && awaitingUrl !== prelude?.ref) check!.trip();
+        else if (check && check.grammar !== 'image' && check.grammar !== 'query') check.trip();
         report({ kind: 'url', start: t.start, end: t.end, quote: '', value: t.value });
         break;
       case 'function': {
         const lower = t.value.toLowerCase();
         let ref: CssReference | null = null;
+        let inner: Check | null = null;
         if (lower === 'url' || lower === 'src') {
           const arg = nextSignificantToken(s, t.end);
           if (arg.type === 'string') {
@@ -622,34 +777,60 @@ export function cssReferences(css: string): CssReference[] {
             }
             // It ends where its frame closes, or at the end of the text.
             ref = { kind: 'url', start: t.start, end: s.length, quote: s[arg.start], value };
+            const isAddress = atPrelude && awaitingUrl === prelude?.ref;
             report(ref);
+            if (atPrelude && !isAddress) check!.trip();
+            else if (check && !atPrelude && check.grammar !== 'image' && check.grammar !== 'query') check.trip();
+            // Its modifiers: told to the image function around it, else to the url() itself.
+            inner = { grammar: 'url', trip: check && check.grammar === 'image' ? check.trip : opaqueUrl(ref) };
             // Its own string is read; what follows it is read on as any other.
             i = arg.end;
+          } else {
+            // src() takes a string, never anything else; url( without one is a url token.
+            ref = { kind: 'opaque', start: t.start, end: s.length, quote: '', value: '', replacement: 'url()' };
+            if (check) check.trip();
+            if (check?.grammar !== 'image') out.push(ref);
           }
+          open({ closer: 0x29, loader: null, ref, check: inner }, false);
+          break;
         }
-        if (SUBSTITUTIONS.has(lower) && loader && !loader.opaque) {
-          // It ends where the function closes, or at the end of the text.
-          loader.opaque = { kind: 'opaque', start: loader.span.start, end: s.length, quote: '', value: '', replacement: loader.replacement };
-          out.push(loader.opaque);
+        if (IMAGE_FUNCTIONS.has(lower) && !(check && check.grammar === 'image')) {
+          if (check) check.trip();
+          // The outermost image function: what it holds is checked from here.
+          const opened: Loader = { span: { start: t.start, end: s.length }, opaque: null };
+          const outer = !loader;
+          if (outer) loader = opened;
+          open({ closer: 0x29, loader: outer ? opened : null, ref: null, check: { grammar: 'image', trip: opaqueImage(outer ? opened : loader!) } }, false);
+          break;
         }
-        const isImage = IMAGE_FUNCTIONS.has(lower);
-        let opened: Loader | null = null;
-        if (!loader && (isImage || (lower === 'src' && !ref))) {
-          opened = loader = { span: { start: t.start, end: s.length }, replacement: isImage ? 'none' : 'url()', opaque: null };
+        if (check) {
+          const grammar = atPrelude ? (lower === 'layer' ? 'layer' : lower === 'supports' ? 'query' : null) : childGrammar(check.grammar, lower);
+          if (!grammar) check.trip();
+          open({ closer: 0x29, loader: null, ref: null, check: grammar ? { grammar, trip: check.trip } : null }, false);
+          break;
         }
-        let outerImage: CssSpan | null = null;
-        if (!image && isImage) outerImage = image = opened ? opened.span : { start: t.start, end: s.length };
-        open({ closer: 0x29, loader: opened, outerImage, image: isImage, ref }, false);
+        open({ closer: 0x29, loader: null, ref: null, check: null }, false);
         break;
       }
-      case 'open':
-        open({ closer: closerOf(s, t), loader: null, outerImage: null, image: false, ref: null }, s.charCodeAt(t.start) === 0x7b);
+      case 'open': {
+        // A media feature's `()` in an import's prelude, a bracket in calc(); nowhere else in a checked frame.
+        const isBlock = s.charCodeAt(t.start) === 0x7b;
+        let inner: Check | null = null;
+        if (check) {
+          // calc()'s brackets too.
+          if ((check.grammar === 'query' || check.grammar === 'math') && s.charCodeAt(t.start) === 0x28) inner = check;
+          else if (check.grammar === 'query' && !isBlock) inner = check;
+          else check.trip();
+        }
+        open({ closer: closerOf(s, t), loader: null, ref: null, check: inner }, isBlock);
         break;
+      }
       case 'close': {
         // Only the matching bracket closes a block or function; another is a
         // stray token inside it.
         const frame = frames[frames.length - 1];
         if (!frame || frame.closer !== s.charCodeAt(t.start)) {
+          if (check) check.trip();
           current().statementStart = false;
           break;
         }
@@ -662,10 +843,6 @@ export function cssReferences(css: string): CssReference[] {
           if (frame.loader.opaque) frame.loader.opaque.end = t.end;
           loader = null;
         }
-        if (frame.outerImage) {
-          frame.outerImage.end = t.end;
-          image = null;
-        }
         if (frame.closer === 0x7d) {
           // A `{}` block ends the rule or at-rule it belongs to.
           settle(t.end, frames.length);
@@ -675,19 +852,25 @@ export function cssReferences(css: string): CssReference[] {
       }
       case 'string':
         current().statementStart = false;
-        // Only the image function's own arguments: a string in type() or
-        // another function inside it names no picture.
-        if (current().image) report({ kind: 'image', start: t.start, end: t.end, quote: s[t.start], value: t.value });
+        // In a prelude the address was read already: another string is unknown there.
+        if (check && (atPrelude || !allows(check.grammar, s, t))) check.trip();
+        // Only the image function's own arguments: a string in type() or a
+        // modifier names no picture.
+        if (check?.grammar === 'image' && !atPrelude) report({ kind: 'image', start: t.start, end: t.end, quote: s[t.start], value: t.value });
         break;
       case 'delim':
         if (s.charCodeAt(t.start) === 0x3b) {
+          if (check && !atPrelude) check.trip();
           settle(t.end, frames.length);
           current().statementStart = startsStatements(current());
         } else {
+          if (check && !(atPrelude ? ',:<>=/.'.includes(s[t.start]) : allows(check.grammar, s, t))) check.trip();
           current().statementStart = false;
         }
         break;
       default:
+        // An ident, a number or a hash.
+        if (check && !(atPrelude ? t.type !== 'hash' : allows(check.grammar, s, t))) check.trip();
         current().statementStart = false;
         break;
     }
