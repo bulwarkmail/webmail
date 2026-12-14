@@ -1,4 +1,4 @@
-import { endInstant } from '@/lib/calendar-zoned-time';
+import { endInstant, shiftInstant } from '@/lib/calendar-zoned-time';
 import { parseISO } from 'date-fns';
 import {
   fromWallClock,
@@ -14,7 +14,7 @@ import type {
   Calendar,
   CalendarTask,
 } from '@/lib/jmap/types';
-import { parseDurationSeconds } from '@/lib/calendar-duration';
+import { parseDurationParts, parseDurationSeconds } from '@/lib/calendar-duration';
 
 interface PendingAlert {
   eventId: string;
@@ -41,8 +41,9 @@ export function computeFireTime(
     return Number.isNaN(t) ? null : t;
   }
 
-  const offsetMs = parseAlertOffset(trigger.offset);
-  if (offsetMs === null) return null;
+  const negative = trigger.offset.startsWith('-');
+  const parts = parseDurationParts(negative ? trigger.offset.slice(1) : trigger.offset);
+  if (!parts) return null;
 
   const start = event.utcStart ? new Date(event.utcStart) : parseISO(event.start);
   let baseTime = start.getTime();
@@ -53,7 +54,9 @@ export function computeFireTime(
   }
 
   if (Number.isNaN(baseTime)) return null;
-  return baseTime + offsetMs;
+  // Days are calendar days in the event's zone, as for its end (#2126).
+  const sign = negative ? -1 : 1;
+  return shiftInstant(new Date(baseTime), sign * parts.days, sign * parts.seconds, event.timeZone).getTime();
 }
 
 /**

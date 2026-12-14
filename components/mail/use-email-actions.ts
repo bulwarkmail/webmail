@@ -557,8 +557,14 @@ export function useEmailActions({
     try {
       // Remove any existing tag keywords. By the row's key when given: the bare
       // id can also be another account's message in a merged view.
-      const email = emailKey ? emails.find(e => emailKeyFor(e) === emailKey) : emails.find(e => e.id === emailId);
-      if (!email) return;
+      // The open message need not be listed: one older than the loaded page,
+      // opened by its address, has no row. (#2092)
+      const isTarget = (e: Email) => (emailKey ? emailKeyFor(e) === emailKey : e.id === emailId);
+      const email = emails.find(isTarget) ?? (selectedEmail && isTarget(selectedEmail) ? selectedEmail : undefined);
+      if (!email) {
+        toast.error(t('notifications.tag_failed'));
+        return;
+      }
 
       // Only the tag keywords change: writing the whole set from this row
       // would undo keywords another client set since ($seen, $answered).

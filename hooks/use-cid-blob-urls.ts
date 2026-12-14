@@ -85,7 +85,12 @@ export function useCidBlobUrls(
 
     (async () => {
       const urls: Record<string, string> = {};
-      await Promise.all(cidAttachments.map(async (att) => {
+      // Stalwart counts downloads against maxConcurrentRequests: take half of
+      // them, so the app's own requests keep the rest (#2071).
+      const limit = blobClient.getMaxConcurrentRequests?.();
+      const workers = typeof limit === 'number' && limit > 0 ? Math.max(1, Math.floor(limit / 2)) : 2;
+      const pending = [...cidAttachments];
+      const fetchOne = async (att: Attachment) => {
         const cidValue = normalizeCid(att.cid!);
         try {
           // The download URL echoes the sender-declared Content-Type back as
@@ -104,6 +109,9 @@ export function useCidBlobUrls(
           // The image shows as the placeholder; say why, or the failure is invisible.
           console.warn(`Failed to fetch inline image cid:${cidValue}:`, err);
         }
+      };
+      await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, async () => {
+        for (let att = pending.shift(); att && !cancelled; att = pending.shift()) await fetchOne(att);
       }));
       if (!cancelled) done(urls);
     })();

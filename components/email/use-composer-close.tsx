@@ -21,6 +21,8 @@ interface CloseOptions extends Pick<EmailComposerProps,
   clearStateSnapshot: () => void;
   finishEdits: () => void;
   hasDraftContent: () => boolean;
+  /** The "Draft saved" toast this composer showed on closing, if any. */
+  keptDraftToastRef: { current: string | null };
 }
 
 export function useComposerClose(
@@ -28,7 +30,7 @@ export function useComposerClose(
 ) {
   const {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef, attachmentsRef,
-    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent,
+    cancelSendAttempt, clearStateSnapshot, finishEdits, hasDraftContent, keptDraftToastRef,
   } = options;
   const {
     draftIdRef, draftAccountIdRef, draftLocalAccountIdRef, saveCloseAttemptRef,
@@ -111,7 +113,7 @@ export function useComposerClose(
       return;
     }
     const discard = onDiscardDraft;
-    showDraftSavedToast(() => discard?.(draftId, where), {
+    keptDraftToastRef.current = showDraftSavedToast(() => discard?.(draftId, where), {
       saved: t('draft_saved'),
       discard: t('discard'),
       open: tDock('open_draft'),

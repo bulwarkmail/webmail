@@ -272,8 +272,8 @@ export async function doAccountDataSet(plugin: InstalledPlugin, accountArg: unkn
   try {
     await client.setBulwarkMetadata(accountId, key, value);
   } catch (error) {
-    if (error instanceof MetadataTooLargeError) throw new Error(`${method}: the server has no room for the value (${error.message})`);
-    throw new Error(`${method}: ${error instanceof Error ? error.message : 'could not save'}`);
+    if (error instanceof MetadataTooLargeError) throw new Error(`${method}: the server has no room for the value (${error.message})`, { cause: error });
+    throw new Error(`${method}: ${error instanceof Error ? error.message : 'could not save'}`, { cause: error });
   }
 }
 

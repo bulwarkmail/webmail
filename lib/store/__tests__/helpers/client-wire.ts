@@ -80,7 +80,7 @@ export function wire(server: FakeCalendarJmap, areas: readonly StoreArea[], now:
     try {
       return json(await server.request(calls));
     } catch (error) {
-      if (error instanceof TransportError && error.kind === 'network') throw new TypeError('Failed to fetch');
+      if (error instanceof TransportError && error.kind === 'network') throw new TypeError('Failed to fetch', { cause: error });
       throw error;
     }
   });

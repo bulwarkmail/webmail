@@ -259,7 +259,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
           await client.connect();
         } catch (err) {
           if (err instanceof Error && /^Authentication failed|: 40[13]$/.test(err.message)) {
-            throw new Error('INVALID_TOKEN');
+            throw new Error('INVALID_TOKEN', { cause: err });
           }
           throw err;
         }

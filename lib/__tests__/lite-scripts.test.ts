@@ -596,6 +596,16 @@ describe('Stalwart target: entry document logic (runs in the browser)', () => {
     expect(resolveStalwartBoot('/webmail/en/auth', '/webmail', locales, shells, 'de')?.canonical).toBe('/webmail/en/');
   });
 
+  // A message link in the reader goes through <mount>/open-link/#<token>. The
+  // entry booted the inbox there and dropped the token, so the link never
+  // opened (#2111).
+  it('boots the open-link page, which has no locale, and keeps the address with its token', () => {
+    expect(resolveStalwartBoot('/webmail/open-link/', '/webmail', locales, shells, 'de')).toEqual({ locale: 'de', shell: 'open-link/index.html', canonical: null });
+    expect(resolveStalwartBoot('/open-link/', '', locales, shells, 'en')).toEqual({ locale: 'en', shell: 'open-link/index.html', canonical: null });
+    // Only the page itself, not a view of that name inside a locale.
+    expect(resolveStalwartBoot('/webmail/en/open-link/', '/webmail', locales, shells, 'de')?.shell).toBe('en/index.html');
+  });
+
   it('opens a view named without a locale in the preferred locale', () => {
     expect(resolveStalwartBoot('/webmail/calendar', '/webmail', locales, shells, 'de')).toEqual({ locale: 'de', shell: 'de/calendar/index.html', canonical: '/webmail/de/calendar/' });
     expect(resolveStalwartBoot('/webmail/contacts/', '/webmail', locales, shells, 'en')).toEqual({ locale: 'en', shell: 'en/contacts/index.html', canonical: '/webmail/en/contacts/' });
