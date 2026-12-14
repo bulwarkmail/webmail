@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, type ComponentType, type DragEvent } from "react";
 import { shortcutKey } from "@/lib/keyboard";
 import { useTranslations } from "next-intl";
-import { NavigationRail, type RailItemId } from "@/components/layout/navigation-rail";
+import { NavigationRail } from "@/components/layout/navigation-rail";
+import { type RailItemId } from "@/components/layout/navigation-rail/rail-items";
 import { KeyboardShortcutsModal } from "@/components/keyboard-shortcuts-modal";
 import { SidebarAppsModal } from "@/components/layout/sidebar-apps-modal";
 import { InlineAppView } from "@/components/layout/inline-app-view";
