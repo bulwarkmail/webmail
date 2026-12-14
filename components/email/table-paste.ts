@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Table, createColGroup } from "@tiptap/extension-table";
-import { decodeCssEscapes, styleHasExternalUrl } from "@/lib/email-external-resources";
+import { styleHasExternalUrl } from "@/lib/email-external-resources";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -326,6 +326,41 @@ function clampLengths(property: string, value: string): string | null {
     return amount * perUnit > limit ? `${limit}px` : token;
   });
   return dropped ? null : clamped;
+}
+
+/** A hex escape's character: U+FFFD for zero, a surrogate or a number past the last code point, as the browser reads them. */
+function codePointText(code: number): string {
+  return !code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code);
+}
+
+/** Characters that end or open something when they stand unescaped: quotes, brackets, the backslash. */
+const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
+/** White space, which separates two words when it stands unescaped: kept as the hex escape of its code. */
+const CSS_SPACE_ESCAPE: Record<string, string> = { ' ': '\\20 ', '\t': '\\9 ', '\n': '\\a ', '\r': '\\a ', '\f': '\\a ' };
+
+/**
+ * Decode CSS escape sequences so escaped tracking URLs can be recognised.
+ * `\68ttp://x` and `\000068ttp://x` both decode to `http://x` (the `cssEscape`
+ * bypass). Handles the two CSS escape forms: 1-6 hex digits (optionally
+ * followed by one whitespace) and a backslash before any other character.
+ *
+ * The result is read as CSS again, so an escaped quote, bracket, backslash
+ * or white space stays escaped (`\"`, `\22 ` and `\9` come out as `\"` and
+ * `\9 `): decoded, it would end a string, a url() or a word that the
+ * browser reads on (`width:600px\9` is no width to it).
+ *
+ * Only a pasted table's styles are decoded: the editor keeps their values
+ * decoded, and the allowlist below reads them so. A mail's own CSS is never
+ * decoded; lib/style-declarations.ts reads its escapes as the browser does.
+ */
+function decodeCssEscapes(value: string): string {
+  // The one white space a hex escape takes is CSS white space only: a
+  // no-break space after it is part of the text.
+  return value.replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|\\(.)/g, (_full, hex, char) => {
+    const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
+    if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
+    return CSS_SPACE_ESCAPE[decoded] ?? decoded;
+  });
 }
 
 const isCssSpace = (ch: string) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";

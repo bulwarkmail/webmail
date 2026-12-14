@@ -125,3 +125,22 @@ describe('policy properties hidden in an inline style', () => {
     expect(p).toContain('margin: 0');
   });
 });
+
+// A sheet that holds @layer was written back with every escape decoded, so
+// Tailwind's `.sm\:p-4` became a pseudo-class and `.w-1\/2` a different
+// selector, and those rules stopped matching.
+describe('a sheet with @layer', () => {
+  const sheetOf = (html: string) => /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+
+  it('has only its @layer keywords renamed, the rest kept as written', () => {
+    const css = String.raw`@layer base{p{margin:0}} .sm\:p-4{padding:16px} .w-1\/2{width:50%} @L\61YER x;`;
+    const { html } = sanitizeEmailBodyForIframe(`<style>${css}</style><p class="sm:p-4 w-1/2">x</p>`, false);
+    expect(sheetOf(html)).toBe(String.raw`@bulwark-removed-layer base{p{margin:0}} .sm\:p-4{padding:16px} .w-1\/2{width:50%} @bulwark-removed-layer x;`);
+  });
+
+  it('leaves @layer in a string or a comment, which is no at-rule', () => {
+    const css = '.a{content:"@layer x"} /* @layer y */ .b{color:red}';
+    const { html } = sanitizeEmailBodyForIframe(`<style>${css}</style>`, false);
+    expect(sheetOf(html)).toBe(css);
+  });
+});

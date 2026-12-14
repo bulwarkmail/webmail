@@ -197,6 +197,15 @@ describe('a draft round trip', () => {
   });
 });
 
+describe('escapes in a pasted table style', () => {
+  it('are decoded in what the editor keeps: hex ones, with the one white space they take, and single characters', () => {
+    expect(sanitizeTableStyle(String.raw`color:\72 ed`)).toBe('color: red');
+    expect(sanitizeTableStyle(String.raw`color:\000072ed`)).toBe('color: red');
+    expect(sanitizeTableStyle(String.raw`color:\p\i\n\k`)).toBe('color: pink');
+    expect(sanitizeTableStyle(String.raw`\63olor:red`)).toBe('color: red');
+  });
+});
+
 describe('a font name written with an escaped space', () => {
   it('keeps its space when a table style is filtered', () => {
     expect(sanitizeTableStyle(String.raw`font-family:Segoe\20 UI;color:#111111`)).toContain('font-family: Segoe UI');
