@@ -4,18 +4,13 @@
 // gated by ui:side-panel) and its panel requests (panel-requests.ts) are
 // the whole host side, mounted by components/plugins/app-side-panel.tsx.
 
-import type { InstalledPlugin, Permission } from '../../plugin-types';
+import type { InstalledPlugin } from '../../plugin-types';
+import type { ApiMethods } from '../api-method';
 import { mayOfferSlot } from '../permissions';
-import { NOT_MINE } from './not-mine';
 import type { AreaHostFeaturesF } from './f.types';
 
-/** Method → permission, joined into PERM_PER_METHOD. */
-export const PERMS: Readonly<Record<string, Permission | null>> = {};
-
-/** Runs a method of this area; NOT_MINE for any other. */
-export async function dispatch(_plugin: InstalledPlugin, _method: string, _args: unknown[]): Promise<unknown> {
-  return NOT_MINE;
-}
+/** This area's methods, joined into the host's method list. */
+export const METHODS: ApiMethods = {};
 
 /**
  * This area's flags in api.host.features, right now. For one plugin,

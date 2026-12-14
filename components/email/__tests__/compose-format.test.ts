@@ -201,6 +201,32 @@ describe('switching identity swaps the signature', () => {
         .toBe(`Hi\n\n${quote}`);
     });
 
+    it('uses the entire quote for a signature change and leaves an ambiguous edit alone', () => {
+      const intro = 'Hi\n\n' + header + '\n\nKeep this';
+      const signed = intro + '\n\n-- \nAlice\nAcme\n\n' + quote;
+      const options = { separator: true, quote: { header, text: quote, html: '<p>original</p>' } };
+      expect(replacePlainTextSignatureAboveQuote(signed, header, identity, other, options))
+        .toBe(intro + '\n\n-- \nTeam\n\n' + quote);
+      const edited = signed.replace('original', 'edited');
+      expect(replacePlainTextSignatureAboveQuote(edited, header, identity, other, options)).toBe(edited);
+      const html = plainComposeBodyToHtml(edited, identity, { ...options, quoteHeader: header });
+      expect(html).toContain('Keep this');
+      expect(html).toContain('edited');
+      expect(html).not.toContain('original');
+    });
+
+    it('marks no copy of the header once the quote it belonged to was deleted', () => {
+      const options = { separator: true, quoteHeader: header, quote: { header, text: quote, html: '<p>original</p>' } };
+      const text = `A\n\n${header}\n\nB\n\n-- \nAlice\nAcme`;
+      const html = plainComposeBodyToHtml(text, identity, options);
+      expect(html).not.toContain('data-reply-quote-start');
+      expect(html).toContain(header);
+      expect(html).toContain('<p>B</p>');
+      expect(html).toContain('data-signature');
+      expect(replacePlainTextSignatureAboveQuote(text, header, identity, other, options))
+        .toBe(`A\n\n${header}\n\nB\n\n-- \nTeam`);
+    });
+
     it('leaves a body alone whose quote header is gone', () => {
       expect(replacePlainTextSignatureAboveQuote('Hi\n\n> original', header, none, identity, { separator: true }))
         .toBe('Hi\n\n> original');

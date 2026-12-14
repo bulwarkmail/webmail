@@ -1,6 +1,6 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { ContactCard, ContactMedia } from '@/lib/jmap/types';
-import { jmapErrorProperties, jmapErrorType } from '@/lib/jmap/jmap-error';
+import { jmapErrorProperties, jmapErrorType } from '@/lib/jmap/core/errors';
 import { blobToDataUri, dataUriToBlob } from '@/lib/data-uri';
 import { contactPhotoConcurrency, contactPhotoKey, loadContactPhotoBlob } from '@/lib/contact-photo-cache';
 import { debug } from '@/lib/debug';

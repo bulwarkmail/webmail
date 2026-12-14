@@ -70,7 +70,7 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
     let cancelled = false;
     // The folders are what Move offers.
     void Promise.resolve(useEmailStore.getState().fetchMailboxes(client)).catch(() => {});
-    if (typeof client.parseEmailBlob !== "function") {
+    if (!client.hasClientFeature('parseEmailBlob')) {
       setFailed(true);
       return;
     }

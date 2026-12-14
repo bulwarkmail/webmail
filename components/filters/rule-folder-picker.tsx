@@ -8,7 +8,7 @@ import { MoveFolderList, moveMailboxIcon, useMoveMenu } from "@/components/email
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import type { Mailbox } from "@/lib/jmap/types";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 interface RuleFolderPickerProps {
   /** The account's folders; the shared ones and Scheduled are left out here. */

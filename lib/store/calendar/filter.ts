@@ -7,7 +7,8 @@
 
 import { addDays, format, parseISO } from 'date-fns';
 import { isTaskLikeObject } from '@/lib/calendar-component-detection';
-import { normalizeCalendarEventLike, parseDurationSeconds } from '@/lib/calendar-event-normalization';
+import { normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
+import { parseDurationSeconds } from '@/lib/calendar-duration';
 import type { CalendarEvent, CalendarEventFilter } from '@/lib/jmap/types';
 import { expandRecurringEvents } from '@/lib/recurrence-expansion';
 import { MethodError } from '../area';

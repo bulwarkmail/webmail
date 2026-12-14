@@ -1,7 +1,8 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { TagPicker } from '../tag-picker';
-import { useSettingsStore, type KeywordDefinition } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';

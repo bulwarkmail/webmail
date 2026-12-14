@@ -27,7 +27,7 @@ import { PolicyPage } from '../_pages/policy';
 
 const BASE = {
   restrictions: {}, features: { calendarEnabled: true, accountArchiveEnabled: false }, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   pushRelays: [], pushRelayUrl: '', pushRelayUrlLocked: false, defaultSidebarApps: [],
   scopes: [{ id: 'sales', label: 'Sales', match: { domains: ['sales.example'] }, policy: {} }],
 };

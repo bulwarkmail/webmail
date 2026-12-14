@@ -8,7 +8,7 @@
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { StateChange } from '@/lib/jmap/types';
+import type { StateChange } from '@/lib/jmap/core/protocol';
 import type { PushRole } from '@/lib/push-bindings';
 
 export type PushStateListener = (change: StateChange, client: IJMAPClient, role: PushRole) => void;

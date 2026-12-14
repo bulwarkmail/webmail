@@ -8,9 +8,10 @@ import { emailSummary } from "@/lib/plugin-projection";
 import { rowBadgeGeneration, subscribeRowBadges } from "@/lib/plugin-sandbox/row-badges";
 import { PLUGIN_ICON_RE } from "@/lib/plugin-sandbox/actions";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
-import { mailboxesInView, resolveUnstampedEmailAccountId, useEmailStore } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { iconForName } from "@/components/icons";
 import { TAG_GROUP_CLASS, TAG_LOZENGE_CLASS } from "./tag-badge";
 

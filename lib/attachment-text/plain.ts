@@ -2,7 +2,7 @@
 // calendar files (ICS) and address cards (VCF).
 
 import { htmlToPlainText } from '@/lib/html-to-text';
-import { parseVCard } from '@/lib/vcard';
+import { parseVCard } from '@/lib/vcard/parse';
 import type { ContactCard } from '@/lib/jmap/types';
 
 /**

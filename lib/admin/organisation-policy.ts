@@ -12,6 +12,8 @@
 
 import type { EmailTemplate } from '@/lib/template-types';
 import { toAsciiDomain } from '@/lib/idn';
+import { parseHttpUrl } from '@/lib/http-url';
+import { parseRules, type ProtectionRule } from '@/lib/org/data-protection';
 
 /**
  * Details a user fills in once for the organisation signature.
@@ -42,6 +44,7 @@ export interface ClassificationLabel {
   subjectPrefix: string;
   /** Value of the admin's extra header for this label; '' writes none. */
   extraHeaderValue: string;
+  requireEncryption?: boolean;
 }
 
 /** An out-of-office reply text of the admin library. */
@@ -54,6 +57,19 @@ export interface VacationTemplate {
   text: string;
   /** Optional HTML version; '' for none. */
   html: string;
+}
+
+/** An invitation destination. Acceptance is controlled by its calendar server. */
+export interface CalendarResource {
+  id: string;
+  name: string;
+  email: string;
+  kind: 'resource' | 'location';
+  category: string;
+  location: string;
+  capacity: number;
+  equipment: string;
+  accessibility: string;
 }
 
 /** An ICS feed every user in scope sees read-only. */
@@ -83,6 +99,8 @@ export type PhishingReportFormat = (typeof PHISHING_REPORT_FORMATS)[number];
 export const MIN_FEED_REFRESH_MINUTES = 60;
 
 export interface OrganisationPolicy {
+  resources: { list: CalendarResource[] };
+  dataProtection: { rules: ProtectionRule[] };
   externalMail: {
     /** "External" chip on mail from senders outside the organisation domains. */
     senderLabel: boolean;
@@ -212,6 +230,8 @@ export interface OrganisationPolicy {
 }
 
 export const DEFAULT_ORGANISATION_POLICY: OrganisationPolicy = {
+  resources: { list: [] },
+  dataProtection: { rules: [] },
   externalMail: { senderLabel: false, recipientWarning: false, domains: [], trustContacts: true },
   signature: { html: '', text: '', fields: [] },
   disclaimer: { html: '', text: '' },
@@ -412,6 +432,7 @@ function sanitizeLabels(value: unknown): ClassificationLabel[] | undefined {
       marking: (line(item.marking, 200) ?? '').replace(/["\\]/g, ''),
       sensitivity: oneOf(item.sensitivity, LABEL_SENSITIVITIES) ?? '',
       subjectPrefix: line(item.subjectPrefix, 60) ?? '',
+      ...(item.requireEncryption === true ? { requireEncryption: true } : {}),
       extraHeaderValue: line(item.extraHeaderValue, 500) ?? '',
     };
   });
@@ -462,13 +483,24 @@ function sanitizeVacationLibrary(value: unknown): VacationTemplate[] | undefined
 
 function feedUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const v = value.trim().replace(/^webcals?:\/\//i, 'https://');
-  try {
-    const u = new URL(v);
-    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname ? u.toString() : null;
-  } catch {
-    return null;
-  }
+  const u = parseHttpUrl(value.trim().replace(/^webcals?:\/\//i, 'https://'));
+  return u && u.hostname ? u.toString() : null;
+}
+
+export function sanitizeResources(value: unknown): CalendarResource[] | undefined {
+  const addresses = new Set<string>();
+  return byIdList<CalendarResource>(value, 500, (item, id) => {
+    const name = line(item.name, 120);
+    const address = email(item.email);
+    if (!name || !address || addresses.has(address)) return null;
+    addresses.add(address);
+    return {
+      id, name, email: address, kind: item.kind === 'location' ? 'location' : 'resource',
+      category: line(item.category, 60) ?? '', location: line(item.location, 200) ?? '',
+      capacity: count(item.capacity, 100000) ?? 0, equipment: line(item.equipment, 300) ?? '',
+      accessibility: line(item.accessibility, 300) ?? '',
+    };
+  });
 }
 
 function sanitizeFeeds(value: unknown): CompanyFeed[] | undefined {
@@ -498,6 +530,16 @@ export function sanitizeOrganisationPartial(raw: unknown): DeepPartial<Organisat
   };
 
   const ext = section('externalMail');
+  const protection = section('dataProtection');
+  // API writes reject malformed lists. A file edited outside the dashboard
+  // must not silently disable checks for every sender in its scope.
+  if ('dataProtection' in raw) assign('dataProtection', {
+    rules: parseRules(protection?.rules) ?? [{
+      id: 'invalid-protection-policy', action: 'block', detector: 'any',
+      externalOnly: false, exceptDomains: [],
+      message: 'Your organisation’s data protection rules are invalid. Ask an administrator to correct the policy.',
+    }],
+  });
   if (ext) assign('externalMail', {
     senderLabel: bool(ext.senderLabel),
     recipientWarning: bool(ext.recipientWarning),
@@ -578,6 +620,8 @@ export function sanitizeOrganisationPartial(raw: unknown): DeepPartial<Organisat
     wipeOnForcedSignOut: bool(dev.wipeOnForcedSignOut),
   });
 
+  const resources = section('resources');
+  if (resources) assign('resources', { list: sanitizeResources(resources.list) });
   const cal = section('calendars');
   if (cal) assign('calendars', { feeds: sanitizeFeeds(cal.feeds), freeBusyGroup: email(cal.freeBusyGroup) });
 

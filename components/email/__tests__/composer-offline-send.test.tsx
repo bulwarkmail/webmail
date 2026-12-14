@@ -9,7 +9,7 @@ import { EmailComposer } from '../email-composer';
 // text, and points at the setting. It used to fail with "Failed to send".
 
 const offline = vi.hoisted(() => ({ active: false, allowed: true }));
-vi.mock('@/lib/offline/offline-mode', async (importOriginal) => ({
+vi.mock('@/lib/offline/availability', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   offlineActive: () => offline.active,
   offlineAllowed: () => offline.allowed,
@@ -167,13 +167,13 @@ vi.mock('@/lib/plugin-hooks', () => ({
 vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtml: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
 }));
 
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', () => ({
+vi.mock('@/lib/signature-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
   appendPlainTextSignature: (body: string) => body,
   getPlainTextSignature: () => '',
 }));

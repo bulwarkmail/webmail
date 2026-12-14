@@ -2,14 +2,15 @@
 
 import { useTranslations } from 'next-intl';
 import { useThemeStore } from '@/stores/theme-store';
-import { useSettingsStore, type Density } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { Density } from '@/lib/density';
 import { SettingsSection, SettingItem, RadioGroup } from './settings-section';
 import { Button } from '@/components/ui/button';
 import { ChevronRight } from '@/components/icons';
 import { ThemesSettings } from './themes-settings';
 import { LayoutSection, SidebarSection, ExperimentalSection } from './layout-settings';
 import { PrintingSection } from './printing-settings';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { productName } from '@/lib/product-name';

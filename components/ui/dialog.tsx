@@ -7,7 +7,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { IconButton } from "@/components/ui/icon-button";
 import { X } from "@/components/icons";
 import { DialogSurfacePortal, InDialogContext, useDialogSurface, useDialogSurfaceContext } from "@/components/ui/dialog-surface";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export type DialogSize = "sm" | "md" | "lg" | "full-on-phone";
 

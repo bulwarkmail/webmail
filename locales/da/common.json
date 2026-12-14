@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Anslå antallet af berørte konti",
+    "description": "Skriv én konto pr. linje efterfulgt af adresserne på dens grupper. Adskil adresserne med mellemrum eller kommaer. Du kan angive op til 5.000 linjer og 512 KiB tekst. Bulwark kontrollerer kun denne stikprøve i din browser. Den slettes, når du lukker dette afsnit.",
+    "sample": "Konto- og gruppeadresser",
+    "estimate": "Anslå virkningen",
+    "clear": "Ryd stikprøven",
+    "cancel": "Annuller",
+    "failed": "Virkningen kunne ikke beregnes. Tjek stikprøven, og prøv igen.",
+    "limit": "Brug højst 5.000 linjer og 512 KiB tekst.",
+    "duplicate": "Kontoen på linje {line} optræder flere gange. Saml dens grupper på én linje.",
+    "invalid": "Tjek adresserne på linje {line}. Hver linje skal indeholde en kontoadresse og må højst være på 4.096 tegn.",
+    "empty": "Angiv mindst én konto.",
+    "result": "De gældende indstillinger ville ændre sig for {affected} ud af {total} konti i denne stikprøve."
+  },
+  "guest_schedule": {
+    "loading": "Indlæser…",
+    "duration": "{minutes} min. Tidspunkterne vises i tidszonen {zone}.",
+    "poll": "Afstemning om mødetidspunkt",
+    "closed": "Afstemningen er slut.",
+    "unavailable": "Afstemningen er ikke tilgængelig. Tjek din invitation, eller prøv igen senere.",
+    "deadline": "Frist for at stemme: {date}",
+    "saved": "Din stemme er gemt. Du kan ændre den, indtil afstemningen slutter.",
+    "failed": "Din stemme kunne ikke gemmes. Tjek, om afstemningen stadig er åben.",
+    "yes": "Kan deltage",
+    "prefer": "Foretrækker dette tidspunkt",
+    "no": "Kan ikke deltage",
+    "save": "Gem stemme",
+    "booking": "Anmodning om en aftale",
+    "inactive": "Denne anmodning er ikke længere aktiv. Brug det oprindelige link, eller kontakt arrangøren.",
+    "limit": "Grænsen for anmodninger er nået. Prøv igen senere.",
+    "conflict": "Tidspunktet eller anmodningen er ændret. Opdater siden for at se de seneste muligheder.",
+    "invalid": "Tjek din mailadresse og tidspunktet.",
+    "paused": "Siden eller anmodningen er ikke tilgængelig. Gem dette link, og bed arrangøren om at opdatere sine bookingsider.",
+    "withdrawn": "Anmodningen er trukket tilbage.",
+    "offline": "Din anmodning kunne ikke indlæses. Tjek linket, og prøv igen.",
+    "approved": "Godkendt af arrangøren",
+    "pending": "Afventer godkendelse",
+    "receipt": "Gem adressen på denne private side, så du kan følge din anmodning. Alle med linket kan administrere en afventende anmodning.",
+    "wait": "Vent på kalenderinvitationen. Besvar invitationen for at ændre eller aflyse aftalen.",
+    "another": "Vælg et andet tidspunkt",
+    "choose": "Vælg det tidspunkt, du vil anmode om",
+    "email": "Mailadresse til invitationen",
+    "approval": "Arrangøren skal godkende din anmodning, før du får en invitation.",
+    "change": "Rediger anmodning",
+    "request": "Anmod om en aftale",
+    "empty": "Der er ingen andre ledige tider.",
+    "confirm": "Bekræft tilbagetrækning",
+    "withdraw": "Træk anmodning tilbage",
+    "refresh": "Opdater"
+  },
   "meta_description": "Selvhostet webmail til mail, kalender, kontakter og filer, bygget på JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +156,6 @@
     "reason_max": "Du blev logget ud, fordi din session nåede sin maksimale længde på {hours, plural, one {# time} other {# timer}}.",
     "drafts_not_saved": "En eller flere åbne beskeder kunne ikke gemmes som kladder.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} tilbage"
-  },
-  "totp_reauth": {
-    "title": "Sessionen er udløbet",
-    "description": "Din tofaktorkode er ændret. Indtast en ny kode fra din godkendelsesapp for at fortsætte.",
-    "oauth_hint": "Bed din administrator om at slå login med OAuth til (Stalwarts indbyggede OAuth eller en ekstern identitetsudbyder), så du ikke bliver spurgt igen.",
-    "code_label": "Godkendelseskode",
-    "verify": "Bekræft"
   },
   "ux_p3_words": {
     "appearance_description": "Skift udseendet af {appName}.",
@@ -519,6 +562,7 @@
     "save_pending": "Ikke gemt endnu. Bulwark prøver igen, når serveren svarer."
   },
   "email_viewer": {
+    "copy_link_address": "Kopiér linkadresse",
     "read_receipt": {
       "prompt": "Afsenderen anmoder om en læsekvittering:",
       "send": "Send kvittering",
@@ -1067,6 +1111,7 @@
     "pick_required": "Vælg en klassificering",
     "required_hint": "Din organisation kræver en klassificering.",
     "required_toast": "Vælg en klassificering, før du sender.",
+    "encryption_required": "Denne etiket kræver kryptering. Slå S/MIME eller OpenPGP til i skrivevinduet.",
     "quick_reply_needs_label": "Dette svar skal have en klassificering. Vælg en her, og send derefter.",
     "forward_needs_label": "En klassificering er påkrævet. Videresend beskeden fra skrivevinduet.",
     "received_hint": "Sat af afsenderens mailprogram. Alle kan sætte en klassificering, så den beviser intet."
@@ -1187,6 +1232,7 @@
     "drop_files": "Træk filer hertil for at vedhæfte",
     "show_less": "Vis mindre",
     "send_failed": "Kunne ikke sende e-mail",
+    "send_changed_while_sending": "Beskeden blev ændret, mens den blev sendt. Tjek den, og send den igen.",
     "send_timeout": "Serveren holdt op med at svare. Tjek mappen Sendt, før du sender igen — beskeden er måske allerede afsendt.",
     "submission_quota": "Serveren har for mange registreringer af sendte beskeder for denne konto. Bulwark har fjernet dem, den kunne; hvis det bliver ved med at ske, så bed din administrator om at hæve grænsen for afsendelse af e-mails.",
     "submission_limit": "Serveren afviste at sende beskeden, fordi en grænse er nået: {reason}",
@@ -5379,6 +5425,11 @@
       "add_title": "Tilføj titel",
       "more_options": "Flere indstillinger"
     },
+    "resources": {
+      "title": "Lokaler og ressourcer",
+      "capacity": "Kapacitet",
+      "note": "Send invitationen, og afvent accept for at få reservationen bekræftet."
+    },
     "nav_prev": "Forrige",
     "nav_next": "Næste",
     "import": {
@@ -7986,6 +8037,11 @@
     "failed": "Windows Hello låste ikke appen op. Indtast din pinkode.",
     "gone": "Windows Hello låser ikke længere appen op på denne computer. Indtast din pinkode."
   },
+  "appLockSealing": {
+    "classical_notice": "Nogle elementer blev låst med ældre kryptering, fordi en del af appen ikke kunne indlæses. De er åbne igen nu.",
+    "pin_change_code_missing": "PIN-koden blev ikke ændret, fordi en del af appen ikke kunne indlæses. Tjek forbindelsen, og prøv igen.",
+    "vault_busy": "Et andet vindue er i gang med applåsen. Prøv igen om lidt."
+  },
   "uxs_general": {
     "time_zone_common": "Almindelige tidszoner",
     "time_zone_all": "Alle tidszoner",
@@ -8700,6 +8756,15 @@
     "help": "Superbrugere på denne server logger ind på administrationspanelet uden administratoradgangskoden, ligesom dem på JMAP-hovedserveren. Slå det kun til for en server, du selv driver."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegeret adgang",
+      "title": "Administratorsessioner",
+      "scope": "Kun de valgte sessioner i Bulwarks kontrolpanel afsluttes. Sessioner på mailserveren og hos identitetsudbyderen forbliver åbne.",
+      "retry": "Opdater for at se åbne sessioner.",
+      "ended": "Logget ud",
+      "current": "Denne session",
+      "active": "Sidst aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brugere",
@@ -8785,7 +8850,8 @@
           "push-relays": "Push-relæer",
           "recipient-directory": "Modtagerkatalog",
           "sidebar-apps": "Standardapps i sidepanelet",
-          "restrictions": "Låste indstillinger"
+          "restrictions": "Låste indstillinger",
+          "simulation": "Politiksimulering"
         },
         "organisation": {
           "scopes": "Domæner og grupper",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendere",
+          "resources": "Lokaler og ressourcer",
           "free-busy": "Deling af ledig/optaget",
           "out-of-office": "Fravær"
         },

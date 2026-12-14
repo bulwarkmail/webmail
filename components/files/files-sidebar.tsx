@@ -7,9 +7,10 @@ import {
   Upload, FolderUp, FolderPlus, FilePlus, Trash2, Download, Eye, X, FolderInput, History, Share, CursorText,
 } from "@/components/icons";
 import { isTrashLocation } from "@/lib/files-trash";
+import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { sharedFilePages, type FileResource } from "@/stores/file-store";
 import { getFileIconByName } from "@/components/files/file-icons";
 import { isInternalDrag, readDraggedNames } from "@/components/files/file-item-parts";
@@ -17,15 +18,6 @@ import { AccountScopeLabel } from "@/components/layout/account-scope-label";
 
 const COLLAPSED_KEY = "files-sidebar-collapsed";
 const RECENT_LIMIT = 8;
-
-function loadCollapsed(): Record<string, boolean> {
-  try {
-    const v = localStorage.getItem(COLLAPSED_KEY);
-    return v ? JSON.parse(v) : {};
-  } catch {
-    return {};
-  }
-}
 
 const ROW_STYLE = { paddingBlock: "var(--density-sidebar-py, 4px)" } as const;
 
@@ -119,17 +111,13 @@ export function FilesSidebar({
   const t = useTranslations("files");
   const tMenu = useTranslations("menuAudit");
   const itemMenu = useContextMenu<MenuTarget>();
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
+  const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>(COLLAPSED_KEY, {});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const toggleSection = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-      return next;
-    });
-  }, []);
+    setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, [setCollapsed]);
 
   const childrenByParent = useMemo(() => {
     const map = new Map<string | null, FileResource[]>();

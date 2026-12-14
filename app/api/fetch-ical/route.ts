@@ -8,6 +8,8 @@ import { feedForSubject, intranetFeedHost } from '@/lib/admin/company-feeds';
 import { companyFeedCache, type FeedResult } from '@/lib/admin/company-feed-cache';
 import type { CompanyFeed } from '@/lib/admin/organisation-policy';
 import { serverPolicySubject } from '@/lib/admin/server-policy-subject';
+import { notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
 
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024; // 25MB
 // Base budget for a default-sized feed; scaled up with the configured cap so a
@@ -257,16 +259,10 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   const creds = await getStalwartCredentials(request);
-  if (!creds) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  if (!creds) return notAuthenticated();
 
-  let body: { url?: string; feedId?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-  }
+  const body: { url?: string; feedId?: unknown } = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
 
   if (body && body.feedId !== undefined) {
     if (typeof body.feedId !== 'string' || !body.feedId) {

@@ -38,7 +38,7 @@ import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-polic
 const POLICY = {
   restrictions: {},
   features: {}, defaults: {}, themePolicy: {},
-  forceEnabledPlugins: [], approvedPlugins: [], forceEnabledThemes: [],
+  forceEnabledPlugins: [], forceEnabledThemes: [],
   organisation: { signature: { html: '<p>{name}</p>', text: '', fields: [] } },
   scopes: [{ id: 'example', label: 'Example', match: { domains: ['example.org'] }, policy: {} }],
 };

@@ -1,4 +1,4 @@
-import type { InterfaceLayout } from "@/stores/settings-store";
+import type { InterfaceLayout } from "@/stores/settings-state";
 import type { FeatureGates } from "@/lib/admin/types";
 
 /**

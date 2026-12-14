@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Info } from '@/components/icons';
+import { useOutsidePress } from '@/hooks/use-dismiss';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * Technical terms with a short explanation in `glossary.terms.<id>` (CO-14).
@@ -67,14 +68,7 @@ export function TermInfo({ id, className }: TermInfoProps) {
     else if (rect.left < EDGE) setShift(EDGE - rect.left);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!wrapperRef.current?.contains(event.target as Node)) close(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open, close]);
+  useOutsidePress(open, [wrapperRef], () => close(false), { event: 'pointerdown' });
 
   return (
     <span

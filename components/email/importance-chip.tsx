@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { ArrowDown, ExclamationMark } from '@/components/icons';
 import type { Email } from '@/lib/jmap/types';
 import { emailPriority } from '@/lib/message-priority';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 /**
  * "High importance" / "Low importance" on a received message whose

@@ -3,7 +3,7 @@
 import type { ComponentProps, MouseEvent } from "react";
 import { Check } from "@/components/icons";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 type SelectableAvatarProps = ComponentProps<typeof Avatar> & {
   /** Whether the underlying message/thread is currently selected. */

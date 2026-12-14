@@ -11,6 +11,8 @@ import { isWebAppCode, isWebAppState, redeemWebAppSignIn, reserveWebAppRedeem } 
 import { writeProviderSignInCookies } from '@/lib/oauth/provider-sign-in-cookies';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
+import { readJsonBody } from '@/lib/api/json-body';
+import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -28,7 +30,7 @@ export async function POST(request: NextRequest) {
     refund = await reserveWebAppRedeem(loginClientAddress(request));
     if (!refund) return answer({ error: 'too_many_requests' }, 429);
 
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const { state, code, code_verifier: verifier } = body ?? {};
     const slot = body?.slot === undefined ? 0 : body.slot;
     if (
@@ -53,6 +55,10 @@ export async function POST(request: NextRequest) {
 
     await refund();
     const { signIn } = result;
+    // These cookies sign this browser in: a server that is only an extra
+    // account needs a sign-in to another server here (#1687).
+    const extraAccount = await checkExtraAccountSignIn(signIn.server_url, '');
+    if (!extraAccount.ok) return extraAccount.response;
     writeProviderSignInCookies(await cookies(), slot, {
       refreshToken: signIn.refresh_token,
       idToken: signIn.id_token,

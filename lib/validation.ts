@@ -1,4 +1,13 @@
 /**
+ * Whether typed text has the shape of an address (something@domain.tld),
+ * for taking it while the user types: looser than isValidEmail, so an
+ * address with non-ASCII letters (IDN) is taken too.
+ */
+export function looksLikeEmailAddress(text: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
+}
+
+/**
  * RFC 5322 compliant email validation with security enhancements
  */
 export function isValidEmail(email: string): boolean {

@@ -4,7 +4,7 @@ import { useLayoutEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { X } from '@/components/icons';
 import { IconButton } from '@/components/ui/icon-button';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import type { InlineAppState } from '@/hooks/use-sidebar-apps';
 import { useCloseBesideControls } from '@/hooks/use-close-beside-controls';
 import { useSidebarAppFramesStore } from '@/stores/sidebar-app-frames-store';

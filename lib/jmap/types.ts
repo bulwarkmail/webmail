@@ -1,3 +1,11 @@
+import type { JmapShareNotification } from './core/notifications';
+import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
+import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
+import type { JmapFileNode, JmapFileNodeFilter, JmapFileNodeRights, JmapFileNodeType } from './core/files';
+import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapCalendarVirtualLocation, JmapTask } from './core/calendars';
+import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
+import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
+import type { JmapAddressBook, JmapAddressBookRights, JmapContactCardProperties, JmapContactName, JmapContactEmail, JmapContactPhone, JmapContactOnlineService, JmapContactLanguagePref, JmapContactOrganization, JmapContactTitle, JmapContactAddress, JmapContactNickname, JmapContactNote, JmapContactMedia, JmapContactAnniversary, JmapContactPersonalInfo, JmapContactCryptoKey, JmapContactDirectory, JmapContactLink, JmapContactRelation, JmapNameComponent, JmapAddressComponent, JmapPartialDate, JmapTimestamp, JmapAnniversaryDate } from './core/contacts';
 
 
 /**
@@ -32,13 +40,7 @@ export interface AccountInfo {
   accountCapabilities: Record<string, unknown>;
 }
 
-export interface Email {
-  id: string;
-  threadId: string;
-  mailboxIds: Record<string, boolean>;
-  keywords: Record<string, boolean>;
-  size: number;
-  receivedAt: string;
+export interface Email extends JmapEmail {
   from?: EmailAddress[];
   to?: EmailAddress[];
   cc?: EmailAddress[];
@@ -57,7 +59,6 @@ export interface Email {
   htmlBody?: EmailBodyPart[];
   bodyValues?: Record<string, EmailBodyValue>;
   attachments?: Attachment[];
-  hasAttachment: boolean;
   // Extended header information
   messageId?: string;
   inReplyTo?: string[];
@@ -230,28 +231,11 @@ export interface AuthenticationResults {
   };
 }
 
-export interface EmailBodyValue {
-  value: string;
-  isEncodingProblem?: boolean;
-  isTruncated?: boolean;
-}
+export interface EmailBodyValue extends JmapEmailBodyValue {}
 
-export interface EmailAddress {
-  name?: string;
-  email: string;
-}
+export interface EmailAddress extends JmapEmailAddress {}
 
-export interface EmailBodyPart {
-  partId: string;
-  blobId: string;
-  size: number;
-  name?: string;
-  type: string;
-  charset?: string;
-  disposition?: string;
-  cid?: string;
-  language?: string[];
-  location?: string;
+export interface EmailBodyPart extends JmapEmailBodyPart {
   subParts?: EmailBodyPart[];
 }
 
@@ -266,10 +250,8 @@ export interface Attachment {
   disposition?: string;
 }
 
-export interface Mailbox {
-  id: string;
+export interface Mailbox extends JmapMailbox {
   originalId?: string; // Original JMAP ID (for shared mailboxes)
-  name: string;
   parentId?: string;
   role?: string;
   sortOrder: number;
@@ -290,25 +272,25 @@ export interface Mailbox {
 
 // Mailbox rights (RFC 8621 §2 myRights; `mayShare` from the mail:share
 // extension). Also the value type of Mailbox.shareWith.
-export interface MailboxRights {
-  mayReadItems: boolean;
-  mayAddItems: boolean;
-  mayRemoveItems: boolean;
-  maySetSeen: boolean;
-  maySetKeywords: boolean;
-  mayCreateChild: boolean;
-  mayRename: boolean;
-  mayDelete: boolean;
-  maySubmit: boolean;
-  mayShare?: boolean;
-  /** Stalwart 1.0: may change the mailbox's shared metadata (urn:ietf:params:jmap:metadata). */
-  maySetMetadata?: boolean;
-}
+export interface MailboxRights extends JmapMailboxRights {}
 
-export interface Thread {
-  id: string;
-  emailIds: string[];
-}
+/**
+ * Every right on a mailbox but sharing it: the user's own folders, and the
+ * rights assumed for a folder the server lists without `myRights`.
+ */
+export const DEFAULT_MAILBOX_RIGHTS: Readonly<MailboxRights> = {
+  mayReadItems: true,
+  mayAddItems: true,
+  mayRemoveItems: true,
+  maySetSeen: true,
+  maySetKeywords: true,
+  mayCreateChild: true,
+  mayRename: true,
+  mayDelete: true,
+  maySubmit: true,
+};
+
+export interface Thread extends JmapThread {}
 
 // Thread grouping for UI display
 export interface ThreadGroup {
@@ -326,15 +308,7 @@ export interface ThreadGroup {
   emailCount: number;        // Total emails in thread
 }
 
-export interface Identity {
-  id: string;
-  name: string;
-  email: string;
-  replyTo?: EmailAddress[];
-  bcc?: EmailAddress[];
-  textSignature?: string;
-  htmlSignature?: string;
-  mayDelete: boolean;
+export interface Identity extends JmapIdentity {
   // See `Calendar.localAccountId` - set when the Pro shell aggregates
   // identities from multiple connected accounts so we can route sends
   // back through the owning JMAP client. `accountName` is the
@@ -345,44 +319,15 @@ export interface Identity {
 
 // RFC 9553 JSContact / RFC 9610 JMAP for Contacts
 
-export interface ContactCard {
-  id: string;
+export interface ContactCard extends JmapContactCardProperties {
   originalId?: string;
-  uid?: string;
   addressBookIds: Record<string, boolean>;
-  kind?: 'individual' | 'group' | 'org' | 'location' | 'device' | 'application';
   accountId?: string;
   accountName?: string;
   isShared?: boolean;
   // Local account-store ID - set when the Pro shell aggregates contacts
   // from multiple connected accounts. See `Calendar.localAccountId`.
   localAccountId?: string;
-  language?: string;
-  name?: ContactName;
-  nicknames?: Record<string, ContactNickname>;
-  emails?: Record<string, ContactEmail>;
-  phones?: Record<string, ContactPhone>;
-  onlineServices?: Record<string, ContactOnlineService>;
-  preferredLanguages?: Record<string, ContactLanguagePref>;
-  organizations?: Record<string, ContactOrganization>;
-  titles?: Record<string, ContactTitle>;
-  addresses?: Record<string, ContactAddress>;
-  anniversaries?: Record<string, ContactAnniversary>;
-  personalInfo?: Record<string, ContactPersonalInfo>;
-  notes?: Record<string, ContactNote>;
-  media?: Record<string, ContactMedia>;
-  cryptoKeys?: Record<string, ContactCryptoKey>;
-  directories?: Record<string, ContactDirectory>;
-  links?: Record<string, ContactLink>;
-  relatedTo?: Record<string, ContactRelation>;
-  keywords?: Record<string, boolean>;
-  members?: Record<string, boolean>;
-  speakToAs?: {
-    grammaticalGender?: string;
-    pronouns?: Record<string, { pronouns: string; pref?: number; contexts?: Record<string, boolean> }>;
-  };
-  calendars?: Record<string, { uri: string; kind?: 'calendar' | 'freeBusy'; mediaType?: string; contexts?: Record<string, boolean> }>;
-  schedulingAddresses?: Record<string, { uri: string; contexts?: Record<string, boolean>; pref?: number }>;
   // Client-side flat views of `calendars`, `schedulingAddresses` and the
   // `directories` entry (vCard CALURI / FBURL / CALADRURI / SOURCE). They are
   // not RFC 9553 properties; lib/jmap/contact-wire.ts maps them.
@@ -390,180 +335,57 @@ export interface ContactCard {
   schedulingUri?: string;
   freeBusyUri?: string;
   source?: string;
-  prodId?: string;
-  created?: string;
-  updated?: string;
 }
 
-export interface ContactName {
-  components?: NameComponent[];
-  isOrdered?: boolean;
-  full?: string;
-  defaultSeparator?: string;
-}
+export type ContactName = JmapContactName;
 
-export interface NameComponent {
-  kind: 'given' | 'surname' | 'prefix' | 'suffix' | 'additional' | 'separator' | 'credential' | 'title' | 'middle' | 'given2' | 'surname2' | 'generation';
-  value: string;
-}
+export type NameComponent = JmapNameComponent;
 
-export interface ContactEmail {
-  address: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactEmail = JmapContactEmail;
 
-export interface ContactPhone {
-  number: string;
-  contexts?: Record<string, boolean>;
-  features?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactPhone = JmapContactPhone;
 
-export interface ContactOnlineService {
-  service?: string;
-  uri: string;
-  user?: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactOnlineService = JmapContactOnlineService;
 
-export interface ContactLanguagePref {
-  language: string;
-  contexts?: Record<string, boolean>;
-  pref?: number;
-}
+export type ContactLanguagePref = JmapContactLanguagePref;
 
-export interface ContactOrganization {
-  name?: string;
-  units?: Array<{ name: string }>;
-  sortAs?: string;
-}
+export type ContactOrganization = JmapContactOrganization;
 
-export interface ContactTitle {
-  name: string;
-  kind?: 'title' | 'role';
-  organizationId?: string;
-}
+export type ContactTitle = JmapContactTitle;
 
-// RFC 9553 AddressComponent
-export interface AddressComponent {
-  kind: 'room' | 'apartment' | 'floor' | 'building' | 'number' | 'name' | 'block' | 'subDistrict' | 'district' | 'locality' | 'region' | 'postcode' | 'country' | 'direction' | 'landmark' | 'postOfficeBox' | 'separator' | string;
-  value: string;
-  phonetic?: string;
-}
+export type AddressComponent = JmapAddressComponent;
 
-export interface ContactAddress {
-  // RFC 9553 format
-  components?: AddressComponent[];
-  full?: string;
-  isOrdered?: boolean;
-  defaultSeparator?: string;
-  // Legacy flat fields (from vCard import)
-  street?: string;
-  locality?: string;
-  region?: string;
-  postcode?: string;
-  country?: string;
-  countryCode?: string;
-  fullAddress?: string;
-  coordinates?: string;
-  timeZone?: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactAddress = JmapContactAddress;
 
-export interface ContactNickname {
-  name: string;
-  contexts?: Record<string, boolean>;
-}
+export type ContactNickname = JmapContactNickname;
 
-export interface ContactNote {
-  note: string;
-  created?: string;
-  author?: { name?: string; uri?: string };
-}
+export type ContactNote = JmapContactNote;
 
 // RFC 9553 Media. The bytes are either at `uri` (an https or data: URI) or in
 // a blob: Stalwart 1.0 returns every embedded PHOTO, LOGO and SOUND as a
 // `blobId` without `uri`, while 0.16 returns them as data: URIs.
-export interface ContactMedia {
-  kind: 'photo' | 'sound' | 'logo';
-  uri?: string;
-  blobId?: string;
-  mediaType?: string;
-  label?: string;
-  pref?: number;
-  contexts?: Record<string, boolean>;
-}
+export type ContactMedia = JmapContactMedia;
 
-// RFC 9553 PartialDate
-export interface PartialDate {
-  '@type'?: 'PartialDate';
-  year?: number;
-  month?: number;
-  day?: number;
-  calendarScale?: string;
-}
+export type PartialDate = JmapPartialDate;
 
-// RFC 9553 Timestamp
-export interface Timestamp {
-  '@type': 'Timestamp';
-  utc: string;
-}
+export type Timestamp = JmapTimestamp;
 
-export type AnniversaryDate = string | PartialDate | Timestamp;
+export type AnniversaryDate = JmapAnniversaryDate;
 
-export interface ContactAnniversary {
-  '@type'?: 'Anniversary';
-  kind: 'birth' | 'death' | 'wedding' | 'other';
-  date: AnniversaryDate;
-  place?: ContactAddress;
-}
+export type ContactAnniversary = JmapContactAnniversary;
 
-export interface ContactPersonalInfo {
-  kind: 'expertise' | 'hobby' | 'interest' | 'other';
-  value: string;
-  level?: 'high' | 'medium' | 'low';
-}
+export type ContactPersonalInfo = JmapContactPersonalInfo;
 
-export interface ContactCryptoKey {
-  uri: string;
-  mediaType?: string;
-  contexts?: Record<string, boolean>;
-}
+export type ContactCryptoKey = JmapContactCryptoKey;
 
-export interface ContactDirectory {
-  uri: string;
-  kind?: 'directory' | 'entry';
-  mediaType?: string;
-}
+export type ContactDirectory = JmapContactDirectory;
 
-export interface ContactLink {
-  uri: string;
-  kind?: 'contact' | 'generic';
-  mediaType?: string;
-  contexts?: Record<string, boolean>;
-  label?: string;
-  pref?: number;
-}
+export type ContactLink = JmapContactLink;
 
-export interface ContactRelation {
-  relation?: Record<string, boolean>;
-}
+export type ContactRelation = JmapContactRelation;
 
-export interface AddressBook {
-  id: string;
+export interface AddressBook extends JmapAddressBook {
   originalId?: string;
-  name: string;
-  description?: string | null;
-  sortOrder?: number;
-  isDefault?: boolean;
-  isSubscribed?: boolean;
   myRights?: AddressBookRights;
   shareWith?: Record<string, AddressBookRights> | null;
   accountId?: string;
@@ -573,22 +395,10 @@ export interface AddressBook {
   localAccountId?: string;
 }
 
-export interface AddressBookRights {
-  mayRead: boolean;
-  mayWrite: boolean;
-  mayShare?: boolean;
-  mayDelete: boolean;
-}
+export interface AddressBookRights extends JmapAddressBookRights {}
 
 // JMAP Principals (RFC 9670)
-export interface Principal {
-  id: string;
-  type: 'individual' | 'group' | 'resource' | 'location' | 'other';
-  name: string;
-  description?: string | null;
-  email?: string | null;
-  timeZone?: string | null;
-  capabilities?: Record<string, unknown>;
+export interface Principal extends JmapPrincipal {
   accountId?: string;
 }
 
@@ -619,11 +429,7 @@ export interface PrincipalListing {
  * draft-ietf-jmap-calendars). `busyStatus` null means the server did not
  * classify the period (treated as busy).
  */
-export interface BusyPeriod {
-  utcStart: string;
-  utcEnd: string;
-  busyStatus: 'confirmed' | 'tentative' | 'unavailable' | null;
-}
+export interface BusyPeriod extends JmapBusyPeriod {}
 
 /**
  * One principal's answer to Principal/getAvailability: its busy periods, or
@@ -632,56 +438,22 @@ export interface BusyPeriod {
  */
 export type PrincipalAvailability = { periods: BusyPeriod[] } | { error: string };
 
-export interface VacationResponse {
-  id: string;
-  isEnabled: boolean;
-  fromDate: string | null;
-  toDate: string | null;
-  subject: string;
-  textBody: string;
-  htmlBody: string | null;
-}
+export interface VacationResponse extends JmapVacationResponse {}
 
-export interface EmailSubmission {
-  id: string;
-  identityId: string;
-  emailId: string;
-  threadId?: string;
+export interface EmailSubmission extends JmapEmailSubmission {
   envelope: {
     mailFrom: EmailAddress;
     rcptTo: EmailAddress[];
   };
-  sendAt?: string;
-  undoStatus: "pending" | "final" | "canceled";
   deliveryStatus?: Record<string, DeliveryStatus>;
-  dsnBlobIds?: string[];
-  mdnBlobIds?: string[];
 }
 
-export interface DeliveryStatus {
-  smtpReply: string;
-  delivered: "queued" | "yes" | "no" | "unknown";
-  displayed: "unknown" | "yes";
-}
+export type DeliveryStatus = JmapDeliveryStatus;
 
 // JMAP Calendar Types (RFC 8984 JSCalendar + RFC 9553 JMAP Calendars)
 
-export interface Calendar {
-  id: string;
+export interface Calendar extends JmapCalendar {
   originalId?: string;
-  name: string;
-  description: string | null;
-  color: string | null;
-  sortOrder: number;
-  isSubscribed: boolean;
-  isVisible: boolean;
-  isDefault: boolean;
-  includeInAvailability: 'all' | 'attending' | 'none';
-  defaultAlertsWithTime: Record<string, CalendarEventAlert> | null;
-  defaultAlertsWithoutTime: Record<string, CalendarEventAlert> | null;
-  timeZone: string | null;
-  shareWith: Record<string, CalendarRights> | null;
-  myRights: CalendarRights;
   accountId?: string;
   accountName?: string;
   isShared?: boolean;
@@ -724,224 +496,45 @@ export interface CreateCalendarOptions {
   components?: CalendarComponentType[];
 }
 
-export interface CalendarRights {
-  mayReadFreeBusy: boolean;
-  mayReadItems: boolean;
-  mayWriteAll: boolean;
-  mayWriteOwn: boolean;
-  mayUpdatePrivate: boolean;
-  mayRSVP: boolean;
-  mayShare: boolean;
-  mayDelete: boolean;
-}
+export type CalendarRights = JmapCalendarRights;
 
-export interface CalendarEvent {
-  id: string;
+export interface CalendarEvent extends JmapCalendarEvent {
   originalId?: string;
-  // Set by the server on every CalendarEvent/get result. For an occurrence
-  // handed out by CalendarEvent/query?expandRecurrences=true (a "synthetic"
-  // id) this is the id of the stored base event; for a base event it equals
-  // `id`. See lib/recurrence-instances.ts.
-  baseEventId?: string | null;
-  calendarIds: Record<string, boolean>;
   originalCalendarIds?: Record<string, boolean>;
   accountId?: string;
   accountName?: string;
   isShared?: boolean;
   // See `Calendar.localAccountId` - same purpose for events.
   localAccountId?: string;
-  isDraft: boolean;
-  isOrigin: boolean;
-  utcStart: string | null;
-  utcEnd: string | null;
-  '@type': 'Event';
-  uid: string;
-  title: string;
-  description: string;
-  descriptionContentType: string;
-  created: string | null;
-  updated: string;
-  sequence: number;
-  start: string;
-  duration: string;
-  timeZone: string | null;
-  showWithoutTime: boolean;
-  status: 'tentative' | 'confirmed' | 'cancelled';
-  freeBusyStatus: 'free' | 'busy';
-  privacy: 'public' | 'private' | 'secret';
-  color: string | null;
-  keywords: Record<string, boolean> | null;
-  categories: Record<string, boolean> | null;
-  locale: string | null;
-  replyTo: Record<string, string> | null;
-  organizerCalendarAddress: string | null;
-  /** The iTIP method ("request", "reply", ...) of a parsed .ics; only CalendarEvent/parse sets it. */
-  method?: string;
-  participants: Record<string, CalendarParticipant> | null;
-  mayInviteSelf: boolean;
-  mayInviteOthers: boolean;
-  hideAttendees: boolean;
-  recurrenceId: string | null;
-  recurrenceIdTimeZone: string | null;
-  recurrenceRules: CalendarRecurrenceRule[] | null;
   recurrenceOverrides: Record<string, Partial<CalendarEvent>> | null;
-  excludedRecurrenceRules: CalendarRecurrenceRule[] | null;
-  useDefaultAlerts: boolean;
-  alerts: Record<string, CalendarEventAlert> | null;
-  locations: Record<string, CalendarLocation> | null;
-  virtualLocations: Record<string, CalendarVirtualLocation> | null;
-  links: Record<string, CalendarLink> | null;
-  relatedTo: Record<string, CalendarRelation> | null;
 }
 
-export interface CalendarParticipant {
-  '@type': 'Participant';
-  name: string;
-  email: string;
-  calendarAddress: string | null;
-  description: string | null;
-  sendTo: Record<string, string> | null;
-  kind: 'individual' | 'group' | 'location' | 'resource';
-  roles: Record<string, boolean>;
-  participationStatus: 'accepted' | 'declined' | 'tentative' | 'delegated' | 'needs-action';
-  participationComment: string | null;
-  expectReply: boolean;
-  scheduleAgent: 'server' | 'client' | 'none';
-  scheduleForceSend: boolean;
-  scheduleId: string | null;
-  scheduleSequence: number;
-  scheduleStatus: string[] | null;
-  scheduleUpdated: string | null;
-  invitedBy: string | null;
-  /**
-   * Who answered for this participant (RFC 5545 SENT-BY), as a
-   * `mailto:` address. Set when a delegate answers for the calendar's owner.
-   */
-  sentBy?: string | null;
-  delegatedTo: Record<string, boolean> | null;
-  delegatedFrom: Record<string, boolean> | null;
-  memberOf: Record<string, boolean> | null;
-  locationId: string | null;
-  language: string | null;
-  links: Record<string, CalendarLink> | null;
-}
+export type CalendarParticipant = JmapCalendarParticipant;
 
-export interface CalendarRecurrenceRule {
-  '@type': 'RecurrenceRule';
-  frequency: 'yearly' | 'monthly' | 'weekly' | 'daily' | 'hourly' | 'minutely' | 'secondly';
-  interval: number;
-  // Optional and normally omitted: these RFC 7529 (RSCALE/SKIP) fields only
-  // apply to non-Gregorian scales / invalid-date handling. Emitting a default
-  // SKIP=OMIT breaks some CalDAV clients (DAVx5) - see lib/recurrence-rule.ts (#805).
-  rscale?: string;
-  skip?: 'omit' | 'backward' | 'forward';
-  firstDayOfWeek: 'mo' | 'tu' | 'we' | 'th' | 'fr' | 'sa' | 'su';
-  byDay: CalendarNDay[] | null;
-  byMonthDay: number[] | null;
-  byMonth: string[] | null;
-  byYearDay: number[] | null;
-  byWeekNo: number[] | null;
-  byHour: number[] | null;
-  byMinute: number[] | null;
-  bySecond: number[] | null;
-  bySetPosition: number[] | null;
-  count: number | null;
-  until: string | null;
-}
+export type CalendarRecurrenceRule = JmapCalendarRecurrenceRule;
 
-export interface CalendarNDay {
-  day: string;
-  nthOfPeriod?: number;
-}
+export type CalendarNDay = JmapCalendarNDay;
 
-export interface CalendarEventAlert {
-  '@type': 'Alert';
-  trigger: CalendarOffsetTrigger | CalendarAbsoluteTrigger;
-  action: 'display' | 'email';
-  acknowledged: string | null;
-  relatedTo: Record<string, CalendarRelation> | null;
-}
+export type CalendarEventAlert = JmapCalendarEventAlert;
 
-export interface CalendarOffsetTrigger {
-  '@type': 'OffsetTrigger';
-  offset: string;
-  relativeTo: 'start' | 'end';
-}
+export type CalendarOffsetTrigger = JmapCalendarOffsetTrigger;
 
-export interface CalendarAbsoluteTrigger {
-  '@type': 'AbsoluteTrigger';
-  when: string;
-}
+export type CalendarAbsoluteTrigger = JmapCalendarAbsoluteTrigger;
 
-export interface CalendarLocation {
-  '@type': 'Location';
-  name: string;
-  description: string | null;
-  locationTypes: Record<string, boolean> | null;
-  coordinates: string | null;
-  timeZone: string | null;
-  links: Record<string, CalendarLink> | null;
-  relativeTo: 'start' | 'end' | null;
-}
+export type CalendarLocation = JmapCalendarLocation;
 
-export interface CalendarVirtualLocation {
-  '@type': 'VirtualLocation';
-  name: string | null;
-  description: string | null;
-  uri: string;
-  features: Record<string, boolean> | null;
-}
+export type CalendarVirtualLocation = JmapCalendarVirtualLocation;
 
-export interface CalendarLink {
-  '@type': 'Link';
-  /** A link points either to a URL or to a blob the server stores (JSCalendar 2.0). */
-  href?: string;
-  blobId?: string;
-  cid: string | null;
-  contentType: string | null;
-  size: number | null;
-  rel: string | null;
-  display: string | null;
-  title: string | null;
-}
+export type CalendarLink = JmapCalendarLink;
 
-export interface CalendarRelation {
-  '@type': 'Relation';
-  relation: Record<string, boolean> | null;
-}
+export type CalendarRelation = JmapCalendarRelation;
 
-export interface CalendarTask {
-  id: string;
-  calendarIds: Record<string, boolean>;
-  '@type': 'Task';
-  uid: string;
-  title: string;
-  description: string;
-  due: string | null;
-  start: string | null;
-  duration: string | null;
-  timeZone: string | null;
-  showWithoutTime: boolean;
-  progress: 'needs-action' | 'in-process' | 'completed' | 'cancelled';
-  progressUpdated?: string | null;
-  priority: number;
-  privacy: 'public' | 'private' | 'secret';
-  keywords: Record<string, boolean> | null;
-  categories: Record<string, boolean> | null;
-  color: string | null;
-  created: string | null;
-  updated: string;
-  recurrenceRules: CalendarRecurrenceRule[] | null;
+export interface CalendarTask extends JmapTask {
   /** Client-only, on an occurrence the calendar expanded: its LocalDateTime key in the series' recurrenceOverrides. */
   recurrenceId?: string;
   /** Client-only, on an occurrence the calendar expanded: the id of the task it repeats. */
   seriesId?: string;
   recurrenceOverrides?: Record<string, Partial<CalendarTask> & { excluded?: boolean }> | null;
-  // While on, Stalwart 1.0 fills the calendar's default alerts into `alerts`.
-  useDefaultAlerts?: boolean;
-  alerts: Record<string, CalendarEventAlert> | null;
-  relatedTo: Record<string, CalendarRelation> | null;
-  links?: Record<string, CalendarLink> | null;
   // Client-only, set on tasks from a shared calendar account. Their `id` and
   // `calendarIds` are namespaced `accountId:id` like shared events.
   originalId?: string;
@@ -951,125 +544,15 @@ export interface CalendarTask {
   localAccountId?: string;
 }
 
-/**
- * A ParticipantIdentity (draft-ietf-jmap-calendars §6): one of the calendar
- * addresses the user may act as when organising or replying to events. The
- * server derives them from the account's addresses; the default one is what
- * new invitations are sent from.
- */
-export interface CalendarParticipantIdentity {
-  id: string;
-  name: string;
-  /** `mailto:` URI of the scheduling address. */
-  calendarAddress: string;
-  isDefault: boolean;
-}
+export type CalendarParticipantIdentity = JmapCalendarParticipantIdentity;
 
-export interface CalendarEventNotification {
-  id: string;
-  created: string;
-  changedBy: {
-    name: string;
-    email: string;
-    principalId: string | null;
-    scheduleId: string | null;
-  };
-  comment: string | null;
-  type: 'created' | 'updated' | 'destroyed';
-  calendarEventId: string;
-  isDraft: boolean;
+export interface CalendarEventNotification extends JmapCalendarEventNotification {
   event?: CalendarEvent;
-  eventPatch?: Record<string, unknown>;
 }
 
-export interface CalendarEventFilter {
-  /**
-   * A FilterOperator (RFC 8620 §5.5) sets these and no property keys:
-   * Stalwart rejects a filter that mixes the two.
-   */
-  operator?: 'AND' | 'OR' | 'NOT';
-  conditions?: CalendarEventFilter[];
-  inCalendars?: string[];
-  /** One calendar: what Stalwart (0.16 and 1.0) takes; 0.16 refuses `inCalendars`. */
-  inCalendar?: string;
-  after?: string;
-  before?: string;
-  text?: string;
-  title?: string;
-  description?: string;
-  location?: string;
-  owner?: string;
-  attendee?: string;
-  participationStatus?: string;
-  uid?: string;
-  types?: string[];
-}
+export type CalendarEventFilter = JmapCalendarEventFilter;
 
-// JMAP Push Notification Types (RFC 8620 Section 7)
-
-export interface StateChange {
-  '@type': 'StateChange';
-  changed: {
-    [accountId: string]: {
-      Email?: string;
-      Mailbox?: string;
-      Thread?: string;
-      EmailDelivery?: string;
-      EmailSubmission?: string;
-      Identity?: string;
-      ContactCard?: string;
-      AddressBook?: string;
-      Calendar?: string;
-      CalendarEvent?: string;
-      SieveScript?: string;
-      ShareNotification?: string;
-      CalendarEventNotification?: string;
-    };
-  };
-}
-
-/**
- * A ShareNotification (RFC 9670 §3): someone changed this user's rights on
- * one of their collections. `oldRights` null = newly shared, `newRights`
- * null = access revoked.
- */
-export interface ShareNotification {
-  id: string;
-  created: string;
-  changedBy: { name: string; email: string | null; principalId: string | null };
-  objectType: 'Mailbox' | 'Calendar' | 'AddressBook' | 'FileNode' | string;
-  objectAccountId: string;
-  objectId: string;
-  name: string;
-  oldRights: Record<string, boolean> | null;
-  newRights: Record<string, boolean> | null;
-}
-
-// draft-ietf-jmap-emailpush EmailPushConfig: the server evaluates `filter`
-// against every newly delivered message and only pushes when it matches, so a
-// client can keep spam (Junk) out of its push channel server-side. Keyed by
-// account id on PushSubscription.emailPush.
-export interface EmailPushConfig {
-  filter: Record<string, unknown> | null;
-  properties: string[];
-  urgency?: 'very-low' | 'low' | 'normal' | 'high';
-}
-
-export interface PushSubscription {
-  id: string;
-  deviceClientId: string;
-  url: string;
-  keys: {
-    p256dh: string;
-    auth: string;
-  } | null;
-  expires: string | null;
-  types: string[] | null;
-  // Only present when the server advertises urn:ietf:params:jmap:emailpush
-  // and the property was requested; null when the subscription has no
-  // per-account delivery filter.
-  emailPush?: Record<string, EmailPushConfig> | null;
-}
+export type ShareNotification = JmapShareNotification;
 
 // For tracking last known states
 /**
@@ -1088,40 +571,11 @@ export interface CollectionChanges {
   updatedProperties: string[] | null;
 }
 
-export interface AccountStates {
-  [accountId: string]: {
-    Email?: string;
-    Mailbox?: string;
-    Thread?: string;
-  };
-}
-
 // JMAP FileNode types (draft-ietf-jmap-filenode / Stalwart implementation)
 
-export type FileNodeType = 'file' | 'directory' | 'symlink';
+export type FileNodeType = JmapFileNodeType;
 
-export interface FileNode {
-  id: string;
-  parentId: string | null;
-  name: string;
-  type: string; // "d" for directory, MIME type for files
-  // Returned by Stalwart 0.16.6+; 1.0 adds symlinks. Read it through
-  // fileNodeKind(), and never send it in FileNode/set.
-  nodeType?: FileNodeType;
-  blobId: string | null;
-  size: number;
-  created: string;
-  // Last content/metadata change, server-maintained. The property is named
-  // `modified` in draft-ietf-jmap-filenode and in Stalwart - there is no
-  // `updated` on a FileNode. Asking for the wrong name silently yields
-  // undefined, which made the UI show the creation date forever (#700).
-  modified: string;
-  // JMAP Sharing (RFC 9670). Populated only when the server advertises the
-  // filenode capability and the properties are explicitly requested. A node is
-  // shared-out when `shareWith` has entries; `myRights` describes what the
-  // viewer may do (always full rights on owned nodes).
-  myRights?: FileNodeRights;
-  shareWith?: Record<string, FileNodeRights> | null;
+export interface FileNode extends JmapFileNode {
   // True when this node was fetched from another principal's account that was
   // shared with the logged-in user (mirrors Calendar.isShared / AddressBook.isShared).
   isShared?: boolean;
@@ -1138,21 +592,9 @@ export interface FileNode {
   localAccountId?: string;
 }
 
-// FileNode rights as defined by Stalwart's JmapSharedObject implementation.
-export interface FileNodeRights {
-  mayRead: boolean;
-  mayAddChildren: boolean;
-  mayRename: boolean;
-  mayDelete: boolean;
-  mayModifyContent: boolean;
-  mayShare: boolean;
-}
+export type FileNodeRights = JmapFileNodeRights;
 
-export interface FileNodeFilter {
-  parentId?: string | null;
-  name?: string;
-  type?: string;
-}
+export type FileNodeFilter = JmapFileNodeFilter;
 
 // Unified mailbox virtual IDs and types
 export const UNIFIED_INBOX = '__unified_inbox__';

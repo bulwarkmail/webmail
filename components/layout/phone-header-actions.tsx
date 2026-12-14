@@ -11,7 +11,7 @@ import { AppSidePanelPhoneButton } from "@/components/plugins/app-side-panel";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useIsDesktop, useIsMobile } from "@/hooks/use-media-query";
 import { openCommandPalette } from "@/lib/app-commands";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import {
   NotificationSheet,
   formatBadgeCount,

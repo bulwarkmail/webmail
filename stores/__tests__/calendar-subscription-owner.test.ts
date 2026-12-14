@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { subscriptionOwner, useCalendarStore } from '@/stores/calendar-store';
+import { useCalendarStore } from '@/stores/calendar-store';
+import { subscriptionOwner } from '@/stores/calendar/calendar-kinds';
 
 // A persisted iCal subscription was matched to an account by its bare JMAP
 // account id - or not at all for subscriptions from older builds - and its

@@ -135,10 +135,6 @@ export function keepDiscarded(payload: ComposePopoutPayload, login: string | nul
   return token;
 }
 
-export function hasDiscarded(token: string): boolean {
-  return kept.has(token);
-}
-
 /**
  * Undo: the draft back in Drafts, and quick compose open again with what was thrown
  * away. False when there's nothing (any more) to bring back, or no window opened.
@@ -193,9 +189,4 @@ export async function notifyDiscarded(token: string, subject: string, labels: Di
   } catch {
     return false;
   }
-}
-
-/** For tests. */
-export function forgetAllDiscarded(): void {
-  for (const token of [...kept.keys()]) forget(token, false);
 }

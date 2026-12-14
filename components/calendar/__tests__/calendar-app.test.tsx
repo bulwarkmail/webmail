@@ -3,11 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { readLocalSettingStamps, useSettingsStore } from '@/stores/settings-store';
+import { readLocalSettingStamps } from '@/stores/settings-sync';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useTaskStore } from '@/stores/task-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
+import { useAccountStore } from '@/stores/account-store';
+import { savePendingWebcal } from '@/lib/protocol-handlers/session';
 
 // The whole calendar page, with the shell around it stubbed out and the
 // stores holding a fixed set of calendars and events.
@@ -29,6 +32,13 @@ vi.mock('@/components/plugins/app-top-banner-slot', () => ({ AppTopBannerSlot: (
 vi.mock('@/hooks/use-refresh-gesture', () => ({ useRefreshGesture: () => ({ indicator: null }) }));
 vi.mock('@/hooks/use-calendar-push-refresh', () => ({ useCalendarPushRefresh: () => {} }));
 vi.mock('@/hooks/use-account-principal-emails', () => ({ useAccountPrincipalEmails: () => [] }));
+// One router for the whole page, so a test can see where it was sent.
+const router = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }));
+vi.mock('@/i18n/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/en',
+  Link: ({ children }: { children: React.ReactNode }) => children,
+}));
 const config = vi.hoisted(() => ({ demoMode: false }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => config }));
 const lite = vi.hoisted(() => ({ on: false }));
@@ -37,7 +47,8 @@ vi.mock('@/lib/lite', async (importOriginal) => ({
   get IS_LITE() { return lite.on; },
 }));
 
-import { CalendarApp, PHONE_VIEW_KEY } from '../calendar-app';
+import { CalendarApp } from '../calendar-app';
+import { PHONE_VIEW_KEY } from '../use-calendar-view-mode';
 import { useRegisteredCommandGroups } from '@/lib/command-registry';
 import { interceptLeave } from '@/lib/leave-guard';
 
@@ -1203,5 +1214,65 @@ describe('CalendarApp sidebar drawer', () => {
     fireEvent.click(scrim);
     expect(drawer()).toHaveAttribute('inert');
     expect(document.activeElement).toBe(menu());
+  });
+});
+
+// Two zones that change their clocks on different nights: a machine set to
+// one of them reads the other's two grid hours as two hours of its own.
+it.each([
+  ['Europe/Berlin', 29],
+  ['America/New_York', 8],
+])('uses the selected grid hours in the display zone when saving a quick event (%s)', async (zone, day) => {
+  const { timeZone, defaultEventLength, calendarLimitHours } = useSettingsStore.getState();
+  useSettingsStore.setState({ timeZone: zone, defaultEventLength: 120, calendarLimitHours: false });
+  useCalendarStore.setState({ selectedDate: new Date(2026, 2, day), viewMode: 'day' });
+  store.createEvent.mockClear();
+  const app = renderApp();
+  const date = `2026-03-${String(day).padStart(2, '0')}`;
+  try {
+    const column = document.querySelector(`[data-time-column="${date}"]`)!;
+    fireEvent.doubleClick(column.querySelectorAll('[data-slot]')[1]);
+    const quick = await screen.findByRole('dialog', { name: 'quick_create.aria_label' });
+    fireEvent.click(within(quick).getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(store.createEvent).toHaveBeenCalledOnce());
+    expect(store.createEvent.mock.calls[0][1]).toMatchObject({
+      start: `${date}T01:00:00`, timeZone: zone, duration: 'PT1H',
+    });
+  } finally {
+    app.unmount();
+    useSettingsStore.setState({ timeZone, defaultEventLength, calendarLimitHours });
+  }
+});
+
+describe('a webcal link opened on an account without calendars', () => {
+  it('offers the logins that have calendars instead of going back to mail', async () => {
+    const withCalendars = { ...client, supportsCalendars: () => true };
+    const auth = useAuthStore.getState();
+    const accounts = useAccountStore.getState().accounts;
+    useAuthStore.setState({
+      client: { ...client, supportsCalendars: () => false } as never,
+      getAllConnectedClients: () => new Map([['work', withCalendars], ['home', withCalendars]]) as never,
+    });
+    useAccountStore.setState({
+      accounts: [
+        { id: 'acc', isConnected: true }, { id: 'work', isConnected: true }, { id: 'home', isConnected: true },
+      ] as never,
+    });
+    useCalendarStore.setState({ supportsCalendar: false, calendars: [] } as never);
+    savePendingWebcal({
+      originalUrl: 'webcal://example.com/team.ics',
+      subscriptionUrl: 'https://example.com/team.ics',
+      suggestedName: 'Team',
+    });
+    router.push.mockClear();
+    const app = renderApp();
+    try {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      expect(router.push).not.toHaveBeenCalledWith('/');
+    } finally {
+      app.unmount();
+      useAuthStore.setState({ client: auth.client, getAllConnectedClients: auth.getAllConnectedClients });
+      useAccountStore.setState({ accounts });
+    }
   });
 });

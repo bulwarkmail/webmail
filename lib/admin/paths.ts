@@ -58,18 +58,18 @@ export function getStatePath(filename: string): string {
   return path.join(getStateDir(), filename);
 }
 
-export async function ensureConfigDir(): Promise<void> {
-  const dir = getConfigDir();
+async function ensureDir(dir: string): Promise<void> {
   if (!existsSync(dir)) {
     await mkdir(dir, { recursive: true });
   }
 }
 
+export async function ensureConfigDir(): Promise<void> {
+  await ensureDir(getConfigDir());
+}
+
 export async function ensureStateDir(): Promise<void> {
-  const dir = getStateDir();
-  if (!existsSync(dir)) {
-    await mkdir(dir, { recursive: true });
-  }
+  await ensureDir(getStateDir());
 }
 
 // ─── Read-only mode ─────────────────────────────────────────────────────────

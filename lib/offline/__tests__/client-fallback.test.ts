@@ -212,8 +212,10 @@ describe('what the store answers and is told', () => {
     server.mailboxes.set('sent', { id: 'sent', role: 'sent' });
     const error = await client.sendEmail(['bob@example.org'], 'Hi', 'Body', undefined, undefined, 'i1', 'alice@example.org').catch((e: unknown) => e) as Error;
     // The connection broke: "may have gone", not a refusal, and not "never started".
-    expect(error).toBeInstanceOf(TypeError);
-    expect(error.message).toBe('Failed to fetch');
+    expect(error.name).toBe('SendUnconfirmedError');
+    const reason = (error as Error & { reason?: Error }).reason;
+    expect(reason).toBeInstanceOf(TypeError);
+    expect(reason?.message).toBe('Failed to fetch');
     stop();
   });
 

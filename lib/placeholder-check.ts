@@ -2,6 +2,8 @@
 // placeholders, bracketed fill-ins that AI drafts and copied templates leave
 // behind, and markers like TODO.
 
+import { escapeRegExp } from './escape-regexp';
+
 // Template syntax, as in template-utils. Spaces inside the braces are allowed
 // because templates pasted from other tools often have them. This runs on
 // the message's text, so a default may hold "<" and ">".
@@ -35,7 +37,6 @@ export interface PlaceholderWords {
   unfinished?: unknown;
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const alternation = (words: string[]) => words.map(escapeRegExp).join('|');
 
 // The lists come from locale files that contributors edit, so anything that

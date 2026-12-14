@@ -1,4 +1,54 @@
 {
+  "policy_impact": {
+    "title": "Stima il numero di account interessati",
+    "description": "Inserisci un account per riga, seguito dagli indirizzi dei suoi gruppi. Separa gli indirizzi con spazi o virgole. Sono consentiti fino a 5.000 righe e 512 KiB di testo. Bulwark analizza solo questo campione nel browser. Quando chiudi questa sezione, il campione viene cancellato.",
+    "sample": "Indirizzi degli account e dei gruppi",
+    "estimate": "Stima l’impatto",
+    "clear": "Cancella campione",
+    "cancel": "Annulla",
+    "failed": "Impossibile calcolare l’impatto. Controlla il campione e riprova.",
+    "limit": "Usa al massimo 5.000 righe e 512 KiB di testo.",
+    "duplicate": "Account duplicato alla riga {line}. Riunisci i suoi gruppi su una sola riga.",
+    "invalid": "Controlla gli indirizzi alla riga {line}. Ogni riga deve includere l’indirizzo di un account e può contenere fino a 4.096 caratteri.",
+    "empty": "Inserisci almeno un account.",
+    "result": "Le impostazioni effettive cambierebbero per {affected} dei {total} account del campione."
+  },
+  "guest_schedule": {
+    "loading": "Caricamento…",
+    "duration": "{minutes} min. Gli orari sono indicati nel fuso orario {zone}.",
+    "poll": "Sondaggio per fissare una riunione",
+    "closed": "Le votazioni sono chiuse.",
+    "unavailable": "Sondaggio non disponibile. Controlla l’invito o riprova più tardi.",
+    "deadline": "Termine per votare: {date}",
+    "saved": "Voto salvato. Puoi modificarlo fino alla chiusura delle votazioni.",
+    "failed": "Impossibile salvare il voto. Controlla se il sondaggio è ancora aperto.",
+    "yes": "Disponibile",
+    "prefer": "Preferito",
+    "no": "Non disponibile",
+    "save": "Salva voto",
+    "booking": "Richiesta di appuntamento",
+    "inactive": "Questa richiesta non è più attiva. Usa il link originale o contatta l’organizzatore.",
+    "limit": "Limite di richieste raggiunto. Riprova più tardi.",
+    "conflict": "L’orario o la richiesta sono cambiati. Aggiorna la pagina per vedere le opzioni attuali.",
+    "invalid": "Controlla l’indirizzo email e l’orario.",
+    "paused": "Pagina o richiesta non disponibile. Conserva questo link e chiedi all’organizzatore di aggiornare le sue pagine di prenotazione.",
+    "withdrawn": "Richiesta ritirata.",
+    "offline": "Impossibile caricare la richiesta. Controlla il link e riprova.",
+    "approved": "Approvata dall’organizzatore",
+    "pending": "In attesa di approvazione",
+    "receipt": "Salva l’indirizzo di questa pagina privata per controllare la richiesta. Chiunque abbia il link può gestire una richiesta in sospeso.",
+    "wait": "Attendi l’invito del calendario. Per modificare o annullare l’appuntamento, rispondi all’invito.",
+    "another": "Scegli un altro orario",
+    "choose": "Scegli l’orario da richiedere",
+    "email": "Indirizzo email per ricevere l’invito",
+    "approval": "L’organizzatore deve approvare la richiesta prima di inviarti un invito.",
+    "change": "Modifica richiesta",
+    "request": "Richiedi appuntamento",
+    "empty": "Nessun altro orario disponibile.",
+    "confirm": "Conferma il ritiro",
+    "withdraw": "Ritira richiesta",
+    "refresh": "Aggiorna"
+  },
   "meta_description": "Webmail self-hosted per posta, calendario, contatti e file, basato su JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +156,6 @@
     "reason_max": "Sei stato disconnesso perché la sessione ha raggiunto la durata massima di {hours, plural, one {# ora} other {# ore}}.",
     "drafts_not_saved": "Non è stato possibile salvare come bozze uno o più messaggi aperti.",
     "seconds_left": "{seconds, plural, one {Manca # secondo} other {Mancano # secondi}}"
-  },
-  "totp_reauth": {
-    "title": "Sessione scaduta",
-    "description": "Il codice a due fattori è cambiato. Inserisci un nuovo codice dall'app di autenticazione per continuare.",
-    "oauth_hint": "Per non ricevere più questa richiesta, chiedi all'amministratore di attivare l'accesso con OAuth (l'OAuth integrato di Stalwart o un provider di identità esterno).",
-    "code_label": "Codice di autenticazione",
-    "verify": "Verifica"
   },
   "ux_p3_words": {
     "appearance_description": "Cambia l'aspetto di {appName}.",
@@ -519,6 +562,7 @@
     "save_pending": "Non ancora salvato. Bulwark riproverà quando il server risponde."
   },
   "email_viewer": {
+    "copy_link_address": "Copia indirizzo link",
     "read_receipt": {
       "prompt": "Il mittente richiede una conferma di lettura:",
       "send": "Invia conferma",
@@ -1067,6 +1111,7 @@
     "pick_required": "Scegli una classificazione",
     "required_hint": "La tua organizzazione richiede una classificazione.",
     "required_toast": "Scegli una classificazione prima di inviare.",
+    "encryption_required": "Questa etichetta richiede la cifratura. Attiva la cifratura S/MIME o OpenPGP durante la composizione.",
     "quick_reply_needs_label": "Questa risposta richiede una classificazione. Sceglila qui, poi invia.",
     "forward_needs_label": "È richiesta una classificazione. Inoltra il messaggio dall'editor.",
     "received_hint": "Impostata dal programma di posta del mittente. Chiunque può impostare una classificazione, quindi non prova nulla."
@@ -1183,6 +1228,7 @@
     "attachment_too_large": "\"{name}\" supera la dimensione consentita dal server ({max} per file)",
     "attachments_total_too_large": "Gli allegati supererebbero il limite del server di {max} per messaggio",
     "send_failed": "Invio dell'e-mail non riuscito",
+    "send_changed_while_sending": "Il messaggio è cambiato durante l'invio. Controllalo e invialo di nuovo.",
     "smime_sign_on": "Firma S/MIME attivata",
     "smime_sign_off": "Firma S/MIME disattivata",
     "smime_encrypt_on": "Cifratura S/MIME attivata",
@@ -5353,6 +5399,11 @@
       "add_title": "Aggiungi titolo",
       "more_options": "Altre opzioni"
     },
+    "resources": {
+      "title": "Sale e risorse",
+      "capacity": "Capienza",
+      "note": "Invia un invito. La prenotazione è confermata quando la risorsa accetta."
+    },
     "nav_prev": "Precedente",
     "nav_next": "Successivo",
     "import": {
@@ -7986,6 +8037,11 @@
     "failed": "Windows Hello non ha sbloccato l'app. Inserisci il PIN.",
     "gone": "Windows Hello non sblocca più l'app su questo computer. Inserisci il PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Alcuni elementi sono stati bloccati con una crittografia meno recente perché una parte dell'app non è stata caricata. Ora sono di nuovo aperti.",
+    "pin_change_code_missing": "Il PIN non è stato modificato perché una parte dell'app non è stata caricata. Controlla la connessione e riprova.",
+    "vault_busy": "Un'altra finestra sta usando il blocco dell'app. Riprova tra un momento."
+  },
   "uxs_general": {
     "time_zone_common": "Fusi orari comuni",
     "time_zone_all": "Tutti i fusi orari",
@@ -8700,6 +8756,15 @@
     "help": "I superutenti di questo server accedono alla dashboard di amministrazione senza la password di amministratore, come quelli del server JMAP principale. Attivalo solo per un server che gestisci tu."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Accesso delegato",
+      "title": "Sessioni di amministrazione",
+      "scope": "Verranno chiuse solo le sessioni selezionate del pannello di Bulwark. Le sessioni di posta e del provider di identità resteranno aperte.",
+      "retry": "Aggiorna per verificare le sessioni aperte.",
+      "ended": "Sessioni chiuse",
+      "current": "Questa sessione",
+      "active": "Ultima attività"
+    },
     "nav": {
       "groups": {
         "organisation": "Utenti",
@@ -8785,7 +8850,8 @@
           "push-relays": "Relay push",
           "recipient-directory": "Rubrica destinatari",
           "sidebar-apps": "App predefinite della barra laterale",
-          "restrictions": "Impostazioni bloccate"
+          "restrictions": "Impostazioni bloccate",
+          "simulation": "Simulazione dei criteri"
         },
         "organisation": {
           "scopes": "Domini e gruppi",
@@ -8824,6 +8890,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendari aziendali",
+          "resources": "Sale e risorse",
           "free-busy": "Condivisione disponibilità",
           "out-of-office": "Assenza"
         },

@@ -16,12 +16,13 @@
  */
 
 import { configManager } from '@/lib/admin/config-manager';
-import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { fetchPublicUrl, type PublicFetchResponse } from '@/lib/security/url-guard';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';
 import { acquireStoredCredential, refusedCredentialResponse } from '@/lib/stalwart/stored-credential-budget';
 import { serverSideJmapUrl } from '@/lib/stalwart/internal-url';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
 
 const MAX_REDIRECTS = 5;
 /** Deadline for one upstream request when the caller sets none. */
@@ -29,12 +30,8 @@ export const UPSTREAM_TIMEOUT_MS = 30_000;
 
 export async function isTrustedJmapServerUrl(serverUrl: string): Promise<boolean> {
   await configManager.ensureLoaded();
-  const configuredServerUrl =
-    configManager.get<string>('jmapServerUrl', '') ||
-    process.env.JMAP_SERVER_URL ||
-    process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-    '';
-  const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  const configuredServerUrl = configuredJmapServerUrl();
+  const serverList = configuredJmapServers();
   return resolveTrustedJmapUrl(serverUrl, configuredServerUrl, serverList) !== null;
 }
 

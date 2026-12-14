@@ -4,7 +4,7 @@ import type { TemplateSaveResult, TemplateSource } from '@/lib/templates/templat
 import type { TemplateData } from '@/lib/templates/template-reducer';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { deleteTeamTemplate, saveTeamTemplate } from '@/lib/templates/team-templates';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountTemplatesStore, type LocalOnlyReason } from '@/stores/account-templates-store';
 
