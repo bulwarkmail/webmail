@@ -192,12 +192,7 @@ describe('NotificationSettings - mailboxes shared by ACL', () => {
     const { findByText } = render(<NotificationSettings />);
 
     await findByText('push.shared_mailboxes_no_push');
-    // The identities tell the user's groups apart on Stalwart 0.16.
-    expect(webPush.mailAccountsWithoutPush).toHaveBeenCalledWith(
-      fakeClient,
-      ['acct-group', 'acct-acl'],
-      ['me@example.com', 'team@example.com'],
-    );
+    expect(webPush.mailAccountsWithoutPush).toHaveBeenCalledWith(fakeClient, ['acct-group', 'acct-acl']);
   });
 
   it('says nothing when every shared mailbox is covered', async () => {

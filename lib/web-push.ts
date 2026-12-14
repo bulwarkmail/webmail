@@ -6,7 +6,7 @@
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { isDesktopApp } from '@/lib/desktop/bridge';
-import type { AccountInfo, Mailbox } from '@/lib/jmap/types';
+import type { Mailbox } from '@/lib/jmap/types';
 import type { EmailPushConfig } from '@/lib/jmap/core/push-subscriptions';
 import { isJmapSetError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { WebPushStepError } from '@/lib/web-push-errors';
@@ -36,7 +36,6 @@ const SUBSCRIPTION_ID_PREFIX = 'bulwark.push.subscriptionId.v1.';
 // JMAP account ids the server refused in this account's emailPush map (see
 // emailPushFallbacks). Left out of the map from then on, so a refusal isn't
 // provoked again on every page load. Re-register and disable clear it.
-const EMAIL_PUSH_REFUSED_PREFIX = 'bulwark.push.emailPushRefused.v1.';
 
 function deviceClientIdKey(accountId: string): string {
   return DEVICE_CLIENT_ID_PREFIX + accountId;
@@ -62,10 +61,6 @@ function endpointKey(accountId: string): string {
   return ENDPOINT_PREFIX + accountId;
 }
 
-function emailPushRefusedKey(accountId: string): string {
-  return EMAIL_PUSH_REFUSED_PREFIX + accountId;
-}
-
 
 // Re-exported for callers that already import the relay default from here.
 // The relay list itself lives in lib/push-relays.ts.
@@ -82,18 +77,12 @@ const SUBSCRIPTION_REFRESH_THRESHOLD_DAYS = 7;
 // In-app sync uses a separate StateChange channel and is unaffected.
 const PUSH_TYPES = ['EmailDelivery'] as const;
 
-// With a delivery filter, new mail comes as EmailPush items, and Stalwart 1.0.3
-// and later send those whatever `types` says. Saving a draft is an Email/set,
-// which bumps the EmailDelivery state, and that goes out as a plain
-// StateChange: with EmailDelivery in `types` every autosave woke the device
-// (#1650). A subscription created with an empty list gets no StateChange at
-// all on 1.0.3 and later.
-//
-// Before 1.0.3 the empty list means something else: on create the server fills
-// in every type, and emptied by an update it drops the EmailPush items too, so
-// nothing would come. The session doesn't say which version answers. So the
-// list goes out empty only on create, is read back, and is set to
-// EmailDelivery when the server filled it in. An update never empties it.
+// With a delivery filter, new mail comes as EmailPush items, and Stalwart sends
+// those whatever `types` says. Saving a draft is an Email/set, which bumps the
+// EmailDelivery state, and that goes out as a plain StateChange: with
+// EmailDelivery in `types` every autosave woke the device (#1650). A
+// subscription created with an empty list gets no StateChange at all. The
+// list goes out empty on create; an update keeps what the subscription has.
 //
 // Subscriptions made before this have EmailDelivery and are replaced once per
 // browser and account; this key says the empty list was tried here.
@@ -103,8 +92,8 @@ function emptyTypesTriedKey(accountId: string): string {
   return EMPTY_TYPES_TRIED_PREFIX + accountId;
 }
 
-// The types a refresh keeps: an empty list only where the server kept it empty
-// on create and the filter is still wanted.
+// The types a refresh keeps: an empty list only where the subscription has one
+// and the filter is still wanted.
 function refreshTypes(
   current: readonly string[] | null | undefined,
   desiredEmailPush: Record<string, EmailPushConfig> | null,
@@ -112,20 +101,7 @@ function refreshTypes(
   return desiredEmailPush !== null && Array.isArray(current) && current.length === 0 ? [] : PUSH_TYPES;
 }
 
-// Before 1.0.3 the empty list comes back as every type: narrow it to the
-// deliveries at once. Should that fail, the next refresh does it.
-async function narrowFilledInTypes(client: IJMAPClient, id: string): Promise<void> {
-  try {
-    const stored = (await client.listPushSubscriptions()).find((s) => s.id === id);
-    if (stored && Array.isArray(stored.types) && stored.types.length > 0 && !sameTypes(stored.types, PUSH_TYPES)) {
-      await client.updatePushSubscription(id, { types: [...PUSH_TYPES] });
-    }
-  } catch {
-    // Left for the next refresh.
-  }
-}
-
-// draft-ietf-jmap-emailpush (Stalwart >= 0.16.16). `EmailDelivery` alone
+// draft-ietf-jmap-emailpush. `EmailDelivery` alone
 // still fires for every ingested message - including spam the server files
 // straight into Junk - because the server can't know which folders a client
 // cares about. With `emailPush` the server evaluates a per-account filter
@@ -174,9 +150,8 @@ export function serverSupportsEmailPush(client: IJMAPClient): boolean {
  * Only the primary account and the accounts that list emailpush in their
  * accountCapabilities go in the map. Stalwart fans a subscription out to the
  * user's own account and their groups only, and refuses the whole map as
- * `forbidden` when it names a mailbox shared by ACL. 1.0 lists emailpush on
- * exactly those accounts; 0.16.16 to 0.16.23 list it on every account, and
- * enableWebPush narrows the map when the server refuses it.
+ * `forbidden` when it names a mailbox shared by ACL. It lists emailpush on
+ * exactly those accounts.
  *
  * Muted accounts and folders (#1169) are cut out of the same filter. In the
  * default mode a muted folder joins Junk in the "not only in" list; a muted
@@ -290,89 +265,22 @@ function sameEmailPush(
   return normalizeEmailPush(a) === normalizeEmailPush(b);
 }
 
-// RFC 9670. Stalwart 1.0 lists it in every account's accountCapabilities,
-// 0.16 in none.
-const PRINCIPALS_OWNER_CAPABILITY = 'urn:ietf:params:jmap:principals:owner';
-
-/**
- * Whether the account capabilities name the accounts a subscription reaches:
- * Stalwart 1.0 lists emailpush on the user's own account and their groups
- * only. 0.16.16 to 0.16.23 list it on every account, ACL shares included, and
- * 0.16.6 to 0.16.15 on none, so there the client has to work it out.
- */
-function emailPushCapabilityIsExact(client: IJMAPClient): boolean {
-  return client.hasAccountCapability(PRINCIPALS_OWNER_CAPABILITY, client.getAccountId());
-}
-
-// Stalwart marks the accounts a user owns - their own and the groups they
-// belong to - through the create flags of its per-account collection
-// capabilities: true there, false on accounts shared with them by ACL. A user
-// without calendars, contacts or files has none of the flags, so their groups
-// don't look owned either; ownGroupAccounts finds those on 0.16.
-const OWNERSHIP_FLAGS: ReadonlyArray<readonly [string, string]> = [
-  ['urn:ietf:params:jmap:calendars', 'mayCreateCalendar'],
-  ['urn:ietf:params:jmap:contacts', 'mayCreateAddressBook'],
-  ['urn:ietf:params:jmap:filenode', 'mayCreateTopLevelFileNode'],
-];
-
-function looksOwned(info: AccountInfo | null): boolean {
-  if (!info) return false;
-  if (info.isPersonal) return true;
-  if (info.isReadOnly) return false;
-  return OWNERSHIP_FLAGS.some(([urn, flag]) => {
-    const capability = info.accountCapabilities[urn] as Record<string, unknown> | undefined;
-    return capability?.[flag] === true;
-  });
-}
-
-/**
- * Which of `accountIds` are groups the user belongs to, as far as Stalwart
- * 0.16 shows it: it gives a group's members an identity for each of the
- * group's addresses and names the group's account after its address. An
- * account shared by ACL has neither. A group whose identity the member
- * deleted goes unrecognised.
- */
-function ownGroupAccounts(client: IJMAPClient, accountIds: Iterable<string>, identityEmails: Iterable<string>): Set<string> {
-  const addresses = new Set(Array.from(identityEmails, (email) => email.trim().toLowerCase()));
-  return new Set(Array.from(accountIds).filter((id) => {
-    const info = client.getAccountInfo(id);
-    return !!info && !info.isPersonal && addresses.has(info.name.trim().toLowerCase());
-  }));
-}
-
 /**
  * The emailPush maps to try, widest first. Stalwart refuses the whole map as
  * `forbidden` when it names an account the user neither owns nor belongs to
  * as a group member - a mailbox shared by ACL - and only fans a subscription
- * out to owned accounts anyway, so dropping the others loses nothing.
- *
- * On 1.0 the map already holds only the accounts the capabilities allow, so
- * the only fallback is the primary account, which is always accepted. 0.16
- * lists both kinds of account as isPersonal:false, isReadOnly:false, so its
- * first fallback keeps the groups the user's identities reveal and the
- * accounts that look owned (see OWNERSHIP_FLAGS), and its last the primary
- * account alone.
+ * out to owned accounts anyway, so dropping the others loses nothing. The
+ * map already holds only the accounts the capabilities allow, so the only
+ * fallback is the primary account, which is always accepted.
  */
-async function emailPushFallbacks(
+function emailPushFallbacks(
   client: IJMAPClient,
   desired: Record<string, EmailPushConfig>,
-): Promise<Record<string, EmailPushConfig>[]> {
+): Record<string, EmailPushConfig>[] {
   const primary = client.getAccountId();
-  const keep = (predicate: (id: string) => boolean) =>
-    Object.fromEntries(Object.entries(desired).filter(([id]) => id === primary || predicate(id)));
-  const steps = [keep(() => false)];
-  if (!emailPushCapabilityIsExact(client)) {
-    // Without the identities no group is recognised, as before.
-    const identities = await client.getIdentities().catch(() => []);
-    const groups = ownGroupAccounts(client, Object.keys(desired), identities.map((identity) => identity.email));
-    steps.unshift(keep((id) => groups.has(id) || looksOwned(client.getAccountInfo(id))));
-  }
-  const out = [desired];
-  for (const next of steps) {
-    // Only steps that actually drop an account are worth another round-trip.
-    if (Object.keys(next).length < Object.keys(out[out.length - 1]).length) out.push(next);
-  }
-  return out;
+  const primaryOnly = Object.fromEntries(Object.entries(desired).filter(([id]) => id === primary));
+  // Only a map that actually drops an account is worth another round-trip.
+  return Object.keys(primaryOnly).length < Object.keys(desired).length ? [desired, primaryOnly] : [desired];
 }
 
 /**
@@ -395,70 +303,23 @@ async function writeWithEmailPush<T>(
       // Only a refused map is worth retrying with a narrower one.
       if (!emailPush || !isJmapSetError(err) || jmapErrorType(err) !== 'forbidden') throw err;
       // The narrower maps are worked out only once the server refused one.
-      if (i === 0) attempts = await emailPushFallbacks(client, emailPush);
+      if (i === 0) attempts = emailPushFallbacks(client, emailPush);
       if (i === attempts.length - 1) throw err;
     }
   }
-}
-
-function readRefusedEmailPushAccounts(accountId: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(emailPushRefusedKey(accountId)) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Add the accounts the server dropped from `wanted` to reach `accepted`. */
-function rememberRefusedEmailPushAccounts(
-  accountId: string,
-  refusedBefore: string[],
-  wanted: Record<string, EmailPushConfig> | null,
-  accepted: Record<string, EmailPushConfig> | null,
-): void {
-  if (!wanted || !accepted) return;
-  const refusedNow = Object.keys(wanted).filter((id) => !(id in accepted));
-  if (refusedNow.length === 0) return;
-  localStorage.setItem(
-    emailPushRefusedKey(accountId),
-    JSON.stringify(Array.from(new Set([...refusedBefore, ...refusedNow]))),
-  );
-}
-
-function withoutAccounts(
-  config: Record<string, EmailPushConfig>,
-  accountIds: string[],
-): Record<string, EmailPushConfig> {
-  return Object.fromEntries(Object.entries(config).filter(([id]) => !accountIds.includes(id)));
 }
 
 /**
  * Which of `accountIds` (accounts the user sees mailboxes in) background
  * notifications don't reach: mailboxes others share with the user by ACL.
  * Stalwart only fans a subscription out to the user's own account and their
- * groups, whatever the emailPush map says, on every version.
- *
- * 1.0 leaves emailpush out of exactly those accounts' capabilities, and that
- * settles it. 0.16 doesn't say, so there it is the accounts the server refused
- * in the map and the ones that don't look owned, minus the groups the user's
- * identities (`identityEmails`) reveal: a group member without calendars,
- * contacts or files has no create flag to go by.
+ * groups, whatever the emailPush map says, and leaves emailpush out of
+ * exactly those accounts' capabilities.
  */
-export function mailAccountsWithoutPush(
-  client: IJMAPClient,
-  accountIds: Iterable<string>,
-  identityEmails: Iterable<string> = [],
-): string[] {
+export function mailAccountsWithoutPush(client: IJMAPClient, accountIds: Iterable<string>): string[] {
   const primary = client.getAccountId();
   const others = Array.from(new Set(accountIds)).filter((id) => id && id !== primary);
-  if (others.length === 0) return [];
-  if (emailPushCapabilityIsExact(client)) {
-    return others.filter((id) => !client.hasAccountCapability(EMAIL_PUSH_CAPABILITY, id));
-  }
-  const groups = ownGroupAccounts(client, others, identityEmails);
-  const refused = readRefusedEmailPushAccounts(primary);
-  return others.filter((id) => !groups.has(id) && (refused.includes(id) || !looksOwned(client.getAccountInfo(id))));
+  return others.filter((id) => !client.hasAccountCapability(EMAIL_PUSH_CAPABILITY, id));
 }
 
 export interface EnableWebPushParams {
@@ -734,8 +595,8 @@ async function pollVerificationCode(
   //
   // Stalwart hands out the lowest free subscription id, so one destroyed and
   // created again within the window (off and on again, or a retry) gets the same
-  // id. It takes that for a repeat and drops the verification for good, on 0.16.27
-  // and 1.0 alike (push.rs: `verified_id == subscription.id`). Any change to the
+  // id. It takes that for a repeat and drops the verification for good
+  // (push.rs: `verified_id == subscription.id`). Any change to the
   // subscription after the window makes it send one.
   const startedAt = Date.now();
   const timeoutAt = startedAt + VERIFICATION_TIMEOUT_MS;
@@ -935,15 +796,8 @@ async function enableWebPushForThisTab(
   // subscription", it would drop the key of a working registration and push
   // would read as off from then on.
   const existingSubs = await params.client.listPushSubscriptions();
-  // A forced re-registration re-learns which accounts the server accepts in
-  // the emailPush map.
-  if (params.forceRecreate) localStorage.removeItem(emailPushRefusedKey(accountId));
-  // On 1.0 the capabilities the map is built from already leave out every
-  // account the server refuses; a list remembered under 0.16 could only keep
-  // a group out.
-  const refusedBefore = emailPushCapabilityIsExact(params.client) ? [] : readRefusedEmailPushAccounts(accountId);
   const emailPush = serverSupportsEmailPush(params.client)
-    ? withoutAccounts(await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes), refusedBefore)
+    ? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
     : null;
   const subIdKey = subscriptionIdKey(accountId);
   const storedServerId = localStorage.getItem(subIdKey);
@@ -960,7 +814,6 @@ async function enableWebPushForThisTab(
       if (!params.forceRecreate && !emptyTypesUntried) {
         const refreshed = await refreshSubscriptionExpires(params.client, match, emailPush);
         if (refreshed) {
-          rememberRefusedEmailPushAccounts(accountId, refusedBefore, emailPush, refreshed.emailPush);
           // Unless it moved, which goes the other way, this is where it lives.
           if (!localStorage.getItem(relayBaseKey(accountId))) localStorage.setItem(relayBaseKey(accountId), relayBaseUrl);
           return { subscriptionId: storedServerId };
@@ -979,10 +832,7 @@ async function enableWebPushForThisTab(
 
   // Reap leftover subscriptions that would otherwise starve the new one's
   // verification. Stalwart emits only one PushVerification per account per
-  // ~60s; up to 0.16.13 it picks the first unverified subscription it stores,
-  // usually the oldest, so a single stale straggler blocks every fresh attempt
-  // - the symptom is the confusing "Timed out waiting for PushVerification"
-  // error (0.16.14 and later pick the newest). We can't read a subscription's
+  // ~60s, and every leftover takes one of the account's places. We can't read a subscription's
   // verified state or URL over JMAP (Stalwart hides both), only its
   // deviceClientId, so we decide what's safe to remove like this:
   //   - same deviceClientId as ours: a previous attempt from THIS browser,
@@ -1006,7 +856,7 @@ async function enableWebPushForThisTab(
   // Empty only when the filter covers every account the subscription fans out
   // to: one left out of the map gets its mail as an EmailDelivery state change.
   const typesFor = (filter: Record<string, EmailPushConfig> | null): string[] =>
-    emailPush !== null && filter === emailPush && refusedBefore.length === 0 ? [] : [...PUSH_TYPES];
+    emailPush !== null && filter === emailPush ? [] : [...PUSH_TYPES];
   if (emailPush !== null) localStorage.setItem(emptyTypesTriedKey(accountId), '1');
   const create = () => writeWithEmailPush(params.client, emailPush, (filter) =>
     params.client.createPushSubscription({
@@ -1033,7 +883,6 @@ async function enableWebPushForThisTab(
     created = await create();
   }
   const serverAssignedId = created.result;
-  rememberRefusedEmailPushAccounts(accountId, refusedBefore, emailPush, created.emailPush);
 
   try {
     const verificationCode = await pollVerificationCode(relayBaseUrl, deviceClientId, () =>
@@ -1046,7 +895,6 @@ async function enableWebPushForThisTab(
     await params.client.destroyPushSubscription(serverAssignedId).catch(() => undefined);
     throw err;
   }
-  if (typesFor(created.emailPush).length === 0) await narrowFilledInTypes(params.client, serverAssignedId);
   const previousRelay = localStorage.getItem(relayBaseKey(accountId));
   localStorage.setItem(subIdKey, serverAssignedId);
   localStorage.setItem(relayBaseKey(accountId), relayBaseUrl);
@@ -1128,8 +976,6 @@ async function disableWebPushForThisTab(params: DisableWebPushParams, accountId:
   localStorage.removeItem(relayBaseKey(accountId));
   localStorage.removeItem(endpointKey(accountId));
   await forgetRelayRegistration(accountId);
-  // Enabling again starts from the full emailPush map.
-  localStorage.removeItem(emailPushRefusedKey(accountId));
 
   if (deviceClientId) {
     // The relay this device registered with can differ from the current choice.
