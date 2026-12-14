@@ -15,7 +15,7 @@ import { InlineAppView } from "@/components/layout/inline-app-view";
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { EdgeDrawer } from "@/components/layout/edge-drawer";
 import { getEffectiveTimeZone } from "@/lib/timezone";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { IS_DESKTOP_BUILD } from "@/lib/desktop/flag";
 import { MvTopBar } from "@/components/layout/mv-top-bar";

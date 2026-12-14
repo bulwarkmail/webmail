@@ -13,6 +13,7 @@ import { prepareFetchedRows } from "@/stores/email/scheduled";
 import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { projectUnifiedCounts } from "@/stores/email/unified-projection";
+import { loginClient } from "@/stores/email/routing";
 
 /**
  * The Trash (or Junk) folders an unified empty clears: the user's own
@@ -68,6 +69,15 @@ function withoutEmptiedRows(state: EmailStore, isGone: (email: Email) => boolean
     totalEmails,
     hasMoreEmails: totalEmails > 0 && state.hasMoreEmails,
   };
+}
+
+/**
+ * Whether every account of a unified scope is still reached through its
+ * login's client. A scope built before a sign-out holds the signed-out
+ * logins' clients and counts, which the next session must not get.
+ */
+function isScopeConnected(accounts: UnifiedAccountClient[]): boolean {
+  return accounts.every((account) => loginClient(account.clientAccountId) === account.client);
 }
 
 export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'fetchUnifiedEmails' | 'loadMoreUnifiedEmails' | 'refreshUnifiedCounts' | 'emptyUnifiedMailbox' | 'fetchCrossView' | 'refreshCrossCounts' | 'exitUnifiedView'> {
@@ -160,6 +170,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     refreshUnifiedCounts: async (accounts) => {
+      if (!isScopeConnected(accounts)) return;
       try {
         // Store the scope and project live counters over it. The badges then track
         // the live mailbox lists via the store subscription (below), so subsequent
@@ -270,6 +281,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
     },
 
     refreshCrossCounts: (accounts) => {
+      if (!isScopeConnected(accounts)) return;
       try {
         set((state) => {
           const next = { ...state, unifiedScope: accounts };

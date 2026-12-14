@@ -6,7 +6,7 @@
  * report) aren't covered and need the server.
  *
  * A raw send counts only when it comes from the plugin whose onComposeSend
- * handler runs right now (lib/plugin-hooks.ts pluginRunsTakeOver) and is
+ * handler runs right now (lib/plugin-hook-bus.ts pluginRunsTakeOver) and is
  * for the identity of a takeover the composer opened.
  *
  * The takeover also carries what the composer set in the message's header
@@ -16,9 +16,9 @@
  */
 
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { stripCrossAccountIdentityPrefix } from '@/hooks/use-pro-multi-account-identities';
-import { pluginRunsTakeOver } from '@/lib/plugin-hooks';
+import { pluginRunsTakeOver } from '@/lib/plugin-hook-bus';
 import type { MessagePriority } from '@/lib/message-priority';
 
 /**

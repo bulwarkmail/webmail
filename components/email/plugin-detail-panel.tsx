@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { choiceFormat, usePersistedState, widthFormat } from "@/hooks/use-persisted-state";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { onPanelRequest } from "@/lib/plugin-sandbox/panel-requests";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginPanelToggle, panelLabelOf, panelShortcutOf } from "@/components/plugins/app-side-panel";
 import { ResizeHandle } from "@/components/layout/resize-handle";

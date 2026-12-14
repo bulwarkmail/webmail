@@ -3,7 +3,7 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Avatar } from '@/components/ui/avatar';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { insertMention, mentionCandidates, mentionQueryAt, type MentionCandidate, type PickedMention } from '@/lib/team-mailboxes/mentions';
 
 /** People the @ list shows at most. */

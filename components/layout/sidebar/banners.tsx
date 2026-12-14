@@ -10,7 +10,7 @@ import {
   Play,
   Loader2,
 } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import {
 } from "@/lib/keyword-nesting";
 import { IconButton } from "@/components/ui/icon-button";

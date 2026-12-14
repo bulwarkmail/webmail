@@ -14,7 +14,7 @@ import { useProTabStore } from "@/stores/pro-tab-store";
 import { useSearchHistoryStore } from "@/stores/search-history-store";
 import { PaletteResultRow } from "@/components/global-search/palette-result-row";
 import { SearchScopeChips } from "@/components/global-search/search-scope-chips";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export const PALETTE_LOCAL_LIMIT = 10;
 export const PALETTE_REMOTE_LIMIT = 25;

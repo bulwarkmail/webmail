@@ -21,7 +21,7 @@ import { AdminSessionLinksSkeleton, AdminSkeleton } from '@/components/boot-skel
 import { useSkeletonLabels } from '@/components/boot-skeleton/use-skeleton-labels';
 import { ADMIN_GROUPS, ADMIN_PAGE_ICONS as PAGE_ICONS } from './admin-page-icons';
 import { useAdminNavText } from './admin-nav-text';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { AdminLink } from './admin-link';
 import { AdminShellContext } from './shell-context';
 

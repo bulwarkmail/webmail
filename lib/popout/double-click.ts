@@ -1,4 +1,4 @@
-import type { MessageDoubleClick } from '@/stores/settings-store';
+import type { MessageDoubleClick } from '@/stores/settings-state';
 
 /**
  * Whether a double-click on a message in the list opens it in a window of

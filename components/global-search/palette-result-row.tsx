@@ -8,7 +8,7 @@ import { useBrandDomain } from "@/hooks/use-brand-domain";
 import { parseSearchSnippet, type SnippetSegment } from "@/lib/search-snippet";
 import type { GlobalSearchHit } from "@/lib/global-search/types";
 import { getContactDisplayName, getContactPhotoRef, getContactPrimaryEmail } from "@/stores/contact-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useHitSubtitle } from "./hit-subtitle";
 
 function MailSenderAvatar({ email }: { email: Extract<GlobalSearchHit, { kind: 'mail' }>['email'] }) {

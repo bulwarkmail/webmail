@@ -7,7 +7,7 @@ import { fileErrorKind, isPartialCopy } from "@/lib/file-errors";
 import { toast } from "@/stores/toast-store";
 import type { UploadConflictQuestion } from "@/components/files/upload-conflict-dialog";
 import { type UploadConflictResolver, resolveConflictsInTurn, type ConflictAnswer } from "@/lib/files-upload-conflicts";
-import { formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/file-size";
 import type { FilesShell } from "./use-files-shell";
 
 /** Moving between folders, new folders, and uploads with their conflicts and reports. */

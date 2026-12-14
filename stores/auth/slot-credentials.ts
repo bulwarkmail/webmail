@@ -7,7 +7,7 @@ import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { apiFetch } from '@/lib/browser-navigation';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { onConnectionsReset } from '@/lib/desktop/connections-reset';
-import { DESKTOP_CLIENT_ID_KEY } from '@/lib/desktop/browser-sign-in';
+import { readDesktopClientId } from '@/lib/auth/parked-sign-in';
 import { isEmbedded } from '@/lib/iframe-bridge';
 import { clearSessionEnd, rememberSessionEnd } from '@/lib/session-policy/sign-out-reason';
 import { SESSION_TOO_OLD } from '@/lib/session-policy/constants';
@@ -233,7 +233,7 @@ export async function exchangeOAuthCode(params: {
         ...(iss ? { iss } : {}),
         remember,
         // The desktop app signs in to a server only it knows about.
-        ...(IS_DESKTOP_BUILD ? { custom_server_url: serverUrl, client_id: sessionStorage.getItem(DESKTOP_CLIENT_ID_KEY) } : {}),
+        ...(IS_DESKTOP_BUILD ? { custom_server_url: serverUrl, client_id: readDesktopClientId() } : {}),
       }),
     }).then((res) => noteSessionAnswer(res, slot));
   }

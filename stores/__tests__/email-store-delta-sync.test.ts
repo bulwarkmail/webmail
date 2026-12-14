@@ -369,8 +369,8 @@ describe('Mailbox/changes delta sync', () => {
   });
 
   it('refetches with a client that cannot report changes (demo)', async () => {
-    const client = makeClient();
-    delete (client as Partial<ClientMocks>).getMailboxChanges;
+    // The demo answers Mailbox/changes with null: it keeps no change log.
+    const client = makeClient({ getMailboxChanges: vi.fn(async () => null) });
     await useEmailStore.getState().handleStateChange(push({ acc: { Mailbox: 'm2' } }), client);
     expect(client.getAllMailboxesWithState).toHaveBeenCalledTimes(1);
   });

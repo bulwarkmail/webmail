@@ -157,13 +157,6 @@
     "drafts_not_saved": "Un ou plusieurs messages ouverts n'ont pas pu être enregistrés comme brouillons.",
     "seconds_left": "{seconds, plural, one {# seconde restante} other {# secondes restantes}}"
   },
-  "totp_reauth": {
-    "title": "Session expirée",
-    "description": "Votre code à deux facteurs a changé. Saisissez un nouveau code de votre application d'authentification pour continuer.",
-    "oauth_hint": "Pour ne plus voir cette demande, demandez à votre administrateur d'activer la connexion OAuth (l'OAuth intégré de Stalwart ou un fournisseur d'identité externe).",
-    "code_label": "Code d'authentification",
-    "verify": "Vérifier"
-  },
   "ux_p3_words": {
     "appearance_description": "Modifiez l'apparence de {appName}.",
     "text_size_app": "Met à l'échelle tout le texte de l'application. 100 % correspond à la taille normale.",

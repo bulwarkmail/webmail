@@ -814,20 +814,10 @@ export const useProTabStore = create<ProTabState>()(
         readerTabId: state.readerTabId,
         loadedTabIds: state.loadedTabIds,
       }),
-      migrate: (persisted, version) => {
-        // v3 -> v4: `splitSide` and `readerTabId` are new; earlier versions
-        // carried an un-persisted "which side" that always reset to the
-        // right. Everything else is repaired by normalize() on rehydrate.
-        const state = persisted as Partial<ProTabCoreState>;
-        if (version < 4) {
-          return {
-            ...state,
-            splitSide: 'right' as const,
-            readerTabId: null,
-          };
-        }
-        return state;
-      },
+      // Any stored copy is taken as it is: normalize() on rehydrate repairs
+      // what an older version left out (zustand drops a copy of another
+      // version when there is no migrate).
+      migrate: (persisted) => persisted as Partial<ProTabCoreState>,
       onRehydrateStorage: () => (state) => {
         if (!state) return;
         const normalized = normalizeProTabState({

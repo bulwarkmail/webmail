@@ -13,7 +13,7 @@ import {
   X, MapPin, Video, Users, Repeat, Bell, AlignLeft,
   Pencil, Trash2, Copy, CopyPlus, Check, MoreVertical, Printer, Calendar as CalendarIcon, Save,
 } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar, CalendarParticipant } from "@/lib/jmap/types";
 import { getEventColor } from "@/lib/calendar-event-color";
 import { buildRecurrenceSummary } from "./recurrence-editor";

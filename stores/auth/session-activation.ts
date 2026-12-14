@@ -15,12 +15,12 @@ import { checkStoreOwner } from '@/lib/offline/state';
 import { toAsciiEmail } from '@/lib/idn';
 import { readSignInTarget } from '@/lib/auth/parked-sign-in';
 import type { AuthState, AuthSet, AuthGet } from './types';
-import { waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
+import { clearSlotCredentials, waitForCredentialCleanup, syncStalwartAuthContext, signedInAtForSlot } from './slot-credentials';
 import { clients, holdClient } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, type OrderedIdentities, orderIdentities, storeIdentities, resumeSettingsSync, identityFields } from './identities';
 import { scheduleRefresh } from './refresh-schedule';
-import { buildServerIdentifiers, signInTarget, verifySignInTarget } from './session-ownership';
+import { buildServerIdentifiers, signInTarget, slotHolder, verifySignInTarget } from './session-ownership';
 
 /** The rest of every sign-in once its client is connected. */
 
@@ -240,10 +240,12 @@ export async function activateSession(
       : session.identities,
     syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
   ]);
-  const { primaryIdentity } = storeIdentities(identities);
 
   await checkStoreOwner(accountId, client.getAccountId(), serverUrl);
   await verifySignInTarget(get, client, target);
+  // Only once the sign-in may go ahead: the identity store never holds this
+  // account's identities while another account is named active.
+  const { primaryIdentity } = storeIdentities(identities);
   holdClient(accountId, client);
   bindClientStatusHandlers(client, set, get, accountId);
 
@@ -280,6 +282,8 @@ export async function activateSession(
   } catch (error) {
     if (clients.get(accountId) === client) clients.delete(accountId);
     client.disconnect();
+    // What the sign-in wrote to its slot goes too, unless an account owns it.
+    if (!slotHolder(cookieSlot)) void clearSlotCredentials(cookieSlot, true);
     throw error;
   }
   // The cookies' slot is the source of truth: a new entry's slot may disagree

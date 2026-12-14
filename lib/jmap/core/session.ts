@@ -176,12 +176,6 @@ export abstract class SessionConnection {
   /** When the server last answered a request without 401 (epoch ms). */
   protected authAcceptedAt = 0;
 
-  /**
-   * Gives a new password when the server stops taking the current one, for a
-   * login whose password goes stale by itself (one with a one-time code).
-   */
-  protected passwordRenewal: (() => Promise<string | null>) | null = null;
-
   protected apiUrl: string = "";
 
   protected accountId: string = "";
@@ -294,16 +288,6 @@ export abstract class SessionConnection {
     this.onTokenRefresh = onRefresh;
   }
 
-  /**
-   * For a Basic login whose password expires by itself: when the session is
-   * refused, `renewal` gives the next password (null: none), and the request
-   * is sent once more with it. Such a password's refusal never counts as the
-   * login being refused (noteCredentialsRefused).
-   */
-  renewPasswordWith(renewal: (() => Promise<string | null>) | null): void {
-    this.passwordRenewal = renewal;
-  }
-
   /** Update basic-auth credentials with a new password. */
   updateBasicAuth(newPassword: string): void {
     this.password = newPassword;
@@ -314,12 +298,9 @@ export abstract class SessionConnection {
     return this.authHeader;
   }
 
-  /**
-   * The password of a plain Basic session, or null for a bearer session and
-   * for one whose password expires (renewPasswordWith).
-   */
+  /** The password of a Basic session, or null for a bearer session. */
   getBasicPassword(): string | null {
-    return this.authHeader.startsWith('Basic ') && !this.passwordRenewal ? this.password : null;
+    return this.authHeader.startsWith('Basic ') ? this.password : null;
   }
 
   getServerUrl(): string {
@@ -470,21 +451,6 @@ export abstract class SessionConnection {
           // A 500 or a broken connection on the way says nothing against the
           // password. Only the session URL's own 401 does.
           reauthRefused = refreshError instanceof Error && refreshError.message === 'Session refresh failed: 401';
-          // Session refresh failed - a password that expires gets renewed once.
-          if (this.passwordRenewal) {
-            try {
-              const renewed = await this.passwordRenewal();
-              if (renewed) {
-                this.updateBasicAuth(renewed);
-                await this.refreshSession();
-                this.connectionChangeCallback?.(true);
-                const retryHeaders = { ...init?.headers as Record<string, string>, 'Authorization': this.authHeader };
-                response = await this.timedFetch(url, init, retryHeaders, timeoutMs);
-              }
-            } catch {
-              // The renewed password failed too - return the original 401.
-            }
-          }
         } finally {
           this.reconnecting = false;
         }
@@ -531,10 +497,8 @@ export abstract class SessionConnection {
    * Only the mail server's own refusal counts: JMAP errors are problem documents
    * (RFC 8620 section 3.6.1). A proxy or a login page in front of the server
    * answers with something else, and says nothing about these credentials.
-   * A password that goes stale by itself never counts.
    */
   protected async noteCredentialsRefused(response: Response): Promise<void> {
-    if (this.passwordRenewal) return;
     const body = await response.clone().json().catch(() => null) as { status?: unknown } | null;
     if (body?.status !== 401) return;
     const now = Date.now();

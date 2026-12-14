@@ -157,13 +157,6 @@
     "drafts_not_saved": "Ett eller flera öppna meddelanden kunde inte sparas som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} kvar"
   },
-  "totp_reauth": {
-    "title": "Sessionen har gått ut",
-    "description": "Din tvåfaktorskod har ändrats. Ange en ny kod från autentiseringsappen för att fortsätta.",
-    "oauth_hint": "För att slippa den här frågan igen, be din administratör slå på OAuth-inloggning (Stalwarts inbyggda OAuth eller en extern identitetsleverantör).",
-    "code_label": "Autentiseringskod",
-    "verify": "Verifiera"
-  },
   "ux_p3_words": {
     "appearance_description": "Ändra hur {appName} ser ut.",
     "text_size_app": "Skalar all text i appen. 100 % är den normala storleken.",

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useCallback, useId, type CSSProperties } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, type CSSProperties } from "react";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useOutsidePress } from "@/hooks/use-dismiss";
-import { Email, ContactCard, Mailbox } from "@/lib/jmap/types";
+import { Email, Mailbox } from "@/lib/jmap/types";
 import { buildEmailFrameDocument } from "@/lib/email-frame-document";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { isExternalResourceUrl } from "@/lib/email-external-resources";
@@ -23,7 +23,7 @@ import { ReaderAttachments, type AttachmentDragProps } from "./reader-attachment
 import { editAccountOf, useEditAttachment } from "@/hooks/use-edit-attachment";
 import { ReaderViewDialog } from "./reader-view-dialog";
 import { MessagePrint, type MessagePrintFields } from "./message-print";
-import { ConversationMessageMenu } from "./conversation-message-menu";
+
 import { conversationPrintSource, focusedConversationMessageId, printLabels } from "./conversation-print";
 import { buildMessagePrintFields } from "./message-print-fields";
 import { printMessageInWindow } from "./message-print-window";
@@ -35,16 +35,14 @@ import { ReadingMask } from "./reading-mask";
 import { getAttachmentDisplayName } from "@/lib/attachment-name";
 import { addAddressToContacts } from "@/lib/contacts/add-from-address";
 import { emailColorScheme, emailHasNativeDarkMode as htmlHasNativeDarkMode } from "@/lib/email-dark-mode";
-import { withBasePath } from "@/lib/browser-navigation";
+
 import { buildContactsPath } from "@/lib/deep-links";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Avatar } from "@/components/ui/avatar";
-import { ContextMenu, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { useContextMenu } from "@/hooks/use-context-menu";
+
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { rememberedTrashOrigin } from "@/lib/trash-origin";
-import { type MessageActionEntry, type MessageActionKey, type MessageActionOptions, type MessageSubmenuKey } from "./message-actions";
+import { type MessageActionEntry, type MessageActionKey, type MessageActionOptions } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
@@ -56,12 +54,13 @@ import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } fr
 import { QuickReplyBox } from "./quick-reply-box";
 import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
-import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { planToHide, toolbarHideOrder } from "@/lib/toolbar-overflow";
+import { cn } from "@/lib/cn";
+import { formatDateTime } from "@/lib/date-format";
+
 import { emailInMailbox, resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { emailListDate } from "@/lib/email-date";
 import { TagBadge } from "./tag-badge";
-import { TagPicker } from "./tag-picker";
+
 import { useMeasuredTagDisplay } from "@/hooks/use-tag-display";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
@@ -69,42 +68,22 @@ import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
 import { extractListHeaders } from "@/lib/email-headers";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { ViewSourceDialog } from "./view-source-dialog";
-import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
+import { moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
 import { SaveToFilesDialog, type SaveableAttachment } from "./save-to-files-dialog";
 import { RenameAttachmentDialog } from "./rename-attachment-dialog";
 import { usePolicyStore } from "@/stores/policy-store";
 import { ScheduleSendDialog } from "./schedule-send-dialog";
 import {
-  Reply,
-  ReplyAll,
-  Forward,
   Trash2,
-  Archive,
   Star,
-  MoreVertical,
-  ChevronLeft,
-  ChevronRight,
-  Mail,
-  MailOpen,
   Loader2,
   Printer,
   ExternalLink,
   FileText,
-  Tag,
-  X,
-  ShieldCheck,
-  ShieldAlert,
-  Undo,
-  Keyboard,
   StickyNote,
-  Send,
-  FolderInput,
   Sun,
   Moon,
-  Play,
-  CalendarClock,
-  CalendarX,
   Maximize2,
   Minimize2,
   Type,
@@ -112,12 +91,12 @@ import {
   BookOpen,
   ArrowLeft,
   Pencil,
-  Inbox, FilePen, Hand, AlertTriangle,
+  FilePen,
+  AlertTriangle,
 } from "@/components/icons";
 import { MailMessageSkeleton, MailMessageToolbarSkeleton } from "@/components/boot-skeleton/mail-skeleton";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
-import { useSettingsStore } from "@/stores/settings-store";
+
 import { useShallow } from "zustand/react/shallow";
 import { useDrawnMailLayout } from "@/hooks/use-effective-mail-layout";
 import { usePluginRenderedBody } from "@/hooks/use-plugin-rendered-body";
@@ -128,7 +107,7 @@ import { useReadReceipt } from "@/hooks/use-read-receipt";
 import { useEffectiveAttachments, type EffectiveAttachment } from "@/hooks/use-effective-attachments";
 import { useAttachmentActions } from "@/hooks/use-attachment-actions";
 import { openCidPartLink } from "@/lib/cid-part-link";
-import { getAttachmentContentBytes } from "@/lib/decoded-attachment";
+
 import { useContactStore } from "@/stores/contact-store";
 import { toast } from "@/stores/toast-store";
 import { rescheduleFailureToast, sendFailureMessage } from "@/lib/send-failure-message";
@@ -145,23 +124,19 @@ import { trashRestoreTarget } from "@/lib/trash-restore-target";
 import { useListSelection } from "@/lib/plugin-sandbox/assistant/b.list-selection";
 import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { useThemeStore } from "@/stores/theme-store";
-import { EmailIdentityBadge } from "./email-identity-badge";
-import { ExternalSenderChip } from "./external-sender-chip";
+
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { requestNoteField, useTeamOf, useTeamState } from "@/components/team-mailboxes/use-team";
 import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/team-actions";
-import { ReceivedLabelChip } from "./received-label-chip";
-import { ImportanceChip } from "./importance-chip";
-import { UnsubscribeBanner } from "./unsubscribe-banner";
+
 import { CalendarInvitationBanner } from "./calendar-invitation-banner";
 import { ReadReceiptBanner } from "./read-receipt-banner";
 import { useTour } from "@/components/tour/tour-provider";
-import { useMenuNavigation } from "@/hooks/use-menu-navigation";
+
 import { findCalendarAttachment } from "@/lib/calendar-invitation";
-import { RecipientPopover, RecipientCardPopover, type CardAnchor } from "./recipient-popover";
-import { SenderNameLine } from "./sender-name-line";
-import { AddressText } from "./address-context-menu";
-import { inertBlobType, isFilePreviewable } from "@/lib/file-preview";
+import { RecipientCardPopover } from "./recipient-popover";
+
+import { isFilePreviewable } from "@/lib/file-preview";
 import { downloadAllowed } from "@/lib/download-guard";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
 import { canPickFolder } from "@/lib/attachments/save-to-folder";
@@ -175,67 +150,43 @@ import { BookingCalendarActions } from "./structured-mail/booking-calendar-actio
 import { useStructuredMail } from "./structured-mail/use-structured-mail";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
-import { PluginActions, useMessageActionTarget } from "@/components/plugins/plugin-actions";
+import { useMessageActionTarget } from "@/components/plugins/plugin-actions";
 import { AttachmentPluginFrames, AttachmentPluginMenu, ReaderAboveQuoteSlot } from "./reader-plugin-surfaces";
-import { useRulesAvailability } from "./rules-menu";
+
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
-import { useAttachmentDrag, isDragOutSupported, type AttachmentDragSource } from "@/hooks/use-attachment-drag";
-import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isDragOutSupported } from "@/hooks/use-attachment-drag";
+
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { useRemoteContentBlockedByOrg, useRemoteContentHeldBack } from "@/hooks/use-third-party-mode";
 import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useBrandDomain } from "@/hooks/use-brand-domain";
-import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
-import { MessageDetailsPanel, MessageRecipientsLine, senderCheckText } from "./message-details";
-import { ContactSidebarPanel } from "./contact-sidebar-panel";
-import { conversationOpenPlan, replyScrollTop, ConversationDate, ignoreConversationHeaderClick, MvConversationCard, MvConversationRun, MvExpandedConversationCard, MvPager } from "./mv-conversation";
-import { ReaderMoreMenu, ReaderMorePanelBody } from "./reader-more-menu";
 
-/** The reader toolbar's overflow items, by priority, as entries of the message's action list. */
-const TOOLBAR_PRIORITY_ACTIONS: Record<string, MessageActionKey> = {
-  '1': 'reply',
-  '2': 'reply_all',
-  '3': 'forward',
-  '4': 'archive',
-  '5': 'move',
-  '6': 'tag',
-  '7': 'spam',
-  '8': 'read',
-  '9': 'print',
-  '10': 'open_window',
-  '11': 'extra:view_mode',
-  '12': 'extra:fullscreen',
-  // Team mailboxes only (lib/team-mailboxes). Assignment and Done sit in
-  // the line under the subject, and in the ⋮ menu.
-  '13': 'extra:team_note',
-};
-/**
- * The reader toolbar's buttons that stay: Reply (1), Reply all (2), Forward
- * (3), Archive (4, or what stands in its place in Spam and Trash) and Move
- * (5), with Delete, which never gives way. Only a reader too narrow for their
- * icons hides them, in this order.
- */
-const REQUIRED_TOOLBAR_PRIORITIES = [5, 3, 2, 4, 1] as const;
-/** Set on the toolbar while it shows icons without their labels. */
-const TOOLBAR_COMPACT_ATTRIBUTE = 'data-toolbar-compact';
-/** Which labels the reader toolbar has dropped: none, all but the main four, or all. */
-type ToolbarCompact = false | 'secondary' | 'all';
-const NO_ACTION_KEYS: ReadonlySet<MessageActionKey> = new Set();
-const NO_PLUGIN_KEYS: ReadonlySet<string> = new Set();
+import { MessageDetailsPanel, senderCheckText } from "./message-details";
+import { ContactSidebarPanel } from "./contact-sidebar-panel";
+import { replyScrollTop, MvConversationCard, MvConversationRun, MvExpandedConversationCard } from "./mv-conversation";
+
+import { readerBarActions } from "./reader-bar-actions";
+import { renderReaderPhoneBar, renderReaderPhoneMorePanel } from "./reader-phone-actions";
+import { renderReaderSenderHeaders } from "./reader-sender-header";
+import { DraggableAttachmentChip } from "./draggable-attachment-chip";
+import { useReaderSettings } from "./use-reader-settings";
+import { renderDemoWelcome, renderEmptyReader } from "./reader-empty-pane";
+import { useReaderContactCards } from "./use-reader-contact-cards";
+import { useReaderMenus } from "./use-reader-menus";
+import { useReaderConversationFolds } from "./use-reader-conversation-folds";
+import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
+
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
   'edit_draft', 'forward_as_attachment', 'restore', 'archive', 'delete', 'remove_from_folder',
   'read', 'star', 'pin', 'tag', 'spam', 'report_phishing', 'copy_message_link',
   'copy_conversation_link', 'create_event', 'open_window', 'export',
 ];
-
-/** Whatever a sub-view offers to act on, in the order it is read out. */
-const SUB_MENU_ITEM_SELECTOR = '[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]';
 
 export interface EmailViewerProps {
   email: Email | null;
@@ -370,69 +321,9 @@ function isShownOnScreen(el: HTMLElement): boolean {
   return el.getClientRects().length > 0;
 }
 
-interface DraggableAttachmentChipProps {
-  attachment: EffectiveAttachment;
-  client: IJMAPClient | null;
-  /** Owner accountId for the blob when it lives in a delegated/shared account. */
-  accountId?: string;
-  enabled: boolean;
-  downloadName?: string;
-  children: (dragProps: {
-    draggable: boolean;
-    onPointerEnter: () => void;
-    onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
-    onDragEnd: (e: React.DragEvent<HTMLDivElement>) => void;
-    onCopyAsFile?: () => Promise<boolean>;
-  }) => React.ReactNode;
-}
-
-function DraggableAttachmentChip({ attachment, client, accountId, enabled, downloadName, children }: DraggableAttachmentChipProps) {
-  const source = useMemo<AttachmentDragSource>(() => ({
-    name: downloadName || attachment.name || 'download',
-    type: attachment.type || 'application/octet-stream',
-    // A decrypted attachment doesn't go through the app's temporary folder or the clipboard: it
-    // stays with the browser's drag, which only writes it where the user drops it.
-    ...(attachment.decryptedAttachment ? {} : {
-      getBlob: async () => {
-        if (attachment.blobId && client) {
-          return client.fetchBlob(attachment.blobId, downloadName || attachment.name || undefined, attachment.type, accountId).catch(() => null);
-        }
-        const bytes = attachment.tnefData;
-        if (!bytes || bytes.byteLength === 0) return null;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return new Blob([buffer], { type: inertBlobType(attachment.type) });
-      },
-    }),
-    getBlobUrl: async () => {
-      if (attachment.blobId && client) {
-        try {
-          return await client.fetchBlobAsObjectUrl(attachment.blobId, downloadName || attachment.name || undefined, attachment.type, accountId);
-        } catch {
-          return null;
-        }
-      }
-      if (attachment.tnefData) {
-        const bytes = attachment.tnefData;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return URL.createObjectURL(new Blob([buffer], { type: inertBlobType(attachment.type) }));
-      }
-      if (attachment.decryptedAttachment) {
-        const bytes = getAttachmentContentBytes(attachment.decryptedAttachment);
-        if (!bytes || bytes.byteLength === 0) return null;
-        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        return URL.createObjectURL(new Blob([buffer], { type: inertBlobType(attachment.type) }));
-      }
-      return null;
-    },
-  }), [attachment, client, accountId, downloadName]);
-  const drag = useAttachmentDrag(source, enabled);
-  return <>{children(drag)}</>;
-}
-
 const NO_BODY_SELECTION = { text: '' };
 /** How long a loaded message stays on screen while the next one loads, before the skeleton. */
 const SLOW_BODY_LOAD_MS = 300;
-
 
 export function EmailViewer({
   email,
@@ -504,8 +395,12 @@ export function EmailViewer({
   const tDemoWelcome = useTranslations('demo_welcome');
   const tContextMenu = useTranslations('context_menu');
   const tWelcome = useTranslations('welcome');
-  const quickReplyEnabled = useSettingsStore((state) => state.quickReplyEnabled);
-  const externalContentPolicy = useSettingsStore((state) => state.externalContentPolicy);
+  const {
+    quickReplyEnabled, externalContentPolicy, messageSpacing, plainTextFont, mailAttachmentAction, addTrustedSender,
+    isSenderTrusted, trustedSendersAddressBook, toolbarPosition, showToolbarLabelsSetting, interfaceLayout,
+    calendarInvitationParsingEnabled, hideInlineImageAttachments, showVerificationCodes, timeFormat, simpleMode,
+    mailViewMode, readingMaskOn, emailAlwaysLightMode,
+  } = useReaderSettings();
   // No third-party traffic (#903), or the organisation locked "block": remote
   // content never loads, whatever trust says, and nothing offers to load it.
   // The policy of the message's own account: in the unified inbox or a Pro
@@ -518,9 +413,6 @@ export function EmailViewer({
   const brandDomain = useBrandDomain(pluginSender ? undefined : email);
   // Also true while the policy is still loading: trust can't unblock yet.
   const remoteHeldBack = useRemoteContentHeldBack(email?.sourceClientAccountId);
-  const messageSpacing = useSettingsStore((state) => state.messageSpacing);
-  const plainTextFont = useSettingsStore((state) => state.plainTextFont);
-  const mailAttachmentAction = useSettingsStore((state) => state.mailAttachmentAction);
   // The device policies of the message's own account (Organisation >
   // Devices): no downloads keeps previews and drops every way to save a
   // copy; no export and no print drop those actions; the watermark lies over
@@ -544,22 +436,13 @@ export function EmailViewer({
   );
   const mailAttachmentActionRef = useRef(mailAttachmentAction);
   mailAttachmentActionRef.current = mailAttachmentAction;
-  const addTrustedSender = useSettingsStore((state) => state.addTrustedSender);
-  const isSenderTrusted = useSettingsStore((state) => state.isSenderTrusted);
-  const trustedSendersAddressBook = useSettingsStore((state) => state.trustedSendersAddressBook);
   const isTrustedAddressBookSender = useContactStore((state) => state.isTrustedAddressBookSender);
   const addToTrustedSendersBook = useContactStore((state) => state.addToTrustedSendersBook);
   // A message in a group account is tagged with that account's shared tags.
   const tagScope = useEmailTagScope(email);
   const emailKeywords = useAccountTags(tagScope).definitions;
   const { sortTagIds } = useKeywordFormat(tagScope);
-  const toolbarPosition = useSettingsStore((state) => state.toolbarPosition);
-  const showToolbarLabelsSetting = useSettingsStore((state) => state.showToolbarLabels);
-  const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
   const mailLayout = useDrawnMailLayout();
-  const calendarInvitationParsingEnabled = useSettingsStore((state) => state.calendarInvitationParsingEnabled);
-  const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
-  const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   // The one-time code of a sign-in mail, read from the body as shown here, so
   // it is found even where the list's preview stops short of it.
   const verificationCode = useMemo(
@@ -569,7 +452,6 @@ export function EmailViewer({
     [showVerificationCodes, email?.id, email?.subject, email?.bodyValues],
   );
   const dragOutActive = useMemo(() => isDragOutSupported(), []);
-  const timeFormat = useSettingsStore((state) => state.timeFormat);
   const isFocusedMailLayout = mailLayout === 'focus';
 
   // Detect if current mailbox is Junk folder
@@ -579,9 +461,6 @@ export function EmailViewer({
   const isInTrashFolder = currentMailboxRole === 'trash';
   const tActions = useTranslations('reader_actions');
   const tP3 = useTranslations('mail_p3_actions');
-  // Read for the re-render: bulkDeleteIsPermanent reads them from the store.
-  useSettingsStore((state) => state.deleteAction);
-  useSettingsStore((state) => state.permanentlyDeleteJunk);
   const deleteIsPermanent = bulkDeleteIsPermanent({ role: currentMailboxRole });
   // Marking your own outgoing mail as spam makes no sense - hide the action
   // in Sent, Drafts and Scheduled.
@@ -591,7 +470,6 @@ export function EmailViewer({
   const isDraft = email?.keywords?.['$draft'] === true;
   const isScheduled = email?.isScheduled === true;
   const canCancelScheduled = isScheduled && email?.scheduledUndoStatus === 'pending';
-
 
   const { isCompact, isMobile } = useDeviceDetection();
   // The top toolbar leaves the message column on desktops and tablets, so
@@ -631,65 +509,7 @@ export function EmailViewer({
     () => ({ threadId: email?.threadId ?? null, emailIds: mvConversationIds ? mvConversationIds.split(',') : [], deviceType: isMobile ? 'mobile' : isCompact ? 'tablet' : 'desktop' }),
     [email?.threadId, mvConversationIds, isMobile, isCompact],
   );
-  // Mountain View: which other messages of the conversation are unfolded. A
-  // conversation opens with its unread messages unfolded, as Gmail does, so
-  // reading the thread reads all of them.
-  const [mvExpandedIds, setMvExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const mvExpandedIdsRef = useRef(mvExpandedIds);
-  mvExpandedIdsRef.current = mvExpandedIds;
-  const mvExpandedThreadRef = useRef<string | null>(null);
-  // The open message folds too, but only inside a conversation.
-  const [mvOpenCollapsed, setMvOpenCollapsed] = useQuietState(false);
-  useEffect(() => setMvOpenCollapsed(false), [email?.id, setMvOpenCollapsed]);
-  // The newest message to unfold and scroll to once the conversation is drawn.
-  const [mvNewestToShow, setMvNewestToShow] = useState<string | null>(null);
-  useEffect(() => {
-    if (!mvConversation || mvConversation.length === 0 || !email) {
-      mvExpandedThreadRef.current = null;
-      return;
-    }
-    const key = mvConversation[0].threadId;
-    if (mvExpandedThreadRef.current === key) return;
-    mvExpandedThreadRef.current = key;
-    const plan = conversationOpenPlan(mvConversation, email.id);
-    setMvExpandedIds(new Set(plan.expanded));
-    if (plan.foldOpen) setMvOpenCollapsed(true);
-    setMvNewestToShow(plan.newestId);
-  }, [mvConversation, email, setMvOpenCollapsed]);
-  useEffect(() => {
-    if (!mvNewestToShow) return;
-    const target = mvNewestToShow;
-    setMvNewestToShow(null);
-    const frame = requestAnimationFrame(() => {
-      const card = document.querySelector<HTMLElement>(`[data-mv-conversation-expanded][data-email-id="${CSS.escape(target)}"]`);
-      const pane = card?.closest<HTMLElement>('[data-reader-scroll]');
-      if (!card || !pane) return;
-      // Bring the newest message's start into view when it's below the fold.
-      const cardTop = card.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-      if (cardTop > pane.clientHeight - 96) pane.scrollTop += cardTop - 8;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [mvNewestToShow]);
-  // A reply just sent joins the end of the conversation, folded like the
-  // others: bring it into view so it's seen to be there (mail-p2-1).
-  const lastEchoId = mvConversation?.filter((e) => e.sentEcho).at(-1)?.id ?? null;
-  useEffect(() => {
-    if (!lastEchoId) return;
-    const frame = requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>(`[data-mv-conversation-card][data-email-id="${CSS.escape(lastEchoId)}"]`)
-        ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [lastEchoId]);
-  const toggleMvExpanded = useCallback((target: Email) => {
-    emitThreadExpand(target.threadId, [target], !mvExpandedIdsRef.current.has(target.id));
-    setMvExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(target.id)) next.delete(target.id);
-      else next.add(target.id);
-      return next;
-    });
-  }, []);
+  const { mvExpandedIds, mvOpenCollapsed, setMvOpenCollapsed, toggleMvExpanded } = useReaderConversationFolds({ mvConversation, email });
   const mvOpenFolded = mvOpenIndex >= 0 && mvOpenCollapsed;
   // The default layout's conversation (not Mountain View): the open message
   // gets the same header as the others, with its date and its reply actions
@@ -730,7 +550,6 @@ export function EmailViewer({
     />
   );
   // Mountain View's toolbars are icon-only, on the phone as on the desktop.
-  const simpleMode = useSettingsStore((state) => state.simpleMode);
   // Simple mode always names the toolbar's buttons in words.
   const showToolbarLabels = (showToolbarLabelsSetting || simpleMode) && interfaceLayout !== 'mountain-view';
   // Tooltips name the same key the message menus and the shortcut help do
@@ -842,92 +661,7 @@ export function EmailViewer({
   const [saveToFilesTarget, setSaveToFilesTarget] = useState<SaveableAttachment | null>(null);
   // Reschedule picks the new time in the composer's Schedule send dialog.
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
-  // The mobile More panel sits off-canvas with a slide transition. Until
-  // the user opens it once, that transition must stay off: on the first
-  // paint after the viewer mounts WebKit transitions `translate` from its
-  // registered initial value (0) to 100%, so the panel flashed on screen
-  // and slid out every time a message was opened on a phone.
-  const [moreMenuSlideEnabled, setMoreMenuSlideEnabled] = useState(false);
-  const [moreMenuSub, setMoreMenuSub] = useState<MessageSubmenuKey | null>(null);
-  // The toolbar's Move and Tag menus and, on a desktop, the ⋮ menu: the
-  // ContextMenu, as every menu (R6). The phone keeps its More panel.
-  const moveMenu = useContextMenu<null>();
-  const tagMenu = useContextMenu<null>();
-  const readerMenu = useContextMenu<null>();
-  const moveMenuOpen = moveMenu.contextMenu.isOpen;
-  const tagMenuOpen = tagMenu.contextMenu.isOpen;
-  // What the toolbar shows when the ⋮ opens; the menu leaves those out.
-  const [readerMenuOmit, setReaderMenuOmit] = useState<ReadonlySet<MessageActionKey>>(NO_ACTION_KEYS);
-  // The plugin buttons that had no room on the toolbar when the ⋮ opened.
-  const [readerMenuPluginKeys, setReaderMenuPluginKeys] = useState<ReadonlySet<string>>(NO_PLUGIN_KEYS);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
-  const moreButtonRef = useRef<HTMLButtonElement>(null);
-  // The rows that open a sub-view, and the pieces of the mobile panel a
-  // sub-view replaces. Desktop and mobile never render their More menu at the
-  // same time, so one map serves both.
-  const moreEntryRefs = useRef<Record<MessageSubmenuKey, HTMLButtonElement | null>>({ move: null, copy_to_account: null, tag: null, rules: null });
-  // Filter rules made from the open message; none for a shared account or
-  // one without Sieve.
-  const rulesEmails = useMemo(() => (email ? [email] : []), [email]);
-  const { availability: rulesAvailability, target: rulesTarget } = useRulesAvailability(rulesEmails);
-  const mobileSubBackRef = useRef<HTMLButtonElement>(null);
-  const mobileSubListRef = useRef<HTMLDivElement>(null);
-  // Pro can mount two reading panes side by side, so the menu id has to be
-  // per-instance for aria-controls to point at the right one.
-  const moreMenuId = useId();
-  const toolbarRef = useRef<HTMLDivElement>(null);
-  const closeMoreMenu = useCallback(() => { setMoreMenuOpen(false); setMoreMenuSub(null); }, [setMoreMenuOpen]);
-  // The phone panel renders away from its trigger (an off-canvas panel), so
-  // focus has to be driven explicitly (#720).
-  const { menuRef: mobileMoreRef, onKeyDown: onMobileMoreKeyDown } = useMenuNavigation<HTMLDivElement>({
-    open: moreMenuOpen && isMobile,
-    onClose: closeMoreMenu,
-    triggerRef: moreButtonRef,
-  });
-  // Leaving a sub-view unmounts the row that opened it, so focus has to be put
-  // back by hand or it falls to <body> and a screen reader is left with nothing
-  // to read (#779).
-  const leaveMoreMenuSub = useCallback(() => {
-    const sub = moreMenuSub;
-    setMoreMenuSub(null);
-    if (!sub) return;
-    // The mobile panel unmounts the entry while its sub-view is on screen, so
-    // the ref only points at a button again once the top level is back.
-    requestAnimationFrame(() => moreEntryRefs.current[sub]?.focus());
-  }, [moreMenuSub]);
-  // Escape inside a sub-view backs out of it; only an Escape on the top level
-  // dismisses the whole menu.
-  const withSubMenuEscape = useCallback(
-    (next: (e: React.KeyboardEvent) => void) => (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape' && moreMenuSub) {
-        e.preventDefault();
-        e.stopPropagation();
-        leaveMoreMenuSub();
-        return;
-      }
-      next(e);
-    },
-    [moreMenuSub, leaveMoreMenuSub],
-  );
-  const handleMobileMoreKeyDown = useMemo(
-    () => withSubMenuEscape(onMobileMoreKeyDown),
-    [withSubMenuEscape, onMobileMoreKeyDown],
-  );
-  // The mobile panel swaps its whole body for the sub-view, so entering one
-  // leaves the user nowhere unless focus follows it in. Desktop keeps the entry
-  // button mounted beside its flyout and needs no help.
-  const previousMoreMenuSub = useRef<MessageSubmenuKey | null>(null);
-  useEffect(() => {
-    const previous = previousMoreMenuSub.current;
-    previousMoreMenuSub.current = moreMenuSub;
-    if (!isMobile || !moreMenuOpen || !moreMenuSub || previous === moreMenuSub) return;
-    // A frame of slack lets the sub-view render before we look for its items.
-    const frame = requestAnimationFrame(() => {
-      const first = mobileSubListRef.current?.querySelector<HTMLElement>(SUB_MENU_ITEM_SELECTOR);
-      (first ?? mobileSubBackRef.current)?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [moreMenuSub, moreMenuOpen, isMobile]);
+  const { moreMenuSlideEnabled, setMoreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, moveMenu, tagMenu, readerMenu, moveMenuOpen, tagMenuOpen, readerMenuOmit, setReaderMenuOmit, readerMenuPluginKeys, setReaderMenuPluginKeys, moreMenuRef, moreButtonRef, moreEntryRefs, rulesAvailability, rulesTarget, mobileSubBackRef, mobileSubListRef, moreMenuId, toolbarRef, closeMoreMenu, mobileMoreRef, leaveMoreMenuSub, handleMobileMoreKeyDown } = useReaderMenus({ email, isMobile, moreMenuOpen, setMoreMenuOpen });
   const [hiddenPriorities, setHiddenPriorities] = useState<Set<number>>(new Set());
   // What the overflow measurement last applied. It mostly runs from observer
   // and animation-frame callbacks, where even an updater that returns the
@@ -1010,8 +744,6 @@ export function EmailViewer({
   const readerActionTarget = useMessageActionTarget(email);
   const pluginFooterProps = useMemo(() => ({ emailId: email?.id }), [email?.id]);
 
-
-
   // Move-to dropdown: the message's own account first (#1149)
   const moveOwnerAccountId = resolveMoveOwnerAccountId(email, mailboxes, selectedMailbox);
   const moveEmails = useMemo(() => (email ? [email] : []), [email]);
@@ -1054,7 +786,7 @@ export function EmailViewer({
     }
     window.addEventListener('blur', handleWindowBlur);
     return () => window.removeEventListener('blur', handleWindowBlur);
-  }, [moreMenuOpen, setMoreMenuOpen]);
+  }, [moreMenuOpen, setMoreMenuOpen, setMoreMenuSub]);
 
   // Close dropdowns when email changes
   const closeMoveMenu = moveMenu.closeContextMenu;
@@ -1067,246 +799,28 @@ export function EmailViewer({
     closeReaderMenu();
   }, [email?.id, closeTagMenu, closeMoveMenu, closeReaderMenu, setMoreMenuOpen]);
 
-  // Dynamically detect which toolbar items overflow and should move to the More menu
-  useEffect(() => {
-    const el = toolbarRef.current;
-    if (!el) return;
-
-    let rafId: number | null = null;
-
-    const applyHidden = (hidden: Set<number>) => {
-      const applied = appliedHiddenPrioritiesRef.current;
-      if (applied.size === hidden.size && [...hidden].every(p => applied.has(p))) return;
-      appliedHiddenPrioritiesRef.current = hidden;
-      setHiddenPriorities(hidden);
-    };
-
-    // Everything the decision depends on that can be read without a layout.
-    const layoutKey = (items: HTMLElement[]) => [
-      toolbarWidthRef.current, toolbarPosition, showToolbarLabels, isFocusedMailLayout,
-      ...items.map((item) => `${item.dataset.overflowPriority}:${item.className}:${item.textContent}`),
-    ].join('|');
-
-    const calculate = () => {
-      rafId = null;
-      const items = Array.from(el.querySelectorAll<HTMLElement>('[data-overflow-item]'));
-      if (items.length === 0) {
-        applyHidden(new Set());
-        return;
-      }
-      // Opening another message usually leaves the toolbar as it was. Then
-      // the last answer still holds: apply it without reading any width,
-      // which would force a layout on every open.
-      const key = layoutKey(items);
-      const known = toolbarWidthRef.current !== undefined ? measuredToolbarRef.current.get(key) : undefined;
-      if (known) {
-        if (known.compact) el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, known.compact);
-        else el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
-        for (const item of items) item.style.display = known.hidden.has(Number(item.dataset.overflowPriority)) ? 'none' : '';
-        applyHidden(known.hidden);
-        return;
-      }
-      // Show all items, with their labels, to measure their natural widths
-      items.forEach(item => { item.style.display = ''; });
-      el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
-      const leftGroup = el.firstElementChild as HTMLElement;
-      const rightGroup = el.lastElementChild as HTMLElement;
-      const mainGap = parseFloat(getComputedStyle(el).gap) || 0;
-      // Temporarily prevent flex shrinking so we can measure natural widths
-      leftGroup.style.flexShrink = '0';
-      rightGroup.style.flexShrink = '0';
-      el.style.overflow = 'hidden';
-      const containerWidth = el.clientWidth;
-      const overflowNow = () => leftGroup.scrollWidth + rightGroup.scrollWidth + mainGap - (containerWidth + 1);
-      let overflow = overflowNow();
-      // Labels and buttons give way in this order (mail-p2-15): the labels
-      // of the optional buttons; then those buttons, into the More menu; then
-      // the names of Reply, Reply all, Forward, Archive, Delete and Move
-      // (icons keep their tooltips); then, in a reader too narrow even for
-      // their icons, the main buttons too.
-      let compact: ToolbarCompact = false;
-      const hidden = new Set<number>();
-      const priorities = items.map((item) => Number(item.dataset.overflowPriority || 0));
-      const groupIds = new Map<Element, string>([[leftGroup, 'left'], [rightGroup, 'right']]);
-      const groupOf = (item: HTMLElement) => {
-        const parent = item.parentElement;
-        if (!parent) return '';
-        if (!groupIds.has(parent)) groupIds.set(parent, String(groupIds.size));
-        return groupIds.get(parent)!;
-      };
-      const gapOf = () => ({
-        left: parseFloat(getComputedStyle(leftGroup).gap) || 0,
-        right: parseFloat(getComputedStyle(rightGroup).gap) || 0,
-      });
-      // Measure every width in one pass and decide from the numbers (see
-      // planToHide) rather than hiding items one by one and re-reading.
-      // fits false: hiding all of `order` still wouldn't make it fit.
-      const planHide = (order: number[]) => {
-        const ordered = order.map((i) => items[i]);
-        const measured = ordered.map((item) => ({ width: item.offsetWidth, group: groupOf(item) }));
-        const plan = planToHide(measured, overflow, gapOf());
-        return { ordered, plan };
-      };
-      if (overflow > 0) {
-        compact = 'secondary';
-        el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, compact);
-        overflow = overflowNow();
-      }
-      if (overflow > 0) {
-        const order = toolbarHideOrder(priorities, REQUIRED_TOOLBAR_PRIORITIES);
-        const optional = order.filter((i) => !(REQUIRED_TOOLBAR_PRIORITIES as readonly number[]).includes(priorities[i]));
-        let { ordered, plan } = planHide(optional);
-        if (!plan.fits) {
-          compact = 'all';
-          el.setAttribute(TOOLBAR_COMPACT_ATTRIBUTE, compact);
-          overflow = overflowNow();
-          ({ ordered, plan } = planHide(order));
-        }
-        if (overflow > 0) {
-          for (const i of plan.hide) {
-            ordered[i].style.display = 'none';
-            hidden.add(Number(ordered[i].dataset.overflowPriority));
-          }
-        }
-      }
-      // Restore layout
-      leftGroup.style.flexShrink = '';
-      rightGroup.style.flexShrink = '';
-      el.style.overflow = '';
-      const answers = measuredToolbarRef.current;
-      if (answers.size >= 8) answers.delete(answers.keys().next().value!);
-      answers.set(key, { hidden, compact });
-      applyHidden(hidden);
-    };
-
-    const scheduleCalculate = () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(calculate);
-    };
-
-    // Recalculate on container resize. An observer reports once as soon as it
-    // starts observing; that first report is the size the synchronous
-    // calculation below has just measured, so it is not worth a second pass.
-    // Any other size invalidates the last measurement.
-    let sawInitialReport = false;
-    const resizeObserver = new ResizeObserver((entries) => {
-      const width = entries[entries.length - 1]?.contentRect.width;
-      const known = toolbarWidthRef.current;
-      toolbarWidthRef.current = width;
-      if (!sawInitialReport) {
-        sawInitialReport = true;
-        if (width === known) return;
-      }
-      measuredToolbarRef.current.clear();
-      scheduleCalculate();
-    });
-    resizeObserver.observe(el);
-
-    // A plugin's frame in the row gets its width some time after it mounts
-    // and changes it when it likes, without a change to the row's children.
-    const slotObserver = new ResizeObserver(() => {
-      measuredToolbarRef.current.clear();
-      scheduleCalculate();
-    });
-    const observeSlots = () => {
-      el.querySelectorAll('[data-plugin-slot="toolbar-actions"]').forEach((slot) => slotObserver.observe(slot));
-    };
-    observeSlots();
-
-    // Recalculate when children change (conditional items, label visibility)
-    const mutationObserver = new MutationObserver(() => {
-      observeSlots();
-      scheduleCalculate();
-    });
-    mutationObserver.observe(el, { childList: true, subtree: true });
-
-    // Initial synchronous calculation to avoid flash
-    calculate();
-
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      slotObserver.disconnect();
-      mutationObserver.disconnect();
-    };
-  }, [
+  useReaderToolbarOverflow({
+    toolbarRef,
+    appliedHiddenPrioritiesRef,
+    setHiddenPriorities,
+    measuredToolbarRef,
+    toolbarWidthRef,
     toolbarPosition,
     liftToolbar,
-    email?.id,
+    email,
     showToolbarLabels,
     isLoading,
     canMoveAnywhere,
-    emailKeywords.length,
+    emailKeywords,
     currentColor,
     isInJunkFolder,
     isFocusedMailLayout,
     onBack,
     onMarkAsSpam,
     onUndoSpam,
-  ]);
+  });
 
-  // Contact sidebar state
-  const [contactSidebarEmail, setContactSidebarEmail] = useQuietState<string | null>(null);
-  const contacts = useContactStore((s) => s.contacts);
-  const { isMobile: isMobileDevice } = useDeviceDetection();
-  const router = useRouter();
-
-  const handleViewContactSidebar = (contact: ContactCard | null, recipientEmail: string) => {
-    if (isMobileDevice) {
-      // No room for a sidebar on mobile - send the user to the contacts page
-      // with params describing what to show. The `from=email` flag turns the
-      // page's mobile back button into a router.back() that returns here.
-      const allRecipients = [
-        ...(email?.from || []),
-        ...(email?.to || []),
-        ...(email?.cc || []),
-        ...(email?.bcc || []),
-        ...(email?.replyTo || []),
-      ];
-      const recipientName = allRecipients.find(
-        (r) => r.email.toLowerCase() === recipientEmail.toLowerCase()
-      )?.name;
-      // Canonical contact permalink (#733); `from=email` keeps the mobile back
-      // button pointing at the message the user came from.
-      const params = new URLSearchParams({ from: 'email' });
-      let path: string;
-      if (contact) {
-        path = buildContactsPath({ contactId: contact.id });
-      } else {
-        path = '/contacts/new';
-        params.set('email', recipientEmail);
-        if (recipientName) params.set('name', recipientName);
-      }
-      router.push(`${path}?${params.toString()}`);
-      return;
-    }
-    setContactSidebarEmail(recipientEmail);
-  };
-  // Contacts turned off by the admin: no contact card, no "Add to contacts",
-  // and no trip to the contacts page from a name or the sender's picture.
-  const contactsEnabled = usePolicyStore((s) => s.isFeatureEnabled('contactsEnabled'));
-  const viewContact = contactsEnabled ? handleViewContactSidebar : undefined;
-
-  const sidebarContact = contactSidebarEmail
-    ? contacts.find((c) => {
-        if (!c.emails) return false;
-        return Object.values(c.emails).some(
-          (e) => e.address.toLowerCase() === contactSidebarEmail.toLowerCase()
-        );
-      }) ?? null
-    : null;
-
-  // Close contact sidebar when email changes
-  useEffect(() => {
-    setContactSidebarEmail(null);
-  }, [email?.id, setContactSidebarEmail]);
-
-  // An @mention clicked in the message body: the card for that person, as
-  // for a name in the header, instead of starting a new message.
-  const [bodyMention, setBodyMention] = useQuietState<{ email: string; anchor: CardAnchor } | null>(null);
-  useEffect(() => {
-    setBodyMention(null);
-  }, [email?.id, setBodyMention]);
+  const { contactSidebarEmail, setContactSidebarEmail, isMobileDevice, router, contactsEnabled, viewContact, sidebarContact, bodyMention, setBodyMention } = useReaderContactCards({ email });
 
   const [dismissedUnsubBanners, setDismissedUnsubBanners] = usePersistedState('dismissed-unsub-banners', () => new Set<string>(), stringSetFormat);
   const dismissUnsubBanner = () => setDismissedUnsubBanners((prev) => new Set(prev).add(email?.messageId || ''));
@@ -1350,7 +864,6 @@ export function EmailViewer({
 
   // HTML mail as plain text: Settings > Accessibility for every message, or
   // the reader's per-message switch.
-  const mailViewMode = useSettingsStore((state) => state.mailViewMode);
   const [plainViewOverride, setPlainViewOverride] = useQuietState<boolean | null>(null);
   const plainView = plainViewOverride ?? mailViewMode === 'plain';
 
@@ -1369,7 +882,6 @@ export function EmailViewer({
     blobAccountId,
   });
   const [renameTarget, setRenameTarget] = useState<EffectiveAttachment | null>(null);
-
 
   // Whether external resources must be blocked for the message on screen.
   // Shared by every body path - the message's own HTML, TNEF, unwrapped
@@ -1445,8 +957,6 @@ export function EmailViewer({
   const hasHtmlBody = decodedEmailContent.isHtml;
   // Reader view: the message full screen in the app's own look.
   const [readerViewOpen, setReaderViewOpen] = useQuietState(false);
-  // Reading mask: dims the body except a band that follows pointer and caret.
-  const readingMaskOn = useSettingsStore((state) => state.readingMask);
   const bodyWrapRef = useRef<HTMLDivElement>(null);
   const readerViewHtml = useMemo(() => {
     if (!readerViewOpen) return '';
@@ -1516,7 +1026,6 @@ export function EmailViewer({
     ),
   };
 
-
   // Iframe for rendering HTML emails true-to-life
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -1526,7 +1035,6 @@ export function EmailViewer({
     return htmlHasNativeDarkMode(effectiveEmailContent.html);
   }, [effectiveEmailContent.html, effectiveEmailContent.isHtml]);
 
-  const emailAlwaysLightMode = useSettingsStore((state) => state.emailAlwaysLightMode);
   // Text size, minimum size and the other reading settings for the body.
   const reading = useMailReading({ wide: !isMobile });
   // Scale-to-fit is a phone behaviour: on a desktop reading pane a wide mail is
@@ -1949,72 +1457,8 @@ export function EmailViewer({
   }
 
   if (!email) {
-    if (isDemoMode) {
-      const logoSrc = withBasePath(resolvedTheme === 'dark'
-        ? '/branding/Bulwark_Logo_with_Lettering_White_and_Color.svg'
-        : '/branding/Bulwark_Logo_with_Lettering_Dark_Color.svg');
-      return shell(
-        <div className="flex-1 min-w-0 flex flex-col overflow-y-auto bg-gradient-to-br from-muted/30 to-muted/50">
-          <div className="m-auto text-center p-8 max-w-md">
-            <img
-              src={logoSrc}
-              alt="Bulwark Mail"
-              className="h-12 mx-auto mb-6"
-            />
-            <h2 className="text-xl font-semibold text-foreground mb-3">{tDemoWelcome('title')}</h2>
-            <p className="text-sm text-muted-foreground mb-6 leading-relaxed">{tDemoWelcome('description')}</p>
-            <div className="flex flex-col gap-3 items-center">
-              <div className="grid grid-cols-2 gap-3 text-start text-sm text-muted-foreground w-full">
-                <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-primary shrink-0" />
-                  <span>{tDemoWelcome('feature_email')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Star className="w-4 h-4 text-primary shrink-0" />
-                  <span>{tDemoWelcome('feature_organize')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Keyboard className="w-4 h-4 text-primary shrink-0" />
-                  <span>{tDemoWelcome('feature_shortcuts')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Hand className="w-4 h-4 text-primary shrink-0" />
-                  <span>{tDemoWelcome('feature_privacy')}</span>
-                </div>
-              </div>
-              <button
-                onClick={startTour}
-                className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-sm font-medium"
-              >
-                <Play className="w-4 h-4" />
-                {tWelcome('start_tour')}
-              </button>
-              <p className="text-xs text-muted-foreground mt-2">{tDemoWelcome('hint')}</p>
-            </div>
-          </div>
-        </div>
-      );
-    }
-    // Rendered in Pro (embedded) too: a silent void here read as "broken"
-    // in a split pane - the empty reading pane should always say what it is
-    // and offer a way forward.
-    return shell(
-      <div className="relative flex-1 min-w-0 flex flex-col overflow-y-auto bg-gradient-to-br from-muted/30 to-muted/50">
-        {/* An empty reading pane's top is still the window's top, to drag by. */}
-        <div aria-hidden="true" data-window-top-row="" className="absolute inset-x-0 top-0 h-14" />
-        {emptyPaneContent ?? (
-        <div className="m-auto text-center p-8">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-background shadow-lg flex items-center justify-center">
-            <Mail className="w-10 h-10 text-muted-foreground" />
-          </div>
-          <h2 className="text-xl font-semibold text-foreground mb-2">{t('no_conversation_selected')}</h2>
-          <p className="text-muted-foreground">{t('no_conversation_description')}</p>
-          {/* No Compose here: the sidebar's or the round button is right there (settings-p3-19). */}
-          {emptyPaneFooter}
-        </div>
-        )}
-      </div>
-    );
+    if (isDemoMode) return shell(renderDemoWelcome({ tDemoWelcome, tWelcome, resolvedTheme, startTour }));
+    return shell(renderEmptyReader({ t, emptyPaneContent, emptyPaneFooter }));
   }
 
   const sender = pluginSender ?? email.from?.[0];
@@ -2027,35 +1471,6 @@ export function EmailViewer({
   const isUnread = !email.keywords?.$seen;
   const isImportant = email.keywords?.["$important"];
 
-  // What the toolbar shows right now: the ⋮ menu and the phone panel leave
-  // those out. Delete and Edit draft are always on the toolbar; on a phone
-  // the bottom bar has the replies.
-  const toolbarShownActions = (): ReadonlySet<MessageActionKey> => {
-    const shown = new Set<MessageActionKey>(['delete', 'edit_draft']);
-    // The star sits by the subject, or on the sender's line in Mountain View.
-    if (toolbarPosition === 'top' || mvViewer) shown.add('star');
-    toolbarRef.current?.querySelectorAll<HTMLElement>('[data-overflow-item]').forEach((item) => {
-      // A button standing in for another (Not spam in Archive's place) says which entry it is.
-      const key = item.dataset.overflowAction !== undefined
-        ? item.dataset.overflowAction as MessageActionKey
-        : TOOLBAR_PRIORITY_ACTIONS[item.dataset.overflowPriority ?? ''];
-      if (key && item.getClientRects().length > 0) shown.add(key);
-    });
-    if (isMobile && !mvMobileViewer) {
-      shown.add('reply');
-      shown.add('reply_all');
-      shown.add('forward');
-    }
-    return shown;
-  };
-  // The plugin buttons that gave way on the toolbar: the ⋮ menu offers them.
-  const toolbarHiddenPluginActions = (): ReadonlySet<string> => {
-    const hidden = new Set<string>();
-    toolbarRef.current?.querySelectorAll<HTMLElement>('[data-plugin-action-key]').forEach((item) => {
-      if (item.getClientRects().length === 0) hidden.add(item.dataset.pluginActionKey!);
-    });
-    return hidden;
-  };
   const toggleViewMode = () => setEmailViewDarkOverride(emailViewDarkOverride === null ? !(resolvedTheme === 'dark') : !emailViewDarkOverride);
   // How the reader shows the message, a group of the ⋮ menu of its own. Import
   // and the keyboard shortcuts are no message's: Import is in the folder's menu,
@@ -2120,542 +1535,34 @@ export function EmailViewer({
       : {}),
   };
 
-  // Shared toolbar items used by both 'top' and 'below-subject' positions
-  const renderToolbarItems = (showBackButton: boolean) => (
-    <>
-      {/* Left: Reply actions */}
-      <div className={cn("flex items-center gap-0", showBackButton ? "sm:gap-1" : "sm:gap-0.5")}>
-        {showBackButton && (isMobile || isFocusedMailLayout) && onBack && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onBack}
-            className="h-9 w-9 flex-shrink-0 -ms-1"
-            aria-label={t('back_to_list')}
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
-        )}
-        {showBackButton && mvMobileViewer && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onNavigatePrev}
-              disabled={!onNavigatePrev}
-              className="h-9 w-9 flex-shrink-0"
-              aria-label={t('tooltips.previous')}
-              title={t('tooltips.previous')}
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onNavigateNext}
-              disabled={!onNavigateNext}
-              className="h-9 w-9 flex-shrink-0"
-              aria-label={t('tooltips.next')}
-              title={t('tooltips.next')}
-            >
-              <ChevronRight className="w-5 h-5" />
-            </Button>
-          </>
-        )}
-        {isScheduled && canCancelScheduled && (
-          <>
-            <Button
-              variant="default"
-              data-filled=""
-              size="sm"
-              onClick={() => void rescheduleScheduled(new Date(Date.now() + 1000).toISOString())}
-              className="sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-              title={t('send_now')}
-            >
-              <Send className="w-4 h-4" />
-              {showToolbarLabels && <span className="hidden sm:inline text-sm whitespace-nowrap">{t('send_now')}</span>}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setRescheduleOpen(true);
-              }}
-              className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:py-0"
-              title={t('reschedule_send')}
-            >
-              <CalendarClock className="w-4 h-4" />
-              {showToolbarLabels && <span data-toolbar-label="" className="hidden @[52rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('reschedule_send')}</span>}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onCancelScheduledForEdit} className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:py-0" title={email.isSmimeScheduled ? t('cancel_and_compose_again') : t('cancel_and_edit')}>
-              <Pencil className="w-4 h-4" />
-              {showToolbarLabels && <span data-toolbar-label="" className="hidden @[52rem]/reader-toolbar:inline text-sm whitespace-nowrap">{email.isSmimeScheduled ? t('cancel_and_compose_again') : t('cancel_and_edit')}</span>}
-            </Button>
-            {onCancelScheduledSend && !email.isSmimeScheduled && (
-              <Button variant="ghost" size="sm" onClick={onCancelScheduledSend} className="hidden sm:flex sm:h-8 sm:gap-1.5 sm:py-0" title={t('cancel_scheduled_send')} data-testid="cancel-scheduled-send">
-                <CalendarX className="w-4 h-4" />
-                {showToolbarLabels && <span data-toolbar-label="" className="hidden @[52rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('cancel_scheduled_send')}</span>}
-              </Button>
-            )}
-          </>
-        )}
-        {!isScheduled && isDraft && onEditDraft && (
-          <Button
-            variant="default"
-            data-filled=""
-            size="sm"
-            onClick={() => onEditDraft()}
-            data-testid="edit-draft"
-            className="sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-            title={t('tooltips.edit_draft')}
-          >
-            <Pencil className="w-4 h-4" />
-            <span className="text-sm">{t('edit_draft')}</span>
-          </Button>
-        )}
-        {!isScheduled && !isDraft && !mvViewer && (<>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onReply?.()}
-          data-overflow-item
-          data-overflow-priority="1"
-          className="hidden sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-          title={withShortcut(t('reply'), 'reply')}
-        >
-          <Reply className="w-4 h-4" />
-          {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('reply')}</span>}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onReplyAll?.()}
-          data-overflow-item
-          data-overflow-priority="2"
-          className="hidden sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0 sm:px-3"
-          title={withShortcut(t('reply_all'), 'reply_all')}
-        >
-          <ReplyAll className="w-4 h-4" />
-          {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('reply_all')}</span>}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onForward?.()}
-          data-overflow-item
-          data-overflow-priority="3"
-          className="hidden sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-          title={withShortcut(t('forward'), 'forward')}
-        >
-          <Forward className="w-4 h-4" />
-          {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{t('forward')}</span>}
-        </Button>
-        {teamNoteAllowed && email && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => requestNoteField(email.id)}
-            data-overflow-item
-            data-overflow-priority="13"
-            className="hidden sm:flex sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-            title={tTeam('note')}
-            data-team-note-toolbar=""
-          >
-            <StickyNote className="w-4 h-4" />
-            {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{tTeam('note')}</span>}
-          </Button>
-        )}
-        </>)}
-        <PluginSlot name="toolbar-actions" />
-        {/* Phones get these in the More panel. */}
-        {!isMobile && email && (
-          <PluginActions
-            surface="reader-actions"
-            context={readerActionContext}
-            target={readerActionTarget}
-            mailboxRole={currentMailboxRole ?? null}
-            compact={!showToolbarLabels}
-            overflowItems
-          />
-        )}
-      </div>
-
-      {/* Right: Organize actions - order: archive, delete, move, tag, spam, read state, print, view source */}
-      {!isScheduled && (
-      <div className="flex items-center gap-0 sm:gap-0.5">
-        {/* Archive. In Spam "Not spam" takes its place, in Trash "Restore". */}
-        {isInJunkFolder && onUndoSpam && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onUndoSpam}
-            data-overflow-item
-            data-overflow-priority="4"
-            data-overflow-action="spam"
-            data-testid="reader-not-spam"
-            className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer ? "order-1" : "hover:bg-emerald-50 dark:hover:bg-emerald-950/30")}
-            title={t('spam.not_spam_title')}
-          >
-            <ShieldCheck className={cn("h-4 w-4", !mvViewer && "text-emerald-600 dark:text-emerald-400")} />
-            {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('spam.not_spam_title')}</span>}
-          </Button>
-        )}
-        {isInTrashFolder && restoreTarget && onMoveToMailbox && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onMoveToMailbox(restoreTarget.id)}
-            data-overflow-item
-            data-overflow-priority="4"
-            data-overflow-action=""
-            data-testid="reader-restore"
-            className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-1")}
-            title={tActions('restore')}
-            aria-label={tActions('restore')}
-          >
-            <Undo className="w-4 h-4" />
-            {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{tActions('restore')}</span>}
-          </Button>
-        )}
-        {!savedFile && archiveInbox && onMoveToMailbox && !isInJunkFolder && !isInTrashFolder && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onMoveToMailbox(archiveInbox.id)}
-            data-overflow-item
-            data-overflow-priority="4"
-            data-testid="reader-move-to-inbox"
-            className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-1")}
-            title={withShortcut(tP3('move_to_inbox'), 'archive')}
-          >
-            <Inbox className="w-4 h-4" />
-            {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{tP3('move_to_inbox')}</span>}
-          </Button>
-        )}
-        {archiveActionEnabled && !savedFile && !archiveInbox && !isInJunkFolder && !isInTrashFolder && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onArchive}
-            data-overflow-item
-            data-overflow-priority="4"
-            className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-1")}
-            title={withShortcut(t('archive'), 'archive')}
-          >
-            <Archive className="w-4 h-4" />
-            {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('archive')}</span>}
-          </Button>
-        )}
-        {/* Delete */}
-        {!savedFile && (<Button
-          variant="ghost"
-          size="sm"
-          onClick={onDelete}
-          className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-3")}
-          title={deleteIsPermanent ? tActions('delete_forever') : withShortcut(t('delete'), 'delete')}
-          data-testid="reader-delete"
-        >
-          <Trash2 className="w-4 h-4" />
-          {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{deleteIsPermanent ? tActions('delete_forever') : t('delete')}</span>}
-        </Button>)}
-        {/* Move to folder */}
-        {canMoveAnywhere && onMoveToMailbox && (
-          <div data-overflow-item data-overflow-priority="5" className={cn("relative", mvViewer && "order-6")}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onMouseDown={(e) => { if (moveMenuOpen) e.stopPropagation(); }}
-              onClick={(e) => {
-                if (moveMenuOpen) closeMoveMenu();
-                else { setMoreMenuOpen(false); moveMenu.openContextMenuFrom(e.currentTarget, null, 'end'); }
-              }}
-              className="flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-              title={t('move_to')}
-              aria-label={t('move_to')}
-              aria-haspopup="menu"
-              aria-expanded={moveMenuOpen}
-            >
-              <FolderInput className="w-4 h-4" />
-              {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('move')}</span>}
-            </Button>
-            <ContextMenu ref={moveMenu.menuRef} isOpen={moveMenuOpen} position={moveMenu.contextMenu.position} onClose={closeMoveMenu} label={t('move_to')}>
-              <div className="w-64 max-w-full" data-reader-move-menu="">
-                <MoveFolderList
-                  model={moveModel}
-                  onPick={(mailboxId) => { onMoveToMailbox(mailboxId); closeMoveMenu(); }}
-                  onChooseFolder={chooseMoveFolder ? () => { closeMoveMenu(); chooseMoveFolder({ emails: moveEmails, onMove: onMoveToMailbox, mailboxes, selectedMailbox, heading: moveHeading }); } : undefined}
-                />
-              </div>
-            </ContextMenu>
-          </div>
-        )}
-        {/* Move, unavailable: the host says why (moveUnavailableHint) */}
-        {!onMoveToMailbox && moveUnavailableHint && (
-          <div data-overflow-item data-overflow-priority="5" className={cn("relative", mvViewer && "order-6")}>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled
-              className="flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0"
-              title={moveUnavailableHint}
-              aria-label={`${t('move_to')}. ${moveUnavailableHint}`}
-              data-testid="reader-move-unavailable"
-            >
-              <FolderInput className="w-4 h-4" />
-              {showToolbarLabels && <span data-toolbar-label="primary" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('move')}</span>}
-            </Button>
-          </div>
-        )}
-        {/* Tag Picker - hidden on mobile, overflows to More menu */}
-        {!savedFile && (<div data-overflow-item data-overflow-priority="6" className={cn("hidden sm:flex items-center", mvViewer && "order-7")}>
-        {!mvViewer && <div className="w-px h-5 bg-border mx-0.5" />}
-        <div className="relative">
-          <Button
-            variant="ghost"
-            size="sm"
-            onMouseDown={(e) => { if (tagMenuOpen) e.stopPropagation(); }}
-            onClick={(e) => {
-              if (tagMenuOpen) closeTagMenu();
-              else { setMoreMenuOpen(false); tagMenu.openContextMenuFrom(e.currentTarget, null, 'end'); }
-            }}
-            className="h-8 gap-1.5 px-2"
-            title={t('set_tag')}
-            aria-label={t('set_tag')}
-            aria-haspopup="menu"
-            aria-expanded={tagMenuOpen}
-          >
-            <Tag className="w-4 h-4" />
-            {showToolbarLabels && <span data-toolbar-label="" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{t('tag')}</span>}
-          </Button>
-          <ContextMenu ref={tagMenu.menuRef} isOpen={tagMenuOpen} position={tagMenu.contextMenu.position} onClose={closeTagMenu} label={t('tag')}>
-            <div className="w-56">
-              <TagPicker
-                selectedIds={currentTagIds}
-                scope={tagScope}
-                onToggle={(tagId) => { if (email) onSetTag?.(email.id, tagId); }}
-              />
-            </div>
-          </ContextMenu>
-        </div>
-        </div>)}
-
-        {/* Spam */}
-        {spamApplicable && !savedFile && !isInJunkFolder && onMarkAsSpam && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={isInJunkFolder ? onUndoSpam : onMarkAsSpam}
-            data-overflow-item
-            data-overflow-priority="7"
-            className={cn(
-              "flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0",
-              mvViewer
-                ? "order-2"
-                : isInJunkFolder ? "hover:bg-emerald-50 dark:hover:bg-emerald-950/30" : "hover:bg-red-50 dark:hover:bg-red-950/30"
-            )}
-            title={isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}
-          >
-            {isInJunkFolder ? (
-              <ShieldCheck className={cn("h-4 w-4", !mvViewer && "text-emerald-600 dark:text-emerald-400")} />
-            ) : (
-              <ShieldAlert className={cn("h-4 w-4", !mvViewer && "text-red-600 dark:text-red-400")} />
-            )}
-            {showToolbarLabels && <span data-toolbar-label="" className="text-[0.625rem] leading-tight sm:hidden sm:text-sm sm:whitespace-nowrap sm:@[30rem]/reader-toolbar:inline">{isInJunkFolder ? t('spam.not_spam_title') : t('spam.button_title')}</span>}
-          </Button>
-        )}
-
-        {/* Toggle read state.
-            Both "Read" and "Unread" labels are rendered stacked in one grid cell
-            (the inactive one invisible) so the button keeps a fixed width when the
-            email is auto-marked as read on open. Otherwise the width change re-runs
-            the overflow calculation and the toolbar buttons jump around (#864). */}
-        {/* Mountain View groups the actions as Gmail does, with a rule between groups. */}
-        {mvViewer && <div className="order-4 w-px h-5 bg-border mx-1" aria-hidden />}
-        {!savedFile && (<Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onMarkAsRead?.(email.id, isUnread)}
-          data-overflow-item
-          data-overflow-priority="8"
-          className={cn("flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:gap-1.5 sm:py-0", mvViewer && "order-5")}
-          title={isUnread ? t('mark_read') : t('mark_unread')}
-        >
-          {isUnread ? <MailOpen className="w-4 h-4" /> : <Mail className="w-4 h-4" />}
-          {showToolbarLabels && (
-            <span data-toolbar-label="" className="grid text-center text-[0.625rem] leading-tight sm:text-sm sm:whitespace-nowrap">
-              <span className={cn("col-start-1 row-start-1", !isUnread && "invisible")} aria-hidden={!isUnread}>{t('read')}</span>
-              <span className={cn("col-start-1 row-start-1", isUnread && "invisible")} aria-hidden={isUnread}>{t('unread')}</span>
-            </span>
-          )}
-        </Button>)}
-
-        {/* Print - hidden on mobile, overflows to More menu. Mountain View
-            has it on the subject line. */}
-        {!mvViewer && !devices.noPrint && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => handlePrint()}
-          data-overflow-item
-          data-overflow-priority="9"
-          className="hidden sm:inline-flex h-8 gap-1.5"
-          title={t('print')}
-        >
-          <Printer className="w-4 h-4" />
-          {showToolbarLabels && <span data-toolbar-label="" className="hidden sm:inline text-sm whitespace-nowrap">{t('print')}</span>}
-        </Button>
-        )}
-
-        {/* Dark/light mode toggle for HTML emails. Always mounted: `isHtml`
-            flips from false to true once the body arrives, and mounting the
-            button then changes the toolbar width and re-runs the overflow
-            calculation, so the other buttons jump. Disable it instead. (#964) */}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setEmailViewDarkOverride(emailViewDarkOverride === null ? !(resolvedTheme === 'dark') : !emailViewDarkOverride)}
-          data-overflow-item
-          data-overflow-priority="11"
-          className={cn("hidden sm:inline-flex h-8 gap-1.5", mvViewer && "order-8")}
-          title={isDark ? t('view_in_light_mode') : t('view_in_dark_mode')}
-          disabled={!effectiveEmailContent.isHtml}
-          aria-disabled={!effectiveEmailContent.isHtml}
-        >
-          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </Button>
-
-        {onOpenInWindow && !mvViewer && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onOpenInWindow}
-          data-overflow-item
-          data-overflow-priority="10"
-          className="hidden sm:inline-flex h-8 gap-1.5"
-          title={tWindows('open_in_window')}
-          aria-label={tWindows('open_in_window')}
-          data-testid="viewer-open-in-window"
-        >
-          <ExternalLink className="w-4 h-4" />
-        </Button>
-        )}
-
-        {/* Fullscreen toggle - hidden on mobile (already fullscreen there).
-            The first to give way to the More menu, but never in fullscreen:
-            there this button is the way back out, so it must stay visible. */}
-        {onToggleFullscreen && !mvViewer && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleFullscreen}
-          {...(isFullscreen ? {} : { 'data-overflow-item': '', 'data-overflow-priority': '12' })}
-          className="hidden sm:inline-flex h-8 gap-1.5"
-          title={isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
-          aria-label={isFullscreen ? t('exit_fullscreen') : t('fullscreen')}
-        >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-        </Button>
-        )}
-
-        {/* More: the message's action list (R6). On a desktop the ContextMenu,
-            on a phone the More panel. */}
-        <div ref={moreMenuRef} className={cn("relative", mvViewer && "order-9")}>
-          <Button
-            ref={moreButtonRef}
-            variant="ghost"
-            size="sm"
-            className="flex-col items-center gap-0.5 h-auto py-1.5 px-2 sm:flex-row sm:h-8 sm:w-8 sm:gap-0 sm:py-0 sm:px-0"
-            title={t('more_actions')}
-            aria-label={t('more_actions')}
-            aria-haspopup="menu"
-            aria-expanded={isMobile ? moreMenuOpen : readerMenu.contextMenu.isOpen}
-            aria-controls={isMobile && moreMenuOpen ? moreMenuId : undefined}
-            onMouseDown={(e) => { if (!isMobile && readerMenu.contextMenu.isOpen) e.stopPropagation(); }}
-            onClick={(e) => {
-              closeTagMenu();
-              closeMoveMenu();
-              if (isMobile) {
-                if (!moreMenuOpen) setReaderMenuOmit(toolbarShownActions());
-                setMoreMenuOpen(!moreMenuOpen);
-                setMoreMenuSlideEnabled(true);
-                setMoreMenuSub(null);
-                return;
-              }
-              if (readerMenu.contextMenu.isOpen) {
-                closeReaderMenu();
-                return;
-              }
-              setReaderMenuOmit(toolbarShownActions());
-              setReaderMenuPluginKeys(toolbarHiddenPluginActions());
-              readerMenu.openContextMenuFrom(e.currentTarget, null, 'end');
-            }}
-          >
-            <MoreVertical className="w-4 h-4 text-muted-foreground" />
-            {interfaceLayout !== 'mountain-view' && <span className="text-[0.625rem] leading-tight sm:hidden">{t('more_actions')}</span>}
-          </Button>
-          {readerMenu.contextMenu.isOpen && !isMobile && (
-            <ReaderMoreMenu
-              menu={readerMenu}
-              options={readerActionOptions}
-              label={t('more_actions')}
-              mailboxes={mailboxes}
-              moveHeading={moveHeading}
-              selectedMailbox={selectedMailbox}
-              onMoveToMailbox={onMoveToMailbox}
-              onSetTag={onSetTag ? (tagId) => onSetTag(email.id, tagId) : undefined}
-              pluginEntries={readerMenuPluginKeys.size > 0 ? (
-                <>
-                  <ContextMenuSeparator />
-                  <PluginActions
-                    surface="reader-actions"
-                    variant="menu"
-                    context={readerActionContext}
-                    target={readerActionTarget}
-                    mailboxRole={currentMailboxRole ?? null}
-                    only={readerMenuPluginKeys}
-                    onRan={closeReaderMenu}
-                  />
-                </>
-              ) : undefined}
-            />
-          )}
-        </div>
-        {/* The plugin side panel: shown or hidden for every message alike. */}
-        {toolbarPosition === 'top' && panelToggle}
-      </div>
-      )}
-      {/* A scheduled message has no organize actions; the panel button still ends the row. */}
-      {isScheduled && toolbarPosition === 'top' && panelToggle}
-    </>
-  );
-
-  // The top toolbar. On a desktop or tablet it spans the whole reader, over
-  // the plugin and contact side panels too; on a phone it stays in the
-  // message column.
-  const topToolbar = (
-    <div
-      data-viewer-top-toolbar={liftToolbar ? "full-width" : "column"}
-      data-plugin-list-avoid=""
-      className={cn(
-        "bg-background flex-shrink-0",
-        !mvViewer && "border-b border-border",
-        "max-desk:sticky max-desk:top-0 max-desk:z-10"
-      )}
-    >
-      <div className={cn("px-2 sm:px-4 lg:px-6 flex items-center", mvViewer ? "h-12 lg:ps-4" : "h-14")}>
-        <div
-          ref={toolbarRef}
-          data-mv-viewer-toolbar={mvViewer ? "" : undefined}
-          className={cn("@container/reader-toolbar flex items-center gap-0.5 sm:gap-2 w-full", mvViewer ? "justify-start" : "justify-between")}
-        >
-          {renderToolbarItems(true)}
-          {mvViewer && mvPosition && (
-            <MvPager position={mvPosition} onPrev={onNavigatePrev} onNext={onNavigateNext} />
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  // Reply, Reply all, Forward, Note, Edit draft and paging: on the toolbar and on the phone's bottom bar.
+  const barActions = readerBarActions({
+    t,
+    tTeam,
+    withShortcut,
+    onReply,
+    onReplyAll,
+    onForward,
+    onEditDraft,
+    onNavigatePrev,
+    onNavigateNext,
+    teamNote: teamNoteAllowed ? () => requestNoteField(email.id) : undefined,
+  });
+  const toolbarProps: ReaderToolbarProps = {
+    t, tActions, tP3, tWindows, email, barActions, withShortcut, toolbarRef, toolbarPosition, liftToolbar, showToolbarLabels,
+    interfaceLayout, isMobile, isFocusedMailLayout, mvViewer, mvMobileViewer, mvPosition, onBack, onNavigatePrev, onNavigateNext,
+    isScheduled, canCancelScheduled, isDraft, savedFile, isUnread, isInJunkFolder, isInTrashFolder, isFullscreen,
+    currentMailboxRole, rescheduleScheduled, setRescheduleOpen, onCancelScheduledForEdit, onCancelScheduledSend,
+    readerActionContext, readerActionTarget, onUndoSpam, onMarkAsSpam, spamApplicable, restoreTarget, archiveInbox,
+    archiveActionEnabled, onArchive, onDelete, deleteIsPermanent, onMoveToMailbox, moveUnavailableHint, canMoveAnywhere,
+    moveMenu, moveMenuOpen, closeMoveMenu, moveModel, chooseMoveFolder, moveEmails, mailboxes, selectedMailbox, moveHeading,
+    tagMenu, tagMenuOpen, closeTagMenu, currentTagIds, tagScope, onSetTag, onMarkAsRead, devices, handlePrint,
+    effectiveEmailContent, isDark, resolvedTheme, emailViewDarkOverride, setEmailViewDarkOverride, onOpenInWindow,
+    onToggleFullscreen, moreMenuRef, moreButtonRef, moreMenuOpen, moreMenuId, setMoreMenuOpen, setMoreMenuSlideEnabled,
+    setMoreMenuSub, readerMenu, closeReaderMenu, readerActionOptions, readerMenuPluginKeys, setReaderMenuOmit,
+    setReaderMenuPluginKeys, panelToggle,
+  };
+  const topToolbar = renderReaderTopToolbar(toolbarProps);
 
   return (
     <TeamNotesProvider email={email} messages={teamMessages}>
@@ -2670,97 +1577,13 @@ export function EmailViewer({
     {/* The message and the side panels, below the toolbar. Overlays anchor here. */}
     <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
     <>
-    {/* Mobile More menu sidebar overlay. Inside a Pro pane both pieces
-        anchor to the viewer's relative root with absolute positioning: the
-        viewport is desktop-sized there even though the pane is phone-sized,
-        so neither viewport-fixed positioning nor the viewport-based
-        `sm:hidden` guard can be trusted (they used to leave the More button
-        opening an invisible panel in a split pane). */}
-    {!isScheduled && isMobile && moreMenuOpen && (
-      <div
-        className={cn(
-          "bg-black/50 z-[60]",
-          isPaneScoped ? "absolute inset-0" : "fixed inset-0 sm:hidden",
-        )}
-        onClick={() => setMoreMenuOpen(false)}
-      />
-    )}
-    {!isScheduled && isMobile && (
-      <div
-        ref={mobileMoreRef}
-        onKeyDown={handleMobileMoreKeyDown}
-        id={moreMenuId}
-        role="menu"
-        /* A sub-view replaces the panel wholesale, so the panel takes its name
-           rather than pretending the top level is still on screen. */
-        aria-label={moreMenuSub === 'move' ? t('move_to') : moreMenuSub === 'tag' ? t('tag') : moreMenuSub === 'rules' ? tContextMenu('rules.title') : t('more_actions')}
-        /* The panel is only slid off-screen, so without `inert` every action in
-           it stays permanently exposed to screen readers - and lands near the
-           top of the reading order, far from the toolbar it belongs to (#720). */
-        inert={!moreMenuOpen}
-        className={cn(
-        "bg-background border-s border-border z-[70]",
-        isPaneScoped ? "absolute inset-y-0 end-0 w-72" : "fixed inset-y-0 end-0 w-72 sm:hidden",
-        "transform",
-        moreMenuSlideEnabled && "transition-transform duration-300 ease-in-out",
-        "flex flex-col",
-        moreMenuOpen ? "translate-x-0" : "translate-x-full rtl:-translate-x-full"
-      )}>
-        {/* The fixed panel spans the full viewport height, so in the iOS PWA
-            its header would sit under the status bar without the safe-area
-            inset (same treatment as the preview modals). (#936) */}
-        <div className={cn(
-          "flex items-center justify-between px-4 border-b border-border",
-          isPaneScoped ? "py-3" : "pb-3 pt-[calc(0.75rem+var(--app-top-inset))]"
-        )}>
-          {moreMenuSub ? (
-            <button
-              ref={mobileSubBackRef}
-              role="menuitem"
-              onClick={leaveMoreMenuSub}
-              className="flex items-center gap-1 -ms-2 px-2 py-1 rounded hover:bg-muted text-sm font-semibold text-foreground"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              {moreMenuSub === 'move' ? t('move_to') : moreMenuSub === 'rules' ? tContextMenu('rules.title') : t('tag')}
-            </button>
-          ) : (
-            <span className="text-sm font-semibold text-foreground">{t('more_actions')}</span>
-          )}
-          <IconButton
-            size="icon-lg"
-            role="menuitem"
-            label={tCommon('close')}
-            data-testid="more-panel-close"
-            onClick={() => { setMoreMenuOpen(false); setMoreMenuSub(null); }}
-            className="-me-2"
-          >
-            <X className="w-5 h-5" />
-          </IconButton>
-        </div>
-        <div ref={mobileSubListRef} className="flex-1 overflow-y-auto py-2">
-          {/* Mounted from the first open on, so it doesn't cost a message
-              open and the panel isn't empty while it slides out. */}
-          {moreMenuSlideEnabled && (
-            <ReaderMorePanelBody
-              options={readerActionOptions}
-              sub={moreMenuSub}
-              openSub={setMoreMenuSub}
-              close={closeMoreMenu}
-              entryRefs={moreEntryRefs}
-              moveModel={moveModel}
-              onMoveToMailbox={onMoveToMailbox}
-              currentTagIds={currentTagIds}
-              sortedTagIds={sortedTagIds}
-              tagScope={tagScope}
-              onToggleTag={(tagId) => onSetTag?.(email.id, tagId)}
-              rulesTarget={rulesAvailability === 'available' ? rulesTarget ?? null : null}
-              pluginContext={readerActionContext}
-              pluginTarget={readerActionTarget}
-            />
-          )}
-        </div>
-      </div>
-    )}
+    {renderReaderPhoneMorePanel({
+      t, tCommon, tContextMenu, email, isMobile, isPaneScoped, isScheduled, moreMenuOpen, setMoreMenuOpen,
+      moreMenuSlideEnabled, moreMenuSub, setMoreMenuSub, leaveMoreMenuSub, closeMoreMenu, moreMenuId, mobileMoreRef,
+      handleMobileMoreKeyDown, mobileSubBackRef, mobileSubListRef, moreEntryRefs, readerActionOptions, moveModel,
+      onMoveToMailbox, currentTagIds, sortedTagIds, tagScope, onSetTag, rulesAvailability, rulesTarget,
+      readerActionContext, readerActionTarget,
+    })}
     {/* Main email content */}
     <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0">
       {/* === TOOLBAR (top position) === */}
@@ -2911,7 +1734,7 @@ export function EmailViewer({
         <div className="bg-background border-b border-border">
           <div className="px-2 sm:px-4 lg:px-6 py-1 sm:py-1.5">
             <div ref={toolbarRef} data-plugin-list-avoid="" className="@container/reader-toolbar flex items-center justify-between gap-0.5 sm:gap-2">
-              {renderToolbarItems(false)}
+              {renderReaderToolbarItems(toolbarProps, false)}
             </div>
           </div>
         </div>
@@ -2964,291 +1787,13 @@ export function EmailViewer({
           </div>
         </div>
       ) : (<>
-      {/* === SENDER INFO (Desktop) === */}
-      <div
-        className={cn("hidden desk:block bg-background px-6", !mvViewer && "border-b border-border", (mvViewer || conversationPane) && mvBefore.length > 0 && "border-t border-border", mvOpenIndex >= 0 && "cursor-pointer")}
-        style={mvViewer ? { paddingBlock: '0.75rem 0.5rem' } : { paddingBlock: 'var(--density-header-py)' }}
-        data-mv-open-header={mvOpenIndex >= 0 ? "" : undefined}
-        data-plugin-list-avoid=""
-        onClick={mvOpenIndex >= 0 ? (e) => {
-          // In a conversation, a click on the sender line folds the open
-          // message, as Gmail does; its buttons and links keep their own job.
-          if (ignoreConversationHeaderClick(e.target, e.currentTarget)) return;
-          if (window.getSelection()?.toString()) return;
-          setMvOpenFolded(true);
-        } : undefined}
-      >
-          <div className="flex items-start" style={{ gap: mvViewer ? '16px' : 'var(--density-item-gap)' }}>
-            <button
-              onClick={() => sender?.email && viewContact?.(null, sender.email)}
-              className="cursor-pointer group flex-shrink-0"
-              title={shownSenderTitle}
-            >
-              <Avatar
-                name={sender?.name}
-                email={sender?.email}
-                size="lg"
-                className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
-                senderWarning={senderVerification ? senderVerificationLabel : undefined}
-                brandDomain={brandDomain}
-              />
-            </button>
-
-            <div className="flex-1 min-w-0 flex gap-4">
-              <div className="flex-1 min-w-0">
-              {/* Row 1: Sender name + badges */}
-              <div>
-                <div className="min-w-0">
-                  {/* In a conversation one line, as the other messages'
-                      headers: the address shows only when it fits whole
-                      (mail-p3-13), and the date and actions stay at its end. */}
-                  <div className={cn("flex items-center gap-2", mvViewer || inConversation ? "min-w-0 [&>*:not([data-sender-line])]:shrink-0" : "flex-wrap")}>
-                    {sender?.email && (mvViewer || inConversation) ? (
-                      <SenderNameLine
-                        name={sender.name || sender.email}
-                        address={sender.name ? sender.email : null}
-                        nameNode={(
-                          <RecipientPopover
-                            name={sender.name}
-                            email={sender.email}
-                            onViewContact={viewContact}
-                            className="font-semibold text-start block max-w-full truncate"
-                          />
-                        )}
-                        addressNode={inConversation && sender.name
-                          ? <AddressText name={sender.name} email={sender.email} onViewContact={viewContact} />
-                          : undefined}
-                        badge={<BrandVerifiedBadge domain={brandDomain} />}
-                      />
-                    ) : sender?.email ? (
-                      <>
-                        <RecipientPopover
-                          name={sender?.name}
-                          email={sender.email}
-                          onViewContact={viewContact}
-                          className="font-semibold text-start"
-                        />
-                        <BrandVerifiedBadge domain={brandDomain} />
-                      </>
-                    ) : (
-                      <span className="font-semibold text-foreground">{t('unknown_sender')}</span>
-                    )}
-                    <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
-                    <ReceivedLabelChip email={email} />
-                    <ImportanceChip email={email} />
-                    <EmailIdentityBadge email={email} identities={identities} />
-                    {shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
-                      <UnsubscribeBanner
-                        listUnsubscribe={listHeaders.listUnsubscribe}
-                        senderEmail={email?.from?.[0]?.email || ''}
-                        onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
-                        onDismiss={dismissUnsubBanner}
-                      />
-                    )}
-                    {(mvViewer || inConversation) && (
-                      <span className="ms-auto ps-2 flex items-center gap-1 -my-2 -me-2" data-mv-sender-actions="">
-                        <span className="me-1" data-mv-sender-date="">
-                          <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={mvViewer ? 'mv' : 'short'} className="" />
-                        </span>
-                        {mvViewer && !savedFile && (<button
-                          type="button"
-                          onClick={onToggleStar}
-                          className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                          title={isStarred ? t('tooltips.unstar') : t('tooltips.star')}
-                          aria-label={isStarred ? t('unstar') : t('star')}
-                          aria-pressed={!!isStarred}
-                        >
-                          <Star className={cn("w-5 h-5", isStarred && "fill-amber-400 text-amber-400")} />
-                        </button>)}
-                        {!isDraft && !isScheduled && (
-                          <button
-                            type="button"
-                            onClick={() => onReply?.()}
-                            className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                            title={withShortcut(t('reply'), 'reply')}
-                            aria-label={t('reply')}
-                          >
-                            <Reply className="w-5 h-5" />
-                          </button>
-                        )}
-                        {!isDraft && !isScheduled && onReplyAll && (
-                          <button
-                            type="button"
-                            onClick={() => onReplyAll?.()}
-                            className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                            title={withShortcut(t('reply_all'), 'reply_all')}
-                            aria-label={t('reply_all')}
-                          >
-                            <ReplyAll className="w-5 h-5" />
-                          </button>
-                        )}
-                        {inConversation && !isDraft && !isScheduled && onForward && (
-                          <button
-                            type="button"
-                            onClick={() => onForward()}
-                            className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                            title={withShortcut(t('forward'), 'forward')}
-                            aria-label={t('forward')}
-                          >
-                            <Forward className="w-5 h-5" />
-                          </button>
-                        )}
-                        {/* This message's own ⋮, as each message of the conversation has. */}
-                        {mvBefore.length + mvAfter.length > 0 && (
-                          <ConversationMessageMenu
-                            email={email}
-                            blobSource={blobSource}
-                            onPrint={devices.noPrint ? undefined : () => handlePrint()}
-                          />
-                        )}
-                      </span>
-                    )}
-                  </div>
-                  {/* Email address under name (on the name's line under Mountain View and in a conversation) */}
-                  {!mvViewer && !inConversation && sender?.email && sender?.name && (
-                    <div className="text-sm text-muted-foreground mt-0.5 truncate"><AddressText name={sender.name} email={sender.email} onViewContact={viewContact} /></div>
-                  )}
-                </div>
-              </div>
-
-              {/* Row 2: Recipients + Show details */}
-              <MessageRecipientsLine
-                email={email}
-                currentUserEmail={currentUserEmail}
-                onViewContact={viewContact}
-                expanded={showFullHeaders}
-                onToggle={() => setShowFullHeaders(!showFullHeaders)}
-              />
-
-
-              </div>
-            </div>
-          </div>
-      </div>
-
-        {/* Mobile/Tablet Sender Info - scrolls with content */}
-        <div
-          className={cn("desk:hidden bg-background border-b border-border px-4", mvOpenIndex >= 0 && "cursor-pointer", mvOpenIndex >= 0 && mvBefore.length > 0 && "border-t")}
-          style={{ paddingBlock: 'var(--density-header-py)' }}
-          data-mv-open-header-mobile={mvOpenIndex >= 0 ? "" : undefined}
-          data-mobile-sender-header=""
-          data-plugin-list-avoid=""
-          onClick={mvOpenIndex >= 0 ? (e) => {
-            if (ignoreConversationHeaderClick(e.target, e.currentTarget)) return;
-            if (window.getSelection()?.toString()) return;
-            setMvOpenFolded(true);
-          } : undefined}
-        >
-          <div className="flex items-start" style={{ gap: 'var(--density-item-gap)' }}>
-            <button
-              onClick={() => sender?.email && viewContact?.(null, sender.email)}
-              className="cursor-pointer group flex-shrink-0"
-              title={shownSenderTitle}
-            >
-              <Avatar
-                name={sender?.name}
-                email={sender?.email}
-                size="lg"
-                className="shadow-sm w-10 h-10 group-hover:ring-2 group-hover:ring-primary/30 transition-all"
-                senderWarning={senderVerification ? senderVerificationLabel : undefined}
-                brandDomain={brandDomain}
-              />
-            </button>
-            <div className="flex-1 min-w-0">
-              {/* Row 1: Sender name + badges, the date at the end. The date
-                  sits inside this column so the recipient lines below get
-                  the full width. */}
-              <div className="flex items-start gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
-                  {sender?.email ? (
-                    <RecipientPopover
-                      name={sender?.name}
-                      email={sender.email}
-                      onViewContact={viewContact}
-                      className="text-sm font-semibold text-start"
-                    />
-                  ) : (
-                    <span className="text-sm font-semibold text-foreground">{t('unknown_sender')}</span>
-                  )}
-                  <BrandVerifiedBadge domain={brandDomain} />
-                  <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} />
-                  <ReceivedLabelChip email={email} />
-                  <ImportanceChip email={email} />
-                  <EmailIdentityBadge email={email} identities={identities} />
-                </div>
-                {/* The time today, the weekday this week, the date before:
-                    short enough to share the top row with the name. The
-                    full date is on hover. From sm up the subject row
-                    shows the date. */}
-                <time
-                  dateTime={emailListDate(email)}
-                  title={formatDateTime(emailListDate(email), timeFormat, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', second: '2-digit', timeZoneName: 'short' })}
-                  className="sm:hidden flex-shrink-0 text-xs text-muted-foreground whitespace-nowrap"
-                  data-mobile-sender-date=""
-                >
-                  {formatDate(emailListDate(email))}
-                </time>
-                {/* Mountain View phone: reply from the top of the message,
-                    not only from the row under a long body (#1475). It
-                    shares the name row, so the recipient lines keep the
-                    full width. */}
-                {mvMobileViewer && !isDraft && !isScheduled && (
-                  <span className="flex items-center -my-2 -me-2 flex-shrink-0" data-mv-mobile-sender-actions="">
-                    <button
-                      type="button"
-                      onClick={() => onReply?.()}
-                      className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                      title={withShortcut(t('reply'), 'reply')}
-                      aria-label={t('reply')}
-                    >
-                      <Reply className="w-5 h-5" />
-                    </button>
-                    {onReplyAll && (
-                      <button
-                        type="button"
-                        onClick={() => onReplyAll?.()}
-                        className="grid place-items-center w-10 h-10 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                        title={withShortcut(t('reply_all'), 'reply_all')}
-                        aria-label={t('reply_all')}
-                      >
-                        <ReplyAll className="w-5 h-5" />
-                      </button>
-                    )}
-                  </span>
-                )}
-              </div>
-              {/* The address under the name, so a familiar name on a stranger's
-                  address stands out; Mountain View keeps it in the details. */}
-              {!mvMobileViewer && sender?.email && sender?.name && (
-                <div className="text-xs text-muted-foreground mt-0.5 truncate" data-mobile-sender-address="">{sender.email}</div>
-              )}
-              {/* To and CC: a line each, never wrapped, with the full list
-                  behind the chevron. */}
-              <MessageRecipientsLine
-                email={email}
-                currentUserEmail={currentUserEmail}
-                onViewContact={viewContact}
-                expanded={showFullHeaders}
-                onToggle={() => setShowFullHeaders(!showFullHeaders)}
-                phone
-                className="mt-1"
-              />
-              {/* The unsubscribe offer sits on its own quiet line, where it
-                  can't push the sender's name or the date around. */}
-              {shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
-                <div className="mt-1 text-xs text-muted-foreground" data-mobile-unsubscribe="">
-                  <UnsubscribeBanner
-                    phone
-                    listUnsubscribe={listHeaders.listUnsubscribe}
-                    senderEmail={email?.from?.[0]?.email || ''}
-                    onSendMailtoUnsubscribe={handleSendMailtoUnsubscribe}
-                    onDismiss={dismissUnsubBanner}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+      {renderReaderSenderHeaders({
+        t, email, sender, shownSenderTitle, senderVerification, senderVerificationLabel, brandDomain, identities, timeFormat,
+        currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
+        savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
+        showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
+        dismissUnsubBanner, blobSource, devices, handlePrint,
+      })}
 
         <PluginSlot name="reader-below-subject" className="w-full bg-background" extraProps={pluginEmailProps} />
 
@@ -3354,8 +1899,6 @@ export function EmailViewer({
                     } : undefined}
                   />
                 )}
-
-
 
                 {/* Read-receipt (MDN) request banner — only in "ask" mode */}
                 {askForReadReceipt && shouldOfferReadReceipt && readReceiptRequestedBy && (
@@ -3541,18 +2084,12 @@ export function EmailViewer({
               className={cn("pb-6 pt-2", isMobile ? "grid grid-cols-3 gap-2 px-4" : "flex flex-wrap items-center gap-3 px-6 lg:ps-[80px] pt-6")}
               data-mv-reply-row=""
             >
-              <Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onReply?.()}>
-                <Reply className="w-4 h-4" />
-                {t('reply')}
-              </Button>
-              <Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onReplyAll?.()}>
-                <ReplyAll className="w-4 h-4" />
-                {t('reply_all')}
-              </Button>
-              <Button variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={() => onForward?.()}>
-                <Forward className="w-4 h-4" />
-                {t('forward')}
-              </Button>
+              {barActions.replies.filter(({ key }) => key !== 'extra:team_note').map(({ key, icon: Icon, label, run }) => (
+                <Button key={key} variant="outline" size="sm" className={cn("rounded-full gap-2", isMobile ? "min-w-0 px-2 text-xs" : "px-5")} onClick={run}>
+                  <Icon className="w-4 h-4" />
+                  {label}
+                </Button>
+              ))}
             </div>
           )}
 
@@ -3617,85 +2154,7 @@ export function EmailViewer({
       />}
     </div>
 
-    {/* Mobile bottom action bar - pane-scoped inside a Pro pane (the
-        viewport `sm:hidden` guard would otherwise hide it there, and
-        `fixed` would span the whole app instead of the pane). */}
-    {isMobile && !mvMobileViewer && (
-      <nav ref={bottomBarRef} data-plugin-list-avoid="" className={cn(
-        "z-50 bg-background border-t border-border overflow-hidden pb-[calc(env(safe-area-inset-bottom)/2)]",
-        isPaneScoped ? "absolute bottom-0 inset-x-0" : "fixed bottom-0 inset-x-0 sm:hidden",
-      )}>
-        <div className="flex items-center overflow-x-auto mobile-scroll-hidden">
-          <button
-            onClick={onNavigatePrev}
-            disabled={!onNavigatePrev}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 transition-colors duration-150",
-              onNavigatePrev ? "text-muted-foreground active:text-foreground" : "text-muted-foreground/30"
-            )}
-            aria-label={t('tooltips.previous')}
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('previous')}</span>
-          </button>
-          {isDraft && onEditDraft ? (
-            <button
-              onClick={() => onEditDraft()}
-              className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-primary active:text-primary/80 transition-colors duration-150"
-              aria-label={t('tooltips.edit_draft')}
-            >
-              <Pencil className="w-5 h-5" />
-              <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('edit_draft')}</span>
-            </button>
-          ) : (
-          <>
-          <button
-            onClick={() => onReply?.()}
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-          >
-            <Reply className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('reply')}</span>
-          </button>
-          <button
-            onClick={() => onReplyAll?.()}
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-          >
-            <ReplyAll className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('reply_all')}</span>
-          </button>
-          <button
-            onClick={() => onForward?.()}
-            className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-          >
-            <Forward className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('forward')}</span>
-          </button>
-          {teamNoteAllowed && email && (
-            <button
-              onClick={() => requestNoteField(email.id)}
-              className="flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 text-muted-foreground active:text-foreground transition-colors duration-150"
-              data-team-note-bar=""
-            >
-              <StickyNote className="w-5 h-5" />
-              <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{tTeam('note')}</span>
-            </button>
-          )}
-          </>)}
-          <button
-            onClick={onNavigateNext}
-            disabled={!onNavigateNext}
-            className={cn(
-              "flex flex-col items-center justify-center gap-1 py-2 px-1 min-h-[44px] grow shrink-0 basis-[64px] min-w-0 transition-colors duration-150",
-              onNavigateNext ? "text-muted-foreground active:text-foreground" : "text-muted-foreground/30"
-            )}
-            aria-label={t('tooltips.next')}
-          >
-            <ChevronRight className="w-5 h-5" />
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t('next')}</span>
-          </button>
-        </div>
-      </nav>
-    )}
+    {isMobile && !mvMobileViewer && renderReaderPhoneBar({ barActions, isDraft, isPaneScoped, bottomBarRef })}
 
     <ReaderSelectionMenu menu={selectionMenu} />
     </>

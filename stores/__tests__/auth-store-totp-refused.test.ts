@@ -4,7 +4,6 @@ import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
 
 type FetchInput = Parameters<typeof fetch>[0];
-type FetchInit = Parameters<typeof fetch>[1];
 
 const SERVER = 'https://mail.example.com';
 
@@ -50,16 +49,11 @@ describe('auth-store TOTP login answered by the server (#1750)', () => {
 
   function stubExchange(status: number, body: unknown) {
     calls = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: FetchInput, init?: FetchInit) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: FetchInput) => {
       const url = String(input);
       calls.push(url);
       if (url === '/api/auth/totp-token-exchange') {
         return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-      }
-      if (url === '/api/auth/verify') {
-        // The Basic pre-check: `password$code` is refused by 0.16+.
-        expect(JSON.parse(String(init?.body)).password).toBe('pw$123456');
-        return new Response(JSON.stringify({ result: 'unauthorized' }), { status: 200 });
       }
       throw new Error(`unexpected fetch ${url}`);
     }));
@@ -95,12 +89,29 @@ describe('auth-store TOTP login answered by the server (#1750)', () => {
     expect(calls).toEqual(['/api/auth/totp-token-exchange']);
   });
 
-  it('still sends the code over Basic auth to a server without the token login (404)', async () => {
+  it('refuses a code for a server without the token login (404), without trying it over Basic auth', async () => {
     stubExchange(404, { error: 'login_endpoint_missing' });
 
-    await useAuthStore.getState().login(SERVER, 'alice', 'pw', '123456');
+    const ok = await useAuthStore.getState().login(SERVER, 'alice', 'pw', '123456');
 
-    expect(calls).toEqual(['/api/auth/totp-token-exchange', '/api/auth/verify']);
-    expect(useAuthStore.getState().error).toBe('invalid_credentials');
+    expect(ok).toBe(false);
+    expect(useAuthStore.getState().error).toBe('login_refused');
+    expect(calls).toEqual(['/api/auth/totp-token-exchange']);
+    expect(connectSpy).not.toHaveBeenCalled();
+  });
+
+  it('ends a sign-in with a code when the token login cannot be reached, without trying it over Basic auth', async () => {
+    calls = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: FetchInput) => {
+      calls.push(String(input));
+      throw new TypeError('Failed to fetch');
+    }));
+
+    const ok = await useAuthStore.getState().login(SERVER, 'alice', 'pw', '123456');
+
+    expect(ok).toBe(false);
+    expect(useAuthStore.getState().error).toBe('connection_failed');
+    expect(calls).toEqual(['/api/auth/totp-token-exchange']);
+    expect(connectSpy).not.toHaveBeenCalled();
   });
 });

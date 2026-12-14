@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { isAppShortcutBlocked, isEventInside } from "@/lib/keyboard";
 
-import type { MailboxNode } from "@/lib/utils";
+import type { MailboxNode } from "@/lib/mailbox-tree";
 
 /**
  * Arrow Right and Arrow Left in the folder list open and fold the selected

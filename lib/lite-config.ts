@@ -168,7 +168,6 @@ export function applyLitePolicy(raw: unknown): SettingsPolicy {
       ...LITE_PINNED_FEATURES,
     },
     forceEnabledPlugins: [],
-    approvedPlugins: [],
     forceEnabledThemes: [],
     defaultSidebarApps: liteSidebarApps(input.defaultSidebarApps),
     organisation: sanitizeOrganisationPolicy(input.organisation),

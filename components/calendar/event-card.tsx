@@ -3,7 +3,7 @@
 import { durationMinutes as eventMinutes } from "@/lib/calendar-duration";
 import { useCallback, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarEvent, Calendar } from "@/lib/jmap/types";
 import { format } from "date-fns";
 import { ChevronDown, ChevronUp, MapPin, Users } from "@/components/icons";
@@ -12,7 +12,8 @@ import { getParticipantCount, isDeclinedByUser } from "@/lib/calendar-participan
 import { gridReplyState, type GridReplyState } from "@/lib/calendar-reply-state";
 import { useReplyEmailsFor } from "@/hooks/use-reply-emails";
 import { getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
-import { useSettingsStore, type MonthTimedEventStyle } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { MonthTimedEventStyle } from "@/stores/settings-state";
 import { readableTextOn } from "@/lib/color-transform";
 import { getEventColor } from "@/lib/calendar-event-color";
 import { useLongPress } from "@/hooks/use-long-press";

@@ -42,13 +42,12 @@ import { flushPatches, isRequestRefusal, type PatchIo, type PatchOutcome, type P
 import {
   claimForSending,
   heldFile,
-  isLocalBlobId,
   readQueue,
   removeOutboxEntry,
   updateOutboxEntry,
   type OutboxEntry,
-  type OutboxError,
 } from './queue';
+import { isLocalBlobId, type OutboxError } from '@/lib/store/outbox/items';
 import { visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
 

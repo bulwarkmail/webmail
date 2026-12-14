@@ -1,5 +1,5 @@
 import type { ContactCard, NameComponent, ContactOnlineService } from "@/lib/jmap/types";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import {
   decodeAppleLabel, decodeQuotedPrintable, decodeValue, encodeParamValue, findValueColon, joinQpSoftBreaks,
   parseParams, parsePrefParam, splitGroupPrefix, splitRespectingQuotes, stripUriScheme, unfoldLines,

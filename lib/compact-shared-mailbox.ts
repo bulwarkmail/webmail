@@ -1,4 +1,4 @@
-import type { MailboxNode } from "@/lib/utils";
+import type { MailboxNode } from "@/lib/mailbox-tree";
 
 /** Standard folders a compact shared mailbox lists only while they hold mail. */
 const LISTED_WHEN_FILLED = new Set(["drafts", "scheduled", "junk", "trash"]);

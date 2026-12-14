@@ -2,7 +2,7 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { useAccountStore } from '@/stores/account-store';
 import { fetchConfig } from '@/hooks/use-config';
 import { debug } from '@/lib/debug';
-import { generateAccountId, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
+import { generateAccountId, getMaxAccounts, MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { getPathPrefix, getLocaleFromPath, apiFetch } from '@/lib/browser-navigation';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { IS_LITE, IS_LITE_STALWART } from '@/lib/lite';
@@ -17,7 +17,7 @@ import { liteRevokesTokens, waitForCredentialCleanup, syncStalwartAuthContext, e
 import { holdClient, clients } from './connected-clients';
 import { bindClientStatusHandlers } from './client-events';
 import { syncAccountDisplayName, orderIdentities } from './identities';
-import { signInGenerations, targetGenerations, trackSignInTarget, signInTarget, slotTakenFrom, verifySignInTarget } from './session-ownership';
+import { trackSignInTarget, signInTarget, slotHolder, slotTakenFrom, verifySignInTarget } from './session-ownership';
 import { adoptProviderSession, startEmailStoreLoad, activateSession } from './session-activation';
 
 /** The sign-in entry points: password, token, OAuth, server-side SSO and the hand-offs. */
@@ -35,12 +35,12 @@ interface PasswordSignIn {
 type TokenExchange = { accessToken: string; expiresIn: number } | { accessToken: null; unavailable: boolean };
 
 /**
- * Stalwart 0.16+ dropped the `password$totp` basic-auth convention;
- * the MFA code must be exchanged for tokens via the structured login
- * endpoint (handled server-side). Token auth also survives TOTP
- * rotation, unlike basic auth which embeds the ~30s code per request.
- * Answers that end the sign-in are thrown; the rest say whether the
- * server has no token login (`unavailable`), for the Basic fallback.
+ * Stalwart takes the MFA code only through the structured login endpoint
+ * (handled server-side), which exchanges it for tokens. Answers that end
+ * the sign-in are thrown, and so is every failure of a sign-in with a
+ * code: there is no other way to send one. The rest say whether the
+ * server has no token login (`unavailable`), for the Basic fallback of a
+ * password-only sign-in.
  */
 async function exchangePassword({ serverUrl, username, password, totp, rememberMe, cookieSlot }: PasswordSignIn): Promise<TokenExchange> {
   try {
@@ -70,33 +70,31 @@ async function exchangePassword({ serverUrl, username, password, totp, rememberM
     }
     // The server took the password and code but would not issue
     // tokens (in Lite: an OAuth client with a secret, which a
-    // browser cannot send). A server with the structured login
-    // endpoint is 0.16+ and refuses `password$totp` over Basic,
-    // so the legacy fallback would only pop the browser's
-    // Basic-auth dialog and then report a wrong code.
+    // browser cannot send).
     if (totp && errorBody?.error === 'token_exchange_failed') {
       throw new Error('TOKEN_EXCHANGE_FAILED');
     }
-    // For the same reason, only a server without that endpoint
-    // (404) gets the code over Basic. Any other answer is the
-    // server's verdict: a refused authorization request (OAuth
-    // client, redirect URI or scope) would otherwise end as "This
-    // code is wrong" for a right code (#1750).
-    if (totp && tokenRes.status !== 404) {
+    // Any other answer to a sign-in with a code is the server's
+    // verdict: a refused authorization request (OAuth client, redirect
+    // URI or scope) would otherwise end as "This code is wrong" for a
+    // right code (#1750). A server without the endpoint (404) cannot
+    // take a code at all.
+    if (totp) {
       debug.warn('auth', 'TOTP login refused by the server:', tokenRes.status, errorBody);
       throw new TokenLoginAnswer(
         errorBody?.error === 'invalid_credentials' ? 'Invalid username or password'
-          : errorBody?.error === 'login_failed' ? 'LOGIN_REFUSED'
+          : errorBody?.error === 'login_failed' || tokenRes.status === 404 ? 'LOGIN_REFUSED'
             : `Token login failed: ${tokenRes.status}`,
       );
     }
-    debug.warn('auth', 'TOTP login exchange failed, trying legacy basic auth:', tokenRes.status, errorBody);
+    debug.warn('auth', 'Token login exchange failed, trying basic auth:', tokenRes.status, errorBody);
     return { accessToken: null, unavailable: tokenRes.status === 404 };
   } catch (err) {
     if (err instanceof TokenLoginAnswer) throw err;
     if (err instanceof Error && (err.message === 'TOTP_REQUIRED' || err.message === 'TOKEN_EXCHANGE_FAILED')) throw err;
+    if (totp) throw err;
     // Unreachable (a server without /api/auth rarely answers CORS).
-    debug.warn('auth', 'TOTP login exchange error, trying legacy basic auth:', err);
+    debug.warn('auth', 'Token login exchange error, trying basic auth:', err);
     return { accessToken: null, unavailable: true };
   }
 }
@@ -137,25 +135,44 @@ async function connectWithPassword(get: AuthGet, signIn: PasswordSignIn): Promis
     await client.connect();
     return { client, token: exchange, tokenLoginUnavailable: false };
   }
-  if (totp) {
-    // Legacy fallback for pre-0.16 Stalwart, which accepts the TOTP
-    // appended to the password over basic auth.
-    if (await precheckCredentials(serverUrl, { username, password: `${password}$${totp}` })) {
-      throw new Error('Invalid username or password');
-    }
-    const client = new JMAPClient(serverUrl, username, `${password}$${totp}`);
-    await client.connect();
-    const { useTotpReauthStore } = await import('@/stores/totp-reauth-store');
-    client.enableTotpReauth(password, () => useTotpReauthStore.getState().requestTotp());
-    debug.log('auth', 'TOTP re-auth enabled (legacy basic-auth path)');
-    return { client, token: null, tokenLoginUnavailable: exchange.unavailable };
-  }
   // Lite on a server without token login (or one that blocks the
   // browser's /api/auth call): plain Basic auth; the session is
   // then kept with the tab only, see persistSession.
   const client = new JMAPClient(serverUrl, username, password);
   await client.connect();
   return { client, token: null, tokenLoginUnavailable: exchange.unavailable };
+}
+
+/**
+ * A new account the full account list would turn away at the end, refused
+ * before the sign-in writes anything to a slot.
+ */
+function refuseNewAccountPastLimit(username: string, serverUrl: string): void {
+  const accountStore = useAccountStore.getState();
+  const max = getMaxAccounts();
+  if (accountStore.accounts.length >= max && !accountStore.hasAccount(username, serverUrl)) {
+    throw new Error(`Maximum of ${max} accounts reached`);
+  }
+}
+
+/**
+ * A provider sign-in learns its account only once it is redeemed. With every
+ * slot in use the next number is past the last one, which the routes would
+ * take as slot 0, someone else's: refused before anything is written.
+ */
+function refuseSlotPastLast(slot: number): void {
+  if (slot >= MAX_ACCOUNT_SLOTS) throw new Error(`Maximum of ${MAX_ACCOUNT_SLOTS} accounts reached`);
+}
+
+/**
+ * What a failed sign-in leaves. A sign-out during the attempt (its slot went
+ * to the account on screen) may already have put another account up, with
+ * its client held: that one stays as it is.
+ */
+function failedSignIn(get: AuthGet, error: string): Partial<AuthState> {
+  const { activeAccountId, client } = get();
+  if (activeAccountId && client && clients.get(activeAccountId) === client) return { isLoading: false, error };
+  return { isLoading: false, error, isAuthenticated: false, isRateLimited: false, rateLimitUntil: null, client: null };
 }
 
 export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'login' | 'loginWithToken' | 'loginWithOAuth' | 'loginWithServerSso' | 'loginWithDesktopHandoff' | 'loginWithWebAppHandoff' | 'updateBasicPassword' | 'signInRestoredAccount'> {
@@ -176,6 +193,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const target = signInTarget(serverUrl, targetId);
         const accountId = generateAccountId(username, serverUrl);
         if (target && accountId !== target.id) throw new Error('Invalid username or password');
+        if (!target) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = accountStore.hasAccount(username, serverUrl)
           ? (accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot())
           : accountStore.getNextCookieSlot();
@@ -217,14 +235,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Login error:', error);
-        set({
-          isLoading: false,
-          error: classifyLoginError(error),
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, classifyLoginError(error)));
         return false;
       }
     },
@@ -259,6 +270,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
         const accountStore = useAccountStore.getState();
         const accountId = generateAccountId(username, serverUrl);
+        if (!target) refuseNewAccountPastLimit(username, serverUrl);
         const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? accountStore.getNextCookieSlot();
         await waitForCredentialCleanup(cookieSlot);
         if (slotTakenFrom(target, cookieSlot)) throw new Error('Invalid username or password');
@@ -289,14 +301,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return true;
       } catch (error) {
         debug.error('Token login error:', error);
-        set({
-          isLoading: false,
-          error: error instanceof Error && error.message === 'INVALID_TOKEN' ? 'invalid_token' : classifyLoginError(error),
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, error instanceof Error && error.message === 'INVALID_TOKEN' ? 'invalid_token' : classifyLoginError(error)));
         return false;
       }
     },
@@ -311,10 +316,14 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
 
       try {
         // The slot the login page parked before leaving for the provider,
-        // or the next free one.
+        // or the next free one. Another tab may have given the parked slot
+        // to an account of its own by the time the provider sends us back.
         const accountStore = useAccountStore.getState();
         const target = signInTarget(serverUrl, readSignInTarget());
-        const slot = target?.cookieSlot ?? readParkedCookieSlot(MAX_ACCOUNT_SLOTS) ?? accountStore.getNextCookieSlot();
+        const parkedSlot = readParkedCookieSlot(MAX_ACCOUNT_SLOTS);
+        const slot = target?.cookieSlot
+          ?? (parkedSlot !== null && !slotHolder(parkedSlot) ? parkedSlot : accountStore.getNextCookieSlot());
+        refuseSlotPastLast(slot);
         // The login page parks "Remember me" when the box is offered. Lite
         // parks it with its own flow, whose tokens follow it.
         const remember = IS_LITE ? readLiteOAuthFlow()?.persistent ?? true : readParkedRemember();
@@ -389,14 +398,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         if (unnamedLiteSlot !== null) void retireLiteRefreshToken(unnamedLiteSlot, liteRevokesTokens());
         const errorMsg = error instanceof Error ? error.message : 'generic';
         notifyParent('sso:auth-failure', { error: errorMsg });
-        set({
-          isLoading: false,
-          error: errorMsg,
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, errorMsg));
         return false;
       } finally {
         clearSignInTarget();
@@ -417,6 +419,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const target = targetId ? accountStore.getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
         const slot = target?.cookieSlot ?? accountStore.getNextCookieSlot();
+        refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
 
@@ -452,14 +455,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         debug.error('Server SSO login error:', error);
         const errorMsg = error instanceof Error ? error.message : 'generic';
         notifyParent('sso:auth-failure', { error: errorMsg });
-        set({
-          isLoading: false,
-          error: errorMsg,
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, errorMsg));
         return false;
       } finally {
         clearSignInTarget();
@@ -474,6 +470,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         const target = targetId ? useAccountStore.getState().getAccountById(targetId) : undefined;
         if (targetId && !target?.awaitingSignIn) throw new Error('Invalid username or password');
         const slot = target?.cookieSlot ?? useAccountStore.getState().getNextCookieSlot();
+        refuseSlotPastLast(slot);
         await waitForCredentialCleanup(slot);
         if (slotTakenFrom(target, slot)) throw new Error('Invalid username or password');
         const res = await apiFetch('/api/auth/desktop-handoff/redeem', {
@@ -502,14 +499,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return 'ok';
       } catch (error) {
         debug.error('Desktop hand-off login error:', error);
-        set({
-          isLoading: false,
-          error: error instanceof Error ? error.message : 'generic',
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, error instanceof Error ? error.message : 'generic'));
         return 'failed';
       } finally {
         clearSignInTarget();
@@ -554,14 +544,7 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         return { kind: 'ok' };
       } catch (error) {
         debug.error('Web app hand-off login error:', error);
-        set({
-          isLoading: false,
-          error: error instanceof Error ? error.message : 'generic',
-          isAuthenticated: false,
-          isRateLimited: false,
-          rateLimitUntil: null,
-          client: null,
-        });
+        set(failedSignIn(get, error instanceof Error ? error.message : 'generic'));
         return { kind: 'failed' };
       } finally {
         clearSignInTarget();
@@ -606,9 +589,11 @@ export function signInActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'logi
         rememberMe || IS_LITE || keepsUntickedSignInNow() ? persistSession(cookieSlot, { serverUrl, username, password }, rememberMe) : null,
         syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot),
       ]);
-      if (!useAccountStore.getState().getAccountById(accountId)?.awaitingSignIn
-        || targetGenerations.get(account) !== (signInGenerations.get(accountId) ?? 0)) {
-        client.disconnect();
+      // As every sign-in ends: an account gone or a slot taken meanwhile
+      // keeps nothing of this one.
+      try {
+        await verifySignInTarget(get, client, account);
+      } catch {
         return false;
       }
       clearEvicted(accountId);

@@ -24,7 +24,7 @@ import {
   type MailScope,
 } from "@/lib/delegation/delegation";
 import { principalDisplay } from "./principal-display";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 type Lookup =
   | { state: "idle" }

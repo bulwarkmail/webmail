@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { migrateSettings, useSettingsStore } from '../settings-store';
+import { migrateSettings } from '../settings-migrations';
+import { useSettingsStore } from '../settings-store';
 
 describe('settings-store attachment action', () => {
   beforeEach(() => {

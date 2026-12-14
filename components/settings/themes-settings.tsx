@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useThemeStore } from '@/stores/theme-store';
 import { SettingsSection } from './settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Check, Lock, ChevronDown, ChevronUp } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 

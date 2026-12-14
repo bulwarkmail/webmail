@@ -9,7 +9,7 @@ import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-id
 import { deliveryAddresses } from "@/lib/reply-identity";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
 import { sendFailureMessage } from "@/lib/send-failure-message";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";

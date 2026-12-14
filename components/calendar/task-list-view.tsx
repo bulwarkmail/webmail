@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { parseISO, isBefore } from "date-fns";
 import { displayNow, isDisplayToday, isDisplayTomorrow } from "@/lib/timezone";
 import { Check, Flag, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";

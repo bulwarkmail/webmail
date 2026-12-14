@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Loader2, Maximize2, Send } from "@/components/icons";
 import { toUnicodeEmail } from "@/lib/idn";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { useQuickReply } from "@/hooks/use-quick-reply";
 import { QuickReplyPluginActions } from "./quick-reply-plugin-actions";
 

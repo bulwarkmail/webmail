@@ -8,7 +8,7 @@ import { formatDomainList, rowToServerEntry, type JmapServerRow } from '@/lib/ad
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
 import { ToggleSwitch } from '@/components/settings/settings-section';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   value: JmapServerEntry[];

@@ -2,7 +2,8 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { CalendarMonthView } from '../calendar-month-view';
 import type { CalendarEvent, Calendar, CalendarParticipant } from '@/lib/jmap/types';
-import { useSettingsStore, adminPolicyPatch } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { adminPolicyPatch } from '@/stores/settings-policy';
 
 // #1449: the month view can draw timed events as coloured text or as a dot
 // and text, so they don't look like all-day events. All-day and multi-day

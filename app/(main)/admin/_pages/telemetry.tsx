@@ -13,7 +13,7 @@ import { ConfigNote, inputClass } from '@/components/admin/config-items';
 
 import { apiFetch } from '@/lib/browser-navigation';
 import { useAdminUnsavedChanges } from '@/stores/admin-unsaved-store';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { nextRun, timeAgo } from './time-text';

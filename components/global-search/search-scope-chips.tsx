@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { SearchScope } from "@/lib/global-search/query-parser";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export interface ScopeAccountOption {
   localAccountId: string;

@@ -1,6 +1,6 @@
 import { calendarEmail, matchingParticipant, participantMatchesEmail } from './calendar-address';
 import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 
 export interface ParticipantInfo {

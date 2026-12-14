@@ -97,3 +97,14 @@ it.each(Object.entries(SIGN_IN_AGAIN))('does not bring back an account removed d
   await vi.waitFor(() => expect(requests).toContain(`DELETE /api/auth/session?slot=${slot}`));
   expect(requests).toContain(`DELETE /api/auth/token?slot=${slot}`);
 });
+
+it('clears the slot when an account restored from the backup is removed while it signs in', async () => {
+  const { id, slot } = waitingAccount('basic');
+  onContextRequest = () => useAccountStore.getState().removeAccount(id);
+
+  expect(await useAuthStore.getState().signInRestoredAccount(id, 'fake-password', true)).toBe(false);
+
+  expect(useAuthStore.getState().getClientForAccount(id)).toBeUndefined();
+  await vi.waitFor(() => expect(requests).toContain(`DELETE /api/auth/session?slot=${slot}`));
+  expect(requests).toContain(`DELETE /api/auth/token?slot=${slot}`);
+});

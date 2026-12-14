@@ -1,7 +1,6 @@
 import { JMAPClient } from '@/lib/jmap/client';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
-import { generateAccountId } from '@/lib/account-utils';
 import { apiFetch } from '@/lib/browser-navigation';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { clearAllStores, evictAccount } from '@/lib/account-state-manager';
@@ -14,13 +13,13 @@ import { wipeWorkWaiting } from '@/lib/devices/wipe-state';
 import { useOfflineStore } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet } from './types';
 import { isRateLimitError, TransientAuthError, isTransientAuthError, forcedSignOutOf } from './login-errors';
-import { syncStalwartAuthContext, keepsUntickedSignIn, slotCookieGone, fetchSlotSession, clearSlotCredentials, readSlotCredential } from './slot-credentials';
+import { keepsUntickedSignIn, slotCookieGone, clearSlotCredentials, readSlotCredential } from './slot-credentials';
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
-import { noteRefusedLogin, bindClientStatusHandlers } from './client-events';
+import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
 import { syncAccountDisplayName, loadIdentities, resumeSettingsSync, applyPreferredIdentity } from './identities';
 import { saveRedirectAfterLogin, markSessionExpired, leaveForRefusedServer } from './login-redirect';
-import { recordPermanentRefreshFailure, clearRefreshTimer } from './refresh-schedule';
+import { recordPermanentRefreshFailure } from './refresh-schedule';
 import { notifySignInAgain } from './token-refresh';
 import { connectSlotClient, slotRestoreFailure, startOfflineClient, startLocalCopyClient, withoutLocalCopy } from './slot-restore';
 import { signedInState, initializeFeatureStores, getClientRateLimitState } from './session-activation';
@@ -380,144 +379,14 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   set(SIGNED_OUT);
 }
 
-/** A session from before the account registry: true when it came back. */
-async function restoreLegacyOAuthSession(set: AuthSet, get: AuthGet, state: AuthState & { serverUrl: string }): Promise<boolean> {
-  const accountStore = useAccountStore.getState();
-  set({ isLoading: true, isRateLimited: false, rateLimitUntil: null });
-  try {
-    // Restore, not renewal - let the server hand back the cached
-    // token if it is still valid rather than spending a refresh.
-    const token = await get().refreshAccessToken({ allowCached: true });
-    if (!token) return false;
-    const refreshFn = get().refreshAccessToken;
-    const client = JMAPClient.withBearer(state.serverUrl, token, state.username || '', () => refreshFn());
-    await client.connect();
-
-    const accountId = generateAccountId(state.username || '', state.serverUrl);
-    holdClient(accountId, client);
-    bindClientStatusHandlers(client, set, get, accountId);
-
-    // Migrate to account registry
-    accountStore.addAccount({
-      label: state.username || '',
-      serverUrl: state.serverUrl,
-      username: state.username || '',
-      authMode: 'oauth',
-      rememberMe: true,
-      displayName: state.username || '',
-      email: state.username || '',
-      lastLoginAt: Date.now(),
-      isConnected: true,
-      hasError: false,
-      isDefault: accountStore.accounts.length === 0,
-    });
-    accountStore.setActiveAccount(accountId);
-
-    const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), state.username || '');
-    initializeFeatureStores(client);
-    void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
-
-    set({
-      isAuthenticated: true,
-      isLoading: false,
-      client,
-      ...getClientRateLimitState(client),
-      identities,
-      primaryIdentity,
-      accessToken: token,
-      activeAccountId: accountId,
-    });
-
-    resumeSettingsSync(set, { id: accountId, username: state.username || '', serverUrl: state.serverUrl });
-    return true;
-  } catch (error) {
-    debug.error('OAuth session restore failed:', error);
-    if (isRateLimitError(error)) throw error;
-    clearRefreshTimer();
-    return false;
-  }
-}
-
-/** A Basic session from before the account registry: true when it came back. */
-async function restoreLegacyBasicSession(set: AuthSet, get: AuthGet, state: AuthState): Promise<boolean> {
-  const accountStore = useAccountStore.getState();
-  set({ isLoading: true, isRateLimited: false, rateLimitUntil: null });
-  try {
-    const res = await fetchSlotSession();
-    if (!res.ok) return false;
-    const data = await res.json();
-    if (!data.serverUrl || !data.username || !data.password) {
-      debug.error('Session restore returned incomplete data');
-      throw new Error('Incomplete session data');
-    }
-    const { serverUrl, username, password } = data;
-    const client = new JMAPClient(serverUrl, username, password);
-    await client.connect();
-
-    const accountId = generateAccountId(username, serverUrl);
-    holdClient(accountId, client);
-    bindClientStatusHandlers(client, set, get, accountId);
-
-    // Migrate to account registry
-    accountStore.addAccount({
-      label: username,
-      serverUrl,
-      username,
-      authMode: 'basic',
-      rememberMe: state.rememberMe,
-      displayName: username,
-      email: username,
-      lastLoginAt: Date.now(),
-      isConnected: true,
-      hasError: false,
-      isDefault: accountStore.accounts.length === 0,
-    });
-    accountStore.setActiveAccount(accountId);
-
-    const cookieSlot = accountStore.getAccountById(accountId)?.cookieSlot ?? 0;
-    await syncStalwartAuthContext(serverUrl, username, client.getAuthHeader(), cookieSlot);
-
-    const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), username);
-    initializeFeatureStores(client);
-    void syncAccountDisplayName(accountId, client, primaryIdentity?.name);
-
-    set({
-      isAuthenticated: true,
-      isLoading: false,
-      serverUrl,
-      username,
-      client,
-      ...getClientRateLimitState(client),
-      identities,
-      primaryIdentity,
-      authMode: 'basic',
-      activeAccountId: accountId,
-    });
-
-    resumeSettingsSync(set, { id: accountId, username, serverUrl });
-    return true;
-  } catch (error) {
-    debug.error('Basic session restore failed:', error);
-    if (isRateLimitError(error) || isTransientAuthError(error)) throw error;
-    return false;
-  }
-}
-
 /**
- * Legacy single-account fallback, for a session kept from before the
- * account registry (it has no entry there).
+ * Signed in, with no account in the registry: a session kept by a build
+ * before the registry (1.3.9). Upgrades start at 1.10.0, so it is not
+ * converted: the user signs in again.
  */
-async function restoreLegacySession(set: AuthSet, get: AuthGet): Promise<void> {
+function endUnregisteredSession(set: AuthSet, get: AuthGet): void {
   const state = get();
   if (state.isAuthenticated && !state.client) {
-    try {
-      if (state.authMode === 'oauth' && state.serverUrl && await restoreLegacyOAuthSession(set, get, { ...state, serverUrl: state.serverUrl })) return;
-      if (state.authMode === 'basic' && await restoreLegacyBasicSession(set, get, state)) return;
-    } catch {
-      // Rate limited, or an outage: the session may still be good.
-      set({ isLoading: false, error: 'connection_failed', isRateLimited: false, rateLimitUntil: null });
-      return;
-    }
     markSessionExpired();
     set(SIGNED_OUT);
   }
@@ -578,7 +447,7 @@ export function startUpActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'che
         return;
       }
 
-      await restoreLegacySession(set, get);
+      endUnregisteredSession(set, get);
     },
 
     reconnectOfflineClients: async () => {

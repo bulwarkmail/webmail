@@ -4,7 +4,7 @@
 import { useTranslations } from "next-intl";
 import { Check, Copy } from "@/components/icons";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { toast } from "@/stores/toast-store";
 import { CHIP_BOX_CLASS, CHIP_ICON_CLASS } from "../attachment-chips";
 

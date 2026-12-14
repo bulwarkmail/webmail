@@ -62,8 +62,8 @@ vi.mock('next-intl', () => {
 });
 
 // A fixed date string, whatever the machine's zone and locale.
-vi.mock('@/lib/utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/utils')>()),
+vi.mock('@/lib/date-format', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/date-format')>()),
   formatDateTime: (date: Date | string) => `DATE(${typeof date === 'string' ? date : date.toISOString()})`,
 }));
 

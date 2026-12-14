@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { PenSquare } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export type FloatingComposeKind = "mv-phone" | "pane";
 

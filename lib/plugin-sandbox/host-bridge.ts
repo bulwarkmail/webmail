@@ -21,12 +21,13 @@ import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
 import { effectiveSettings } from '../plugin-settings';
 import { clampSlotHeight, clampSlotWidth, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
-import { resolveDateLocale } from '../utils';
+import { resolveDateLocale } from '../date-format';
 import { tablesFor } from './plugin-i18n';
 import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
-import { useSettingsStore, type DateLocale } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { DateLocale } from '@/stores/settings-state';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,

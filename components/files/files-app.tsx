@@ -8,7 +8,7 @@ import { resourceServerRef } from "@/stores/file-store";
 import { filesDropTarget } from "@/lib/file-drop/files-target";
 import { getDroppedFilesAndFolders } from "@/lib/webdav/drop-utils";
 import { isInternalDrag } from "@/components/files/file-item-parts";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { NavigationRail } from "@/components/layout/navigation-rail";
 import { SidebarAppsModal } from "@/components/layout/sidebar-apps-modal";
 import { InlineAppView } from "@/components/layout/inline-app-view";

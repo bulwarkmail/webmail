@@ -11,7 +11,7 @@ import { AUDIT_OUTCOMES, type AuditEntry } from '@/lib/admin/types';
 import { AUDIT_ACTION_LABELS, auditActionLabel, formatAuditActor, formatAuditDetail } from '@/lib/admin/audit-format';
 import { apiFetch } from '@/lib/browser-navigation';
 import { saveBlobAs } from '@/lib/download-guard';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 
 const limit = 50;

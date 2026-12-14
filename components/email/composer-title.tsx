@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { AlertCircle, Save, Check } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 export function ComposerTitle({ title, saveStatus, savedOnDevice, phoneLayout }: {
   title: string;

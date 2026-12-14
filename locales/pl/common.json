@@ -157,13 +157,6 @@
     "drafts_not_saved": "Nie udało się zapisać jako szkice co najmniej jednej otwartej wiadomości.",
     "seconds_left": "{seconds, plural, one {Została # sekunda} few {Zostały # sekundy} many {Zostało # sekund} other {Zostało # sekundy}}"
   },
-  "totp_reauth": {
-    "title": "Sesja wygasła",
-    "description": "Twój kod dwuskładnikowy się zmienił. Aby kontynuować, wpisz nowy kod z aplikacji uwierzytelniającej.",
-    "oauth_hint": "Aby ta prośba się nie powtarzała, poproś administratora o włączenie logowania przez OAuth (wbudowany OAuth w Stalwart lub zewnętrzny dostawca tożsamości).",
-    "code_label": "Kod uwierzytelniający",
-    "verify": "Zweryfikuj"
-  },
   "ux_p3_words": {
     "appearance_description": "Zmień wygląd aplikacji {appName}.",
     "text_size_app": "Skaluje cały tekst w aplikacji. 100% to normalny rozmiar.",

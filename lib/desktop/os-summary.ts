@@ -19,7 +19,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useEmailStore } from '@/stores/email-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { useSettingsStore, type TimeFormat } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { TimeFormat } from '@/stores/settings-state';
 
 const ROWS = 5;
 const REFRESH_DELAY_MS = 2000;

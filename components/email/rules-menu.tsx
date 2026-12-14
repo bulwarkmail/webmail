@@ -21,7 +21,9 @@ import {
   User, FilterCog,
 } from "@/components/icons";
 import { useRouter } from "@/i18n/navigation";
-import { buildMailboxTree, cn, generateUUID, type MailboxNode } from "@/lib/utils";
+import { buildMailboxTree, type MailboxNode } from "@/lib/mailbox-tree";
+import { cn } from "@/lib/cn";
+import { generateUUID } from "@/lib/uuid";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { sortFolderTree } from "@/lib/move-menu";
 import { useAuthStore } from "@/stores/auth-store";

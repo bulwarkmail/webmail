@@ -84,15 +84,14 @@ function bulwarkHooks(): JmapCoreHooks {
       if (typeof window === 'undefined') return;
       window.dispatchEvent(new CustomEvent('bulwark:rate-limit-blocked', { detail: { retryAfterMs } }));
     },
-    // Stalwart answers a login without its second factor with 402. Older
-    // releases titled it "TOTP code required", later ones "MFA code
-    // required": either asks for the code.
+    // Stalwart answers a login without its second factor with 402, titled
+    // "MFA code required".
     sessionError: async (response) => {
       if (response.status !== 402) return null;
       try {
         const body = await response.json();
         const title = body?.title?.toLowerCase() ?? '';
-        if (title.includes('totp') || title.includes('mfa')) return new Error('TOTP_REQUIRED');
+        if (title.includes('mfa')) return new Error('TOTP_REQUIRED');
       } catch {
         // Not a problem document: the generic error.
       }
@@ -213,19 +212,6 @@ export class JMAPClient extends JmapCore {
 
   hasClientFeature(_feature: ClientFeature): boolean {
     return true;
-  }
-
-  /**
-   * Stalwart takes a one-time code appended to the password
-   * ("password$code"). When the session is refused, `callback` gives a fresh
-   * code and the request goes out once more with it.
-   */
-  enableTotpReauth(basePassword: string, callback: () => Promise<string | null>): void {
-    this.renewPasswordWith(async () => {
-      if (!basePassword) return null;
-      const code = await callback();
-      return code ? `${basePassword}$${code}` : null;
-    });
   }
 
   /** A client that answers from this device only, from a session kept with the offline data (#523). */

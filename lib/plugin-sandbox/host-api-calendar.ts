@@ -16,6 +16,7 @@ import type {
   CalendarRelation, CalendarTask, ContactCard,
 } from '../jmap/types';
 import type { IJMAPClient } from '../jmap/client-interface';
+import type { ApiMethods } from './api-method';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useIdentityStore } from '@/stores/identity-store';
@@ -39,7 +40,7 @@ import { plainDescriptionFields } from '../calendar-description';
 import { patchPath } from '../jmap/patch-object';
 import { isValidEmail } from '../validation';
 import { getEffectiveTimeZone } from '../timezone';
-import { generateUUID } from '../utils';
+import { generateUUID } from '../uuid';
 import {
   isPlainRecord, readBoolean, readId, readInteger, readObject, readString, sessionClient,
 } from './host-api-input';
@@ -1061,3 +1062,22 @@ export async function doTasksDelete(id: unknown): Promise<void> {
   await requireTask(client, method, taskId);
   await useTaskStore.getState().deleteTask(client, taskId);
 }
+
+/**
+ * Calendar events and tasks. Reads go to the server; writes go through the
+ * calendar and task stores so their plugin hooks run. None of them sends
+ * invitations.
+ */
+export const CALENDAR_METHODS: ApiMethods = {
+  'calendar.listCalendars': { permission: 'calendar:read', run: (plugin) => doCalendarListCalendars(plugin) },
+  'calendar.getEvents': { permission: 'calendar:read', run: (plugin, args) => doCalendarGetEvents(args[0], plugin) },
+  'calendar.getEvent': { permission: 'calendar:read', run: (plugin, args) => doCalendarGetEvent(args[0], plugin) },
+  'calendar.createEvent': { permission: 'calendar:write', run: (plugin, args) => doCalendarCreateEvent(args[0], plugin.id) },
+  'calendar.updateEvent': { permission: 'calendar:write', run: (_plugin, args) => doCalendarUpdateEvent(args[0], args[1]) },
+  'tasks.list': { permission: 'tasks:read', run: (_plugin, args) => doTasksList(args[0]) },
+  'tasks.get': { permission: 'tasks:read', run: (_plugin, args) => doTasksGet(args[0]) },
+  'tasks.create': { permission: 'tasks:write', run: (_plugin, args) => doTasksCreate(args[0]) },
+  'tasks.update': { permission: 'tasks:write', run: (_plugin, args) => doTasksUpdate(args[0], args[1]) },
+  'tasks.setComplete': { permission: 'tasks:write', run: (_plugin, args) => doTasksSetComplete(args[0], args[1]) },
+  'tasks.acknowledgeAlert': { permission: 'tasks:write', run: (_plugin, args) => doTasksAcknowledgeAlert(args[0], args[1], args[2]) },
+};

@@ -11,7 +11,7 @@ import { fromDisplayDate, getEffectiveTimeZone } from "@/lib/timezone";
 import { distinctAccountDefaultColors, eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { canCreateEventsIn } from "@/lib/calendar-editability";
-import { generateUUID } from "@/lib/utils";
+import { generateUUID } from "@/lib/uuid";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { endAfterEventLength } from "@/lib/calendar-event-length";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
