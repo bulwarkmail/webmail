@@ -39,6 +39,7 @@ import {
 import { offerToTurnOnPlugins, pluginsOffForUsers, turnOnNote, type TurnOnOutcome } from './turn-on-plugins';
 import { pluginTypeLabel } from './plugin-type-label';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { useLatestRequest } from '@/hooks/use-latest-request';
 
 const CURRENT_APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '0.0.0';
 
@@ -310,7 +311,10 @@ export function MarketplacePage() {
     return () => { current = false; };
   }, [quickInstall]);
 
+  // A search, filter, sort or page asked for while the last one is on its way wins.
+  const beginFetch = useLatestRequest();
   const fetchExtensions = useCallback(async () => {
+    const current = beginFetch();
     setLoading(true);
     setError(null);
     try {
@@ -325,24 +329,27 @@ export function MarketplacePage() {
       const res = await apiFetch(`/api/admin/marketplace?${params}`);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (!current()) return;
         setError(data.error || 'Failed to connect to extension directory');
         setExtensions([]);
         return;
       }
 
       const data: SearchResult = await res.json();
+      if (!current()) return;
       setExtensions(data.data || []);
       setTotal(data.meta?.total || 0);
       setDirectoryUrl(data.directoryUrl ?? null);
       setChannel(data.channel ?? 'stable');
       setSigning(data.signing ?? null);
     } catch {
+      if (!current()) return;
       setError('Failed to connect to extension directory. Make sure it is running.');
       setExtensions([]);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [query, typeFilter, page, perPage, sort]);
+  }, [query, typeFilter, page, perPage, sort, beginFetch]);
 
   const fetchUpdates = useCallback(async () => {
     setUpdatesLoading(true);
