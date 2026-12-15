@@ -575,7 +575,7 @@ describe('RequestSlots', () => {
     vi.useFakeTimers();
     const slots = new RequestSlots(() => 1);
     const w = wire();
-    const first = slots.run(w.send('first'));
+    void slots.run(w.send('first'));
     const send = vi.fn(() => Promise.resolve('late'));
     const late = slots.run(send, { timeoutMs: 30_000 }).catch((error: Error) => error.name);
     // The slot frees at 25 s: 5 s left, less than the 10 s a send needs.
@@ -590,7 +590,7 @@ describe('RequestSlots', () => {
     vi.useFakeTimers();
     const slots = new RequestSlots(() => 1);
     const w = wire();
-    const first = slots.run(w.send('first'));
+    void slots.run(w.send('first'));
     const early = slots.run(w.send('early'), { timeoutMs: 30_000 }).catch((error: Error) => error.name);
     await vi.advanceTimersByTimeAsync(15_000);
     const later = slots.run(w.send('later'), { timeoutMs: 30_000 });
@@ -621,7 +621,7 @@ describe('RequestSlots', () => {
   it('takes its abort listener off the signal once a queued request starts', async () => {
     const slots = new RequestSlots(() => 1);
     const w = wire();
-    const first = slots.run(w.send('first'));
+    void slots.run(w.send('first'));
     const controller = new AbortController();
     const add = vi.spyOn(controller.signal, 'addEventListener');
     const remove = vi.spyOn(controller.signal, 'removeEventListener');
