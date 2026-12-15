@@ -35,6 +35,8 @@ export function DesktopUpdateSettings() {
 
   const version = state.target ?? state.version;
   const busy = state.status === "checking" || state.status === "downloading";
+  // The check worked and the update's signature didn't: checking again won't help until a signed release is out.
+  const refused = state.status === "error" && state.problem === "update-refused";
   const statusText = (() => {
     switch (state.status) {
       case "checking":
@@ -50,7 +52,7 @@ export function DesktopUpdateSettings() {
       case "older-available":
         return t("status_older", { version });
       case "error":
-        return t("status_error");
+        return refused ? t("status_refused") : t("status_error");
       case "off":
         return t("status_off");
       default:
@@ -69,6 +71,10 @@ export function DesktopUpdateSettings() {
         ) : state.status === "available" && !state.perMachine ? (
           <Button variant="outline" size="sm" onClick={() => updates.openDownload()}>
             {t("download")}
+          </Button>
+        ) : refused ? (
+          <Button variant="outline" size="sm" onClick={() => updates.openDownload()}>
+            {t("open_releases")}
           </Button>
         ) : state.status === "older-available" && state.ability === "install" ? (
           <Button variant="outline" size="sm" onClick={() => void updates.installOlder().then(setState)}>

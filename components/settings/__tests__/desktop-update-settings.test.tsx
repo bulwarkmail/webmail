@@ -117,6 +117,38 @@ describe('updates in the settings', () => {
     expect(updates.openDownload).toHaveBeenCalledTimes(1);
   });
 
+  it('says an update was refused, and offers the releases page instead of checking again', async () => {
+    const { updates } = bridge({ status: 'error', problem: 'update-refused' });
+    render(<DesktopUpdateSettings />);
+    await screen.findByText(/status_refused$/);
+    expect(screen.queryByText(/status_error$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'check' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'open_releases' }));
+    expect(updates.openDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the generic text for a plain error and for a problem it does not know', async () => {
+    const { push } = bridge({ status: 'error' });
+    render(<DesktopUpdateSettings />);
+    await screen.findByText(/status_error$/);
+    expect(screen.getByRole('button', { name: 'check' })).toBeTruthy();
+
+    push({ status: 'error', problem: 'something-new' });
+    await screen.findByText(/status_error$/);
+    expect(screen.queryByText(/status_refused$/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'check' })).toBeTruthy();
+  });
+
+  it('drops the refusal once the next check starts', async () => {
+    const { push } = bridge({ status: 'error', problem: 'update-refused' });
+    render(<DesktopUpdateSettings />);
+    await screen.findByText(/status_refused$/);
+    push({ status: 'checking', problem: undefined });
+    await screen.findByText(/status_checking$/);
+    expect(screen.queryByText(/status_refused$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'open_releases' })).toBeNull();
+  });
+
   it('says the organisation turned updates off', async () => {
     bridge({ status: 'off', allowed: false });
     render(<DesktopUpdateSettings />);

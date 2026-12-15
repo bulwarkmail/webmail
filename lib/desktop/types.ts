@@ -413,6 +413,12 @@ export interface DesktopUpdateState {
   /** The version the status is about. */
   target?: string;
   percent?: number;
+  /**
+   * Why it is `error`, only then. `update-refused`: the update's signature was missing or wrong,
+   * or the check could not be loaded, so it was not installed. Absent for a plain error (no
+   * connection) and from older shells. Other values may come later: treat them as a plain error.
+   */
+  problem?: 'update-refused' | (string & {});
 }
 
 export interface DesktopUpdatesBridge {
