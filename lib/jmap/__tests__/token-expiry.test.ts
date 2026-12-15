@@ -88,7 +88,7 @@ describe('an access token with a known expiry', () => {
     // server's parallel-request limit bounds: never more than one per request.
     expect(refusedHeaders).toEqual([]);
     expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(1);
-    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(client.getMaxConcurrentRequests());
     expect(client.getAuthHeader()).toBe('Bearer fresh');
   });
 

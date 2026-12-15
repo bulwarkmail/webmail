@@ -357,8 +357,8 @@ describe('JMAPClient request limits', () => {
         await vi.advanceTimersByTimeAsync(LONGEST_REPLAY_MS);
 
         expect(await outcome).toMatch(/Request failed: 400/);
-        expect(fetchSpy.mock.calls.length).toBeGreaterThan(1);
-        expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(CONCURRENT_REQUEST_RETRY_DELAYS_MS.length + 1);
+        // The stub always refuses: the first attempt and every replay.
+        expect(fetchSpy.mock.calls.length).toBe(CONCURRENT_REQUEST_RETRY_DELAYS_MS.length + 1);
       } finally {
         vi.useRealTimers();
       }
