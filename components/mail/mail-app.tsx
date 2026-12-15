@@ -1045,20 +1045,28 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // itself meanwhile (a second delete), the message shown now is fetched in
   // its place: the effect below skipped it while this fetch held the loading
   // flag. A failed fetch of the message shown ends there, without a retry.
+  // The body is taken only for a message of the login it was read through:
+  // ids repeat across logins, so after a switch a row with the same key is
+  // another message.
   const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
     const openSeq = emailOpenSeqRef.current;
     const key = emailKeyFor(email);
+    const login = readerLoginOf(email);
     setLoadingEmail(true);
     void fetchEmailContent(fetchClient, email.id, undefined, { select: false }).then((full) => {
       if (openSeq !== emailOpenSeqRef.current) return;
       const shown = useEmailStore.getState().selectedEmail;
-      if (shown && emailKeyFor(shown) === key) {
+      if (shown && emailKeyFor(shown) === key && stillLoginsMessage(shown, login)) {
         if (full) finishOpenEmail(full);
         else setLoadingEmail(false);
         return;
       }
+      // Only another message is fetched in its place: the same one whose login
+      // has no client now (signed out meanwhile) stays as it is, so this
+      // never asks again for the message it just asked for.
+      const another = !!shown && (emailKeyFor(shown) !== key || readerLoginOf(shown) !== login);
       const nowClient = useAuthStore.getState().client;
-      if (shown && !shown.bodyValues && nowClient) fetchShownBody(shown, nowClient);
+      if (shown && another && !shown.bodyValues && nowClient) fetchShownBody(shown, nowClient);
       else setLoadingEmail(false);
     });
   };

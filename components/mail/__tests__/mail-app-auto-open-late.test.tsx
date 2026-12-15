@@ -242,3 +242,39 @@ describe('a message the store moves the reader to while a body is on its way', (
     expect(store().isLoadingEmail).toBe(false);
   });
 });
+
+describe('a body that arrives after a login switch', () => {
+  it('stays out of a message of the login switched to that has the same id', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    act(() => { useEmailStore.getState().selectEmail(message('first', 'First', false)); });
+    expect(useEmailStore.getState().isLoadingEmail).toBe(true);
+    const otherGet = vi.fn(async (id: string) => message(id, 'Other login'));
+    const other = { ...useAuthStore.getState().client, getEmail: otherGet };
+    act(() => {
+      useAuthStore.setState({
+        client: other as never, activeAccountId: 'login-b',
+        getClientForAccount: (id: string) => (id === 'login-b' ? other : undefined) as never,
+      });
+      // The login switched to has a message with the same bare id.
+      useEmailStore.setState({ selectedEmail: message('first', 'Other login', false) } as never);
+    });
+    await release('first');
+    expect(useEmailStore.getState().selectedEmail?.subject).toBe('Other login');
+    expect(otherGet.mock.calls.map((call) => call[0])).toContain('first');
+    expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined();
+  });
+});
+
+describe('a message of a login that has no client', () => {
+  it('is asked for at most once, without a loop', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    await act(async () => {
+      useEmailStore.getState().selectEmail({ ...message('third', 'Third', false), sourceClientAccountId: 'login-gone' } as Email);
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(fetchedIds().filter((id) => id === 'third').length).toBeLessThanOrEqual(1);
+    expect(useEmailStore.getState().isLoadingEmail).toBe(false);
+  }, 10_000);
+});
