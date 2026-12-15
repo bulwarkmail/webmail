@@ -89,6 +89,19 @@ function absoluteOrigin(url: string | undefined): string | null {
   }
 }
 
+/**
+ * The cache mode of an authenticated request: 'no-store', except for a POST
+ * (an API call or an upload) in Chromium. Chromium keeps no answer to a fetch()
+ * POST in its HTTP cache whatever the mode, and any mode but 'default' makes
+ * it skip its CORS preflight cache as well, so a JMAP server on another origin
+ * was asked OPTIONS before every call: a second round trip each time. Only
+ * Chromium exposes navigator.userAgentData; elsewhere a POST keeps 'no-store'.
+ */
+export function requestCacheMode(method: string | undefined): RequestCache {
+  const chromium = typeof navigator !== 'undefined' && 'userAgentData' in navigator;
+  return chromium && method?.toUpperCase() === 'POST' ? 'default' : 'no-store';
+}
+
 const READ_ONLY_METHOD = /\/(?:get|query|changes|queryChanges|parse)$|^Core\/echo$/;
 
 /**
@@ -350,7 +363,8 @@ export abstract class SessionConnection {
 
     try {
       // The browser's cache isn't encrypted, and Stalwart lets it keep a download for a year.
-      const response = await fetch(url, { ...this.withCredentials(init), cache: 'no-store', headers, signal: controller.signal });
+      const cache = requestCacheMode(init?.method);
+      const response = await fetch(url, { ...this.withCredentials(init), cache, headers, signal: controller.signal });
       if (stopWatching) setTimeout(stopWatching, timeoutMs);
       return response;
     } catch (error) {
