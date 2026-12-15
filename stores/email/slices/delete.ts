@@ -11,7 +11,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts } from "@/stores/email/counters";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
@@ -176,7 +176,13 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       return false;
     }
     const gone = new Set(rows.map(emailKeyFor));
+    const leftFrom = new Map(leaving.map(l => [emailKeyFor(l.row), l.folder.id]));
     setHere((state) => ({
+      // Each leaves its folder's counters as it leaves the folder; its other folder keeps it.
+      ...applyBatchMailboxCounterUpdate(state, rows, (mb, group) => {
+        const out = group.filter(e => leftFrom.get(emailKeyFor(e)) === mb.id);
+        return out.length > 0 ? countOut(mb, out, knownMessages(state).filter(e => !gone.has(emailKeyFor(e)))) : mb;
+      }),
       emails: state.emails.filter(e => !gone.has(emailKeyFor(e))),
       selectedEmailKeys: named ? new Set([...state.selectedEmailKeys].filter(key => !gone.has(key))) : new Set(),
       ...(state.selectedEmail && gone.has(emailKeyFor(state.selectedEmail)) ? { selectedEmail: null } : {}),
@@ -336,7 +342,11 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           : folderToLeave(email, mailboxes, currentLeaveView(), () => false);
         if (leave) {
           await effectiveClient.removeEmailsFromMailbox([emailId], jmapIdOf(leave), accountId);
-          setHere((state) => withoutRows(state, target.isTarget));
+          setHere((state) => ({
+            ...withoutRows(state, target.isTarget),
+            // Out of that folder's counters only; its other folder keeps it.
+            ...(target.row ? applyMailboxCounterUpdate(state, target.row, (mb) => (mb.id === leave.id ? countOut(mb, [target.row!], knownMessages(state).filter(e => !target.isTarget(e))) : mb)) : {}),
+          }));
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
           return true;
         }

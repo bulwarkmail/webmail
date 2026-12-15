@@ -290,6 +290,30 @@ describe('a question open while a message reaches Trash', () => {
 
 // Taken out of the Trash on screen, a message stays in its other folder: the
 // question and the toast said "moves to the trash" and "Moved to Trash".
+// The Trash's counters lost nothing until the next folder refresh.
+describe('the counters after a message leaves the Trash', () => {
+  const counted = () => FOLDERS.map((f) => (f.id === 'trash' ? { ...f, totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 } : { ...f, totalEmails: 3, unreadEmails: 1, totalThreads: 3, unreadThreads: 1 }));
+  const unread = (id: string) => ({ ...message(id, 'trash'), threadId: id, keywords: {}, mailboxIds: { trash: true, inbox: true } } as Email);
+  const count = (id: string) => { const f = useEmailStore.getState().mailboxes.find((m) => m.id === id)!; return [f.totalEmails, f.unreadEmails]; };
+
+  it('the batch takes it out of the Trash counts only', async () => {
+    view('trash', [unread('a')]);
+    useEmailStore.setState({ mailboxes: counted() } as never);
+    await useEmailStore.getState().batchDelete(client);
+    expect(count('trash')).toEqual([4, 0]);
+    expect(count('inbox')).toEqual([3, 1]);
+  });
+
+  it('the single delete takes it out of the Trash counts only', async () => {
+    const row = unread('a');
+    view('trash', [row]);
+    useEmailStore.setState({ mailboxes: counted(), selectedEmailKeys: new Set() } as never);
+    await useEmailStore.getState().deleteEmail(client, 'a', false, emailKeyFor(row));
+    expect(count('trash')).toEqual([4, 0]);
+    expect(count('inbox')).toEqual([3, 1]);
+  });
+});
+
 describe('what the question and the toast say about a message leaving the Trash', () => {
   const both = (id: string) => ({ ...message(id, 'trash'), mailboxIds: { trash: true, inbox: true } } as Email);
   const run = async (emails: Email[]) => {
