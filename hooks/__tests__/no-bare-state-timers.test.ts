@@ -2,12 +2,22 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// A setTimeout or setInterval whose callback calls a React state setter
-// (setFoo(...)) or dispatch(...) must not outlive its component: keep its id
-// (assign or return it) so a cleanup can clear it, or start it through
-// useTimeoutWhileMounted (hooks/use-timeout-while-mounted.ts). A bare timer
-// sets state on an unmounted component, and in a test whose environment is
-// already torn down that throws "window is not defined" and fails the run.
+// A setTimeout, setInterval or requestAnimationFrame whose callback calls a
+// React state setter (setFoo(...)) or dispatch(...) must not outlive its
+// component: keep its id (assign or return it) so a cleanup can clear it, or
+// start it through useTimeoutWhileMounted (hooks/use-timeout-while-mounted.ts).
+// A bare timer sets state on an unmounted component, and in a test whose
+// environment is already torn down that throws "window is not defined" and
+// fails the run.
+//
+// What this sees: a timer whose own callback text calls a setter directly and
+// whose id is dropped. What it does not see, so a pass is no proof that no
+// timer outlives its component:
+// - a callback that sets state through another function: setTimeout(close),
+//   setTimeout(() => close()), a prop such as onClose, a store action;
+// - a timer whose id is kept (assigned, returned, passed on, in a ternary)
+//   but never cleared on unmount;
+// - queueMicrotask, requestIdleCallback and promise continuations.
 
 const ROOT = join(__dirname, '..', '..');
 const DIRS = ['components', 'hooks', 'app/(main)'];
@@ -41,7 +51,7 @@ function closing(src: string, open: number): number {
   return src.length;
 }
 
-const TIMER = /(?<![\w$])(?:window\.|globalThis\.)?(?:setTimeout|setInterval)\s*\(/g;
+const TIMER = /(?<![\w$])(?:window\.|globalThis\.)?(?:setTimeout|setInterval|requestAnimationFrame)\s*\(/g;
 const SETTER = /(?<![\w$.])(?:set(?!Timeout\b|Interval\b)[A-Z]\w*|dispatch)\s*\(/;
 
 /** The timer's id is kept: assigned, returned, or handed to a call or object. */
@@ -70,6 +80,8 @@ describe('timers that set React state', () => {
   it('the scan finds a bare one and lets a kept one pass', () => {
     expect(bareStateTimers('x.ts', 'onSave(() => { setTimeout(() => setStatus("idle"), 2000); });')).toHaveLength(1);
     expect(bareStateTimers('x.ts', 'ok && setTimeout(() => dispatch({ type: "x" }), 0);')).toHaveLength(1);
+    expect(bareStateTimers('x.ts', 'if (!ready) requestAnimationFrame(() => setReady(true));')).toHaveLength(1);
+    expect(bareStateTimers('x.ts', 'const frame = requestAnimationFrame(() => setReady(true));')).toEqual([]);
     expect(bareStateTimers('x.ts', 'const later = () => setTimeout(() => setOpen(false), 0);')).toHaveLength(1);
     expect(bareStateTimers('x.ts', 'const t = setTimeout(() => setStatus("idle"), 2000); return () => clearTimeout(t);')).toEqual([]);
     expect(bareStateTimers('x.ts', 'timer.current = window.setTimeout(() => setOpen(false), 9);')).toEqual([]);
