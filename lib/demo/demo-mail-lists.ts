@@ -127,7 +127,7 @@ export class DemoMailLists extends DemoDomain {
     return this.data.emails.filter(e => e.mailboxIds[mailboxId]);
   }
 
-  async getEmail(emailId: string): Promise<Email | null> {
+  async getEmail(emailId: string, _accountId?: string, _options?: { throwOnError?: boolean }): Promise<Email | null> {
     // A copy, as a server sends: the app stamps what it opens (a scheduled
     // send's fields), which must not stick to the stored message.
     const email = this.data.emails.find(e => e.id === emailId);

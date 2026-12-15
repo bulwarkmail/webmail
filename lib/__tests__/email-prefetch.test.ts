@@ -23,7 +23,7 @@ describe('email prefetch', () => {
 
     expect(email?.id).toBe('e1');
     expect(c.getEmail).toHaveBeenCalledTimes(1);
-    expect(c.getEmail).toHaveBeenCalledWith('e1', 'acct');
+    expect(c.getEmail).toHaveBeenCalledWith('e1', 'acct', { throwOnError: true });
   });
 
   it('asks again when the press was for another account or message', async () => {

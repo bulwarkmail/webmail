@@ -1037,6 +1037,29 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     selectEmail(null);
   }, [mvShell, cursorOnly, selectEmail, setCursorOnly]);
 
+  // What the reader does when a message's body did not come, for a click and
+  // for a message the store put in the reader alike (getEmail's throwOnError
+  // tells the two cases apart):
+  // - offline, whichever: the reader says the message needs a connection;
+  // - the request failed: back to `back`, the message shown before, or, with
+  //   nothing to go back to, "could not be loaded" with Retry;
+  // - the account has no such message: back to `back`, or an empty reader.
+  const bodyDidNotCome = (
+    target: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>,
+    outcome: 'missing' | 'failed',
+    back: Email | null,
+  ): 'offline' | 'failed' | 'missing' => {
+    const offline = !!client && offlineNow(client);
+    if (outcome === 'missing' && !offline) {
+      abandonOpenEmail(back);
+      return 'missing';
+    }
+    const shownBack = offline ? null : back;
+    abandonOpenEmail(shownBack);
+    if (offline || !shownBack) setOpenFailure({ target, offline });
+    return offline ? 'offline' : 'failed';
+  };
+
   // The body of a message the store put in the reader without one (the
   // neighbour after a delete, archive or move). The answer belongs to that
   // message only: an open started while it was on its way (a click, j/k)
@@ -1079,18 +1102,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           finishOpenEmail(full);
           return;
         }
-        if (!failed) {
-          // The server has no such message: the reader lets go of it, as
-          // after a click on a message that is gone, instead of keeping its
-          // header over an empty pane.
-          abandonOpenEmail(null);
-          return;
-        }
-        // The request failed: the reader says so with Retry, as for a
-        // message clicked that fails to load, instead of a header over an
-        // empty pane.
-        abandonOpenEmail(null);
-        setOpenFailure({ target: shown, offline: offlineNow(fetchClient) });
+        // As after a click, with nothing to go back to: the store moved the
+        // reader here because the message before left the list.
+        bodyDidNotCome(shown, failed ? 'failed' : 'missing', null);
         return;
       }
       // Only another message is fetched in its place: the same one whose login
@@ -1895,25 +1909,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
         // Mark-as-read logic is now handled by useEffect
         return 'opened';
       }
-      // The client answers a failed fetch with no message. Offline that
-      // says nothing about the message: the reader says it needs a connection.
-      if (offlineNow(client)) {
-        abandonOpenEmail(null);
-        setOpenFailure({ target: email, offline: true });
-        return new Error('offline');
-      }
-      abandonOpenEmail(fallbackEmail());
-      return 'missing';
+      return bodyDidNotCome(email, 'missing', fallbackEmail()) === 'offline' ? new Error('offline') : 'missing';
     } catch (error) {
       console.error('Failed to fetch email content:', error);
-      if (openSeq === emailOpenSeqRef.current) {
-        // Offline the reader says why instead of going blank or back to the
-        // last message; another failure says so too when there's nothing to go back to.
-        const offline = offlineNow(client);
-        const back = offline ? null : fallbackEmail();
-        abandonOpenEmail(back);
-        if (offline || !back) setOpenFailure({ target: email, offline });
-      }
+      if (openSeq === emailOpenSeqRef.current) bodyDidNotCome(email, 'failed', fallbackEmail());
       return error instanceof Error ? error : new Error(String(error));
     }
   };

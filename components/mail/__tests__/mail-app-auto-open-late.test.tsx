@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -76,7 +77,17 @@ const plugin = {
 const SUBJECTS: Record<string, string> = { first: 'First', second: 'Second', third: 'Third', fourth: 'Fourth', bad: 'Bad' };
 /** Ids whose body answers only when released; `bad` always fails. */
 let held: Map<string, () => void>;
-const getEmailImpl = (id: string): Promise<Email> => {
+/**
+ * Ids whose request fails the way the real client's does: by default it
+ * answers null, with throwOnError it throws (lib/jmap/mail-lists.ts).
+ */
+const FAILURES: Record<string, () => Error> = {
+  off: () => new TypeError('Failed to fetch'),
+  slow: () => new RequestTimeoutError(30_000),
+  down: () => new Error('Server answered 502'),
+};
+const getEmailImpl = (id: string, _accountId?: string, options?: { throwOnError?: boolean }): Promise<Email> => {
+  if (FAILURES[id]) return options?.throwOnError ? Promise.reject(FAILURES[id]()) : Promise.resolve(null as unknown as Email);
   if (id === 'bad') return Promise.reject(new Error('Server broke'));
   if (id === 'gone') return Promise.resolve(null as unknown as Email);
   if (held.has(id)) return new Promise<Email>((resolve) => { held.set(id, () => resolve(message(id, SUBJECTS[id]))); });
@@ -347,5 +358,82 @@ describe('a message the store selects that the server no longer has', () => {
     expect(useEmailStore.getState().isLoadingEmail).toBe(false);
     expect(screen.queryByText('reader_failed')).toBeNull();
     expect(screen.queryByText('reader: Gone')).toBeNull();
+  });
+});
+
+describe('a body that did not come, with a client that answers as the real one', () => {
+  const setOnline = (online: boolean) => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+    window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+  };
+  afterEach(() => setOnline(true));
+  const mount = async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+  };
+  const storeSelects = async (id: string) => {
+    await act(async () => {
+      useEmailStore.getState().selectEmail(message(id, id, false));
+      await new Promise((r) => setTimeout(r, 30));
+    });
+  };
+  const clickOpens = async (id: string) => {
+    await act(async () => { await dispatchApiCall(plugin, 'ui.openEmail', [{ id }]).catch(() => {}); });
+  };
+
+  describe('on a message the store put in the reader', () => {
+    it('says it needs a connection when offline', async () => {
+      await mount();
+      act(() => setOnline(false));
+      await storeSelects('off');
+      expect(screen.getByText('reader_offline')).toBeTruthy();
+    });
+
+    it.each(['slow', 'down'])('says it could not be loaded, with Retry, when the request fails (%s)', async (id) => {
+      await mount();
+      await storeSelects(id);
+      expect(screen.getByText('reader_failed')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy();
+    });
+
+    it('lets go of it, without a notice, when the account has no such message', async () => {
+      await mount();
+      await storeSelects('gone');
+      expect(useEmailStore.getState().selectedEmail).toBeNull();
+      expect(screen.queryByText('reader_failed')).toBeNull();
+      expect(screen.queryByText('reader_offline')).toBeNull();
+    });
+  });
+
+  describe('on a message clicked', () => {
+    it('says it needs a connection when offline', async () => {
+      await mount();
+      act(() => setOnline(false));
+      await clickOpens('off');
+      expect(screen.getByText('reader_offline')).toBeTruthy();
+    });
+
+    it.each(['slow', 'down'])('goes back to the message before when the request fails (%s)', async (id) => {
+      await mount();
+      await clickOpens('second');
+      expect(screen.getByText('reader: Second')).toBeTruthy();
+      await clickOpens(id);
+      expect(screen.getByText('reader: Second')).toBeTruthy();
+      expect(screen.queryByText('reader_failed')).toBeNull();
+    });
+
+    it.each(['slow', 'down'])('says it could not be loaded with nothing to go back to (%s)', async (id) => {
+      await mount();
+      await clickOpens(id);
+      expect(screen.getByText('reader_failed')).toBeTruthy();
+    });
+
+    it('goes back to the message before, without a notice, when the account has no such message', async () => {
+      await mount();
+      await clickOpens('second');
+      await clickOpens('gone');
+      expect(screen.getByText('reader: Second')).toBeTruthy();
+      expect(screen.queryByText('reader_failed')).toBeNull();
+    });
   });
 });

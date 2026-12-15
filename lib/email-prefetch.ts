@@ -28,7 +28,9 @@ export function prefetchEmailContent(client: IJMAPClient, emailId: string, accou
   dropStale(now);
   const key = keyFor(client, emailId, accountId);
   if (pending.has(key)) return;
-  const email = client.getEmail(emailId, accountId);
+  // Throws on a failed request (getEmail's throwOnError): null then means the
+  // message isn't there, which the open tells apart from "could not ask".
+  const email = client.getEmail(emailId, accountId, { throwOnError: true });
   // A prefetch nobody claims must not surface as an unhandled rejection; the
   // open that claims it still sees the failure.
   email.catch(() => {});
@@ -41,7 +43,7 @@ export function requestEmailContent(client: IJMAPClient, emailId: string, accoun
   const entry = pending.get(key);
   pending.delete(key);
   if (entry && Date.now() - entry.at <= PREFETCH_TTL_MS) return entry.email;
-  return client.getEmail(emailId, accountId);
+  return client.getEmail(emailId, accountId, { throwOnError: true });
 }
 
 /** For tests. */

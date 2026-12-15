@@ -389,7 +389,13 @@ export class MailListSteps {
 
     return allEmails;
   }
-  async getEmail(emailId: string, accountId?: string): Promise<Email | null> {
+  /**
+   * The message with its body, or null when the account has no such message.
+   * By default a failed request (offline, a timeout, a server error, a method
+   * error) also answers null. With `throwOnError` it throws instead, so a
+   * reader can tell "not there" from "could not ask" (#2 of the end pass).
+   */
+  async getEmail(emailId: string, accountId?: string, options?: { throwOnError?: boolean }): Promise<Email | null> {
     try {
       const targetAccountId = accountId || this.c.accountId;
 
@@ -405,7 +411,9 @@ export class MailListSteps {
         fetchHTMLBodyValues: true,
         fetchAllBodyValues: true,
         maxBodyValueBytes: OPEN_EMAIL_MAX_BODY_BYTES,
-      }, { onError: 'empty', empty: null });
+      }, options?.throwOnError
+        ? { onError: 'throw', message: 'Email/get failed', serverReason: true }
+        : { onError: 'empty', empty: null });
       if (!getResult) return null;
 
       const email = (getResult.list || [])[0];
@@ -425,6 +433,7 @@ export class MailListSteps {
       return email;
     } catch (error) {
       console.error('Failed to get email:', error);
+      if (options?.throwOnError) throw error;
       return null;
     }
   }

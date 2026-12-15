@@ -746,7 +746,8 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         }
         if (!actionClient) throw new Error('No connected client for email source');
 
-        const email = await actionClient.getEmail(emailId, accountId);
+        // With rethrow the caller tells a failed request from a missing message.
+        const email = await actionClient.getEmail(emailId, accountId, options?.rethrow ? { throwOnError: true } : undefined);
 
         if (email) {
           // Email/get does not return client-only source metadata. Keep the source

@@ -318,7 +318,7 @@ describe('standard mail UI blob routing', () => {
     useEmailStore.setState({ emails: [stub], selectedEmail: null, isUnifiedView: true, selectedMailbox: '' });
     render(<MailApp />);
     fireEvent.click(screen.getByText('Select 0'));
-    await waitFor(() => expect(primary.getEmail).toHaveBeenCalledWith('email', owner));
+    await waitFor(() => expect(primary.getEmail).toHaveBeenCalledWith('email', owner, { throwOnError: true }));
     await waitFor(() => expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined());
 
     fireEvent.click((await screen.findAllByRole('button', { name: 'forward' }))[0]);
@@ -449,7 +449,7 @@ describe('standard mail UI blob routing', () => {
     useEmailStore.setState({ emails: [stub], selectedEmail: automatic ? stub : null, isUnifiedView: true, selectedMailbox: '' });
     render(<MailApp />);
     if (!automatic) fireEvent.click(screen.getByText('Select 0'));
-    await waitFor(() => expect(other.getEmail).toHaveBeenCalledWith('email', 'nrichmond'));
+    await waitFor(() => expect(other.getEmail).toHaveBeenCalledWith('email', 'nrichmond', { throwOnError: true }));
     await waitFor(() => expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined());
     await downloadAttachment();
     await exportEmail();
@@ -492,7 +492,7 @@ describe('standard mail UI blob routing', () => {
   it('keeps a direct shared-folder message unstamped so its thread key matches the row', async () => {
     useEmailStore.setState({ selectedEmail: message({ bodyValues: undefined }) });
     render(<MailApp />);
-    await waitFor(() => expect(primary.getEmail).toHaveBeenCalledWith('email', 'nrichmond'));
+    await waitFor(() => expect(primary.getEmail).toHaveBeenCalledWith('email', 'nrichmond', { throwOnError: true }));
     await waitFor(() => expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined());
     const selected = useEmailStore.getState().selectedEmail!;
     expect(threadKeyFor(selected)).toBe(threadKeyFor(useEmailStore.getState().emails[0]));
@@ -540,7 +540,7 @@ describe('standard mail UI blob routing', () => {
     render(<MailApp />);
     await downloadAttachment();
     act(() => useEmailStore.getState().selectEmail(second));
-    await waitFor(() => expect(other.getEmail).toHaveBeenCalledWith('email', 'owner-b'));
+    await waitFor(() => expect(other.getEmail).toHaveBeenCalledWith('email', 'owner-b', { throwOnError: true }));
     await waitFor(() => expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined());
     await downloadAttachment();
     expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-b');

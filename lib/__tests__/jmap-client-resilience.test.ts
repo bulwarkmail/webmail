@@ -165,6 +165,46 @@ describe('JMAPClient resilience', () => {
     });
   });
 
+  describe('opening a message (getEmail)', () => {
+    // Null meant both "no such message" and "could not ask": the reader
+    // dropped a message as gone when the network or the server failed.
+    it('answers null by default for a failed request, as before', async () => {
+      const client = await createConnectedClient();
+      fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await expect(client.getEmail('e1')).resolves.toBeNull();
+    });
+
+    it('throws with throwOnError when the network fails', async () => {
+      const client = await createConnectedClient();
+      fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await expect(client.getEmail('e1', undefined, { throwOnError: true })).rejects.toThrow('Failed to fetch');
+    });
+
+    it('throws with throwOnError on a server error', async () => {
+      const client = await createConnectedClient();
+      fetchSpy.mockResolvedValue(mockFetchResponse(502));
+      await expect(client.getEmail('e1', undefined, { throwOnError: true })).rejects.toThrow();
+      fetchSpy.mockReset();
+      fetchSpy.mockImplementation(unmockedFetch);
+    });
+
+    it('throws with throwOnError on a method error', async () => {
+      const client = await createConnectedClient();
+      fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, {
+        methodResponses: [['error', { type: 'serverFail', description: 'backend down' }, '0']],
+      }));
+      await expect(client.getEmail('e1', undefined, { throwOnError: true })).rejects.toThrow('backend down');
+    });
+
+    it('answers null with throwOnError when the account has no such message', async () => {
+      const client = await createConnectedClient();
+      fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, {
+        methodResponses: [['Email/get', { accountId: 'acct-1', list: [], notFound: ['e1'] }, '0']],
+      }));
+      await expect(client.getEmail('e1', undefined, { throwOnError: true })).resolves.toBeNull();
+    });
+  });
+
   describe('writes the server refuses', () => {
     // HTTP 200 says nothing about the objects: a refused /set used to be
     // shown as done.

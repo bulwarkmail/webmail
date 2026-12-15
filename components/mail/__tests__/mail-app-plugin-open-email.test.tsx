@@ -126,7 +126,7 @@ describe('a plugin opening a message', () => {
       await expect(dispatchApiCall(plugin, 'ui.openEmail', [{ id: 'eaaaaab', accountId: 'ce' }])).resolves.toBeUndefined();
     });
 
-    expect(getEmail).toHaveBeenCalledWith('eaaaaab', 'ce');
+    expect(getEmail).toHaveBeenCalledWith('eaaaaab', 'ce', { throwOnError: true });
     expect(useEmailStore.getState().selectedEmail).toMatchObject({ id: 'eaaaaab', sourceClientAccountId: 'login-a', sourceAccountId: 'ce' });
   });
 
@@ -138,7 +138,7 @@ describe('a plugin opening a message', () => {
       await expect(dispatchApiCall(plugin, 'ui.openEmail', [{ id: 'nope' }])).rejects.toThrow(/no message "nope"/);
     });
 
-    expect(getEmail).toHaveBeenCalledWith('nope', 'cf');
+    expect(getEmail).toHaveBeenCalledWith('nope', 'cf', { throwOnError: true });
     expect(useEmailStore.getState().selectedEmail).toBeNull();
   });
 
