@@ -22,13 +22,24 @@ describe('useLatestRequest', () => {
     expect(forB()).toBe(true);
   });
 
-  it('takes the answer again when its key comes back on screen', () => {
+  it('forgets what was asked for a key once it is left, so coming back takes a new request', () => {
     const { result, rerender } = renderHook(({ key }) => useLatestRequest(key), { initialProps: { key: 'a' } });
     const forA = result.current('a');
     rerender({ key: 'b' });
     expect(forA()).toBe(false);
     rerender({ key: 'a' });
-    expect(forA()).toBe(true);
+    expect(forA()).toBe(false);
+    expect(result.current('a')()).toBe(true);
+  });
+
+  it('never mixes up an array key with strings that look like its parts', () => {
+    const client = {};
+    const { result } = renderHook(({ key }) => useLatestRequest(key), { initialProps: { key: [client] as unknown[] } });
+    const forClient = result.current([client]);
+    // Follow-ups for keys that are not on screen, among them every string an
+    // object part could be written as.
+    for (let n = 0; n < 200; n++) result.current([`#${n}`]);
+    expect(forClient()).toBe(true);
   });
 
   it('compares array keys by their parts, objects by identity', () => {
