@@ -15,7 +15,7 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 // message closes the composer the way its X does (it keeps the draft).
 
 const device = vi.hoisted(() => ({ current: { isMobile: false, isTablet: false, isDesktop: true } }));
-const stub = vi.hoisted(() => ({ requestClose: null as null | ((afterClose?: () => void) => void) }));
+const stub = vi.hoisted(() => ({ requestClose: null as null | ((afterClose?: () => void) => void), offered: false }));
 
 vi.mock('@/components/layout/mv-top-bar', () => ({ MvTopBar: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({
@@ -31,7 +31,10 @@ vi.mock('@/components/email/email-composer', async () => {
       requestCloseRef?: { current: unknown };
     }) => {
       useEffect(() => {
-        if (requestCloseRef && stub.requestClose) requestCloseRef.current = stub.requestClose;
+        if (requestCloseRef && stub.requestClose) {
+          requestCloseRef.current = stub.requestClose;
+          stub.offered = true;
+        }
         return () => {
           if (requestCloseRef) requestCloseRef.current = null;
           onSaveState({ subject: 'Parked', draftId: 'draft-7', draftAccountId: 'acc', mode: 'compose' });
@@ -83,6 +86,7 @@ let deleteEmail: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   device.current = { isMobile: false, isTablet: false, isDesktop: true };
   stub.requestClose = null;
+  stub.offered = false;
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -167,11 +171,14 @@ describe('another message clicked while writing', () => {
     render(<MailApp />);
     fireEvent.click(screen.getByText('stub compose'));
     await screen.findByText('stub composer');
+    // The composer is loaded lazily and drawn outside act(); like the real
+    // one, it offers its close in an effect that runs a moment after it
+    // shows. A click before that would find no close to call.
+    await waitFor(() => expect(stub.offered).toBe(true));
 
     fireEvent.click(screen.getByText('stub other mail'));
 
-    // A busy CI runner has needed more than waitFor's default second here.
-    await waitFor(() => expect(requestClose).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    await waitFor(() => expect(requestClose).toHaveBeenCalledTimes(1));
     // Still there until it has saved and closes itself; no bar.
     expect(screen.getByText('stub composer')).toBeInTheDocument();
     expect(screen.queryByText('email_composer.continue_draft')).toBeNull();
