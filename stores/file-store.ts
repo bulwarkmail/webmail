@@ -1057,11 +1057,13 @@ export const useFileStore = create<FileState>((set, get) => ({
       }
 
       // Prune recent files whose backing node no longer exists on the server
-      // or is in the trash.
+      // or is in the trash, and show each under its name now: a rename, here
+      // or elsewhere, left the old one until the file was opened again.
       const { recentFiles } = get();
-      const existingIds = new Set(allNodes.filter(n => !inTrash.has(n.id)).map(n => n.id));
-      const prunedRecent = recentFiles.filter(r => existingIds.has(r.id));
-      if (prunedRecent.length !== recentFiles.length) {
+      const names = new Map(allNodes.filter(n => !inTrash.has(n.id)).map(n => [n.id, n.name]));
+      const prunedRecent = recentFiles.filter(r => names.has(r.id))
+        .map(r => (names.get(r.id) === r.name ? r : { ...r, name: names.get(r.id) ?? r.name }));
+      if (prunedRecent.length !== recentFiles.length || prunedRecent.some((r, i) => r !== recentFiles[i])) {
         keepOnDevice(RECENT_FILES_KEY, prunedRecent);
         set({ resources, allFolders, trashCount: trashed.length, recentFiles: prunedRecent, isLoading: false, hasListed: true });
       } else {

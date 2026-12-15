@@ -1088,6 +1088,19 @@ describe('file-store actions by id', () => {
     expect(state.favorites).toEqual(['/A']);
   });
 
+  it('shows a recent file under its new name after a rename, and drops it once deleted', async () => {
+    const client = makeMockClient([file('r', 'report.txt', null), file('o', 'other.txt', null)]);
+    useFileStore.getState().initClient(client);
+    await useFileStore.getState().navigate(null);
+    useFileStore.getState().addRecentFile('report.txt', 'r');
+    useFileStore.getState().addRecentFile('other.txt', 'o');
+    await useFileStore.getState().renameResource('report.txt', 'final report.txt');
+    expect(useFileStore.getState().recentFiles.map(r => [r.id, r.name])).toEqual([['o', 'other.txt'], ['r', 'final report.txt']]);
+    expect(JSON.parse(localStorage.getItem('files-recent-files') ?? '[]').map((r: { name: string }) => r.name)).toContain('final report.txt');
+    await useFileStore.getState().deleteResource('other.txt');
+    expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['r']);
+  });
+
   it('forgets a recent file', () => {
     useFileStore.setState({ recentFiles: [{ name: 'x', id: '1', timestamp: 1 }, { name: 'y', id: '2', timestamp: 2 }] });
     useFileStore.getState().removeRecentFile('1');
