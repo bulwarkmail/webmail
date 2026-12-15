@@ -145,7 +145,7 @@ describe('activateWithCode', () => {
     expect(calls[0].url).toBe('https://license.test/v1/activate');
     // license_keys: the key ids this instance verifies with, so the server hands out a format it reads.
     expect(calls[0].body).toEqual({
-      code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId, license_keys: ['2026-1'],
+      code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId, license_keys: ['2026-1'], bwl1_accepted_until: null,
     });
     expect(stateFile().license).toBe(text);
   });
@@ -249,6 +249,24 @@ describe('syncOnce', () => {
       error: 'This licence file is in a format this version of Bulwark no longer accepts. Sync with the licence server, or download the current licence file from the licence portal and upload it. '
         + 'If the portal offers only the file for older versions, update Bulwark first.',
     });
+  });
+
+  it('records a failed sync when the server answers an installed BWL1 past the cut-off with the same BWL1', async () => {
+    const v1 = signLicense(signer);
+    const { installLicense, syncOnce, RETIRED_NOT_REPLACED } = await import('../manage');
+    expect((await installLicense(v1)).ok).toBe(true);
+    cutoff.value = '2027-06-30';
+    answer = () => ({ json: { license: v1 } });
+    expect(await syncOnce()).toEqual({ ok: false, error: RETIRED_NOT_REPLACED.other });
+    expect(stateFile()).toMatchObject({ license: v1, lastSyncOk: false, lastSyncError: RETIRED_NOT_REPLACED.other });
+    expect(RETIRED_NOT_REPLACED.other).toContain('update Bulwark first');
+    // While the licence server's key is broken, the text says to wait for it.
+    answer = () => ({ json: { license: v1, bwl1_reason: 'degraded' } });
+    expect(await syncOnce()).toEqual({ ok: false, error: RETIRED_NOT_REPLACED.degraded });
+    // Without the cut-off the same answer is a plain successful sync.
+    cutoff.value = null;
+    answer = () => ({ json: { license: v1 } });
+    expect(await syncOnce()).toEqual({ ok: true, renewed: false });
   });
 
   it('syncs an installed BWL1 licence past the cut-off and takes the BWL2 licence the server answers with', async () => {

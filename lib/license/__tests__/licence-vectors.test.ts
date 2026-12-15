@@ -6,14 +6,27 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { verifyLicense, type TrustedKey } from '../key';
+import { BUILT_IN_KEYS, isBwl1CutoffDate, verifyLicense, type TrustedKey } from '../key';
 
 interface Vectors {
   keys: TrustedKey[];
+  pinnedHybridKeys: TrustedKey[];
+  bwl1Cutoff: { valid: string[]; invalid: string[] };
   licences: { name: string; text: string; expect: { ok: true; kid: string; payload: unknown } | { ok: false; reason: string } }[];
 }
 
 const vectors = JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'licence-signing.vectors.json'), 'utf8')) as Vectors;
+
+describe('what both repos must agree on', () => {
+  it('pins the same hybrid keys as the licensing service (its HYBRID_PUBLIC_KEYS)', () => {
+    expect(BUILT_IN_KEYS.filter((k) => k.alg === 'mldsa65-ed25519')).toEqual(vectors.pinnedHybridKeys);
+  });
+
+  it('reads the BWL1 cut-off date the same way', () => {
+    for (const day of vectors.bwl1Cutoff.valid) expect(isBwl1CutoffDate(day), day).toBe(true);
+    for (const day of vectors.bwl1Cutoff.invalid) expect(isBwl1CutoffDate(day), day).toBe(false);
+  });
+});
 
 describe('licences from the licensing service', () => {
   it('cover both formats', () => {

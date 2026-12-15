@@ -204,6 +204,16 @@ BWL2.2027-1.${'a'.repeat(12 * 1024)}.sig
     expect((screen.getByRole('button', { name: /Sync now/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('says to upload the current file for a licence in a retired format when the sync is off', async () => {
+    current = status({ invalid: true, invalidReason: 'bwl1-retired' });
+    current.sync = { ...current.sync, enabled: false, setting: 'off' };
+    await renderPage();
+    const note = screen.getByText(/no longer accepts/);
+    expect(note.textContent).not.toContain('next sync');
+    expect(note.textContent).toContain('Download the current licence file from the licence portal and upload it');
+    expect(within(note).queryByRole('button')).toBeNull();
+  });
+
   it('says when a stored licence can no longer be read, and that nothing was switched off', async () => {
     current = status({ invalid: true });
     await renderPage();

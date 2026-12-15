@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { isAcceptableCompositePublicKey } from '@/lib/pqc/signature';
 import {
-  BUILT_IN_KEYS, BWL1_ACCEPTED_UNTIL, daysLeft, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
+  BUILT_IN_KEYS, BWL1_ACCEPTED_UNTIL, checkedBwl1Cutoff, daysLeft, isBwl1CutoffDate, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
   trustedKeyIds, usersOverSeats, verifyLicense, type TrustedKey,
 } from '../key';
 import {
@@ -294,6 +294,25 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
     expect(text.length).toBeGreaterThan(16384);
     expect(text.length).toBeLessThan(LICENSE_FORMATS.BWL2.maxLength - 1024);
     expect(await verifyLicense(text, pinned)).toMatchObject({ ok: true });
+  });
+});
+
+describe('the BWL1 cut-off setting', () => {
+  it('is null or a real day as YYYY-MM-DD', () => {
+    expect(BWL1_ACCEPTED_UNTIL === null || isBwl1CutoffDate(BWL1_ACCEPTED_UNTIL)).toBe(true);
+    expect(isBwl1CutoffDate('2027-06-30')).toBe(true);
+    for (const bad of ['2027-6-30', '2027-02-30', '30.06.2027', '2027-06-30T00:00:00Z', ' 2027-06-30', '', null, 20270630]) {
+      expect(isBwl1CutoffDate(bad), String(bad)).toBe(false);
+    }
+  });
+
+  it('fails loudly in development and tests, and counts as unset in production with an error', () => {
+    expect(checkedBwl1Cutoff(null)).toBeNull();
+    expect(checkedBwl1Cutoff('2027-06-30')).toBe('2027-06-30');
+    expect(() => checkedBwl1Cutoff('30.06.2027', false)).toThrow('BWL1_ACCEPTED_UNTIL in lib/license/key.ts must be null or a date as YYYY-MM-DD, not "30.06.2027"');
+    const reports: string[] = [];
+    expect(checkedBwl1Cutoff('30.06.2027', true, (m) => reports.push(m))).toBeNull();
+    expect(reports).toEqual(['BWL1_ACCEPTED_UNTIL in lib/license/key.ts must be null or a date as YYYY-MM-DD, not "30.06.2027"; no BWL1 cut-off applies until it is fixed']);
   });
 });
 

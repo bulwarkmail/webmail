@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger';
-import { trustedKeyIds } from './key';
+import { BWL1_ACCEPTED_UNTIL, trustedKeyIds } from './key';
 import { licenseServerUrl } from './state';
 import type { LicenseNotice, LicenseReport } from './types';
 
@@ -8,8 +8,9 @@ import type { LicenseNotice, LicenseReport } from './types';
 // a redirect, and take nothing from the answer on trust: a licence in it is
 // verified like an uploaded one, and notices are checked field by field
 // before they are stored or shown. Activation and sync name the keys this
-// instance verifies licences with (`license_keys`), so the licence server
-// hands out the format this version reads.
+// instance verifies licences with (`license_keys`) and its BWL1 cut-off
+// (`bwl1_accepted_until`, a date or null), so the licence server hands out
+// a licence this version accepts.
 
 const TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
@@ -87,12 +88,17 @@ export function parseNotices(raw: unknown): LicenseNotice[] {
   return notices;
 }
 
+/** What this version accepts, for the licence server. */
+function accepted(): { license_keys: string[]; bwl1_accepted_until: string | null } {
+  return { license_keys: trustedKeyIds(), bwl1_accepted_until: BWL1_ACCEPTED_UNTIL };
+}
+
 /** Swap a one-time activation code from the shop for the licence. */
 export async function requestActivation(
   code: string,
   installationId: string,
 ): Promise<{ ok: true; license: string } | ClientFailure> {
-  const res = await post('/v1/activate', { code, installation_id: installationId, license_keys: trustedKeyIds() });
+  const res = await post('/v1/activate', { code, installation_id: installationId, ...accepted() });
   if (!res.ok) return res;
   if (typeof res.data.license !== 'string') return { ok: false, error: 'malformed answer' };
   return { ok: true, license: res.data.license };
@@ -117,7 +123,7 @@ export async function requestSync(
   installationId: string,
   report: LicenseReport | null,
 ): Promise<SyncAnswer | ClientFailure> {
-  const res = await post('/v1/sync', { license, installation_id: installationId, report, license_keys: trustedKeyIds() });
+  const res = await post('/v1/sync', { license, installation_id: installationId, report, ...accepted() });
   if (!res.ok) return res;
   return {
     ok: true,

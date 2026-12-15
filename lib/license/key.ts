@@ -75,7 +75,33 @@ export const BUILT_IN_KEYS: readonly TrustedKey[] = [
  * BWL1_ACCEPTED_UNTIL must hold the same date. An installed BWL1 licence past it still identifies
  * the installation to the sync, which brings the BWL2 licence.
  */
-export const BWL1_ACCEPTED_UNTIL: string | null = null;
+const BWL1_ACCEPTED_UNTIL_SETTING: string | null = null;
+
+/** Whether `value` is a real day written as `YYYY-MM-DD`, the only form the cut-off takes. */
+export function isBwl1CutoffDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+/**
+ * The cut-off as it is used. A value that isn't a date fails loudly in development and tests. In
+ * a production build it counts as unset, with an error in the log: the strictest reading (refuse
+ * every BWL1) would lock out every customer whose valid licence is a BWL1, offline ones included.
+ */
+export function checkedBwl1Cutoff(
+  value: string | null,
+  production: boolean = process.env.NODE_ENV === 'production',
+  report: (message: string) => void = (message) => console.error(message),
+): string | null {
+  if (value === null || isBwl1CutoffDate(value)) return value;
+  const message = `BWL1_ACCEPTED_UNTIL in lib/license/key.ts must be null or a date as YYYY-MM-DD, not ${JSON.stringify(value)}`;
+  if (!production) throw new Error(message);
+  report(`${message}; no BWL1 cut-off applies until it is fixed`);
+  return null;
+}
+
+export const BWL1_ACCEPTED_UNTIL: string | null = checkedBwl1Cutoff(BWL1_ACCEPTED_UNTIL_SETTING);
 
 const KID = /^[A-Za-z0-9_-]{1,32}$/;
 const B64URL = /^[A-Za-z0-9_-]+$/;

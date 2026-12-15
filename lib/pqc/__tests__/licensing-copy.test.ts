@@ -16,7 +16,7 @@ const COPIED_TO_LICENSING: Record<string, string> = {
   'lib/pqc/ids.ts': 'a9dfc560ae5bbaae1017626e13347c8dd1ef701d42d5e303f7ad2344d1bbb760',
   'lib/pqc/signature.ts': '01a0f78c5ca488187e0a3569805f70ddf42e6c2fddbd27d4623cc8bffacd0d5f',
   'lib/pqc/__tests__/fixtures/mldsa65-ed25519.bulwark.json': 'aedbd7defeeea816f623782b76ced8dc1c6a5d3dbf91756cbed15b64497f2d41',
-  'lib/license/__tests__/fixtures/licence-signing.vectors.json': '3e0a5c2d3cfded34f6d759a61d12c30ea696eaaf98f2f043c8165bafa337a1c8',
+  'lib/license/__tests__/fixtures/licence-signing.vectors.json': '3673785976af99e2dced70e14c7e4f78842abf1b004271e448aebf577f762fb1',
 };
 
 const lfHash = (text: string) => createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');

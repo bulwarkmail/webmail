@@ -80,6 +80,14 @@ export const OLDER_FORMAT_ERRORS = {
     + 'It renews once the licence server offers the current format again, or after an update of Bulwark. To renew now, download the licence file for older versions from the licence portal and upload it.',
 } as const;
 
+/** Shown when the installed licence is past the BWL1 cut-off and the sync brought no replacement. */
+export const RETIRED_NOT_REPLACED = {
+  degraded: 'The installed licence is in a format this version of Bulwark no longer accepts, and the licence server can\'t make the current format right now. '
+    + 'The next sync after the licence server is fixed brings it. Until then nothing is switched off.',
+  other: 'The installed licence is in a format this version of Bulwark no longer accepts, and the licence server sent no licence in the current format. '
+    + 'Download the current licence file from the licence portal and upload it. If the portal offers only the file for older versions, update Bulwark first.',
+} as const;
+
 /** Shown when the licence server sent a renewed licence this server didn't take. */
 export function refusedRenewalError(reason: LicenseVerifyFailure | 'other'): string {
   const why = reason === 'other' ? 'It is for another licence or older than the installed one.' : VERIFY_ERRORS[reason];
@@ -139,6 +147,12 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
         reason: !fresh.ok ? fresh.reason : olderFormat ? 'BWL1 in place of BWL2' : 'other licence or older',
       });
     }
+  }
+
+  // An installed BWL1 past the cut-off that the answer doesn't replace stays refused for use: say so.
+  if (!renewedText && !refused) {
+    const inUse = await verifyLicense(state.license);
+    if (!inUse.ok && inUse.reason === 'bwl1-retired') refused = answer.bwl1Reason === 'degraded' ? RETIRED_NOT_REPLACED.degraded : RETIRED_NOT_REPLACED.other;
   }
 
   const { notices, cancelled, renews } = answer;
