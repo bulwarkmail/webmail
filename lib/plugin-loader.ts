@@ -6,7 +6,6 @@ import type { InstalledPlugin } from './plugin-types';
 import {
   loadSandboxedPlugin,
   unloadSandboxedPlugin,
-  deactivateAllSandboxed,
   setSandboxStoreAccessor,
   setupSandboxAutoDisable,
 } from './plugin-sandbox/loader';
@@ -41,14 +40,6 @@ export async function loadPlugin(plugin: InstalledPlugin): Promise<void> {
 
 export function deactivatePlugin(pluginId: string): void {
   unloadSandboxedPlugin(pluginId);
-}
-
-export function deactivateAllPlugins(): void {
-  deactivateAllSandboxed();
-}
-
-export function isPluginActive(pluginId: string): boolean {
-  return getActive(pluginId) !== undefined;
 }
 
 export function setupAutoDisable(): void {

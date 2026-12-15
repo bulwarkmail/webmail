@@ -553,15 +553,6 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
 }
 
-// ─── Bulk ─────────────────────────────────────────────────────
-
-export function deactivateAllSandboxed(): void {
-  // all() returns a fresh array copy, so iterating while unload -> deregister
-  // mutates the underlying registry map is safe. (No circular import: registry
-  // only pulls in types, so a static import is fine and works under ESM.)
-  for (const e of allActiveEntries()) unloadSandboxedPlugin(e.plugin.id);
-}
-
 // ─── Auto-disable ─────────────────────────────────────────────
 
 export function setupSandboxAutoDisable(): void {
