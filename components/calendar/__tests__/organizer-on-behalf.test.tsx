@@ -63,8 +63,8 @@ describe('participantFieldsToSave for someone else', () => {
   });
 });
 
-describe('the Organizer choice in the event editor', () => {
-  async function createWithGuest(calendars: Calendar[], defaultCalendarId: string, pick?: string) {
+describe('the Organizer display in the event editor', () => {
+  async function createWithGuests(calendars: Calendar[], defaultCalendarId: string, emails = ['guest@example.net']) {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(
       <EventModal
@@ -77,43 +77,55 @@ describe('the Organizer choice in the event editor', () => {
       />,
     );
     const field = screen.getByPlaceholderText('email_placeholder');
-    fireEvent.change(field, { target: { value: 'guest@example.net' } });
-    fireEvent.keyDown(field, { key: 'Enter' });
-    // The choice sits under More options.
+    for (const email of emails) {
+      fireEvent.change(field, { target: { value: email } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+    }
+    // The organizer display sits under More options.
     const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
     if (more) fireEvent.click(more);
-    const choice = screen.queryByLabelText('participants.organizer') as HTMLSelectElement | null;
-    if (pick) fireEvent.change(choice!, { target: { value: pick } });
+    const organizerDisplay = screen.queryByTestId('shared-calendar-organizer');
+    const organizerSelect = screen.queryByLabelText('participants.organizer');
     fireEvent.click(screen.getByText('form.save'));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    return { choice, data: onSave.mock.calls[0][0] as Partial<CalendarEvent>, editor: onSave.mock.calls[0][2] };
+    return {
+      organizerDisplay,
+      organizerSelect,
+      data: onSave.mock.calls[0][0] as Partial<CalendarEvent>,
+      editor: onSave.mock.calls[0][2],
+    };
   }
 
-  it('organizes for the calendar owner by default in their calendar', async () => {
-    const { choice, data, editor } = await createWithGuest([own, bossCalendar()], 'boss-cal');
+  it('always organizes for the calendar owner in their shared calendar and does not offer "Me" (#2158)', async () => {
+    const { organizerDisplay, organizerSelect, data, editor } = await createWithGuests(
+      [own, bossCalendar()],
+      'boss-cal',
+      ['guest@example.net', 'me@example.com'],
+    );
 
-    expect(choice?.value).toBe('owner');
+    expect(organizerSelect).toBeNull();
+    expect(organizerDisplay).not.toBeNull();
+    expect(organizerDisplay?.textContent).toBe('organizer_owner');
     expect(data.organizerCalendarAddress).toBe('mailto:boss@example.org');
+    const participants = Object.values(data.participants as Record<string, CalendarParticipant>);
     expect(organizerOf(data.participants as Record<string, CalendarParticipant>))
       .toMatchObject({ email: 'boss@example.org', sentBy: 'mailto:me@example.com' });
+    // Because the owner is the organizer, adding the delegate as an attendee keeps them in the invite list.
+    expect(participants.some((p) => p.email === 'me@example.com' && p.roles?.attendee)).toBe(true);
+    expect(participants.some((p) => p.email === 'guest@example.net' && p.roles?.attendee)).toBe(true);
     // A series saved from one occurrence keeps it too.
     expect(editor.organizer).toMatchObject({ email: 'boss@example.org', sentBy: 'mailto:me@example.com' });
   });
 
-  it('organizes as the user when they pick themselves', async () => {
-    const { data } = await createWithGuest([own, bossCalendar()], 'boss-cal', 'me');
-
-    expect(data.organizerCalendarAddress).toBe('mailto:me@example.com');
-    expect(organizerOf(data.participants as Record<string, CalendarParticipant>)).not.toHaveProperty('sentBy');
-  });
-
-  it('offers no choice in the user\'s own calendar, or without edit access', async () => {
-    const ownResult = await createWithGuest([own, bossCalendar()], 'cal');
-    expect(ownResult.choice).toBeNull();
+  it('shows no shared-calendar organizer row in the user\'s own calendar, or without edit access', async () => {
+    const ownResult = await createWithGuests([own, bossCalendar()], 'cal');
+    expect(ownResult.organizerDisplay).toBeNull();
+    expect(ownResult.organizerSelect).toBeNull();
     expect(ownResult.data.organizerCalendarAddress).toBe('mailto:me@example.com');
     cleanup();
 
-    const readOnly = await createWithGuest([own, bossCalendar({ ...rights, mayWriteAll: false })], 'boss-cal');
-    expect(readOnly.choice).toBeNull();
+    const readOnly = await createWithGuests([own, bossCalendar({ ...rights, mayWriteAll: false })], 'boss-cal');
+    expect(readOnly.organizerDisplay).toBeNull();
+    expect(readOnly.organizerSelect).toBeNull();
   });
 });

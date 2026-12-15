@@ -375,8 +375,8 @@ function EventMoreOptions({ form }: { form: EventForm }) {
   const { calendarId, privacyEditable } = form.calendar;
   const { recurrence } = form.repeat;
   const {
-    attendees, sendInvitations, setSendInvitations, ownerOrganizer, organizeAsOwner,
-    setOrganizeAsOwner, offerOrganizerChoice,
+    attendees, sendInvitations, setSendInvitations, ownerOrganizer,
+    showOwnerOrganizer,
   } = form.guests;
   const {
     setRemovedAttachments, pendingAttachments, setPendingAttachments, keptAttachments,
@@ -430,22 +430,17 @@ function EventMoreOptions({ form }: { form: EventForm }) {
             </label>
           )}
 
-          {offerOrganizerChoice && ownerOrganizer && (
+          {showOwnerOrganizer && ownerOrganizer && (
             <div>
-              <label htmlFor={labelFor("organizer")} className="text-sm font-medium mb-1 block">{t("participants.organizer")}</label>
-              <select
-                id={labelFor("organizer")}
-                value={organizeAsOwner ? "owner" : "me"}
-                onChange={(e) => setOrganizeAsOwner(e.target.value === "owner")}
-                className={selectClass}
+              <div className="text-sm font-medium mb-1">{t("participants.organizer")}</div>
+              <div
+                data-testid="shared-calendar-organizer"
+                className="text-sm text-muted-foreground rounded-md border border-input bg-muted/40 px-3 py-2"
               >
-                <option value="owner">
-                  {ownerOrganizer.sentBy
-                    ? tDelegate("organizer_owner", { name: ownerOrganizer.name })
-                    : ownerOrganizer.name}
-                </option>
-                <option value="me">{tDelegate("organizer_me")}</option>
-              </select>
+                {ownerOrganizer.sentBy
+                  ? tDelegate("organizer_owner", { name: ownerOrganizer.name })
+                  : ownerOrganizer.name}
+              </div>
             </div>
           )}
 
