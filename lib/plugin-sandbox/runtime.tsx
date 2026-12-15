@@ -44,6 +44,7 @@ import { AddressBook, ContactCard } from '../jmap/types';
 import { withAssistantRuntime } from './assistant/runtime';
 import { DEFAULT_API_TIMEOUT_MS, NETWORK_API_TIMEOUT_MS } from './api-timeouts';
 import { apiErrorFromHost, apiTimeoutError } from './api-errors';
+import { thrownText } from '@/lib/error-message';
 import { EncryptionAtRestConfig, PublicKeyInput } from '@/stores/account-security-store';
 
 // ─── Module-scope state ──────────────────────────────────────
@@ -1816,7 +1817,7 @@ async function handleInit(payload: InitPayload): Promise<void> {
       await bootSlot(payload);
     }
   } catch (err) {
-    sendToHost({ type: 'init-error', error: (err as Error).message ?? String(err) });
+    sendToHost({ type: 'init-error', error: thrownText(err) });
   }
 }
 
@@ -1874,10 +1875,10 @@ function handleHostMessage(ev: MessageEvent): void {
         const result = handler(...(msg.args ?? []));
         Promise.resolve(result).then(
           (v) => sendToHost({ type: 'hook-result', id: msg.id, ok: true, result: v }),
-          (e) => sendToHost({ type: 'hook-result', id: msg.id, ok: false, error: (e as Error).message ?? String(e) }),
+          (e) => sendToHost({ type: 'hook-result', id: msg.id, ok: false, error: thrownText(e) }),
         );
       } catch (err) {
-        sendToHost({ type: 'hook-result', id: msg.id, ok: false, error: (err as Error).message });
+        sendToHost({ type: 'hook-result', id: msg.id, ok: false, error: thrownText(err) });
       }
       break;
     }

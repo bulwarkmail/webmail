@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorMessage } from '../error-message';
+import { errorMessage, thrownText } from '../error-message';
 
 describe('errorMessage', () => {
   it('gives an Error its message', () => {
@@ -31,3 +31,17 @@ describe('errorMessage', () => {
   });
 });
 
+describe('thrownText', () => {
+  it('reads the message of an Error made in another frame, and of any object with one', () => {
+    expect(thrownText({ name: 'Error', message: 'from the frame' })).toBe('from the frame');
+    expect(thrownText({ message: 42 })).toBe('42');
+  });
+
+  it('reads anything else as errorMessage does', () => {
+    expect(thrownText(new Error('here'))).toBe('here');
+    expect(thrownText('plain')).toBe('plain');
+    expect(thrownText(undefined)).toBe('undefined');
+    expect(thrownText(null)).toBe('null');
+    expect(thrownText({ message: null, toString: () => 'no message' })).toBe('no message');
+  });
+});

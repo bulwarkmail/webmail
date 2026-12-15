@@ -84,3 +84,23 @@ describe('registerChecker in the sandbox', () => {
     await expect(api.composer.registerChecker({ id: 'lt', label: 'LT', kinds: ['spelling'] })).rejects.toThrow('check must be a function');
   }, 30_000);
 });
+
+describe('a hook handler that throws something that is no Error', () => {
+  it('answers the host with a failure instead of throwing in its catch', async () => {
+    const api = await boot('background');
+    const registering = api.composer.registerChecker({
+      id: 'lt', label: 'LT', kinds: ['spelling'],
+      check: (req: { segments: { id: string }[] }) => { if (req.segments[0].id === 'sync') throw undefined; return Promise.reject(null); },
+    });
+    await waitFor(() => expect(sentOfType('api-request').some((m) => m.method === 'composer.registerChecker')).toBe(true));
+    const req = sentOfType('api-request').find((m) => m.method === 'composer.registerChecker');
+    post(hostWindow, HOST_ORIGIN, { type: 'api-response', id: req.id, ok: true, result: true });
+    await registering;
+
+    post(hostWindow, HOST_ORIGIN, { type: 'hook-invoke', id: 'h-sync', hookName: 'checker:lt', args: [{ segments: [{ id: 'sync', text: 'x' }] }] });
+    post(hostWindow, HOST_ORIGIN, { type: 'hook-invoke', id: 'h-async', hookName: 'checker:lt', args: [{ segments: [{ id: 'async', text: 'x' }] }] });
+    await waitFor(() => expect(sentOfType('hook-result').map((m) => m.id).sort()).toEqual(['h-async', 'h-sync']));
+    expect(sentOfType('hook-result').find((m) => m.id === 'h-sync')).toMatchObject({ ok: false, error: 'undefined' });
+    expect(sentOfType('hook-result').find((m) => m.id === 'h-async')).toMatchObject({ ok: false, error: 'null' });
+  }, 30_000);
+});

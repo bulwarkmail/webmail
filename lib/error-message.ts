@@ -14,3 +14,15 @@ export function errorMessage(error: unknown): string {
   }
 }
 
+/**
+ * The text of what a plugin threw. Plugin errors are made in the plugin's
+ * frame, where `instanceof Error` of this side fails, so the `message` of any
+ * object counts; anything else is read as errorMessage reads it.
+ */
+export function thrownText(value: unknown): string {
+  if (typeof value === 'object' && value !== null) {
+    const message = (value as { message?: unknown }).message;
+    if (message !== undefined && message !== null) return errorMessage(message);
+  }
+  return errorMessage(value);
+}

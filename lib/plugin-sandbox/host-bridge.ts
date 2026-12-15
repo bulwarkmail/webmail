@@ -32,6 +32,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import type { DateLocale } from '@/stores/settings-state';
+import { thrownText } from '../error-message';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
@@ -609,7 +610,7 @@ export class SandboxInstance {
             // results would round-trip but we don't support that yet.
             this.send({ type: 'callback-response', id, ok: true, result });
           } catch (err) {
-            this.send({ type: 'callback-response', id, ok: false, error: (err as Error).message ?? String(err) });
+            this.send({ type: 'callback-response', id, ok: false, error: thrownText(err) });
           }
         })();
         return;
