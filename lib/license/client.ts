@@ -107,6 +107,8 @@ export interface SyncAnswer {
   cancelled: boolean;
   /** The subscription pays for its next period by itself. */
   renews: boolean;
+  /** Why the server offered BWL1 to this version, which reads BWL2: its key can't be used, or it no longer signs with one this version trusts. */
+  bwl1Reason: 'degraded' | 'key-retired' | null;
 }
 
 /** The daily exchange: hand in the current licence (and the report), get the current one back. */
@@ -123,6 +125,7 @@ export async function requestSync(
     notices: parseNotices(res.data.notices),
     cancelled: res.data.cancelled === true,
     renews: res.data.renews === true,
+    bwl1Reason: res.data.bwl1_reason === 'degraded' || res.data.bwl1_reason === 'key-retired' ? res.data.bwl1_reason : null,
   };
 }
 

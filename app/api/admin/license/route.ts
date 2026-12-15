@@ -86,6 +86,8 @@ export async function GET(request: NextRequest) {
 
     const state = await loadState();
     const installed = await installedLicense(state);
+    // Why a stored licence doesn't verify, for the page: only the cut-off has its own text.
+    const invalidReason = state.license && !installed ? await verifyLicense(state.license).then((r) => (r.ok ? null : r.reason)) : null;
     const [counts, sync, reportPreview] = await Promise.all([
       getLoginCounts(),
       effectiveSync(state),
@@ -107,6 +109,7 @@ export async function GET(request: NextRequest) {
         }
         : null,
       invalid: !!state.license && !installed,
+      invalidReason,
       users: {
         total: counts.total,
         active7d: counts.active7d,

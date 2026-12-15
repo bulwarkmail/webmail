@@ -66,11 +66,14 @@ export const BUILT_IN_KEYS: readonly TrustedKey[] = [
 ];
 
 /**
- * The last validUntil a BWL1 licence may have, as an ISO date, or null for no limit. A BWL1
- * licence that runs past it is refused: whoever holds the Ed25519 key `2026-1` could otherwise
- * mint BWL1 licences with any end date for as long as `2026-1` is trusted. Set it together with
- * the `2027-1` pin, to the last day the licence server hands BWL1 to webmails that read BWL2 plus
- * the longest licence term with its grace days. Licences issued before stay valid until they end.
+ * The last day a BWL1 licence may run to, as `YYYY-MM-DD`, or null for no limit. A BWL1 licence
+ * whose validUntil lies after the end of that day (24:00 UTC) is refused: whoever holds the
+ * Ed25519 key `2026-1` could otherwise mint BWL1 licences with any end date for as long as
+ * `2026-1` is trusted. Set it together with the `2027-1` pin, to the last day the licence server
+ * hands BWL1 to webmails that read BWL2 plus the longest licence term with its grace days, and
+ * not before the latest end of a hand-issued BWL1 licence. The licensing service's
+ * BWL1_ACCEPTED_UNTIL must hold the same date. An installed BWL1 licence past it still identifies
+ * the installation to the sync, which brings the BWL2 licence.
  */
 export const BWL1_ACCEPTED_UNTIL: string | null = null;
 
@@ -215,6 +218,11 @@ async function signatureValid(key: TrustedKey, signed: Buffer, signaturePart: st
   return verifyComposite(publicKey, new Uint8Array(signed), signature, SIGNATURE_CONTEXTS.licence);
 }
 
+/** The instant the given day (`YYYY-MM-DD`) ends, in UTC: the next day's midnight. */
+function endOfDayUtc(day: string): number {
+  return Date.parse(`${day.slice(0, 10)}T00:00:00.000Z`) + 86_400_000;
+}
+
 function failure(reason: LicenseVerifyFailure): LicenseVerifyResult {
   return { ok: false, reason };
 }
@@ -261,7 +269,7 @@ export async function verifyLicense(
   const license = parsePayload(payload);
   if (!license) return failure('payload');
   const bwl1Until = keys.bwl1AcceptedUntil === undefined ? BWL1_ACCEPTED_UNTIL : keys.bwl1AcceptedUntil;
-  if (prefix === 'BWL1' && bwl1Until !== null && Date.parse(license.validUntil) > Date.parse(bwl1Until)) return failure('bwl1-retired');
+  if (prefix === 'BWL1' && bwl1Until !== null && Date.parse(license.validUntil) >= endOfDayUtc(bwl1Until)) return failure('bwl1-retired');
   return { ok: true, license, kid, testKey: !builtInKey };
 }
 

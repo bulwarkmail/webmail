@@ -302,8 +302,9 @@ describe('BWL1 licences after BWL2', () => {
 
   it('are refused past BWL1_ACCEPTED_UNTIL, whatever the clock says, and kept without one', async () => {
     expect(BWL1_ACCEPTED_UNTIL).toBeNull();
-    const until = '2028-01-31T00:00:00.000Z';
-    const within = signLicense(signer, { validUntil: '2028-01-31T00:00:00.000Z' });
+    // The whole day counts, in UTC: up to the last millisecond of 2028-01-31.
+    const until = '2028-01-31';
+    const within = signLicense(signer, { validUntil: '2028-01-31T23:59:59.999Z' });
     const past = signLicense(signer, { validUntil: '2028-02-01T00:00:00.000Z' });
     const forged = signLicense(signer, { issuedAt: '2031-01-01T00:00:00.000Z', validFrom: '2031-01-01T00:00:00.000Z', validUntil: '2099-01-01T00:00:00.000Z' });
     vi.useFakeTimers();

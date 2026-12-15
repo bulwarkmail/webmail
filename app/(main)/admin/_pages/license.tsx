@@ -359,7 +359,17 @@ export function LicensePage() {
                 and a listing as a supporter.{' '}
                 <ExternalTextLink href={DOCS_URL}>How licences work</ExternalTextLink>
               </ConfigNote>
-              {data.invalid && (
+              {data.invalid && data.invalidReason === 'bwl1-retired' && (
+                <ConfigNote tone="warning">
+                  The stored licence is in a format this version of Bulwark no longer accepts. Nothing was
+                  switched off. The next sync replaces it with the licence in the current format, or{' '}
+                  <button type="button" className="underline" disabled={working || !sync.enabled} onClick={() => void act('sync-now', { action: 'sync-now' }, 'Synced with the licence server.')}>
+                    sync now
+                  </button>. Without the sync, download the current licence file from the licence portal and
+                  upload it; if the portal offers only the file for older versions, update Bulwark first.
+                </ConfigNote>
+              )}
+              {data.invalid && data.invalidReason !== 'bwl1-retired' && (
                 <ConfigNote tone="warning">
                   A licence is stored on this server, but it can no longer be read: it is damaged, or it
                   was signed with a key this version of Bulwark does not know. Nothing was switched off.
@@ -574,7 +584,7 @@ export function LicensePage() {
               variant="outline"
               size="sm"
               className="shrink-0 gap-2 self-start"
-              disabled={working || !license || !sync.enabled}
+              disabled={working || !(license || data.invalidReason === 'bwl1-retired') || !sync.enabled}
               onClick={() => void act('sync-now', { action: 'sync-now' }, 'Synced with the licence server.')}
             >
               {busy === 'sync-now' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}

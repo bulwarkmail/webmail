@@ -117,6 +117,8 @@ export interface LicenseAdminStatus {
   license: InstalledLicenseView | null;
   /** A licence is stored, but it no longer verifies (damaged, or its key is not known to this version). */
   invalid: boolean;
+  /** Why the stored licence doesn't verify, when it doesn't. `bwl1-retired`: the next sync replaces it. */
+  invalidReason: LicenseVerifyFailure | null;
   users: {
     /** Accounts that signed in within the last 90 days. */
     total: number;

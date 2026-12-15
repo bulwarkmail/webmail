@@ -10,6 +10,15 @@ import type { License, LicenseAdminStatus, LicenseStateFile } from '@/lib/licens
 const auth = vi.hoisted(() => ({ ok: true }));
 const mode = vi.hoisted(() => ({ noThirdParty: false }));
 const audits = vi.hoisted(() => [] as { action: string; detail: Record<string, unknown> }[]);
+// The BWL1 cut-off as a release would set it; null like the shipped constant unless a test sets it.
+const cutoff = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock('@/lib/license/key', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/license/key')>();
+  return {
+    ...real,
+    verifyLicense: (input: string, keys: Parameters<typeof real.verifyLicense>[1] = {}) => real.verifyLicense(input, { bwl1AcceptedUntil: cutoff.value, ...keys }),
+  };
+});
 
 vi.mock('@/lib/admin/session', async () => {
   const { NextResponse } = await import('next/server');
@@ -204,6 +213,28 @@ ${v2}
     expect(body.license).toMatchObject({ validity: 'expired', daysLeft: -3 });
   });
 
+  it('says an installed BWL1 licence past the cut-off is replaced by the next sync, and lets Sync now do it', async () => {
+    cutoff.value = null;
+    const hybrid = await makeHybridSigner('dev-pq');
+    vi.stubEnv('BULWARK_LICENSE_PUBLIC_KEYS', `dev:${signer.key.publicKey},dev-pq:mldsa65-ed25519:${hybrid.key.publicKey}`);
+    await install(license({ validUntil: new Date(Date.now() + 400 * DAY).toISOString() }));
+    cutoff.value = new Date(Date.now() + 100 * DAY).toISOString().slice(0, 10);
+    try {
+      const before = (await get()).body;
+      expect(before).toMatchObject({ license: null, invalid: true, invalidReason: 'bwl1-retired' });
+      const v2 = await signLicenseV2(hybrid, {
+        issuedAt: new Date(Date.now() - 30 * DAY).toISOString(),
+        validFrom: new Date(Date.now() - 30 * DAY).toISOString(),
+        validUntil: new Date(Date.now() + 400 * DAY).toISOString(),
+      });
+      answer = () => ({ json: { license: v2 } });
+      expect((await post({ action: 'sync-now' })).status).toBe(200);
+      expect((await get()).body).toMatchObject({ invalid: false, invalidReason: null, license: { validity: 'active' } });
+    } finally {
+      cutoff.value = null;
+    }
+  });
+
   it('marks a stored licence that no longer verifies, without showing it', async () => {
     await install();
     const { updateState } = await import('@/lib/license/state');
@@ -211,6 +242,7 @@ ${v2}
     const { body, text } = await get();
     expect(body.license).toBeNull();
     expect(body.invalid).toBe(true);
+    expect(body.invalidReason).toBe('signature');
     expect(body.users).toMatchObject({ seats: null, over: 0 });
     expect(text).not.toContain('BWL1');
   });

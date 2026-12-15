@@ -41,6 +41,7 @@ function status(over: Partial<LicenseAdminStatus> = {}): LicenseAdminStatus {
   return {
     license,
     invalid: false,
+    invalidReason: null,
     users: { total: 263, active7d: 180, seats: license?.seats ?? null, over: 0 },
     sync: {
       enabled: true, source: 'file', setting: 'on',
@@ -189,6 +190,18 @@ BWL2.2027-1.${'a'.repeat(12 * 1024)}.sig
     fireEvent.change(screen.getByLabelText('Activation code'), { target: { value: 'BW-0000-0000-0000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Activate' }));
     await waitFor(() => expect(errors()).toEqual(['This code is not known or was already used.']));
+  });
+
+  it('says a stored licence in a retired format is replaced by the next sync, and syncs on request', async () => {
+    current = status({ invalid: true, invalidReason: 'bwl1-retired' });
+    await renderPage();
+    const note = screen.getByText(/no longer accepts/);
+    expect(note.textContent).toContain('The next sync replaces it with the licence in the current format');
+    expect(note.textContent).toContain('update Bulwark first');
+    expect(screen.queryByText(/can no longer be read/)).toBeNull();
+    fireEvent.click(within(note).getByRole('button', { name: 'sync now' }));
+    await waitFor(() => expect(posts).toEqual([{ action: 'sync-now' }]));
+    expect((screen.getByRole('button', { name: /Sync now/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('says when a stored licence can no longer be read, and that nothing was switched off', async () => {
