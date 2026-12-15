@@ -9335,5 +9335,11 @@
     "remove_failed": "Nu s-a putut reseta pictograma",
     "toast_saved": "Pictograma contului partajat a fost salvată",
     "toast_removed": "Pictograma contului partajat a fost resetată la inițiale"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Ora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: ora"
   }
 }

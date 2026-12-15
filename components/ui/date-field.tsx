@@ -1,0 +1,203 @@
+"use client";
+
+import { forwardRef, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { format, isValid, parseISO } from "date-fns";
+import { Calendar } from "@/components/icons";
+import { MiniCalendar } from "@/components/calendar/mini-calendar";
+import { useOutsidePress } from "@/hooks/use-dismiss";
+import { IconButton } from "@/components/ui/icon-button";
+import { displayNow } from "@/lib/timezone";
+import { cn } from "@/lib/cn";
+import { resolveDateLocale } from "@/lib/date-format";
+import { useSettingsStore } from "@/stores/settings-store";
+
+const DATE_PATTERN = "yyyy-MM-dd";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const withoutDirectionMarks = (text: string) => text.replace(/[؜‎‏]/g, "");
+
+export function useDateText() {
+  const locale = useLocale();
+  const dateLocale = useSettingsStore((s) => s.dateLocale);
+  return useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(resolveDateLocale(dateLocale, locale), {
+      calendar: "gregory", numberingSystem: "latn", day: "2-digit", month: "2-digit", year: "numeric",
+    });
+    const parts = formatter.formatToParts(new Date(2026, 10, 15)).map((part) => {
+      if (part.type === "year") return "(?<year>\\d{4})";
+      if (part.type === "month" || part.type === "day") return "(?<" + part.type + ">\\d{1,2})";
+      return withoutDirectionMarks(part.value).replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+    });
+    const pattern = new RegExp("^" + parts.join("") + "$");
+    const show = (iso: string) => {
+      const date = parseISO(iso);
+      return ISO_DATE.test(iso) && isValid(date) && dateLocale !== "iso" ? formatter.format(date) : iso;
+    };
+    const read = (text: string) => {
+      const input = withoutDirectionMarks(text.trim());
+      const found = pattern.exec(input)?.groups;
+      const iso = ISO_DATE.test(input) ? input : found
+        ? [found.year, found.month.padStart(2, "0"), found.day.padStart(2, "0")].join("-")
+        : "";
+      const date = parseISO(iso);
+      return isValid(date) && format(date, DATE_PATTERN) === iso ? iso : null;
+    };
+    return { show, read, example: show(new Date().getFullYear() + "-12-31") };
+  }, [dateLocale, locale]);
+}
+
+export interface DateFieldProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type" | "min" | "max"> {
+  /** "yyyy-MM-dd", or "" for no date. Leave out to let the field keep its own. */
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  /** Whether emptying the text hands on "". Otherwise it goes back to the last date. */
+  clearable?: boolean;
+  /** Told when the typed text stops or starts being a date. */
+  onInvalidChange?: (invalid: boolean) => void;
+  /** Classes for the box around the text and the picker button. */
+  className?: string;
+  inputClassName?: string;
+  /** The picker's name for screen readers; the input's own label when left out. */
+  pickerLabel?: string;
+  /** The element that names the field, read out with the picker button. */
+  labelId?: string;
+}
+
+export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function DateField(
+  {
+    value: controlled, defaultValue = "", onChange, clearable = true, onInvalidChange,
+    className, inputClassName, pickerLabel, labelId, name, id, placeholder, disabled,
+    onBlur, onKeyDown, ...props
+  },
+  ref,
+) {
+  const t = useTranslations("ux_p3_pim_pc");
+  const { show, read, example } = useDateText();
+  const [own, setOwn] = useState(defaultValue);
+  const value = controlled ?? own;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [month, setMonth] = useState<Date | null>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const open = month !== null;
+  const selected = parseISO(value);
+  const hasDate = ISO_DATE.test(value) && isValid(selected);
+  const empty = draft !== null && draft.trim() === "";
+  const invalid = draft !== null && !empty ? read(draft) === null : empty && !clearable && hasDate;
+  const pickerId = (id ?? name ?? "date") + "-picker";
+
+  const commit = (next: string) => {
+    if (next === value) return;
+    if (controlled === undefined) setOwn(next);
+    onChange?.(next);
+  };
+
+  const lastInvalid = useRef(false);
+  useEffect(() => {
+    if (lastInvalid.current === invalid) return;
+    lastInvalid.current = invalid;
+    onInvalidChange?.(invalid);
+  }, [invalid, onInvalidChange]);
+
+  useEffect(() => {
+    if (open) panelRef.current?.querySelector<HTMLButtonElement>('[data-mini-day][tabindex="0"]')?.focus();
+  }, [open]);
+  useOutsidePress(open, [fieldRef], () => setMonth(null), { event: "pointerdown" });
+
+  const closePicker = () => {
+    triggerRef.current?.focus();
+    setMonth(null);
+  };
+
+  return (
+    <div
+      ref={fieldRef}
+      className={cn(
+        "relative flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring",
+        disabled && "opacity-50",
+        className,
+      )}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setMonth(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          event.stopPropagation();
+          closePicker();
+        }
+      }}
+    >
+      <input
+        {...props}
+        ref={ref}
+        id={id}
+        type="text"
+        autoComplete="off"
+        spellCheck={false}
+        dir="ltr"
+        disabled={disabled}
+        placeholder={placeholder ?? example}
+        value={draft ?? show(value)}
+        aria-invalid={invalid || props["aria-invalid"] || undefined}
+        className={cn("min-w-0 w-full bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground", inputClassName)}
+        onChange={(event) => {
+          const input = event.target.value;
+          setDraft(input);
+          if (input.trim() === "") {
+            if (clearable) commit("");
+            return;
+          }
+          const iso = read(input);
+          if (iso !== null) commit(iso);
+        }}
+        onBlur={(event) => {
+          setDraft(null);
+          onBlur?.(event);
+        }}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (event.key === "Enter") setDraft(null);
+        }}
+      />
+      {name !== undefined && <input type="hidden" name={name} value={value} disabled={disabled} />}
+      <IconButton
+        ref={triggerRef}
+        label={t("due_pick")}
+        disabled={disabled}
+        aria-describedby={labelId ?? id}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? pickerId : undefined}
+        onClick={() => setMonth(open ? null : hasDate ? selected : displayNow())}
+        className="me-0.5 shrink-0 text-muted-foreground"
+      >
+        <Calendar aria-hidden="true" />
+      </IconButton>
+      {month && (
+        <div
+          ref={panelRef}
+          id={pickerId}
+          role="dialog"
+          aria-label={pickerLabel ?? props["aria-label"] ?? t("due_pick")}
+          className="absolute start-0 top-full z-50 mt-1 w-[min(19rem,calc(100vw-3rem))] rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+        >
+          <MiniCalendar
+            selectedDate={hasDate ? selected : month}
+            displayMonth={month}
+            onSelectDate={(day) => {
+              setDraft(null);
+              commit(format(day, DATE_PATTERN));
+              closePicker();
+            }}
+            onChangeMonth={setMonth}
+            showPluginMarks={false}
+          />
+        </div>
+      )}
+    </div>
+  );
+});

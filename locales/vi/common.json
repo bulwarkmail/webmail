@@ -9337,5 +9337,11 @@
     "remove_failed": "Không thể đặt lại biểu tượng",
     "toast_saved": "Đã lưu biểu tượng tài khoản dùng chung",
     "toast_removed": "Đã đặt lại biểu tượng tài khoản dùng chung về chữ cái đầu"
+  },
+  "date_field": {
+    "date": "Ngày",
+    "time": "Giờ",
+    "date_of": "{field}: ngày",
+    "time_of": "{field}: giờ"
   }
 }

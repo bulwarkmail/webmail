@@ -7,6 +7,7 @@ import { AdminPageHeader } from '@/components/admin/page-header';
 import { EmptyState } from '@/components/admin/empty-state';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
+import { DateField } from '@/components/ui/date-field';
 import { AUDIT_OUTCOMES, type AuditEntry } from '@/lib/admin/types';
 import { AUDIT_ACTION_LABELS, auditActionLabel, formatAuditActor, formatAuditDetail } from '@/lib/admin/audit-format';
 import { apiFetch } from '@/lib/browser-navigation';
@@ -160,7 +161,7 @@ export function LogsPage({ canExport = true }: { canExport?: boolean } = {}) {
         {(['from', 'to'] as const).map(key => (
           <label key={key} className="grid min-w-0 gap-1 text-xs text-muted-foreground">
             {key === 'from' ? 'From (UTC)' : 'To (UTC)'}
-            <input type="date" className={cn(fieldClass, 'px-2')} value={filters[key]} aria-invalid={invalidDates} onChange={e => change(key, e.target.value)} />
+            <DateField className="min-w-0" inputClassName="px-2 py-1.5" value={filters[key]} aria-invalid={invalidDates} onChange={value => change(key, value)} />
           </label>
         ))}
       </div>

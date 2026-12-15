@@ -9338,5 +9338,11 @@
     "remove_failed": "Falha ao redefinir o ícone",
     "toast_saved": "Ícone da conta compartilhada salvo",
     "toast_removed": "Ícone da conta compartilhada redefinido para iniciais"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Hora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: hora"
   }
 }

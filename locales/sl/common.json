@@ -9339,5 +9339,11 @@
     "remove_failed": "Ikone ni bilo mogoče ponastaviti",
     "toast_saved": "Ikona računa v skupni rabi je shranjena",
     "toast_removed": "Ikona računa v skupni rabi je ponastavljena na začetnice"
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Čas",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: čas"
   }
 }

@@ -9335,5 +9335,11 @@
     "remove_failed": "Nie udało się przywrócić ikony",
     "toast_saved": "Ikona konta współdzielonego została zapisana",
     "toast_removed": "Ikona konta współdzielonego została przywrócona do inicjałów"
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Godzina",
+    "date_of": "{field}: data",
+    "time_of": "{field}: godzina"
   }
 }

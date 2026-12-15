@@ -9339,5 +9339,11 @@
     "remove_failed": "Échec de la réinitialisation de l’icône",
     "toast_saved": "Icône du compte partagé enregistrée",
     "toast_removed": "Icône du compte partagé réinitialisée aux initiales"
+  },
+  "date_field": {
+    "date": "Date",
+    "time": "Heure",
+    "date_of": "{field}: date",
+    "time_of": "{field}: heure"
   }
 }

@@ -9336,5 +9336,11 @@
     "remove_failed": "Simge sıfırlanamadı",
     "toast_saved": "Paylaşılan hesap simgesi kaydedildi",
     "toast_removed": "Paylaşılan hesap simgesi baş harflere sıfırlandı"
+  },
+  "date_field": {
+    "date": "Tarih",
+    "time": "Saat",
+    "date_of": "{field}: tarih",
+    "time_of": "{field}: saat"
   }
 }

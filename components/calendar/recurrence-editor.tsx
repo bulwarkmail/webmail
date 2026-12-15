@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { addYears, format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import type { CalendarRecurrenceRule } from "@/lib/jmap/types";
 import { createRecurrenceRule } from "@/lib/recurrence-rule";
 
@@ -369,11 +370,11 @@ export function RecurrenceEditor({ rule, eventStart, onSave, onCancel }: Recurre
           <option value="after">{t("recurrence.editor_ends_after")}</option>
         </select>
         {endsMode === "on" && (
-          <input
-            type="date"
+          <DateField
             value={untilDate}
-            onChange={(e) => setUntilDate(e.target.value)}
-            className={`${selectCls} flex-1 min-w-0`}
+            onChange={setUntilDate}
+            clearable={false}
+            className="flex-1 min-w-0"
             aria-label={t("recurrence.editor_ends_on")}
           />
         )}

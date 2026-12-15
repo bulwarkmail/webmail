@@ -1,5 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+const enter = (field: string, value: string) => {
+  const group = within(screen.getByRole('group', { name: field }));
+  const [date, time] = value ? value.split('T') : ['', ''];
+  fireEvent.change(group.getByLabelText('date_of'), { target: { value: date } });
+  if (time) fireEvent.change(group.getByLabelText('time_of'), { target: { value: time } });
+};
 import { DelegationEditor } from '../delegation-editor';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -44,13 +51,13 @@ it('simulates a delegated schedule before confirming the assignment', async () =
   fireEvent.click(midnight);
   expect(end).toHaveValue('21:30');
   fireEvent.change(end, {target:{value:'17:00'}});
-  fireEvent.change(screen.getByLabelText('Simulate sign-in time (UTC)'),{target:{value:'2026-11-01T10:00'}});
+  enter('Simulate sign-in time (UTC)', '2026-11-01T10:00');
   expect(screen.getByText(/assignment would be denied/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Simulate sign-in time (UTC)'),{target:{value:'2026-11-02T10:00'}});
+  enter('Simulate sign-in time (UTC)', '2026-11-02T10:00');
   expect(screen.getByText(/Inside the scheduled hours/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Expires (local time, optional)'), {target:{value:'2026-10-15T10:00'}});
+  enter('Expires (local time, optional)', '2026-10-15T10:00');
   expect(screen.getByText(/already have expired/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Expires (local time, optional)'), {target:{value:''}});
+  enter('Expires (local time, optional)', '');
   fireEvent.change(screen.getByLabelText('Account or group'), { target: { value: 'audit@example.org' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assign role' }));
   expect(await screen.findByText(/Mon, Tue, Wed, Thu, Fri 09:00 to 17:00 UTC/)).toBeVisible();

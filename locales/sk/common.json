@@ -9334,5 +9334,11 @@
     "remove_failed": "Ikonu sa nepodarilo obnoviť",
     "toast_saved": "Ikona zdieľaného účtu bola uložená",
     "toast_removed": "Ikona zdieľaného účtu bola obnovená na iniciály"
+  },
+  "date_field": {
+    "date": "Dátum",
+    "time": "Čas",
+    "date_of": "{field}: dátum",
+    "time_of": "{field}: čas"
   }
 }
