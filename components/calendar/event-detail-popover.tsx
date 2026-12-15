@@ -235,7 +235,15 @@ function getRecurrenceLabel(event: CalendarEvent, t: ReturnType<typeof useTransl
   return buildRecurrenceSummary(event.recurrenceRules[0], t, locale);
 }
 
-export function EventDetailPopover({
+/**
+ * Keyed by the event: the card stays open when another event is opened from
+ * it, and the note typed into it belongs to the event it was typed for.
+ */
+export function EventDetailPopover(props: EventDetailPopoverProps) {
+  return <EventDetailCard key={props.event.id} {...props} />;
+}
+
+function EventDetailCard({
   event,
   calendar,
   anchorRect,

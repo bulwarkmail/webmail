@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { EventDetailPopover } from '../event-detail-popover';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
@@ -66,5 +66,18 @@ describe('EventDetailPopover focus', () => {
     document.removeEventListener('focusin', onFocusIn);
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+});
+
+describe('EventDetailPopover opened on another event', () => {
+  it('starts with an empty note instead of the one typed for the event before', () => {
+    const props = { calendar, anchorRect: new DOMRect(100, 100, 50, 20), pinned: true, onEdit: vi.fn(), onDelete: vi.fn(), onDuplicate: vi.fn(), onClose: vi.fn() };
+    const onSaveNote = vi.fn();
+    const { rerender } = render(<EventDetailPopover event={event} {...props} onSaveNote={onSaveNote} />);
+    fireEvent.click(screen.getByRole('button', { name: 'detail.add_note' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'detail.add_note' }), { target: { value: 'For the review only' } });
+    const other = { ...event, id: 'evt-2', title: 'Lunch' } as CalendarEvent;
+    rerender(<EventDetailPopover event={other} {...props} onSaveNote={onSaveNote} />);
+    expect(screen.queryByDisplayValue('For the review only')).toBeNull();
   });
 });
