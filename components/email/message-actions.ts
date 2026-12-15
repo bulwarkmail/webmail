@@ -1,12 +1,11 @@
 "use client";
 
-import type { ComponentType } from "react";
+import { useMemo, type ComponentType } from "react";
 import { useTranslations } from "next-intl";
 import { spamApplicableIn } from "@/lib/spam-applicable";
 import { useSettingsStore } from "@/stores/settings-store";
 import { emailLinkSource } from "@/stores/email/routing";
-import { bulkDeleteIsPermanent, deleteDestroys } from "@/stores/email/deletes";
-import { useAuthStore } from "@/stores/auth-store";
+import { useDeleteDestroys } from "@/hooks/use-delete-destroys";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { buildMailPath } from "@/lib/deep-links";
 import { useCopyLink } from "@/hooks/use-copy-link";
@@ -195,13 +194,6 @@ export function tidySeparators(entries: MessageActionEntry[]): MessageActionEntr
  * in this order, leaving out only what the host shows elsewhere. Under
  * Mountain View the order is Gmail's.
  */
-/** Whether deleting all of these destroys them (deleteDestroys); the folder's rule without a client. */
-function deletesForGood(emails: Email[], role: string | null | undefined): boolean {
-  const client = useAuthStore.getState().client;
-  if (!client || emails.length === 0) return bulkDeleteIsPermanent({ role });
-  return emails.every((email) => deleteDestroys(email, client));
-}
-
 export function useMessageActionList(o: MessageActionOptions): MessageActionEntry[] {
   const t = useTranslations("context_menu");
   const tViewer = useTranslations("email_viewer");
@@ -236,7 +228,8 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
   // Deleting what is in Trash (or with deletes set to be permanent) can't be
   // undone. Decided by where the message is, as the delete itself is: a
   // search in Trash lists other folders' mail.
-  const deleteForever = deletesForGood([o.email], o.currentMailboxRole);
+  const deleteSubject = useMemo(() => [o.email], [o.email]);
+  const deleteForever = useDeleteDestroys(deleteSubject, o.currentMailboxRole);
 
   const item = (
     key: MessageActionKey,
@@ -504,7 +497,7 @@ export function useSelectionActionList(o: SelectionActionOptions): { top: Messag
   const phishing = usePhishingReport(o.emails, o.currentMailboxRole);
   const role = o.currentMailboxRole;
   const inJunk = role === "junk";
-  const deleteForever = deletesForGood(o.emails, role);
+  const deleteForever = useDeleteDestroys(o.emails, role);
   const someUnread = o.emails.some((e) => !e.keywords?.$seen);
   const someRead = o.emails.some((e) => !!e.keywords?.$seen);
   const allStarred = o.emails.length > 0 && o.emails.every((e) => !!e.keywords?.$flagged);

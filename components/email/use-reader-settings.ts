@@ -23,9 +23,6 @@ export function useReaderSettings() {
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
   const showVerificationCodes = useSettingsStore((state) => state.showVerificationCodes);
   const timeFormat = useSettingsStore((state) => state.timeFormat);
-  // Read for the re-render: bulkDeleteIsPermanent reads them from the store.
-  useSettingsStore((state) => state.deleteAction);
-  useSettingsStore((state) => state.permanentlyDeleteJunk);
   const simpleMode = useSettingsStore((state) => state.simpleMode);
   const mailViewMode = useSettingsStore((state) => state.mailViewMode);
   // Reading mask: dims the body except a band that follows pointer and caret.
