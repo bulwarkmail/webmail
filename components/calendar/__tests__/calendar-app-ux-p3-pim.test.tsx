@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -192,6 +192,20 @@ describe('an address with a view (#1727)', () => {
       expect(writes.filter((url) => url !== `/calendar/${view}/2027-02-10`)).toEqual([]);
       expect(sameDay(useCalendarStore.getState().selectedDate, 2027, 1, 10)).toBe(true);
     });
+  });
+});
+
+describe('an address with a view, signed in without a client yet', () => {
+  it('shows the view and day of the address from the device copy, and follows the view from then on', async () => {
+    setUp([makeEvent()], 'week');
+    // A start from the device's copy: signed in, the client still to come.
+    useAuthStore.setState({ isAuthenticated: true, client: null } as never);
+    window.history.replaceState(null, '', '/calendar/day/2027-02-10');
+    render(<CalendarApp linkSegments={['day', '2027-02-10']} />);
+    await waitFor(() => expect(useCalendarStore.getState().viewMode).toBe('day'));
+    expect(sameDay(useCalendarStore.getState().selectedDate, 2027, 1, 10)).toBe(true);
+    act(() => { useCalendarStore.getState().showViewMode('month'); });
+    await waitFor(() => expect(window.location.pathname).toBe('/calendar/month/2027-02-10'));
   });
 });
 
