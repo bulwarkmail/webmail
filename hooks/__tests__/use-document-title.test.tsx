@@ -208,6 +208,16 @@ describe('useDocumentTitle', () => {
       host.remove();
     });
 
+    // The browser collapses white space when it reads the title back, and
+    // Next announces that; the title as built keeps the subject's two spaces.
+    it('keeps a fresh announcement of a subject with a double space', () => {
+      const { host, region } = announcer('Re: Budget - jane@example.com - Acme Mail');
+      const { rerender } = renderHook(({ context }) => useDocumentTitle(context), { initialProps: { context: 'Re:  Budget' } });
+      rerender({ context: 'Re:  Budget' });
+      expect(region.textContent).toBe('Re: Budget - jane@example.com - Acme Mail');
+      host.remove();
+    });
+
     it('keeps a fresh announcement when the account name arrives', () => {
       useAccountStore.setState({ accounts: [] } as never);
       const { host, region } = announcer('Inbox - Acme Mail');

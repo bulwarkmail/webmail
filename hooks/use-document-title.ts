@@ -25,8 +25,11 @@ let owner: symbol | null = null;
  */
 function clearStaleRouteAnnouncement(sameView: string[]): void {
   const region = document.querySelector('next-route-announcer')?.shadowRoot?.querySelector('[role="alert"]');
-  const said = region?.textContent?.replace(/^\(\d+\) /, '');
-  if (!region || !said || sameView.includes(said)) return;
+  // As the browser reads a title back, and Next speaks that: white space
+  // collapsed and trimmed ("Re:  Budget" is said as "Re: Budget").
+  const collapse = (text: string) => text.replace(/[\t\n\f\r ]+/g, ' ').trim();
+  const said = region?.textContent ? collapse(region.textContent).replace(/^\(\d+\) /, '') : '';
+  if (!region || !said || sameView.map(collapse).includes(said)) return;
   region.childNodes.forEach((node) => {
     if (node.nodeType === Node.TEXT_NODE) node.nodeValue = '';
   });
