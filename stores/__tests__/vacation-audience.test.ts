@@ -54,6 +54,19 @@ describe('syncVacationWithFilters with a narrowed auto-reply', () => {
     expect(server.content('filters')).toContain(NARROWED);
   });
 
+  it('narrows the include again when the auto-reply comes back on while the filters stay active', async () => {
+    // A server that keeps the filters active beside the auto-reply (the
+    // legacy-proxy's master script) includes the vacation script for every
+    // sender unless the filters include it themselves.
+    const server = stalwart([
+      { name: 'filters', content: filters([rule('a')], { vacationAudience: external }), isActive: true },
+      vacationScript(false),
+    ]);
+    await syncVacationWithFilters(server.client, true, 'b');
+    expect(server.active()).toBe('filters');
+    expect(server.content('filters')).toContain(`${NARROWED}\n    ${INCLUDE}\n}`);
+  });
+
   it('answers everyone again once the choice is cleared', async () => {
     const server = stalwart([
       { name: 'filters', content: filters([rule('a')], { includeVacation: true, vacationAudience: external }), isActive: true },
