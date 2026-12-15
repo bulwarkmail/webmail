@@ -15,7 +15,7 @@
  * | Reply quote in the composer (quoted-html.ts, a shadow root in the app page) | the page-wide blocker (events cross the shadow boundary), the no-save rules in the shadow root | Ctrl+P blanked |
  * | Draft body images in the composer (TipTap, inline attachments) | the page-wide blocker, strictest account (the composer has no marker) | Ctrl+P blanked |
  * | Plugin HTML in the app page (sanitizePluginBodyHtml), structured-mail cards | the page-wide blocker | Ctrl+P blanked; ui.print refused |
- * | Plugin slot frames (host-bridge.ts, the sandbox runtime inside) | the runtime refuses the context menu and dragging and adds the no-save CSS when the host says "No downloads" (strictest account); a privileged plugin, or a frame a plugin builds inside its own, escapes it: plugins are trusted code | ui.print refused; Ctrl+P blanked |
+ * | Plugin slot frames (host-bridge.ts, the sandbox runtime inside) | the runtime refuses the context menu and dragging and adds the no-save CSS when the host says "No downloads" (strictest account), for every tier; a frame a plugin builds inside its own escapes it | ui.print refused; Ctrl+P blanked |
  * | Office editor (wopi-editor.tsx), the operator's sidebar apps (sidebar-app-frames-host.tsx) | the server tells the editor (DisableExport and the like); sidebar apps are the operator's own sites, not mail | the same |
  * | PDF preview frame (file-preview-modal.tsx) | not used under No downloads or No printing (pdf.js instead) | the same |
  * | Print copies (print-file.ts, the plugin print frame) | not needed: the print path; with only No downloads on, saving as PDF stays possible (documented) | never opened under No printing |
