@@ -15,6 +15,9 @@ import { threadKeyFor } from '@/lib/thread-utils';
 import { useToastStore } from '@/stores/toast-store';
 import { ToastContainer } from '@/components/ui/toast';
 
+// A mail attachment download goes with a progress toast (lib/attachments/download-progress).
+const TRANSFER = expect.objectContaining({ onProgress: expect.any(Function), signal: expect.any(AbortSignal) });
+
 const { device, captureComposer } = vi.hoisted(() => ({ device: { mobile: false }, captureComposer: vi.fn() }));
 
 // Keep the real MailApp selection/download handlers and EmailViewer. Stub
@@ -427,7 +430,7 @@ describe('standard mail UI blob routing', () => {
   it('downloads a direct shared-folder message/rfc822 part through its owner', async () => {
     render(<MailApp />);
     await downloadAttachment();
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond');
+    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond', TRANSFER);
     expect(other.downloadBlob).not.toHaveBeenCalled();
   });
 
@@ -435,7 +438,7 @@ describe('standard mail UI blob routing', () => {
     useEmailStore.setState({ selectedMailbox: 'inbox' });
     render(<MailApp />);
     await downloadAttachment();
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', undefined);
+    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', undefined, TRANSFER);
   });
 
   it('exports the raw shared message through its owner', async () => {
@@ -453,7 +456,7 @@ describe('standard mail UI blob routing', () => {
     await waitFor(() => expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined());
     await downloadAttachment();
     await exportEmail();
-    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond');
+    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond', TRANSFER);
     expect(other.downloadBlob).toHaveBeenCalledWith('raw-blob', expect.any(String), 'message/rfc822', 'nrichmond', { kind: 'export' });
     expect(primary.downloadBlob).not.toHaveBeenCalled();
     expect(useEmailStore.getState().selectedEmail).toMatchObject({ sourceClientAccountId: 'login-other', sourceAccountId: 'nrichmond', accountLabel: 'Richmond' });
@@ -473,7 +476,7 @@ describe('standard mail UI blob routing', () => {
     fireEvent.click(screen.getByText('Preview fetch'));
     fireEvent.click(screen.getByText('Preview download'));
     expect(primary.fetchBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'image/png', 'nrichmond');
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'image/png', 'nrichmond');
+    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'image/png', 'nrichmond', TRANSFER);
     expect(other.downloadBlob).not.toHaveBeenCalled();
   });
 
@@ -485,8 +488,8 @@ describe('standard mail UI blob routing', () => {
     await downloadAttachment();
     act(() => useEmailStore.setState({ selectedEmail: second }));
     await downloadAttachment();
-    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-a');
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-b');
+    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-a', TRANSFER);
+    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-b', TRANSFER);
   });
 
   it('keeps a direct shared-folder message unstamped so its thread key matches the row', async () => {
@@ -497,21 +500,21 @@ describe('standard mail UI blob routing', () => {
     const selected = useEmailStore.getState().selectedEmail!;
     expect(threadKeyFor(selected)).toBe(threadKeyFor(useEmailStore.getState().emails[0]));
     await downloadAttachment();
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond');
+    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond', TRANSFER);
   });
 
   it('keeps an unstamped all-folders search hit on the primary account', async () => {
     useEmailStore.setState({ searchQuery: 'Hello', searchMailboxId: '*' });
     render(<MailApp />);
     await downloadAttachment();
-    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', undefined);
+    expect(primary.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', undefined, TRANSFER);
   });
 
   it('uses the browsing login for a direct shared folder on another login', async () => {
     useEmailStore.setState({ viewingAccountId: 'login-other', accountMailboxes: { 'login-other': [sharedMailbox] } });
     render(<MailApp />);
     await downloadAttachment();
-    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond');
+    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'nrichmond', TRANSFER);
     expect(primary.downloadBlob).not.toHaveBeenCalled();
   });
 
@@ -520,7 +523,7 @@ describe('standard mail UI blob routing', () => {
     useEmailStore.setState({ emails: [row], selectedEmail: message() });
     render(<MailApp />);
     fireEvent.click(screen.getByText('List attachment 0'));
-    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', 'attached.eml', 'message/rfc822', 'nrichmond');
+    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', 'attached.eml', 'message/rfc822', 'nrichmond', TRANSFER);
     expect(primary.downloadBlob).not.toHaveBeenCalled();
   });
 
@@ -543,7 +546,7 @@ describe('standard mail UI blob routing', () => {
     await waitFor(() => expect(other.getEmail).toHaveBeenCalledWith('email', 'owner-b'));
     await waitFor(() => expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined());
     await downloadAttachment();
-    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-b');
+    expect(other.downloadBlob).toHaveBeenCalledWith('same-blob', expect.any(String), 'message/rfc822', 'owner-b', TRANSFER);
   });
 
   it('fetches inline images with the shared owner', async () => {

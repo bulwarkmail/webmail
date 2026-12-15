@@ -716,6 +716,7 @@
     "download": "Λήψη",
     "download_all": "Λήψη όλων",
     "download_all_partial": "{count, plural, one {# συνημμένο παραλείφθηκε από το ZIP.} other {# συνημμένα παραλείφθηκαν από το ZIP.}}",
+    "downloading": "Λήψη...",
     "from": "Από",
     "to": "Προς",
     "cc": "Κοινοποίηση",

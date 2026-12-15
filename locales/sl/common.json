@@ -716,6 +716,7 @@
     "download": "Prenesi",
     "download_all": "Prenesi vse",
     "download_all_partial": "{count, plural, one {# priponka ni bila vključena v ZIP.} two {# priponki nista bili vključeni v ZIP.} few {# priponke niso bile vključene v ZIP.} other {# priponk ni bilo vključenih v ZIP.}}",
+    "downloading": "Prenašanje...",
     "from": "Od",
     "to": "Za",
     "cc": "Kp",

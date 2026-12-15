@@ -2043,6 +2043,7 @@
     "download": "ดาวน์โหลด",
     "download_all": "ดาวน์โหลดทั้งหมด",
     "download_all_partial": "ไฟล์แนบ {count} รายการไม่ถูกรวมในไฟล์ ZIP",
+    "downloading": "กำลังดาวน์โหลด...",
     "from": "จาก",
     "to": "ถึง",
     "cc": "สำเนา (CC)",

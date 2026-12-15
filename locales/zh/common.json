@@ -716,6 +716,7 @@
     "download": "下载",
     "download_all": "全部下载",
     "download_all_partial": "有 {count} 个附件未包含在 ZIP 中。",
+    "downloading": "正在下载…",
     "from": "发件人",
     "to": "收件人",
     "cc": "抄送",

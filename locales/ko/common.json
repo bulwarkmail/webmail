@@ -716,6 +716,7 @@
     "download": "다운로드",
     "download_all": "모두 다운로드",
     "download_all_partial": "ZIP에 첨부파일 {count}개가 포함되지 않았습니다.",
+    "downloading": "다운로드 중...",
     "from": "보낸 사람",
     "to": "받는 사람",
     "cc": "참조",

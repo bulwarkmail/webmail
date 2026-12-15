@@ -716,6 +716,7 @@
     "download": "Herunterladen",
     "download_all": "Alle herunterladen",
     "download_all_partial": "{count, plural, one {# Anhang wurde im ZIP-Archiv ausgelassen.} other {# Anhänge wurden im ZIP-Archiv ausgelassen.}}",
+    "downloading": "Wird heruntergeladen...",
     "from": "Von",
     "to": "An",
     "cc": "CC",

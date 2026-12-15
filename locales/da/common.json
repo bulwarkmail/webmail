@@ -716,6 +716,7 @@
     "download": "Download",
     "download_all": "Download alle",
     "download_all_partial": "{count, plural, one {# vedhæftet fil blev udeladt fra ZIP-filen.} other {# vedhæftede filer blev udeladt fra ZIP-filen.}}",
+    "downloading": "Downloader...",
     "from": "Fra",
     "to": "Til",
     "cc": "CC",

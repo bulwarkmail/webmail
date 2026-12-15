@@ -716,6 +716,7 @@
     "download": "Татаж авах",
     "download_all": "Бүгдийг нь татаж авах",
     "download_all_partial": "ZIP файлд {count} хавсралт ороогүй.",
+    "downloading": "Татаж байна...",
     "from": "",
     "to": "Хэнд",
     "cc": "Хуулбар",

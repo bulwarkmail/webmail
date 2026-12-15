@@ -716,6 +716,7 @@
     "download": "Last ned",
     "download_all": "Last ned alle",
     "download_all_partial": "{count, plural, one {# vedlegg vart utelate frå ZIP-fila.} other {# vedlegg vart utelatne frå ZIP-fila.}}",
+    "downloading": "Lastar ned...",
     "from": "Frå",
     "to": "Til",
     "cc": "CC",

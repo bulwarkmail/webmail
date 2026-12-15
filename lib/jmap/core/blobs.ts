@@ -32,6 +32,40 @@ export interface BlobBatch {
 /** A slow attachment transfer can outlive the normal request deadline. */
 const TRANSFER_TIMEOUT_MS = 300_000;
 
+/** Bytes of a download read so far, and its size when the server sent one. */
+export type DownloadProgress = (loaded: number, total: number | null) => void;
+
+/** What `fetchBlob` can be asked for besides the blob. */
+export interface BlobFetchOptions {
+  /** Told as the bytes come in. */
+  onProgress?: DownloadProgress;
+  /** Stops the download, headers or body. */
+  signal?: AbortSignal;
+}
+
+/**
+ * The response with its body counted as it is read. The total is the
+ * Content-Length; null without one, or once more bytes came than it said
+ * (a body the browser decompressed).
+ */
+function countingBody(response: Response, onProgress: DownloadProgress): Response {
+  if (!response.body) return response;
+  const length = Number(response.headers.get('Content-Length'));
+  let total: number | null = Number.isFinite(length) && length > 0 ? length : null;
+  let loaded = 0;
+  onProgress(0, total);
+  const body = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      loaded += chunk.byteLength;
+      if (total !== null && loaded > total) total = null;
+      onProgress(loaded, total);
+      controller.enqueue(chunk);
+    },
+  }));
+  // The headers come along, so blob() types the Blob as before.
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 interface BlobHost {
   readonly client: Pick<JmapCore, 'getServerUrl' | 'getUsername' | 'getAccountId' | 'getAuthHeader' | 'isOfflineOnly' |
     'getBlobDownloadUrl' | 'fetchBlob' | 'hasCapability' | 'getMaxObjectsInGet'>;
@@ -261,14 +295,14 @@ export class BlobTransfers {
     throw new Error('Invalid upload response: blobId not found');
   }
 
-  async fetchBlob(blobId: string, name?: string, type?: string, accountId?: string): Promise<Blob> {
+  async fetchBlob(blobId: string, name?: string, type?: string, accountId?: string, options?: BlobFetchOptions): Promise<Blob> {
     const url = this.host.client.getBlobDownloadUrl(blobId, name, type, accountId);
-    const response = await this.offlineAwareDownload(url, blobId, accountId);
+    const response = await this.offlineAwareDownload(url, blobId, accountId, options?.signal);
     if (response instanceof Blob) return response;
     if (!response.ok) {
       throw new Error(`Failed to fetch blob: ${response.status}`);
     }
-    const downloaded = await response.blob();
+    const downloaded = await (options?.onProgress ? countingBody(response, options.onProgress) : response).blob();
     const blob = this.host.hooks.blobType?.(downloaded, this.host.client.getServerUrl(), type) ?? downloaded;
     this.host.hooks.interceptor?.()?.blobFetched?.(this.host.client, blobId, accountId || this.host.client.getAccountId(), blob);
     return blob;
@@ -278,7 +312,7 @@ export class BlobTransfers {
    * A blob download, or the copy kept on this device when the
    * browser is offline or the network fails.
    */
-  private async offlineAwareDownload(url: string, blobId: string, accountId: string | undefined): Promise<Response | Blob> {
+  private async offlineAwareDownload(url: string, blobId: string, accountId: string | undefined, signal?: AbortSignal): Promise<Response | Blob> {
     const interceptor = this.host.hooks.interceptor?.() ?? null;
     const account = accountId || this.host.client.getAccountId();
     // A file attached offline only exists on this device, whatever the network does.
@@ -288,7 +322,7 @@ export class BlobTransfers {
       throw new OfflineUnavailableError();
     }
     try {
-      return await this.downloadReplayingRefusals(url);
+      return await this.downloadReplayingRefusals(url, signal);
     } catch (error) {
       const gone = interceptor?.blob && isNetworkFailure(error) ? interceptor.unreachable(this.host.client) : false;
       if (interceptor?.blob && (gone instanceof Promise ? await gone : gone)) {
@@ -304,9 +338,9 @@ export class BlobTransfers {
    * surplus before sending anything, so a message with more inline images
    * than that showed some blank (#2071). Replay the refusal, as API requests do.
    */
-  private async downloadReplayingRefusals(url: string): Promise<Response> {
+  private async downloadReplayingRefusals(url: string, signal?: AbortSignal): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
-      const response = await this.host.authenticatedFetch(url, {}, { timeoutMs: TRANSFER_TIMEOUT_MS });
+      const response = await this.host.authenticatedFetch(url, signal ? { signal } : {}, { timeoutMs: TRANSFER_TIMEOUT_MS });
       if (response.status !== 400 || !this.host.quirks.replayConcurrencyRefusals
         || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) return response;
       if (!isConcurrentRequestRefusal(response.status, await response.clone().text().catch(() => ''))) return response;

@@ -716,6 +716,7 @@
     "download": "İndir",
     "download_all": "Tümünü indir",
     "download_all_partial": "ZIP dosyasına {count} ek dahil edilemedi.",
+    "downloading": "İndiriliyor...",
     "from": "Kimden",
     "to": "Kime",
     "cc": "CC",

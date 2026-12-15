@@ -716,6 +716,7 @@
     "download": "Fazer o download",
     "download_all": "Fazer o download de tudo",
     "download_all_partial": "{count, plural, one {# anexo foi omitido do ZIP.} other {# anexos foram omitidos do ZIP.}}",
+    "downloading": "Baixando...",
     "from": "De",
     "to": "Para",
     "cc": "CC",

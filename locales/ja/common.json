@@ -716,6 +716,7 @@
     "download": "ダウンロード",
     "download_all": "すべてダウンロード",
     "download_all_partial": "ZIPに含まれなかった添付ファイルは{count}件です。",
+    "downloading": "ダウンロード中...",
     "from": "送信者",
     "to": "宛先",
     "cc": "CC",

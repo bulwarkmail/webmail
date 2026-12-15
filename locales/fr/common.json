@@ -716,6 +716,7 @@
     "download": "Télécharger",
     "download_all": "Tout télécharger",
     "download_all_partial": "{count, plural, one {# pièce jointe a été omise du ZIP.} other {# pièces jointes ont été omises du ZIP.}}",
+    "downloading": "Téléchargement en cours...",
     "from": "De",
     "to": "À",
     "cc": "CC",

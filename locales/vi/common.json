@@ -716,6 +716,7 @@
     "download": "Tải xuống",
     "download_all": "Tải xuống tất cả",
     "download_all_partial": "{count, plural, one {# tệp đính kèm đã bị bỏ qua khỏi ZIP.} other {# tệp đính kèm đã bị bỏ qua khỏi ZIP.}}",
+    "downloading": "Đang tải xuống...",
     "from": "Từ",
     "to": "Đến",
     "cc": "CC",

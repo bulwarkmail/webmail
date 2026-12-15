@@ -716,6 +716,7 @@
     "download": "Ladda ner",
     "download_all": "Ladda ner alla",
     "download_all_partial": "{count, plural, one {# bilaga utelämnades från ZIP-filen.} other {# bilagor utelämnades från ZIP-filen.}}",
+    "downloading": "Laddar ner...",
     "from": "Från",
     "to": "Till",
     "cc": "Kopia",
