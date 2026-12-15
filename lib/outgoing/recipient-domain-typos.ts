@@ -6,11 +6,23 @@
  */
 const TYPOS: Record<string, string> = {};
 
-const PROVIDERS: Record<string, string[]> = {
+/**
+ * Domains that take mail in their own right, near the ones corrected below.
+ * No entry below may be one of these (outlook.co has Microsoft's MX).
+ */
+export const REAL_PROVIDER_DOMAINS: readonly string[] = [
+  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'hotmail.de', 'hotmail.fr',
+  'outlook.com', 'outlook.co', 'outlook.de', 'outlook.fr', 'live.com', 'live.de', 'live.co.uk', 'msn.com',
+  'yahoo.com', 'yahoo.co.uk', 'yahoo.co.jp', 'yahoo.de', 'ymail.com', 'icloud.com', 'me.com', 'mac.com',
+  'aol.com', 'aol.de', 'gmx.de', 'gmx.net', 'gmx.com', 'gmx.at', 'gmx.ch', 'web.de', 't-online.de',
+  'mail.com', 'mail.de', 'proton.me', 'protonmail.com', 'posteo.de', 'mailbox.org', 'freenet.de',
+];
+
+export const PROVIDERS: Record<string, string[]> = {
   'gmail.com': ['gmial.com', 'gmai.com', 'gmal.com', 'gamil.com', 'gmaill.com', 'gnail.com', 'gmali.com', 'gmail.co', 'gmail.cm', 'gmail.con', 'gmail.om'],
   'googlemail.com': ['googlemail.co', 'googlemail.con', 'googlemial.com'],
   'hotmail.com': ['hotmial.com', 'hotmal.com', 'hotmai.com', 'homail.com', 'hotmali.com', 'hotmail.co', 'hotmail.con', 'hotmail.cm'],
-  'outlook.com': ['outlok.com', 'outllok.com', 'otlook.com', 'outloo.com', 'outlook.co', 'outlook.con', 'outlook.cm'],
+  'outlook.com': ['outlok.com', 'outllok.com', 'otlook.com', 'outloo.com', 'outlook.con', 'outlook.cm'],
   'yahoo.com': ['yaho.com', 'yahooo.com', 'yhoo.com', 'yahoo.co', 'yahoo.con', 'yahoo.cm'],
   'icloud.com': ['iclod.com', 'icoud.com', 'icluod.com', 'icloud.co', 'icloud.con', 'icloud.cm'],
   'aol.com': ['aol.co', 'aol.con'],

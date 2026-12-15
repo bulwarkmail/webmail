@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correctedRecipientDomain } from '../recipient-domain-typos';
+import { PROVIDERS, REAL_PROVIDER_DOMAINS, correctedRecipientDomain } from '../recipient-domain-typos';
 
 describe('correctedRecipientDomain', () => {
   it('corrects a misspelt provider domain and keeps the local part as typed', () => {
@@ -14,5 +14,17 @@ describe('correctedRecipientDomain', () => {
     expect(correctedRecipientDomain('ann@example.org')).toBeNull();
     expect(correctedRecipientDomain('not an address')).toBeNull();
     expect(correctedRecipientDomain('@gmial.com')).toBeNull();
+  });
+});
+
+describe('the typo list', () => {
+  it('never corrects a domain that takes mail in its own right', () => {
+    const typos = Object.values(PROVIDERS).flat();
+    expect(typos.filter((typo) => REAL_PROVIDER_DOMAINS.includes(typo))).toEqual([]);
+    expect(correctedRecipientDomain('lee@outlook.co')).toBeNull();
+  });
+
+  it('corrects only to real provider domains', () => {
+    expect(Object.keys(PROVIDERS).filter((domain) => !REAL_PROVIDER_DOMAINS.includes(domain))).toEqual([]);
   });
 });
