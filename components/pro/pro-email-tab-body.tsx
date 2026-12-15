@@ -542,8 +542,10 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       if (!(await toggleStar(client, email.id, emailKeyFor(email), { ...actionSource, email }))) return;
       onMailChanged?.();
       // Reflect locally - the viewer re-reads from email-store's selectedEmail
-      // shape only for the mail tab; here we update our local copy too.
-      setEmail((prev) => prev ? {
+      // shape only for the mail tab; here we update our local copy too, as
+      // long as it is still this message (a folder tab's reader may have
+      // moved on to another one meanwhile).
+      setEmail((prev) => prev && prev.id === email.id ? {
         ...prev,
         keywords: {
           ...prev.keywords,
