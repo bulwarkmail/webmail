@@ -507,6 +507,10 @@ export interface SettingsState extends AccessibilitySettings {
   // Sending from a shared mailbox's address also suggests the people that
   // mailbox has written to (read from its Sent folder at sign-in)
   sharedSentRecipientSuggestions: boolean;
+  // People written to who are in no address book yet are kept in a
+  // "Collected Addresses" book on the server, so compose suggests them.
+  // Off until the user turns it on: it keeps who they write to.
+  collectRecipientAddresses: boolean;
 
   // Hide inline images (images referenced by cid in the HTML body) from the
   // attachment list shown above the message body.
@@ -880,6 +884,7 @@ export const DEFAULT_SETTINGS = {
   recipientMentionsEnabled: true,
   mentionAddsRecipientTo: 'to' as MentionAddsRecipientTo,
   sharedSentRecipientSuggestions: false,
+  collectRecipientAddresses: false,
 
   hideInlineImageAttachments: true,
   alwaysCollapseQuotes: false,

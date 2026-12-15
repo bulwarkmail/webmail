@@ -258,6 +258,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       recipientMentionsEnabled: state.recipientMentionsEnabled,
       mentionAddsRecipientTo: state.mentionAddsRecipientTo,
       sharedSentRecipientSuggestions: state.sharedSentRecipientSuggestions,
+      collectRecipientAddresses: state.collectRecipientAddresses,
       hideInlineImageAttachments: state.hideInlineImageAttachments,
       alwaysCollapseQuotes: state.alwaysCollapseQuotes,
       showConversationInReader: state.showConversationInReader,

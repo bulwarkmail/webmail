@@ -1679,6 +1679,7 @@ export function EmailComposer({
   const hasContacts = useContactStore((s) => (s.contacts?.length ?? 0) > 0);
   const tSend = useTranslations('compose_send');
   const addToTrustedSendersBook = useContactStore((s) => s.addToTrustedSendersBook);
+  const collectSentRecipients = useContactStore((s) => s.collectSentRecipients);
   const addTrustedSender = useSettingsStore((s) => s.addTrustedSender);
   const trustedSendersAddressBook = useSettingsStore((s) => s.trustedSendersAddressBook);
   // "Save as template" keeps it with the account the message is written from.
@@ -3500,6 +3501,14 @@ export function EmailComposer({
         finalDraftId, sendDelayTime, state => { handedToHost = state; },
       )) {
         return;
+      }
+      // Into the book of the login the message went out through. Not the
+      // identity's automatic Bcc: the user did not write to it.
+      const sentThrough = composerClientRef.current;
+      if (sentThrough) {
+        collectSentRecipients(sentThrough, [...toAddresses, ...ccAddresses, ...expandRecipients(withInput(bcc, bccInput))]).catch(err => {
+          debug.error('Failed to collect the recipients of a sent message:', err);
+        });
       }
       // Closed or discarded meanwhile: there is no composer left to reset.
       if (attempt.cancelled) return;
