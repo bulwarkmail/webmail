@@ -257,6 +257,27 @@ describe('composer send taken over by a plugin (#1207)', () => {
     await waitFor(() => expect(hoisted.toastDismiss).toHaveBeenCalledWith('toast-1'));
   });
 
+  // Edits while the plugin's prompt is open never reached the message it
+  // sends (#2130): the message takes none until the plugin is done.
+  it('locks the message while the plugin has it, and unlocks it after', async () => {
+    let finish: (outcome: string) => void = () => {};
+    hoisted.takeOver.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const { onClose } = renderComposer();
+    const message = screen.getByTestId('composer-message');
+    expect(message).not.toHaveAttribute('inert');
+
+    await waitFor(() => expect(hoisted.takeOver).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(message).toHaveAttribute('inert'));
+    expect(message).toHaveAttribute('aria-busy', 'true');
+    // Close stays: the plugin still sends what it has.
+    expect(screen.getAllByTestId('composer-close')[0].closest('[inert]')).toBeNull();
+
+    finish('aborted');
+    await waitFor(() => expect(message).not.toHaveAttribute('inert'));
+    expect(message).not.toHaveAttribute('aria-busy');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('keeps the message when the plugin aborts', async () => {
     hoisted.takeOver.mockResolvedValue('aborted');
     const { onSend, onClose } = renderComposer();

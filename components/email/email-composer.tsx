@@ -2789,10 +2789,32 @@ export function EmailComposer({
     const timer = setTimeout(() => setPluginDraft(draftSnapshotRef.current()), 2000);
     return () => clearTimeout(timer);
   }, [wantsPluginDraft, toStr, ccStr, bccStr, subject, body, plainTextMode, selectedIdentityId, attachments]);
+  // A plugin sending the message itself (S/MIME, PGP) has it, often
+  // behind a prompt of its own: it sends what it was handed, so the message
+  // takes no edits until it is done (#2130).
+  const [sendLocked, setSendLocked] = useState(false);
+  const sendLockedRef = useRef(false);
+  const lockedFocusRef = useRef<HTMLElement | null>(null);
+  const lockForTakeover = useCallback((running: boolean) => {
+    if (sendLockedRef.current === running) return;
+    sendLockedRef.current = running;
+    if (running) {
+      lockedFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    setSendLocked(running);
+  }, []);
+  useEffect(() => {
+    if (sendLocked) return;
+    // Back where the user was, unless the prompt left the focus elsewhere.
+    const previous = lockedFocusRef.current;
+    lockedFocusRef.current = null;
+    const active = document.activeElement;
+    if (previous?.isConnected && (!active || active === document.body)) previous.focus({ preventScroll: true });
+  }, [sendLocked]);
   const { pluginInsertText, pluginSelectedText, pluginEditOptsRef } = useComposerPluginBridge({
     mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
     setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
-    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject,
+    draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, lockedRef: sendLockedRef,
   });
 
   // The selected text of the message, for the plugin frames around it and
@@ -3478,6 +3500,7 @@ export function EmailComposer({
         t, tSendGuards, tClassification,
         confirmProtection: message => confirmSend({ title: t('send_confirm.title'), message, confirmText: t('send') }),
         unchanged,
+        onTakeover: lockForTakeover,
       });
       if (!delivery) return;
       // A plugin that sent it has sent it, closed or not: its draft goes.
@@ -4505,6 +4528,10 @@ export function EmailComposer({
       <ComposerPluginSidebar side="left" mode={pluginSidebars.modes.left} extraProps={pluginSidebarLeftProps} width={pluginSidebars.widths.left} onWidthChange={(w) => pluginSidebars.setSideWidth('left', w)} />
     <div
       className="flex flex-col h-full bg-background relative flex-1 min-w-0"
+      inert={sendLocked || undefined}
+      aria-busy={sendLocked || undefined}
+      data-testid="composer-message"
+      data-send-locked={sendLocked || undefined}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}

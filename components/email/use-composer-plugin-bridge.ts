@@ -40,12 +40,14 @@ interface Bridge {
   insertIntoTextarea: (textarea: HTMLTextAreaElement, value: string) => void;
   handlePluginAttachmentAdd: (raw: PluginAttachmentUpload, sourceAccountId?: string) => Promise<boolean>;
   setSubject: (text: string) => void;
+  /** True while a plugin sends the message: no writes go in then. */
+  lockedRef: RefObject<boolean>;
 }
 
 export function useComposerPluginBridge({
   mode, initialData, composerClient, composerAccountId, signatureIdentity, pluginComposerId,
   setPluginComposerId, plainTextModeRef, bodyRef, editorRef, subjectInputRef, attachmentsRef,
-  draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject,
+  draftSnapshotRef, insertIntoTextarea, handlePluginAttachmentAdd, setSubject, lockedRef,
 }: Bridge) {
   const tQuote = useTranslations('quote_header');
   // Plugins write into the message through these (slot props, gated by the
@@ -54,6 +56,7 @@ export function useComposerPluginBridge({
   // the rich editor. Stable, so the slot iframes don't get new props.
   const pluginInsertText = useCallback((value: unknown) => {
     if (typeof value !== 'string' || value.length === 0 || value.length > MAX_PLUGIN_INSERT_LENGTH) return false;
+    if (lockedRef.current) return false;
     return asPluginWrite(() => {
       if (plainTextModeRef.current) {
         const textarea = bodyRef.current;
@@ -150,7 +153,7 @@ export function useComposerPluginBridge({
         const editor = editorRef.current;
         return editor ? readEditorSelection(editor) : { html: '', text: '', empty: true };
       },
-      replaceBody: (html, text) => asPluginWrite(() => {
+      replaceBody: (html, text) => !lockedRef.current && asPluginWrite(() => {
         if (plainTextModeRef.current) {
           const textarea = bodyRef.current;
           if (!textarea) return false;
@@ -160,7 +163,7 @@ export function useComposerPluginBridge({
         const editor = editorRef.current;
         return !!editor && replaceOwnContent(editor, html, pluginEditOptsRef.current);
       }),
-      replaceSelection: (html, text, { below }) => asPluginWrite(() => {
+      replaceSelection: (html, text, { below }) => !lockedRef.current && asPluginWrite(() => {
         if (plainTextModeRef.current) {
           const textarea = bodyRef.current;
           if (!textarea) return false;
@@ -173,7 +176,7 @@ export function useComposerPluginBridge({
         const editor = editorRef.current;
         return !!editor && replaceEditorSelection(editor, html, { below });
       }),
-      setSubject: (text) => asPluginWrite(() => {
+      setSubject: (text) => !lockedRef.current && asPluginWrite(() => {
         // Typed into the field, so Ctrl+Z there takes it back; the subject
         // state follows through the field's input event, and the draft saves
         // as after typing. The body keeps focus and caret when it had them.
@@ -195,8 +198,8 @@ export function useComposerPluginBridge({
         }
         return true;
       }),
-      attach: (file) => pluginAttachRef.current(file as PluginAttachmentUpload),
-      attachFile: ({ sourceAccountId, ...file }) => pluginAttachRef.current(file as PluginAttachmentUpload, sourceAccountId),
+      attach: async (file) => !lockedRef.current && pluginAttachRef.current(file as PluginAttachmentUpload),
+      attachFile: async ({ sourceAccountId, ...file }) => !lockedRef.current && pluginAttachRef.current(file as PluginAttachmentUpload, sourceAccountId),
     });
     setPluginComposerId(id);
     return unregister;

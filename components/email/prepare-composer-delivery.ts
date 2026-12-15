@@ -46,6 +46,12 @@ interface Delivery {
   confirmProtection: (message: string) => Promise<boolean>;
   /** Whether the message is still the one checked: false after an edit, or after a save replaced the draft. */
   unchanged: () => Promise<boolean>;
+  /**
+   * True while a plugin that may send the message itself (S/MIME, PGP) has
+   * it, false once it is done: it sends what it was handed, so the composer
+   * takes no edits meanwhile.
+   */
+  onTakeover?: (running: boolean) => void;
   t: (key: 'send_guard_failed' | 'send_plugin_failed') => string;
   tSendGuards: (key: 'not_running' | 'stopped_working') => string;
   tClassification: (key: 'encryption_required') => string;
@@ -159,6 +165,8 @@ async function tryTakeover(
   });
   let encryptedSubmission = false;
   let rejected = false;
+  const locks = emailHooks.onComposeSend.size !== 0;
+  if (locks) input.onTakeover?.(true);
   try {
     pluginOutcome = await emailHooks.onComposeSend.takeOver(composeSendRequest);
     if (sendLabel?.requireEncryption) {
@@ -168,6 +176,7 @@ async function tryTakeover(
   } finally {
     endLabelTakeover(labelToken);
     endComposeTakeover(composeTakeover);
+    if (locks) input.onTakeover?.(false);
   }
   if (sendLabel?.requireEncryption) {
     if (!encryptedSubmission && (rejected || !['failed', 'aborted'].includes(pluginOutcome))) {
