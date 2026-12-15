@@ -528,6 +528,10 @@ export function RichTextEditor({
     coreExtensionOptions: {
       clipboardTextSerializer: { blockSeparator: "\n" },
     },
+    // Tiptap's own textDirection (one direction for the whole editor) has
+    // the name of ours, which sets it per block: two of a name made tiptap
+    // warn on every composer open.
+    enableCoreExtensions: { textDirection: false },
     content,
     editorProps: {
       attributes: editorA11yAttributes({ ariaLabel, ariaInvalid, ariaDescribedBy, defaultTextStyle, spellcheck, lang }),
