@@ -8,7 +8,7 @@ export type ConfirmFn = (options: {
   variant?: 'default' | 'destructive';
 }) => Promise<boolean>;
 
-/** `t` of the `email_list.confirm_remove` namespace. */
+/** `t` of the `remove_questions` namespace. */
 export type RemovalConfirmT = (key: string, values: { count: number }) => string;
 
 /**

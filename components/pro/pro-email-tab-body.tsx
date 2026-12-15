@@ -177,8 +177,7 @@ export function buildReplyContext(email: Email, source: EmailWriteSource): ProRe
 export function ProEmailView({ emailId, client: clientOverride, clientAccountId, accountId, onLoaded, onOpenCompose, liveState, onMailChanged, noAutomaticActions, conversation, onClose, onArchiveEmail, onMoveEmail, moveMailboxes, onTrashEmail, className }: ProEmailViewProps) {
   const t = useTranslations();
   const tNotifications = useTranslations('notifications');
-  const tRemove = useTranslations('email_list.confirm_remove');
-  const tP3 = useTranslations('mail_p3_actions');
+  const tRemove = useTranslations('remove_questions');
   const tActions = useTranslations('reader_actions');
   const { dialogProps: confirmDialogProps, confirm: confirmDialog } = useConfirmDialog();
   const archiveActionEnabled = useArchiveActionEnabled();
@@ -477,8 +476,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const permanent = bulkDeleteIsPermanent(current);
     if (permanent) {
       const confirmed = await confirmDialog({
-        title: tP3('delete_forever_title'),
-        message: tP3('delete_forever_message'),
+        title: tRemove('delete_forever_title'),
+        message: tRemove('delete_forever_message'),
         confirmText: tActions('delete_forever'),
         variant: 'destructive',
       });
@@ -498,7 +497,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
       console.error('Delete failed:', err);
       toast.error(tNotifications('error_deleting'));
     }
-  }, [client, email, actionSource, sourceFolders, restoreSource, deleteEmail, onClose, onTrashEmail, t, tNotifications, tP3, tActions, confirmDialog, tRemove]);
+  }, [client, email, actionSource, sourceFolders, restoreSource, deleteEmail, onClose, onTrashEmail, t, tNotifications, tActions, confirmDialog, tRemove]);
 
   const handleArchive = useCallback(async () => {
     if (!client || !email) return;

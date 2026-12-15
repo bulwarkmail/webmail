@@ -77,7 +77,7 @@ export function useEmailActions({
   // The toasts' Undo after a delete to Trash, archive, move or spam report.
   const undo = undoLabels(useTranslations('notifications'));
   // "Confirm before deleting / archiving" (lib/mail-removal-confirm).
-  const tRemove = useTranslations('email_list.confirm_remove');
+  const tRemove = useTranslations('remove_questions');
   const {
     markAsRead, toggleStar, deleteEmail, moveThreadToMailbox, fetchMailboxes, moveToMailboxCrossAware,
     markAsSpam, undoSpam, patchEmailKeywords, refreshCurrentMailbox, fetchTagCounts,
@@ -237,8 +237,8 @@ export function useEmailActions({
 
     if (permanent) {
       const confirmed = await confirmDialog({
-        title: t('mail_p3_actions.delete_forever_title'),
-        message: t('mail_p3_actions.delete_forever_message'),
+        title: t('remove_questions.delete_forever_title'),
+        message: t('remove_questions.delete_forever_message'),
         confirmText: t('reader_actions.delete_forever'),
         variant: "destructive",
       });
@@ -309,8 +309,8 @@ export function useEmailActions({
     const permanent = bulkDeleteIsPermanent(current);
     if (permanent) {
       const confirmed = await confirmDialog({
-        title: t('mail_p3_actions.delete_forever_title'),
-        message: t('mail_p3_actions.delete_forever_message'),
+        title: t('remove_questions.delete_forever_title'),
+        message: t('remove_questions.delete_forever_message'),
         confirmText: t('reader_actions.delete_forever'),
         variant: "destructive",
       });

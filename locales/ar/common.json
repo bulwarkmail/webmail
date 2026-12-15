@@ -534,8 +534,6 @@
       "mark_read": "تمييز كمقروءة",
       "mark_unread": "تمييز كغير مقروءة",
       "delete": "حذف",
-      "delete_confirm_title": "حذف هذه الرسائل؟",
-      "delete_confirm_message": "هل أنت متأكد أنك تريد حذف {count, plural, one {رسالة واحدة} other {# رسالة}}؟",
       "clear_selection": "إلغاء التحديد",
       "more": "مزيد من الإجراءات للمحدد"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "إعادة الجدولة",
     "cancel_and_edit": "إلغاء والتعديل",
     "cancel_and_compose_again": "إلغاء وإعادة الكتابة",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {حذف هذه الرسالة؟} other {حذف # رسائل؟}}",
-      "delete_message": "{count, plural, one {ستُنقل إلى سلة المهملات.} other {ستُنقل إلى سلة المهملات.}}",
-      "delete_conversation_title": "حذف هذه المحادثة؟",
-      "delete_conversation_message": "ستُنقل رسائلها إلى سلة المهملات.",
-      "includes_sent": "{count, plural, one {ويشمل ذلك رسالة أرسلتها.} two {ويشمل ذلك رسالتين أرسلتهما.} few {ويشمل ذلك # رسائل أرسلتها.} other {ويشمل ذلك # رسالة أرسلتها.}}",
-      "archive_title": "{count, plural, one {أرشفة هذه الرسالة؟} other {أرشفة # رسائل؟}}",
-      "archive_message": "{count, plural, one {ستُنقل إلى الأرشيف.} other {ستُنقل إلى الأرشيف.}}",
-      "archive_conversation_title": "أرشفة هذه المحادثة؟",
-      "archive_conversation_message": "ستُنقل رسائلها إلى الأرشيف.",
-      "delete": "حذف",
-      "archive": "أرشفة"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {لا توجد رسائل} one {رسالة واحدة} other {# رسائل}}",
       "search_results": "{count, plural, =0 {لا توجد نتائج} one {نتيجة واحدة} other {# نتائج}}"
@@ -1169,7 +1154,22 @@
     "show": "عرض"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "نقل إلى البريد الوارد",
+    "move_to_inbox": "نقل إلى البريد الوارد"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {حذف هذه الرسالة؟} other {حذف # رسائل؟}}",
+    "delete_message": "{count, plural, one {ستُنقل إلى سلة المهملات.} other {ستُنقل إلى سلة المهملات.}}",
+    "delete_conversation_title": "حذف هذه المحادثة؟",
+    "delete_conversation_message": "ستُنقل رسائلها إلى سلة المهملات.",
+    "includes_sent": "{count, plural, one {ويشمل ذلك رسالة أرسلتها.} two {ويشمل ذلك رسالتين أرسلتهما.} few {ويشمل ذلك # رسائل أرسلتها.} other {ويشمل ذلك # رسالة أرسلتها.}}",
+    "archive_title": "{count, plural, one {أرشفة هذه الرسالة؟} other {أرشفة # رسائل؟}}",
+    "archive_message": "{count, plural, one {ستُنقل إلى الأرشيف.} other {ستُنقل إلى الأرشيف.}}",
+    "archive_conversation_title": "أرشفة هذه المحادثة؟",
+    "archive_conversation_message": "ستُنقل رسائلها إلى الأرشيف.",
+    "delete": "حذف",
+    "archive": "أرشفة",
+    "delete_confirm_title": "حذف هذه الرسائل؟",
+    "delete_confirm_message": "هل أنت متأكد أنك تريد حذف {count, plural, one {رسالة واحدة} other {# رسالة}}؟",
     "delete_forever_title": "حذف هذه الرسالة نهائيًا؟",
     "delete_forever_batch_title": "{count, plural, one {حذف هذه الرسالة نهائيًا؟} other {حذف هذه الرسائل (#) نهائيًا؟}}",
     "delete_forever_message": "لا يمكنك استعادتها.",

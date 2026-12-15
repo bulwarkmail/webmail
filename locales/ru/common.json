@@ -534,8 +534,6 @@
       "mark_read": "Отметить прочитанными",
       "mark_unread": "Отметить непрочитанными",
       "delete": "Удалить",
-      "delete_confirm_title": "Удалить эти письма?",
-      "delete_confirm_message": "Вы уверены, что хотите удалить {count, plural, one {1 письмо} other {# писем}}?",
       "clear_selection": "Снять выделение",
       "more": "Другие действия с выбранным"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Перенести",
     "cancel_and_edit": "Отменить и изменить",
     "cancel_and_compose_again": "Отменить и написать заново",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Удалить это письмо?} few {Удалить # письма?} many {Удалить # писем?} other {Удалить # письма?}}",
-      "delete_message": "{count, plural, one {Оно будет перемещено в корзину.} other {Они будут перемещены в корзину.}}",
-      "delete_conversation_title": "Удалить эту переписку?",
-      "delete_conversation_message": "Её письма будут перемещены в корзину.",
-      "includes_sent": "{count, plural, one {Среди них # отправленное вами письмо.} few {Среди них # отправленных вами письма.} many {Среди них # отправленных вами писем.} other {Среди них # отправленного вами письма.}}",
-      "archive_title": "{count, plural, one {Архивировать это письмо?} few {Архивировать # письма?} many {Архивировать # писем?} other {Архивировать # письма?}}",
-      "archive_message": "{count, plural, one {Оно будет перемещено в архив.} other {Они будут перемещены в архив.}}",
-      "archive_conversation_title": "Архивировать эту переписку?",
-      "archive_conversation_message": "Её письма будут перемещены в архив.",
-      "delete": "Удалить",
-      "archive": "Архивировать"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {нет сообщений} one {# сообщение} few {# сообщения} many {# сообщений} other {# сообщения}}",
       "search_results": "{count, plural, =0 {Ничего не найдено} one {# результат} few {# результата} many {# результатов} other {# результата}}"
@@ -1169,7 +1154,22 @@
     "show": "Показать"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Переместить во Входящие",
+    "move_to_inbox": "Переместить во Входящие"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Удалить это письмо?} few {Удалить # письма?} many {Удалить # писем?} other {Удалить # письма?}}",
+    "delete_message": "{count, plural, one {Оно будет перемещено в корзину.} other {Они будут перемещены в корзину.}}",
+    "delete_conversation_title": "Удалить эту переписку?",
+    "delete_conversation_message": "Её письма будут перемещены в корзину.",
+    "includes_sent": "{count, plural, one {Среди них # отправленное вами письмо.} few {Среди них # отправленных вами письма.} many {Среди них # отправленных вами писем.} other {Среди них # отправленного вами письма.}}",
+    "archive_title": "{count, plural, one {Архивировать это письмо?} few {Архивировать # письма?} many {Архивировать # писем?} other {Архивировать # письма?}}",
+    "archive_message": "{count, plural, one {Оно будет перемещено в архив.} other {Они будут перемещены в архив.}}",
+    "archive_conversation_title": "Архивировать эту переписку?",
+    "archive_conversation_message": "Её письма будут перемещены в архив.",
+    "delete": "Удалить",
+    "archive": "Архивировать",
+    "delete_confirm_title": "Удалить эти письма?",
+    "delete_confirm_message": "Вы уверены, что хотите удалить {count, plural, one {1 письмо} other {# писем}}?",
     "delete_forever_title": "Удалить это сообщение навсегда?",
     "delete_forever_batch_title": "{count, plural, one {Удалить это сообщение навсегда?} other {Удалить эти сообщения (#) навсегда?}}",
     "delete_forever_message": "Вернуть его будет нельзя.",

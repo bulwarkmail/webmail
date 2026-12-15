@@ -477,8 +477,6 @@
       "mark_read": "סמן כנקרא",
       "mark_unread": "סמן כלא נקרא",
       "delete": "לִמְחוֹק",
-      "delete_confirm_title": "למחוק את ההודעות האלה?",
-      "delete_confirm_message": "האם למחוק {count, plural, one {הודעת דוא״ל אחת} other {# הודעות דוא״ל}}?",
       "clear_selection": "נקה בחירה",
       "more": "פעולות נוספות לבחירה",
       "selected_messages": "{count, plural, one {דוא״ל 1} other {# דוא״ל}} שנבחרו"
@@ -518,19 +516,6 @@
     "reschedule_send": "תזמן מחדש",
     "cancel_and_edit": "בטל וערוך",
     "cancel_and_compose_again": "בטל והרכיב שוב",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {למחוק את ההודעה הזו?} other {למחוק # הודעות?}}",
-      "delete_message": "{count, plural, one {היא תועבר לאשפה.} other {הן יועברו לאשפה.}}",
-      "delete_conversation_title": "למחוק את השיחה הזו?",
-      "delete_conversation_message": "ההודעות שלה יועברו לאשפה.",
-      "includes_sent": "{count, plural, one {זה כולל הודעה ששלחת.} other {זה כולל # הודעות ששלחת.}}",
-      "archive_title": "{count, plural, one {להעביר את ההודעה הזו לארכיון?} other {להעביר # הודעות לארכיון?}}",
-      "archive_message": "{count, plural, one {היא תועבר לארכיון שלך.} other {הן יועברו לארכיון שלך.}}",
-      "archive_conversation_title": "להעביר את השיחה הזו לארכיון?",
-      "archive_conversation_message": "ההודעות שלה יועברו לארכיון שלך.",
-      "delete": "מחק",
-      "archive": "העבר לארכיון"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {אין הודעות} one {הודעה אחת} other {# הודעות}}",
       "search_results": "{count, plural, =0 {אין תוצאות} one {תוצאה אחת} other {# תוצאות}}"
@@ -1113,7 +1098,22 @@
     "show": "הצגה"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "העברה לדואר הנכנס",
+    "move_to_inbox": "העברה לדואר הנכנס"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {למחוק את ההודעה הזו?} other {למחוק # הודעות?}}",
+    "delete_message": "{count, plural, one {היא תועבר לאשפה.} other {הן יועברו לאשפה.}}",
+    "delete_conversation_title": "למחוק את השיחה הזו?",
+    "delete_conversation_message": "ההודעות שלה יועברו לאשפה.",
+    "includes_sent": "{count, plural, one {זה כולל הודעה ששלחת.} other {זה כולל # הודעות ששלחת.}}",
+    "archive_title": "{count, plural, one {להעביר את ההודעה הזו לארכיון?} other {להעביר # הודעות לארכיון?}}",
+    "archive_message": "{count, plural, one {היא תועבר לארכיון שלך.} other {הן יועברו לארכיון שלך.}}",
+    "archive_conversation_title": "להעביר את השיחה הזו לארכיון?",
+    "archive_conversation_message": "ההודעות שלה יועברו לארכיון שלך.",
+    "delete": "מחק",
+    "archive": "העבר לארכיון",
+    "delete_confirm_title": "למחוק את ההודעות האלה?",
+    "delete_confirm_message": "האם למחוק {count, plural, one {הודעת דוא״ל אחת} other {# הודעות דוא״ל}}?",
     "delete_forever_title": "למחוק את ההודעה הזו לצמיתות?",
     "delete_forever_batch_title": "{count, plural, one {למחוק את ההודעה הזו לצמיתות?} other {למחוק את # ההודעות האלה לצמיתות?}}",
     "delete_forever_message": "לא תהיה דרך לשחזר אותה.",

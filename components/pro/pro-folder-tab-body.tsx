@@ -62,7 +62,7 @@ export function ProFolderTabBody({ tabId, data }: ProFolderTabBodyProps) {
   const t = useTranslations();
   const tList = useTranslations('email_list');
   const tSidebar = useTranslations('sidebar');
-  const tRemove = useTranslations('email_list.confirm_remove');
+  const tRemove = useTranslations('remove_questions');
   const tNotifications = useTranslations('notifications');
   const tRouting = useTranslations('account_routing');
   const { confirm, dialogProps } = useConfirmDialog();

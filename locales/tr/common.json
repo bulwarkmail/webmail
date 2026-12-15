@@ -534,8 +534,6 @@
       "mark_read": "Okundu olarak işaretle",
       "mark_unread": "Okunmadı olarak işaretle",
       "delete": "Sil",
-      "delete_confirm_title": "Bu e-postalar silinsin mi?",
-      "delete_confirm_message": "{count, plural, one {1 e-postayı} other {# e-postayı}} silmek istediğinizden emin misiniz?",
       "clear_selection": "Seçimi temizle",
       "more": "Seçim için diğer işlemler"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Yeniden zamanla",
     "cancel_and_edit": "İptal et ve düzenle",
     "cancel_and_compose_again": "İptal et ve yeniden yaz",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Bu e-posta silinsin mi?} other {# e-posta silinsin mi?}}",
-      "delete_message": "{count, plural, other {Çöp kutusuna taşınır.}}",
-      "delete_conversation_title": "Bu sohbet silinsin mi?",
-      "delete_conversation_message": "İletileri çöp kutusuna taşınır.",
-      "includes_sent": "{count, plural, other {Buna gönderdiğiniz # ileti de dahil.}}",
-      "archive_title": "{count, plural, one {Bu e-posta arşivlensin mi?} other {# e-posta arşivlensin mi?}}",
-      "archive_message": "{count, plural, other {Arşivinize taşınır.}}",
-      "archive_conversation_title": "Bu sohbet arşivlensin mi?",
-      "archive_conversation_message": "İletileri arşivinize taşınır.",
-      "delete": "Sil",
-      "archive": "Arşivle"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {ileti yok} other {# ileti}}",
       "search_results": "{count, plural, =0 {Sonuç yok} other {# sonuç}}"
@@ -1169,7 +1154,22 @@
     "show": "Göster"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Gelen Kutusu'na taşı",
+    "move_to_inbox": "Gelen Kutusu'na taşı"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Bu e-posta silinsin mi?} other {# e-posta silinsin mi?}}",
+    "delete_message": "{count, plural, other {Çöp kutusuna taşınır.}}",
+    "delete_conversation_title": "Bu sohbet silinsin mi?",
+    "delete_conversation_message": "İletileri çöp kutusuna taşınır.",
+    "includes_sent": "{count, plural, other {Buna gönderdiğiniz # ileti de dahil.}}",
+    "archive_title": "{count, plural, one {Bu e-posta arşivlensin mi?} other {# e-posta arşivlensin mi?}}",
+    "archive_message": "{count, plural, other {Arşivinize taşınır.}}",
+    "archive_conversation_title": "Bu sohbet arşivlensin mi?",
+    "archive_conversation_message": "İletileri arşivinize taşınır.",
+    "delete": "Sil",
+    "archive": "Arşivle",
+    "delete_confirm_title": "Bu e-postalar silinsin mi?",
+    "delete_confirm_message": "{count, plural, one {1 e-postayı} other {# e-postayı}} silmek istediğinizden emin misiniz?",
     "delete_forever_title": "Bu ileti kalıcı olarak silinsin mi?",
     "delete_forever_batch_title": "{count, plural, one {Bu ileti kalıcı olarak silinsin mi?} other {Bu # ileti kalıcı olarak silinsin mi?}}",
     "delete_forever_message": "Geri alamazsınız.",

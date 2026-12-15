@@ -534,8 +534,6 @@
       "mark_read": "Mark as read",
       "mark_unread": "Mark as unread",
       "delete": "Delete",
-      "delete_confirm_title": "Delete these emails?",
-      "delete_confirm_message": "Are you sure you want to delete {count, plural, one {1 email} other {# emails}}?",
       "clear_selection": "Clear selection",
       "more": "More actions for the selection"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Reschedule",
     "cancel_and_edit": "Cancel and edit",
     "cancel_and_compose_again": "Cancel and compose again",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Delete this email?} other {Delete # emails?}}",
-      "delete_message": "{count, plural, one {It moves to the trash.} other {They move to the trash.}}",
-      "delete_conversation_title": "Delete this conversation?",
-      "delete_conversation_message": "Its messages move to the trash.",
-      "includes_sent": "{count, plural, one {That includes a message you sent.} other {That includes # messages you sent.}}",
-      "archive_title": "{count, plural, one {Archive this email?} other {Archive # emails?}}",
-      "archive_message": "{count, plural, one {It moves to your archive.} other {They move to your archive.}}",
-      "archive_conversation_title": "Archive this conversation?",
-      "archive_conversation_message": "Its messages move to your archive.",
-      "delete": "Delete",
-      "archive": "Archive"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {no messages} one {# message} other {# messages}}",
       "search_results": "{count, plural, =0 {No results} one {# result} other {# results}}"
@@ -1169,7 +1154,22 @@
     "show": "Show"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Move to Inbox",
+    "move_to_inbox": "Move to Inbox"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Delete this email?} other {Delete # emails?}}",
+    "delete_message": "{count, plural, one {It moves to the trash.} other {They move to the trash.}}",
+    "delete_conversation_title": "Delete this conversation?",
+    "delete_conversation_message": "Its messages move to the trash.",
+    "includes_sent": "{count, plural, one {That includes a message you sent.} other {That includes # messages you sent.}}",
+    "archive_title": "{count, plural, one {Archive this email?} other {Archive # emails?}}",
+    "archive_message": "{count, plural, one {It moves to your archive.} other {They move to your archive.}}",
+    "archive_conversation_title": "Archive this conversation?",
+    "archive_conversation_message": "Its messages move to your archive.",
+    "delete": "Delete",
+    "archive": "Archive",
+    "delete_confirm_title": "Delete these emails?",
+    "delete_confirm_message": "Are you sure you want to delete {count, plural, one {1 email} other {# emails}}?",
     "delete_forever_title": "Delete this message forever?",
     "delete_forever_batch_title": "{count, plural, one {Delete this message forever?} other {Delete these # messages forever?}}",
     "delete_forever_message": "You can't get it back.",

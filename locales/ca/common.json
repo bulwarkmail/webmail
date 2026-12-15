@@ -534,8 +534,6 @@
       "mark_read": "Marca com a llegit",
       "mark_unread": "Marca com a no llegit",
       "delete": "Suprimeix",
-      "delete_confirm_title": "Vols suprimir aquests correus?",
-      "delete_confirm_message": "Segur que voleu suprimir {count, plural, one {1 correu} other {# correus}}?",
       "clear_selection": "Neteja la selecció",
       "more": "Més accions per a la selecció"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Reprograma",
     "cancel_and_edit": "Cancel·la i edita",
     "cancel_and_compose_again": "Cancel·la i torna a redactar",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Vols suprimir aquest correu?} other {Vols suprimir # correus?}}",
-      "delete_message": "{count, plural, one {Es mourà a la paperera.} other {Es mouran a la paperera.}}",
-      "delete_conversation_title": "Vols suprimir aquesta conversa?",
-      "delete_conversation_message": "Els seus missatges es mouran a la paperera.",
-      "includes_sent": "{count, plural, one {Inclou un missatge que vas enviar.} other {Inclou # missatges que vas enviar.}}",
-      "archive_title": "{count, plural, one {Vols arxivar aquest correu?} other {Vols arxivar # correus?}}",
-      "archive_message": "{count, plural, one {Es mourà al teu arxiu.} other {Es mouran al teu arxiu.}}",
-      "archive_conversation_title": "Vols arxivar aquesta conversa?",
-      "archive_conversation_message": "Els seus missatges es mouran al teu arxiu.",
-      "delete": "Suprimeix",
-      "archive": "Arxiva"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {cap missatge} one {# missatge} other {# missatges}}",
       "search_results": "{count, plural, =0 {Cap resultat} one {# resultat} other {# resultats}}"
@@ -1169,7 +1154,22 @@
     "show": "Mostra"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Mou a la safata d'entrada",
+    "move_to_inbox": "Mou a la safata d'entrada"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Vols suprimir aquest correu?} other {Vols suprimir # correus?}}",
+    "delete_message": "{count, plural, one {Es mourà a la paperera.} other {Es mouran a la paperera.}}",
+    "delete_conversation_title": "Vols suprimir aquesta conversa?",
+    "delete_conversation_message": "Els seus missatges es mouran a la paperera.",
+    "includes_sent": "{count, plural, one {Inclou un missatge que vas enviar.} other {Inclou # missatges que vas enviar.}}",
+    "archive_title": "{count, plural, one {Vols arxivar aquest correu?} other {Vols arxivar # correus?}}",
+    "archive_message": "{count, plural, one {Es mourà al teu arxiu.} other {Es mouran al teu arxiu.}}",
+    "archive_conversation_title": "Vols arxivar aquesta conversa?",
+    "archive_conversation_message": "Els seus missatges es mouran al teu arxiu.",
+    "delete": "Suprimeix",
+    "archive": "Arxiva",
+    "delete_confirm_title": "Vols suprimir aquests correus?",
+    "delete_confirm_message": "Segur que voleu suprimir {count, plural, one {1 correu} other {# correus}}?",
     "delete_forever_title": "Vols suprimir aquest missatge per sempre?",
     "delete_forever_batch_title": "{count, plural, one {Vols suprimir aquest missatge per sempre?} other {Vols suprimir aquests # missatges per sempre?}}",
     "delete_forever_message": "No el podràs recuperar.",

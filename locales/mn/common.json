@@ -534,8 +534,6 @@
       "mark_read": "Уншсан гэж тэмдэглэх",
       "mark_unread": "Уншаагүй гэж тэмдэглэх",
       "delete": "Устгах",
-      "delete_confirm_title": "Эдгээр имэйлийг устгах уу?",
-      "delete_confirm_message": "Та устгахдаа итгэлтэй байна уу{count, plural, one {1 имэйл} other {# имэйл}}?",
       "clear_selection": "Сонголтыг арилгах",
       "more": "Сонгосон зүйлсийн бусад үйлдэл"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Хуваарь солих",
     "cancel_and_edit": "Цуцлах, засах",
     "cancel_and_compose_again": "Цуцлаад дахин бичих",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Энэ имэйлийг устгах уу?} other {# имэйлийг устгах уу?}}",
-      "delete_message": "{count, plural, other {Хогийн сав руу шилжинэ.}}",
-      "delete_conversation_title": "Энэ харилцан яриаг устгах уу?",
-      "delete_conversation_message": "Түүний мессежүүд хогийн сав руу шилжинэ.",
-      "includes_sent": "{count, plural, other {Үүнд таны илгээсэн # мессеж багтана.}}",
-      "archive_title": "{count, plural, one {Энэ имэйлийг архивлах уу?} other {# имэйлийг архивлах уу?}}",
-      "archive_message": "{count, plural, other {Таны архив руу шилжинэ.}}",
-      "archive_conversation_title": "Энэ харилцан яриаг архивлах уу?",
-      "archive_conversation_message": "Түүний мессежүүд таны архив руу шилжинэ.",
-      "delete": "Устгах",
-      "archive": "Архивлах"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {зурвас алга} other {# зурвас}}",
       "search_results": "{count, plural, =0 {Илэрц алга} other {# илэрц}}"
@@ -1169,7 +1154,22 @@
     "show": "Харуулах"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Ирсэн имэйл рүү зөөх",
+    "move_to_inbox": "Ирсэн имэйл рүү зөөх"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Энэ имэйлийг устгах уу?} other {# имэйлийг устгах уу?}}",
+    "delete_message": "{count, plural, other {Хогийн сав руу шилжинэ.}}",
+    "delete_conversation_title": "Энэ харилцан яриаг устгах уу?",
+    "delete_conversation_message": "Түүний мессежүүд хогийн сав руу шилжинэ.",
+    "includes_sent": "{count, plural, other {Үүнд таны илгээсэн # мессеж багтана.}}",
+    "archive_title": "{count, plural, one {Энэ имэйлийг архивлах уу?} other {# имэйлийг архивлах уу?}}",
+    "archive_message": "{count, plural, other {Таны архив руу шилжинэ.}}",
+    "archive_conversation_title": "Энэ харилцан яриаг архивлах уу?",
+    "archive_conversation_message": "Түүний мессежүүд таны архив руу шилжинэ.",
+    "delete": "Устгах",
+    "archive": "Архивлах",
+    "delete_confirm_title": "Эдгээр имэйлийг устгах уу?",
+    "delete_confirm_message": "Та устгахдаа итгэлтэй байна уу{count, plural, one {1 имэйл} other {# имэйл}}?",
     "delete_forever_title": "Энэ зурвасыг бүрмөсөн устгах уу?",
     "delete_forever_batch_title": "{count, plural, one {Энэ зурвасыг бүрмөсөн устгах уу?} other {Эдгээр # зурвасыг бүрмөсөн устгах уу?}}",
     "delete_forever_message": "Үүнийг буцааж авах боломжгүй.",

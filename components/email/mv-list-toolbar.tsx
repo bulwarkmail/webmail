@@ -137,7 +137,7 @@ export function MvListToolbar({
   const disableThreading = useSettingsStore((state) => state.disableThreading);
   const tSpam = useTranslations("email_viewer.spam");
   const undo = undoLabels(tNotifications);
-  const tRemove = useTranslations("email_list.confirm_remove");
+  const tRemove = useTranslations("remove_questions");
 
   const client = useAuthStore((s) => s.client);
   const {

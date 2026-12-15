@@ -132,7 +132,7 @@ describe('Delete forever in a message window from Trash', () => {
     await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));
     expect(asked.questions).toHaveLength(1);
     expect(asked.questions[0]).toMatchObject({
-      title: 'mail_p3_actions.delete_forever_title',
+      title: 'remove_questions.delete_forever_title',
       confirmText: 'reader_actions.delete_forever',
       variant: 'destructive',
     });

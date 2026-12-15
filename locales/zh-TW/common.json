@@ -534,8 +534,6 @@
       "mark_read": "標示為已讀",
       "mark_unread": "標示為未讀",
       "delete": "刪除",
-      "delete_confirm_title": "要刪除這些郵件嗎？",
-      "delete_confirm_message": "您確定要刪除{count, plural, one {1 封郵件} other {# 封郵件}}嗎？",
       "clear_selection": "清除選取",
       "more": "所選項目的更多動作"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "重新排程",
     "cancel_and_edit": "取消並編輯",
     "cancel_and_compose_again": "取消並重新撰寫",
-    "confirm_remove": {
-      "delete_title": "{count, plural, other {要刪除 # 封郵件嗎？}}",
-      "delete_message": "{count, plural, other {郵件將移到垃圾桶。}}",
-      "delete_conversation_title": "刪除此對話串？",
-      "delete_conversation_message": "對話串中的郵件將移到垃圾桶。",
-      "includes_sent": "{count, plural, other {其中包括你寄出的 # 封郵件。}}",
-      "archive_title": "{count, plural, other {要封存 # 封郵件嗎？}}",
-      "archive_message": "{count, plural, other {郵件將移到封存。}}",
-      "archive_conversation_title": "封存此對話串？",
-      "archive_conversation_message": "對話串中的郵件將移到封存。",
-      "delete": "刪除",
-      "archive": "封存"
-    },
     "status": {
       "folder_loaded": "{folder}：{count, plural, =0 {沒有郵件} other {# 封郵件}}",
       "search_results": "{count, plural, =0 {沒有結果} other {# 個結果}}"
@@ -1169,7 +1154,22 @@
     "show": "查看"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "移到收件匣",
+    "move_to_inbox": "移到收件匣"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, other {要刪除 # 封郵件嗎？}}",
+    "delete_message": "{count, plural, other {郵件將移到垃圾桶。}}",
+    "delete_conversation_title": "刪除此對話串？",
+    "delete_conversation_message": "對話串中的郵件將移到垃圾桶。",
+    "includes_sent": "{count, plural, other {其中包括你寄出的 # 封郵件。}}",
+    "archive_title": "{count, plural, other {要封存 # 封郵件嗎？}}",
+    "archive_message": "{count, plural, other {郵件將移到封存。}}",
+    "archive_conversation_title": "封存此對話串？",
+    "archive_conversation_message": "對話串中的郵件將移到封存。",
+    "delete": "刪除",
+    "archive": "封存",
+    "delete_confirm_title": "要刪除這些郵件嗎？",
+    "delete_confirm_message": "您確定要刪除{count, plural, one {1 封郵件} other {# 封郵件}}嗎？",
     "delete_forever_title": "要永久刪除這封郵件嗎？",
     "delete_forever_batch_title": "{count, plural, one {要永久刪除這封郵件嗎？} other {要永久刪除這 # 封郵件嗎？}}",
     "delete_forever_message": "刪除後無法復原。",

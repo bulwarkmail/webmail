@@ -534,8 +534,6 @@
       "mark_read": "Marquer comme lu",
       "mark_unread": "Marquer comme non lu",
       "delete": "Supprimer",
-      "delete_confirm_title": "Supprimer ces e-mails ?",
-      "delete_confirm_message": "Voulez-vous vraiment supprimer {count, plural, one {1 e-mail} other {# e-mails}} ?",
       "clear_selection": "Effacer la sélection",
       "more": "Plus d'actions pour la sélection"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Replanifier",
     "cancel_and_edit": "Annuler et modifier",
     "cancel_and_compose_again": "Annuler et rédiger à nouveau",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Supprimer cet e-mail ?} other {Supprimer # e-mails ?}}",
-      "delete_message": "{count, plural, one {Il sera déplacé dans la corbeille.} other {Ils seront déplacés dans la corbeille.}}",
-      "delete_conversation_title": "Supprimer cette conversation ?",
-      "delete_conversation_message": "Ses messages seront déplacés dans la corbeille.",
-      "includes_sent": "{count, plural, one {Cela inclut un message que vous avez envoyé.} other {Cela inclut # messages que vous avez envoyés.}}",
-      "archive_title": "{count, plural, one {Archiver cet e-mail ?} other {Archiver # e-mails ?}}",
-      "archive_message": "{count, plural, one {Il sera déplacé dans vos archives.} other {Ils seront déplacés dans vos archives.}}",
-      "archive_conversation_title": "Archiver cette conversation ?",
-      "archive_conversation_message": "Ses messages seront déplacés dans vos archives.",
-      "delete": "Supprimer",
-      "archive": "Archiver"
-    },
     "status": {
       "folder_loaded": "{folder} : {count, plural, =0 {aucun message} one {# message} other {# messages}}",
       "search_results": "{count, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}}"
@@ -1169,7 +1154,22 @@
     "show": "Afficher"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Déplacer vers la boîte de réception",
+    "move_to_inbox": "Déplacer vers la boîte de réception"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Supprimer cet e-mail ?} other {Supprimer # e-mails ?}}",
+    "delete_message": "{count, plural, one {Il sera déplacé dans la corbeille.} other {Ils seront déplacés dans la corbeille.}}",
+    "delete_conversation_title": "Supprimer cette conversation ?",
+    "delete_conversation_message": "Ses messages seront déplacés dans la corbeille.",
+    "includes_sent": "{count, plural, one {Cela inclut un message que vous avez envoyé.} other {Cela inclut # messages que vous avez envoyés.}}",
+    "archive_title": "{count, plural, one {Archiver cet e-mail ?} other {Archiver # e-mails ?}}",
+    "archive_message": "{count, plural, one {Il sera déplacé dans vos archives.} other {Ils seront déplacés dans vos archives.}}",
+    "archive_conversation_title": "Archiver cette conversation ?",
+    "archive_conversation_message": "Ses messages seront déplacés dans vos archives.",
+    "delete": "Supprimer",
+    "archive": "Archiver",
+    "delete_confirm_title": "Supprimer ces e-mails ?",
+    "delete_confirm_message": "Voulez-vous vraiment supprimer {count, plural, one {1 e-mail} other {# e-mails}} ?",
     "delete_forever_title": "Supprimer définitivement ce message ?",
     "delete_forever_batch_title": "{count, plural, one {Supprimer définitivement ce message ?} other {Supprimer définitivement ces # messages ?}}",
     "delete_forever_message": "Vous ne pourrez pas le récupérer.",

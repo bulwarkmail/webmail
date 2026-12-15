@@ -534,8 +534,6 @@
       "mark_read": "Označiť ako prečítané",
       "mark_unread": "Označiť ako neprečítané",
       "delete": "Odstrániť",
-      "delete_confirm_title": "Odstrániť tieto e-maily?",
-      "delete_confirm_message": "Naozaj chcete odstrániť {count, plural, one {1 e-mail} other {# e-mailov}}?",
       "clear_selection": "Zrušiť výber",
       "more": "Ďalšie akcie pre výber"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Prenaplánovať",
     "cancel_and_edit": "Zrušiť a upraviť",
     "cancel_and_compose_again": "Zrušiť a napísať znova",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Odstrániť tento e-mail?} few {Odstrániť # e-maily?} other {Odstrániť # e-mailov?}}",
-      "delete_message": "{count, plural, one {Presunie sa do koša.} other {Presunú sa do koša.}}",
-      "delete_conversation_title": "Odstrániť túto konverzáciu?",
-      "delete_conversation_message": "Jej správy sa presunú do koša.",
-      "includes_sent": "{count, plural, one {Patrí k nim správa, ktorú ste odoslali.} few {Patria k nim # správy, ktoré ste odoslali.} other {Patrí k nim # správ, ktoré ste odoslali.}}",
-      "archive_title": "{count, plural, one {Archivovať tento e-mail?} few {Archivovať # e-maily?} other {Archivovať # e-mailov?}}",
-      "archive_message": "{count, plural, one {Presunie sa do archívu.} other {Presunú sa do archívu.}}",
-      "archive_conversation_title": "Archivovať túto konverzáciu?",
-      "archive_conversation_message": "Jej správy sa presunú do archívu.",
-      "delete": "Odstrániť",
-      "archive": "Archivovať"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {žiadne správy} one {# správa} few {# správy} other {# správ}}",
       "search_results": "{count, plural, =0 {Žiadne výsledky} one {# výsledok} few {# výsledky} other {# výsledkov}}"
@@ -1169,7 +1154,22 @@
     "show": "Zobraziť"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Presunúť do Doručených",
+    "move_to_inbox": "Presunúť do Doručených"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Odstrániť tento e-mail?} few {Odstrániť # e-maily?} other {Odstrániť # e-mailov?}}",
+    "delete_message": "{count, plural, one {Presunie sa do koša.} other {Presunú sa do koša.}}",
+    "delete_conversation_title": "Odstrániť túto konverzáciu?",
+    "delete_conversation_message": "Jej správy sa presunú do koša.",
+    "includes_sent": "{count, plural, one {Patrí k nim správa, ktorú ste odoslali.} few {Patria k nim # správy, ktoré ste odoslali.} other {Patrí k nim # správ, ktoré ste odoslali.}}",
+    "archive_title": "{count, plural, one {Archivovať tento e-mail?} few {Archivovať # e-maily?} other {Archivovať # e-mailov?}}",
+    "archive_message": "{count, plural, one {Presunie sa do archívu.} other {Presunú sa do archívu.}}",
+    "archive_conversation_title": "Archivovať túto konverzáciu?",
+    "archive_conversation_message": "Jej správy sa presunú do archívu.",
+    "delete": "Odstrániť",
+    "archive": "Archivovať",
+    "delete_confirm_title": "Odstrániť tieto e-maily?",
+    "delete_confirm_message": "Naozaj chcete odstrániť {count, plural, one {1 e-mail} other {# e-mailov}}?",
     "delete_forever_title": "Odstrániť túto správu natrvalo?",
     "delete_forever_batch_title": "{count, plural, one {Odstrániť túto správu natrvalo?} other {Odstrániť tieto správy (#) natrvalo?}}",
     "delete_forever_message": "Nebude ju možné obnoviť.",

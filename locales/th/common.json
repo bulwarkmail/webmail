@@ -1046,8 +1046,6 @@
       "mark_read": "ทำเครื่องหมายว่าอ่านแล้ว",
       "mark_unread": "ทำเครื่องหมายว่ายังไม่อ่าน",
       "delete": "ลบ",
-      "delete_confirm_title": "ลบอีเมลเหล่านี้หรือไม่",
-      "delete_confirm_message": "คุณแน่ใจหรือไม่ว่าต้องการลบอีเมล {count, plural, other {# ฉบับ}} ที่เลือกไว้?",
       "clear_selection": "ล้างการเลือก",
       "more": "การดำเนินการเพิ่มเติมสำหรับรายการที่เลือก"
     },
@@ -1086,19 +1084,6 @@
     "reschedule_send": "เปลี่ยนเวลาส่งใหม่",
     "cancel_and_edit": "ยกเลิกและแก้ไข",
     "cancel_and_compose_again": "ยกเลิกและเขียนใหม่",
-    "confirm_remove": {
-      "delete_title": "{count, plural, other {ลบอีเมล # ฉบับหรือไม่}}",
-      "delete_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ถังขยะ}}",
-      "delete_conversation_title": "ลบการสนทนานี้ไหม",
-      "delete_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ถังขยะ",
-      "includes_sent": "{count, plural, other {รวมถึงอีเมลที่คุณส่ง # ฉบับ}}",
-      "archive_title": "{count, plural, other {เก็บอีเมล # ฉบับถาวรหรือไม่}}",
-      "archive_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ที่เก็บถาวร}}",
-      "archive_conversation_title": "เก็บถาวรการสนทนานี้ไหม",
-      "archive_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ที่เก็บถาวร",
-      "delete": "ลบ",
-      "archive": "เก็บถาวร"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {ไม่มีข้อความ} other {# ข้อความ}}",
       "search_results": "{count, plural, =0 {ไม่พบผลลัพธ์} other {# ผลลัพธ์}}"
@@ -2503,7 +2488,22 @@
     "show": "แสดง"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "ย้ายไปที่กล่องข้อความ",
+    "move_to_inbox": "ย้ายไปที่กล่องข้อความ"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, other {ลบอีเมล # ฉบับหรือไม่}}",
+    "delete_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ถังขยะ}}",
+    "delete_conversation_title": "ลบการสนทนานี้ไหม",
+    "delete_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ถังขยะ",
+    "includes_sent": "{count, plural, other {รวมถึงอีเมลที่คุณส่ง # ฉบับ}}",
+    "archive_title": "{count, plural, other {เก็บอีเมล # ฉบับถาวรหรือไม่}}",
+    "archive_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ที่เก็บถาวร}}",
+    "archive_conversation_title": "เก็บถาวรการสนทนานี้ไหม",
+    "archive_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ที่เก็บถาวร",
+    "delete": "ลบ",
+    "archive": "เก็บถาวร",
+    "delete_confirm_title": "ลบอีเมลเหล่านี้หรือไม่",
+    "delete_confirm_message": "คุณแน่ใจหรือไม่ว่าต้องการลบอีเมล {count, plural, other {# ฉบับ}} ที่เลือกไว้?",
     "delete_forever_title": "ลบข้อความนี้อย่างถาวรหรือไม่",
     "delete_forever_batch_title": "{count, plural, one {ลบข้อความนี้อย่างถาวรหรือไม่} other {ลบข้อความ # ฉบับนี้อย่างถาวรหรือไม่}}",
     "delete_forever_message": "คุณจะกู้คืนไม่ได้",

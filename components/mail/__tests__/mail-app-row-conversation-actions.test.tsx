@@ -196,7 +196,7 @@ describe('Delete and Move on a conversation row of search results', () => {
     setup(inTrash, null);
     fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('mail_p3_actions.delete_conversation_forever_title');
+    expect(dialog).toHaveTextContent('remove_questions.delete_conversation_forever_title');
     expect(dialog).not.toHaveTextContent('delete_forever_batch_title');
   });
 
@@ -244,7 +244,7 @@ describe('Delete and Move on a conversation row of search results', () => {
     setup([latest, inTrash, first, other], null);
     fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('mail_p3_actions.delete_mixed_message');
+    expect(dialog).toHaveTextContent('remove_questions.delete_mixed_message');
     fireEvent.click(within(dialog).getByRole('button', { name: 'reader_actions.delete_forever' }));
     await waitFor(() => expect(client.batchDeleteEmails).toHaveBeenCalledTimes(1));
     expect(calls(client.batchDeleteEmails)[0][0]).toEqual(['m2']);

@@ -55,7 +55,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
   const tViewer = useTranslations('email_viewer');
   const tRoot = useTranslations();
   const undo = undoLabels(tNotifications);
-  const tRemove = useTranslations('email_list.confirm_remove');
+  const tRemove = useTranslations('remove_questions');
   const { batchMoveToMailbox, batchArchive, batchMarkAsSpam, batchUndoSpam } = useEmailStore(useShallow((state) => ({
     batchMoveToMailbox: state.batchMoveToMailbox, batchArchive: state.batchArchive,
     batchMarkAsSpam: state.batchMarkAsSpam, batchUndoSpam: state.batchUndoSpam,

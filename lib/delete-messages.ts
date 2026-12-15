@@ -36,18 +36,18 @@ async function confirmDelete(o: {
   const { forever, trash, oneConversation, more, confirm, t, tRemove } = o;
   if (forever > 0) {
     const title = trash > 0
-      ? (oneConversation ? t('email_list.confirm_remove.delete_conversation_title') : t('email_list.batch_actions.delete_confirm_title'))
-      : (oneConversation ? t('mail_p3_actions.delete_conversation_forever_title') : t('mail_p3_actions.delete_forever_batch_title', { count: forever }));
+      ? (oneConversation ? t('remove_questions.delete_conversation_title') : t('remove_questions.delete_confirm_title'))
+      : (oneConversation ? t('remove_questions.delete_conversation_forever_title') : t('remove_questions.delete_forever_batch_title', { count: forever }));
     const message = trash > 0
-      ? t('mail_p3_actions.delete_mixed_message', { forever, trash })
-      : (oneConversation ? t('mail_p3_actions.delete_conversation_forever_message', { count: forever }) : t('mail_p3_actions.delete_forever_batch_message', { count: forever }));
+      ? t('remove_questions.delete_mixed_message', { forever, trash })
+      : (oneConversation ? t('remove_questions.delete_conversation_forever_message', { count: forever }) : t('remove_questions.delete_forever_batch_message', { count: forever }));
     return confirm({ title, message: [message, more].filter(Boolean).join(' '), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
   }
   if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, more);
   if (!useSettingsStore.getState().confirmBulkDelete) return confirmMailRemoval('delete', trash, confirm, tRemove);
   return confirm({
-    title: t('email_list.batch_actions.delete_confirm_title'),
-    message: t('email_list.batch_actions.delete_confirm_message', { count: trash }),
+    title: t('remove_questions.delete_confirm_title'),
+    message: t('remove_questions.delete_confirm_message', { count: trash }),
     confirmText: t('email_list.batch_actions.delete'),
     variant: 'destructive',
   });

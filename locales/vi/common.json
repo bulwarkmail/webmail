@@ -534,8 +534,6 @@
       "mark_read": "Đánh dấu là đã đọc",
       "mark_unread": "Đánh dấu là chưa đọc",
       "delete": "Xóa",
-      "delete_confirm_title": "Xóa những email này?",
-      "delete_confirm_message": "Bạn có chắc chắn muốn xóa {count, plural, one {1 email} other {# email}} không?",
       "clear_selection": "Xóa lựa chọn",
       "more": "Thao tác khác cho các thư đã chọn"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Lên lịch lại",
     "cancel_and_edit": "Hủy và chỉnh sửa",
     "cancel_and_compose_again": "Hủy và soạn lại",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Xóa email này?} other {Xóa # email?}}",
-      "delete_message": "{count, plural, one {Thư sẽ được chuyển vào Thùng rác.} other {Các thư sẽ được chuyển vào Thùng rác.}}",
-      "delete_conversation_title": "Xóa cuộc trò chuyện này?",
-      "delete_conversation_message": "Các thư trong đó sẽ được chuyển vào Thùng rác.",
-      "includes_sent": "{count, plural, other {Bao gồm # thư bạn đã gửi.}}",
-      "archive_title": "{count, plural, one {Lưu trữ email này?} other {Lưu trữ # email?}}",
-      "archive_message": "{count, plural, one {Thư sẽ được chuyển vào mục Lưu trữ.} other {Các thư sẽ được chuyển vào mục Lưu trữ.}}",
-      "archive_conversation_title": "Lưu trữ cuộc trò chuyện này?",
-      "archive_conversation_message": "Các thư trong đó sẽ được chuyển vào mục Lưu trữ.",
-      "delete": "Xóa",
-      "archive": "Lưu trữ"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {không có thư} one {# thư} other {# thư}}",
       "search_results": "{count, plural, =0 {Không có kết quả} one {# kết quả} other {# kết quả}}"
@@ -1169,7 +1154,22 @@
     "show": "Hiện"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Chuyển vào Hộp thư đến",
+    "move_to_inbox": "Chuyển vào Hộp thư đến"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Xóa email này?} other {Xóa # email?}}",
+    "delete_message": "{count, plural, one {Thư sẽ được chuyển vào Thùng rác.} other {Các thư sẽ được chuyển vào Thùng rác.}}",
+    "delete_conversation_title": "Xóa cuộc trò chuyện này?",
+    "delete_conversation_message": "Các thư trong đó sẽ được chuyển vào Thùng rác.",
+    "includes_sent": "{count, plural, other {Bao gồm # thư bạn đã gửi.}}",
+    "archive_title": "{count, plural, one {Lưu trữ email này?} other {Lưu trữ # email?}}",
+    "archive_message": "{count, plural, one {Thư sẽ được chuyển vào mục Lưu trữ.} other {Các thư sẽ được chuyển vào mục Lưu trữ.}}",
+    "archive_conversation_title": "Lưu trữ cuộc trò chuyện này?",
+    "archive_conversation_message": "Các thư trong đó sẽ được chuyển vào mục Lưu trữ.",
+    "delete": "Xóa",
+    "archive": "Lưu trữ",
+    "delete_confirm_title": "Xóa những email này?",
+    "delete_confirm_message": "Bạn có chắc chắn muốn xóa {count, plural, one {1 email} other {# email}} không?",
     "delete_forever_title": "Xóa vĩnh viễn thư này?",
     "delete_forever_batch_title": "{count, plural, one {Xóa vĩnh viễn thư này?} other {Xóa vĩnh viễn # thư này?}}",
     "delete_forever_message": "Bạn sẽ không lấy lại được.",

@@ -534,8 +534,6 @@
       "mark_read": "Označit jako přečtené",
       "mark_unread": "Označit jako nepřečtené",
       "delete": "Odstranit",
-      "delete_confirm_title": "Odstranit tyto zprávy?",
-      "delete_confirm_message": "Opravdu chcete odstranit {count, plural, one {1 zprávu} few {# zprávy} other {# zpráv}}?",
       "clear_selection": "Zrušit výběr",
       "more": "Další akce pro výběr"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Přeplánovat",
     "cancel_and_edit": "Zrušit a upravit",
     "cancel_and_compose_again": "Zrušit a napsat znovu",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Odstranit tuto zprávu?} few {Odstranit # zprávy?} other {Odstranit # zpráv?}}",
-      "delete_message": "{count, plural, one {Přesune se do koše.} other {Přesunou se do koše.}}",
-      "delete_conversation_title": "Odstranit tuto konverzaci?",
-      "delete_conversation_message": "Její zprávy se přesunou do koše.",
-      "includes_sent": "{count, plural, one {Patří k nim zpráva, kterou jste odeslali.} few {Patří k nim # zprávy, které jste odeslali.} other {Patří k nim # zpráv, které jste odeslali.}}",
-      "archive_title": "{count, plural, one {Archivovat tuto zprávu?} few {Archivovat # zprávy?} other {Archivovat # zpráv?}}",
-      "archive_message": "{count, plural, one {Přesune se do archivu.} other {Přesunou se do archivu.}}",
-      "archive_conversation_title": "Archivovat tuto konverzaci?",
-      "archive_conversation_message": "Její zprávy se přesunou do archivu.",
-      "delete": "Odstranit",
-      "archive": "Archivovat"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {žádné zprávy} one {# zpráva} few {# zprávy} other {# zpráv}}",
       "search_results": "{count, plural, =0 {Žádné výsledky} one {# výsledek} few {# výsledky} other {# výsledků}}"
@@ -1169,7 +1154,22 @@
     "show": "Zobrazit"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Přesunout do Doručených",
+    "move_to_inbox": "Přesunout do Doručených"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Odstranit tuto zprávu?} few {Odstranit # zprávy?} other {Odstranit # zpráv?}}",
+    "delete_message": "{count, plural, one {Přesune se do koše.} other {Přesunou se do koše.}}",
+    "delete_conversation_title": "Odstranit tuto konverzaci?",
+    "delete_conversation_message": "Její zprávy se přesunou do koše.",
+    "includes_sent": "{count, plural, one {Patří k nim zpráva, kterou jste odeslali.} few {Patří k nim # zprávy, které jste odeslali.} other {Patří k nim # zpráv, které jste odeslali.}}",
+    "archive_title": "{count, plural, one {Archivovat tuto zprávu?} few {Archivovat # zprávy?} other {Archivovat # zpráv?}}",
+    "archive_message": "{count, plural, one {Přesune se do archivu.} other {Přesunou se do archivu.}}",
+    "archive_conversation_title": "Archivovat tuto konverzaci?",
+    "archive_conversation_message": "Její zprávy se přesunou do archivu.",
+    "delete": "Odstranit",
+    "archive": "Archivovat",
+    "delete_confirm_title": "Odstranit tyto zprávy?",
+    "delete_confirm_message": "Opravdu chcete odstranit {count, plural, one {1 zprávu} few {# zprávy} other {# zpráv}}?",
     "delete_forever_title": "Smazat tuto zprávu natrvalo?",
     "delete_forever_batch_title": "{count, plural, one {Smazat tuto zprávu natrvalo?} other {Smazat tyto zprávy (#) natrvalo?}}",
     "delete_forever_message": "Nepůjde ji obnovit.",

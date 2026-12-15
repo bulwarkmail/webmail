@@ -534,8 +534,6 @@
       "mark_read": "علامت‌گذاری به عنوان خوانده شده",
       "mark_unread": "علامت‌گذاری به عنوان خوانده نشده",
       "delete": "حذف",
-      "delete_confirm_title": "این ایمیل‌ها حذف شوند؟",
-      "delete_confirm_message": "آیا از حذف {count, plural, one {1 ایمیل} other {# ایمیل}} اطمینان دارید؟",
       "clear_selection": "پاک کردن انتخاب",
       "more": "اقدامات بیشتر برای موارد انتخاب‌شده"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "باززمان‌بندی",
     "cancel_and_edit": "لغو و ویرایش",
     "cancel_and_compose_again": "لغو و نوشتن مجدد",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {این ایمیل حذف شود؟} other {# ایمیل حذف شوند؟}}",
-      "delete_message": "{count, plural, one {به سطل زباله منتقل می‌شود.} other {به سطل زباله منتقل می‌شوند.}}",
-      "delete_conversation_title": "این گفتگو حذف شود؟",
-      "delete_conversation_message": "پیام‌های آن به سطل زباله منتقل می‌شوند.",
-      "includes_sent": "{count, plural, other {این شامل # پیامی است که فرستاده‌اید.}}",
-      "archive_title": "{count, plural, one {این ایمیل بایگانی شود؟} other {# ایمیل بایگانی شوند؟}}",
-      "archive_message": "{count, plural, one {به بایگانی شما منتقل می‌شود.} other {به بایگانی شما منتقل می‌شوند.}}",
-      "archive_conversation_title": "این گفتگو بایگانی شود؟",
-      "archive_conversation_message": "پیام‌های آن به بایگانی شما منتقل می‌شوند.",
-      "delete": "حذف",
-      "archive": "بایگانی"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {بدون پیام} other {# پیام}}",
       "search_results": "{count, plural, =0 {نتیجه‌ای نیست} other {# نتیجه}}"
@@ -1169,7 +1154,22 @@
     "show": "نمایش"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "انتقال به صندوق ورودی",
+    "move_to_inbox": "انتقال به صندوق ورودی"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {این ایمیل حذف شود؟} other {# ایمیل حذف شوند؟}}",
+    "delete_message": "{count, plural, one {به سطل زباله منتقل می‌شود.} other {به سطل زباله منتقل می‌شوند.}}",
+    "delete_conversation_title": "این گفتگو حذف شود؟",
+    "delete_conversation_message": "پیام‌های آن به سطل زباله منتقل می‌شوند.",
+    "includes_sent": "{count, plural, other {این شامل # پیامی است که فرستاده‌اید.}}",
+    "archive_title": "{count, plural, one {این ایمیل بایگانی شود؟} other {# ایمیل بایگانی شوند؟}}",
+    "archive_message": "{count, plural, one {به بایگانی شما منتقل می‌شود.} other {به بایگانی شما منتقل می‌شوند.}}",
+    "archive_conversation_title": "این گفتگو بایگانی شود؟",
+    "archive_conversation_message": "پیام‌های آن به بایگانی شما منتقل می‌شوند.",
+    "delete": "حذف",
+    "archive": "بایگانی",
+    "delete_confirm_title": "این ایمیل‌ها حذف شوند؟",
+    "delete_confirm_message": "آیا از حذف {count, plural, one {1 ایمیل} other {# ایمیل}} اطمینان دارید؟",
     "delete_forever_title": "این پیام برای همیشه حذف شود؟",
     "delete_forever_batch_title": "{count, plural, one {این پیام برای همیشه حذف شود؟} other {این # پیام برای همیشه حذف شوند؟}}",
     "delete_forever_message": "دیگر نمی‌توانید آن را برگردانید.",

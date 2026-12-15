@@ -534,8 +534,6 @@
       "mark_read": "Markera som läst",
       "mark_unread": "Markera som oläst",
       "delete": "Ta bort",
-      "delete_confirm_title": "Ta bort dessa e-postmeddelanden?",
-      "delete_confirm_message": "Är du säker på att du vill ta bort {count, plural, one {1 e-postmeddelande} other {# e-postmeddelanden}}?",
       "clear_selection": "Rensa markering",
       "more": "Fler åtgärder för markeringen"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Schemalägg igen",
     "cancel_and_edit": "Avbryt och redigera",
     "cancel_and_compose_again": "Avbryt och skriv igen",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Ta bort det här e-postmeddelandet?} other {Ta bort # e-postmeddelanden?}}",
-      "delete_message": "{count, plural, one {Det flyttas till papperskorgen.} other {De flyttas till papperskorgen.}}",
-      "delete_conversation_title": "Ta bort den här konversationen?",
-      "delete_conversation_message": "Dess meddelanden flyttas till papperskorgen.",
-      "includes_sent": "{count, plural, one {Det gäller även ett meddelande du har skickat.} other {Det gäller även # meddelanden du har skickat.}}",
-      "archive_title": "{count, plural, one {Arkivera det här e-postmeddelandet?} other {Arkivera # e-postmeddelanden?}}",
-      "archive_message": "{count, plural, one {Det flyttas till arkivet.} other {De flyttas till arkivet.}}",
-      "archive_conversation_title": "Arkivera den här konversationen?",
-      "archive_conversation_message": "Dess meddelanden flyttas till arkivet.",
-      "delete": "Ta bort",
-      "archive": "Arkivera"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {inga meddelanden} one {# meddelande} other {# meddelanden}}",
       "search_results": "{count, plural, =0 {Inga resultat} one {# resultat} other {# resultat}}"
@@ -1169,7 +1154,22 @@
     "show": "Visa"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Flytta till inkorgen",
+    "move_to_inbox": "Flytta till inkorgen"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Ta bort det här e-postmeddelandet?} other {Ta bort # e-postmeddelanden?}}",
+    "delete_message": "{count, plural, one {Det flyttas till papperskorgen.} other {De flyttas till papperskorgen.}}",
+    "delete_conversation_title": "Ta bort den här konversationen?",
+    "delete_conversation_message": "Dess meddelanden flyttas till papperskorgen.",
+    "includes_sent": "{count, plural, one {Det gäller även ett meddelande du har skickat.} other {Det gäller även # meddelanden du har skickat.}}",
+    "archive_title": "{count, plural, one {Arkivera det här e-postmeddelandet?} other {Arkivera # e-postmeddelanden?}}",
+    "archive_message": "{count, plural, one {Det flyttas till arkivet.} other {De flyttas till arkivet.}}",
+    "archive_conversation_title": "Arkivera den här konversationen?",
+    "archive_conversation_message": "Dess meddelanden flyttas till arkivet.",
+    "delete": "Ta bort",
+    "archive": "Arkivera",
+    "delete_confirm_title": "Ta bort dessa e-postmeddelanden?",
+    "delete_confirm_message": "Är du säker på att du vill ta bort {count, plural, one {1 e-postmeddelande} other {# e-postmeddelanden}}?",
     "delete_forever_title": "Ta bort det här meddelandet permanent?",
     "delete_forever_batch_title": "{count, plural, one {Ta bort det här meddelandet permanent?} other {Ta bort dessa # meddelanden permanent?}}",
     "delete_forever_message": "Det går inte att få tillbaka det.",

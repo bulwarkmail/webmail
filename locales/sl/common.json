@@ -534,8 +534,6 @@
       "mark_read": "Označi kot prebrano",
       "mark_unread": "Označi kot neprebrano",
       "delete": "Izbriši",
-      "delete_confirm_title": "Izbrišem ta sporočila?",
-      "delete_confirm_message": "Ali res želite izbrisati {count, plural, one {1 sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}?",
       "clear_selection": "Počisti izbor",
       "more": "Več dejanj za izbor"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Spremeni čas",
     "cancel_and_edit": "Prekliči in uredi",
     "cancel_and_compose_again": "Prekliči in napiši znova",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Izbrišem to sporočilo?} two {Izbrišem # sporočili?} few {Izbrišem # sporočila?} other {Izbrišem # sporočil?}}",
-      "delete_message": "{count, plural, one {Premaknjeno bo v koš.} two {Premaknjeni bosta v koš.} few {Premaknjena bodo v koš.} other {Premaknjena bodo v koš.}}",
-      "delete_conversation_title": "Izbrišem ta pogovor?",
-      "delete_conversation_message": "Njegova sporočila bodo premaknjena v koš.",
-      "includes_sent": "{count, plural, one {Med njimi je sporočilo, ki ste ga poslali.} two {Med njimi sta # sporočili, ki ste ju poslali.} few {Med njimi so # sporočila, ki ste jih poslali.} other {Med njimi je # sporočil, ki ste jih poslali.}}",
-      "archive_title": "{count, plural, one {Arhiviram to sporočilo?} two {Arhiviram # sporočili?} few {Arhiviram # sporočila?} other {Arhiviram # sporočil?}}",
-      "archive_message": "{count, plural, one {Premaknjeno bo v arhiv.} two {Premaknjeni bosta v arhiv.} few {Premaknjena bodo v arhiv.} other {Premaknjena bodo v arhiv.}}",
-      "archive_conversation_title": "Arhiviram ta pogovor?",
-      "archive_conversation_message": "Njegova sporočila bodo premaknjena v arhiv.",
-      "delete": "Izbriši",
-      "archive": "Arhiviraj"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {ni sporočil} one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}",
       "search_results": "{count, plural, =0 {Ni rezultatov} one {# rezultat} two {# rezultata} few {# rezultati} other {# rezultatov}}"
@@ -1169,7 +1154,22 @@
     "show": "Pokaži"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Premakni v Prejeto",
+    "move_to_inbox": "Premakni v Prejeto"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Izbrišem to sporočilo?} two {Izbrišem # sporočili?} few {Izbrišem # sporočila?} other {Izbrišem # sporočil?}}",
+    "delete_message": "{count, plural, one {Premaknjeno bo v koš.} two {Premaknjeni bosta v koš.} few {Premaknjena bodo v koš.} other {Premaknjena bodo v koš.}}",
+    "delete_conversation_title": "Izbrišem ta pogovor?",
+    "delete_conversation_message": "Njegova sporočila bodo premaknjena v koš.",
+    "includes_sent": "{count, plural, one {Med njimi je sporočilo, ki ste ga poslali.} two {Med njimi sta # sporočili, ki ste ju poslali.} few {Med njimi so # sporočila, ki ste jih poslali.} other {Med njimi je # sporočil, ki ste jih poslali.}}",
+    "archive_title": "{count, plural, one {Arhiviram to sporočilo?} two {Arhiviram # sporočili?} few {Arhiviram # sporočila?} other {Arhiviram # sporočil?}}",
+    "archive_message": "{count, plural, one {Premaknjeno bo v arhiv.} two {Premaknjeni bosta v arhiv.} few {Premaknjena bodo v arhiv.} other {Premaknjena bodo v arhiv.}}",
+    "archive_conversation_title": "Arhiviram ta pogovor?",
+    "archive_conversation_message": "Njegova sporočila bodo premaknjena v arhiv.",
+    "delete": "Izbriši",
+    "archive": "Arhiviraj",
+    "delete_confirm_title": "Izbrišem ta sporočila?",
+    "delete_confirm_message": "Ali res želite izbrisati {count, plural, one {1 sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}}?",
     "delete_forever_title": "Izbrišem to sporočilo za vedno?",
     "delete_forever_batch_title": "{count, plural, one {Izbrišem to sporočilo za vedno?} two {Izbrišem ti # sporočili za vedno?} few {Izbrišem ta # sporočila za vedno?} other {Izbrišem teh # sporočil za vedno?}}",
     "delete_forever_message": "Ne boste ga mogli dobiti nazaj.",

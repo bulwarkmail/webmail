@@ -534,8 +534,6 @@
       "mark_read": "Merk som lesen",
       "mark_unread": "Merk som ulesen",
       "delete": "Slett",
-      "delete_confirm_title": "Slette desse e-postane?",
-      "delete_confirm_message": "Er du sikker på at du vil slette {count, plural, one {1 e-post} other {# e-postar}}?",
       "clear_selection": "Fjern val",
       "more": "Fleire handlingar for utvalet"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Planlegg på nytt",
     "cancel_and_edit": "Avbryt og rediger",
     "cancel_and_compose_again": "Avbryt og skriv meldinga på nytt",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Slette denne e-posten?} other {Slette # e-postar?}}",
-      "delete_message": "{count, plural, one {Han vert flytta til papirkorga.} other {Dei vert flytta til papirkorga.}}",
-      "delete_conversation_title": "Slette denne samtalen?",
-      "delete_conversation_message": "Meldingane i samtalen vert flytta til papirkorga.",
-      "includes_sent": "{count, plural, one {Det gjeld òg ei melding du har sendt.} other {Det gjeld òg # meldingar du har sendt.}}",
-      "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-postar?}}",
-      "archive_message": "{count, plural, one {Han vert flytta til arkivet ditt.} other {Dei vert flytta til arkivet ditt.}}",
-      "archive_conversation_title": "Arkivere denne samtalen?",
-      "archive_conversation_message": "Meldingane i samtalen vert flytta til arkivet ditt.",
-      "delete": "Slett",
-      "archive": "Arkiver"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {ingen meldingar} one {# melding} other {# meldingar}}",
       "search_results": "{count, plural, =0 {Ingen treff} one {# treff} other {# treff}}"
@@ -1169,7 +1154,22 @@
     "show": "Vis"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Flytt til innboksen",
+    "move_to_inbox": "Flytt til innboksen"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Slette denne e-posten?} other {Slette # e-postar?}}",
+    "delete_message": "{count, plural, one {Han vert flytta til papirkorga.} other {Dei vert flytta til papirkorga.}}",
+    "delete_conversation_title": "Slette denne samtalen?",
+    "delete_conversation_message": "Meldingane i samtalen vert flytta til papirkorga.",
+    "includes_sent": "{count, plural, one {Det gjeld òg ei melding du har sendt.} other {Det gjeld òg # meldingar du har sendt.}}",
+    "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-postar?}}",
+    "archive_message": "{count, plural, one {Han vert flytta til arkivet ditt.} other {Dei vert flytta til arkivet ditt.}}",
+    "archive_conversation_title": "Arkivere denne samtalen?",
+    "archive_conversation_message": "Meldingane i samtalen vert flytta til arkivet ditt.",
+    "delete": "Slett",
+    "archive": "Arkiver",
+    "delete_confirm_title": "Slette desse e-postane?",
+    "delete_confirm_message": "Er du sikker på at du vil slette {count, plural, one {1 e-post} other {# e-postar}}?",
     "delete_forever_title": "Slette denne meldinga for alltid?",
     "delete_forever_batch_title": "{count, plural, one {Slette denne meldinga for alltid?} other {Slette desse # meldingane for alltid?}}",
     "delete_forever_message": "Du kan ikkje få ho tilbake.",

@@ -534,8 +534,6 @@
       "mark_read": "Marcar como leído",
       "mark_unread": "Marcar como no leído",
       "delete": "Eliminar",
-      "delete_confirm_title": "¿Eliminar estos correos?",
-      "delete_confirm_message": "¿Estás seguro de que quieres eliminar {count, plural, one {1 correo} other {# correos}}?",
       "clear_selection": "Limpiar selección",
       "more": "Más acciones para la selección"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Reprogramar",
     "cancel_and_edit": "Cancelar y editar",
     "cancel_and_compose_again": "Cancelar y redactar de nuevo",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {¿Eliminar este correo?} other {¿Eliminar # correos?}}",
-      "delete_message": "{count, plural, one {Se moverá a la papelera.} other {Se moverán a la papelera.}}",
-      "delete_conversation_title": "¿Eliminar esta conversación?",
-      "delete_conversation_message": "Sus mensajes se moverán a la papelera.",
-      "includes_sent": "{count, plural, one {Incluye un mensaje que enviaste.} other {Incluye # mensajes que enviaste.}}",
-      "archive_title": "{count, plural, one {¿Archivar este correo?} other {¿Archivar # correos?}}",
-      "archive_message": "{count, plural, one {Se moverá a tu archivo.} other {Se moverán a tu archivo.}}",
-      "archive_conversation_title": "¿Archivar esta conversación?",
-      "archive_conversation_message": "Sus mensajes se moverán a tu archivo.",
-      "delete": "Eliminar",
-      "archive": "Archivar"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {ningún mensaje} one {# mensaje} other {# mensajes}}",
       "search_results": "{count, plural, =0 {Sin resultados} one {# resultado} other {# resultados}}"
@@ -1169,7 +1154,22 @@
     "show": "Mostrar"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Mover a la bandeja de entrada",
+    "move_to_inbox": "Mover a la bandeja de entrada"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {¿Eliminar este correo?} other {¿Eliminar # correos?}}",
+    "delete_message": "{count, plural, one {Se moverá a la papelera.} other {Se moverán a la papelera.}}",
+    "delete_conversation_title": "¿Eliminar esta conversación?",
+    "delete_conversation_message": "Sus mensajes se moverán a la papelera.",
+    "includes_sent": "{count, plural, one {Incluye un mensaje que enviaste.} other {Incluye # mensajes que enviaste.}}",
+    "archive_title": "{count, plural, one {¿Archivar este correo?} other {¿Archivar # correos?}}",
+    "archive_message": "{count, plural, one {Se moverá a tu archivo.} other {Se moverán a tu archivo.}}",
+    "archive_conversation_title": "¿Archivar esta conversación?",
+    "archive_conversation_message": "Sus mensajes se moverán a tu archivo.",
+    "delete": "Eliminar",
+    "archive": "Archivar",
+    "delete_confirm_title": "¿Eliminar estos correos?",
+    "delete_confirm_message": "¿Estás seguro de que quieres eliminar {count, plural, one {1 correo} other {# correos}}?",
     "delete_forever_title": "¿Eliminar este mensaje para siempre?",
     "delete_forever_batch_title": "{count, plural, one {¿Eliminar este mensaje para siempre?} other {¿Eliminar estos # mensajes para siempre?}}",
     "delete_forever_message": "No podrás recuperarlo.",

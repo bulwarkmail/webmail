@@ -534,8 +534,6 @@
       "mark_read": "Atzīmēt kā izlasītu",
       "mark_unread": "Atzīmēt kā nelasītu",
       "delete": "Dzēst",
-      "delete_confirm_title": "Dzēst šīs vēstules?",
-      "delete_confirm_message": "Vai tiešām vēlaties dzēst {count, plural, one {1 vēstuli} other {# vēstules}}?",
       "clear_selection": "Noņemt atlasi",
       "more": "Vairāk darbību atlasei"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Pārplānot",
     "cancel_and_edit": "Atcelt un rediģēt",
     "cancel_and_compose_again": "Atcelt un rakstīt no jauna",
-    "confirm_remove": {
-      "delete_title": "{count, plural, zero {Dzēst # vēstules?} one {Dzēst šo vēstuli?} other {Dzēst # vēstules?}}",
-      "delete_message": "{count, plural, zero {Tās tiks pārvietotas uz atkritni.} one {Tā tiks pārvietota uz atkritni.} other {Tās tiks pārvietotas uz atkritni.}}",
-      "delete_conversation_title": "Dzēst šo saraksti?",
-      "delete_conversation_message": "Tās vēstules tiks pārvietotas uz atkritni.",
-      "includes_sent": "{count, plural, zero {Tajā ir # jūsu nosūtītas vēstules.} one {Tajā ir # jūsu nosūtīta vēstule.} other {Tajā ir # jūsu nosūtītas vēstules.}}",
-      "archive_title": "{count, plural, zero {Arhivēt # vēstules?} one {Arhivēt šo vēstuli?} other {Arhivēt # vēstules?}}",
-      "archive_message": "{count, plural, zero {Tās tiks pārvietotas uz jūsu arhīvu.} one {Tā tiks pārvietota uz jūsu arhīvu.} other {Tās tiks pārvietotas uz jūsu arhīvu.}}",
-      "archive_conversation_title": "Arhivēt šo saraksti?",
-      "archive_conversation_message": "Tās vēstules tiks pārvietotas uz jūsu arhīvu.",
-      "delete": "Dzēst",
-      "archive": "Arhivēt"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {nav vēstuļu} zero {# vēstules} one {# vēstule} other {# vēstules}}",
       "search_results": "{count, plural, =0 {Nav rezultātu} zero {# rezultāti} one {# rezultāts} other {# rezultāti}}"
@@ -1169,7 +1154,22 @@
     "show": "Rādīt"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Pārvietot uz Iesūtni",
+    "move_to_inbox": "Pārvietot uz Iesūtni"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, zero {Dzēst # vēstules?} one {Dzēst šo vēstuli?} other {Dzēst # vēstules?}}",
+    "delete_message": "{count, plural, zero {Tās tiks pārvietotas uz atkritni.} one {Tā tiks pārvietota uz atkritni.} other {Tās tiks pārvietotas uz atkritni.}}",
+    "delete_conversation_title": "Dzēst šo saraksti?",
+    "delete_conversation_message": "Tās vēstules tiks pārvietotas uz atkritni.",
+    "includes_sent": "{count, plural, zero {Tajā ir # jūsu nosūtītas vēstules.} one {Tajā ir # jūsu nosūtīta vēstule.} other {Tajā ir # jūsu nosūtītas vēstules.}}",
+    "archive_title": "{count, plural, zero {Arhivēt # vēstules?} one {Arhivēt šo vēstuli?} other {Arhivēt # vēstules?}}",
+    "archive_message": "{count, plural, zero {Tās tiks pārvietotas uz jūsu arhīvu.} one {Tā tiks pārvietota uz jūsu arhīvu.} other {Tās tiks pārvietotas uz jūsu arhīvu.}}",
+    "archive_conversation_title": "Arhivēt šo saraksti?",
+    "archive_conversation_message": "Tās vēstules tiks pārvietotas uz jūsu arhīvu.",
+    "delete": "Dzēst",
+    "archive": "Arhivēt",
+    "delete_confirm_title": "Dzēst šīs vēstules?",
+    "delete_confirm_message": "Vai tiešām vēlaties dzēst {count, plural, one {1 vēstuli} other {# vēstules}}?",
     "delete_forever_title": "Neatgriezeniski dzēst šo ziņojumu?",
     "delete_forever_batch_title": "{count, plural, one {Neatgriezeniski dzēst šo ziņojumu?} other {Neatgriezeniski dzēst šos # ziņojumus?}}",
     "delete_forever_message": "To vairs nevarēs atgūt.",

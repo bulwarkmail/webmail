@@ -534,8 +534,6 @@
       "mark_read": "Megjelölés olvasottként",
       "mark_unread": "Megjelölés olvasatlanként",
       "delete": "Törlés",
-      "delete_confirm_title": "Törlöd ezeket az e-maileket?",
-      "delete_confirm_message": "Biztosan törölni szeretnéd {count, plural, one {az 1 e-mailt} other {a # e-mailt}}?",
       "clear_selection": "Kijelölés megszüntetése",
       "more": "További műveletek a kijelöléshez"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Átütemezés",
     "cancel_and_edit": "Mégse és szerkesztés",
     "cancel_and_compose_again": "Mégse és újraírás",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Törlöd ezt az e-mailt?} other {Törölsz # e-mailt?}}",
-      "delete_message": "{count, plural, one {A kukába kerül.} other {A kukába kerülnek.}}",
-      "delete_conversation_title": "Törlöd ezt a beszélgetést?",
-      "delete_conversation_message": "Az üzenetei a kukába kerülnek.",
-      "includes_sent": "{count, plural, other {Ebbe # általad küldött üzenet is beletartozik.}}",
-      "archive_title": "{count, plural, one {Archiválod ezt az e-mailt?} other {Archiválsz # e-mailt?}}",
-      "archive_message": "{count, plural, one {Az archívumodba kerül.} other {Az archívumodba kerülnek.}}",
-      "archive_conversation_title": "Archiválod ezt a beszélgetést?",
-      "archive_conversation_message": "Az üzenetei az archívumodba kerülnek.",
-      "delete": "Törlés",
-      "archive": "Archiválás"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {nincs üzenet} other {# üzenet}}",
       "search_results": "{count, plural, =0 {Nincs találat} other {# találat}}"
@@ -1169,7 +1154,22 @@
     "show": "Megnyitás"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Áthelyezés a Beérkező levelekbe",
+    "move_to_inbox": "Áthelyezés a Beérkező levelekbe"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Törlöd ezt az e-mailt?} other {Törölsz # e-mailt?}}",
+    "delete_message": "{count, plural, one {A kukába kerül.} other {A kukába kerülnek.}}",
+    "delete_conversation_title": "Törlöd ezt a beszélgetést?",
+    "delete_conversation_message": "Az üzenetei a kukába kerülnek.",
+    "includes_sent": "{count, plural, other {Ebbe # általad küldött üzenet is beletartozik.}}",
+    "archive_title": "{count, plural, one {Archiválod ezt az e-mailt?} other {Archiválsz # e-mailt?}}",
+    "archive_message": "{count, plural, one {Az archívumodba kerül.} other {Az archívumodba kerülnek.}}",
+    "archive_conversation_title": "Archiválod ezt a beszélgetést?",
+    "archive_conversation_message": "Az üzenetei az archívumodba kerülnek.",
+    "delete": "Törlés",
+    "archive": "Archiválás",
+    "delete_confirm_title": "Törlöd ezeket az e-maileket?",
+    "delete_confirm_message": "Biztosan törölni szeretnéd {count, plural, one {az 1 e-mailt} other {a # e-mailt}}?",
     "delete_forever_title": "Véglegesen törlöd ezt az üzenetet?",
     "delete_forever_batch_title": "{count, plural, one {Véglegesen törlöd ezt az üzenetet?} other {Véglegesen törlöd ezt a(z) # üzenetet?}}",
     "delete_forever_message": "Nem tudod visszahozni.",

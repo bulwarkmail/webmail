@@ -346,7 +346,7 @@ describe('MvListToolbar delete prompt', () => {
     deleteSelection();
 
     await waitFor(() => expect(batchDelete).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText('email_list.batch_actions.delete_confirm_title')).toBeNull();
+    expect(screen.queryByText('remove_questions.delete_confirm_title')).toBeNull();
   });
 
   it('asks first with the prompt on', async () => {
@@ -354,7 +354,7 @@ describe('MvListToolbar delete prompt', () => {
     select(mailbox('inbox', 'Inbox', 'inbox'));
     deleteSelection();
 
-    expect(await screen.findByText('email_list.batch_actions.delete_confirm_title')).toBeInTheDocument();
+    expect(await screen.findByText('remove_questions.delete_confirm_title')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
   });
 
@@ -367,7 +367,7 @@ describe('MvListToolbar delete prompt', () => {
     deleteSelection();
 
     // A selection: "Delete these emails permanently?", not the one-message title.
-    expect(await screen.findByText('mail_p3_actions.delete_forever_batch_title')).toBeInTheDocument();
+    expect(await screen.findByText('remove_questions.delete_forever_batch_title')).toBeInTheDocument();
     expect(batchDelete).not.toHaveBeenCalled();
   });
 });

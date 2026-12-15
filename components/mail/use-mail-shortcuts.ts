@@ -136,7 +136,7 @@ export function useMailShortcuts({
   const t = useTranslations();
   const tNotifications = useTranslations('notifications');
   const undo = undoLabels(tNotifications);
-  const tRemove = useTranslations('email_list.confirm_remove');
+  const tRemove = useTranslations('remove_questions');
   const tP2Desk = useTranslations('mail_p2_desk');
   const {
     batchArchive, batchMarkAsSpam, batchUndoSpam, clearSelection, selectAllEmails, selectEmail, toggleEmailSelection,

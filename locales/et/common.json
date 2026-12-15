@@ -534,8 +534,6 @@
       "mark_read": "Märgi loetuks",
       "mark_unread": "Märgi lugemata",
       "delete": "Kustuta",
-      "delete_confirm_title": "Kas kustutada need kirjad?",
-      "delete_confirm_message": "Kas oled kindel, et soovid kustutada {count, plural, one {1 kirja} other {# kirja}}?",
       "clear_selection": "Tühista valik",
       "more": "Rohkem toiminguid valiku jaoks"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Ajasta uuesti",
     "cancel_and_edit": "Tühista ja muuda",
     "cancel_and_compose_again": "Tühista ja koosta uuesti",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Kas kustutada see kiri?} other {Kas kustutada # kirja?}}",
-      "delete_message": "{count, plural, one {See viiakse prügikasti.} other {Need viiakse prügikasti.}}",
-      "delete_conversation_title": "Kas kustutada see vestlus?",
-      "delete_conversation_message": "Selle sõnumid viiakse prügikasti.",
-      "includes_sent": "{count, plural, one {Nende hulgas on üks sinu saadetud sõnum.} other {Nende hulgas on # sinu saadetud sõnumit.}}",
-      "archive_title": "{count, plural, one {Kas arhiveerida see kiri?} other {Kas arhiveerida # kirja?}}",
-      "archive_message": "{count, plural, one {See viiakse sinu arhiivi.} other {Need viiakse sinu arhiivi.}}",
-      "archive_conversation_title": "Kas arhiveerida see vestlus?",
-      "archive_conversation_message": "Selle sõnumid viiakse sinu arhiivi.",
-      "delete": "Kustuta",
-      "archive": "Arhiveeri"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {kirju pole} one {# kiri} other {# kirja}}",
       "search_results": "{count, plural, =0 {Tulemusi pole} one {# tulemus} other {# tulemust}}"
@@ -1169,7 +1154,22 @@
     "show": "Näita"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Teisalda saabunutesse",
+    "move_to_inbox": "Teisalda saabunutesse"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Kas kustutada see kiri?} other {Kas kustutada # kirja?}}",
+    "delete_message": "{count, plural, one {See viiakse prügikasti.} other {Need viiakse prügikasti.}}",
+    "delete_conversation_title": "Kas kustutada see vestlus?",
+    "delete_conversation_message": "Selle sõnumid viiakse prügikasti.",
+    "includes_sent": "{count, plural, one {Nende hulgas on üks sinu saadetud sõnum.} other {Nende hulgas on # sinu saadetud sõnumit.}}",
+    "archive_title": "{count, plural, one {Kas arhiveerida see kiri?} other {Kas arhiveerida # kirja?}}",
+    "archive_message": "{count, plural, one {See viiakse sinu arhiivi.} other {Need viiakse sinu arhiivi.}}",
+    "archive_conversation_title": "Kas arhiveerida see vestlus?",
+    "archive_conversation_message": "Selle sõnumid viiakse sinu arhiivi.",
+    "delete": "Kustuta",
+    "archive": "Arhiveeri",
+    "delete_confirm_title": "Kas kustutada need kirjad?",
+    "delete_confirm_message": "Kas oled kindel, et soovid kustutada {count, plural, one {1 kirja} other {# kirja}}?",
     "delete_forever_title": "Kas kustutada see kiri jäädavalt?",
     "delete_forever_batch_title": "{count, plural, one {Kas kustutada see kiri jäädavalt?} other {Kas kustutada need # kirja jäädavalt?}}",
     "delete_forever_message": "Seda ei saa tagasi.",

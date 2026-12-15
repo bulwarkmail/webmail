@@ -534,8 +534,6 @@
       "selected_messages": "{count, plural, one {1 e-mail} other {# e-mails}} geselecteerd",
       "mark_unread": "Markeren als ongelezen",
       "delete": "Verwijderen",
-      "delete_confirm_title": "Deze e-mails verwijderen?",
-      "delete_confirm_message": "Weet u zeker dat u {count, plural, one {1 e-mail} other {# e-mails}} wilt verwijderen?",
       "clear_selection": "Selectie wissen",
       "more": "Meer acties voor de selectie"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Opnieuw plannen",
     "cancel_and_edit": "Annuleren en bewerken",
     "cancel_and_compose_again": "Annuleren en opnieuw opstellen",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Deze e-mail verwijderen?} other {# e-mails verwijderen?}}",
-      "delete_message": "{count, plural, one {Hij gaat naar de prullenbak.} other {Ze gaan naar de prullenbak.}}",
-      "delete_conversation_title": "Dit gesprek verwijderen?",
-      "delete_conversation_message": "De berichten ervan gaan naar de prullenbak.",
-      "includes_sent": "{count, plural, one {Daarbij zit een bericht dat je hebt verstuurd.} other {Daarbij zitten # berichten die je hebt verstuurd.}}",
-      "archive_title": "{count, plural, one {Deze e-mail archiveren?} other {# e-mails archiveren?}}",
-      "archive_message": "{count, plural, one {Hij gaat naar uw archief.} other {Ze gaan naar uw archief.}}",
-      "archive_conversation_title": "Dit gesprek archiveren?",
-      "archive_conversation_message": "De berichten ervan gaan naar je archief.",
-      "delete": "Verwijderen",
-      "archive": "Archiveren"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {geen berichten} one {# bericht} other {# berichten}}",
       "search_results": "{count, plural, =0 {Geen resultaten} one {# resultaat} other {# resultaten}}"
@@ -1169,7 +1154,22 @@
     "show": "Tonen"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Naar Postvak IN",
+    "move_to_inbox": "Naar Postvak IN"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Deze e-mail verwijderen?} other {# e-mails verwijderen?}}",
+    "delete_message": "{count, plural, one {Hij gaat naar de prullenbak.} other {Ze gaan naar de prullenbak.}}",
+    "delete_conversation_title": "Dit gesprek verwijderen?",
+    "delete_conversation_message": "De berichten ervan gaan naar de prullenbak.",
+    "includes_sent": "{count, plural, one {Daarbij zit een bericht dat je hebt verstuurd.} other {Daarbij zitten # berichten die je hebt verstuurd.}}",
+    "archive_title": "{count, plural, one {Deze e-mail archiveren?} other {# e-mails archiveren?}}",
+    "archive_message": "{count, plural, one {Hij gaat naar uw archief.} other {Ze gaan naar uw archief.}}",
+    "archive_conversation_title": "Dit gesprek archiveren?",
+    "archive_conversation_message": "De berichten ervan gaan naar je archief.",
+    "delete": "Verwijderen",
+    "archive": "Archiveren",
+    "delete_confirm_title": "Deze e-mails verwijderen?",
+    "delete_confirm_message": "Weet u zeker dat u {count, plural, one {1 e-mail} other {# e-mails}} wilt verwijderen?",
     "delete_forever_title": "Dit bericht definitief verwijderen?",
     "delete_forever_batch_title": "{count, plural, one {Dit bericht definitief verwijderen?} other {Deze # berichten definitief verwijderen?}}",
     "delete_forever_message": "Je kunt het niet terughalen.",

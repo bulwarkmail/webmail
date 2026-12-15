@@ -534,8 +534,6 @@
       "mark_read": "읽은 상태로 표시",
       "mark_unread": "읽지 않은 상태로 표시",
       "delete": "삭제",
-      "delete_confirm_title": "이 메일들을 삭제할까요?",
-      "delete_confirm_message": "정말 선택한 {count, plural, other {#개의 메일}}을 삭제할까요?",
       "clear_selection": "선택 취소",
       "more": "선택 항목에 대한 추가 작업"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "다시 예약",
     "cancel_and_edit": "취소하고 편집",
     "cancel_and_compose_again": "취소하고 다시 작성",
-    "confirm_remove": {
-      "delete_title": "{count, plural, other {메일 #개를 삭제할까요?}}",
-      "delete_message": "{count, plural, other {휴지통으로 이동해요.}}",
-      "delete_conversation_title": "이 대화를 삭제할까요?",
-      "delete_conversation_message": "대화의 메시지가 휴지통으로 이동해요.",
-      "includes_sent": "{count, plural, other {보낸 메시지 #개도 포함돼요.}}",
-      "archive_title": "{count, plural, other {메일 #개를 보관할까요?}}",
-      "archive_message": "{count, plural, other {보관함으로 이동해요.}}",
-      "archive_conversation_title": "이 대화를 보관할까요?",
-      "archive_conversation_message": "대화의 메시지가 보관함으로 이동해요.",
-      "delete": "삭제",
-      "archive": "보관"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {메시지 없음} other {메시지 #개}}",
       "search_results": "{count, plural, =0 {결과 없음} other {결과 #개}}"
@@ -1169,7 +1154,22 @@
     "show": "보기"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "받은편지함으로 이동",
+    "move_to_inbox": "받은편지함으로 이동"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, other {메일 #개를 삭제할까요?}}",
+    "delete_message": "{count, plural, other {휴지통으로 이동해요.}}",
+    "delete_conversation_title": "이 대화를 삭제할까요?",
+    "delete_conversation_message": "대화의 메시지가 휴지통으로 이동해요.",
+    "includes_sent": "{count, plural, other {보낸 메시지 #개도 포함돼요.}}",
+    "archive_title": "{count, plural, other {메일 #개를 보관할까요?}}",
+    "archive_message": "{count, plural, other {보관함으로 이동해요.}}",
+    "archive_conversation_title": "이 대화를 보관할까요?",
+    "archive_conversation_message": "대화의 메시지가 보관함으로 이동해요.",
+    "delete": "삭제",
+    "archive": "보관",
+    "delete_confirm_title": "이 메일들을 삭제할까요?",
+    "delete_confirm_message": "정말 선택한 {count, plural, other {#개의 메일}}을 삭제할까요?",
     "delete_forever_title": "이 메시지를 영구 삭제할까요?",
     "delete_forever_batch_title": "{count, plural, one {이 메시지를 영구 삭제할까요?} other {메시지 #개를 영구 삭제할까요?}}",
     "delete_forever_message": "되돌릴 수 없습니다.",

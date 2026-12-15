@@ -534,8 +534,6 @@
       "mark_read": "Σήμανση ως αναγνωσμένου",
       "mark_unread": "Σήμανση ως μη αναγνωσμένου",
       "delete": "Διαγραφή",
-      "delete_confirm_title": "Διαγραφή αυτών των μηνυμάτων;",
-      "delete_confirm_message": "Θέλετε σίγουρα να διαγράψετε {count, plural, one {1 μήνυμα} other {# μηνύματα}};",
       "clear_selection": "Εκκαθάριση επιλογής",
       "more": "Περισσότερες ενέργειες για την επιλογή"
     },
@@ -574,19 +572,6 @@
     "reschedule_send": "Επαναπρογραμματισμός",
     "cancel_and_edit": "Ακύρωση και επεξεργασία",
     "cancel_and_compose_again": "Ακύρωση και νέα σύνταξη",
-    "confirm_remove": {
-      "delete_title": "{count, plural, one {Διαγραφή αυτού του μηνύματος;} other {Διαγραφή # μηνυμάτων;}}",
-      "delete_message": "{count, plural, one {Θα μετακινηθεί στον Κάδο.} other {Θα μετακινηθούν στον Κάδο.}}",
-      "delete_conversation_title": "Διαγραφή αυτής της συνομιλίας;",
-      "delete_conversation_message": "Τα μηνύματά της θα μετακινηθούν στον Κάδο.",
-      "includes_sent": "{count, plural, one {Περιλαμβάνεται ένα μήνυμα που στείλατε.} other {Περιλαμβάνονται # μηνύματα που στείλατε.}}",
-      "archive_title": "{count, plural, one {Αρχειοθέτηση αυτού του μηνύματος;} other {Αρχειοθέτηση # μηνυμάτων;}}",
-      "archive_message": "{count, plural, one {Θα μετακινηθεί στο αρχείο σας.} other {Θα μετακινηθούν στο αρχείο σας.}}",
-      "archive_conversation_title": "Αρχειοθέτηση αυτής της συνομιλίας;",
-      "archive_conversation_message": "Τα μηνύματά της θα μετακινηθούν στο αρχείο σας.",
-      "delete": "Διαγραφή",
-      "archive": "Αρχειοθέτηση"
-    },
     "status": {
       "folder_loaded": "{folder}: {count, plural, =0 {κανένα μήνυμα} one {# μήνυμα} other {# μηνύματα}}",
       "search_results": "{count, plural, =0 {Κανένα αποτέλεσμα} one {# αποτέλεσμα} other {# αποτελέσματα}}"
@@ -1169,7 +1154,22 @@
     "show": "Εμφάνιση"
   },
   "mail_p3_actions": {
-    "move_to_inbox": "Μετακίνηση στα Εισερχόμενα",
+    "move_to_inbox": "Μετακίνηση στα Εισερχόμενα"
+  },
+  "remove_questions": {
+    "delete_title": "{count, plural, one {Διαγραφή αυτού του μηνύματος;} other {Διαγραφή # μηνυμάτων;}}",
+    "delete_message": "{count, plural, one {Θα μετακινηθεί στον Κάδο.} other {Θα μετακινηθούν στον Κάδο.}}",
+    "delete_conversation_title": "Διαγραφή αυτής της συνομιλίας;",
+    "delete_conversation_message": "Τα μηνύματά της θα μετακινηθούν στον Κάδο.",
+    "includes_sent": "{count, plural, one {Περιλαμβάνεται ένα μήνυμα που στείλατε.} other {Περιλαμβάνονται # μηνύματα που στείλατε.}}",
+    "archive_title": "{count, plural, one {Αρχειοθέτηση αυτού του μηνύματος;} other {Αρχειοθέτηση # μηνυμάτων;}}",
+    "archive_message": "{count, plural, one {Θα μετακινηθεί στο αρχείο σας.} other {Θα μετακινηθούν στο αρχείο σας.}}",
+    "archive_conversation_title": "Αρχειοθέτηση αυτής της συνομιλίας;",
+    "archive_conversation_message": "Τα μηνύματά της θα μετακινηθούν στο αρχείο σας.",
+    "delete": "Διαγραφή",
+    "archive": "Αρχειοθέτηση",
+    "delete_confirm_title": "Διαγραφή αυτών των μηνυμάτων;",
+    "delete_confirm_message": "Θέλετε σίγουρα να διαγράψετε {count, plural, one {1 μήνυμα} other {# μηνύματα}};",
     "delete_forever_title": "Οριστική διαγραφή αυτού του μηνύματος;",
     "delete_forever_batch_title": "{count, plural, one {Οριστική διαγραφή αυτού του μηνύματος;} other {Οριστική διαγραφή αυτών των # μηνυμάτων;}}",
     "delete_forever_message": "Δεν μπορείτε να το ανακτήσετε.",
