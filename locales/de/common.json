@@ -1078,6 +1078,7 @@
     "plugin_panel": "Plugin-Bereich",
     "copy": "Kopieren",
     "quick_reply_saved_to_drafts": "Nicht gesendet. In den Entwürfen gespeichert.",
+    "quick_reply_copy_in_drafts": "Eine Kopie liegt in den Entwürfen.",
     "contact_added": "Kontakt hinzugefügt",
     "save_to_files": {
       "title": "In Dateien speichern",

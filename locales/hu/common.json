@@ -1078,6 +1078,7 @@
     "plugin_panel": "Bővítménypanel",
     "copy": "Másolás",
     "quick_reply_saved_to_drafts": "Nincs elküldve. Mentve a Piszkozatokba.",
+    "quick_reply_copy_in_drafts": "Egy másolat a Piszkozatokban van.",
     "contact_added": "Névjegy hozzáadva",
     "save_to_files": {
       "title": "Mentés a Fájlokba",

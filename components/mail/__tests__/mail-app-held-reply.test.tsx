@@ -36,7 +36,7 @@ vi.mock('@/components/email/email-viewer', async () => {
   const { registerQuickReplyBox } = await import('@/lib/quick-reply-boxes');
   return {
     EmailViewer: ({ mvConversation, onQuickReply, onReply, onSaveQuickReplyDraft }: ViewerProps) => {
-      useEffect(() => (quickBox.open ? registerQuickReplyBox({ key: () => quickBox.key, text: () => quickBox.text, put: (text) => { quickBox.text = text; } }) : undefined), []);
+      useEffect(() => (quickBox.open ? registerQuickReplyBox({ key: () => quickBox.key, text: () => quickBox.text, keep: (text) => { quickBox.text = text; } }) : undefined), []);
       return (
         <div>
           <div data-testid="reader">{mvConversation ? mvConversation.map((e) => e.id).join(',') : 'no conversation'}</div>

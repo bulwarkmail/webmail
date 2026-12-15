@@ -244,7 +244,7 @@ export function useOutgoingMail({
         save: async () => restored.id,
         openDraft: () => void handleEditDraft(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }).catch(reportDraftOpenFailure),
         labels: {
-          savedToDrafts: t('email_viewer.quick_reply_saved_to_drafts'), open: t('compose_dock.open_draft'),
+          savedToDrafts: t('email_viewer.quick_reply_saved_to_drafts'), copyInDrafts: t('email_viewer.quick_reply_copy_in_drafts'), open: t('compose_dock.open_draft'),
           copy: t('email_viewer.copy'), copied: t('notifications.copied_to_clipboard'), copyFailed: t('notifications.copy_failed'),
         },
       });

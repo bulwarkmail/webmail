@@ -1078,6 +1078,7 @@
     "plugin_panel": "لوحة الإضافة",
     "copy": "نسخ",
     "quick_reply_saved_to_drafts": "لم يُرسَل. حُفظ في المسودات.",
+    "quick_reply_copy_in_drafts": "توجد نسخة في المسودات.",
     "contact_added": "أُضيفت جهة الاتصال",
     "save_to_files": {
       "title": "حفظ في الملفات",

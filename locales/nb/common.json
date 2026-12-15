@@ -1078,6 +1078,7 @@
     "plugin_panel": "Tilleggspanel",
     "copy": "Kopier",
     "quick_reply_saved_to_drafts": "Ikke sendt. Lagret i Utkast.",
+    "quick_reply_copy_in_drafts": "En kopi ligger i Utkast.",
     "contact_added": "Kontakt lagt til",
     "save_to_files": {
       "title": "Lagre i Filer",

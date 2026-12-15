@@ -55,6 +55,14 @@ export function sendFailureMessage(error: unknown, t: Translate, tNotes?: Transl
 }
 
 /**
+ * A send that ended without an answer (timed out, dropped, unconfirmed): the
+ * server may have taken it and sent it. A notice must not call it unsent.
+ */
+export function sendMayHaveGone(error: unknown): boolean {
+  return error instanceof RequestTimeoutError || error instanceof SendUnconfirmedError;
+}
+
+/**
  * The toast for a failed "Send now" or "Reschedule", from the `email_viewer`
  * (`tViewer`) and `email_composer` (`tComposer`) messages. At a full
  * submission quota no replacement was made, so the message still goes out at

@@ -1078,6 +1078,7 @@
     "plugin_panel": "Panel wtyczki",
     "copy": "Kopiuj",
     "quick_reply_saved_to_drafts": "Nie wysłano. Zapisano w Wersjach roboczych.",
+    "quick_reply_copy_in_drafts": "Kopia jest w Wersjach roboczych.",
     "contact_added": "Dodano kontakt",
     "save_to_files": {
       "title": "Zapisz w Plikach",

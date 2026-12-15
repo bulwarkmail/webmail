@@ -1078,6 +1078,7 @@
     "plugin_panel": "플러그인 패널",
     "copy": "복사",
     "quick_reply_saved_to_drafts": "보내지 않았습니다. 임시 보관함에 저장했습니다.",
+    "quick_reply_copy_in_drafts": "사본이 임시 보관함에 있습니다.",
     "contact_added": "연락처를 추가했어요",
     "save_to_files": {
       "title": "파일에 저장",

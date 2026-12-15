@@ -1,3 +1,5 @@
+import type { UnsentReason } from '@/lib/outgoing/unsent-quick-reply';
+
 /**
  * The quick reply boxes on screen, each with the message it is under. Not a
  * store of texts: a box is here only while its reader shows it, and what it
@@ -10,8 +12,12 @@ export interface QuickReplyBox {
   key: () => string;
   /** What the box holds now. */
   text: () => string;
-  /** Puts `text` into the box and focuses it. */
-  put: (text: string) => void;
+  /**
+   * Holds `text`, a reply that did not go out, and focuses the box. Marked
+   * unsent: when the box leaves the message with text still in it, it saves
+   * that as a draft reply (saveUnsentQuickReply), so it is never lost.
+   */
+  keep: (text: string, reason: UnsentReason | null) => void;
 }
 
 const boxes = new Set<QuickReplyBox>();

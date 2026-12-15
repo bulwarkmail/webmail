@@ -1078,6 +1078,7 @@
     "plugin_panel": "Панель плагіна",
     "copy": "Копіювати",
     "quick_reply_saved_to_drafts": "Не надіслано. Збережено в чернетках.",
+    "quick_reply_copy_in_drafts": "Копія є в чернетках.",
     "contact_added": "Контакт додано",
     "save_to_files": {
       "title": "Зберегти у «Файли»",

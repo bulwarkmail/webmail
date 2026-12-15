@@ -1078,6 +1078,7 @@
     "plugin_panel": "Eklenti paneli",
     "copy": "Kopyala",
     "quick_reply_saved_to_drafts": "Gönderilmedi. Taslaklara kaydedildi.",
+    "quick_reply_copy_in_drafts": "Bir kopyası Taslaklar klasöründe.",
     "contact_added": "Kişi eklendi",
     "save_to_files": {
       "title": "Dosyalar'a kaydet",

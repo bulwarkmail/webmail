@@ -1,7 +1,9 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { NoLongerScheduledError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
+import { NoLongerScheduledError, SendUnconfirmedError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
+import { RequestNotSentError } from '@/lib/jmap/core/errors';
+import { quickReplyBoxFor } from '@/lib/quick-reply-boxes';
 import { toast } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -473,9 +475,11 @@ describe('a quick reply whose send fails', () => {
     fireEvent.change(box(), { target: { value: text } });
     fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(onQuickReply).toHaveBeenCalledOnce());
-    const failNow = async () => { await act(async () => { fail(new SubmissionQuotaError(QUOTA, true)); await new Promise((r) => setTimeout(r, 20)); }); };
+    const failNow = async (error: Error = new SubmissionQuotaError(QUOTA, true)) => { await act(async () => { fail(error); await new Promise((r) => setTimeout(r, 20)); }); };
+    const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); };
     const show = (email: Email) => view.rerender(<EmailViewer email={email} {...props} />);
-    return { failNow, show };
+    const leaveTo = async (email: Email) => { show(email); await settle(); };
+    return { failNow, show, leaveTo, settle, onQuickReply, unmount: view.unmount };
   };
   const lastNotice = () => {
     const call = toastError.mock.calls.at(-1)!;
@@ -562,6 +566,115 @@ describe('a quick reply whose send fails', () => {
     notice.options.action!.onClick();
     await act(async () => { await Promise.resolve(); });
     expect(writeText).toHaveBeenCalledWith(long);
+  });
+
+  // F5: the send fails while the message is still open, and the user leaves it afterwards.
+  it('failed while still open, then left: the reply is saved once as a draft with Open, and the next message starts empty', async () => {
+    const { failNow, leaveTo } = await setUp();
+    await failNow();
+    expect(box().value).toBe('Count me in');
+    expect(save).not.toHaveBeenCalled();
+    await leaveTo(makeEmail({ id: 'e2' }));
+    expect(box().value).toBe('');
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith('Count me in', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+    const notice = lastNotice();
+    expect(notice.title).toBe('quick_reply_saved_to_drafts');
+    notice.options.action!.onClick();
+    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a');
+    await leaveTo(makeEmail());
+    await leaveTo(makeEmail({ id: 'e3' }));
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('failed while still open, edited, then left: what the box holds then is saved', async () => {
+    const { failNow, leaveTo } = await setUp();
+    await failNow();
+    fireEvent.change(box(), { target: { value: 'Count me in, and Ben too' } });
+    await leaveTo(makeEmail({ id: 'e2' }));
+    expect(save).toHaveBeenCalledWith('Count me in, and Ben too', expect.objectContaining({ login: 'login-a' }));
+  });
+
+  it('failed while still open, emptied by the user, then left: nothing is saved', async () => {
+    const { failNow, leaveTo } = await setUp();
+    await failNow();
+    fireEvent.change(box(), { target: { value: '  ' } });
+    await leaveTo(makeEmail({ id: 'e2' }));
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('failed, then sent again and gone out, then a new text typed and left: nothing is saved', async () => {
+    const { failNow, leaveTo, onQuickReply } = await setUp();
+    await failNow();
+    onQuickReply.mockImplementationOnce(() => Promise.resolve());
+    fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(box().value).toBe(''));
+    // Typed but never sent: no reply that failed, so leaving keeps nothing.
+    fireEvent.change(box(), { target: { value: 'Just a thought' } });
+    await leaveTo(makeEmail({ id: 'e2' }));
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('failed while still open, then the reader closes: the reply is saved as a draft', async () => {
+    const { failNow, unmount } = await setUp();
+    await failNow();
+    unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(save).toHaveBeenCalledWith('Count me in', expect.objectContaining({ login: 'login-a' }));
+  });
+
+  it('failed while still open, signed out, then the reader closes: nothing is saved and nothing shown', async () => {
+    const { failNow, unmount } = await setUp();
+    await failNow();
+    toastError.mockClear();
+    useAuthStore.setState({ isAuthenticated: false } as never);
+    unmount();
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(save).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('Undo put the reply back in the box, then left: it is saved as a draft, not lost', async () => {
+    const { leaveTo } = await setUp();
+    // The send went out into its Undo window; Undo hands the text back to this box.
+    fireEvent.change(box(), { target: { value: '' } });
+    const { messageIdentity, messageKeyOf } = await import('@/lib/message-identity');
+    const k = messageKeyOf(messageIdentity(makeEmail()), { id: 'e1' });
+    act(() => { quickReplyBoxFor(k)!.keep('Undone reply', null); });
+    expect(box().value).toBe('Undone reply');
+    await leaveTo(makeEmail({ id: 'e2' }));
+    expect(save).toHaveBeenCalledWith('Undone reply', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+    expect(lastNotice().title).toBe('quick_reply_saved_to_drafts');
+  });
+
+  // F6: no answer to the request means it may have gone out.
+  it('moved on, and the request got no answer: the notice says it may have been sent and a copy is in Drafts', async () => {
+    const { failNow, leaveTo } = await setUp();
+    await leaveTo(makeEmail({ id: 'e2' }));
+    await failNow(new SendUnconfirmedError(true));
+    expect(save).toHaveBeenCalledOnce();
+    const notice = lastNotice();
+    expect(notice.title).toBe('send_timeout');
+    expect(notice.options.message).toBe('quick_reply_copy_in_drafts');
+    expect(notice.options.action!.label).toBe('open_draft');
+    expect(toastError.mock.calls.some((c: unknown[]) => c[0] === 'quick_reply_saved_to_drafts')).toBe(false);
+  });
+
+  it('kept in the box after no answer, then left: the draft notice still does not say "Not sent"', async () => {
+    const { failNow, leaveTo } = await setUp();
+    await failNow(new SendUnconfirmedError(true));
+    await leaveTo(makeEmail({ id: 'e2' }));
+    expect(save).toHaveBeenCalledOnce();
+    expect(lastNotice().title).toBe('send_timeout');
+    expect(lastNotice().options.message).toBe('quick_reply_copy_in_drafts');
+  });
+
+  it('moved on, and the request was never sent: "Not sent. Saved to Drafts."', async () => {
+    const { failNow, leaveTo } = await setUp();
+    await leaveTo(makeEmail({ id: 'e2' }));
+    await failNow(new RequestNotSentError(5000));
+    expect(lastNotice().title).toBe('quick_reply_saved_to_drafts');
+    expect(lastNotice().options.message).toBe('server_not_answering');
   });
 
   it('under an open shared-folder message, a search started meanwhile leaves the typed text in the box', () => {

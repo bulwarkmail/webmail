@@ -1078,6 +1078,7 @@
     "plugin_panel": "Panel pluginu",
     "copy": "Kopírovat",
     "quick_reply_saved_to_drafts": "Neodesláno. Uloženo do Konceptů.",
+    "quick_reply_copy_in_drafts": "Kopie je v Konceptech.",
     "contact_added": "Kontakt přidán",
     "save_to_files": {
       "title": "Uložit do Souborů",

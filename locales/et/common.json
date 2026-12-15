@@ -1078,6 +1078,7 @@
     "plugin_panel": "Pistikprogrammi paneel",
     "copy": "Kopeeri",
     "quick_reply_saved_to_drafts": "Ei saadetud. Salvestatud mustanditesse.",
+    "quick_reply_copy_in_drafts": "Koopia on mustandites.",
     "contact_added": "Kontakt lisatud",
     "save_to_files": {
       "title": "Salvesta failidesse",

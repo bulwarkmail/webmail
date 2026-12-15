@@ -1075,6 +1075,7 @@
     "mv_position": "{index} trên {total}",
     "copy": "Sao chép",
     "quick_reply_saved_to_drafts": "Chưa gửi. Đã lưu vào Thư nháp.",
+    "quick_reply_copy_in_drafts": "Có một bản sao trong Thư nháp.",
     "contact_added": "Đã thêm liên hệ",
     "save_to_files": {
       "title": "Lưu vào Tệp",

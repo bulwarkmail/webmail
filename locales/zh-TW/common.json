@@ -1078,6 +1078,7 @@
     "plugin_panel": "外掛程式面板",
     "copy": "複製",
     "quick_reply_saved_to_drafts": "未傳送，已儲存至草稿。",
+    "quick_reply_copy_in_drafts": "草稿中有一份副本。",
     "contact_added": "已新增聯絡人",
     "save_to_files": {
       "title": "儲存到檔案",

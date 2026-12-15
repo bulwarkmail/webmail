@@ -1075,6 +1075,7 @@
     "mv_position": "{index} od {total}",
     "copy": "Kopiraj",
     "quick_reply_saved_to_drafts": "Ni poslano. Shranjeno med osnutke.",
+    "quick_reply_copy_in_drafts": "Kopija je med osnutki.",
     "contact_added": "Stik je dodan",
     "save_to_files": {
       "title": "Shrani v Datoteke",

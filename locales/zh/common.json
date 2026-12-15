@@ -1078,6 +1078,7 @@
     "plugin_panel": "插件面板",
     "copy": "复制",
     "quick_reply_saved_to_drafts": "未发送，已保存到草稿。",
+    "quick_reply_copy_in_drafts": "草稿中有一份副本。",
     "contact_added": "已添加联系人",
     "save_to_files": {
       "title": "保存到文件",

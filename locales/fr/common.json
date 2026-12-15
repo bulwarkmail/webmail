@@ -1078,6 +1078,7 @@
     "plugin_panel": "Panneau du plugin",
     "copy": "Copier",
     "quick_reply_saved_to_drafts": "Non envoyé. Enregistré dans les brouillons.",
+    "quick_reply_copy_in_drafts": "Une copie se trouve dans les brouillons.",
     "contact_added": "Contact ajouté",
     "save_to_files": {
       "title": "Enregistrer dans Fichiers",

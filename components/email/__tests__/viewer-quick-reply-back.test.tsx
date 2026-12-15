@@ -84,7 +84,7 @@ describe('quick reply after Undo send', () => {
     const box = screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement;
     const keyOf = (id: string) => messageKeyOf(messageIdentity({ ...message, id }), { id });
     expect(quickReplyBoxFor(keyOf('other'))).toBeNull();
-    act(() => { quickReplyBoxFor(keyOf('m1'))!.put('My answer'); });
+    act(() => { quickReplyBoxFor(keyOf('m1'))!.keep('My answer', null); });
     await waitFor(() => expect(box.value).toBe('My answer'));
   });
 });

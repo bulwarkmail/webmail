@@ -1078,6 +1078,7 @@
     "plugin_panel": "Painel do plugin",
     "copy": "Copiar",
     "quick_reply_saved_to_drafts": "Não enviada. Guardada nos Rascunhos.",
+    "quick_reply_copy_in_drafts": "Há uma cópia nos Rascunhos.",
     "contact_added": "Contato adicionado",
     "save_to_files": {
       "title": "Salvar em Arquivos",

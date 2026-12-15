@@ -1075,6 +1075,7 @@
     "mv_position": "{index} av {total}",
     "copy": "Kopiera",
     "quick_reply_saved_to_drafts": "Inte skickat. Sparat i Utkast.",
+    "quick_reply_copy_in_drafts": "En kopia finns i Utkast.",
     "contact_added": "Kontakten lades till",
     "save_to_files": {
       "title": "Spara i Filer",

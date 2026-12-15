@@ -1075,6 +1075,7 @@
     "mv_position": "{index} av {total}",
     "copy": "Kopier",
     "quick_reply_saved_to_drafts": "Ikkje sendt. Lagra i Utkast.",
+    "quick_reply_copy_in_drafts": "Ein kopi ligg i Utkast.",
     "contact_added": "Kontakt lagd til",
     "save_to_files": {
       "title": "Lagre i Filer",
