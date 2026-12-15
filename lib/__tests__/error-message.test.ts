@@ -44,4 +44,12 @@ describe('thrownText', () => {
     expect(thrownText(null)).toBe('null');
     expect(thrownText({ message: null, toString: () => 'no message' })).toBe('no message');
   });
+
+  it('does not throw for a message getter that throws, or a revoked Proxy', () => {
+    const getter = Object.defineProperty({ toString: () => 'still readable' }, 'message', { get() { throw new Error('no'); } });
+    expect(thrownText(getter)).toBe('still readable');
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(thrownText(proxy)).toBe('Unknown error');
+  });
 });

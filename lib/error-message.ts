@@ -6,8 +6,9 @@
  * throws itself.
  */
 export function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
   try {
+    // instanceof itself throws for a revoked Proxy.
+    if (error instanceof Error) return error.message;
     return String(error);
   } catch {
     return 'Unknown error';
@@ -21,7 +22,13 @@ export function errorMessage(error: unknown): string {
  */
 export function thrownText(value: unknown): string {
   if (typeof value === 'object' && value !== null) {
-    const message = (value as { message?: unknown }).message;
+    let message: unknown;
+    try {
+      // A plugin's object can have a getter that throws, or be a revoked Proxy.
+      message = (value as { message?: unknown }).message;
+    } catch {
+      message = undefined;
+    }
     if (message !== undefined && message !== null) return errorMessage(message);
   }
   return errorMessage(value);
