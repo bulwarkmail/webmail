@@ -1073,8 +1073,15 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       if (openSeq !== emailOpenSeqRef.current) return;
       const shown = useEmailStore.getState().selectedEmail;
       if (shown && emailKeyFor(shown) === key && stillLoginsMessage(shown, login)) {
-        if (full) finishOpenEmail(full);
-        else setLoadingEmail(false);
+        if (full) {
+          finishOpenEmail(full);
+          return;
+        }
+        // The body didn't come: the reader says so with Retry, as for a
+        // message clicked that fails to load, instead of a header over an
+        // empty pane.
+        abandonOpenEmail(null);
+        setOpenFailure({ target: shown, offline: offlineNow(fetchClient) });
         return;
       }
       // Only another message is fetched in its place: the same one whose login

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -25,7 +25,7 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
   };
 } }));
 vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: (props: { email: { subject?: string } | null }) => <div>{props.email ? `reader: ${props.email.subject}` : 'empty pane'}</div>,
+  EmailViewer: (props: { email: { subject?: string } | null; emptyPaneContent?: React.ReactNode }) => <div>{props.email ? `reader: ${props.email.subject}` : (props.emptyPaneContent ?? 'empty pane')}</div>,
 }));
 vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
 vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
@@ -241,6 +241,13 @@ describe('a message the store moves the reader to while a body is on its way', (
     expect(fetchedIds().filter((id) => id === 'bad')).toHaveLength(1);
     expect(store().error).toBe('Server broke');
     expect(store().isLoadingEmail).toBe(false);
+    // The reader says it could not load the message, with Retry, which asks again.
+    expect(screen.getByText('reader_failed')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(fetchedIds().filter((id) => id === 'bad')).toHaveLength(2);
   });
 });
 
