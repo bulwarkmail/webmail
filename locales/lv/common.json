@@ -4236,6 +4236,7 @@
     "delete": "Dzēst",
     "delete_conversation": "Dzēst saraksti",
     "delete_conversation_forever": "Dzēst saraksti neatgriezeniski",
+    "move_conversation": "Pārvietot saraksti uz…",
     "mark_as_spam": "Atzīmēt kā mēstuli",
     "not_spam": "Nav mēstule",
     "tag": "Tags",

@@ -4236,6 +4236,7 @@
     "delete": "Löschen",
     "delete_conversation": "Unterhaltung löschen",
     "delete_conversation_forever": "Unterhaltung endgültig löschen",
+    "move_conversation": "Unterhaltung verschieben nach…",
     "mark_as_spam": "Spam melden",
     "not_spam": "Kein Spam",
     "tag": "Label",

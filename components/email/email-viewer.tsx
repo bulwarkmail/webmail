@@ -201,6 +201,8 @@ export interface EmailViewerProps {
   onDelete?: () => void;
   /** Delete every message of the open conversation the list holds; only while it has more than one (#1885). */
   onDeleteConversation?: () => void;
+  /** Move every message of the open conversation the list holds, after asking where; only while it has more than one. */
+  onMoveConversation?: () => void;
   onArchive?: () => void;
   onToggleStar?: () => void;
   /**
@@ -338,6 +340,7 @@ export function EmailViewer({
   onForwardAsAttachment,
   onDelete,
   onDeleteConversation,
+  onMoveConversation,
   onArchive,
   onToggleStar,
   onMarkAsRead,
@@ -1514,6 +1517,7 @@ export function EmailViewer({
     onArchive,
     onDelete,
     onDeleteConversation,
+    onMoveConversation,
     onMarkAsRead: (read) => onMarkAsRead?.(email.id, read),
     onToggleStar,
     onTogglePinned,

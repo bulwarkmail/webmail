@@ -4236,6 +4236,7 @@
     "delete": "حذف",
     "delete_conversation": "حذف گفتگو",
     "delete_conversation_forever": "حذف گفتگو برای همیشه",
+    "move_conversation": "انتقال گفتگو به…",
     "mark_as_spam": "گزارش هرزنامه",
     "not_spam": "هرزنامه نیست",
     "tag": "برچسب",

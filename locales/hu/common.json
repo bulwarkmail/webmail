@@ -4236,6 +4236,7 @@
     "delete": "Törlés",
     "delete_conversation": "Beszélgetés törlése",
     "delete_conversation_forever": "Beszélgetés végleges törlése",
+    "move_conversation": "Beszélgetés áthelyezése ide…",
     "mark_as_spam": "Spam jelentése",
     "not_spam": "Nem spam",
     "tag": "Címke",

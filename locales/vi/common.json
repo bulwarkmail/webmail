@@ -4248,6 +4248,7 @@
     "delete": "Xóa",
     "delete_conversation": "Xóa cuộc trò chuyện",
     "delete_conversation_forever": "Xóa vĩnh viễn cuộc trò chuyện",
+    "move_conversation": "Di chuyển cuộc trò chuyện đến…",
     "mark_as_spam": "Báo cáo thư rác",
     "not_spam": "Không phải thư rác",
     "tag": "Thẻ",

@@ -4248,6 +4248,7 @@
     "delete": "Διαγραφή",
     "delete_conversation": "Διαγραφή συνομιλίας",
     "delete_conversation_forever": "Οριστική διαγραφή συνομιλίας",
+    "move_conversation": "Μετακίνηση συνομιλίας σε…",
     "mark_as_spam": "Αναφορά ανεπιθύμητου",
     "not_spam": "Δεν είναι ανεπιθύμητο",
     "tag": "Ετικέτα",

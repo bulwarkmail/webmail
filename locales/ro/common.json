@@ -4236,6 +4236,7 @@
     "delete": "Șterge",
     "delete_conversation": "Șterge conversația",
     "delete_conversation_forever": "Șterge conversația definitiv",
+    "move_conversation": "Mută conversația în…",
     "mark_as_spam": "Raportează spamul",
     "not_spam": "Nu este spam",
     "tag": "Etichetă",

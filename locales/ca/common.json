@@ -4236,6 +4236,7 @@
     "delete": "Suprimeix",
     "delete_conversation": "Suprimeix la conversa",
     "delete_conversation_forever": "Suprimeix la conversa per sempre",
+    "move_conversation": "Mou la conversa a…",
     "mark_as_spam": "Denuncia com a brossa",
     "not_spam": "No és brossa",
     "tag": "Etiqueta",

@@ -86,6 +86,8 @@ interface EmailContextMenuProps {
   onDelete?: () => void;
   /** The reader's ⋮: delete the open conversation (#1885). */
   onDeleteConversation?: () => void;
+  /** The reader's ⋮: move the open conversation, after asking where. */
+  onMoveConversation?: () => void;
   onArchive?: () => void;
   /** In Archive: what takes Archive's place, when the host knows better than the browsed folder (a message window). */
   onMoveToInbox?: () => void;
@@ -201,6 +203,7 @@ export function EmailContextMenu({
   onTogglePinned,
   onDelete,
   onDeleteConversation,
+  onMoveConversation,
   onArchive,
   onMoveToInbox,
   onSetTag,
@@ -349,6 +352,7 @@ export function EmailContextMenu({
     onArchive,
     onDelete,
     onDeleteConversation,
+    onMoveConversation,
     onMarkAsRead,
     onToggleStar,
     onTogglePinned,

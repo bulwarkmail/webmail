@@ -38,6 +38,7 @@ export interface PhoneConversationProps {
   handleDelete: (emailToDelete?: Email | null) => Promise<void>;
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
   handleDeleteConversationMessage: (target: Email, source: EmailBlobContext, steps: { leave: () => unknown; restore: () => void }) => Promise<void>;
+  handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
   handleDiscardDraft: (draftId: string, draft?: { accountId?: string | undefined; localAccountId?: string | undefined; } | undefined) => Promise<void>;
   handleDownloadConversationAttachment: (blobId: string, name: string, type: string | undefined, source: EmailBlobContext) => Promise<void>;
   handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
@@ -69,7 +70,7 @@ export interface PhoneConversationProps {
 export function renderPhoneConversation({
   activeAccountId, activeEmails, archiveActionEnabled, client, conversationBlobSource, conversationEmails,
   conversationInJunk, conversationRole, conversationSpamApplicable, conversationThread, disableThreading,
-  handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleDiscardDraft,
+  handleArchive, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleDiscardDraft,
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
   handleMarkAsSpam, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleSetTag,
   handleTogglePinned, handleUndoSpam, isLoadingConversation, isUnifiedView, mailboxes, markAsRead,
@@ -150,6 +151,9 @@ export function renderPhoneConversation({
           onArchive: archiveActionEnabled ? leaving(() => handleArchive(target)) : undefined,
           onDelete: leaving(() => handleDelete(target)),
           onDeleteConversation: members.length > 1 ? () => void handleDeleteConversation(members, handleMobileBack) : undefined,
+          onMoveConversation: handleMoveConversation && !offered.unavailable && members.length > 1
+            ? () => handleMoveConversation(members, handleMobileBack)
+            : undefined,
           onMoveToMailbox: offered.unavailable
             ? undefined
             : (mailboxId: string) => leaving(() => handleMoveToMailbox(target.id, mailboxId, emailKeyFor(target)))(),

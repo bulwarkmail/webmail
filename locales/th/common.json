@@ -1172,6 +1172,7 @@
     "delete": "ลบ",
     "delete_conversation": "ลบการสนทนา",
     "delete_conversation_forever": "ลบการสนทนาถาวร",
+    "move_conversation": "ย้ายการสนทนาไปที่…",
     "mark_as_spam": "รายงานเป็นจดหมายขยะ",
     "not_spam": "ไม่ใช่จดหมายขยะ",
     "tag": "ป้ายกำกับ",

@@ -4250,6 +4250,7 @@
     "delete": "Izbriši",
     "delete_conversation": "Izbriši pogovor",
     "delete_conversation_forever": "Izbriši pogovor za vedno",
+    "move_conversation": "Premakni pogovor v…",
     "mark_as_spam": "Prijavi kot neželeno",
     "not_spam": "Ni neželeno",
     "tag": "Označi",

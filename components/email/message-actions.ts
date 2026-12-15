@@ -70,6 +70,7 @@ export type MessageActionKey =
   | "archive"
   | "delete"
   | "delete_conversation"
+  | "move_conversation"
   | "read"
   | "remove_from_folder"
   | "star"
@@ -143,6 +144,8 @@ export interface MessageActionOptions {
   onDelete?: () => void;
   /** The reader: every message of the open conversation the list holds, as its row would (#1885). */
   onDeleteConversation?: () => void;
+  /** The reader: Move for every message of the open conversation the list holds, as its row would. */
+  onMoveConversation?: () => void;
   onMarkAsRead?: (read: boolean) => void;
   onToggleStar?: () => void;
   onTogglePinned?: () => void;
@@ -323,6 +326,10 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
         : o.moveUnavailableHint
           ? [{ kind: "submenu", key: "move", icon: FolderInput, label: t("move_to"), testId: "ctx-move-to", disabled: true, hint: o.moveUnavailableHint } as const]
           : []),
+      // Right under Move: the whole conversation, where the host offers it.
+      ...(o.onMoveConversation
+        ? [item("move_conversation", FolderInput, t("move_conversation"), o.onMoveConversation, { testId: "ctx-move-conversation" })]
+        : []),
       ...(o.canRemoveFromFolder && o.onRemoveFromFolder
         ? [item("remove_from_folder", FolderX, t("remove_from_folder"), o.onRemoveFromFolder, { testId: "ctx-remove-from-folder" })]
         : []),
