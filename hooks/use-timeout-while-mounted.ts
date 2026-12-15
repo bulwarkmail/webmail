@@ -12,26 +12,29 @@ import { useCallback, useEffect, useRef } from "react";
  * was still running when the component went asks for one in its `finally`.
  */
 export function useTimeoutWhileMounted(): (callback: () => void, ms: number) => void {
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  // Filled on the first timer: a Set made in the render would be built and
+  // dropped on every render of a component that may never ask for one.
+  const timers = useRef<Set<ReturnType<typeof setTimeout>> | null>(null);
   const gone = useRef(false);
 
   useEffect(() => {
     // Back to false for a remount of the same instance (StrictMode).
     gone.current = false;
-    const pending = timers.current;
     return () => {
       gone.current = true;
-      pending.forEach(clearTimeout);
-      pending.clear();
+      const pending = timers.current;
+      pending?.forEach(clearTimeout);
+      pending?.clear();
     };
   }, []);
 
   return useCallback((callback: () => void, ms: number) => {
     if (gone.current) return;
+    const pending = (timers.current ??= new Set());
     const id = setTimeout(() => {
-      timers.current.delete(id);
+      pending.delete(id);
       callback();
     }, ms);
-    timers.current.add(id);
+    pending.add(id);
   }, []);
 }
