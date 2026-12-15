@@ -130,6 +130,20 @@ describe('a conversation message forwarded as an attachment', () => {
   });
 });
 
+describe('the blocked-content bar', () => {
+  // On a phone and in long languages the two actions were squeezed into the
+  // row beside the text, their labels broken into columns two or three lines
+  // tall in a fixed-height button. They go under the text instead.
+  it('lets its actions go under the text and under each other', async () => {
+    render(<ConversationEmailBody email={forwarded as never} allowExternal onAllowExternal={() => {}} />);
+    const bar = await screen.findByTestId('external-content-notice');
+    expect(bar.className.split(/\s+/)).toContain('flex-wrap');
+    const load = screen.getByText('email_viewer.load_external_content').closest('button')!;
+    expect(load.parentElement!.className.split(/\s+/)).toContain('flex-wrap');
+    expect(load.className.split(/\s+/)).not.toContain('h-9');
+  });
+});
+
 describe('remote content set to Block', () => {
   beforeEach(() => {
     useSettingsStore.setState({ externalContentPolicy: 'block' } as never);

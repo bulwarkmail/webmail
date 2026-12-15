@@ -880,17 +880,21 @@ export function ConversationEmailBody({
       })}
       {/* External content warning */}
       {hasBlockedContent && !bodyExternalAllowed && !pluginBody.blockExternal && emailContent.isHtml && (
-        <div className="px-4 py-2 bg-muted/50 flex items-center justify-between text-sm" data-testid="external-content-notice">
-          <span className="text-muted-foreground">
+        // The actions go under the text, and the second one under the
+        // first, where they don't fit beside it (a phone, long languages):
+        // squeezed into the row, their labels broke into narrow columns.
+        <div className="px-4 py-2 bg-muted/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm" data-testid="external-content-notice">
+          <span className="text-muted-foreground min-w-0 flex-1 basis-48">
             {remoteBlockedByOrg ? t("third_party.remote_content_blocked") : t("email_viewer.external_content_warning")}
           </span>
           {!remoteBlockedByOrg && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {/* Only under "ask", as in the reader: "block" means no load per message. */}
             {externalContentPolicy === 'ask' && (
             <Button
               variant="ghost"
               size="sm"
+              className="h-auto min-h-9 py-1.5 text-start"
               onClick={(e) => {
                 e.stopPropagation();
                 onAllowExternal();
@@ -903,6 +907,7 @@ export function ConversationEmailBody({
               <Button
                 variant="ghost"
                 size="sm"
+                className="h-auto min-h-9 py-1.5 text-start"
                 onClick={(e) => {
                   e.stopPropagation();
                   onTrustSender();
