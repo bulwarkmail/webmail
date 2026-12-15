@@ -33,14 +33,17 @@ function appTab(id: string, kind: 'settings' | 'calendar' | 'contacts' | 'files'
 }
 
 function seed(state: Partial<ProTabCoreState> & { tabs: ProTab[] }) {
+  const activeTabId = state.activeTabId ?? state.tabs.find((t) => t.paneId === 'main')?.id ?? HOME_ID;
+  const activeSplitTabId = state.activeSplitTabId ?? state.tabs.find((t) => t.paneId === 'split')?.id ?? null;
   useProTabStore.setState({
-    activeTabId: state.tabs.find((t) => t.paneId === 'main')?.id ?? HOME_ID,
-    activeSplitTabId: state.tabs.find((t) => t.paneId === 'split')?.id ?? null,
+    activeTabId,
+    activeSplitTabId,
     focusedPaneId: 'main',
     splitOrientation: state.tabs.some((t) => t.paneId === 'split') ? 'vertical' : null,
     splitSide: 'right',
     readerTabId: null,
     loadedTabIds: state.tabs.map((t) => t.id),
+    tabHistory: activeSplitTabId ? [activeTabId, activeSplitTabId] : [activeTabId],
     ...state,
   });
 }
@@ -84,6 +87,16 @@ function assertInvariants(label = '') {
       s.tabs.some((t) => t.id === s.readerTabId && t.kind === 'email'),
       `${label} reader`,
     ).toBe(true);
+  }
+  // MRU history: deduplicated, only existing tabs, contains active tabs.
+  const history = s.tabHistory ?? [];
+  expect(new Set(history).size, `${label} history unique`).toBe(history.length);
+  expect(history, `${label} history active`).toContain(s.activeTabId);
+  if (s.activeSplitTabId) {
+    expect(history, `${label} history split active`).toContain(s.activeSplitTabId);
+  }
+  for (const id of history) {
+    expect(s.tabs.some((t) => t.id === id), `${label} history ghost ${id}`).toBe(true);
   }
 }
 
@@ -319,12 +332,72 @@ describe('openFolderTab', () => {
 });
 
 describe('closeTab', () => {
-  it('activates a neighbour when the active tab closes', () => {
+  it('activates a neighbour when the active tab closes without prior history', () => {
     seed({ tabs: [homeTab(), appTab('a', 'calendar'), appTab('b', 'contacts')], activeTabId: 'a' });
     useProTabStore.getState().closeTab('a');
     const s = useProTabStore.getState();
     expect(s.tabs.map((t) => t.id)).toEqual([HOME_ID, 'b']);
     expect(s.activeTabId).toBe('b');
+    assertInvariants();
+  });
+
+  it('activates the most recently used tab when closing the active tab (#2155)', () => {
+    const store = useProTabStore.getState();
+    const cal = store.openTab('calendar');
+    const contacts = store.openTab('contacts');
+    const files = store.openTab('files');
+
+    // Visit order: home -> cal -> contacts -> files -> cal -> files.
+    store.setActiveTab(cal);
+    store.setActiveTab(files);
+    expect(useProTabStore.getState().tabHistory).toEqual([files, cal, contacts, HOME_ID]);
+
+    // Closing active `files` returns to `cal` (MRU), not visual neighbour `contacts`.
+    useProTabStore.getState().closeTab(files);
+    expect(useProTabStore.getState().activeTabId).toBe(cal);
+    expect(useProTabStore.getState().tabHistory).toEqual([cal, contacts, HOME_ID]);
+
+    // Closing `cal` then returns to `contacts`, then `home-mail`.
+    useProTabStore.getState().closeTab(cal);
+    expect(useProTabStore.getState().activeTabId).toBe(contacts);
+    useProTabStore.getState().closeTab(contacts);
+    expect(useProTabStore.getState().activeTabId).toBe(HOME_ID);
+    assertInvariants();
+  });
+
+  it('removes a closed inactive tab from MRU history without changing the active tab', () => {
+    const store = useProTabStore.getState();
+    const cal = store.openTab('calendar');
+    const contacts = store.openTab('contacts');
+    const files = store.openTab('files');
+
+    store.setActiveTab(cal);
+    store.setActiveTab(files);
+    // Close inactive `cal` (which was next in MRU behind `files`).
+    useProTabStore.getState().closeTab(cal);
+    expect(useProTabStore.getState().activeTabId).toBe(files);
+    expect(useProTabStore.getState().tabHistory).toEqual([files, contacts, HOME_ID]);
+
+    // Closing `files` now falls back to `contacts`.
+    useProTabStore.getState().closeTab(files);
+    expect(useProTabStore.getState().activeTabId).toBe(contacts);
+    assertInvariants();
+  });
+
+  it('tracks MRU per pane when closing the active tab in the split pane', () => {
+    const store = useProTabStore.getState();
+    const s1 = store.openEmailTab({ accountId: 'acc', emailId: 's1', mailboxId: null, title: 'S1' }, { pane: 'split' });
+    const s2 = store.openEmailTab({ accountId: 'acc', emailId: 's2', mailboxId: null, title: 'S2' }, { pane: 'split' });
+    const s3 = store.openEmailTab({ accountId: 'acc', emailId: 's3', mailboxId: null, title: 'S3' }, { pane: 'split' });
+
+    // Visit s1 -> s3 in split pane; visual neighbour of s3 is s2, but MRU is s1.
+    store.setActiveTab(s1);
+    store.setActiveTab(s3);
+    useProTabStore.getState().closeTab(s3);
+
+    const s = useProTabStore.getState();
+    expect(s.activeSplitTabId).toBe(s1);
+    expect(s.tabs.some((t) => t.id === s2)).toBe(true);
     assertInvariants();
   });
 
