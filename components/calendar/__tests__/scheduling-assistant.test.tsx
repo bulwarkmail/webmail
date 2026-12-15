@@ -210,6 +210,31 @@ describe('SchedulingTimeline', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it('offers the search again on a day left and come back to while it searched', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-02T08:00:00Z'));
+    const { client } = fakeClient({ bob: [busy('2026-11-05T08:00:00Z', '2026-11-05T16:00:00Z')] });
+    useAuthStore.setState({ client } as never);
+    const { onPick, rerender } = show({ attendees: [PEOPLE[0]] });
+    await screen.findByTestId('scheduling-timeline-none');
+    const lookUp = client.getPrincipalsAvailability.bind(client);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    (client as unknown as { getPrincipalsAvailability: typeof lookUp }).getPrincipalsAvailability = async (...args) => {
+      await held;
+      return lookUp(...args);
+    };
+    fireEvent.click(screen.getByTestId('scheduling-timeline-find-next'));
+    const nextDay = (d: Date) => new Date(d.getTime() + 24 * 60 * 60 * 1000);
+    rerender(createElement(SchedulingTimeline, { attendees: [PEOPLE[0]], start: nextDay(START), end: nextDay(END), onPick }));
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    (client as unknown as { getPrincipalsAvailability: typeof lookUp }).getPrincipalsAvailability = lookUp;
+    rerender(createElement(SchedulingTimeline, { attendees: [PEOPLE[0]], start: START, end: END, onPick }));
+    expect(await screen.findByTestId('scheduling-timeline-find-next')).toBeTruthy();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('says so when the server refuses free/busy', async () => {
     const { client, calls } = fakeClient({}, { mayGetAvailability: false });
     useAuthStore.setState({ client } as never);

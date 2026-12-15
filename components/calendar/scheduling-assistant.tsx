@@ -309,7 +309,12 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
       visibleOwners,
       ownWindow: savedWindow ?? null,
     }).catch((): SuggestionOutcome => ({ kind: "unavailable" }));
-    if (loadKeyRef.current !== key) return;
+    // Another day or other people on screen now: the event stays where it is,
+    // and the search ends, so going back to this day offers it again.
+    if (loadKeyRef.current !== key) {
+      setNext((now) => (now?.key === key ? null : now));
+      return;
+    }
     if (outcome.kind === "ok" && outcome.result.slots.length > 0) {
       setNext(null);
       onPick(outcome.result.slots[0]);
