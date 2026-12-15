@@ -305,6 +305,11 @@ function useTaskActions(form: TaskForm) {
 
   const handleSave = async () => {
     if (!title.trim()) return;
+    const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
+    if (due && !due.checkValidity()) {
+      due.focus();
+      return;
+    }
     setSaving(true);
     try {
       if ((await onSave(taskChanges(form))) !== false) onClose();

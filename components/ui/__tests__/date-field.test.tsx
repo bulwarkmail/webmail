@@ -60,6 +60,16 @@ describe('DateField: dates in the app setting, whatever the browser or OS langua
     expect(input().checkValidity()).toBe(true);
   });
 
+  it('drops text it cannot read when a new date comes from outside', () => {
+    useSettingsStore.setState({ dateLocale: 'iso' });
+    const { rerender } = render(<DateField aria-label="Due" value="2026-11-05" />);
+    fireEvent.change(input(), { target: { value: 'next week' } });
+    fireEvent.blur(input());
+    rerender(<DateField aria-label="Due" value="2026-12-24" />);
+    expect(input()).toHaveValue('2026-12-24');
+    expect(input()).not.toHaveAttribute('aria-invalid');
+  });
+
   it('goes back to the last date on blur where a date must stay', () => {
     useSettingsStore.setState({ dateLocale: 'en-GB' });
     render(<Harness initial="2026-11-05" clearable={false} />);

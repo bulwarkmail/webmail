@@ -7,7 +7,7 @@ import { X, Plus, User, Building, Camera } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { DateField } from "@/components/ui/date-field";
+import { DateField, invalidDateField } from "@/components/ui/date-field";
 import { Avatar } from "@/components/ui/avatar";
 import { findContactPhotoEntry, getContactPhotoRef, type ContactPhotoRef } from "@/stores/contact-store";
 import type { ContactSaveOptions } from "@/lib/contact-media";
@@ -404,9 +404,14 @@ export function ContactForm({ contact, addressBooks, allKeywords, allOrganizatio
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSaving || photoUploading) return;
+    const unreadDate = invalidDateField(e.currentTarget);
+    if (unreadDate) {
+      unreadDate.focus();
+      return;
+    }
     setError(null);
 
     // An organization name identifies the card just as well as a personal name.

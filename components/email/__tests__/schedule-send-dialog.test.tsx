@@ -24,15 +24,15 @@ describe('ScheduleSendDialog', () => {
     expect(new Date(onSchedule.mock.calls[0][0]).getHours()).toBe(8);
   });
 
-  it('says so instead of scheduling the last date when the typed one cannot be read', () => {
+  it('does not schedule the last date when the typed one cannot be read', () => {
     const onSchedule = vi.fn();
     render(<ScheduleSendDialog isOpen onClose={vi.fn()} onSchedule={onSchedule} supported title="reschedule_send" />);
-    const date = within(screen.getByRole('dialog')).getByLabelText('date_of');
+    const date = within(screen.getByRole('dialog')).getByLabelText('date_of') as HTMLInputElement;
     fireEvent.change(date, { target: { value: '31/02/2031' } });
     fireEvent.blur(date);
-    fireEvent.submit(date.closest('form')!);
+    fireEvent.click(screen.getByRole('button', { name: 'reschedule_send' }));
     expect(onSchedule).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('schedule_send_invalid');
+    expect(date.checkValidity()).toBe(false);
   });
 
   it('refuses a time in the past and says why', () => {

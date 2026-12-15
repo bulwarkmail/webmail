@@ -71,7 +71,7 @@ export const DateTimeField = forwardRef<HTMLInputElement, DateTimeFieldProps>(fu
 
   const update = (date: string, time: string) => {
     const cleared = !date && !!parts.date;
-    const next = { date, time: cleared ? "" : date && !time && !parts.date ? defaultTime : time };
+    const next = { date, time: cleared ? "" : date && !time ? defaultTime : time };
     setParts(next);
     const composed = next.date && next.time ? next.date + "T" + next.time : "";
     if (composed === value) return;
@@ -89,7 +89,7 @@ export const DateTimeField = forwardRef<HTMLInputElement, DateTimeFieldProps>(fu
         value={parts.date}
         onChange={(date) => update(date, parts.time)}
         onInvalidChange={setTyping}
-        incomplete={!parts.date !== !parts.time}
+        incomplete={!parts.date && !!parts.time}
         required={required}
         disabled={disabled}
         placeholder={datePlaceholder}

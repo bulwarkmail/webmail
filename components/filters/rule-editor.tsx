@@ -1019,8 +1019,7 @@ export function RuleEditor({
               <ChevronDown className={cn("w-4 h-4 transition-transform", moreOpen && "rotate-180")} aria-hidden="true" />
               {tEditor("more_options")}
             </button>
-            {moreOpen && (
-              <div id="rule-more-options" className="space-y-3 ps-5">
+            <div id="rule-more-options" hidden={!moreOpen} className="space-y-3 ps-5">
                 <label className="flex items-center gap-2.5 text-sm text-foreground cursor-pointer">
                   <input
                     type="checkbox"
@@ -1085,7 +1084,6 @@ export function RuleEditor({
                   {tEditor("skip_rule")}
                 </label>
               </div>
-            )}
           </section>
         </div>
       </Dialog>

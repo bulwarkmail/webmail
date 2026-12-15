@@ -63,7 +63,6 @@ export function ScheduleSendDialog({
   const timeFormat = useSettingsStore((state) => state.timeFormat);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
-  const [incomplete, setIncomplete] = useState(false);
   const fieldRef = useRef<HTMLInputElement>(null);
   const initialTime = initialDate?.getTime();
 
@@ -105,8 +104,7 @@ export function ScheduleSendDialog({
       initialFocus={fieldRef}
       onSubmit={(e) => {
         e.preventDefault();
-        if (incomplete) setError(t("schedule_send_invalid"));
-        else scheduleAt(value);
+        scheduleAt(value);
       }}
       footer={
         <>
@@ -138,7 +136,6 @@ export function ScheduleSendDialog({
         aria-invalid={!!error}
         value={value}
         defaultTime="08:00"
-        onIncompleteChange={setIncomplete}
         onChange={(next) => {
           setValue(next);
           setError("");

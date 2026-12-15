@@ -91,6 +91,19 @@ describe('ContactForm', () => {
     expect(screen.getByText('more_fields')).toBeInTheDocument();
   });
 
+  it('keeps a contact with an anniversary it cannot read from saving without it', async () => {
+    const onSave = vi.fn();
+    render(<ContactForm contact={existingContact} onSave={onSave} onCancel={vi.fn()} />);
+    fireEvent.click(screen.getByText('anniversary_birth'));
+    const date = screen.getByLabelText('anniversary_date');
+    fireEvent.change(date, { target: { value: '31/31/1990' } });
+    fireEvent.blur(date);
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await Promise.resolve();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(date).toHaveFocus();
+  });
+
   it('adds a field from its link and focuses it', () => {
     render(<ContactForm onSave={vi.fn()} onCancel={vi.fn()} />);
     fireEvent.click(screen.getByText('note'));

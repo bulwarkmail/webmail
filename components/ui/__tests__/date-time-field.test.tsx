@@ -70,6 +70,15 @@ describe('DateTimeField: date and time in the app settings', () => {
     expect(date().checkValidity()).toBe(true);
   });
 
+  it('gives a date whose time is cleared its starting time again', () => {
+    useSettingsStore.setState({ dateLocale: 'iso', timeFormat: '24h' });
+    render(<Harness initial="2026-11-05T16:30" />);
+    fireEvent.change(time(), { target: { value: '' } });
+    fireEvent.blur(time());
+    expect(value()).toBe('2026-11-05T09:00');
+    expect(date().checkValidity()).toBe(true);
+  });
+
   it('follows a new value from outside', () => {
     useSettingsStore.setState({ dateLocale: 'iso', timeFormat: '24h' });
     const { rerender } = render(<DateTimeField aria-label="Send at" value="2026-11-05T16:30" />);

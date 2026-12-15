@@ -46,6 +46,11 @@ export function useDateText() {
   }, [dateLocale, locale]);
 }
 
+export function invalidDateField(root: ParentNode | null | undefined): HTMLInputElement | null {
+  const fields = root ? Array.from(root.querySelectorAll<HTMLInputElement>("input[data-date-field]")) : [];
+  return fields.find((field) => field.validity.customError) ?? null;
+}
+
 export interface DateFieldProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type" | "min" | "max"> {
   /** "yyyy-MM-dd", or "" for no date. Leave out to let the field keep its own. */
@@ -93,7 +98,15 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const invalid = draft !== null && !empty ? read(draft) === null : empty && !clearable && hasDate;
   const pickerId = (id ?? name ?? "date") + "-picker";
 
+  const committed = useRef(value);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== committed.current) setDraft(null);
+  }
+
   const commit = (next: string) => {
+    committed.current = next;
     if (next === value) return;
     if (controlled === undefined) setOwn(next);
     onChange?.(next);
@@ -150,6 +163,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
         }}
         id={id}
         type="text"
+        data-date-field=""
         autoComplete="off"
         spellCheck={false}
         dir="ltr"
