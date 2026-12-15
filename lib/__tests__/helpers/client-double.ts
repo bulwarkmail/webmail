@@ -215,6 +215,7 @@ const ASYNC_DEFAULTS: { [K in AsyncKey]: (() => Awaited<ReturnType<IJMAPClient[K
   importUploadedEmails: undefined,
   listAllFileNodes: undefined,
   listAllFileNodesAcrossAccounts: undefined,
+  listAllFileNodesWithCoverage: undefined,
   listArchivedEmails: undefined,
   listFileNodes: undefined,
   listPrincipals: undefined,

@@ -268,6 +268,22 @@ function isCrossAccountId(id: string | null): boolean {
   return id != null && id.includes(':');
 }
 
+/** Every account's files, with the accounts that answered (by their nodes, for a client that doesn't say). */
+async function listAcrossAccounts(client: IJMAPClient): Promise<{ nodes: FileNode[]; answered: Set<string> }> {
+  if (typeof client.listAllFileNodesWithCoverage === 'function') {
+    const { nodes, answeredAccountIds } = await client.listAllFileNodesWithCoverage();
+    return { nodes, answered: new Set(answeredAccountIds) };
+  }
+  const nodes = await client.listAllFileNodesAcrossAccounts();
+  return { nodes, answered: new Set(nodes.map(n => splitScopedId(n.id)?.accountId ?? '').filter(Boolean)) };
+}
+
+/** The shared accounts that offer files in this session, or null when the client can't say. */
+function sharedFileAccountIds(client: IJMAPClient): Set<string> | null {
+  if (typeof client.getSharedAccounts !== 'function') return null;
+  return new Set(client.getSharedAccounts().filter(a => !a.isPrimary && a.capabilities.filenode).map(a => a.id));
+}
+
 // Files shared with the user on their own, outside any folder shared with
 // them, have no folder to be listed in. Each owner's are listed on one page,
 // "<owner>:*": JMAP ids never contain "*", so the page can't be taken for a
@@ -1017,9 +1033,10 @@ export const useFileStore = create<FileState>((set, get) => ({
       // the JMAP FileNode spec intends (issue #379). When browsing inside a
       // folder shared by another principal (namespaced id), pull the tree
       // across all accessible accounts so the shared subtree is visible.
-      const allNodes = isCrossAccountId(parentId)
-        ? await client.listAllFileNodesAcrossAccounts()
-        : await client.listAllFileNodes();
+      const listing = isCrossAccountId(parentId)
+        ? await listAcrossAccounts(client)
+        : { nodes: await client.listAllFileNodes(), answered: new Set<string>() };
+      const allNodes = listing.nodes;
       const owner = sharedFilesOwner(parentId);
       // The trash and what is in it stay out of every listing but its own.
       const trash = findTrashFolder(allNodes);
@@ -1063,9 +1080,14 @@ export const useFileStore = create<FileState>((set, get) => ({
       const names = new Map(allNodes.filter(n => !inTrash.has(n.id)).map(n => [n.id, n.name]));
       // Only what this listing covers: the own account's files are listed
       // here, a shared account's only across accounts and only when it
-      // answered. A shared account that failed once lost its recent files.
-      const listedShares = new Set(allNodes.map(n => splitScopedId(n.id)?.accountId).filter(Boolean));
-      const listed = (id: string) => !isCrossAccountId(id) || listedShares.has(splitScopedId(id)?.accountId);
+      // answered (with files or without). A shared account that failed once
+      // lost its recent files. One no longer in the session is gone.
+      const shares = sharedFileAccountIds(client);
+      const listed = (id: string) => {
+        if (!isCrossAccountId(id)) return true;
+        const account = splitScopedId(id)?.accountId ?? '';
+        return (shares !== null && !shares.has(account)) || listing.answered.has(account);
+      };
       const prunedRecent = recentFiles.filter(r => !listed(r.id) || names.has(r.id))
         .map(r => (!names.has(r.id) || names.get(r.id) === r.name ? r : { ...r, name: names.get(r.id) ?? r.name }));
       if (prunedRecent.length !== recentFiles.length || prunedRecent.some((r, i) => r !== recentFiles[i])) {

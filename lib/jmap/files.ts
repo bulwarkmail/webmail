@@ -187,15 +187,24 @@ export class FileSteps {
    * node are marked `discoverableOnly`. Mirrors getAllCalendars().
    */
   async listAllFileNodesAcrossAccounts(): Promise<FileNode[]> {
+    return (await this.listAllFileNodesWithCoverage()).nodes;
+  }
+  /**
+   * listAllFileNodesAcrossAccounts, with the accounts that answered: one that
+   * answered with nothing holds nothing, one that failed says nothing.
+   */
+  async listAllFileNodesWithCoverage(): Promise<{ nodes: FileNode[]; answeredAccountIds: string[] }> {
     const primaryId = this.c.api.getFilesAccountId();
     const accountIds = this.getFilesCapableAccountIds();
     const all: FileNode[] = [];
+    const answered: string[] = [];
 
     for (const accountId of accountIds) {
       const isPrimary = accountId === primaryId;
       const account = this.c.accounts[accountId];
       try {
         const nodes = await this.#fetchAllFileNodes(accountId);
+        answered.push(accountId);
         for (const node of nodes) {
           const wire = fromWireFileNode(node);
           all.push({
@@ -212,12 +221,15 @@ export class FileSteps {
         }
       } catch (error) {
         // A shared account whose shares hold no files: nothing there.
-        if (!isPrimary && deniesAccountAccess(error)) continue;
+        if (!isPrimary && deniesAccountAccess(error)) {
+          answered.push(accountId);
+          continue;
+        }
         console.error(`[Files] Failed to fetch FileNodes for account ${accountId}:`, error);
       }
     }
 
-    return all;
+    return { nodes: all, answeredAccountIds: answered };
   }
   /**
    * Add, update, or remove a principal's rights on a FileNode (file or folder).

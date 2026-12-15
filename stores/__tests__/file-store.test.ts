@@ -1124,6 +1124,28 @@ describe('file-store actions by id', () => {
     expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['owner:p', 'r']);
   });
 
+  it("drops a shared account's recent files when it answered without them, or left the session", async () => {
+    const client = makeMockClient([file('r', 'report.txt', null)]);
+    const share = (id: string) => ({ id, name: id, isPrimary: false, capabilities: { mail: false, sieve: false, calendars: false, contacts: false, filenode: true } });
+    Object.assign(client, {
+      getSharedAccounts: () => [{ ...share('acct'), isPrimary: true }, share('owner'), share('other')],
+      // "other" answers with no files at all; "owner" fails.
+      listAllFileNodesWithCoverage: async () => ({ nodes: [{ ...file('r', 'report.txt', null) }], answeredAccountIds: ['acct', 'other'] }),
+    });
+    useFileStore.getState().initClient(client);
+    useFileStore.setState({ recentFiles: [
+      { name: 'plan.txt', id: 'owner:p', timestamp: 4 },
+      { name: 'gone.txt', id: 'other:gone', timestamp: 3 },
+      { name: 'old.txt', id: 'revoked:o', timestamp: 2 },
+      { name: 'report.txt', id: 'r', timestamp: 1 },
+    ] });
+    // The own account's listing already drops the account that left the session.
+    await useFileStore.getState().navigate(null);
+    expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['owner:p', 'other:gone', 'r']);
+    await useFileStore.getState().navigate('other:x', 'x');
+    expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['owner:p', 'r']);
+  });
+
   it('forgets a recent file', () => {
     useFileStore.setState({ recentFiles: [{ name: 'x', id: '1', timestamp: 1 }, { name: 'y', id: '2', timestamp: 2 }] });
     useFileStore.getState().removeRecentFile('1');
