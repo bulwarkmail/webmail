@@ -130,17 +130,16 @@ export function useMailSearch({
     }
   };
 
-  // The box hands over its text when focus leaves it. An emptied box with no
-  // filter left is no search: setting only the text kept the results on
-  // screen as if they were the folder ("This mailbox is empty"), and the
-  // focus leaving for the list's "Clear search" removed that button before
-  // its click landed.
+  // The box hands over its text when focus leaves it. A box emptied by hand
+  // with no filter left keeps the search in force until Enter, Escape, its
+  // clear button or the list's "Clear search": focus leaves it on the way to
+  // a result, a folder or that button, and ending the search there loaded
+  // the folder under the click (two list requests for a folder switch, and
+  // the button gone before its click landed). With a filter set the text is
+  // handed over, as the filter search reads it.
   const handleSearchQueryChange = (query: string) => {
     const state = useEmailStore.getState();
-    if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) {
-      void handleClearSearch();
-      return;
-    }
+    if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) return;
     setSearchQuery(query);
   };
 

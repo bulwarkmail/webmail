@@ -159,18 +159,21 @@ describe('searching in Mountain View while a message is open', () => {
   });
 });
 
-// The box hands over an emptied query when focus leaves it, as it does on
-// the way to the list's "Clear search". That is leaving the search: the
-// folder comes back instead of the results staying as if they were it.
+// The box hands over an emptied query when focus leaves it, on the way to
+// a result, a folder or the list's "Clear search". With nothing else
+// narrowing the list the search stays in force: ending it there loaded the
+// folder under the click (two list requests for a folder switch), and on a
+// phone cleared the search behind the open search panel.
 describe('emptying the search box', () => {
-  it('reloads the folder when nothing else narrows the list', async () => {
+  it('keeps the search in force when focus leaves the emptied box', async () => {
     useEmailStore.setState({ selectedEmail: null, searchQuery: 'nohits', emails: [] } as never);
     render(<MailApp />);
     const fetchEmails = useEmailStore.getState().fetchEmails as ReturnType<typeof vi.fn>;
     fetchEmails.mockClear();
     fireEvent.click(screen.getByText('stub emptied box'));
-    await waitFor(() => expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'inbox'));
-    expect(useEmailStore.getState().searchQuery).toBe('');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(fetchEmails).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().searchQuery).toBe('nohits');
   });
 
   it('keeps the filtered search when a filter is still set', async () => {

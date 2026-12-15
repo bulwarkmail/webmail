@@ -186,6 +186,8 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
             onClear();
           }}
           clearLabel={t("clear_search")}
+          // A search still in force can be left from here with the text gone.
+          alwaysShowClear={!!value}
           trailing={trailing}
           role="combobox"
           aria-expanded={showDropdown}

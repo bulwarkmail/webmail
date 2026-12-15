@@ -264,6 +264,14 @@ describe('SearchBox draft', () => {
     expect(onClear).not.toHaveBeenCalled();
   });
 
+  it('offers its clear button while a search is in force, with the text deleted by hand', () => {
+    const onClear = vi.fn();
+    render(<Harness initial="invoice" onClear={onClear} />);
+    fireEvent.change(input(), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('search-clear'));
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing on Enter in an empty box when no search is in force', () => {
     const onClear = vi.fn();
     render(<Harness onClear={onClear} />);
