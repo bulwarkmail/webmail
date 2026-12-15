@@ -71,9 +71,22 @@ export function useMailHistory({
   navRestoreStateRef.current.selectedEmailKey = selectedEmail ? emailKeyFor(selectedEmail) : null;
   navRestoreStateRef.current.conversationThreadId = conversationThread?.threadId ?? null;
 
+  const navRestoreSeqRef = useRef(0);
   const handleNavRestore = useCallback(async (state: NavSnapshot) => {
     const ctx = navRestoreStateRef.current;
     let restoredEmails = ctx.emails;
+    // A restore waits for its folder and message. Another Back or Forward,
+    // or a folder or message picked meanwhile, is what the user wants now:
+    // the restore stops there instead of overriding it when its answer comes.
+    const restoreSeq = ++navRestoreSeqRef.current;
+    const shownNow = () => {
+      const { selectedMailbox: mailboxNow, selectedEmail: emailNow } = useEmailStore.getState();
+      return { mailbox: mailboxNow, email: emailNow ? emailKeyFor(emailNow) : null };
+    };
+    const stillWanted = (before: ReturnType<typeof shownNow>) => {
+      const after = shownNow();
+      return restoreSeq === navRestoreSeqRef.current && after.mailbox === before.mailbox && after.email === before.email;
+    };
 
     // Restore sidebar overlay state.
     setSidebarOpen(state.sidebarOpen);
@@ -113,22 +126,26 @@ export function useMailHistory({
       selectMailbox(SCHEDULED_MAILBOX_ID);
       selectEmail(null);
       if (ctx.client) {
+        const before = shownNow();
         try {
           await fetchScheduledEmails(ctx.client);
           restoredEmails = useEmailStore.getState().scheduledEmails;
         } catch (error) {
           debug.error('Failed to fetch scheduled emails on history restore:', error);
         }
+        if (!stillWanted(before)) return;
       }
     } else if (state.mailboxId && state.mailboxId !== ctx.selectedMailbox) {
       setScheduledView(false);
       selectMailbox(state.mailboxId);
       if (ctx.client) {
+        const before = shownNow();
         try {
           await fetchEmails(ctx.client, state.mailboxId);
         } catch (error) {
           debug.error('Failed to fetch emails on history restore:', error);
         }
+        if (!stillWanted(before)) return;
       }
     }
 
@@ -159,8 +176,9 @@ export function useMailHistory({
           // a list that mixes accounts is not asked for by its id alone.
           try {
             const { client: source, accountId } = resolveEmailBlobContext(null, ctx.client);
+            const before = shownNow();
             const fullEmail = source ? await source.getEmail(state.emailId, accountId) : null;
-            if (fullEmail) selectEmail(fullEmail);
+            if (fullEmail && stillWanted(before)) selectEmail(fullEmail);
           } catch (error) {
             debug.error('Failed to fetch email on history restore:', error);
           }

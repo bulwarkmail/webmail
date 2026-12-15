@@ -170,6 +170,35 @@ describe('Back to a history entry in the standard layout', () => {
   });
 });
 
+describe('Back to an entry of another folder', () => {
+  it('leaves the message picked while the folder loaded in the reader', async () => {
+    // The folder of the entry loads until let go; the restore holds the store's action of the first render.
+    let releaseFolder: () => void = () => {};
+    useEmailStore.setState({
+      fetchEmails: vi.fn((_client: unknown, mailboxId?: string) => (mailboxId === 'b'
+        ? new Promise<void>((resolve) => { releaseFolder = resolve; })
+        : Promise.resolve())),
+    } as never);
+    await mount();
+    const picked = { ...own, id: 'epicked', subject: 'Picked meanwhile' };
+    getEmail.mockImplementation(async (id: string) => (id === picked.id ? { ...picked, bodyValues: {} } : own));
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate', {
+        state: { __mailNav: { mailboxId: 'b', emailId: ID, emailKey: ID, login: 'login-a', threadId: null, composerOpen: false, sidebarOpen: false, navId: 98 } },
+      }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    act(() => { useEmailStore.getState().selectEmail(picked as never); });
+    const asked = getEmail.mock.calls.length;
+    await act(async () => {
+      releaseFolder();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(getEmail.mock.calls.slice(asked).map((call) => call[0])).not.toContain(ID);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('epicked');
+  });
+});
+
 describe('the address of an open message in the standard layout', () => {
   const open = async () => {
     useEmailStore.setState({ emails: [own], selectedEmail: own } as never);
