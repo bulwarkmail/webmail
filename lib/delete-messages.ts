@@ -121,7 +121,7 @@ export async function deleteMessages(o: {
   const rows = selectionRowCount(messages, keys.size, disableThreading);
   // Undo puts back what moved to the Trash and what left the Trash or Junk.
   const restore = trash.length + leave.length > 0 ? restoreBatchesFor([...trash, ...leave], client) : null;
-  const removed = leave.length > 0 ? t('notifications.removed_from_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
+  const removed = leave.length > 0 ? t('notifications.left_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
   const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
   o.beforeDelete?.();
   const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));

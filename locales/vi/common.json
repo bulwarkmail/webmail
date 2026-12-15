@@ -1620,7 +1620,7 @@
     "spam_own_copies": "{count, plural, other {Không báo cáo là thư rác: đây là thư bạn đã gửi.}}",
     "row_only_drafts": "{count, plural, other {Không thay đổi: đây là thư nháp. Mở Thư nháp để sửa.}}",
     "archive_own_copies": "{count, plural, other {Không lưu trữ: đây là thư bạn đã gửi, thư vẫn ở trong Đã gửi.}}",
-    "removed_from_folder": "{count, plural, other {Đã gỡ # thư khỏi {folder}. Thư vẫn ở trong thư mục còn lại.}}",
+    "left_folder": "{count, plural, other {Đã gỡ # thư khỏi {folder}. Thư vẫn ở trong thư mục còn lại.}}",
     "error_loading": "Không tải được email",
     "new_email": "Email mới",
     "new_email_from": "Từ {sender}",

@@ -1608,7 +1608,7 @@
     "spam_own_copies": "{count, plural, other {İstenmeyen olarak bildirilmedi: bu iletileri siz gönderdiniz.}}",
     "row_only_drafts": "{count, plural, other {Değiştirilmedi: bunlar taslak. Değiştirmek için Taslaklar'ı açın.}}",
     "archive_own_copies": "{count, plural, other {Arşivlenmedi: bu iletileri siz gönderdiniz, Gönderilenler'de kalıyorlar.}}",
-    "removed_from_folder": "{count, plural, other {# ileti {folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.}}",
+    "left_folder": "{count, plural, other {# ileti {folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.}}",
     "error_loading": "E-postalar yüklenemedi",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",

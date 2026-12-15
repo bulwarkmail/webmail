@@ -1608,7 +1608,7 @@
     "spam_own_copies": "{count, plural, other {未回報為垃圾郵件：這些是你寄出的郵件。}}",
     "row_only_drafts": "{count, plural, other {未變更：這些是草稿。請開啟草稿匣進行變更。}}",
     "archive_own_copies": "{count, plural, other {未封存：這些是你寄出的郵件，仍保留在寄件備份中。}}",
-    "removed_from_folder": "{count, plural, other {已從{folder}移出 # 封。仍保留在其他資料夾中。}}",
+    "left_folder": "{count, plural, other {已從{folder}移出 # 封。仍保留在其他資料夾中。}}",
     "error_loading": "無法載入郵件",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",

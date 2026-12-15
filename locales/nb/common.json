@@ -1608,7 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Ikke rapportert som søppelpost: du sendte denne meldingen selv.} other {Ikke rapportert som søppelpost: du sendte disse meldingene selv.}}",
     "row_only_drafts": "{count, plural, one {Ikke endret: dette er et utkast. Åpne Utkast for å endre det.} other {Ikke endret: dette er utkast. Åpne Utkast for å endre dem.}}",
     "archive_own_copies": "{count, plural, one {Ikke arkivert: du sendte denne meldingen selv, så den blir i Sendt.} other {Ikke arkivert: du sendte disse meldingene selv, så de blir i Sendt.}}",
-    "removed_from_folder": "{count, plural, one {Fjernet fra {folder}. Den blir i den andre mappen sin.} other {# fjernet fra {folder}. De blir i de andre mappene sine.}}",
+    "left_folder": "{count, plural, one {Fjernet fra {folder}. Den blir i den andre mappen sin.} other {# fjernet fra {folder}. De blir i de andre mappene sine.}}",
     "error_loading": "Kunne ikke laste inn e-poster",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",

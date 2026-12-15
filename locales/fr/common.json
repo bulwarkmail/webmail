@@ -1608,7 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Non signalé comme spam : vous avez envoyé ce message.} other {Non signalés comme spam : vous avez envoyé ces messages.}}",
     "row_only_drafts": "{count, plural, one {Inchangé : c'est un brouillon. Ouvrez Brouillons pour le modifier.} other {Inchangés : ce sont des brouillons. Ouvrez Brouillons pour les modifier.}}",
     "archive_own_copies": "{count, plural, one {Non archivé : vous avez envoyé ce message, il reste dans Envoyés.} other {Non archivés : vous avez envoyé ces messages, ils restent dans Envoyés.}}",
-    "removed_from_folder": "{count, plural, one {Retiré de {folder}. Il reste dans son autre dossier.} other {# retirés de {folder}. Ils restent dans leurs autres dossiers.}}",
+    "left_folder": "{count, plural, one {Retiré de {folder}. Il reste dans son autre dossier.} other {# retirés de {folder}. Ils restent dans leurs autres dossiers.}}",
     "error_loading": "Échec du chargement des emails",
     "new_email": "Nouvel email",
     "new_email_from": "De {sender}",

@@ -868,7 +868,7 @@
     "spam_own_copies": "{count, plural, other {ไม่ได้รายงานเป็นสแปม: คุณเป็นผู้ส่งอีเมลเหล่านี้เอง}}",
     "row_only_drafts": "{count, plural, other {ไม่ได้เปลี่ยนแปลง: นี่คือฉบับร่าง เปิดโฟลเดอร์ฉบับร่างเพื่อแก้ไข}}",
     "archive_own_copies": "{count, plural, other {ไม่ได้เก็บถาวร: คุณเป็นผู้ส่งอีเมลเหล่านี้เอง จึงยังอยู่ในโฟลเดอร์ส่งแล้ว}}",
-    "removed_from_folder": "{count, plural, other {นำ # ฉบับออกจาก {folder} แล้ว ยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}",
+    "left_folder": "{count, plural, other {นำ # ฉบับออกจาก {folder} แล้ว ยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}",
     "error_loading": "โหลดอีเมลไม่สำเร็จ",
     "new_email": "มีอีเมลใหม่",
     "new_email_from": "จาก {sender}",

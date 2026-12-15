@@ -8,6 +8,8 @@ import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
 import { deleteMessages } from '@/lib/delete-messages';
 import { useToastStore } from '../toast-store';
+import { createTranslator } from 'use-intl/core';
+import { loadCatalog } from '@/i18n/catalog';
 
 // A delete destroys a message only when the message is itself in Trash (or
 // in Junk with "Permanently delete spam" on). The list being Trash decided it
@@ -364,33 +366,46 @@ describe('the counters after a message leaves the Trash', () => {
   });
 });
 
-describe('what the question and the toast say about a message leaving the Trash', () => {
+// With the real catalogs: a key the catalog gets wrong (a second
+// notifications.removed_from_folder further down won) draws as its path.
+describe.each(['en', 'de'])('what the question and the toast say about a message leaving the Trash (%s)', (locale) => {
   const both = (id: string) => ({ ...message(id, 'trash'), mailboxIds: { trash: true, inbox: true } } as Email);
   const run = async (emails: Email[]) => {
     useToastStore.setState({ toasts: [] });
     useSettingsStore.setState({ confirmBulkDelete: true } as never);
     view('trash', emails);
+    const messages = await loadCatalog(locale);
+    // As IntlProvider draws a key it can't format: its path.
+    const make = (namespace?: string) => createTranslator({
+      locale, messages, namespace: namespace as never, onError: () => {},
+      getMessageFallback: ({ namespace: ns, key }) => (ns ? `${ns}.${key}` : key),
+    }) as unknown as (key: string, values?: Record<string, unknown>) => string;
     const asked: { title: string; message: string }[] = [];
-    const t = ((key: string, values?: Record<string, unknown>) => (values?.folder ? `${key}(${values.count},${values.folder})` : key)) as never;
     await deleteMessages({
-      client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never, t, tRemove: ((key: string, values?: Record<string, unknown>) => (values?.folder ? `${key}(${values.count},${values.folder})` : key)) as never,
+      client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never, t: make() as never, tRemove: make('remove_questions') as never,
       confirm: async (question) => { asked.push(question as never); return true; },
     });
-    return { asked, toasts: useToastStore.getState().toasts };
+    return { asked, toasts: useToastStore.getState().toasts, expect: make() };
   };
+  const isWords = (text: string | undefined) => !!text && !/\b(notifications|remove_questions)\./.test(text);
 
   it('says it leaves the Trash and stays in its other folder', async () => {
-    const { asked, toasts } = await run([both('a'), both('b')]);
-    expect(asked[0].message).toContain('leave_line(2,trash)');
-    expect(toasts.some((toast) => toast.title === 'notifications.removed_from_folder(2,trash)')).toBe(true);
-    expect(toasts.some((toast) => /to_trash|moved_to_trash/.test(toast.title))).toBe(false);
+    const { asked, toasts, expect: t } = await run([both('a'), both('b')]);
+    expect(asked[0].message).toContain(t('remove_questions.leave_line', { count: 2, folder: 'trash' }));
+    const title = t('notifications.left_folder', { count: 2, folder: 'trash' });
+    expect(isWords(title)).toBe(true);
+    expect(title).toContain('trash');
+    expect(toasts.map((toast) => toast.title)).toContain(title);
+    expect(toasts.every((toast) => isWords(toast.title))).toBe(true);
   });
 
   it('says both when some move to the Trash and some leave it', async () => {
-    const { asked, toasts } = await run([both('a'), message('c', 'inbox')]);
-    expect(asked[0].message).toContain('leave_line(1,trash)');
-    const shown = toasts.find((toast) => toast.message?.includes('notifications.removed_from_folder(1,trash)'));
-    expect(shown).toBeDefined();
+    const { asked, toasts, expect: t } = await run([both('a'), message('c', 'inbox')]);
+    expect(asked[0].message).toContain(t('remove_questions.leave_line', { count: 1, folder: 'trash' }));
+    const line = t('notifications.left_folder', { count: 1, folder: 'trash' });
+    expect(isWords(line)).toBe(true);
+    expect(toasts.some((toast) => toast.message?.includes(line))).toBe(true);
+    expect(toasts.every((toast) => isWords(toast.title) && (toast.message === undefined || isWords(toast.message)))).toBe(true);
   });
 });
 

@@ -262,7 +262,7 @@ export function useEmailActions({
       if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete))) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
-            : leaving ? t('notifications.removed_from_folder', { count: 1, folder: leaving.name })
+            : leaving ? t('notifications.left_folder', { count: 1, folder: leaving.name })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(client, restore, undo, undefined, reopen),
         );
@@ -339,7 +339,7 @@ export function useEmailActions({
       if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
-            : leaving ? t('notifications.removed_from_folder', { count: 1, folder: leaving.name })
+            : leaving ? t('notifications.left_folder', { count: 1, folder: leaving.name })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(client, restorePoints, undo, undefined, restore),
         );

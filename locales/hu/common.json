@@ -1608,7 +1608,7 @@
     "spam_own_copies": "{count, plural, other {Nem jelentetted levélszemétként: ezeket te küldted.}}",
     "row_only_drafts": "{count, plural, other {Nem változott: ezek piszkozatok. A módosításhoz nyisd meg a Piszkozatokat.}}",
     "archive_own_copies": "{count, plural, other {Nem archiváltad: ezeket te küldted, ezért az Elküldöttekben maradnak.}}",
-    "removed_from_folder": "{count, plural, other {# eltávolítva innen: {folder}. A másik mappájában marad.}}",
+    "left_folder": "{count, plural, other {# eltávolítva innen: {folder}. A másik mappájában marad.}}",
     "error_loading": "Nem sikerült betölteni az e-maileket",
     "new_email": "Új e-mail",
     "new_email_from": "{sender} feladótól",
