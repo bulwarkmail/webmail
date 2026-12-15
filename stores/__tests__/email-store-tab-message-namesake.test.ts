@@ -118,7 +118,9 @@ describe('Pro message tab of an own message while another account\'s folder is l
   });
 
   it('Delete forever (own message in Trash) does not destroy the group mailbox\'s same-id message', async () => {
-    await useEmailStore.getState().deleteEmail(client, tabEmail.id, true, emailKeyFor(tabEmail), sourceOf(tabEmail));
+    // In the own Trash (b), whose raw id is the group's Trash too.
+    const inTrash = { ...tabEmail, mailboxIds: { b: true } } as typeof tabEmail;
+    await useEmailStore.getState().deleteEmail(client, inTrash.id, true, emailKeyFor(inTrash), sourceOf(inTrash));
     expect(client.deleteEmail).toHaveBeenCalledTimes(1);
     for (const call of client.deleteEmail.mock.calls) {
       expect(call[1]).not.toBe(GROUP);

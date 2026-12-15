@@ -111,7 +111,8 @@ describe('single message leaving the list', () => {
 
   it('permanent delete takes the message out of its folders only', async () => {
     useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-    await useEmailStore.getState().deleteEmail(client, 'e1');
+    // Its question said "forever" (forceDelete): the store destroys only then.
+    await useEmailStore.getState().deleteEmail(client, 'e1', true);
     expect(client.deleteEmail).toHaveBeenCalledWith('e1', undefined);
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['e2', 'e3']);
     expect(useEmailStore.getState().selectedEmail?.id).toBe('e2');
