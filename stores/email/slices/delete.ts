@@ -11,10 +11,10 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
-import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts } from "@/stores/email/counters";
+import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, countOut, knownMessages, movedCounts, patchViewedFolders } from "@/stores/email/counters";
 import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
-import { inAccountFolder, isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
+import { inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
 import type { SourceBatch} from "@/stores/email/source-batches";
 import { NOT_IN_LIST, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceBatchMailboxes } from "@/stores/email/source-batches";
@@ -158,18 +158,26 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     const ids = [...new Set(rows.map(e => e.id))];
     if (emailHooks.onBeforeEmailDelete.size > 0
       && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: ids, permanent: false }))) return false;
-    const groups = new Map<string, { client: IJMAPClient; accountId: string | undefined; folder: Mailbox; ids: string[] }>();
+    // The login on screen now, whose folder list holds the unstamped rows' counters.
+    const browsed = get().viewingAccountId;
+    // By the message's own login (its stamp, else the browsed one:
+    // resolveEmailActionContext), account and folder. Logins on different
+    // servers repeat account, message and folder ids, so a group is told
+    // apart by its client, and sent through it.
+    const groups: Array<{ client: IJMAPClient; accountId: string | undefined; folder: Mailbox; ids: string[] }> = [];
     for (const { row, folder } of leaving) {
       const context = resolveEmailActionContext(row, client);
       const owner = folder.isShared ? folder.accountId : context.accountId;
-      const key = `${context.client.getAccountId?.() ?? ''}|${owner ?? ''}|${folder.id}`;
-      const group = groups.get(key) ?? { client: context.client, accountId: owner, folder, ids: [] };
+      let group = groups.find(g => g.client === context.client && g.accountId === owner && g.folder.id === folder.id);
+      if (!group) {
+        group = { client: context.client, accountId: owner, folder, ids: [] };
+        groups.push(group);
+      }
       group.ids.push(row.id);
-      groups.set(key, group);
     }
     try {
-      for (const group of groups.values()) {
-        await resolveActionClient(group.client).removeEmailsFromMailbox(group.ids, jmapIdOf(group.folder), group.accountId);
+      for (const group of groups) {
+        await group.client.removeEmailsFromMailbox(group.ids, jmapIdOf(group.folder), group.accountId);
       }
     } catch (error) {
       setHere({ error: error instanceof Error ? error.message : 'Failed to delete emails', isLoading: false });
@@ -177,16 +185,27 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     }
     const gone = new Set(rows.map(emailKeyFor));
     const leftFrom = new Map(leaving.map(l => [emailKeyFor(l.row), l.folder.id]));
-    setHere((state) => ({
-      // Each leaves its folder's counters as it leaves the folder; its other folder keeps it.
-      ...applyBatchMailboxCounterUpdate(state, rows, (mb, group) => {
+    setHere((state) => {
+      // Each leaves its folder's counters as it leaves the folder; its other
+      // folder keeps it. A stamped row's in its own login's list, an
+      // unstamped one's in the list of the login browsed (patchViewedFolders).
+      const staying = knownMessages(state).filter(e => !gone.has(emailKeyFor(e)));
+      const countFor = (group: Email[]) => (mb: Mailbox) => {
         const out = group.filter(e => leftFrom.get(emailKeyFor(e)) === mb.id);
-        return out.length > 0 ? countOut(mb, out, knownMessages(state).filter(e => !gone.has(emailKeyFor(e)))) : mb;
-      }),
+        return out.length > 0 ? countOut(mb, out, staying) : mb;
+      };
+      const stamped = rows.filter(e => e.sourceClientAccountId);
+      const unstamped = rows.filter(e => !e.sourceClientAccountId);
+      let lists: Pick<EmailStore, 'mailboxes' | 'accountMailboxes'> = { mailboxes: state.mailboxes, accountMailboxes: state.accountMailboxes };
+      if (stamped.length > 0) lists = { ...lists, ...applyBatchMailboxCounterUpdate(lists, stamped, (mb, group) => countFor(group)(mb)) };
+      if (unstamped.length > 0) lists = { ...lists, ...patchViewedFolders(lists, browsed, countFor(unstamped)) };
+      return {
+      ...lists,
       emails: state.emails.filter(e => !gone.has(emailKeyFor(e))),
       selectedEmailKeys: named ? new Set([...state.selectedEmailKeys].filter(key => !gone.has(key))) : new Set(),
       ...(state.selectedEmail && gone.has(emailKeyFor(state.selectedEmail)) ? { selectedEmail: null } : {}),
-    }));
+      };
+    });
     void emailHooks.onAfterEmailDelete.emit({ emailIds: ids, permanent: false });
     return true;
   }
@@ -345,7 +364,12 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           setHere((state) => ({
             ...withoutRows(state, target.isTarget),
             // Out of that folder's counters only; its other folder keeps it.
-            ...(target.row ? applyMailboxCounterUpdate(state, target.row, (mb) => (mb.id === leave.id ? countOut(mb, [target.row!], knownMessages(state).filter(e => !target.isTarget(e))) : mb)) : {}),
+            // An unstamped row's counters are in the browsed login's list.
+            ...(target.row ? (() => {
+              const row = target.row!;
+              const adjust = (mb: Mailbox) => (mb.id === leave.id ? countOut(mb, [row], knownMessages(state).filter(e => !target.isTarget(e))) : mb);
+              return row.sourceClientAccountId ? applyMailboxCounterUpdate(state, row, adjust) : patchViewedFolders(state, state.viewingAccountId, adjust);
+            })() : {}),
           }));
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
           return true;

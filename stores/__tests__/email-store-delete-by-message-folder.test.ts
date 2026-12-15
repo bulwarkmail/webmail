@@ -16,7 +16,7 @@ import { useToastStore } from '../toast-store';
 // destroyed them all with no Undo. Through the real store action and the
 // client's real requests.
 
-type Args = { accountId: string; destroy?: string[]; update?: Record<string, { mailboxIds?: Record<string, boolean> }> };
+type Args = { server?: string; accountId: string; destroy?: string[]; update?: Record<string, { mailboxIds?: Record<string, boolean> }> };
 const SERVER = 'https://folders.example.invalid';
 
 const folder = (id: string, role: string | undefined): Mailbox => ({
@@ -53,12 +53,12 @@ beforeEach(() => {
   refuseDestroy = false;
   client = JMAPClient.withBearer(SERVER, 'synthetic', 'me@example.invalid');
   Object.assign(client, { accountId: 'c', apiUrl: `${SERVER}/jmap` });
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
     const methodResponses = body.methodCalls.map(([method, args, tag]) => {
       if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: args.accountId === 'd' ? GROUP_RAW : useEmailStore.getState().mailboxes }, tag];
       if (method === 'Email/set') {
-        sets.push(args);
+        sets.push({ ...args, server: new URL(url).origin });
         if (refuseDestroy && args.destroy) {
           return [method, { accountId: args.accountId, notDestroyed: Object.fromEntries(args.destroy.map((id) => [id, { type: 'forbidden', description: 'Not allowed' }])) }, tag];
         }
@@ -291,6 +291,56 @@ describe('a question open while a message reaches Trash', () => {
 // Taken out of the Trash on screen, a message stays in its other folder: the
 // question and the toast said "moves to the trash" and "Moved to Trash".
 // The Trash's counters lost nothing until the next folder refresh.
+// Two logins on two servers that reuse ids (Stalwart's short ids): both
+// accounts are "c". With the second login browsed in the sidebar, "All Trash"
+// sent the first login's take-out to the second server.
+describe('two logins whose ids repeat', () => {
+  const OTHER = 'https://other.example.invalid';
+  let other: JMAPClient;
+  beforeEach(() => {
+    other = JMAPClient.withBearer(OTHER, 'synthetic', 'you@example.invalid');
+    Object.assign(other, { accountId: 'c', apiUrl: `${OTHER}/jmap` });
+    useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'other' ? other : client) } as never);
+  });
+  const both = (id: string, login: string) => ({
+    ...message(id, 'trash'), threadId: id, mailboxIds: { trash: true, inbox: true }, sourceClientAccountId: login, sourceAccountId: 'c',
+  } as Email);
+  const outBy = () => sets.flatMap((s) => Object.entries(s.update ?? {})
+    .filter(([, patch]) => (patch as Record<string, unknown>)['mailboxIds/trash'] === null)
+    .map(([id]) => `${s.server}:${id}`)).sort();
+
+  it('in All Trash, sends each take-out to the message\'s own login, whatever login is browsed', async () => {
+    const rows = [both('x', 'me'), both('y', 'other')];
+    useEmailStore.setState({
+      viewingAccountId: 'other', isUnifiedView: true, unifiedRole: 'trash', selectedMailbox: '__unified_trash__',
+      accountMailboxes: { 'me|c': FOLDERS, 'other|c': FOLDERS, other: FOLDERS },
+      emails: rows, selectedEmailKeys: new Set(rows.map(emailKeyFor)), searchQuery: '', searchMailboxId: '',
+    } as never);
+    await useEmailStore.getState().batchDelete(client);
+    expect(outBy()).toEqual([`${SERVER}:x`, `${OTHER}:y`].sort());
+    expect(destroyed()).toEqual([]);
+  });
+
+  it.each([['batch', false], ['single', true]])('browsing the second login\'s Trash, counts the message out of that login\'s Trash (%s)', async (_name, single) => {
+    const counted = (total: number) => FOLDERS.map((f) => (f.id === 'trash' ? { ...f, totalEmails: total, unreadEmails: 0, totalThreads: total, unreadThreads: 0 } : f));
+    const row = { ...message('z', 'trash'), threadId: 'z', mailboxIds: { trash: true, inbox: true } } as Email;
+    useEmailStore.setState({
+      viewingAccountId: 'other', selectedMailbox: 'trash', mailboxes: counted(5), accountMailboxes: { other: counted(5) },
+      emails: [row], selectedEmailKeys: new Set([emailKeyFor(row)]), searchQuery: '', searchMailboxId: '',
+    } as never);
+    if (single) {
+      useEmailStore.setState({ selectedEmailKeys: new Set() });
+      await useEmailStore.getState().deleteEmail(client, 'z', false, emailKeyFor(row));
+    } else {
+      await useEmailStore.getState().batchDelete(client);
+    }
+    expect(outBy()).toEqual([`${OTHER}:z`]);
+    const trashOf = (list: Mailbox[]) => list.find((f) => f.id === 'trash')!.totalEmails;
+    expect(trashOf(useEmailStore.getState().accountMailboxes.other)).toBe(4);
+    expect(trashOf(useEmailStore.getState().mailboxes)).toBe(5);
+  });
+});
+
 describe('the counters after a message leaves the Trash', () => {
   const counted = () => FOLDERS.map((f) => (f.id === 'trash' ? { ...f, totalEmails: 5, unreadEmails: 1, totalThreads: 5, unreadThreads: 1 } : { ...f, totalEmails: 3, unreadEmails: 1, totalThreads: 3, unreadThreads: 1 }));
   const unread = (id: string) => ({ ...message(id, 'trash'), threadId: id, keywords: {}, mailboxIds: { trash: true, inbox: true } } as Email);
