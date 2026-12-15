@@ -84,7 +84,3 @@ export async function revokeSelectedSessions(current: AdminSessionPayload, ids: 
   });
   return ended.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 }
-
-export async function endSessions(current: AdminSessionPayload, ids: string[]) {
-  return (await revokeSelectedSessions(current, ids)).map(row => row.id);
-}

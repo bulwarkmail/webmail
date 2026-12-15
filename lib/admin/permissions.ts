@@ -1,4 +1,4 @@
-import { evaluateWindow, type AccessWindow } from './access-window';
+import type { AccessWindow } from './access-window';
 import { isListedAdminAccount } from './admin-accounts';
 import { normalizeUrl } from './jmap-servers';
 
@@ -112,19 +112,6 @@ export function matchingGrants(policy: AccessPolicy, identity: AdminIdentity, no
     (grant.expires === undefined || grant.expires > now) && matches(grant, identity));
 }
 
-export function effectiveGrants(policy: AccessPolicy, identity: AdminIdentity, now: number) {
-  return matchingGrants(policy, identity, now).filter(grant => evaluateWindow(grant.window, now).allowed);
-}
-
 export function allowed(policy: AccessPolicy, grants: Assignment[], permission: Permission, target: ResourceScope) {
   return grants.some(grant => containsScope(grant.scope, target) && rolePermissions(policy, grant.role).includes(permission));
-}
-
-/** The grantor must retain each permission for the entire requested period and scope. */
-export function canDelegate(policy: AccessPolicy, grants: Assignment[], proposed: Assignment) {
-  const available = grants.filter(grant => (!grant.window || grant.window.mode === 'report') && containsScope(grant.scope, proposed.scope) &&
-    (grant.expires === undefined || (proposed.expires !== undefined && grant.expires >= proposed.expires)));
-  const requested = rolePermissions(policy, proposed.role);
-  return requested.length > 0 && (['roles.create', ...requested] as Permission[]).every(permission =>
-    available.some(grant => rolePermissions(policy, grant.role).includes(permission)));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowed, canDelegate, effectiveGrants, type AccessPolicy, type Assignment } from '../permissions';
+import { allowed, matchingGrants, type AccessPolicy, type Assignment } from '../permissions';
 import { validateAccess } from '../delegation';
 
 const issuer = 'https://mail.example.org';
@@ -18,7 +18,7 @@ const policy: AccessPolicy = {
 
 describe('administrative privileges', () => {
   it('keeps every permission attached to its own scope', () => {
-    const grants = effectiveGrants(policy, identity, 100);
+    const grants = matchingGrants(policy, identity, 100);
     expect(grants).toHaveLength(3);
     expect(allowed(policy, grants, 'audit.view', { domain: 'EXAMPLE.ORG' })).toBe(true);
     expect(allowed(policy, grants, 'audit.view', {})).toBe(false);
@@ -28,18 +28,9 @@ describe('administrative privileges', () => {
   });
 
   it('respects the issuer, group source, group changes and expiry boundary', () => {
-    expect(effectiveGrants(policy, { ...identity, issuer: 'https://other.example.org' }, 100)).toEqual([]);
-    expect(effectiveGrants(policy, { ...identity, groups: ['Operations'], providerGroups: [] }, 100)).toEqual([grant]);
-    expect(effectiveGrants(policy, identity, 200).map(a => a.id)).toEqual(['one', 'three']);
-  });
-
-  it('rejects delegation outside the grantor’s permissions, duration or scope', () => {
-    const lead = { ...grant, role: 'lead', expires: 200 };
-    const limited = { ...grant, role: 'lead', expires: 190 };
-    expect(canDelegate(policy, [lead], limited)).toBe(true);
-    expect(canDelegate(policy, [lead], { ...limited, scope: {} })).toBe(false);
-    expect(canDelegate(policy, [lead], { ...limited, role: 'security' })).toBe(false);
-    expect(canDelegate(policy, [lead], { ...limited, expires: undefined })).toBe(false);
+    expect(matchingGrants(policy, { ...identity, issuer: 'https://other.example.org' }, 100)).toEqual([]);
+    expect(matchingGrants(policy, { ...identity, groups: ['Operations'], providerGroups: [] }, 100)).toEqual([grant]);
+    expect(matchingGrants(policy, identity, 200).map(a => a.id)).toEqual(['one', 'three']);
   });
 
   it('rejects unconnected scopes, built-in overrides and export-only roles in live configuration', () => {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setStoreForTests } from '@/lib/shared-store';
 import { separateFakeStore } from './shared-store-fake';
 import { isAdminSessionRevoked, resetAdminCacheForTests, revokeAdminSession } from '../password';
-import { recordSession, listSessions, endSessions } from '../session-inventory';
+import { recordSession, listSessions, revokeSelectedSessions } from '../session-inventory';
 import type { AdminSessionPayload } from '../types';
 
 const session = (sid: string): AdminSessionPayload => ({
@@ -39,11 +39,11 @@ describe.each(['local', 'shared'])('admin sessions in %s storage', mode => {
     expect(rows).toHaveLength(3);
     expect(JSON.stringify(rows)).not.toContain('private-');
     const selected = rows.filter(r => !r.current).map(r => r.id);
-    expect(await endSessions(current, rows.map(r => r.id))).toEqual(selected);
+    expect((await revokeSelectedSessions(current, rows.map(r => r.id))).map(r => r.id)).toEqual(selected);
     resetAdminCacheForTests();
     expect(await isAdminSessionRevoked(current.sid)).toBe(false);
     for (const other of others) expect(await isAdminSessionRevoked(other.sid)).toBe(true);
-    expect(await endSessions(current, selected)).toEqual([]);
+    expect((await revokeSelectedSessions(current, selected)).map(r => r.id)).toEqual([]);
     expect(await listSessions(current, true)).toHaveLength(1);
   });
 
