@@ -251,6 +251,36 @@ describe('Delete and Move on a conversation row of search results', () => {
     expect(moved.sort()).toEqual(['m1', 'm3']);
   });
 
+  // A row's action never borrows the selection: the row's messages went in
+  // as the ticked rows for as long as the question was open and the request
+  // ran, the list header read "1 conversation selected", the split layout
+  // swapped the reader for the selection pane, and ticks made meanwhile were
+  // dropped.
+  it('leaves the selection and the open message alone while its question is open', async () => {
+    useSettingsStore.setState({ confirmDelete: true } as never);
+    useEmailStore.setState({ selectedEmailKeys: new Set(['o1']) } as never);
+    setup([latest, reply, first, other], other);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    await screen.findByRole('alertdialog');
+    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['o1']);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('o1');
+  });
+
+  it('leaves the selection alone while a slow move runs, and keeps rows ticked meanwhile', async () => {
+    let finish!: () => void;
+    client.batchMoveEmails = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    useEmailStore.setState({ refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined) } as never);
+    setup([latest, reply, first, other], other);
+    fireEvent.click(await screen.findByText('stub row move', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
+    expect(useEmailStore.getState().selectedEmail?.id).toBe('o1');
+    useEmailStore.setState({ selectedEmailKeys: new Set(['o1']) } as never);
+    finish();
+    await waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['o1']));
+    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['o1']);
+  });
+
   it('closes the open message of the row once it is gone', async () => {
     setup([latest, reply, first, other], latest);
     fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));

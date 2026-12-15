@@ -524,9 +524,11 @@ export interface EmailStore {
    * target, `mailboxId` is the destination's JMAP id in that account.
    */
   /** `receipts` collects what went to another account, for Undo. */
-  batchMoveToMailbox: (client: IJMAPClient, mailboxId: string, target?: BatchActionTarget, receipts?: CrossAccountMoveReceipt[]) => Promise<boolean>;
+  /** Moves the ticked rows, or the messages `keys` names (leaving the ticks of others alone). */
+  batchMoveToMailbox: (client: IJMAPClient, mailboxId: string, target?: BatchActionTarget, receipts?: CrossAccountMoveReceipt[], keys?: Set<string>) => Promise<boolean>;
   /** `target`: these messages (target.emails) of one account instead of the selection. */
-  batchArchive: (client: IJMAPClient, target?: BatchActionTarget) => Promise<boolean>;
+  /** Archives the ticked rows, or the messages `keys` names (leaving the ticks of others alone). */
+  batchArchive: (client: IJMAPClient, target?: BatchActionTarget, keys?: Set<string>) => Promise<boolean>;
 
   // Spam operations
   // For unified-view emails the undo must hit the same account: `accountId` is the

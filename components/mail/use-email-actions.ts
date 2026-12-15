@@ -27,10 +27,9 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
-import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { bulkDeleteIsPermanent, deleteDestroys, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
-import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { restoreBatchesFor } from "@/stores/email/restore-points";
 import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 
@@ -134,7 +133,7 @@ export function useEmailActions({
   // settings say, with Undo. False when the user said no. `oneConversation`:
   // the rows are one conversation row's messages, asked about as that one
   // item (confirmConversationRemoval), never with the batch question.
-  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean } = {}): Promise<boolean> => {
+  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; keys?: Set<string> } = {}): Promise<boolean> => {
     if (!client) return false;
     return deleteMessages({ client, confirm: confirmDialog, t, tRemove, undo, disableThreading, ...opts });
   };
@@ -267,23 +266,11 @@ export function useEmailActions({
     }
   };
 
-  // A conversation's messages acted on as the batch actions act on ticked
-  // rows: they become the selection for `run`. Other ticked rows stay
-  // ticked, as they do when a single message is deleted or moved; a ticked
-  // row that is gone afterwards drops out. True when `run` went ahead.
-  const actOnRowsAsSelection = async (members: Email[], run: () => Promise<boolean>): Promise<boolean> => {
-    const before = useEmailStore.getState().selectedEmailKeys;
-    const keys = new Set(members.map(emailKeyFor));
-    useEmailStore.setState({ selectedEmailKeys: keys });
-    let done = false;
-    try {
-      done = await run();
-    } finally {
-      const listed = new Set(useEmailStore.getState().emails.map(emailKeyFor));
-      useEmailStore.setState({ selectedEmailKeys: new Set([...before].filter((key) => !keys.has(key) || listed.has(key))) });
-    }
-    return done;
-  };
+  // A conversation's messages go to the batch actions by their keys, never
+  // as the selection: borrowing it ticked the row, swapped the reader for the
+  // selection pane while the question was open, and dropped ticks made
+  // during the request. Other ticked rows stay ticked.
+  const keysOf = (members: Email[]) => new Set(members.map(emailKeyFor));
 
   // "Delete conversation" in the reader (#1885): what ticking the
   // conversation's row in the list and Delete do, for the messages of it the
@@ -291,7 +278,7 @@ export function useEmailActions({
   // the user said yes, `leave` moves on as after Delete.
   const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean } = {}) => {
     if (!client || members.length < 2) return;
-    await actOnRowsAsSelection(members, () => deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation }));
+    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, keys: keysOf(members) });
   };
 
   // Delete in one conversation message's menu (#2124): that message alone,
@@ -359,21 +346,18 @@ export function useEmailActions({
   const chooseMoveFolder = useChooseMoveFolder();
   const moveConversationTo = async (members: Email[], mailboxId: string, leave: () => void, reopen?: () => void) => {
     if (!client) return;
-    const moved = await actOnRowsAsSelection(members, async () => {
-      const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), members.length, disableThreading);
-      const restore = restoreBatchesForSelection(client);
-      const receipts: CrossAccountMoveReceipt[] = [];
-      // The folder is one of the conversation's own login (moveFoldersFor).
-      const offered = moveFoldersFor(members);
-      const destination = offered.mailboxes.find((m) => m.id === mailboxId);
-      leave();
-      let done = false;
-      await runBatchEmailAction(async () => (done = await useEmailStore.getState().batchMoveToMailbox(client, mailboxId, undefined, receipts)), {
-        success: batchToastTitle(t, 'move', rows, disableThreading, destination ? getMailboxPath(destination, offered.mailboxes) : undefined),
-        error: t('notifications.move_failed'),
-        undo: undoMoveAction(client, restore, undo, receipts, reopen),
-      });
-      return done;
+    const rows = selectionRowCount(members, members.length, disableThreading);
+    const restore = restoreBatchesFor(members, client);
+    const receipts: CrossAccountMoveReceipt[] = [];
+    // The folder is one of the conversation's own login (moveFoldersFor).
+    const offered = moveFoldersFor(members);
+    const destination = offered.mailboxes.find((m) => m.id === mailboxId);
+    leave();
+    let moved = false;
+    await runBatchEmailAction(async () => (moved = await useEmailStore.getState().batchMoveToMailbox(client, mailboxId, undefined, receipts, keysOf(members))), {
+      success: batchToastTitle(t, 'move', rows, disableThreading, destination ? getMailboxPath(destination, offered.mailboxes) : undefined),
+      error: t('notifications.move_failed'),
+      undo: undoMoveAction(client, restore, undo, receipts, reopen),
     });
     if (!moved) return;
     // The batch move leaves the open message selected. With no conversation
@@ -624,19 +608,15 @@ export function useEmailActions({
     }
     if (!isArchiveActionEnabled()) return;
     if (!(await confirmConversationRemoval('archive', confirmDialog, tRemove))) return;
-    await actOnRowsAsSelection(conversation, async () => {
-      const restore = restoreBatchesForSelection(client);
-      leave();
-      let done = false;
-      await runBatchEmailAction(async () => (done = await useEmailStore.getState().batchArchive(client)), {
-        success: batchToastTitle(t, 'archive', 1, disableThreading),
-        undo: undoMoveAction(client, restore, undo, undefined, reopen),
-        error: t('notifications.error_archiving'),
-        describeError: (error) => error instanceof ArchiveMailboxNotFoundError
-          ? t('email_viewer.archive_mailbox_not_found')
-          : undefined,
-      });
-      return done;
+    const restore = restoreBatchesFor(conversation, client);
+    leave();
+    await runBatchEmailAction(() => useEmailStore.getState().batchArchive(client, undefined, keysOf(conversation)), {
+      success: batchToastTitle(t, 'archive', 1, disableThreading),
+      undo: undoMoveAction(client, restore, undo, undefined, reopen),
+      error: t('notifications.error_archiving'),
+      describeError: (error) => error instanceof ArchiveMailboxNotFoundError
+        ? t('email_viewer.archive_mailbox_not_found')
+        : undefined,
     });
   };
   // The user's own copies: in Sent or Drafts of their own account.

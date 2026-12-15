@@ -849,12 +849,15 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (unknown > 0) throw new Error(`${unknown} message(s) could not be put back`);
     },
 
-    batchMoveToMailbox: async (client, toMailboxId, target, receipts): Promise<boolean> => {
+    batchMoveToMailbox: async (client, toMailboxId, target, receipts, keys): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const { selectedEmailKeys, emails } = get();
+      const { emails } = get();
+      // `keys`: the messages to move (a conversation row's) in place of the
+      // ticked rows, whose ticks it leaves alone.
+      const selectedEmailKeys = keys ?? get().selectedEmailKeys;
       // Keyed selection as in batchMarkAsRead; a targeted call names its own.
-      const selection = target ? null : resolveSelectionRows();
+      const selection = target ? null : resolveSelectionRows(keys);
       const selectedEmails = selection?.rows ?? [];
       const targetIds = target ? new Set(target.emailIds) : null;
       const emailIdsArray = targetIds ? Array.from(targetIds) : selectedEmails.map(e => e.id);
@@ -909,8 +912,8 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
           // refresh may have landed, or another folder opened, while the move was out.
           setHere({
             ...(isSameList() ? { emails: get().emails.filter(e => !moved(e)) } : {}),
-            // A targeted call only drops the moved messages from the selection.
-            selectedEmailKeys: target ? dropFromSelection(get(), moved) : new Set(),
+            // A targeted or named call only drops the moved messages from the selection.
+            selectedEmailKeys: target || keys ? dropFromSelection(get(), moved) : new Set(),
             isLoading: false
           });
         }

@@ -221,7 +221,7 @@ async function refreshArchivedOwners(groups: ArchiveGroup[], epoch: number, run:
  * an equal raw id from another owner). Failed objects and their account-aware
  * selection stay, selected expanded-thread members included.
  */
-function withFailedRowsKept(state: EmailStore, failedEmails: Email[], failedRows: Email[], failedThreads: Array<[string, Email[]]>): Partial<EmailStore> {
+function withFailedRowsKept(state: EmailStore, failedEmails: Email[], failedRows: Email[], failedThreads: Array<[string, Email[]]>, tick = true): Partial<EmailStore> {
   const sameEmail = (a: Email, b: Email) => emailKeyFor(a) === emailKeyFor(b);
   const emails = state.emails.map(e => failedEmails.find(f => sameEmail(e, f)) ?? e);
   for (const failed of failedRows) {
@@ -239,15 +239,16 @@ function withFailedRowsKept(state: EmailStore, failedEmails: Email[], failedRows
   return {
     emails,
     totalEmails: Math.max(state.totalEmails, emails.length),
-    selectedEmailKeys: new Set([...state.selectedEmailKeys, ...failedEmails.map(emailKeyFor)]),
+    // Ticked rows that failed stay ticked; named messages never were.
+    selectedEmailKeys: tick ? new Set([...state.selectedEmailKeys, ...failedEmails.map(emailKeyFor)]) : state.selectedEmailKeys,
     threadEmailsCache,
   };
 }
 
-/** Archives the selection of a list of one account, each owner into its own Archive. */
-async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGet): Promise<boolean> {
+/** Archives the selection of a list of one account (or the messages `keys` names), each owner into its own Archive. */
+async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGet, keys?: Set<string>): Promise<boolean> {
   const { selectedMailbox } = get();
-  const selected = resolveSelectedEmails(get());
+  const selected = resolveSelectedEmails({ ...get(), selectedEmailKeys: keys ?? get().selectedEmailKeys });
   if (selected.length === 0) return true;
   const listKeys = new Set(get().emails.map(emailKeyFor));
   const run: ArchiveRun = { failures: [], stoppedByPlugin: false };
@@ -300,7 +301,7 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
       run.failures.push(error instanceof Error ? error : new Error('Failed to refresh emails after archive'));
     }
     if (isCurrentView() && failedEmails.length > 0) {
-      set(state => withFailedRowsKept(state, failedEmails, failedRows, failedThreads));
+      set(state => withFailedRowsKept(state, failedEmails, failedRows, failedThreads, !keys));
     }
   }
 
@@ -316,17 +317,19 @@ async function archiveSelection(client: IJMAPClient, set: StoreSet, get: StoreGe
 
 export function createArchiveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'batchArchive'> {
   return {
-    batchArchive: async (client, target): Promise<boolean> => {
+    // `keys`: the messages to archive (a conversation row's) in place of the
+    // ticked rows, whose ticks it leaves alone.
+    batchArchive: async (client, target, keys): Promise<boolean> => {
       if (!isArchiveActionEnabled()) return false;
       if (target) return archiveTarget(client, target);
-      if (get().selectedEmailKeys.size === 0) return true;
+      if ((keys ?? get().selectedEmailKeys).size === 0) return true;
       if (isAggregateListView()) {
         // The listed rows and the members of expanded threads the selection
         // names; a selected row found in neither is reported (resolveSelectionRows).
-        const { rows, unknown } = resolveSelectionRows();
+        const { rows, unknown } = resolveSelectionRows(keys);
         return archiveAggregateSelection(client, rows, unknown);
       }
-      return archiveSelection(client, set, get);
+      return archiveSelection(client, set, get, keys);
     },
   };
 }
