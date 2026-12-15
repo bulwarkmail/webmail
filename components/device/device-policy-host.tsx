@@ -6,10 +6,21 @@ import { useTranslations } from 'next-intl';
 import { useDevicePolicy, useStrictestDevices } from '@/hooks/use-device-policy';
 import { DOWNLOAD_BLOCKED_EVENT, downloadAllowed, type DownloadKind } from '@/lib/download-guard';
 // Installs the download guard (lib/download-guard.ts) for every page.
-import { devicesForAccount, getStrictestDevices } from '@/lib/device-policy';
+import { devicesForAccount, getStrictestDevices, signedInAccountIds, type DevicePolicy } from '@/lib/device-policy';
 import { blockMediaSaving, deviceAccountOf } from '@/lib/device-frame';
 import { useMailTransferStore } from '@/stores/mail-transfer-store';
 import { toast } from '@/stores/toast-store';
+
+/**
+ * The device policy a picture in the app's page follows: the account of the
+ * app's marked region around it (deviceAccountOf), if that is an account
+ * signed in here ('' is the active one); else the strictest account.
+ */
+export function mediaPolicyOf(picture: Element): DevicePolicy {
+  const account = deviceAccountOf(picture);
+  if (account === undefined || (account !== '' && !signedInAccountIds().includes(account))) return getStrictestDevices();
+  return devicesForAccount(account || null);
+}
 
 /** Set on <html> while printing is off; app/print.css then prints only the note. */
 export const NO_PRINT_ATTRIBUTE = 'data-no-print';
@@ -45,10 +56,7 @@ export function DevicePolicyHost() {
   }, [t]);
 
   // Read at the event, not at render: nothing renders again when the policy changes.
-  useEffect(() => blockMediaSaving(document, (picture) => {
-    const account = deviceAccountOf(picture);
-    return (account === undefined ? getStrictestDevices() : devicesForAccount(account || null)).noDownloads;
-  }, { appDragSources: true }), []);
+  useEffect(() => blockMediaSaving(document, (picture) => mediaPolicyOf(picture).noDownloads, { appDragSources: true }), []);
 
   useEffect(() => {
     const root = document.documentElement;

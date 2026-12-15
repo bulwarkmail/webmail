@@ -79,9 +79,17 @@ function composedParent(element: Element): Element | null {
   return root.host ?? null;
 }
 
-/** The account a marked region around `element` belongs to (DEVICE_ACCOUNT_ATTR); undefined outside every one. */
+/**
+ * The account a marked region around `element` belongs to
+ * (DEVICE_ACCOUNT_ATTR); undefined outside every one. Only the app's own
+ * markers count: a picture in a shadow root (the reply quote, a signature)
+ * or in an editable region (the draft) shows stored or received HTML, which
+ * could carry a marker of its own, so there the strictest account decides.
+ */
 export function deviceAccountOf(element: Element): string | undefined {
-  for (let node: Element | null = element; node; node = composedParent(node)) {
+  if (element.getRootNode() !== element.ownerDocument) return undefined;
+  if ((element as HTMLElement).isContentEditable || element.closest('[contenteditable]:not([contenteditable="false"])')) return undefined;
+  for (let node: Element | null = element; node; node = node.parentElement) {
     const account = node.getAttribute(DEVICE_ACCOUNT_ATTR);
     if (account !== null) return account;
   }

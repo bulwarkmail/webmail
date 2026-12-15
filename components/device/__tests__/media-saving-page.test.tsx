@@ -89,13 +89,14 @@ describe('pictures in the app page under "No downloads"', () => {
     expect(refused(picture, 'dragstart')).toBe(false);
   });
 
-  it('follow the account a marked region names, also from inside a shadow root', () => {
+  it('follow the account a marked region names, but not from inside a shadow root', () => {
     const outer = region(`<div ${DEVICE_ACCOUNT_ATTR}="acc-b"><div><span></span></div></div>`);
     const span = outer.querySelector('span')!;
     expect(deviceAccountOf(span)).toBe('acc-b');
+    // A shadow root shows stored or received HTML (the reply quote): the strictest account decides there.
     const inShadow = document.createElement('img');
     span.attachShadow({ mode: 'open' }).append(inShadow);
-    expect(deviceAccountOf(inShadow)).toBe('acc-b');
+    expect(deviceAccountOf(inShadow)).toBeUndefined();
     expect(deviceAccountOf(region('<img>').querySelector('img')!)).toBeUndefined();
   });
 });
@@ -125,5 +126,50 @@ describe('received content', () => {
     expect(sanitizeEmailHtml(html)).not.toContain('draggable');
     expect(sanitizeComposerIslandHtml(html)).not.toContain('draggable');
     expect(sanitizeEmailBodyForIframe(html, true).html).not.toContain('draggable');
+  });
+});
+
+// Review 16, finding 1: a marker written into a draft's quote moved its
+// pictures off the strictest account onto the active, unrestricted one.
+describe('the account a picture follows', () => {
+  async function twoAccounts() {
+    const { useAccountSubjects } = await import('@/lib/org/account-subjects');
+    const open = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noDownloads: false } } };
+    const closed = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noDownloads: true } } };
+    const bob = { email: 'bob@restricted.example', groups: [] };
+    const clientB = { getUsername: () => bob.email };
+    useAuthStore.setState({
+      activeAccountId: 'acc-a',
+      getAllConnectedClients: (() => new Map<string, unknown>([['acc-a', {}], ['acc-b', clientB]])) as never,
+      getClientForAccount: ((id: string) => (id === 'acc-b' ? clientB : null)) as never,
+    });
+    useAccountSubjects.setState({ subjects: { 'acc-b': bob }, settled: { 'acc-b': true } } as never);
+    usePolicyStore.setState({
+      policy: open, rawPolicy: open, subject: { email: 'alice@open.example', groups: [] }, loaded: true,
+      resolveFor: ((subject: { email?: string } | null) => (subject?.email === bob.email ? closed : open)) as never,
+    });
+    render(<DevicePolicyHost />);
+  }
+
+  it('is the active account under the app\'s own marker, the strictest without one', async () => {
+    await twoAccounts();
+    expect(refused(region(`<div ${DEVICE_ACCOUNT_ATTR}=""><img></div>`).querySelector('img')!, 'contextmenu')).toBe(false);
+    expect(refused(region('<img>').querySelector('img')!, 'contextmenu')).toBe(true);
+  });
+
+  it('ignores a marker inside a draft\'s quote, an editable region or naming no signed-in account', async () => {
+    await twoAccounts();
+    const host = region('<div></div>').firstElementChild!;
+    host.attachShadow({ mode: 'open' }).innerHTML = `<div ${DEVICE_ACCOUNT_ATTR}=""><img></div>`;
+    expect(refused(host.shadowRoot!.querySelector('img')!, 'contextmenu')).toBe(true);
+    expect(refused(region(`<div contenteditable="true"><div ${DEVICE_ACCOUNT_ATTR}=""><img></div></div>`).querySelector('img')!, 'contextmenu')).toBe(true);
+    expect(refused(region(`<div ${DEVICE_ACCOUNT_ATTR}="acc-nobody"><img></div>`).querySelector('img')!, 'contextmenu')).toBe(true);
+  });
+
+  it('can\'t be written into a draft: the island sanitizer drops the marker', async () => {
+    const { sanitizeComposerIslandHtml } = await import('@/lib/email-sanitization');
+    const out = sanitizeComposerIslandHtml(`<div ${DEVICE_ACCOUNT_ATTR}="" data-cid="x"><img src="cid:a"></div>`);
+    expect(out).not.toContain(DEVICE_ACCOUNT_ATTR);
+    expect(out).toContain('data-cid="x"');
   });
 });
