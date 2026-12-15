@@ -950,7 +950,7 @@ function holdUncheckedPlugin(
 }
 
 /** The card's code for a plugin this page couldn't check (plugins.settings.error_*). */
-export function uncheckedError(why: UncheckedState): string {
+function uncheckedError(why: UncheckedState): string {
   return why === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR : why === 'key-changed' ? PLUGIN_SIGNING_KEY_CHANGED_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR;
 }
 

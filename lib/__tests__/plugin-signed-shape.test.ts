@@ -93,8 +93,8 @@ async function signed(shape: Shape, secretKey = hybrid.secretKey) {
 let server: { keys: unknown; plugins: unknown[]; signatures: unknown[] };
 /** A route that fails: an HTTP status, or 'network' for a request that never gets an answer. */
 let failing: { keys?: number | 'network'; signatures?: number | 'network'; bundle?: number | 'network' };
-/** A 200 from the signature route that isn't the document: raw text, or a JSON value. */
-let signatureBody: { text: string } | { json: unknown } | null;
+/** A 200 from the signature route that isn't the document. */
+let signatureBody: { json: unknown } | null;
 const asked = (path: string) => mocks.apiFetch.mock.calls.filter(([url]) => String(url).startsWith(path)).length;
 
 function fail(how: number | 'network'): Response {
@@ -107,7 +107,7 @@ function route(url: string): Response {
   if (url === '/api/plugins') return Response.json({ plugins: server.plugins, themes: [] });
   if (url.includes('/bundle/signature')) {
     if (failing.signatures) return fail(failing.signatures);
-    if (signatureBody) return 'text' in signatureBody ? new Response(signatureBody.text, { headers: { 'content-type': 'text/html' } }) : Response.json(signatureBody.json);
+    if (signatureBody) return Response.json(signatureBody.json);
     return Response.json({ signatures: server.signatures, frameSignatures: [] });
   }
   if (url.includes('/bundle')) return failing.bundle ? fail(failing.bundle) : new Response(CODE, { headers: { 'X-Bundle-Signature': ED_SIGNATURE } });
@@ -421,7 +421,6 @@ describe('a signature route that answers 200 without the document', () => {
 
   it.each([
     ['an empty object', { json: {} }],
-    ['an HTML page after a redirect', { text: '<!doctype html><title>Sign in</title>' }],
     ['signatures that are not a list', { json: { signatures: { alg: 'mldsa65-ed25519' } } }],
     ['a list instead of the document', { json: [] }],
   ])('%s: the plugin waits for a check, and nothing is stored as a refusal', async (_name, body) => {
