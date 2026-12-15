@@ -129,3 +129,15 @@ export class RequestTimeoutError extends Error {
     this.name = 'RequestTimeoutError';
   }
 }
+
+/**
+ * A request that waited too long for one of the server's parallel-request
+ * slots (RequestSlots) and was never sent. Unlike RequestTimeoutError, the
+ * server can't have acted on it: a send that fails this way didn't go out.
+ */
+export class RequestNotSentError extends Error {
+  constructor(waitedMs: number) {
+    super(`Request not sent: no free connection to the server within ${Math.round(waitedMs / 1000)}s`);
+    this.name = 'RequestNotSentError';
+  }
+}

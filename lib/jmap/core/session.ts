@@ -186,7 +186,7 @@ export abstract class SessionConnection {
   protected capabilities: Record<string, unknown> = {};
 
   /** API requests in flight, held to the session's maxConcurrentRequests. */
-  private readonly requestSlots = new RequestSlots(() => this.getMaxConcurrentRequests());
+  protected readonly requestSlots = new RequestSlots(() => this.getMaxConcurrentRequests());
 
   protected session: JmapSession | null = null;
 
@@ -605,6 +605,7 @@ export abstract class SessionConnection {
     this.rewriteSessionUrls(session);
     this.session = session;
     this.capabilities = session.capabilities || {};
+    this.requestSlots.limitChanged();
     this.apiUrl = session.apiUrl;
     this.downloadUrl = session.downloadUrl;
     this.accounts = session.accounts || {};
@@ -902,15 +903,25 @@ export abstract class SessionConnection {
 
   /**
    * Runs `send` in one of the slots the server's parallel-request limit
-   * allows (RequestSlots). `timeoutMs` covers the wait for the slot too;
-   * `send` gets what is left of it.
+   * allows (RequestSlots). Someone waits for a user request, so its
+   * `timeoutMs` counts the wait for the slot too, and one that waited it out
+   * fails with RequestNotSentError; `send` gets what is left. Every other
+   * kind gets its whole `timeoutMs` from the moment it is sent, as before
+   * the slots: a queued upload or import must not fail where it used to
+   * succeed. Their wait is bounded by the requests ahead of them, each of
+   * which ends within its own deadline.
    */
   protected inSlot<T>(
     send: (timeoutMs: number) => Promise<T>,
     timeoutMs: number,
     slot: { kind?: SlotKind; signal?: AbortSignal } = {},
   ): Promise<T> {
-    return this.requestSlots.run((remaining) => send(remaining ?? timeoutMs), { ...slot, timeoutMs });
+    const kind = slot.kind ?? 'user';
+    const waitCounts = kind === 'user';
+    return this.requestSlots.run(
+      (waitedMs) => send(waitCounts ? Math.max(1, timeoutMs - waitedMs) : timeoutMs),
+      { kind, signal: slot.signal, waitDeadlineMs: waitCounts ? timeoutMs : undefined },
+    );
   }
 
   /** `init` with the credentials mode the hooks ask for, unless it names its own. */

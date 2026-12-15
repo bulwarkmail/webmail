@@ -82,11 +82,11 @@ export class JmapCore extends PushConnection {
           method: 'POST',
           headers: { 'Content-Type': contentType },
           body,
-        }, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'transfer' });
+        }, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'upload' });
       },
       download: (accountId, blobId, name, type) => {
         const url = this.getBlobDownloadUrl(blobId, name, type, accountId);
-        return this.inSlot((timeoutMs) => this.authenticatedFetch(url, {}, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'transfer' });
+        return this.inSlot((timeoutMs) => this.authenticatedFetch(url, {}, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'download' });
       },
       accountFor: (capability) => this.primaryAccountFor(capability),
       account: (accountId) => this.accounts[accountId],
@@ -118,11 +118,11 @@ export class JmapCore extends PushConnection {
       get session() { return client.session; },
       get downloadUrl() { return client.downloadUrl; },
       get quirks() { return client.quirks; },
-      confirmTokenBeforeXhr: () => this.confirmTokenBeforeXhr(),
+      confirmTokenBeforeXhr: (options) => this.confirmTokenBeforeXhr(options),
       timedFetch: (...args) => this.timedFetch(...args),
       authenticatedFetch: (...args) => this.authenticatedFetch(...args),
       parseRetryAfter: JmapCore.parseRetryAfter,
-      inTransferSlot: (send, timeoutMs, signal) => this.inSlot(send, timeoutMs, { kind: 'transfer', signal }),
+      inBlobSlot: (kind, send, timeoutMs, signal) => this.inSlot(send, timeoutMs, { kind, signal }),
     });
   }
 
@@ -201,6 +201,7 @@ export class JmapCore extends PushConnection {
 
       this.session = session;
       this.capabilities = session.capabilities || {};
+      this.requestSlots.limitChanged();
       this.apiUrl = session.apiUrl;
       this.downloadUrl = session.downloadUrl;
       this.accounts = session.accounts || {};
@@ -452,9 +453,10 @@ export class JmapCore extends PushConnection {
    * the token lately (the machine slept, say), check it with a fetch first:
    * that one omits credentials, and an expired token is refreshed there.
    */
-  private async confirmTokenBeforeXhr(): Promise<void> {
+  private async confirmTokenBeforeXhr(options?: { renewOnly?: boolean }): Promise<void> {
     // The upload doesn't go through authenticatedFetch: renew a run-out token here.
     if (this.tokenRunOut()) await this.renewExpiredToken();
+    if (options?.renewOnly) return;
     if (this.hooks.credentials !== 'omit' || this.authMode !== 'bearer' || !this.onTokenRefresh) return;
     if (Date.now() - this.authAcceptedAt < JmapCore.AUTH_ACCEPTED_FRESH_MS) return;
     await sendBatch(this.transport, [call('Core/echo', {})]);

@@ -40,15 +40,16 @@ interface BlobHost {
   readonly downloadUrl: string;
   readonly session: JmapSession | null;
   readonly quirks: ServerQuirks;
-  confirmTokenBeforeXhr(): Promise<void>;
+  /** `renewOnly`: only renew a token that ran out; no request to the API. */
+  confirmTokenBeforeXhr(options?: { renewOnly?: boolean }): Promise<void>;
   timedFetch(url: string, init: RequestInit, headers: Record<string, string>, timeoutMs: number): Promise<Response>;
   authenticatedFetch(url: string, init: RequestInit, options: { timeoutMs: number }): Promise<Response>;
   parseRetryAfter(response: Response): number;
   /**
-   * Runs a download or an upload in a transfer slot (RequestSlots): the
+   * Runs a download or an upload in a slot of its kind (RequestSlots): the
    * server counts them against the same limit as API requests.
    */
-  inTransferSlot<T>(send: (timeoutMs: number) => Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T>;
+  inBlobSlot<T>(kind: 'download' | 'upload', send: (timeoutMs: number) => Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T>;
 }
 
 export class BlobTransfers {
@@ -203,14 +204,15 @@ export class BlobTransfers {
       if (opts.onProgress || opts.signal) {
         await this.host.confirmTokenBeforeXhr();
         // Stalwart holds its count for the whole upload, so the slot does too.
-        responseText = await this.host.inTransferSlot(() => this.xhrUpload(
-          finalUploadUrl,
-          file,
-          opts.onProgress,
-          opts.signal,
-        ), TRANSFER_TIMEOUT_MS, opts.signal);
+        responseText = await this.host.inBlobSlot('upload', async () => {
+          // A token that ran out while the upload waited for its slot is renewed
+          // right before it goes. (The API check above stays out of the slot:
+          // at a limit of 1 it would wait for the slot this upload holds.)
+          await this.host.confirmTokenBeforeXhr({ renewOnly: true });
+          return this.xhrUpload(finalUploadUrl, file, opts.onProgress, opts.signal);
+        }, TRANSFER_TIMEOUT_MS, opts.signal);
       } else {
-        const response = await this.host.inTransferSlot((timeoutMs) => this.host.authenticatedFetch(finalUploadUrl, {
+        const response = await this.host.inBlobSlot('upload', (timeoutMs) => this.host.authenticatedFetch(finalUploadUrl, {
           method: 'POST',
           headers: { 'Content-Type': file.type || 'application/octet-stream' },
           body: file,
@@ -313,7 +315,7 @@ export class BlobTransfers {
   private async downloadReplayingRefusals(url: string): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       // The slot covers the wait for the answer to start, as the server's count does.
-      const response = await this.host.inTransferSlot((timeoutMs) => this.host.authenticatedFetch(url, {}, { timeoutMs }), TRANSFER_TIMEOUT_MS);
+      const response = await this.host.inBlobSlot('download', (timeoutMs) => this.host.authenticatedFetch(url, {}, { timeoutMs }), TRANSFER_TIMEOUT_MS);
       if (response.status !== 400 || !this.host.quirks.replayConcurrencyRefusals
         || attempt >= CONCURRENT_REQUEST_RETRY_DELAYS_MS.length) return response;
       if (!isConcurrentRequestRefusal(response.status, await response.clone().text().catch(() => ''))) return response;
@@ -330,7 +332,7 @@ export class BlobTransfers {
    */
   async fetchBlobForTransfer(blobId: string, accountId: string | undefined, signal?: AbortSignal): Promise<Uint8Array> {
     const url = this.host.client.getBlobDownloadUrl(blobId, 'message.eml', 'message/rfc822', accountId);
-    const response = await this.host.inTransferSlot(
+    const response = await this.host.inBlobSlot('download',
       (timeoutMs) => this.host.timedFetch(url, { signal }, { Authorization: this.host.client.getAuthHeader() }, timeoutMs),
       TRANSFER_TIMEOUT_MS, signal,
     );
