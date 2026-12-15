@@ -4969,6 +4969,8 @@
       "name_placeholder": "p. ex., Equip, Família",
       "name_required": "El nom del grup és obligatori",
       "save_failed": "No s'ha pogut desar el grup",
+      "created": "Grup creat",
+      "updated": "Grup actualitzat",
       "members_label": "Membres",
       "search_members": "Cerca contactes per afegir...",
       "no_members": "Cap membre en aquest grup",

@@ -4967,6 +4967,8 @@
       "name_placeholder": "bijv. Team, Familie",
       "name_required": "Groepsnaam is vereist",
       "save_failed": "Kon groep niet opslaan",
+      "created": "Groep aangemaakt",
+      "updated": "Groep bijgewerkt",
       "members_label": "Leden",
       "search_members": "Contacten zoeken om toe te voegen...",
       "no_members": "Geen leden in deze groep",

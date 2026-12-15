@@ -4967,6 +4967,8 @@
       "name_placeholder": "ex.: Equipe, Família",
       "name_required": "O nome do grupo é obrigatório",
       "save_failed": "Não foi possível salvar o grupo",
+      "created": "Grupo criado",
+      "updated": "Grupo atualizado",
       "members_label": "Membros",
       "search_members": "Pesquisar contatos para adicionar...",
       "no_members": "Nenhum membro neste grupo",

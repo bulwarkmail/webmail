@@ -4983,6 +4983,8 @@
       "name_placeholder": "npr. Ekipa, Družina",
       "name_required": "Ime skupine je obvezno",
       "save_failed": "Skupine ni bilo mogoče shraniti",
+      "created": "Skupina je ustvarjena",
+      "updated": "Skupina je posodobljena",
       "members_label": "Člani",
       "search_members": "Iščite stike za dodajanje...",
       "no_members": "V tej skupini ni članov",

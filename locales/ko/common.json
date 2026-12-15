@@ -4967,6 +4967,8 @@
       "name_placeholder": "예: 팀, 가족",
       "name_required": "그룹 이름이 필요해요",
       "save_failed": "그룹을 저장하지 못했어요",
+      "created": "그룹이 만들어졌어요",
+      "updated": "그룹이 업데이트되었어요",
       "members_label": "멤버",
       "search_members": "추가할 연락처 검색...",
       "no_members": "이 그룹에는 멤버가 없어요",

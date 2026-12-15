@@ -4984,6 +4984,8 @@
       "name_placeholder": "t.ex. team, familj",
       "name_required": "Gruppnamn krävs",
       "save_failed": "Det gick inte att spara gruppen",
+      "created": "Gruppen skapades",
+      "updated": "Gruppen uppdaterades",
       "members_label": "Medlemmar",
       "search_members": "Sök kontakter att lägga till...",
       "no_members": "Inga medlemmar i den här gruppen",

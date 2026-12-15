@@ -4977,6 +4977,8 @@
       "name_placeholder": "t.d. Team, Familie",
       "name_required": "Gruppenamn er påkravd",
       "save_failed": "Klarte ikkje lagre gruppa",
+      "created": "Gruppa er oppretta",
+      "updated": "Gruppa er oppdatert",
       "members_label": "Medlemmar",
       "search_members": "Søk etter kontaktar å leggje til...",
       "no_members": "Ingen medlemmar i denne gruppa",

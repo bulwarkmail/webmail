@@ -4967,6 +4967,8 @@
       "name_placeholder": "f.eks. Team, Familie",
       "name_required": "Gruppenavn er påkrævet",
       "save_failed": "Kunne ikke gemme gruppe",
+      "created": "Gruppe oprettet",
+      "updated": "Gruppe opdateret",
       "members_label": "Medlemmer",
       "search_members": "Søg efter kontakter at tilføje...",
       "no_members": "Ingen medlemmer i denne gruppe",

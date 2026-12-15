@@ -4959,6 +4959,8 @@
       "name_placeholder": "piem., Komanda, Ģimene",
       "name_required": "Grupas nosaukums ir obligāts",
       "save_failed": "Neizdevās saglabāt grupu",
+      "created": "Grupa izveidota",
+      "updated": "Grupa atjaunināta",
       "members_label": "Dalībnieki",
       "search_members": "Meklēt kontaktus, ko pievienot...",
       "no_members": "Šajā grupā nav dalībnieku",

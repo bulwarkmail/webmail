@@ -231,6 +231,23 @@ describe('ContactsApp', () => {
     expect(screen.getByText('groups.members_label (1)')).toBeInTheDocument();
   });
 
+  it('says a group was created, not a contact', async () => {
+    renderContacts();
+    const createGroup = vi.fn(async () => {});
+    const realCreate = useContactStore.getState().createGroup;
+    act(() => { useContactStore.setState({ createGroup } as never); });
+    try {
+      fireEvent.contextMenu(screen.getByText('Alice Smith'));
+      fireEvent.click(screen.getByText('contacts_add_to_group'));
+      fireEvent.change(screen.getByLabelText('groups.name_label'), { target: { value: 'Team' } });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+      await waitFor(() => expect(createGroup).toHaveBeenCalled());
+      await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('groups.created'));
+    } finally {
+      act(() => { useContactStore.setState({ createGroup: realCreate }); });
+    }
+  });
+
   it('offers a new group, with the selection in it, next to the existing groups', () => {
     const team: ContactCard = { id: 'g-team', kind: 'group', addressBookIds: {}, name: { full: 'Team' }, members: {} };
     renderContacts([alice, bob, team]);

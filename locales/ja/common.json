@@ -4967,6 +4967,8 @@
       "name_placeholder": "例：チーム、家族",
       "name_required": "グループ名は必須です",
       "save_failed": "グループの保存に失敗しました",
+      "created": "グループを作成しました",
+      "updated": "グループを更新しました",
       "members_label": "メンバー",
       "search_members": "追加する連絡先を検索...",
       "no_members": "このグループにメンバーがいません",

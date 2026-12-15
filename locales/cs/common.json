@@ -4967,6 +4967,8 @@
       "name_placeholder": "např. Tým, Rodina",
       "name_required": "Název skupiny je vyžadován",
       "save_failed": "Uložení skupiny selhalo",
+      "created": "Skupina byla vytvořena",
+      "updated": "Skupina byla aktualizována",
       "members_label": "Členové",
       "search_members": "Hledat kontakty k přidání...",
       "no_members": "Tato skupina nemá žádné členy",

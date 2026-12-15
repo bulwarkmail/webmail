@@ -4969,6 +4969,8 @@
       "name_placeholder": "de exemplu, Echipa, Familia",
       "name_required": "Numele grupului este obligatoriu",
       "save_failed": "Nu s-a putut salva grupul",
+      "created": "Grup creat",
+      "updated": "Grup actualizat",
       "members_label": "Membri",
       "search_members": "Căutați contacte pentru a le adăuga...",
       "no_members": "Nu există membri în acest grup",

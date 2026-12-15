@@ -4967,6 +4967,8 @@
       "name_placeholder": "例如，团队、家庭",
       "name_required": "群组名称为必填项",
       "save_failed": "保存群组失败",
+      "created": "已创建群组",
+      "updated": "群组已更新",
       "members_label": "成员",
       "search_members": "搜索联系人以添加...",
       "no_members": "该群组中没有成员",

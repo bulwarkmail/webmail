@@ -4969,6 +4969,8 @@
       "name_placeholder": "例如，團隊、家庭",
       "name_required": "群組名稱為必填欄位",
       "save_failed": "儲存群組失敗",
+      "created": "已建立群組",
+      "updated": "群組已更新",
       "members_label": "成員",
       "search_members": "搜尋要新增的聯絡人…",
       "no_members": "該群組中沒有成員",

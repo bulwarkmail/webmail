@@ -4969,6 +4969,8 @@
       "name_placeholder": "nt meeskond, pere",
       "name_required": "Grupi nimi on kohustuslik",
       "save_failed": "Grupi salvestamine ebaõnnestus",
+      "created": "Grupp loodud",
+      "updated": "Grupp uuendatud",
       "members_label": "Liikmed",
       "search_members": "Otsi lisatavaid kontakte...",
       "no_members": "Selles grupis pole liikmeid",

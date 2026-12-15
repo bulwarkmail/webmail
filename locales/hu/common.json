@@ -4969,6 +4969,8 @@
       "name_placeholder": "pl. Csapat, Család",
       "name_required": "A csoport neve kötelező",
       "save_failed": "Nem sikerült menteni a csoportot",
+      "created": "Csoport létrehozva",
+      "updated": "Csoport frissítve",
       "members_label": "Tagok",
       "search_members": "Névjegyek keresése a hozzáadáshoz...",
       "no_members": "Nincs tag ebben a csoportban",

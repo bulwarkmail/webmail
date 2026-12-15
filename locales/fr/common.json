@@ -4967,6 +4967,8 @@
       "name_placeholder": "ex. Équipe, Famille",
       "name_required": "Le nom du groupe est requis",
       "save_failed": "Échec de l'enregistrement du groupe",
+      "created": "Groupe créé",
+      "updated": "Groupe mis à jour",
       "members_label": "Membres",
       "search_members": "Rechercher des contacts à ajouter...",
       "no_members": "Aucun membre dans ce groupe",

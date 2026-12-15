@@ -4810,6 +4810,8 @@
       "name_placeholder": "למשל, צוות, משפחה",
       "name_required": "נדרש שם הקבוצה",
       "save_failed": "שמירת הקבוצה נכשלה",
+      "created": "הקבוצה נוצרה",
+      "updated": "הקבוצה עודכנה",
       "members_label": "חברים",
       "search_members": "חפש אנשי קשר להוספה...",
       "no_members": "אין חברים בקבוצה זו",

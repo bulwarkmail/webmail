@@ -162,14 +162,14 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
       const toRemove = currentIds.filter(id => !memberIds.includes(id));
       if (toAdd.length > 0) await addMembersToGroup(jmapClient, selectedGroup.id, toAdd).catch(sayWhy);
       if (toRemove.length > 0) await removeMembersFromGroup(jmapClient, selectedGroup.id, toRemove);
-      toast.success(t("toast.updated"));
+      toast.success(t("groups.updated"));
       setView("group-detail");
     } else {
       // With several logins listed, a group without members goes to the
       // active one; one with members goes to theirs.
       const login = multiAccountEnabled ? useAuthStore.getState().activeAccountId ?? undefined : undefined;
       await createGroup(jmapClient, name, memberIds, login).catch(sayWhy);
-      toast.success(t("toast.created"));
+      toast.success(t("groups.created"));
       clearSelection();
       setView("list");
     }
@@ -183,7 +183,7 @@ export function useContactsGroupActions(shell: ContactsShell, editorGuard: Conta
         selectedGroup.id,
         [memberId]
       );
-      toast.success(t("toast.updated"));
+      toast.success(t("groups.updated"));
     } catch (error) {
       console.error('Failed to remove group member:', error);
       toast.error(t("toast.error_update"));
