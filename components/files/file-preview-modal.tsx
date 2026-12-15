@@ -16,7 +16,8 @@ import { canOpenUrlInNewWindow } from "@/lib/standalone-display";
 import { saveBlobAs } from "@/lib/download-guard";
 import { emailExportFilename } from "@/lib/download-filename";
 import type { Email } from "@/lib/jmap/types";
-import { noMediaSavingProps, restrictMediaControls } from "@/lib/device-frame";
+import { DEVICE_ACCOUNT_ATTR, noMediaSavingProps, restrictMediaControls } from "@/lib/device-frame";
+import { deviceSubjectOf } from "@/lib/device-policy";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { stripBidiControls } from "@/lib/bidi";
@@ -491,7 +492,11 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
         </>
       )}
     >
-      <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]">
+      <div
+        className="relative flex-1 min-h-0 flex items-center justify-center overflow-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]"
+        // The preview follows its account's "No downloads" (DevicePolicyHost); without one, the strictest.
+        {...(policyAccount !== undefined ? { [DEVICE_ACCOUNT_ATTR]: (typeof policyAccount === "object" && policyAccount !== null ? deviceSubjectOf(policyAccount) : policyAccount) ?? "" } : {})}
+      >
         {loading && <Spinner label={t("loading")} className="w-8 h-8 text-white/80" />}
         {!loading && !error && <Watermark text={watermark} />}
 

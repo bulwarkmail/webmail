@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import { useDevicePolicy, useStrictestDevices } from '@/hooks/use-device-policy';
 import { DOWNLOAD_BLOCKED_EVENT, downloadAllowed, type DownloadKind } from '@/lib/download-guard';
 // Installs the download guard (lib/download-guard.ts) for every page.
-import '@/lib/device-policy';
+import { devicesForAccount, getStrictestDevices } from '@/lib/device-policy';
+import { blockMediaSaving, deviceAccountOf } from '@/lib/device-frame';
 import { useMailTransferStore } from '@/stores/mail-transfer-store';
 import { toast } from '@/stores/toast-store';
 
@@ -19,7 +20,15 @@ export const NO_PRINT_ATTRIBUTE = 'data-no-print';
  * - Ctrl+P and the browser's Print menu print a page that only says
  *   printing is turned off (they can't be stopped, only blanked);
  * - an export that runs or waits for its download is stopped and its file
- *   deleted when "No export" is switched on while it runs.
+ *   deleted when "No export" is switched on while it runs;
+ * - under "No downloads" no picture in the app's page can be saved with
+ *   the context menu or dragged out: one listener for the whole page, so
+ *   every render path is covered (the reply quote's shadow root, plugin
+ *   HTML, structured-mail cards, the PDF and image previews). A region
+ *   marked with DEVICE_ACCOUNT_ATTR follows its account's policy, the rest
+ *   the strictest signed-in account's. Message frames run their own
+ *   blocker (email-body-frame.tsx); attachment previews carry the policy's
+ *   style (lib/attachment-frame-document.ts).
  */
 export function DevicePolicyHost() {
   const t = useTranslations('device_policy');
@@ -34,6 +43,12 @@ export function DevicePolicyHost() {
     window.addEventListener(DOWNLOAD_BLOCKED_EVENT, onBlocked);
     return () => window.removeEventListener(DOWNLOAD_BLOCKED_EVENT, onBlocked);
   }, [t]);
+
+  // Read at the event, not at render: nothing renders again when the policy changes.
+  useEffect(() => blockMediaSaving(document, (picture) => {
+    const account = deviceAccountOf(picture);
+    return (account === undefined ? getStrictestDevices() : devicesForAccount(account || null)).noDownloads;
+  }, { appDragSources: true }), []);
 
   useEffect(() => {
     const root = document.documentElement;

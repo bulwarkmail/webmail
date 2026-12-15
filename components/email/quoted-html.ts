@@ -12,6 +12,8 @@ import { parkRemoteResources, restoreRemoteResources } from "@/lib/email-externa
 import { useSettingsStore } from "@/stores/settings-store";
 import { remoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { remoteContentProxyBaseNow } from "@/hooks/use-remote-content-proxy";
+import { getStrictestDevices } from "@/lib/device-policy";
+import { NO_SAVE_MEDIA_IMPORTANT_CSS } from "@/lib/device-frame";
 
 // Marker attribute that identifies the quoted-original wrapper in serialized
 // HTML, so parseHTML can recognise it on the way back in.
@@ -204,6 +206,18 @@ export const QuotedHtml = TiptapNode.create({
       };
       const readBack = () => (parks ? restoreRemoteResources(inner.innerHTML) : inner.innerHTML);
       render(node.attrs.html || "");
+      // "No downloads": the quote's pictures go out with the reply, but
+      // can't be saved or dragged out of the composer. The context menu and
+      // dragging are refused page-wide (DevicePolicyHost sees events from
+      // this shadow root); the page's CSS doesn't reach in here, so the
+      // drag and long-press rules go in with the quote. Like remote
+      // content, it follows the strictest account signed in: the draft
+      // doesn't say which account it quotes.
+      if (getStrictestDevices().noDownloads) {
+        const noSave = document.createElement("style");
+        noSave.textContent = NO_SAVE_MEDIA_IMPORTANT_CSS;
+        shadow.appendChild(noSave);
+      }
       shadow.appendChild(inner);
 
       // Track focus via focusin/focusout: inside a shadow root,

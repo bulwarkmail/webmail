@@ -103,6 +103,8 @@ import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
 import { useFirstRowLimit } from "@/hooks/use-first-row-limit";
 import { usePhishingMarked } from "@/hooks/use-phishing-report";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
+import { deviceSubjectOf } from "@/lib/device-policy";
+import { DEVICE_ACCOUNT_ATTR } from "@/lib/device-frame";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
 import { TeamAssigneeLine } from "@/components/team-mailboxes/team-actions";
@@ -422,7 +424,8 @@ function EmailCard({
   return (
     // Unfolded, focusable by a click (tabIndex -1), so Ctrl+P knows which
     // message the user is in.
-    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} className={cn(
+    // Its pictures follow its account's "No downloads" (DevicePolicyHost).
+    <div {...(isExpanded ? { [CONVERSATION_MESSAGE_ATTR]: email.id, tabIndex: -1 } : {})} {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email) ?? '' }} className={cn(
       "overflow-hidden bg-background outline-none",
       isUnread && !isExpanded && "start-bar [--start-bar-width:2px] [--start-bar:var(--color-primary)]"
     )}>

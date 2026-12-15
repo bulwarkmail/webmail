@@ -36,7 +36,10 @@ export const EMAIL_SANITIZE_CONFIG = {
   FORBID_ATTR: [
     'onerror', 'onload', 'onclick', 'onmouseover',
     'onfocus', 'onblur', 'onchange', 'onsubmit',
-    'onkeydown', 'onkeyup', 'onmousedown', 'onmouseup'
+    'onkeydown', 'onkeyup', 'onmousedown', 'onmouseup',
+    // The app's own drag sources are what may drag a picture out under "No
+    // downloads" (blockMediaSaving): received content must not make one.
+    'draggable',
   ],
 };
 

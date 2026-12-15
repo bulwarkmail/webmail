@@ -28,7 +28,8 @@ import { conversationPrintSource, focusedConversationMessageId, printLabels } fr
 import { buildMessagePrintFields } from "./message-print-fields";
 import { printMessageInWindow } from "./message-print-window";
 import { prepareConversationPrint } from "./print-conversation";
-import { canPrint } from "@/lib/device-policy";
+import { canPrint, deviceSubjectOf } from "@/lib/device-policy";
+import { DEVICE_ACCOUNT_ATTR } from "@/lib/device-frame";
 import { useInvitationPrint } from "@/lib/print/invitation-print";
 import { usePrintListener, usePrinting } from "@/components/print/print-root";
 import { ReadingMask } from "./reading-mask";
@@ -1574,6 +1575,8 @@ export function EmailViewer({
       ref={setViewerRootEl}
       data-tour="email-viewer"
       data-reader-pane=""
+      // Its pictures follow the message's account's "No downloads" (DevicePolicyHost).
+      {...{ [DEVICE_ACCOUNT_ATTR]: deviceSubjectOf(email) ?? '' }}
       className={cn("flex-1 flex flex-col h-full bg-background overflow-hidden relative", className)}
     >
     {printCopyFields && <MessagePrint fields={printCopyFields} />}
