@@ -131,3 +131,20 @@ describe('a switch to a login without saved calendars', () => {
     expect(other.queryCalendarEvents).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('two reads ahead in quick succession', () => {
+  it('sends one request while the first is still on its way', async () => {
+    let answer: (events: CalendarEvent[]) => void = () => {};
+    const query = vi.fn(() => new Promise<CalendarEvent[]>((resolve) => { answer = resolve; }));
+    const client = { queryCalendarEvents: query, getAccountId: () => 'a' } as unknown as IJMAPClient;
+    useAuthStore.setState({ client, activeAccountId: 'login-a' });
+    renderHook(() => useCalendarAlerts());
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(1));
+    // Turning reminders off and on asks for the next hours again.
+    act(() => { useSettingsStore.setState({ calendarNotificationsEnabled: false }); });
+    act(() => { useSettingsStore.setState({ calendarNotificationsEnabled: true }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(query).toHaveBeenCalledTimes(1);
+    await act(async () => { answer([]); });
+  });
+});

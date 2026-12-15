@@ -250,6 +250,11 @@ export function useCalendarAlerts() {
 
     const now = Date.now();
     if (!force && now - lastProactiveFetchRef.current < PROACTIVE_THROTTLE_MS) return;
+    // Stamped before the request, in the same step as the check: a second
+    // call while this one is on its way is throttled too. A failed read
+    // gives the stamp back, so the next check tries again.
+    const previous = lastProactiveFetchRef.current;
+    lastProactiveFetchRef.current = now;
 
     try {
       const start = new Date(now - 10 * 60 * 1000).toISOString();
@@ -261,10 +266,10 @@ export function useCalendarAlerts() {
       // be years ago: only its occurrences have a fire time. Passes real occurrences through.
       const stamp = (ms: number) => format(new Date(ms), "yyyy-MM-dd'T'HH:mm:ss");
       proactiveEventsRef.current = expandRecurringEvents(fetched, stamp(now - EXPAND_MARGIN_MS), stamp(now + PROACTIVE_FETCH_HOURS * 60 * 60 * 1000 + EXPAND_MARGIN_MS));
-      lastProactiveFetchRef.current = Date.now();
       checkAlertsRef.current();
     } catch {
       // Silently ignore proactive fetch errors
+      if (lastProactiveFetchRef.current === now) lastProactiveFetchRef.current = previous;
     }
   }, [client, supportsCalendar, calendarNotificationsEnabled, isAuthenticated]);
 
