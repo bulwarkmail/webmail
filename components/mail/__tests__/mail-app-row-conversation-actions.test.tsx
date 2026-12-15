@@ -200,6 +200,17 @@ describe('Delete and Move on a conversation row of search results', () => {
     expect(dialog).not.toHaveTextContent('delete_forever_batch_title');
   });
 
+  // A row's own action leaves the other ticked rows ticked, as deleting or
+  // moving a single message does.
+  it.each(['stub row delete', 'stub row move'])('keeps other rows ticked after %s', async (button) => {
+    useEmailStore.setState({ searchQuery: 'plans', selectedEmailKeys: new Set(['o1']), refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined) } as never);
+    setup([latest, inSent, first, other], null);
+    fireEvent.click(await screen.findByText(button, {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['o1']));
+    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['o1']);
+  });
+
   it('closes the open message of the row once it is gone', async () => {
     setup([latest, reply, first, other], latest);
     fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));

@@ -298,16 +298,31 @@ export function useEmailActions({
     }
   };
 
+  // A conversation's messages acted on as the batch actions act on ticked
+  // rows: they become the selection for `run`. Other ticked rows stay
+  // ticked, as they do when a single message is deleted or moved; a ticked
+  // row that is gone afterwards drops out. True when `run` went ahead.
+  const actOnRowsAsSelection = async (members: Email[], run: () => Promise<boolean>): Promise<boolean> => {
+    const before = useEmailStore.getState().selectedEmailKeys;
+    const keys = new Set(members.map(emailKeyFor));
+    useEmailStore.setState({ selectedEmailKeys: keys });
+    let done = false;
+    try {
+      done = await run();
+    } finally {
+      const listed = new Set(useEmailStore.getState().emails.map(emailKeyFor));
+      useEmailStore.setState({ selectedEmailKeys: new Set([...before].filter((key) => !keys.has(key) || listed.has(key))) });
+    }
+    return done;
+  };
+
   // "Delete conversation" in the reader (#1885): what ticking the
   // conversation's row in the list and Delete do, for the messages of it the
   // list holds (`members`), with the batch delete's question and Undo. Once
   // the user said yes, `leave` moves on as after Delete.
   const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean } = {}) => {
     if (!client || members.length < 2) return;
-    const before = useEmailStore.getState().selectedEmailKeys;
-    useEmailStore.setState({ selectedEmailKeys: new Set(members.map(emailKeyFor)) });
-    const done = await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation });
-    if (!done) useEmailStore.setState({ selectedEmailKeys: before });
+    await actOnRowsAsSelection(members, () => deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation }));
   };
 
   // Delete in one conversation message's menu (#2124): that message alone,
@@ -375,25 +390,23 @@ export function useEmailActions({
   const chooseMoveFolder = useChooseMoveFolder();
   const moveConversationTo = async (members: Email[], mailboxId: string, leave: () => void, reopen?: () => void) => {
     if (!client) return;
-    const before = useEmailStore.getState().selectedEmailKeys;
-    useEmailStore.setState({ selectedEmailKeys: new Set(members.map(emailKeyFor)) });
-    const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), members.length, disableThreading);
-    const restore = restoreBatchesForSelection(client);
-    const receipts: CrossAccountMoveReceipt[] = [];
-    // The folder is one of the conversation's own login (moveFoldersFor).
-    const offered = moveFoldersFor(members);
-    const destination = offered.mailboxes.find((m) => m.id === mailboxId);
-    leave();
-    let moved = false;
-    await runBatchEmailAction(async () => (moved = await useEmailStore.getState().batchMoveToMailbox(client, mailboxId, undefined, receipts)), {
-      success: batchToastTitle(t, 'move', rows, disableThreading, destination ? getMailboxPath(destination, offered.mailboxes) : undefined),
-      error: t('notifications.move_failed'),
-      undo: undoMoveAction(client, restore, undo, receipts, reopen),
+    const moved = await actOnRowsAsSelection(members, async () => {
+      const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), members.length, disableThreading);
+      const restore = restoreBatchesForSelection(client);
+      const receipts: CrossAccountMoveReceipt[] = [];
+      // The folder is one of the conversation's own login (moveFoldersFor).
+      const offered = moveFoldersFor(members);
+      const destination = offered.mailboxes.find((m) => m.id === mailboxId);
+      leave();
+      let done = false;
+      await runBatchEmailAction(async () => (done = await useEmailStore.getState().batchMoveToMailbox(client, mailboxId, undefined, receipts)), {
+        success: batchToastTitle(t, 'move', rows, disableThreading, destination ? getMailboxPath(destination, offered.mailboxes) : undefined),
+        error: t('notifications.move_failed'),
+        undo: undoMoveAction(client, restore, undo, receipts, reopen),
+      });
+      return done;
     });
-    if (!moved) {
-      useEmailStore.setState({ selectedEmailKeys: before });
-      return;
-    }
+    if (!moved) return;
     // The batch move leaves the open message selected. With no conversation
     // left to go on to, `leave` opens nothing, and the moved conversation
     // stayed in the reader beside an empty list: close it, as moving a
