@@ -15,6 +15,7 @@ import {
 } from '@/lib/email-sanitization';
 import { parkRemoteResources, withoutAppOriginResources } from '@/lib/email-external-resources';
 import { framePolicyStyle } from '@/lib/device-frame';
+import { attachmentFrameDocument } from '@/lib/attachment-frame-document';
 
 declare global {
   interface Window {
@@ -23,6 +24,7 @@ declare global {
 }
 
 const api = {
+  attachmentFrameDocument,
   emailIframeCsp,
   framePolicyStyle,
   sanitizeComposerIslandHtml,

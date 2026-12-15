@@ -10,6 +10,7 @@ on:
       # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
       # fails when the bundle takes in a file that is missing here). A
       # DOMPurify or Playwright bump is left to the nightly run.
+      - lib/attachment-frame-document.ts
       - lib/base64url.ts
       - lib/browser-url.ts
       - lib/device-frame.ts
@@ -30,6 +31,7 @@ on:
       # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
       # fails when the bundle takes in a file that is missing here). A
       # DOMPurify or Playwright bump is left to the nightly run.
+      - lib/attachment-frame-document.ts
       - lib/base64url.ts
       - lib/browser-url.ts
       - lib/device-frame.ts
