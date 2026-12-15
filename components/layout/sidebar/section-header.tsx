@@ -27,7 +27,7 @@ export const subtreeUnread = (node: MailboxNode): number =>
  * Button.
  */
 export const SECTION_HEADER_BUTTON_CLASS =
-  "-my-0.5 h-6 w-6 rounded-md text-muted-foreground/70 hover:bg-muted hover:text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity";
+  "-my-0.5 h-6 w-6 rounded-md text-muted-foreground/70 hover:bg-pane-hover hover:text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity";
 
 /** A folder the server gave a role (inbox, sent, trash...), as opposed to one the user made. */
 export const isSystemFolder = (node: MailboxNode) => !!node.role;
@@ -127,7 +127,7 @@ export function SidebarSectionHeader({
       onContextMenu={onContextMenu}
       data-rail-key={railKey}
       className={cn(
-        "group flex items-center select-none rounded-md hover:bg-muted/40 transition-colors",
+        "group flex items-center select-none rounded-md hover:bg-pane-hover transition-colors",
         spacingClass,
         className
       )}

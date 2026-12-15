@@ -168,7 +168,7 @@ const RAIL_LEAVE_GRACE_MS = 200;
  * strong blue in the dark theme, and a drawer that opens under the pointer
  * showed it as if the button were switched on.
  */
-const SIDEBAR_HEAD_BUTTON = "text-muted-foreground hover:bg-muted hover:text-foreground";
+const SIDEBAR_HEAD_BUTTON = "text-muted-foreground hover:bg-pane-hover hover:text-foreground";
 
 /** Keeps Tab and Shift+Tab inside `root`, wrapping at either end. */
 function trapTab(e: React.KeyboardEvent, root: HTMLElement | null) {
@@ -903,7 +903,7 @@ function SidebarImpl({
             </Button>
 
             {!isCollapsed && sidebarAccountSwitcher && (
-              <AccountSwitcher variant="expanded" className="flex-1" />
+              <AccountSwitcher variant="expanded" className="flex-1 hover:bg-pane-hover" />
             )}
           </div>
         </div>
