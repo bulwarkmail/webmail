@@ -655,8 +655,10 @@
     "copy_link_address": "링크 주소 복사",
     "read_receipt": {
       "prompt": "보낸 사람이 읽음 확인을 요청합니다:",
+      "label": "읽음 확인",
       "send": "확인 보내기",
       "ignore": "무시",
+      "requested_by": "요청한 사람: {address}",
       "sent": "읽음 확인을 보냈습니다.",
       "send_failed": "읽음 확인을 보낼 수 없습니다",
       "mdn_subject": "읽음: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "자세히 보기",
     "hide_details": "간략히 보기",
     "external_content_warning": "이미지와 외부 콘텐츠가 차단되었어요",
+    "external_content_label": "외부 콘텐츠",
     "load_external_content": "이미지 불러오기",
     "trust_sender": "이 보낸 사람 항상 신뢰하기",
     "sender_check": {

@@ -658,6 +658,7 @@
     "show_details": "הצג פרטים",
     "hide_details": "הסתר פרטים",
     "external_content_warning": "תמונות ותוכן חיצוני נחסמו",
+    "external_content_label": "תוכן חיצוני",
     "load_external_content": "טען תמונות",
     "trust_sender": "בטח תמיד בשולח הזה",
     "sender_check": {
@@ -877,8 +878,10 @@
     "more": "יותר",
     "read_receipt": {
       "prompt": "השולח ביקש קבלת דואר:",
+      "label": "אישור קריאה",
       "send": "שלח קבלה",
       "ignore": "התעלם",
+      "requested_by": "התבקש על ידי {address}",
       "sent": "קבלת דואר נשלחה.",
       "send_failed": "לא היה ניתן לשלוח קבלת דואר",
       "mdn_subject": "קרא: {subject}",

@@ -655,8 +655,10 @@
     "copy_link_address": "Bağlantı adresini kopyala",
     "read_receipt": {
       "prompt": "Gönderen bir okundu bilgisi istiyor:",
+      "label": "Okundu bilgisi",
       "send": "Bilgi gönder",
       "ignore": "Yoksay",
+      "requested_by": "İsteyen: {address}",
       "sent": "Okundu bilgisi gönderildi.",
       "send_failed": "Okundu bilgisi gönderilemedi",
       "mdn_subject": "Okundu: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Ayrıntıları göster",
     "hide_details": "Ayrıntıları gizle",
     "external_content_warning": "Görseller ve harici içerik engellendi",
+    "external_content_label": "Dış içerik",
     "load_external_content": "Görselleri yükle",
     "trust_sender": "Bu gönderene her zaman güven",
     "sender_check": {

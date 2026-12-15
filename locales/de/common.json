@@ -655,8 +655,10 @@
     "copy_link_address": "Link-Adresse kopieren",
     "read_receipt": {
       "prompt": "Der Absender bittet um eine Lesebestätigung:",
+      "label": "Lesebestätigung",
       "send": "Bestätigung senden",
       "ignore": "Ignorieren",
+      "requested_by": "Angefordert von {address}",
       "sent": "Lesebestätigung gesendet.",
       "send_failed": "Lesebestätigung konnte nicht gesendet werden",
       "mdn_subject": "Gelesen: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Details anzeigen",
     "hide_details": "Details ausblenden",
     "external_content_warning": "Bilder und externe Inhalte wurden blockiert",
+    "external_content_label": "Externe Inhalte",
     "load_external_content": "Bilder laden",
     "trust_sender": "Diesem Absender immer vertrauen",
     "sender_check": {

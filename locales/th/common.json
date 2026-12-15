@@ -1984,8 +1984,10 @@
     "copy_link_address": "คัดลอกที่อยู่ลิงก์",
     "read_receipt": {
       "prompt": "ผู้ส่งขอรับใบตอบรับการอ่านเมื่อคุณเปิดข้อความนี้",
+      "label": "ใบตอบรับการอ่าน",
       "send": "ส่งใบตอบรับ",
       "ignore": "ละเว้น",
+      "requested_by": "ขอโดย {address}",
       "sent": "ส่งใบตอบรับการอ่านแล้ว",
       "send_failed": "ไม่สามารถส่งใบตอบรับการอ่านได้",
       "mdn_subject": "อ่านแล้ว: {subject}",
@@ -2059,6 +2061,7 @@
     "show_details": "แสดงรายละเอียด",
     "hide_details": "ซ่อนรายละเอียด",
     "external_content_warning": "รูปภาพและเนื้อหาภายนอกถูกบล็อกเพื่อปกป้องความเป็นส่วนตัวของคุณ",
+    "external_content_label": "เนื้อหาภายนอก",
     "load_external_content": "แสดงรูปภาพ",
     "trust_sender": "เชื่อถือผู้ส่งรายนี้เสมอ",
     "sender_check": {

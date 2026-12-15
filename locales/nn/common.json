@@ -655,8 +655,10 @@
     "copy_link_address": "Kopier lenkjeadresse",
     "read_receipt": {
       "prompt": "Avsendaren bad om å verte varsla når du opnar denne meldinga.",
+      "label": "Lesestadfesting",
       "send": "Send lesekvittering",
       "ignore": "Ignorer",
+      "requested_by": "Førespurd av {address}",
       "sent": "Lesekvitteringa er send.",
       "send_failed": "Lesekvitteringa kunne ikkje sendast",
       "mdn_subject": "Lese: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Vis detaljar",
     "hide_details": "Gøym detaljar",
     "external_content_warning": "Bilete og eksternt innhald er blokkert",
+    "external_content_label": "Eksternt innhald",
     "load_external_content": "Last inn bilete",
     "trust_sender": "Stol alltid på denne avsendaren",
     "sender_check": {

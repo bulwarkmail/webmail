@@ -655,8 +655,10 @@
     "copy_link_address": "复制链接地址",
     "read_receipt": {
       "prompt": "发件人请求已读回执：",
+      "label": "已读回执",
       "send": "发送回执",
       "ignore": "忽略",
+      "requested_by": "请求人：{address}",
       "sent": "已读回执已发送。",
       "send_failed": "无法发送已读回执",
       "mdn_subject": "已读：{subject}",
@@ -730,6 +732,7 @@
     "show_details": "查看详情",
     "hide_details": "隐藏详情",
     "external_content_warning": "图片和外部内容已被屏蔽",
+    "external_content_label": "外部内容",
     "load_external_content": "加载图片",
     "trust_sender": "始终信任此发件人",
     "sender_check": {

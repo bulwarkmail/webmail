@@ -655,8 +655,10 @@
     "copy_link_address": "リンクのアドレスをコピー",
     "read_receipt": {
       "prompt": "送信者が開封確認を求めています：",
+      "label": "開封確認",
       "send": "確認を送信",
       "ignore": "無視",
+      "requested_by": "依頼元: {address}",
       "sent": "開封確認を送信しました。",
       "send_failed": "開封確認を送信できませんでした",
       "mdn_subject": "開封済み: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "詳細を表示",
     "hide_details": "詳細を非表示",
     "external_content_warning": "画像と外部コンテンツがブロックされました",
+    "external_content_label": "外部コンテンツ",
     "load_external_content": "画像を読み込む",
     "trust_sender": "常にこの送信者を信頼する",
     "sender_check": {

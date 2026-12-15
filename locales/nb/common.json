@@ -655,8 +655,10 @@
     "copy_link_address": "Kopier lenkeadresse",
     "read_receipt": {
       "prompt": "Avsenderen ba om å bli varslet når du åpner denne meldingen.",
+      "label": "Lesebekreftelse",
       "send": "Send lesebekreftelse",
       "ignore": "Ignorer",
+      "requested_by": "Forespurt av {address}",
       "sent": "Lesebekreftelsen er sendt.",
       "send_failed": "Lesebekreftelsen kunne ikke sendes",
       "mdn_subject": "Lest: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Vis detaljer",
     "hide_details": "Skjul detaljer",
     "external_content_warning": "Bilder og eksternt innhold er blokkert",
+    "external_content_label": "Eksternt innhold",
     "load_external_content": "Last inn bilder",
     "trust_sender": "Stol alltid på denne avsenderen",
     "sender_check": {

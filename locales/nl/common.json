@@ -655,8 +655,10 @@
     "copy_link_address": "Linkadres kopiëren",
     "read_receipt": {
       "prompt": "De afzender vraagt om een leesbevestiging:",
+      "label": "Leesbevestiging",
       "send": "Bevestiging verzenden",
       "ignore": "Negeren",
+      "requested_by": "Gevraagd door {address}",
       "sent": "Leesbevestiging verzonden.",
       "send_failed": "Leesbevestiging kon niet worden verzonden",
       "mdn_subject": "Gelezen: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Details tonen",
     "hide_details": "Details verbergen",
     "external_content_warning": "Afbeeldingen en externe inhoud zijn geblokkeerd",
+    "external_content_label": "Externe inhoud",
     "load_external_content": "Afbeeldingen laden",
     "trust_sender": "Deze afzender altijd vertrouwen",
     "sender_check": {

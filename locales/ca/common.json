@@ -655,8 +655,10 @@
     "copy_link_address": "Copia l'adreça de l'enllaç",
     "read_receipt": {
       "prompt": "El remitent ha demanat rebre una notificació quan obriu aquest missatge.",
+      "label": "Confirmació de lectura",
       "send": "Envia la confirmació",
       "ignore": "Ignora",
+      "requested_by": "Sol·licitat per {address}",
       "sent": "S'ha enviat la confirmació de lectura.",
       "send_failed": "No s'ha pogut enviar la confirmació de lectura",
       "mdn_subject": "Llegit: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Mostra els detalls",
     "hide_details": "Amaga els detalls",
     "external_content_warning": "S'han bloquejat les imatges i el contingut extern",
+    "external_content_label": "Contingut extern",
     "load_external_content": "Carrega les imatges",
     "trust_sender": "Confia sempre en aquest remitent",
     "sender_check": {

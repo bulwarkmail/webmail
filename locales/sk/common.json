@@ -655,8 +655,10 @@
     "copy_link_address": "Kopírovať adresu odkazu",
     "read_receipt": {
       "prompt": "Odosielateľ požiadal o potvrdenie o prečítaní:",
+      "label": "Potvrdenie o prečítaní",
       "send": "Odoslať potvrdenie",
       "ignore": "Ignorovať",
+      "requested_by": "Vyžiadal(a) {address}",
       "sent": "Potvrdenie o prečítaní bolo odoslané.",
       "send_failed": "Potvrdenie o prečítaní sa nepodarilo odoslať",
       "mdn_subject": "Prečítané: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Zobraziť podrobnosti",
     "hide_details": "Skryť podrobnosti",
     "external_content_warning": "Obrázky a externý obsah boli zablokované",
+    "external_content_label": "Externý obsah",
     "load_external_content": "Načítať obrázky",
     "trust_sender": "Vždy dôverovať tomuto odosielateľovi",
     "sender_check": {

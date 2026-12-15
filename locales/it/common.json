@@ -655,8 +655,10 @@
     "copy_link_address": "Copia indirizzo link",
     "read_receipt": {
       "prompt": "Il mittente richiede una conferma di lettura:",
+      "label": "Conferma di lettura",
       "send": "Invia conferma",
       "ignore": "Ignora",
+      "requested_by": "Richiesta da {address}",
       "sent": "Conferma di lettura inviata.",
       "send_failed": "Impossibile inviare la conferma di lettura",
       "mdn_subject": "Letto: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Mostra dettagli",
     "hide_details": "Nascondi dettagli",
     "external_content_warning": "Le immagini e i contenuti esterni sono stati bloccati",
+    "external_content_label": "Contenuti esterni",
     "load_external_content": "Carica immagini",
     "trust_sender": "Considera sempre attendibile questo mittente",
     "sender_check": {

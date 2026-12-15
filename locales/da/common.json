@@ -655,8 +655,10 @@
     "copy_link_address": "Kopiér linkadresse",
     "read_receipt": {
       "prompt": "Afsenderen anmoder om en læsekvittering:",
+      "label": "Læsekvittering",
       "send": "Send kvittering",
       "ignore": "Ignorér",
+      "requested_by": "Anmodet af {address}",
       "sent": "Læsekvittering sendt.",
       "send_failed": "Læsekvittering kunne ikke sendes",
       "mdn_subject": "Læst: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Vis detaljer",
     "hide_details": "Skjul detaljer",
     "external_content_warning": "Billeder og eksternt indhold er blevet blokeret",
+    "external_content_label": "Eksternt indhold",
     "load_external_content": "Indlæs billeder",
     "trust_sender": "Stol altid på denne afsender",
     "sender_check": {

@@ -1,10 +1,58 @@
 "use client";
 
+import type { ComponentType, ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { Email } from "@/lib/jmap/types";
 import { Button } from "@/components/ui/button";
-import { CalendarClock, CalendarX, FilePen, Image, Pencil, UserCheck } from "@/components/icons";
+import { CalendarClock, CalendarX, FilePen, Image, Pencil } from "@/components/icons";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
+import { cn } from "@/lib/cn";
+
+const NOTICE_TONES = {
+  muted: "text-muted-foreground",
+  success: "text-success",
+  destructive: "text-destructive",
+} as const;
+
+/**
+ * One notice in the reader (blocked content, a read receipt, an invitation
+ * being read or unreadable): the icon plain, in the notice's text colour, on
+ * its first line, then the text, and the actions after it, or under it where
+ * they don't fit. `label` names the notice for screen readers.
+ */
+export function ReaderNotice({ icon: Icon, tone = "muted", label, children, actions, testId }: {
+  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  tone?: keyof typeof NOTICE_TONES;
+  label?: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <div
+      role={label ? "group" : undefined}
+      aria-label={label}
+      data-reader-notice=""
+      data-testid={testId}
+      className="flex items-start gap-2 py-1 text-sm"
+    >
+      <Icon aria-hidden className={cn("w-4 h-4 mt-0.5 flex-shrink-0", NOTICE_TONES[tone])} />
+      <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className={cn("min-w-0 flex-1 basis-48 break-words", NOTICE_TONES[tone])}>{children}</div>
+        {actions && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{actions}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** An action of a reader notice: as the conversation view's notices have them. */
+export function ReaderNoticeAction({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <Button variant="ghost" size="sm" className="h-auto min-h-9 py-1.5 text-start gap-1.5" onClick={onClick} disabled={disabled}>
+      {children}
+    </Button>
+  );
+}
 
 /** A scheduled message: when it goes out, and on a phone the actions the toolbar has elsewhere. */
 export function ScheduledBanner({ email, timeFormat, canCancel, onReschedule, onCancelForEdit, onCancelSend }: {
@@ -86,45 +134,21 @@ export function RemoteContentNotice({ blockedByOrg, onLoad, onTrustSender }: {
   const t = useTranslations('email_viewer');
   const tThirdParty = useTranslations('third_party');
   return (
-    <div className="flex items-start gap-3 py-1" data-testid="external-content-notice">
-      <div className="w-10 h-10 rounded-full bg-info/15 text-info flex items-center justify-center flex-shrink-0 shadow-sm">
-        <Image className="w-5 h-5" />
-      </div>
-      <div className="flex-1 min-w-0 space-y-2">
-        <div>
-          <div className="text-[0.6875rem] font-semibold text-muted-foreground">
-            External Content
-          </div>
-          <div className="text-sm font-medium text-foreground break-words">
-            {blockedByOrg ? tThirdParty('remote_content_blocked') : t('external_content_warning')}
-          </div>
-        </div>
-        {!blockedByOrg && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {onLoad && (
-          <button
-            onClick={onLoad}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
-          >
-            <Image className="w-3.5 h-3.5" />
-            {t('load_external_content')}
-          </button>
-          )}
+    <ReaderNotice
+      icon={Image}
+      label={t('external_content_label')}
+      testId="external-content-notice"
+      actions={!blockedByOrg && (onLoad || onTrustSender) ? (
+        <>
+          {onLoad && <ReaderNoticeAction onClick={onLoad}>{t('load_external_content')}</ReaderNoticeAction>}
           {/* Trusting a forged address would load remote content
             for the next forgery too; and no sender's trust covers an
             attached message's body. The reader offers it only where it may. */}
-          {onTrustSender && (
-          <button
-            onClick={onTrustSender}
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]"
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            {t('trust_sender')}
-          </button>
-          )}
-        </div>
-        )}
-      </div>
-    </div>
+          {onTrustSender && <ReaderNoticeAction onClick={onTrustSender}>{t('trust_sender')}</ReaderNoticeAction>}
+        </>
+      ) : undefined}
+    >
+      {blockedByOrg ? tThirdParty('remote_content_blocked') : t('external_content_warning')}
+    </ReaderNotice>
   );
 }

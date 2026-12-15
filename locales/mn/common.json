@@ -655,8 +655,10 @@
     "copy_link_address": "Холбоосын хаягийг хуулах",
     "read_receipt": {
       "prompt": "Илгээгч таныг энэ мессежийг нээх үед мэдэгдэхийг хүссэн.",
+      "label": "Уншсан баталгаа",
       "send": "Баримт илгээх",
       "ignore": "Үл тоох",
+      "requested_by": "Хүсэлт гаргасан: {address}",
       "sent": "Уншсан баримтыг илгээсэн.",
       "send_failed": "Уншсан баримтыг илгээж чадсангүй",
       "mdn_subject": "Унш: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Дэлгэрэнгүйг харуулах",
     "hide_details": "Дэлгэрэнгүй мэдээллийг нуух",
     "external_content_warning": "Зураг болон гадаад контентыг хаасан",
+    "external_content_label": "Гадаад агуулга",
     "load_external_content": "Зураг ачаалах",
     "trust_sender": "Энэ илгээгчид үргэлж итгэ",
     "sender_check": {

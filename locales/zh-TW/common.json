@@ -655,8 +655,10 @@
     "copy_link_address": "複製連結網址",
     "read_receipt": {
       "prompt": "寄件者要求在您開啟這封郵件時收到通知。",
+      "label": "已讀回條",
       "send": "傳送回執",
       "ignore": "忽略",
+      "requested_by": "要求者：{address}",
       "sent": "已讀回執已傳送。",
       "send_failed": "無法傳送已讀回執",
       "mdn_subject": "已讀：{subject}",
@@ -730,6 +732,7 @@
     "show_details": "顯示詳細資料",
     "hide_details": "隱藏詳細資料",
     "external_content_warning": "圖片與外部內容已遭封鎖",
+    "external_content_label": "外部內容",
     "load_external_content": "載入圖片",
     "trust_sender": "一律信任此寄件者",
     "sender_check": {

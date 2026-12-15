@@ -655,8 +655,10 @@
     "copy_link_address": "Sao chép địa chỉ liên kết",
     "read_receipt": {
       "prompt": "Người gửi yêu cầu được thông báo khi bạn mở thư này.",
+      "label": "Xác nhận đã đọc",
       "send": "Gửi xác nhận",
       "ignore": "Bỏ qua",
+      "requested_by": "Người yêu cầu: {address}",
       "sent": "Đã gửi xác nhận đã đọc.",
       "send_failed": "Không thể gửi xác nhận đã đọc",
       "mdn_subject": "Đã đọc: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Hiển thị chi tiết",
     "hide_details": "Ẩn chi tiết",
     "external_content_warning": "Hình ảnh và nội dung bên ngoài đã bị chặn",
+    "external_content_label": "Nội dung bên ngoài",
     "load_external_content": "Tải hình ảnh",
     "trust_sender": "Luôn tin tưởng người gửi này",
     "sender_check": {

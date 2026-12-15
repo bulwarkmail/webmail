@@ -655,8 +655,10 @@
     "copy_link_address": "Kopeeri lingi aadress",
     "read_receipt": {
       "prompt": "Saatja soovib teadet, kui avad selle kirja.",
+      "label": "Lugemiskinnitus",
       "send": "Saada kinnitus",
       "ignore": "Eira",
+      "requested_by": "Taotleja: {address}",
       "sent": "Lugemiskinnitus saadetud.",
       "send_failed": "Lugemiskinnitust ei õnnestunud saata",
       "mdn_subject": "Loetud: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Näita üksikasju",
     "hide_details": "Peida üksikasjad",
     "external_content_warning": "Pildid ja väline sisu on blokeeritud",
+    "external_content_label": "Väline sisu",
     "load_external_content": "Laadi pildid",
     "trust_sender": "Usalda seda saatjat alati",
     "sender_check": {

@@ -655,8 +655,10 @@
     "copy_link_address": "Kopēt saites adresi",
     "read_receipt": {
       "prompt": "Sūtītājs pieprasa lasīšanas apstiprinājumu:",
+      "label": "Izlasīšanas apstiprinājums",
       "send": "Sūtīt apstiprinājumu",
       "ignore": "Ignorēt",
+      "requested_by": "Pieprasīja {address}",
       "sent": "Lasīšanas apstiprinājums nosūtīts.",
       "send_failed": "Neizdevās nosūtīt lasīšanas apstiprinājumu",
       "mdn_subject": "Izlasīts: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Rādīt sīkāku informāciju",
     "hide_details": "Slēpt sīkāku informāciju",
     "external_content_warning": "Attēli un ārējais saturs ir bloķēts",
+    "external_content_label": "Ārējais saturs",
     "load_external_content": "Ielādēt attēlus",
     "trust_sender": "Vienmēr uzticēties šim sūtītājam",
     "sender_check": {

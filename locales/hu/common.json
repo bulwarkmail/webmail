@@ -655,8 +655,10 @@
     "copy_link_address": "Hivatkozás címének másolása",
     "read_receipt": {
       "prompt": "A feladó olvasási visszaigazolást kért:",
+      "label": "Olvasási visszaigazolás",
       "send": "Visszaigazolás küldése",
       "ignore": "Figyelmen kívül hagyás",
+      "requested_by": "Kérte: {address}",
       "sent": "Olvasási visszaigazolás elküldve.",
       "send_failed": "Az olvasási visszaigazolás nem volt elküldhető",
       "mdn_subject": "Olvasva: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Részletek megjelenítése",
     "hide_details": "Részletek elrejtése",
     "external_content_warning": "Képek és külső tartalmak blokkolva",
+    "external_content_label": "Külső tartalom",
     "load_external_content": "Képek betöltése",
     "trust_sender": "Feladó mindig megbízható",
     "sender_check": {

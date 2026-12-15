@@ -655,8 +655,10 @@
     "copy_link_address": "Copiază adresa linkului",
     "read_receipt": {
       "prompt": "Expeditorul a solicitat o confirmare de citire:",
+      "label": "Confirmare de citire",
       "send": "Trimite confirmare de primire",
       "ignore": "Ignoră",
+      "requested_by": "Solicitată de {address}",
       "sent": "Confirmare de citire trimisă.",
       "send_failed": "Nu s-a putut trimite confirmarea de citire",
       "mdn_subject": "Citiți: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Afișați detalii",
     "hide_details": "Ascunde detaliile",
     "external_content_warning": "Imaginile și conținutul extern au fost blocate",
+    "external_content_label": "Conținut extern",
     "load_external_content": "Încărcați imagini",
     "trust_sender": "Aveți întotdeauna încredere în acest expeditor",
     "sender_check": {

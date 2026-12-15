@@ -655,8 +655,10 @@
     "copy_link_address": "کپی نشانی پیوند",
     "read_receipt": {
       "prompt": "فرستنده درخواست تأیید خواندن کرده است:",
+      "label": "رسید خواندن",
       "send": "ارسال تأیید",
       "ignore": "نادیده گرفتن",
+      "requested_by": "درخواست‌کننده: {address}",
       "sent": "تأیید خواندن ارسال شد.",
       "send_failed": "تأیید خواندن ارسال نشد",
       "mdn_subject": "خوانده شد: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "نمایش جزئیات",
     "hide_details": "مخفی کردن جزئیات",
     "external_content_warning": "تصاویر و محتوای خارجی مسدود شده‌اند",
+    "external_content_label": "محتوای خارجی",
     "load_external_content": "بارگذاری تصاویر",
     "trust_sender": "همیشه به این فرستنده اعتماد کن",
     "sender_check": {

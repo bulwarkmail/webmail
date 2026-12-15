@@ -655,8 +655,10 @@
     "copy_link_address": "نسخ عنوان الرابط",
     "read_receipt": {
       "prompt": "طلب المُرسل إشعاره عند فتح هذه الرسالة.",
+      "label": "إيصال القراءة",
       "send": "إرسال إيصال",
       "ignore": "تجاهل",
+      "requested_by": "طلبه {address}",
       "sent": "تم إرسال إيصال القراءة.",
       "send_failed": "تعذّر إرسال إيصال القراءة",
       "mdn_subject": "تمت القراءة: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "إظهار التفاصيل",
     "hide_details": "إخفاء التفاصيل",
     "external_content_warning": "تم حظر الصور والمحتوى الخارجي",
+    "external_content_label": "محتوى خارجي",
     "load_external_content": "تحميل الصور",
     "trust_sender": "الوثوق بهذا المرسل دائمًا",
     "sender_check": {

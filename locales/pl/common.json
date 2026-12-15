@@ -655,8 +655,10 @@
     "copy_link_address": "Kopiuj adres linku",
     "read_receipt": {
       "prompt": "Nadawca prosi o potwierdzenie przeczytania:",
+      "label": "Potwierdzenie przeczytania",
       "send": "Wyślij potwierdzenie",
       "ignore": "Ignoruj",
+      "requested_by": "Prosi o nie: {address}",
       "sent": "Wysłano potwierdzenie przeczytania.",
       "send_failed": "Nie udało się wysłać potwierdzenia przeczytania",
       "mdn_subject": "Przeczytano: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Pokaż szczegóły",
     "hide_details": "Ukryj szczegóły",
     "external_content_warning": "Obrazy i treści zewnętrzne zostały zablokowane",
+    "external_content_label": "Treści zewnętrzne",
     "load_external_content": "Załaduj obrazy",
     "trust_sender": "Zawsze ufaj temu nadawcy",
     "sender_check": {

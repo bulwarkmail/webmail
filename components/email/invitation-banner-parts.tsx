@@ -31,6 +31,7 @@ import {
   X,
 } from '@/components/icons';
 import { RecipientPopover } from './recipient-popover';
+import { ReaderNotice } from './reader-banners';
 import { getParticipationTone } from './invitation-banner-labels';
 import type { InvitationChangeItem } from './invitation-proposal';
 
@@ -64,32 +65,24 @@ const RSVP_CHOICES: { status: Rsvp; icon: typeof Check; label: string; chosen: s
 /** The banner while the .ics is read. */
 export function renderInvitationLoading(t: Translate) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="w-10 h-10 rounded-full bg-muted text-muted-foreground flex items-center justify-center flex-shrink-0 shadow-sm">
-        <CalendarEventIcon className="w-5 h-5" />
-      </div>
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+    <ReaderNotice icon={CalendarEventIcon}>
+      <span className="inline-flex items-center gap-2">
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        <span>{t('loading')}</span>
-      </div>
-    </div>
+        {t('loading')}
+      </span>
+    </ReaderNotice>
   );
 }
 
 /** The banner when the .ics could not be read, with the reason under it. */
 export function renderInvitationError(t: Translate, parseError: string | null) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="w-10 h-10 rounded-full bg-destructive/15 text-destructive flex items-center justify-center flex-shrink-0 shadow-sm">
-        <AlertCircle className="w-5 h-5" />
-      </div>
-      <div className="flex flex-col min-w-0">
-        <span className="text-sm text-destructive">{t('parse_error')}</span>
-        {parseError && (
-          <span className="text-xs text-muted-foreground truncate" title={parseError}>{parseError}</span>
-        )}
-      </div>
-    </div>
+    <ReaderNotice icon={AlertCircle} tone="destructive">
+      {t('parse_error')}
+      {parseError && (
+        <span className="block text-xs text-muted-foreground truncate" title={parseError}>{parseError}</span>
+      )}
+    </ReaderNotice>
   );
 }
 

@@ -655,8 +655,10 @@
     "copy_link_address": "Copier l’adresse du lien",
     "read_receipt": {
       "prompt": "L''expéditeur demande un accusé de lecture :",
+      "label": "Accusé de lecture",
       "send": "Envoyer l''accusé",
       "ignore": "Ignorer",
+      "requested_by": "Demandé par {address}",
       "sent": "Accusé de lecture envoyé.",
       "send_failed": "Impossible d''envoyer l''accusé de lecture",
       "mdn_subject": "Lu : {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Afficher les détails",
     "hide_details": "Masquer les détails",
     "external_content_warning": "Les images et le contenu externe ont été bloqués",
+    "external_content_label": "Contenu externe",
     "load_external_content": "Charger les images",
     "trust_sender": "Toujours faire confiance à cet expéditeur",
     "sender_check": {

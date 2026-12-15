@@ -655,8 +655,10 @@
     "copy_link_address": "Kopiraj naslov povezave",
     "read_receipt": {
       "prompt": "Pošiljatelj želi prejeti obvestilo, ko odprete to sporočilo.",
+      "label": "Potrdilo o branju",
       "send": "Pošlji potrdilo",
       "ignore": "Prezri",
+      "requested_by": "Zahteval(a): {address}",
       "sent": "Potrdilo o branju je poslano.",
       "send_failed": "Potrdila o branju ni bilo mogoče poslati",
       "mdn_subject": "Prebrano: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Pokaži podrobnosti",
     "hide_details": "Skrij podrobnosti",
     "external_content_warning": "Slike in zunanja vsebina so blokirane",
+    "external_content_label": "Zunanja vsebina",
     "load_external_content": "Naloži slike",
     "trust_sender": "Vedno zaupaj temu pošiljatelju",
     "sender_check": {

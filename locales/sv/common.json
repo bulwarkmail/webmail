@@ -655,8 +655,10 @@
     "copy_link_address": "Kopiera länkadress",
     "read_receipt": {
       "prompt": "Avsändaren vill få en bekräftelse när du öppnar det här meddelandet.",
+      "label": "Läskvitto",
       "send": "Skicka läskvitto",
       "ignore": "Ignorera",
+      "requested_by": "Begärt av {address}",
       "sent": "Läskvittot skickades.",
       "send_failed": "Det gick inte att skicka läskvittot",
       "mdn_subject": "Läst: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Visa detaljer",
     "hide_details": "Dölj detaljer",
     "external_content_warning": "Bilder och externt innehåll har blockerats",
+    "external_content_label": "Externt innehåll",
     "load_external_content": "Läs in bilder",
     "trust_sender": "Lita alltid på den här avsändaren",
     "sender_check": {

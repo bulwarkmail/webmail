@@ -655,8 +655,10 @@
     "copy_link_address": "Copy link address",
     "read_receipt": {
       "prompt": "The sender asked to be notified when you open this message.",
+      "label": "Read receipt",
       "send": "Send receipt",
       "ignore": "Ignore",
+      "requested_by": "Requested by {address}",
       "sent": "Read receipt sent.",
       "send_failed": "Read receipt could not be sent",
       "mdn_subject": "Read: {subject}",
@@ -730,6 +732,7 @@
     "show_details": "Show details",
     "hide_details": "Hide details",
     "external_content_warning": "Images and external content have been blocked",
+    "external_content_label": "External content",
     "load_external_content": "Load images",
     "trust_sender": "Always trust this sender",
     "sender_check": {
