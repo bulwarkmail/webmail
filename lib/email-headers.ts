@@ -354,6 +354,42 @@ export function authenticationResultsOnReceipt(
 }
 
 /**
+ * Whether a Received line records the receiving server itself taking the
+ * message in from outside: Stalwart's own SMTP/LMTP receipt line, or a server
+ * in the trusted list (TRUSTED_AUTHSERV_IDS), never an authenticated
+ * submission.
+ */
+function receivingServerReceipt(received: string, trusted: ReadonlySet<string>): boolean {
+  if (SUBMISSION_PROTOCOL_RE.test(received)) return false;
+  return stalwartReceivedHost(received) !== undefined || trustedReceipt(received, trusted);
+}
+
+/**
+ * The value of the topmost `headerName` header when the receiving server wrote
+ * it on delivery, or undefined (#2144). Unlike Authentication-Results, spam
+ * headers carry no server hostname, so only their position separates them from
+ * headers the sender added: the topmost occurrence must sit above the
+ * message's topmost Received line, and that Received line must be the
+ * receiving server's own receipt from outside (Stalwart or a server in
+ * TRUSTED_AUTHSERV_IDS, not an authenticated submission). Takes the headers in
+ * message order.
+ */
+export function spamHeaderOnReceipt(
+  headers: readonly { name: string; value: string }[],
+  headerName: string,
+  trusted: readonly string[] = trustedAuthservIds(),
+): string | undefined {
+  const target = headerName.toLowerCase();
+  const index = headers.findIndex((header) => header?.name?.toLowerCase() === target);
+  if (index < 0) return undefined;
+  const receivedIndex = headers.findIndex((header) => header?.name?.toLowerCase() === 'received');
+  if (receivedIndex < 0 || index > receivedIndex) return undefined;
+  const receipt = headers[receivedIndex]?.value;
+  if (!receipt || !receivingServerReceipt(receipt, new Set(trusted))) return undefined;
+  return headers[index]?.value || undefined;
+}
+
+/**
  * The same check for a list row, which gets each header's instances apart
  * (`header:Received:all`, `header:Authentication-Results:all`, both in
  * message order) and so can't see which comes first: the topmost Received

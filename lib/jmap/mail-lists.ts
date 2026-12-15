@@ -509,15 +509,17 @@ export class MailListSteps {
     }
   }
   async #parseEmailHeaders(email: Email, fromFile = false): Promise<void> {
-    const { parseSpamScore, parseSpamLLM, parseSpamAI } = await import('@/lib/email-headers');
+    const { parseSpamScore, parseSpamLLM, parseSpamAI, spamHeaderOnReceipt } = await import('@/lib/email-headers');
 
     let headersRecord: Record<string, string | string[]>;
+    let orderedHeaders: JMAPEmailHeader[] | undefined;
     if (Array.isArray(email.headers)) {
+      orderedHeaders = email.headers as unknown as JMAPEmailHeader[];
       // The record below loses the order between different header names,
       // which the receipt check needs.
-      email.authenticationResultsOnReceipt = authenticationResultsOnReceipt(email.headers as unknown as JMAPEmailHeader[]);
+      email.authenticationResultsOnReceipt = authenticationResultsOnReceipt(orderedHeaders);
       headersRecord = {};
-      for (const header of email.headers as unknown as JMAPEmailHeader[]) {
+      for (const header of orderedHeaders) {
         if (!header?.name || !header?.value) continue;
         const existing = headersRecord[header.name];
         if (existing) {
@@ -547,33 +549,40 @@ export class MailListSteps {
       }
     }
 
-    for (const headerName of ['X-Spam-Score', 'X-Spam-Status', 'X-Spam-Result', 'X-Rspamd-Score']) {
-      if (!headersRecord[headerName]) continue;
-      const value = Array.isArray(headersRecord[headerName]) ? headersRecord[headerName][0] : headersRecord[headerName];
-      const spamResult = parseSpamScore((value as string).trim());
-      if (spamResult) {
-        email.spamScore = spamResult.score;
-        email.spamStatus = spamResult.status;
-        break;
-      }
-    }
+    delete email.spamScore;
+    delete email.spamStatus;
+    delete email.spamLLM;
 
-    const llmHeader = headersRecord['X-Spam-LLM'];
-    if (llmHeader) {
-      const value = Array.isArray(llmHeader) ? llmHeader[0] : llmHeader;
-      const llmResult = parseSpamLLM(value as string);
-      if (llmResult) {
-        email.spamLLM = llmResult;
+    // Only spam/AI headers written by the receiving server above its own
+    // Received header give a verdict (#2144): any header below Received, from
+    // an untrusted server, or in an imported message or file gives none.
+    if (orderedHeaders && !isImportedMessage(email) && !fromFile) {
+      for (const headerName of ['X-Spam-Score', 'X-Spam-Status', 'X-Spam-Result', 'X-Rspamd-Score']) {
+        const value = spamHeaderOnReceipt(orderedHeaders, headerName);
+        if (!value) continue;
+        const spamResult = parseSpamScore(value.trim());
+        if (spamResult) {
+          email.spamScore = spamResult.score;
+          email.spamStatus = spamResult.status;
+          break;
+        }
       }
-    }
 
-    // Stalwart writes the AI verdict to X-Spam-AI since it replaced X-Spam-LLM.
-    const aiHeader = headersRecord['X-Spam-AI'];
-    if (aiHeader && !email.spamLLM) {
-      const value = Array.isArray(aiHeader) ? aiHeader[0] : aiHeader;
-      const aiResult = parseSpamAI(value as string);
-      if (aiResult) {
-        email.spamLLM = aiResult;
+      const llmHeader = spamHeaderOnReceipt(orderedHeaders, 'X-Spam-LLM');
+      if (llmHeader) {
+        const llmResult = parseSpamLLM(llmHeader);
+        if (llmResult) {
+          email.spamLLM = llmResult;
+        }
+      }
+
+      // Stalwart writes the AI verdict to X-Spam-AI since it replaced X-Spam-LLM.
+      const aiHeader = spamHeaderOnReceipt(orderedHeaders, 'X-Spam-AI');
+      if (aiHeader && !email.spamLLM) {
+        const aiResult = parseSpamAI(aiHeader);
+        if (aiResult) {
+          email.spamLLM = aiResult;
+        }
       }
     }
   }
