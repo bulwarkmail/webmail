@@ -236,8 +236,20 @@ export async function requestWindowSession(
  * `flagged` when it also writes the answered flag; it can't without a
  * client for the logins the notice names.
  */
-export async function announceSentToMainWindow(notice: PopoutSentNotice, timeoutMs = 500): Promise<{ taken: boolean; flagged: boolean }> {
-  const ack = await announceToMainWindow((requestId) => ({ type: 'sent', requestId, notice }), 'sent-ack', timeoutMs);
+export async function announceSentToMainWindow(
+  notice: PopoutSentNotice,
+  timeoutMs = 500,
+  /**
+   * A main window that answers after `timeoutMs`, while the send is still
+   * held: it took the flag on after all (`flagged`), and the pop-out leaves it.
+   */
+  onLateAck?: (flagged: boolean) => void,
+): Promise<{ taken: boolean; flagged: boolean }> {
+  const holdLeft = notice.releasesAt ? Date.parse(notice.releasesAt) - Date.now() : NaN;
+  const late = onLateAck && holdLeft > timeoutMs
+    ? { until: holdLeft, take: (answer: Ack) => onLateAck(answer.type === 'sent-ack' && answer.flagged === true) }
+    : undefined;
+  const ack = await announceToMainWindow((requestId) => ({ type: 'sent', requestId, notice }), 'sent-ack', timeoutMs, late);
   return { taken: !!ack, flagged: ack?.type === 'sent-ack' && ack.flagged === true };
 }
 
@@ -248,24 +260,53 @@ export async function announceMovedToMainWindow(notice: PopoutMovedNotice, timeo
 
 type Ack = Extract<PopoutMessage, { type: 'sent-ack' | 'moved-ack' }>;
 
-/** The main window's answer, or null when none took it over in time. */
-function announceToMainWindow(message: (requestId: string) => PopoutMessage, ack: Ack['type'], timeoutMs: number): Promise<Ack | null> {
+/**
+ * The main window's answer, or null when none took it over in time. With
+ * `late`, an answer after that still reaches `late.take` for `late.until` ms.
+ */
+function announceToMainWindow(
+  message: (requestId: string) => PopoutMessage,
+  ack: Ack['type'],
+  timeoutMs: number,
+  late?: { until: number; take: (answer: Ack) => void },
+): Promise<Ack | null> {
   return new Promise((resolve) => {
     const requestId = newId();
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const channel = openPopoutChannel((answer) => {
-      if (answer.type === ack && answer.requestId === requestId) finish(answer);
+    let answered = false;
+    const channel = openPopoutChannel((message) => {
+      if (message.type !== 'sent-ack' && message.type !== 'moved-ack') return;
+      const answer: Ack = message;
+      if (answer.type !== ack || answer.requestId !== requestId) return;
+      if (answered) {
+        stop();
+        late?.take(answer);
+        return;
+      }
+      finish(answer);
     });
-    const finish = (answer: Ack | null) => {
+    const stop = () => {
       if (timer) clearTimeout(timer);
       channel?.close();
+    };
+    const finish = (answer: Ack | null) => {
+      answered = true;
+      stop();
       resolve(answer);
     };
     if (!channel) {
       resolve(null);
       return;
     }
-    timer = setTimeout(() => finish(null), timeoutMs);
+    timer = setTimeout(() => {
+      if (!late) {
+        finish(null);
+        return;
+      }
+      answered = true;
+      resolve(null);
+      timer = setTimeout(stop, Math.max(0, late.until - timeoutMs));
+    }, timeoutMs);
     channel.post(message(requestId));
   });
 }

@@ -94,10 +94,12 @@ function SendStatus({ text, seconds, children }: { text: string; seconds?: numbe
  * user is looking, and quick compose is used with the main window out of sight.
  * The window stays until the hold runs out, then goes.
  */
-function SendingWithUndo({ held, onUndone, onGone }: {
+function SendingWithUndo({ held, onUndone, onReleased, onGone }: {
   held: HeldSend;
   /** The send was taken back; the message, back in Drafts, when there is one to open. */
   onUndone: (restored: Email | null) => void;
+  /** Undo is over: what waits for the send starts now. */
+  onReleased: () => void;
   onGone: () => void;
 }) {
   const tViewer = useTranslations("email_viewer");
@@ -120,9 +122,10 @@ function SendingWithUndo({ held, onUndone, onGone }: {
   useEffect(() => {
     if (!over || busy || stopped) return;
     releaseHeldSend(undefined, held);
+    onReleased();
     const timer = setTimeout(onGone, RELEASE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [over, busy, stopped, held, onGone]);
+  }, [over, busy, stopped, held, onReleased, onGone]);
 
   const undo = async () => {
     // Never another login: the submission id names another submission there.
@@ -436,7 +439,11 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
         sourceLogin: useAuthStore.getState().activeAccountId,
       } : {}),
     };
-    const { taken, flagged } = await announceSentToMainWindow(notice);
+    // A main window that answers late, while the send is still held, took
+    // the flag on too: it is written there, not twice (#2130).
+    const { taken, flagged } = await announceSentToMainWindow(notice, undefined, (lateFlagged) => {
+      if (lateFlagged && heldSettleRef.current === flag) heldSettleRef.current = null;
+    });
     // Standalone quick compose may be the only window, and a main window
     // without the logins of this send can't write the flag.
     if (keepHere && !flagged) heldSettleRef.current = flag;
@@ -482,25 +489,34 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     closePopoutWindow();
   }, []);
 
-  const heldGone = useCallback(() => {
+  // Only a standalone window has no main window to finish this write, and
+  // closing stops it. It starts as Undo ends, so the window goes with the
+  // others once it is written, or after a while when the server doesn't
+  // answer (#2130).
+  const heldWriteRef = useRef<Promise<unknown> | null>(null);
+  const heldReleased = useCallback(() => {
     const settle = heldSettleRef.current;
     heldSettleRef.current = null;
+    if (!settle) return;
+    const limit = new Promise((resolve) => setTimeout(resolve, FLAG_WRITE_WAIT_MS));
+    heldWriteRef.current = Promise.race([settle().catch(() => {}), limit]);
+  }, []);
+  const heldGone = useCallback(() => {
+    const writing = heldWriteRef.current;
+    heldWriteRef.current = null;
     announceMailChanged(useAuthStore.getState().activeAccountId);
-    if (!settle) {
+    if (!writing) {
       closePopoutWindow();
       return;
     }
-    // Only a standalone window has no main window to finish this write, and
-    // closing stops it: the window goes once it is written, or after a while
-    // when the server doesn't answer.
-    const limit = new Promise((resolve) => setTimeout(resolve, FLAG_WRITE_WAIT_MS));
-    void Promise.race([settle().catch(() => {}), limit]).then(closePopoutWindow);
+    void writing.then(closePopoutWindow);
   }, []);
 
   const heldUndone = useCallback((restored: Email | null) => {
     const sent = heldRef.current;
     heldRef.current = null;
     heldSettleRef.current = null;
+    heldWriteRef.current = null;
     const login = sent?.localAccountId ?? useAuthStore.getState().activeAccountId;
     announceMailChanged(login);
     if (!restored || !login) {
@@ -590,7 +606,7 @@ function PopoutComposer({ payload, handoffId, onReopen }: {
     },
   }), [handoffId, mainWindow, payload]);
 
-  if (held) return <SendingWithUndo held={held} onUndone={heldUndone} onGone={heldGone} />;
+  if (held) return <SendingWithUndo held={held} onUndone={heldUndone} onReleased={heldReleased} onGone={heldGone} />;
 
   return (
     <>
