@@ -875,14 +875,6 @@ export function EmailComposer({
     ? parseRecipientList(initialData.cc)
     : prefill?.cc ? parseRecipientList(prefill.cc.join(', ')) : getInitialCc());
   const [bcc, setBcc] = useState<Recipient[]>(initialData ? parseRecipientList(initialData.bcc) : []);
-  // The hint under the fields corrects a recipient at a misspelt provider domain (gmial.com).
-  // A plugin's colour or icon was for the misspelt address: plugins see the corrected one afresh.
-  const fixRecipientAddress = useCallback((address: string, fixed: string) => {
-    const fix = (list: Recipient[]) => list.map((r) => (!r.group && r.email === address ? { ...r, email: fixed, extra: undefined } : r));
-    setTo(fix);
-    setCc(fix);
-    setBcc(fix);
-  }, []);
   const [toInput, setToInput] = useState('');
   const [ccInput, setCcInput] = useState('');
   const [bccInput, setBccInput] = useState('');
@@ -2047,6 +2039,18 @@ export function EmailComposer({
   const ccInputRef = useRef<HTMLInputElement>(null);
   const bccInputRef = useRef<HTMLInputElement>(null);
   const subjectInputRef = useRef<HTMLInputElement>(null);
+  // The hint under the fields corrects a recipient at a misspelt provider domain (gmial.com).
+  // A plugin's colour or icon was for the misspelt address: plugins see the corrected one afresh.
+  // The hint goes away with the click, so the focus goes to the field the address is in.
+  const fixRecipientAddress = useCallback((address: string, fixed: string) => {
+    const holds = (list: Recipient[]) => list.some((r) => !r.group && r.email === address);
+    const field = holds(to) ? toInputRef : holds(cc) ? ccInputRef : holds(bcc) ? bccInputRef : toInputRef;
+    const fix = (list: Recipient[]) => list.map((r) => (!r.group && r.email === address ? { ...r, email: fixed, extra: undefined } : r));
+    setTo(fix);
+    setCc(fix);
+    setBcc(fix);
+    field.current?.focus();
+  }, [to, cc, bcc]);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const editorContainerRef = useRef<HTMLDivElement>(null);
   const composerMainRef = useRef<HTMLDivElement>(null);

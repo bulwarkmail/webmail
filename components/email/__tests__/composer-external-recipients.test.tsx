@@ -369,6 +369,17 @@ describe('composer: a recipient at a misspelt provider domain', () => {
     await waitFor(() => expect(chipTransform).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ email: 'ann@gmail.com' })])));
   });
 
+  it('keeps the keyboard in the field the address is in', async () => {
+    render(<EmailComposer initialData={{ ...typo, to: 'bob@example.com', cc: 'ann@gmial.com' }} onSend={vi.fn()} />);
+    const hint = await screen.findByRole('button', { name: 'email_composer.domain_typo_hint' });
+    hint.focus();
+    fireEvent.click(hint);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'email_composer.domain_typo_hint' })).toBeNull());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.tagName).toBe('INPUT');
+    expect(screen.getByTestId('recipient-chips-cc').parentElement!.contains(document.activeElement)).toBe(true);
+  });
+
   it('never holds up sending', async () => {
     const onSend = vi.fn();
     render(<EmailComposer initialData={typo} onSend={onSend} />);
