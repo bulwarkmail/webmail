@@ -282,6 +282,25 @@ describe('default, new mail and delete', () => {
   });
 });
 
+describe('a login switched to while an address was deleted', () => {
+  it('keeps the addresses of the login switched to', async () => {
+    render(<AddressesSection />);
+    fireEvent.click(rowOf('sam@home.test'));
+    fireEvent.click(screen.getByTestId('address-delete'));
+    let answer: (ids: Identity[]) => void = () => {};
+    getIdentities.mockImplementation(() => new Promise<Identity[]>((resolve) => { answer = resolve; }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'delete' }));
+    await waitFor(() => expect(getIdentities).toHaveBeenCalled());
+    const other = [identity('b-main', 'bea@other.test')];
+    act(() => {
+      useAuthStore.setState({ client: { getIdentities: vi.fn().mockResolvedValue(other) } } as never);
+      useIdentityStore.setState({ identities: other });
+    });
+    await act(async () => { answer([identity('work', 'sam@work.test')]); await new Promise((r) => setTimeout(r, 20)); });
+    expect(useIdentityStore.getState().identities.map((i) => i.email)).toEqual(['bea@other.test']);
+  });
+});
+
 describe('adding an address', () => {
   it('asks for the address and the name, then opens the new address', async () => {
     render(<AddressesSection />);

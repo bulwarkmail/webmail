@@ -63,7 +63,10 @@ function parseAddressList(input: string): EmailAddress[] | null {
 async function reloadIdentities(): Promise<void> {
   const { client, username, syncIdentities } = useAuthStore.getState();
   if (!client) return;
-  const sorted = sortIdentities(await client.getIdentities(), username || '');
+  const read = await client.getIdentities();
+  // Another login switched to meanwhile: these are not its addresses.
+  if (useAuthStore.getState().client !== client) return;
+  const sorted = sortIdentities(read, username || '');
   const preferredId = useIdentityStore.getState().preferredPrimaryId;
   const index = preferredId ? sorted.findIndex((identity) => identity.id === preferredId) : -1;
   if (index > 0) sorted.unshift(...sorted.splice(index, 1));
