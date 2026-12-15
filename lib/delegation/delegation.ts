@@ -67,11 +67,6 @@ function itemsFor(targets: ShareTarget[], kind: DelegateKind, choice: MailScope 
   return defaultOf(items);
 }
 
-/** The items a scope covers. Files are never part of it, nor types left as they are. */
-export function selectTargets(targets: ShareTarget[], scope: DelegateScope): ShareTarget[] {
-  return DELEGATE_KINDS.flatMap((kind) => itemsFor(targets, kind, scope[SCOPE_KEY[kind]]) ?? []);
-}
-
 function change(target: ShareTarget, principalId: string, rights: ShareChange['rights']): ShareChange {
   return { kind: target.kind, accountId: target.accountId, id: target.id, name: target.name, principalId, rights };
 }

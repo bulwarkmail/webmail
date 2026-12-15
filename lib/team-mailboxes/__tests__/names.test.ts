@@ -8,7 +8,6 @@ import {
   PLUGIN_NAMES_KEY,
   TEAM_NAMES_KEY,
   addToTeamNames,
-  findByEmail,
   loadTeamNames,
   lookUpNames,
   mergeNames,
@@ -104,11 +103,6 @@ describe('names on chips', () => {
     expect(shortName({ name: 'Org Bob', email: 'org-bob@example.org' })).toBe('Org');
     expect(shortName({ name: 'org-bob@example.org', email: '' })).toBe('org-bob');
     expect(shortName(null)).toBe('');
-  });
-
-  it('finds a person by address', () => {
-    expect(findByEmail({ cj: { name: 'Bob', email: 'bob@example.org' } }, ' BOB@example.org ')).toEqual({ id: 'cj', name: 'Bob', email: 'bob@example.org' });
-    expect(findByEmail({}, 'x@y.z')).toBeNull();
   });
 });
 

@@ -37,30 +37,3 @@ export function isTaskLikeObject(obj: ScannedCalendarObject): boolean {
   )) return true;
   return false;
 }
-
-/**
- * Given every object in an account and the calendar ids under consideration,
- * return the ids of calendars that hold at least one object and whose objects
- * are ALL tasks (no event). Empty calendars are deliberately NOT included -
- * a brand-new event calendar with nothing in it must stay visible.
- */
-export function findTasksOnlyCalendarIds(
-  objects: ScannedCalendarObject[],
-  calendarIds: string[],
-): Set<string> {
-  const withAny = new Set<string>();
-  const withEvent = new Set<string>();
-  for (const obj of objects) {
-    const task = isTaskLikeObject(obj);
-    const ids = obj.calendarIds ? Object.keys(obj.calendarIds) : [];
-    for (const id of ids) {
-      withAny.add(id);
-      if (!task) withEvent.add(id);
-    }
-  }
-  const tasksOnly = new Set<string>();
-  for (const id of calendarIds) {
-    if (withAny.has(id) && !withEvent.has(id)) tasksOnly.add(id);
-  }
-  return tasksOnly;
-}

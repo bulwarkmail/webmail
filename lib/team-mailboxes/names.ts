@@ -136,16 +136,6 @@ export function shortName(p: { name?: string; email?: string } | null | undefine
   return (p.email || name).split('@')[0];
 }
 
-/** The person with this address, with their id, or null. */
-export function findByEmail(people: PeopleById, address: string | null | undefined): (Person & { id: string }) | null {
-  const wanted = String(address ?? '').trim().toLowerCase();
-  if (!wanted) return null;
-  for (const [id, p] of Object.entries(people)) {
-    if (p.email === wanted) return { id, ...p };
-  }
-  return null;
-}
-
 // ── Merging the sources ───────────────────────────────────────────────
 
 export interface TeamPeople {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitSearchText } from '@/lib/jmap/search-utils';
-import { accountMatches, matchesTerms, parseSearchQuery, tokenizeQuery, withScopeAndAccount } from '../query-parser';
+import { accountMatches, matchesTerms, parseSearchQuery, tokenizeQuery } from '../query-parser';
 
 describe('parseSearchQuery', () => {
   it('treats plain words as free text terms', () => {
@@ -112,18 +112,6 @@ describe('tokenizeQuery', () => {
       { key: null, value: 'p q', quoted: true, original: '"p q"' },
       { key: 'k', value: 'v', quoted: false, original: 'k:v' },
     ]);
-  });
-});
-
-describe('withScopeAndAccount', () => {
-  it('rewrites in: and account: without touching the rest', () => {
-    expect(withScopeAndAccount('in:mail from:bob hello account:old', 'contacts', 'Work')).toBe('from:bob hello in:contacts account:Work');
-    expect(withScopeAndAccount('in:contacts hello', 'all', null)).toBe('hello');
-    expect(withScopeAndAccount('hello', 'files', 'Linus Rath')).toBe('hello in:files account:"Linus Rath"');
-  });
-
-  it('keeps in:trash because it is a folder, not a scope', () => {
-    expect(withScopeAndAccount('in:trash x', 'all', null)).toBe('in:trash x');
   });
 });
 

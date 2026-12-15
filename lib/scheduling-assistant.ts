@@ -155,15 +155,6 @@ export function workingSpan(
   return { from: hours.startMinutes, to: hours.endMinutes };
 }
 
-/** The shaded parts of the day: all of a day off, else before and after the working hours. */
-export function outsideWorkingSpans(working: GridSpan | null): GridSpan[] {
-  if (!working) return [{ from: 0, to: DAY_MINUTES }];
-  return [
-    ...(working.from > 0 ? [{ from: 0, to: working.from }] : []),
-    ...(working.to < DAY_MINUTES ? [{ from: working.to, to: DAY_MINUTES }] : []),
-  ];
-}
-
 /**
  * The event moved so that it starts `startMinute` past midnight of `day`,
  * keeping its length. It may not start before the day or after its last step.

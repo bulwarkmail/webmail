@@ -9,10 +9,8 @@ import {
   freeSpans,
   minuteOfDay,
   moveSlotTo,
-  outsideWorkingSpans,
   resizeSlotTo,
   spanOnDay,
-  workingSpan,
 } from '../scheduling-assistant';
 import type { BusyPeriod } from '../jmap/types';
 
@@ -64,13 +62,6 @@ describe('the scheduling grid', () => {
       { from: 540, to: 600 },
       { from: 750, to: 1020 },
     ]);
-  });
-
-  it('shades the hours outside the working day, and all of a day off', () => {
-    const hours = { startMinutes: 9 * 60, endMinutes: 17 * 60 };
-    const working = workingSpan(MONDAY, new Set([1, 2, 3, 4, 5]), hours);
-    expect(outsideWorkingSpans(working)).toEqual([{ from: 0, to: 540 }, { from: 1020, to: 1440 }]);
-    expect(outsideWorkingSpans(workingSpan(addDays(MONDAY, -1), new Set([1, 2, 3, 4, 5]), hours))).toEqual([{ from: 0, to: 1440 }]);
   });
 
   it('moves the event in 15-minute steps, keeping its length, and resizes its end', () => {

@@ -4,7 +4,6 @@ import {
   buildGrantChanges,
   buildRevokeChanges,
   changeStartFor,
-  selectTargets,
   summarizeDelegates,
 } from '../delegation';
 import type { ShareTarget } from '@/lib/jmap/share-batch';
@@ -28,32 +27,6 @@ function targets(): ShareTarget[] {
     { kind: 'file', accountId: 'ci', id: 'n1', name: 'report.pdf', shareWith: { [CAROL]: FILE_PRESETS.read } },
   ];
 }
-
-const ids = (list: { kind: string; id: string }[]) => list.map((t) => `${t.kind}:${t.id}`);
-
-describe('selectTargets', () => {
-  it('takes every folder, the default calendar and the default address book by default', () => {
-    expect(ids(selectTargets(targets(), { mail: 'all', calendars: 'default', addressBooks: 'default' }))).toEqual([
-      'mailbox:a', 'mailbox:b', 'mailbox:f', 'calendar:c2', 'addressBook:ab',
-    ]);
-  });
-
-  it('takes only the Inbox, every calendar, and no address book', () => {
-    expect(ids(selectTargets(targets(), { mail: 'inbox', calendars: 'all', addressBooks: 'none' }))).toEqual([
-      'mailbox:a', 'calendar:c1', 'calendar:c2',
-    ]);
-  });
-
-  it('leaves out the trusted senders list and files even with "all"', () => {
-    const picked = ids(selectTargets(targets(), { mail: 'none', calendars: 'none', addressBooks: 'all' }));
-    expect(picked).toEqual(['addressBook:ab']);
-  });
-
-  it('uses the first calendar when none is marked default', () => {
-    const list = targets().map((t) => (t.kind === 'calendar' ? { ...t, isDefault: false } : t));
-    expect(ids(selectTargets(list, { mail: 'none', calendars: 'default', addressBooks: 'none' }))).toEqual(['calendar:c1']);
-  });
-});
 
 describe('buildGrantChanges', () => {
   it('builds read patches per type', () => {

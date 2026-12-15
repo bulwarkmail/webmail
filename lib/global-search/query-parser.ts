@@ -212,19 +212,6 @@ export function parseSearchQuery(raw: string): ParsedQuery {
   };
 }
 
-/**
- * Rewrites the `in:` / `account:` operators of a raw query - the palette's
- * scope and account chips are sugar over the syntax, so the two never drift.
- */
-export function withScopeAndAccount(raw: string, scope: SearchScope, accountLabel: string | null): string {
-  const kept = tokenizeQuery(raw)
-    .filter((t) => !(t.key === 'in' && SCOPE_ALIASES[t.value.toLowerCase()]) && t.key !== 'account')
-    .map((t) => t.original);
-  if (scope !== 'all') kept.push(`in:${scope}`);
-  if (accountLabel) kept.push(/\s/.test(accountLabel) ? `account:"${accountLabel}"` : `account:${accountLabel}`);
-  return kept.join(' ');
-}
-
 /** Does a login match the `account:` operator (label substring or email prefix/equality)? */
 export function accountMatches(pattern: string | null, account: { label: string; email: string; localAccountId: string }): boolean {
   if (!pattern) return true;
