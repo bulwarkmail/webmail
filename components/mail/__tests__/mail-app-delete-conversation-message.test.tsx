@@ -171,6 +171,22 @@ describe('Delete in a conversation message\'s menu (#2124)', () => {
     await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m1,m2'));
   });
 
+  // Browsing Trash, a message in Trash and the Inbox: it leaves Trash and
+  // stays in the Inbox, so the menu asks no "forever" question.
+  it('takes a message in Trash and the Inbox out of Trash, without the forever question', async () => {
+    serverFolders.set('m1', { trash: true, inbox: true });
+    client.removeEmailsFromMailbox = vi.fn().mockResolvedValue(undefined);
+    useEmailStore.setState({ selectedMailbox: 'trash' } as never);
+    render(<MailApp />);
+    await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m1,m2'), { timeout: 5000 });
+    fireEvent.click(screen.getByText('delete m1'));
+    await waitFor(() => expect(client.removeEmailsFromMailbox).toHaveBeenCalledTimes(1));
+    expect(calls(client.removeEmailsFromMailbox)[0].slice(0, 2)).toEqual([['m1'], 'trash']);
+    expect(screen.queryByText('remove_questions.delete_forever_title')).toBeNull();
+    expect(client.deleteEmail).not.toHaveBeenCalled();
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+  });
+
   it('deletes a message the list doesn\'t hold, in its own folder', async () => {
     render(<MailApp />);
     await waitFor(() => expect(reader()).toHaveTextContent('m2: m0,m1,m2'), { timeout: 5000 });

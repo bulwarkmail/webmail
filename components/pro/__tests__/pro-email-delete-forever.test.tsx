@@ -170,6 +170,17 @@ describe('Delete forever in a message window from Trash', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // In Trash and in the Inbox too: the store takes it out of Trash and it
+  // stays in the Inbox, so the window asks no "forever" question and offers Undo.
+  it('in Trash and another folder, asks no permanent question and keeps Undo', async () => {
+    MESSAGE.mailboxIds = { trash: true, inbox: true };
+    await open();
+    await deleteNow();
+    await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));
+    expect(asked.questions).toHaveLength(0);
+    expect((calls.offer[0][2] as unknown[]).length).toBe(1);
+  });
+
   it('outside Trash Delete still moves to Trash without the permanent question', async () => {
     MESSAGE.mailboxIds = { inbox: true };
     store.selectedMailbox = 'inbox';
