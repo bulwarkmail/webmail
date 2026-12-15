@@ -5,6 +5,7 @@ import { effectiveConsent, effectiveErrorsConsent, endpointEnabled, getInstanceI
 import { errorsForDay } from './payload';
 import { fetchTelemetryTarget, resolveEndpointAllowed } from './endpoint-guard';
 import { errorsEndpointFor, type TelemetryErrorBatch } from './types';
+import { errorMessage } from '@/lib/error-message';
 
 /**
  * Instant error counts. With the error-count consent on "instant", the
@@ -95,7 +96,7 @@ export function sendInstantErrors(now = Date.now()): Promise<void> {
   if (s.running) return s.running;
   s.running = tick(now)
     .catch((error) => {
-      logger.warn('telemetry: instant error counts failed', { error: error instanceof Error ? error.message : String(error) });
+      logger.warn('telemetry: instant error counts failed', { error: errorMessage(error) });
     })
     .finally(() => { s.running = null; });
   return s.running;

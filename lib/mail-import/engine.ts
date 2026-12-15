@@ -5,6 +5,7 @@ import type { ImportDedupe } from "./dedupe";
 import { isNetworkFailure } from "@/lib/jmap/core/interceptor";
 import { holdLock } from "./locks";
 import { emlSource, importedKeywords, maildirSource, mboxSource, zipSource, type ImportFormat, type ImportItem, type ItemSource, type MaildirFile, type SkipReason, type SourceOptions } from "./sources";
+import { errorMessage } from "@/lib/error-message";
 
 /**
  * One engine for every mail import (EML, ZIP, mbox, PST): it reads messages
@@ -435,7 +436,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
           if (options.signal.aborted) break;
           continue;
         }
-        results = batch.map(() => ({ error: error instanceof Error ? error.message : String(error) }));
+        results = batch.map(() => ({ error: errorMessage(error) }));
       }
     }
     if (!results) return;
@@ -502,7 +503,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
           pausedUntil = Math.max(pausedUntil, now() + NETWORK_PAUSE_MS);
           continue;
         }
-        fail(u, error instanceof Error ? error.message : String(error));
+        fail(u, errorMessage(error));
         return;
       }
     }
@@ -585,7 +586,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
     // A lane never rejects: a cancel or a stop shows in `signal`, anything else is a failure of this message.
     const task: Promise<void> = upload(item, fileIndex)
       .catch((error) => {
-        if (!isAbort(error) && !signal.aborted) fail({ fileIndex, index: item.index, label: item.label }, error instanceof Error ? error.message : String(error));
+        if (!isAbort(error) && !signal.aborted) fail({ fileIndex, index: item.index, label: item.label }, errorMessage(error));
       })
       .finally(() => { running.delete(task); });
     running.add(task);
@@ -685,7 +686,7 @@ export async function runImport(options: ImportOptions): Promise<ImportProgress>
       progress.phase = "cancelled";
     } else {
       progress.phase = "failed";
-      progress.error = error instanceof Error ? error.message : String(error);
+      progress.error = errorMessage(error);
     }
   } finally {
     if (flushTimer) clearTimeout(flushTimer);

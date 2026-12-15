@@ -22,6 +22,7 @@ import { isPeriodBoundary } from '../sieve/period';
 import {
   addressOf, nameOf, readAddressList, readBoolean, readId, readObject, readString, sessionClient, withinRate,
 } from './host-api-input';
+import { errorMessage } from '@/lib/error-message';
 
 // ─── Templates ────────────────────────────────────────────────
 
@@ -190,7 +191,7 @@ export async function doIdentitiesRefresh(plugin: InstalledPlugin): Promise<Iden
   try {
     await useAuthStore.getState().refreshIdentities({ throwOnError: true });
   } catch (error) {
-    throw new Error(`${method}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new Error(`${method}: ${errorMessage(error)}`, { cause: error });
   }
   return useIdentityStore.getState().identities;
 }

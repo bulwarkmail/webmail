@@ -35,6 +35,7 @@ import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
+import { errorMessage } from '@/lib/error-message';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -917,7 +918,7 @@ async function pluginShape(sp: ServerPluginInfo, known: InstalledPlugin['signedS
     if (shape.kind === 'refused') console.error(`[plugin-store] Refusing plugin "${sp.id}": ${shape.reason}`);
     return shape;
   } catch (err) {
-    console.error(`[plugin-store] Could not check the signature of plugin "${sp.id}": ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`[plugin-store] Could not check the signature of plugin "${sp.id}": ${errorMessage(err)}`);
     const state = (err as { name?: unknown } | null)?.name === 'ShapeUncheckedError' ? (err as { state?: UncheckedState }).state : undefined;
     return { kind: 'unchecked', state: state === 'key-gone' || state === 'key-changed' ? state : 'unchecked' };
   }
@@ -1023,7 +1024,7 @@ async function downloadPluginBundle(sp: ServerPluginInfo): Promise<string | null
   try {
     return await downloadManagedBundle(sp);
   } catch (err) {
-    console.error(`[plugin-store] ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`[plugin-store] ${errorMessage(err)}`);
     return null;
   }
 }

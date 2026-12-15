@@ -23,6 +23,7 @@ import { ensureConfigDir, assertWritable } from './paths';
 import { isStoreUnavailable } from './admin-store';
 import { pluginApprovalDocs } from './extension-store';
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
+import { errorMessage } from '@/lib/error-message';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'denied';
 
@@ -147,7 +148,7 @@ function parseFile(data: Buffer | null): ApprovalsFile {
     if (!parsed || !Array.isArray(parsed.entries)) return { entries: [] };
     return { entries: parsed.entries.filter(isWellFormed) };
   } catch (err) {
-    logger.warn('[plugin-approvals] failed to read file', { error: err instanceof Error ? err.message : String(err) });
+    logger.warn('[plugin-approvals] failed to read file', { error: errorMessage(err) });
     return { entries: [] };
   }
 }
@@ -159,7 +160,7 @@ async function loadStored(): Promise<ApprovalsFile> {
     data = (await pluginApprovalDocs().get(APPROVALS_FILE))?.data ?? null;
   } catch (err) {
     if (isStoreUnavailable(err)) throw err;
-    logger.warn('[plugin-approvals] failed to read file', { error: err instanceof Error ? err.message : String(err) });
+    logger.warn('[plugin-approvals] failed to read file', { error: errorMessage(err) });
     return { entries: [] };
   }
   return parseFile(data);

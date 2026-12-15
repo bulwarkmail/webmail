@@ -4,6 +4,7 @@ import { mboxState, withoutStateHeaders } from "./mbox-status";
 import { EXPORT_ENVELOPE_SENDER } from "@/lib/mail-export/mbox-writer";
 import { listZipEntries, readZipEntry, streamZipEntry } from "./zip-reader";
 import { IMPORTED_KEYWORD } from "@/lib/email-headers";
+import { errorMessage } from "@/lib/error-message";
 
 /**
  * What the import reads from each file: messages with their folder, state and
@@ -314,7 +315,7 @@ export async function* maildirSource(file: MaildirFile, options: SourceOptions, 
         bytes = await file.readEntry(index);
       } catch (error) {
         if ((error as { name?: string } | null)?.name === "AbortError") throw error;
-        failure = error instanceof Error ? error.message : String(error);
+        failure = errorMessage(error);
       }
       // Null is the file saying it has really gone. Anything else must not move the import past it.
       if (failure !== null) yield { kind: "failed", index, label: `${file.name} #${index + 1}`, reason: failure };

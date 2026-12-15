@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import { loadState, updateState } from './state';
 import { NO_LICENSE_ERROR, SYNC_OFF_ERROR, syncOnce } from './manage';
 import { delayUntilSlot, jitteredDelay, persistedScheduler } from '@/lib/server/persisted-scheduler';
+import { errorMessage } from '@/lib/error-message';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JITTER_MS = 2 * 60 * 60 * 1000;      // ± 2 hours, so instances don't all call at once
@@ -17,7 +18,7 @@ const scheduler = persistedScheduler({
 
 async function tick(generation: number): Promise<void> {
   const result = await syncOnce({ reason: 'scheduled' }).catch((err: unknown) => ({
-    ok: false as const, error: err instanceof Error ? err.message : String(err),
+    ok: false as const, error: errorMessage(err),
   }));
   // The timer keeps running without a licence and while sync is off, so
   // installing one or switching sync on needs no restart: the next tick syncs.

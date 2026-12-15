@@ -22,6 +22,7 @@ import { EXTENSION_ID_RE } from './extension-id';
 import { ALG_ED25519, ALG_MLDSA65_ED25519 } from '@/lib/pqc/ids';
 import { parseStatement, statementText, type BundleStatement } from '@/lib/plugin-sandbox/bundle-statement';
 import type { BundleSignature } from '@/lib/plugin-sandbox/protocol';
+import { errorMessage } from '@/lib/error-message';
 
 /** The registry fields a statement names (bundle-statement.ts). */
 export interface SignedPlugin {
@@ -122,7 +123,7 @@ export async function signForInstall(plugin: SignedPlugin, code: string): Promis
     const { signBytes, signStatementHybrid } = await signing();
     return { ed25519: await signBytes(code), hybrid: await signStatementHybrid(statementFor(plugin, code), 'install') };
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
+    const detail = errorMessage(err);
     if (isStoreUnavailable(err) && (err as { code?: unknown }).code !== 'plugin-signing-key-mismatch') throw err;
     throw new PluginSigningError(`The plugin was not installed, because it could not be signed: ${detail}`, { cause: err });
   }

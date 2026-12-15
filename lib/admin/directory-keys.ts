@@ -34,6 +34,7 @@ import { fromBase64, utf8 } from '@/lib/pqc/bytes';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { logger } from '@/lib/logger';
 import { DIRECTORY_KEYRINGS_ID, directoryKeyringDocs } from './extension-store';
+import { errorMessage } from '@/lib/error-message';
 
 export const OFFICIAL_DIRECTORY = 'https://extensions.bulwarkmail.org';
 
@@ -431,7 +432,7 @@ async function keysOrReason(opts: BundleOpts, scheme: Scheme, roots: Record<stri
     // The shared store being down says nothing about the bundle: the
     // install answers 503 instead of calling it badly signed.
     if (isStoreUnavailableError(err)) throw err;
-    return { status: 'invalid', reason: err instanceof Error ? err.message : String(err) };
+    return { status: 'invalid', reason: errorMessage(err) };
   }
 }
 

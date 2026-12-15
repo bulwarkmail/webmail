@@ -8,6 +8,7 @@ import { fetchStatus } from './fetcher';
 import type { UpdateStatus } from './types';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { delayUntilSlot, jitteredDelay, persistedScheduler } from '@/lib/server/persisted-scheduler';
+import { errorMessage } from '@/lib/error-message';
 
 const HOUR_MS = 60 * 60 * 1000;
 const JITTER_MS = 5 * 60 * 1000;       // ± 5 min, keeps containers from syncing
@@ -64,7 +65,7 @@ export async function checkOnce(opts?: { reason?: string }): Promise<{
 
 async function tick(generation: number): Promise<void> {
   const result = await checkOnce({ reason: 'scheduled' }).catch((err: unknown) => ({
-    ok: false as const, error: err instanceof Error ? err.message : String(err),
+    ok: false as const, error: errorMessage(err),
   }));
   // The scheduler keeps running while third-party traffic is off, so turning
   // the switch off at runtime resumes the checks; checkOnce skips meanwhile.

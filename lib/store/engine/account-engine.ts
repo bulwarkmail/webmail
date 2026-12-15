@@ -9,6 +9,7 @@ import { isStorageFailure, migrate, type StorageAdapter } from '../storage';
 import { answerRequest, buildMethodTable } from './responder';
 import { TransportError, type JmapResponse, type JmapTransport, type MethodCall, type StoreSession } from './transport';
 import { CORE_MIGRATIONS, metaGet, metaSet } from './core-schema';
+import { errorMessage } from '@/lib/error-message';
 
 export interface AccountEngineOptions {
   account: string;
@@ -142,7 +143,7 @@ export class AccountEngine {
         return false;
       }
       // What's kept stays as it is, and this runs again at the next pass.
-      this.emitter({ type: 'error', account: this.account, area: 'scope', message: error instanceof Error ? error.message : String(error) });
+      this.emitter({ type: 'error', account: this.account, area: 'scope', message: errorMessage(error) });
       return true;
     }
     if (ctx.stopped()) return !this.closed;
@@ -296,7 +297,7 @@ export class AccountEngine {
           type: 'error',
           account: this.account,
           area: syncer.name,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         });
         return true;
       }
@@ -311,7 +312,7 @@ export class AccountEngine {
       type: 'error',
       account: this.account,
       area: STORAGE_ERROR_AREA,
-      message: error instanceof Error ? error.message : String(error),
+      message: errorMessage(error),
     });
   }
 

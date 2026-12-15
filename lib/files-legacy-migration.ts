@@ -1,6 +1,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
+import { errorMessage } from '@/lib/error-message';
 
 /**
  * One-time migration of files written by older builds into the real
@@ -60,10 +61,6 @@ function isLegacyDirMarker(n: FileNode): boolean {
 // Keying on the JSON-encoded segment array avoids separator-collisions between levels.
 function pathKey(segs: string[]): string {
   return JSON.stringify(segs);
-}
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 type NodeMove = { name: string; parentId: string | null };
@@ -130,7 +127,7 @@ class FolderPlan {
       await this.ensureDir(segs);
     } catch (err) {
       this.skipped++;
-      if (!this.creationBroken) console.warn('[Files] migration: could not create folder', JSON.stringify(label), '→', errorText(err));
+      if (!this.creationBroken) console.warn('[Files] migration: could not create folder', JSON.stringify(label), '→', errorMessage(err));
     }
   }
 
@@ -142,7 +139,7 @@ class FolderPlan {
       this.updates[node.id] = { name: segs[segs.length - 1], parentId };
     } catch (err) {
       this.skipped++;
-      if (!this.creationBroken) console.warn('[Files] migration: could not place', JSON.stringify(node.name), '→', errorText(err));
+      if (!this.creationBroken) console.warn('[Files] migration: could not place', JSON.stringify(node.name), '→', errorMessage(err));
     }
   }
 }
@@ -158,7 +155,7 @@ async function setAsideMarkers(client: IJMAPClient, markers: FileNode[]): Promis
       await client.updateFileNode(m.id, { name: `__bulwark_migrating__.${m.id}` });
       renamedMarkers.push({ id: m.id, name: m.name });
     } catch (err) {
-      console.warn('[Files] migration: could not set aside marker', JSON.stringify(m.name), '→', errorText(err));
+      console.warn('[Files] migration: could not set aside marker', JSON.stringify(m.name), '→', errorMessage(err));
     }
   }
   return renamedMarkers;
@@ -190,7 +187,7 @@ async function applyMoves(
           console.error('[Files] migration: server rejected node', id, '→', notUpdated[id]);
         }
       } catch (err) {
-        const msg = errorText(err);
+        const msg = errorMessage(err);
         if (!firstError) firstError = msg;
         console.error('[Files] migration: batch failed →', msg);
       }
@@ -264,7 +261,7 @@ export async function migrateLegacyFlatNodes(
       const { destroyed } = await client.destroyFileNodes(renamedMarkers.map(m => m.id));
       removedMarkers = destroyed.length;
     } catch (err) {
-      console.warn('[Files] migration: could not remove emptied markers →', errorText(err));
+      console.warn('[Files] migration: could not remove emptied markers →', errorMessage(err));
     }
   }
 

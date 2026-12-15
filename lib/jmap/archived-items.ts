@@ -9,6 +9,7 @@ import { ARCHIVED_ITEM_USING, STALWART_CAPABILITY, buildRestoreCalls, hasArchive
 import type { ClientHost } from "./client-host";
 import type { JmapResponse } from "./core/protocol";
 import { answerAt } from "./core/calls";
+import { errorMessage } from "@/lib/error-message";
 
 export class ArchivedItemSteps {
   constructor(private readonly c: ClientHost) {}
@@ -97,7 +98,7 @@ export class ArchivedItemSteps {
         const response: JmapResponse = await sendBatch(this.c.transport, group, ARCHIVED_ITEM_USING);
         results.push(...readRestoreResults(group, (response.methodResponses ?? [])));
       } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = errorMessage(error);
         for (const [, args] of group) {
           results.push(...Object.keys(args.update as Record<string, unknown>).map((itemId) => ({ id: itemId, ok: false, error: reason })));
         }

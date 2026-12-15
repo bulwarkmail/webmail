@@ -1,5 +1,6 @@
 import { logger } from '@/lib/logger';
 import type { UpdateStatus, UpdateSeverity } from './types';
+import { errorMessage } from '@/lib/error-message';
 
 const SEVERITIES: ReadonlySet<UpdateSeverity> = new Set([
   'normal', 'security', 'deprecated', 'none', 'unknown',
@@ -75,7 +76,7 @@ export async function fetchStatus(
     if (!parsed) return { ok: false, error: 'malformed response' };
     return { ok: true, status: parsed };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorMessage(err);
     logger.warn('version-check: fetch failed', { error: msg });
     return { ok: false, error: msg };
   }

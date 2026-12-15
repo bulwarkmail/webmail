@@ -11,6 +11,7 @@ import {
   stalwartClientRegistration,
   stalwartLoginBody,
 } from '@/lib/auth/stalwart-login-request';
+import { errorMessage } from '@/lib/error-message';
 
 export { STALWART_LOOPBACK_REDIRECT_URI };
 
@@ -201,7 +202,7 @@ async function registerPublicClient(base: string, upstreamFetch: typeof fetch): 
     rememberDefaultClient(base, client);
     return client;
   } catch (err) {
-    logger.warn('Stalwart password login: client registration failed', { error: err instanceof Error ? err.message : String(err) });
+    logger.warn('Stalwart password login: client registration failed', { error: errorMessage(err) });
     return null;
   }
 }

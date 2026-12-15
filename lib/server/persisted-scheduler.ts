@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { errorMessage } from '@/lib/error-message';
 
 /**
  * `generation` goes up on every stop. A start or a tick captures it and
@@ -60,7 +61,7 @@ export function persistedScheduler(options: PersistedSchedulerOptions): Persiste
     try {
       await storeSlot(at);
     } catch (err) {
-      logger.warn(`${label}: could not store the schedule`, { error: err instanceof Error ? err.message : String(err) });
+      logger.warn(`${label}: could not store the schedule`, { error: errorMessage(err) });
     }
   }
 

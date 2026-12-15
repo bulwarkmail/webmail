@@ -14,6 +14,7 @@ import { JmapMethodError, responseFor, type JmapResponse, type MethodCall } from
 import { EMAIL_LIST_PROPERTIES, MAIL_USING, type EmailObject } from '../mail/records';
 import type { ConflictReason } from './items';
 import { destroyConflicts, patchConflicts, type Patch, type RecordState } from './patches';
+import { errorMessage } from '@/lib/error-message';
 
 export interface PendingPatch {
   jmap: string;
@@ -72,10 +73,6 @@ function done(row: PendingPatch): PatchOutcome {
   return { jmap: row.jmap, type: row.type, recordId: row.recordId, seq: row.seq, outcome: 'done' };
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function readRecords(io: PatchIo, jmap: string, rows: PendingPatch[]): Promise<Map<string, EmailObject>> {
   const read = await io.request([['Email/get', {
     accountId: jmap,
@@ -100,7 +97,7 @@ async function refusedOutcomes(io: PatchIo, jmap: string, rows: PendingPatch[], 
   }
   return rows.map((row) => {
     if (current && !current.has(row.recordId)) return row.op === 'destroy' ? done(row) : conflict(row, 'gone', null);
-    return conflict(row, 'refused', current?.get(row.recordId), errorText(refusal));
+    return conflict(row, 'refused', current?.get(row.recordId), errorMessage(refusal));
   });
 }
 

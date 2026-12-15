@@ -14,6 +14,7 @@ import { MoveFolderUnavailableError, inAccountFolder, isAggregateListView, listR
 import { dropFromSelection, nextSelectedAfterRemoval, singleEmailMatcher } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
 import type { BatchActionTarget, CrossAccountMoveReceipt, EmailRestoreBatch, EmailRestorePoint, EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import { errorMessage } from "@/lib/error-message";
 
 /** A move or copy of messages into another account (crossAccountMoveEmails). */
 interface AccountTransfer {
@@ -105,7 +106,7 @@ async function transferFromSource(transfer: AccountTransfer, sourceAccountId: st
       const err = result.reason;
       outcome.failures.push({
         emailId,
-        error: err instanceof Error ? err.message : String(err),
+        error: errorMessage(err),
       });
     }
   });

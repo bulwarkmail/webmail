@@ -14,6 +14,7 @@ import { ALG_ED25519 } from '@/lib/pqc/ids';
 import { getPluginSigningKeys, NO_HYBRID_SIGNATURE, SIGNATURE_DOES_NOT_VERIFY, shapeSignature, signatureProblem } from './bundle-signing';
 import { FRAME_SIGNATURE_HEADER, type BundleSignature } from './protocol';
 import type { ExpectedPlugin } from './bundle-statement';
+import { errorMessage } from '@/lib/error-message';
 
 export function bundleUrl(pluginId: string, bundleHash?: string | null): string {
   // Append the hash as a query string so any intermediary HTTP cache
@@ -78,7 +79,7 @@ export async function fetchFrameSignatures(pluginId: string, bundleHash?: string
       if (signature) signatures = [{ alg: ALG_ED25519, signature }];
     }
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorMessage(err);
     throw new Error(`Could not get the signature of the bundle for plugin "${pluginId}": ${reason}`, { cause: err });
   }
   if (signatures.length === 0) {
@@ -145,7 +146,7 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
   try {
     keys = await getPluginSigningKeys();
   } catch (err) {
-    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), 'unchecked', { cause: err });
+    throw new ShapeUncheckedError(errorMessage(err), 'unchecked', { cause: err });
   }
   if (!keys || !keys.hybridRequired) {
     if (known) throw new ShapeUncheckedError('the server no longer lists the hybrid signing key this plugin was verified under', 'key-gone');
@@ -168,7 +169,7 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
   try {
     doc = await fetchSignatureDocument(plugin.id, plugin.bundleHash);
   } catch (err) {
-    throw new ShapeUncheckedError(err instanceof Error ? err.message : String(err), 'unchecked', { cause: err });
+    throw new ShapeUncheckedError(errorMessage(err), 'unchecked', { cause: err });
   }
   const found = await shapeSignature(doc?.signatures ?? [], plugin, plugin.bundleHash);
   if ('signature' in found) return { kind: 'verified', signature: found.signature };
@@ -204,7 +205,7 @@ export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<s
   try {
     res = await apiFetch(bundleUrl(pluginId, plugin.bundleHash));
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorMessage(err);
     throw new Error(`Could not download the bundle for plugin "${pluginId}": ${reason}`, { cause: err });
   }
   if (!res.ok) {
@@ -220,7 +221,7 @@ export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<s
   try {
     keys = await getPluginSigningKeys();
   } catch (err) {
-    throw refuse(err instanceof Error ? err.message : String(err));
+    throw refuse(errorMessage(err));
   }
   const header = res.headers.get('X-Bundle-Signature');
   if (!keys && !header) {
@@ -236,7 +237,7 @@ export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<s
       const doc = await fetchSignatureDocument(pluginId, plugin.bundleHash);
       if (doc) signatures.push(...doc.signatures.filter((s) => s.alg !== ALG_ED25519));
     } catch (err) {
-      throw refuse(`could not get its signatures (${err instanceof Error ? err.message : String(err)})`);
+      throw refuse(`could not get its signatures (${errorMessage(err)})`);
     }
   }
   if (signatures.length === 0) throw refuse('it is not signed; the administrator can install it again');

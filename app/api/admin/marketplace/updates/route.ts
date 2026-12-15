@@ -18,6 +18,7 @@ import {
   type DirectoryChangelogEntry,
   type DirectoryVersion,
 } from '@/lib/admin/marketplace-directory';
+import { errorMessage } from '@/lib/error-message';
 
 export interface UpdatesAnswer {
   /** `changelogs` is missing from directories older than 2026-10-30; `changelog` is then the offered version's alone. */
@@ -80,7 +81,7 @@ export async function GET(request: NextRequest) {
         // The installed list is still useful without the directory; say what
         // went wrong instead of failing the whole view.
         error = err instanceof DirectoryError ? err.message : 'Could not reach the extension directory';
-        logger.warn('Marketplace updates check failed', { error: err instanceof Error ? err.message : String(err) });
+        logger.warn('Marketplace updates check failed', { error: errorMessage(err) });
       }
     }
 

@@ -21,6 +21,7 @@
 import { validateAnnotations, readCheckResult, MAX_ANNOTATIONS, type Annotation } from './annotations';
 import { OBJECT_CHAR, type Segment } from './segments';
 import type { CheckerSpec } from '@/lib/plugin-sandbox/checkers';
+import { errorMessage } from '@/lib/error-message';
 
 export const CHECK_TIMEOUT_MS = 15_000;
 export const MAX_CHARS = 20_000;
@@ -270,7 +271,7 @@ export class CheckSession {
     try {
       result = await withTimeout(this.deps.send(request), this.deps.timeoutMs ?? CHECK_TIMEOUT_MS);
     } catch (err) {
-      failed = err instanceof Error ? err.message : String(err);
+      failed = errorMessage(err);
     }
     this.inFlight = false;
     if (this.disposed) return;

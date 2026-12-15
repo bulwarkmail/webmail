@@ -36,6 +36,7 @@ import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/
 import { fromBase64, utf8 } from '@/lib/pqc/bytes';
 import type { BundleSignature } from './protocol';
 import { parseStatement, sha256Hex, statementMismatch, type ExpectedPlugin } from './bundle-statement';
+import { errorMessage } from '@/lib/error-message';
 
 const ED25519_PUBLIC_KEY_LENGTH = 32;
 
@@ -101,7 +102,7 @@ async function fetchKeys(): Promise<PluginSigningKeys | null> {
   try {
     res = await apiFetch('/api/plugin-signing-pubkey', { credentials: 'same-origin' });
   } catch (err) {
-    throw new PluginSigningKeysUnavailableError(`Could not get the server's plugin signing keys: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    throw new PluginSigningKeysUnavailableError(`Could not get the server's plugin signing keys: ${errorMessage(err)}`, { cause: err });
   }
   // A server that signs nothing has no key document.
   if (res.status === 404) return null;
@@ -185,7 +186,7 @@ export async function shapeSignature(
   } catch (err) {
     // The check itself failed (the key document, a code chunk gone after a deploy, the
     // verification code): that says nothing about the plugin.
-    return { unavailable: err instanceof Error ? err.message : String(err) };
+    return { unavailable: errorMessage(err) };
   }
 }
 

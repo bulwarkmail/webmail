@@ -10,6 +10,7 @@ import { WasmStorage } from '../adapters/wasm';
 import { STORE_AREAS } from '../areas';
 import { RPC_CHANNEL, OWNER_LOCK, type ChannelMessage, type PageToWorker, type WorkerToPage } from './protocol';
 import { StoreHost, storeFilesToPrune } from './host';
+import { errorMessage } from '@/lib/error-message';
 
 const scope = self as unknown as {
   postMessage(message: WorkerToPage): void;
@@ -32,7 +33,7 @@ function replyError(id: string, error: unknown): void {
   scope.postMessage({
     kind: 'result',
     id,
-    error: error instanceof Error ? error.message : String(error),
+    error: errorMessage(error),
     errorName: error instanceof Error ? error.name : undefined,
   });
 }
@@ -69,7 +70,7 @@ async function becomeOwner(): Promise<void> {
         kind: 'reply',
         id: message.id,
         to: message.from,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
         errorName: error instanceof Error ? error.name : undefined,
       } satisfies ChannelMessage);
     }
@@ -102,7 +103,7 @@ scope.addEventListener('message', async (event) => {
         becomeOwner().catch((error) => {
           scope.postMessage({
             kind: 'event',
-            event: { type: 'error', account: '', area: 'store', message: error instanceof Error ? error.message : String(error) },
+            event: { type: 'error', account: '', area: 'store', message: errorMessage(error) },
           });
           resolve();
         });

@@ -9,6 +9,7 @@ import { fetchTelemetryTarget, resolveEndpointAllowed } from './endpoint-guard';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { DESKTOP_RETRY_MS, desktopCatchUpMs } from '@/lib/desktop/desktop-telemetry';
 import { delayUntilSlot, jitteredDelay, persistedScheduler } from '@/lib/server/persisted-scheduler';
+import { errorMessage } from '@/lib/error-message';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JITTER_MS = 2 * 60 * 60 * 1000; // ± 2 hours
@@ -127,7 +128,7 @@ export async function sendOnce(opts?: { reason?: string; slot?: string }): Promi
     });
     return { ok, status: res.status };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = errorMessage(err);
     logger.warn('telemetry: heartbeat failed', { error: msg });
     if (claim?.claimed) await releaseSlot(claim);
     return { ok: false, error: msg };
@@ -143,7 +144,7 @@ async function tick(slot: string, generation: number): Promise<void> {
     failed = !result.ok && result.error !== 'already sent' && !refused;
   } catch (err) {
     failed = true;
-    logger.warn('telemetry: heartbeat failed', { error: err instanceof Error ? err.message : String(err) });
+    logger.warn('telemetry: heartbeat failed', { error: errorMessage(err) });
   }
   // A laptop that woke up offline shouldn't lose the day.
   await scheduler.schedule(IS_DESKTOP_BUILD && failed ? DESKTOP_RETRY_MS : jitteredDelay(DAY_MS, JITTER_MS), generation);

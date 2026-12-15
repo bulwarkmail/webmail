@@ -15,6 +15,7 @@ import { PSTFile } from "pst-extractor";
 import { Buffer } from "buffer";
 import { rangeBacking, registerPstFile } from "./shims/fs";
 import { walkPst, type PstItem } from "./items";
+import { errorMessage } from "@/lib/error-message";
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent) => void) | null;
@@ -30,7 +31,7 @@ let done = 0;
 let pst: { close(): void } | null = null;
 
 function errorCode(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   if (/encrypt/i.test(message)) return "encrypted";
   if (/not a pst|invalid|unrecognised|unrecognized|magic|!BDN/i.test(message)) return "not_pst";
   return "unreadable";
@@ -75,6 +76,6 @@ scope.onmessage = (event: MessageEvent) => {
       pst = null;
     }
   } catch (error) {
-    scope.postMessage({ type: "error", code: errorCode(error), message: error instanceof Error ? error.message : String(error) });
+    scope.postMessage({ type: "error", code: errorCode(error), message: errorMessage(error) });
   }
 };

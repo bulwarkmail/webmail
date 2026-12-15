@@ -50,6 +50,7 @@
  */
 
 import { jmapErrorType } from '@/lib/jmap/core/errors';
+import { errorMessage } from '@/lib/error-message';
 
 export const STALWART_CAPABILITY = 'urn:stalwart:jmap';
 export const ARCHIVED_ITEM_USING = ['urn:ietf:params:jmap:core', STALWART_CAPABILITY];
@@ -305,7 +306,7 @@ export function readRestoreResults(
 export function classifyArchiveError(error: unknown): 'unsupported' | 'error' {
   const type = jmapErrorType(error);
   if (type === 'forbidden' || type === 'unknownMethod' || type === 'unknownCapability' || type === 'accountNotFound') return 'unsupported';
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   if (/unknownCapability|unknownMethod/.test(message)) return 'unsupported';
   return 'error';
 }

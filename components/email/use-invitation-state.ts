@@ -8,6 +8,7 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { findCalendarAttachment, getInvitationMethod, isSeriesInvitation } from "@/lib/calendar-invitation";
 import { planCancellationRemoval, type CancellationRemoval } from "@/lib/calendar-cancellation";
 import { cancellationTargets } from "./invitation-proposal";
+import { errorMessage } from "@/lib/error-message";
 
 type BannerState = 'loading' | 'parsed' | 'rsvp-sent' | 'imported' | 'error';
 
@@ -129,7 +130,7 @@ export function useInvitationState({ email, activeLocalAccountId, allCalendars, 
         }
       }
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : String(err));
+      setParseError(errorMessage(err));
       setState('error');
     }
   }, [calendarInvitationParsingEnabled, client, parseClient, blobAccountId, attachment, supportsCalendar, sharedMailAccount, loadSharedCopyRef]);

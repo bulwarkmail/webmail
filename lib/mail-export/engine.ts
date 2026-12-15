@@ -3,6 +3,7 @@ import type { Mailbox } from "@/lib/jmap/types";
 import { mboxEntry } from "./mbox-writer";
 import { ZipWriter, type ZipEntryStream } from "./zip-writer";
 import type { ExportFile, ExportSink } from "./sinks";
+import { errorMessage } from "@/lib/error-message";
 
 /**
  * Exports folders as mbox (mboxrd) or as a ZIP of .eml files, streamed into a
@@ -231,7 +232,7 @@ export async function runExport(options: ExportOptions): Promise<ExportProgress>
           await pause(Math.max(1000, (error as { retryAfterMs?: number }).retryAfterMs ?? 60_000));
           continue;
         }
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
         const busy = /maxConcurrentRequests/.test(message);
         if ((busy || /network|Failed to fetch|timed out/i.test(message)) && attempt < RETRY_DELAYS_MS.length) {
           await sleep(RETRY_DELAYS_MS[attempt]);
@@ -400,7 +401,7 @@ export async function runExport(options: ExportOptions): Promise<ExportProgress>
       progress.phase = "cancelled";
     } else {
       progress.phase = "failed";
-      progress.error = error instanceof Error ? error.message : String(error);
+      progress.error = errorMessage(error);
       progress.errorCode = (error as { name?: string } | null)?.name;
       progress.errorLimit = (error as { limit?: number } | null)?.limit;
     }

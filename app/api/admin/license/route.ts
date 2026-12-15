@@ -30,6 +30,7 @@ import { NO_LICENSE_ERROR, SYNC_OFF_ERROR } from '@/lib/license/manage';
 import { bwl1CutoffSettingDamaged } from '@/lib/license/key';
 import { MAX_LICENSE_TEXT_LENGTH, type LicenseAdminStatus } from '@/lib/license/types';
 import { readJsonBody } from '@/lib/api/json-body';
+import { errorMessage } from '@/lib/error-message';
 
 // The licence page of the admin panel. A licence is a support subscription:
 // nothing here switches a feature on or off. The licence text never leaves
@@ -70,7 +71,7 @@ async function syncAfterInstall(): Promise<boolean> {
   try {
     return (await syncOnce({ reason: 'installed' })).ok;
   } catch (err) {
-    logger.warn('license: first sync failed', { error: err instanceof Error ? err.message : String(err) });
+    logger.warn('license: first sync failed', { error: errorMessage(err) });
     return false;
   }
 }

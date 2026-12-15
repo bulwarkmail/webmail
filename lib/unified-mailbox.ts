@@ -6,6 +6,7 @@ import type { DeferredSnippetBatch } from '@/lib/search-snippet';
 import { andFilters, textConditions, textFilter } from '@/lib/jmap/search-utils';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import { compareEmails, type SortLevel } from '@/lib/message-list-order';
+import { errorMessage } from '@/lib/error-message';
 
 export interface UnifiedAccountClient {
   // Display reference (avatar color / label). For personal entries this is the
@@ -233,7 +234,7 @@ async function fanOutPages(
       const result = await run(account);
       return result ? { account, result } : null;
     } catch (err) {
-      errors.set(account.accountId, err instanceof Error ? err.message : String(err));
+      errors.set(account.accountId, errorMessage(err));
       return null;
     }
   });

@@ -51,6 +51,7 @@ import { isLocalBlobId, type OutboxError } from '@/lib/store/outbox/items';
 import { visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
 import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
+import { errorMessage } from '@/lib/error-message';
 
 export interface FlushDeps {
   notify: (notice: OfflineNotice) => void;
@@ -410,7 +411,7 @@ async function flushLocked(account: string, client: JMAPClient, deps: FlushDeps,
           deps.retryLater?.();
           return;
         }
-        const text = error instanceof Error ? error.message : String(error);
+        const text = errorMessage(error);
         // The client took back the copy of a refused send.
         await updateOutboxEntry(entry, { status: 'failed', error: { text }, copyId: null });
         deps.notify({ kind: 'send-failed', subject: entry.summary.subject, error: { text } });

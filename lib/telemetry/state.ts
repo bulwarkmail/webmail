@@ -9,6 +9,7 @@ import { DEFAULT_ENDPOINT } from './types';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { desktopServerPrivacy } from '@/lib/desktop/server-privacy';
+import { errorMessage } from '@/lib/error-message';
 
 export function getDir(): string {
   return process.env.TELEMETRY_DATA_DIR ||
@@ -97,7 +98,7 @@ function readFailed(err: unknown): TelemetryStateFile {
   // sent on a guess) but leave the file alone, or a passing read error
   // would switch the admin's consent off for good.
   logger.warn('telemetry: state read failed', {
-    error: err instanceof Error ? err.message : String(err),
+    error: errorMessage(err),
   });
   return stateDoc.defaults();
 }
@@ -108,7 +109,7 @@ function warnDefaultNotStored(err: unknown): void {
   if (warnedDefaultNotStored) return;
   warnedDefaultNotStored = true;
   logger.warn('telemetry: the telemetry folder is not writable, the default state was not stored', {
-    error: err instanceof Error ? err.message : String(err),
+    error: errorMessage(err),
   });
 }
 

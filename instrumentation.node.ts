@@ -10,6 +10,7 @@ import { importLocalData } from "./lib/shared-store/import";
 import { exportSharedData } from "./lib/shared-store/export";
 import { logger, isJsonLogFormat } from "./lib/logger";
 import { installBodyBudget } from "./lib/security/request-body-budget";
+import { errorMessage } from "./lib/error-message";
 
 const pkg = JSON.parse(
   readFileSync(`${process.cwd()}/package.json`, "utf-8")
@@ -79,7 +80,7 @@ Promise.resolve()
       .then(({ signInstalledBundles }) => signInstalledBundles())
       .then((signed) => { if (signed && signed.ed25519 + signed.hybrid > 0) logger.info("Signed installed plugin bundles once", { ...signed }); })
       .catch((err) => {
-        const error = err instanceof Error ? err.message : String(err);
+        const error = errorMessage(err);
         // Neither a busy registry nor a store outage says anything about the plugins: the pass runs again at the next start.
         if ((err as { code?: unknown } | null)?.code === "registry-busy") logger.warn("Another instance was changing the plugins at start, twice; installed plugins are checked for signatures at the next start", { error });
         else if ((err as Error | null)?.name === "StoreUnavailableError") logger.warn("The shared store is unavailable at start; installed plugins are checked for signatures at the next start", { error });
@@ -100,7 +101,7 @@ Promise.resolve()
           );
         }
       } catch (err) {
-        logger.warn("Failed to generate a session secret", { error: err instanceof Error ? err.message : String(err) });
+        logger.warn("Failed to generate a session secret", { error: errorMessage(err) });
       }
     }
     // If we're in bootstrap state (no JMAP_SERVER_URL env and no
@@ -126,7 +127,7 @@ Promise.resolve()
           ]) logger.info(line);
         }
       } catch (err) {
-        logger.warn("Failed to issue setup token", { error: err instanceof Error ? err.message : String(err) });
+        logger.warn("Failed to issue setup token", { error: errorMessage(err) });
       }
     }
   })
@@ -165,5 +166,5 @@ Promise.resolve()
     }
   })
   .catch((err) => {
-    logger.warn("Admin dashboard init skipped", { error: err instanceof Error ? err.message : String(err) });
+    logger.warn("Admin dashboard init skipped", { error: errorMessage(err) });
   });

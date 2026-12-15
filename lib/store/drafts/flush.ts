@@ -25,6 +25,7 @@ import type { RecordState } from '../outbox/patches';
 import type { DraftGhost, PendingDraft } from './calls';
 import { blobPartsOf, heldBlobsOf, withUploadedBlobs, type CreatePart } from './local-email';
 import type { DraftError, DraftVersion } from './pending';
+import { errorMessage } from '@/lib/error-message';
 
 export interface FoundCopy {
   id: string;
@@ -72,10 +73,6 @@ const SIZE_SLACK_BYTES = 64 * 1024;
 
 function bare(id: string): string {
   return id.trim().replace(/^<|>$/g, '');
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function isOutage(error: unknown, io: DraftFlushIo): boolean {
@@ -231,7 +228,7 @@ async function flushRow(io: DraftFlushIo, row: PendingDraft, copies: Copies): Pr
     server = await readReplaced(io, row);
   } catch (error) {
     if (isOutage(error, io)) return stay(row.firstAttemptAt === null ? 'waiting' : 'uncertain');
-    return refuse({ text: errorText(error) });
+    return refuse({ text: errorMessage(error) });
   }
   if (!serverId) {
     const ids = new Map<string, string>();
@@ -243,7 +240,7 @@ async function flushRow(io: DraftFlushIo, row: PendingDraft, copies: Copies): Pr
       }
     } catch (error) {
       if (isOutage(error, io)) return stay(row.firstAttemptAt === null ? 'waiting' : 'uncertain');
-      return refuse({ text: errorText(error) });
+      return refuse({ text: errorMessage(error) });
     }
     const creationId = 'draft';
     type SetResult = Record<string, Record<string, { id?: string; type?: string; description?: string }>>;
@@ -268,7 +265,7 @@ async function flushRow(io: DraftFlushIo, row: PendingDraft, copies: Copies): Pr
     } catch (error) {
       // It went out: from here on it may have arrived.
       if (isOutage(error, io)) return stay('uncertain');
-      return refuse({ text: errorText(error) });
+      return refuse({ text: errorMessage(error) });
     }
     const refusal = result.notCreated?.[creationId];
     if (refusal) {

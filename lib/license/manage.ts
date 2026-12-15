@@ -4,6 +4,7 @@ import { requestActivation, requestSupport, requestSync, type SupportRequest } f
 import { buildReport } from './report';
 import { effectiveSync, ensureInstallationId, loadState, updateState } from './state';
 import type { License, LicenseVerifyFailure } from './types';
+import { errorMessage } from '@/lib/error-message';
 
 // Installing, removing and renewing the licence. Every licence text, whether
 // uploaded, fetched with an activation code or handed back by a sync, goes
@@ -113,7 +114,7 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
   try {
     answer = await requestSync(state.license, await ensureInstallationId(), await buildReport());
   } catch (err) {
-    answer = { ok: false, error: err instanceof Error ? err.message : String(err) };
+    answer = { ok: false, error: errorMessage(err) };
   }
 
   if (!answer.ok) {

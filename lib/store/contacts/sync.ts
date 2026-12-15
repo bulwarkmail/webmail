@@ -14,6 +14,7 @@ import { requestLimits } from '../engine/limits';
 import { JmapMethodError, responseFor, TransportError, type MethodCall } from '../engine/transport';
 import { flushPending, serverDestroyed, storeServerCard } from './pending';
 import { ADDRESS_BOOK_PROPERTIES, CONTACTS_CAPABILITY, CONTACTS_USING, type Card } from './records';
+import { errorMessage } from '@/lib/error-message';
 
 const MOST_PAIRS_PER_REQUEST = 4;
 
@@ -206,7 +207,7 @@ export const contactsSyncer: Syncer = {
       // No network, no credentials or a busy server is the engine's to handle.
       // Anything else leaves the edits queued and mustn't stop contacts syncing.
       if (error instanceof TransportError && error.kind !== 'http') throw error;
-      ctx.emit({ type: 'error', account: ctx.account, area: 'contacts', message: error instanceof Error ? error.message : String(error) });
+      ctx.emit({ type: 'error', account: ctx.account, area: 'contacts', message: errorMessage(error) });
     }
     if (ctx.stopped()) return;
     await syncBooks(ctx, jmap);

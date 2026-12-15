@@ -4,6 +4,7 @@ import { isErrorCode } from './envelope';
 import { fingerprint as fingerprintOf } from './fingerprint';
 import type { Frame } from './stack';
 import { debugIdsByPath } from './debug-ids';
+import { errorMessage } from '@/lib/error-message';
 
 /**
  * Errors counted per UTC day: fingerprint -> name, top frames, version and
@@ -144,7 +145,7 @@ export function flushErrors(): Promise<void> {
     .catch((error) => {
       // Keep the counts for the next try.
       s.pending = merge(delta, s.pending);
-      logger.warn('error counts not stored', { error: error instanceof Error ? error.message : String(error) });
+      logger.warn('error counts not stored', { error: errorMessage(error) });
     })
     .finally(() => { s.flushing = null; });
   return s.flushing;
@@ -156,7 +157,7 @@ export async function readErrors(): Promise<Aggregate> {
   try {
     stored = parseStored((await telemetryDocs().get(ERRORS_DOC))?.data ?? null);
   } catch (error) {
-    logger.warn('error counts not readable', { error: error instanceof Error ? error.message : String(error) });
+    logger.warn('error counts not readable', { error: errorMessage(error) });
   }
   return bound(merge(stored, state().pending));
 }

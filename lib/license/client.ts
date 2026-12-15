@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import { bwl1Cutoff, trustedKeyIds } from './key';
 import { licenseServerUrl } from './state';
 import type { LicenseNotice, LicenseReport } from './types';
+import { errorMessage } from '@/lib/error-message';
 
 // The three calls an instance makes to the licence server. All are POSTs
 // with a JSON body to a host only the environment can change, never follow
@@ -61,7 +62,7 @@ async function post(path: string, body: unknown): Promise<PostResult> {
     if (!record) return { ok: false, status: res.status, error: 'malformed answer' };
     return { ok: true, data: record };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     logger.warn('license: request failed', { path, error: message });
     return { ok: false, error: message };
   }

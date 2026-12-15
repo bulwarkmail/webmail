@@ -7,6 +7,7 @@ import {
   type SearchOutcome,
   type SearchProvider,
 } from '@/lib/global-search/types';
+import { errorMessage } from '@/lib/error-message';
 
 export interface RunGlobalSearchOptions {
   parsed: ParsedQuery;
@@ -119,7 +120,7 @@ export async function runGlobalSearch(options: RunGlobalSearchOptions): Promise<
       outcome.status[kind].errors.push({
         localAccountId: account.localAccountId,
         accountLabel: account.label,
-        message: timedOut ? 'timeout' : error instanceof Error ? error.message : String(error),
+        message: timedOut ? 'timeout' : errorMessage(error),
       });
     } finally {
       clearTimeout(timer);

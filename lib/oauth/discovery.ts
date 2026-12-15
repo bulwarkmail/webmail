@@ -1,4 +1,5 @@
 import { withoutTrailingSlashes } from '@/lib/http-url';
+import { errorMessage } from '@/lib/error-message';
 
 export interface OAuthMetadata {
   issuer: string;
@@ -239,7 +240,7 @@ async function attemptDiscovery(
       }
       errors.push(`${url} response missing required endpoints`);
     } catch (err) {
-      errors.push(`${url}: ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(`${url}: ${errorMessage(err)}`);
       continue;
     }
   }

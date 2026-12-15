@@ -45,6 +45,7 @@ import { pluginDocs, pluginsOptions, themeDocs, themesOptions } from './extensio
 import type { ServerPlugin, ServerTheme } from './plugin-registry';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
 import { checkSignatures, ed25519SignatureId, hybridSignatureId, parseEd25519Signature, parseHybridSignature } from './plugin-bundle-signatures';
+import { errorMessage } from '@/lib/error-message';
 
 export type ExtensionKind = 'plugin' | 'theme';
 
@@ -306,7 +307,7 @@ export async function purgeHistory(kind: ExtensionKind, id: string): Promise<voi
   try {
     await removeFolder(kind, historyRoot(id));
   } catch (err) {
-    logger.warn('[extension-history] could not remove history', { kind, id, error: err instanceof Error ? err.message : String(err) });
+    logger.warn('[extension-history] could not remove history', { kind, id, error: errorMessage(err) });
   }
 }
 

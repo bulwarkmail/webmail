@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, replicaId } from '@/lib/shared-store';
 import { onSharedChange, storeLostItsData } from '@/lib/shared-store/changes';
+import { errorMessage } from '@/lib/error-message';
 
 /**
  * One replica runs the background jobs (telemetry heartbeat, update check)
@@ -46,7 +47,7 @@ function globals(): LeaderGlobals {
 }
 
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return errorMessage(error);
 }
 
 /** True while this process runs the background jobs. */

@@ -43,6 +43,7 @@ import { logger } from '@/lib/logger';
 import { FRAME_BUNDLE_SIGNATURE_PREFIX, type BundleSignature } from '@/lib/plugin-sandbox/protocol';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS, type SignatureContext } from '@/lib/pqc/ids';
 import { fromBase64, toBase64, utf8 } from '@/lib/pqc/bytes';
+import { errorMessage } from '@/lib/error-message';
 
 const KEY_FILENAME = 'plugin-signing.key';
 /** The hybrid key's file in the admin config dir. Exported for the shared-store import. */
@@ -153,7 +154,7 @@ async function readExternal(variable: string, path: string): Promise<string> {
   try {
     return await readFile(path, 'utf-8');
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
+    const detail = errorMessage(err);
     throw new Error(`Cannot read plugin signing key from ${variable}: ${detail}`, { cause: err });
   }
 }
@@ -172,7 +173,7 @@ async function withRemedy<T>(kind: KeySource, load: () => Promise<T>): Promise<T
     return await load();
   } catch (err) {
     if (isStoreUnavailable(err)) throw err;
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     throw new Error(`${message.replace(/\.?$/, '.')} ${PQ_KEY_REMEDY[kind]} Until then no plugin can be installed or updated.`, { cause: err });
   }
 }
@@ -411,7 +412,7 @@ async function ensureLoaded(): Promise<SigningKeys> {
         if (g.generation === generation) g.cached = loaded;
       } catch (err) {
         if (g.generation === generation) g.init = null;
-        logger.error('[plugin-signing] keypair load failed', { error: err instanceof Error ? err.message : String(err) });
+        logger.error('[plugin-signing] keypair load failed', { error: errorMessage(err) });
         throw err;
       }
     })();
@@ -526,7 +527,7 @@ export async function signingState(): Promise<SigningState> {
     return { state: keys.composite ? 'hybrid' : 'ed25519-only', sources: keys.sources };
   } catch (err) {
     if (isStoreUnavailable(err) && !isSigningKeyMismatch(err)) throw err;
-    return { state: 'broken', message: err instanceof Error ? err.message : String(err) };
+    return { state: 'broken', message: errorMessage(err) };
   }
 }
 

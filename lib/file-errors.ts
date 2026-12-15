@@ -1,5 +1,6 @@
 import { jmapError, jmapErrorProperties, jmapErrorType, type JmapError } from '@/lib/jmap/core/errors';
 import { uploadRateLimit } from '@/lib/jmap/core/upload-errors';
+import { errorMessage } from '@/lib/error-message';
 
 /**
  * Why a FileNode write failed, from the SetError the JMAP client threw
@@ -24,7 +25,7 @@ type PartialCopyError = JmapError & { partialCopy?: boolean };
  * type of `cause`, which say why the copy stopped.
  */
 export function partialCopyError(cause: unknown): Error {
-  const message = cause instanceof Error ? cause.message : String(cause);
+  const message = errorMessage(cause);
   const error: PartialCopyError = jmapError(message, {
     type: jmapErrorType(cause),
     properties: jmapErrorProperties(cause),

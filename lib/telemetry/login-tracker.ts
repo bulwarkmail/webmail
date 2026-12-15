@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { logger } from '@/lib/logger';
 import { isStoreUnavailableError } from '@/lib/shared-store/types';
 import { getInstanceId, telemetryDocs } from './state';
+import { errorMessage } from '@/lib/error-message';
 
 // We never store usernames or server URLs in the clear. Each login is
 // recorded as HMAC-SHA256(username + '@' + serverUrl, instance_id), so the
@@ -78,7 +79,7 @@ export async function recordLogin(username: string, serverUrl: string): Promise<
     });
   } catch (err) {
     logger.debug?.('telemetry: recordLogin failed', {
-      error: err instanceof Error ? err.message : String(err),
+      error: errorMessage(err),
     });
   }
 }

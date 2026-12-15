@@ -2,6 +2,7 @@ import { isBasicAuthHeader } from '@/lib/auth/password-sign-in';
 import { fetchJmapServer, isTrustedJmapServerUrl } from '@/lib/stalwart/server-fetch';
 import { isStoredCredentialRefused, storedCredentialWorkedLately } from '@/lib/stalwart/stored-credential-budget';
 import { logger } from '@/lib/logger';
+import { errorMessage } from '@/lib/error-message';
 
 /** What the mail server says about a stored password right now. */
 export type CredentialLiveness = 'valid' | 'refused' | 'unreachable';
@@ -39,7 +40,7 @@ export async function storedCredentialLiveness(serverUrl: string, authHeader: st
     return response.ok ? 'valid' : 'unreachable';
   } catch (error) {
     logger.warn('Stored credential check failed: mail server unreachable', {
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     });
     return 'unreachable';
   }

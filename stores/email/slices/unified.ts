@@ -14,6 +14,7 @@ import { cancelEmailSearch } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 import { projectUnifiedCounts } from "@/stores/email/unified-projection";
 import { loginClient } from "@/stores/email/routing";
+import { errorMessage } from "@/lib/error-message";
 
 /**
  * The Trash (or Junk) folders an unified empty clears: the user's own
@@ -211,7 +212,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
           emptied.push(account);
           return count;
         } catch (err) {
-          errors.set(account.accountId, err instanceof Error ? err.message : String(err));
+          errors.set(account.accountId, errorMessage(err));
           // The server deleted part of this Trash before it refused the rest.
           if (err instanceof IncompleteDeleteError) {
             partlyEmptied.set(sourceKey(account.clientAccountId, account.jmapAccountId), new Set(err.destroyedIds));

@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import type { CollectionOptions, DocCollection } from '@/lib/shared-store';
 import { isStoreUnavailable, StoredDataUnreadableError } from '@/lib/stored-data-errors';
+import { errorMessage } from '@/lib/error-message';
 
 /** The id of the one JSON state document each of these collections holds. */
 export const STATE_DOC = 'state.json';
@@ -78,7 +79,7 @@ export function jsonStateDoc<T extends object>(options: JsonStateDocOptions<T>):
       if (isStoreUnavailable(err)) throw err;
       // Unreadable is not missing: answer with the defaults, and leave the
       // stored copy alone so a passing read error can't throw it away.
-      logger.warn(`${label}: state read failed`, { error: err instanceof Error ? err.message : String(err) });
+      logger.warn(`${label}: state read failed`, { error: errorMessage(err) });
       return defaults();
     }
   }

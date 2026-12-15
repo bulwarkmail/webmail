@@ -18,6 +18,7 @@ import { keystoreOffByDesktopPolicy } from '../desktop/policy';
 import { holdForUser } from './host-dialog';
 import { pluginHasPermission } from './permissions';
 import { resolvePluginTier } from './tier';
+import { errorMessage } from '@/lib/error-message';
 
 const MAX_ID = 64;
 // The DER of a CMS message's signed attributes. The shell checks what they are.
@@ -95,7 +96,7 @@ function readOptions(value: unknown): DesktopKeystoreUseOptions {
 
 /** Only the code, whatever the bridge put around it. */
 function codeOnly(error: unknown): Error {
-  const code = /keystore:[a-z-]+/.exec(error instanceof Error ? error.message : String(error))?.[0];
+  const code = /keystore:[a-z-]+/.exec(errorMessage(error))?.[0];
   return new Error(code ?? 'keystore:failed');
 }
 
