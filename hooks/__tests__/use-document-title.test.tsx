@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEffect } from 'react';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 
@@ -149,14 +149,21 @@ describe('useDocumentTitle', () => {
   // text. The mail app's title changes without one (a folder, the reader
   // closing), so the alert region held an old message's subject.
   describe("Next's route announcer", () => {
-    function announcer(text: string) {
+    // A test that fails before removing its region must not leave it to the next.
+    afterEach(() => { document.querySelectorAll('next-route-announcer').forEach((host) => host.remove()); });
+
+    function announcer(text: string, { styleFirst = false, role = 'alert' } = {}) {
       const host = document.createElement('next-route-announcer');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const style = document.createElement('style');
+      style.textContent = ':host { position: absolute }';
+      if (styleFirst) shadow.appendChild(style);
       const region = document.createElement('div');
-      region.setAttribute('role', 'alert');
+      region.setAttribute('role', role);
       region.appendChild(document.createTextNode(text));
-      host.attachShadow({ mode: 'open' }).appendChild(region);
+      shadow.appendChild(region);
       document.body.appendChild(host);
-      return { host, region };
+      return { host, region, style };
     }
 
     it('is emptied when the title moves on from what it said', () => {
@@ -168,6 +175,47 @@ describe('useDocumentTitle', () => {
       expect(region.textContent).toBe('');
       // The text node stays for Next's next announcement.
       expect(region.childNodes).toHaveLength(1);
+      host.remove();
+    });
+
+    it('finds the alert by its role, and leaves anything else in there alone', () => {
+      const { host, region, style } = announcer('Re: Plans - jane@example.com - Acme Mail', { styleFirst: true });
+      const { rerender } = renderHook(({ context }) => useDocumentTitle(context), { initialProps: { context: 'Re: Plans' } });
+      rerender({ context: 'Inbox' });
+      expect(style.textContent).toBe(':host { position: absolute }');
+      expect(region.textContent).toBe('');
+      host.remove();
+    });
+
+    it('does nothing without an alert in it', () => {
+      const { host, region } = announcer('Re: Plans - jane@example.com - Acme Mail', { role: 'status' });
+      const { rerender } = renderHook(({ context }) => useDocumentTitle(context), { initialProps: { context: 'Re: Plans' } });
+      rerender({ context: 'Inbox' });
+      expect(region.textContent).toBe('Re: Plans - jane@example.com - Acme Mail');
+      host.remove();
+    });
+
+    // Right after a navigation the unread count or the account's name
+    // arrives and changes the title of the same view: the announcement Next
+    // just made for it stays.
+    it('keeps a fresh announcement when the unread count arrives', () => {
+      const { host, region } = announcer('Inbox - jane@example.com - Acme Mail');
+      renderHook(() => useDocumentTitle('Inbox'));
+      expect(document.title).toBe('Inbox - jane@example.com - Acme Mail');
+      act(() => { setTitleBadge(3); });
+      expect(document.title).toBe('(3) Inbox - jane@example.com - Acme Mail');
+      expect(region.textContent).toBe('Inbox - jane@example.com - Acme Mail');
+      host.remove();
+    });
+
+    it('keeps a fresh announcement when the account name arrives', () => {
+      useAccountStore.setState({ accounts: [] } as never);
+      const { host, region } = announcer('Inbox - Acme Mail');
+      const { rerender } = renderHook(() => useDocumentTitle('Inbox'));
+      act(() => { useAccountStore.setState({ accounts: [account('a', 'jane@example.com')], activeAccountId: 'a' } as never); });
+      rerender();
+      expect(document.title).toBe('Inbox - jane@example.com - Acme Mail');
+      expect(region.textContent).toBe('Inbox - Acme Mail');
       host.remove();
     });
   });
