@@ -92,7 +92,8 @@ describe('BWL2 licences', () => {
     const { installLicense, syncOnce } = await import('../manage');
     await installLicense(v1);
     expect(await syncOnce()).toEqual({ ok: true, renewed: true });
-    expect(calls[0].body.license_keys).toEqual(['2026-1', 'dev', 'dev-pq']);
+    // Only the built-in key ids go to the licence server, never the test keys from the environment.
+    expect(calls[0].body.license_keys).toEqual(['2026-1']);
     expect(stateFile().license).toBe(v2);
   });
 
@@ -103,13 +104,16 @@ describe('BWL2 licences', () => {
     answer = () => ({ json: { license: signLicense(signer, { issuedAt: '2027-12-01T00:00:00.000Z', validUntil: '2028-12-15T00:00:00.000Z' }) } });
     const { installLicense, syncOnce } = await import('../manage');
     await installLicense(v2);
-    expect(await syncOnce()).toEqual({ ok: true, renewed: false });
-    expect(stateFile().license).toBe(v2);
-    // A renewed BWL2 licence is taken.
+    const { OLDER_FORMAT_ERROR } = await import('../manage');
+    // Kept, but not silently: the sync counts as failed and says what to do.
+    expect(await syncOnce()).toEqual({ ok: false, error: OLDER_FORMAT_ERROR });
+    expect(stateFile()).toMatchObject({ license: v2, lastSyncOk: false, lastSyncError: OLDER_FORMAT_ERROR });
+    expect(OLDER_FORMAT_ERROR).toContain('download the licence file for older versions from the licence portal');
+    // A renewed BWL2 licence is taken, and the sync is fine again.
     const renewed = await signLicenseV2(hybrid, { issuedAt: '2027-12-01T00:00:00.000Z', validUntil: '2028-12-15T00:00:00.000Z' });
     answer = () => ({ json: { license: renewed } });
     expect(await syncOnce()).toEqual({ ok: true, renewed: true });
-    expect(stateFile().license).toBe(renewed);
+    expect(stateFile()).toMatchObject({ license: renewed, lastSyncOk: true, lastSyncError: null });
   });
 });
 
@@ -123,7 +127,7 @@ describe('activateWithCode', () => {
     expect(calls[0].url).toBe('https://license.test/v1/activate');
     // license_keys: the key ids this instance verifies with, so the server hands out a format it reads.
     expect(calls[0].body).toEqual({
-      code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId, license_keys: ['2026-1', 'dev'],
+      code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId, license_keys: ['2026-1'],
     });
     expect(stateFile().license).toBe(text);
   });
@@ -172,7 +176,7 @@ describe('syncOnce', () => {
     expect(calls[0].url).toBe('https://license.test/v1/sync');
     expect(calls[0].body.license).toBe(text);
     expect(calls[0].body.installation_id).toBe(stateFile().installationId);
-    expect(calls[0].body.license_keys).toEqual(['2026-1', 'dev']);
+    expect(calls[0].body.license_keys).toEqual(['2026-1']);
     expect(calls[0].body.report).toMatchObject({
       schema: 1, version: '1.23.0', stalwart_version: '1.0.2', users: { total_90d: 263, active_7d: 180 },
     });

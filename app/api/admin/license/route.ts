@@ -26,9 +26,8 @@ import {
   type License,
   type LicenseStateFile,
 } from '@/lib/license';
-import { MAX_LICENSE_LENGTH } from '@/lib/license/key';
 import { NO_LICENSE_ERROR, SYNC_OFF_ERROR } from '@/lib/license/manage';
-import type { LicenseAdminStatus } from '@/lib/license/types';
+import { MAX_LICENSE_TEXT_LENGTH, type LicenseAdminStatus } from '@/lib/license/types';
 import { readJsonBody } from '@/lib/api/json-body';
 
 // The licence page of the admin panel. A licence is a support subscription:
@@ -158,7 +157,7 @@ export async function POST(request: NextRequest) {
 
     if (body.action === 'install') {
       if (typeof body.license !== 'string' || !body.license.trim()) return fail('A licence is required.', 400);
-      if (body.license.length > MAX_LICENSE_LENGTH) return fail('This file is too large to be a Bulwark licence.', 400);
+      if (body.license.length > MAX_LICENSE_TEXT_LENGTH) return fail('This file is too large to be a Bulwark licence.', 400);
       const result = await installLicense(body.license);
       if (!result.ok) {
         await auditLog('license.install', { ok: false, reason: result.reason ?? null }, ip);

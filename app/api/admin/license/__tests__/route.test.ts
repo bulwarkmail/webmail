@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { makeSigner, signLicense } from '@/lib/license/__tests__/helpers';
+import { makeHybridSigner, makeSigner, signLicense, signLicenseV2 } from '@/lib/license/__tests__/helpers';
 import type { License, LicenseAdminStatus, LicenseStateFile } from '@/lib/license/types';
 
 const auth = vi.hoisted(() => ({ ok: true }));
@@ -162,6 +162,40 @@ describe('GET /api/admin/license', () => {
     answer = () => new Error('getaddrinfo ENOTFOUND license.test');
     await post({ action: 'sync-now' });
     expect((await get()).body.license?.renews).toBe(false);
+  });
+
+  it('shows a sync that was offered only a BWL1 licence for the installed BWL2 one as failed, with what to do', async () => {
+    const hybrid = await makeHybridSigner('dev-pq');
+    vi.stubEnv('BULWARK_LICENSE_PUBLIC_KEYS', `dev:${signer.key.publicKey},dev-pq:mldsa65-ed25519:${hybrid.key.publicKey}`);
+    const v2 = await signLicenseV2(hybrid, {
+      issuedAt: new Date(Date.now() - 30 * DAY).toISOString(),
+      validFrom: new Date(Date.now() - 30 * DAY).toISOString(),
+      validUntil: new Date(Date.now() + 20 * DAY).toISOString(),
+    });
+    await install(v2);
+    answer = () => ({ json: { license: license({ validUntil: new Date(Date.now() + 400 * DAY).toISOString() }), renews: true } });
+    const synced = await post({ action: 'sync-now' });
+    expect(synced.status).toBe(502);
+    expect(synced.body.error).toContain('only in the format for older versions of Bulwark');
+    const { body } = await get();
+    expect(stateFile().license).toBe(v2);
+    expect(body.sync).toMatchObject({ lastSyncOk: false, lastSyncError: expect.stringContaining('download the licence file for older versions') });
+    // The end date of the installed licence counts: the page warns 20 days ahead.
+    expect(body.license).toMatchObject({ daysLeft: 20, renews: false });
+  });
+
+  it('installs a BWL2 licence file of 12 KB', async () => {
+    const hybrid = await makeHybridSigner('dev-pq');
+    vi.stubEnv('BULWARK_LICENSE_PUBLIC_KEYS', `dev:${signer.key.publicKey},dev-pq:mldsa65-ed25519:${hybrid.key.publicKey}`);
+    const hosts = Array.from({ length: 30 }, (_, i) => `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.h${i}.example.org`);
+    const v2 = await signLicenseV2(hybrid, { hosts, validUntil: new Date(Date.now() + 200 * DAY).toISOString() });
+    const file = `# Bulwark licence
+# For Bulwark 1.23.0 or later.
+${v2}
+`;
+    expect(file.length).toBeGreaterThan(12 * 1024);
+    expect((await post({ action: 'install', license: file })).status).toBe(200);
+    expect(stateFile().license).toBe(v2);
   });
 
   it('reports an expired licence as expired, with the days since it ended', async () => {

@@ -29,9 +29,10 @@ export interface License {
 
 /**
  * Why a licence was refused. `needs-update`: a later format, or a BWL2 licence under a key this
- * version doesn't know yet. `too-long`: longer than its format allows.
+ * version doesn't know yet. `too-long`: longer than its format allows. `bwl1-retired`: a BWL1 licence
+ * that runs past BWL1_ACCEPTED_UNTIL.
  */
-export type LicenseVerifyFailure = 'format' | 'too-long' | 'needs-update' | 'unknown-key' | 'signature' | 'payload';
+export type LicenseVerifyFailure = 'format' | 'too-long' | 'needs-update' | 'unknown-key' | 'signature' | 'payload' | 'bwl1-retired';
 
 export type LicenseVerifyResult =
   | { ok: true; license: License; kid: string; /** Signed by a key from BULWARK_LICENSE_PUBLIC_KEYS, not a built-in one. */ testKey: boolean }
@@ -142,6 +143,13 @@ export interface LicenseAdminStatus {
 }
 
 export const DEFAULT_LICENSE_SERVER = 'https://license.bulwarkmail.org';
+
+/**
+ * Longest licence text taken, comments included: the limit of a BWL2 licence. The admin page's
+ * upload, the route and the parser all use it; a BWL1 licence has its own, shorter limit
+ * (LICENSE_FORMATS in key.ts). Here, so the client page can use it without key.ts's node:crypto.
+ */
+export const MAX_LICENSE_TEXT_LENGTH = 32768;
 
 /** Days before the end of a licence from which the admin page says so. */
 export const EXPIRY_NOTICE_DAYS = 30;

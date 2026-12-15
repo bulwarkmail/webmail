@@ -1,6 +1,6 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto';
 import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
-import type { License, LicenseValidity, LicenseVerifyFailure, LicenseVerifyResult } from './types';
+import { MAX_LICENSE_TEXT_LENGTH, type License, type LicenseValidity, type LicenseVerifyFailure, type LicenseVerifyResult } from './types';
 
 /**
  * A licence is one line of text, in one of two formats:
@@ -24,14 +24,12 @@ export const LICENSE_FORMATS = {
   BWL1: { alg: ALG_ED25519, maxLength: 8192 },
   // The largest payload parsePayload takes (50 host names of 253 characters, 50 entitlements, a
   // customer name of escaped characters) is about 22 KB as base64url; the signature adds 4.5 KB.
-  BWL2: { alg: ALG_MLDSA65_ED25519, maxLength: 32768 },
+  BWL2: { alg: ALG_MLDSA65_ED25519, maxLength: MAX_LICENSE_TEXT_LENGTH },
 } as const;
 
 export type LicenseFormat = keyof typeof LICENSE_FORMATS;
 export type LicenseKeyAlg = (typeof LICENSE_FORMATS)[LicenseFormat]['alg'];
 
-/** Longest licence text of any format, comments included. Each format has its own limit in LICENSE_FORMATS. */
-export const MAX_LICENSE_LENGTH = LICENSE_FORMATS.BWL2.maxLength;
 
 export interface TrustedKey {
   kid: string;
@@ -60,10 +58,21 @@ export interface TrustedKey {
  *   and only the real key, never a placeholder. Until it is here, this build
  *   verifies BWL2 licences only under a key from BULWARK_LICENSE_PUBLIC_KEYS
  *   and tells the admin that the licence needs a newer version of Bulwark.
+ * - When `2027-1` is pinned, set BWL1_ACCEPTED_UNTIL below in the same
+ *   release (the owner picks the date then).
  */
 export const BUILT_IN_KEYS: readonly TrustedKey[] = [
   { kid: '2026-1', alg: 'ed25519', publicKey: 'a9IQI0idXu9+xGcWfzywuVh9ODOvXgEgy7WIT07Whyo=' },
 ];
+
+/**
+ * The last validUntil a BWL1 licence may have, as an ISO date, or null for no limit. A BWL1
+ * licence that runs past it is refused: whoever holds the Ed25519 key `2026-1` could otherwise
+ * mint BWL1 licences with any end date for as long as `2026-1` is trusted. Set it together with
+ * the `2027-1` pin, to the last day the licence server hands BWL1 to webmails that read BWL2 plus
+ * the longest licence term with its grace days. Licences issued before stay valid until they end.
+ */
+export const BWL1_ACCEPTED_UNTIL: string | null = null;
 
 const KID = /^[A-Za-z0-9_-]{1,32}$/;
 const B64URL = /^[A-Za-z0-9_-]+$/;
@@ -134,12 +143,14 @@ export function keysFromEnv(value: string | undefined = process.env.BULWARK_LICE
 }
 
 /**
- * The ids of the keys this instance verifies licences with. It sends them to
- * the licence server, which hands out a BWL2 licence only to an instance that
- * trusts its hybrid key, and a BWL1 licence to every other.
+ * The ids of the built-in keys. This instance sends them to the licence server,
+ * which hands out a BWL2 licence only to an instance that trusts its hybrid
+ * key, and a BWL1 licence to every other. Keys from BULWARK_LICENSE_PUBLIC_KEYS
+ * are not sent: a test key under a real key id would make the server sign with
+ * the real key, which the test key then refuses.
  */
-export function trustedKeyIds(extra: readonly TrustedKey[] = keysFromEnv()): string[] {
-  return [...new Set([...BUILT_IN_KEYS, ...extra].map((key) => key.kid))];
+export function trustedKeyIds(): string[] {
+  return BUILT_IN_KEYS.map((key) => key.kid);
 }
 
 /** The licence line out of a pasted text or an uploaded file: comments and whitespace dropped. */
@@ -187,7 +198,9 @@ function parsePayload(raw: unknown): License | null {
 async function signatureValid(key: TrustedKey, signed: Buffer, signaturePart: string): Promise<boolean> {
   if (key.alg === ALG_ED25519) {
     const keyObject = toKeyObject(key.publicKey);
-    const signature = Buffer.from(signaturePart, 'base64url');
+    // Canonical only: the licence server writes every signature with Node's base64url, which is.
+    const signature = canonicalBase64url(signaturePart);
+    if (!signature) return false;
     try {
       return !!keyObject && signature.length === 64 && verify(null, signed, keyObject, signature);
     } catch {
@@ -213,10 +226,10 @@ function failure(reason: LicenseVerifyFailure): LicenseVerifyResult {
  */
 export async function verifyLicense(
   input: string,
-  keys: { builtIn?: readonly TrustedKey[]; extra?: readonly TrustedKey[] } = {},
+  keys: { builtIn?: readonly TrustedKey[]; extra?: readonly TrustedKey[]; bwl1AcceptedUntil?: string | null } = {},
 ): Promise<LicenseVerifyResult> {
   if (typeof input !== 'string') return failure('format');
-  if (input.length > MAX_LICENSE_LENGTH) return failure('too-long');
+  if (input.length > MAX_LICENSE_TEXT_LENGTH) return failure('too-long');
   const text = extractLicenseText(input);
   const parts = text.split('.');
   const [prefix, kid, payloadPart, signaturePart] = parts;
@@ -247,6 +260,8 @@ export async function verifyLicense(
   }
   const license = parsePayload(payload);
   if (!license) return failure('payload');
+  const bwl1Until = keys.bwl1AcceptedUntil === undefined ? BWL1_ACCEPTED_UNTIL : keys.bwl1AcceptedUntil;
+  if (prefix === 'BWL1' && bwl1Until !== null && Date.parse(license.validUntil) > Date.parse(bwl1Until)) return failure('bwl1-retired');
   return { ok: true, license, kid, testKey: !builtInKey };
 }
 

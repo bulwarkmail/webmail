@@ -16,6 +16,7 @@ export type InstallResult =
 const VERIFY_ERRORS: Record<LicenseVerifyFailure, string> = {
   format: 'This is not a Bulwark licence.',
   'too-long': 'This file is longer than a Bulwark licence can be. Upload the licence file as you downloaded it.',
+  'bwl1-retired': 'This licence file is in a format this version of Bulwark no longer accepts. Download the current licence file from the licence portal and upload it.',
   'needs-update': 'This licence needs a newer version of Bulwark. Update Bulwark, or download the licence for older versions from the licence portal and upload that one.',
   'unknown-key': 'This licence was signed with a key this version of Bulwark does not know. Update Bulwark and try again.',
   signature: 'The licence is damaged or was changed: its signature does not match.',
@@ -65,6 +66,9 @@ export async function removeLicense(): Promise<void> {
 }
 
 export const SYNC_OFF_ERROR = 'sync is off';
+/** Shown on the admin page as the reason the last sync failed. */
+export const OLDER_FORMAT_ERROR = 'The licence server offered the renewed licence only in the format for older versions of Bulwark, so the installed licence was kept. '
+  + 'It renews once the licence server offers the current format again. To renew now, download the licence file for older versions from the licence portal and upload it.';
 export const NO_LICENSE_ERROR = 'no licence';
 
 /**
@@ -99,20 +103,20 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
   }
 
   let renewedText: string | null = null;
+  let olderFormat = false;
   if (answer.license && extractLicenseText(answer.license) !== state.license) {
     const fresh = await verifyLicense(answer.license);
-    // A post-quantum (BWL2) licence is never swapped back for an Ed25519-only (BWL1) one.
-    const downgrade = state.license.startsWith('BWL2.') && !extractLicenseText(answer.license).startsWith('BWL2.');
-    if (
-      fresh.ok
-      && !downgrade
+    const usable = fresh.ok
       && fresh.license.id === current.license.id
-      && Date.parse(fresh.license.issuedAt) >= Date.parse(current.license.issuedAt)
-    ) {
+      && Date.parse(fresh.license.issuedAt) >= Date.parse(current.license.issuedAt);
+    // A post-quantum (BWL2) licence is never swapped back for an Ed25519-only (BWL1) one. That is
+    // kept, but not silently: the sync counts as failed and the admin page says what to do.
+    olderFormat = usable && state.license.startsWith('BWL2.') && !extractLicenseText(answer.license).startsWith('BWL2.');
+    if (usable && !olderFormat) {
       renewedText = extractLicenseText(answer.license);
     } else {
       logger.warn('license: the licence server sent a licence that was not taken', {
-        reason: !fresh.ok ? fresh.reason : downgrade ? 'BWL1 in place of BWL2' : 'other licence or older',
+        reason: !fresh.ok ? fresh.reason : olderFormat ? 'BWL1 in place of BWL2' : 'other licence or older',
       });
     }
   }
@@ -126,9 +130,10 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
     next.cancelled = cancelled;
     next.renews = renews;
     next.lastSyncAt = now;
-    next.lastSyncOk = true;
-    next.lastSyncError = null;
+    next.lastSyncOk = !olderFormat;
+    next.lastSyncError = olderFormat ? OLDER_FORMAT_ERROR : null;
   });
+  if (olderFormat) return { ok: false, error: OLDER_FORMAT_ERROR };
   logger.info('license: synced', { renewed: !!renewedText, reason: opts?.reason ?? 'scheduled' });
   return { ok: true, renewed: !!renewedText };
 }

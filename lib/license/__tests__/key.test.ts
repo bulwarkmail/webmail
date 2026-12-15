@@ -4,12 +4,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { isAcceptableCompositePublicKey } from '@/lib/pqc/signature';
 import {
-  BUILT_IN_KEYS, daysLeft, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
-  MAX_LICENSE_LENGTH, trustedKeyIds, usersOverSeats, verifyLicense, type TrustedKey,
+  BUILT_IN_KEYS, BWL1_ACCEPTED_UNTIL, daysLeft, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
+  trustedKeyIds, usersOverSeats, verifyLicense, type TrustedKey,
 } from '../key';
 import {
   licensePayload, makeHybridSigner, makeSigner, signLicense, signLicenseV2, signPayload, signPayloadV2, type HybridTestSigner,
 } from './helpers';
+import { MAX_LICENSE_TEXT_LENGTH } from '../types';
 
 const signer = makeSigner();
 const builtIn = { builtIn: [signer.key], extra: [] };
@@ -29,6 +30,19 @@ describe('verifyLicense', () => {
   it('prefers the built-in key when both lists hold the key id', async () => {
     const result = await verifyLicense(signLicense(signer), { builtIn: [signer.key], extra: [signer.key] });
     expect(result).toMatchObject({ ok: true, testKey: false });
+    // A key from the environment under a built-in key id never stands in for the built-in key.
+    const impostor = makeSigner(signer.key.kid);
+    expect(await verifyLicense(signLicense(impostor), { builtIn: [signer.key], extra: [impostor.key] })).toEqual({ ok: false, reason: 'signature' });
+  });
+
+  it('refuses a BWL1 signature that is not canonical base64url', async () => {
+    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const text = signLicense(signer);
+    // 64 bytes leave 2 unused bits in the last character: setting one keeps the bytes.
+    const loose = text.slice(0, -1) + ALPHABET.charAt(ALPHABET.indexOf(text.at(-1) as string) | 1);
+    expect(Buffer.from(loose.split('.')[3], 'base64url')).toEqual(Buffer.from(text.split('.')[3], 'base64url'));
+    expect(await verifyLicense(text, builtIn)).toMatchObject({ ok: true });
+    expect(await verifyLicense(loose, builtIn)).toEqual({ ok: false, reason: 'signature' });
   });
 
   it('reads a licence file with comment lines and line breaks', async () => {
@@ -257,7 +271,7 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
   it('keeps each format to its own length', async () => {
     expect(LICENSE_FORMATS.BWL1.maxLength).toBe(8192);
     expect(LICENSE_FORMATS.BWL2.maxLength).toBe(32768);
-    expect(MAX_LICENSE_LENGTH).toBe(32768);
+    expect(MAX_LICENSE_TEXT_LENGTH).toBe(32768);
     const pad = (text: string, length: number) => `${'# '.padEnd(length - text.length - 1, 'x')}\n${text}`;
 
     const v1 = signLicense(signer);
@@ -285,6 +299,27 @@ describe('BWL2 licences (mldsa65-ed25519)', () => {
 
 describe('BWL1 licences after BWL2', () => {
   afterEach(() => vi.useRealTimers());
+
+  it('are refused past BWL1_ACCEPTED_UNTIL, whatever the clock says, and kept without one', async () => {
+    expect(BWL1_ACCEPTED_UNTIL).toBeNull();
+    const until = '2028-01-31T00:00:00.000Z';
+    const within = signLicense(signer, { validUntil: '2028-01-31T00:00:00.000Z' });
+    const past = signLicense(signer, { validUntil: '2028-02-01T00:00:00.000Z' });
+    const forged = signLicense(signer, { issuedAt: '2031-01-01T00:00:00.000Z', validFrom: '2031-01-01T00:00:00.000Z', validUntil: '2099-01-01T00:00:00.000Z' });
+    vi.useFakeTimers();
+    for (const now of ['2027-06-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z']) {
+      vi.setSystemTime(new Date(now));
+      expect(await verifyLicense(within, { ...builtIn, bwl1AcceptedUntil: until })).toMatchObject({ ok: true });
+      expect(await verifyLicense(past, { ...builtIn, bwl1AcceptedUntil: until })).toEqual({ ok: false, reason: 'bwl1-retired' });
+      expect(await verifyLicense(forged, { ...builtIn, bwl1AcceptedUntil: until })).toEqual({ ok: false, reason: 'bwl1-retired' });
+      expect(await verifyLicense(forged, { ...builtIn, bwl1AcceptedUntil: null })).toMatchObject({ ok: true });
+      expect(await verifyLicense(forged, builtIn)).toMatchObject({ ok: true });
+    }
+    // BWL2 licences are not affected.
+    const hybrid = await makeHybridSigner('2027-1');
+    const v2 = await signLicenseV2(hybrid, { validUntil: '2099-01-01T00:00:00.000Z' });
+    expect(await verifyLicense(v2, { builtIn: [hybrid.key], extra: [], bwl1AcceptedUntil: until })).toMatchObject({ ok: true });
+  });
 
   it('keep verifying, and count as active until their validUntil', async () => {
     const text = signLicense(signer, { validUntil: '2027-12-15T00:00:00.000Z' });
@@ -332,9 +367,27 @@ describe('keysFromEnv with algorithms', () => {
     expect(keysFromEnv(`c:ecdsa:${ed},d:mldsa65-ed25519:${ed},e:x:y:${ed}`)).toEqual([]);
   });
 
-  it('names the trusted key ids for the licence server', () => {
-    expect(trustedKeyIds([])).toEqual(BUILT_IN_KEYS.map((k) => k.kid));
-    expect(trustedKeyIds([{ kid: 'dev-pq', alg: 'mldsa65-ed25519', publicKey: 'x' }, { kid: '2026-1', alg: 'ed25519', publicKey: 'x' }]))
-      .toEqual([...BUILT_IN_KEYS.map((k) => k.kid), 'dev-pq']);
+  it('names only the built-in key ids for the licence server, never keys from the environment', () => {
+    vi.stubEnv('BULWARK_LICENSE_PUBLIC_KEYS', `dev:${signer.key.publicKey}`);
+    try {
+      expect(keysFromEnv()).toHaveLength(1);
+      expect(trustedKeyIds()).toEqual(BUILT_IN_KEYS.map((k) => k.kid));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('takes a hybrid key only as canonical base64', async () => {
+    const hybrid = await makeHybridSigner('dev-pq');
+    // 1984 bytes leave 4 unused bits in the last base64 character, before the padding.
+    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    const key = hybrid.key.publicKey;
+    const body = key.replace(/=+$/, '');
+    const loose = body.slice(0, -1) + ALPHABET.charAt(ALPHABET.indexOf(body.at(-1) as string) | 1) + key.slice(body.length);
+    expect(Buffer.from(loose, 'base64')).toEqual(Buffer.from(key, 'base64'));
+    expect(keysFromEnv(`dev-pq:mldsa65-ed25519:${key}`)).toHaveLength(1);
+    expect(keysFromEnv(`dev-pq:mldsa65-ed25519:${loose}`)).toEqual([]);
+    const text = await signLicenseV2(hybrid);
+    expect(await verifyLicense(text, { builtIn: [{ ...hybrid.key, publicKey: loose }], extra: [] })).toEqual({ ok: false, reason: 'signature' });
   });
 });

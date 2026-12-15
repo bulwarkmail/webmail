@@ -16,7 +16,7 @@ import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { apiFetch, withBasePath } from '@/lib/browser-navigation';
-import { EXPIRY_NOTICE_DAYS, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
+import { EXPIRY_NOTICE_DAYS, MAX_LICENSE_TEXT_LENGTH, type InstalledLicenseView, type LicenseAdminStatus } from '@/lib/license/types';
 import { cn } from '@/lib/cn';
 import { docsLinkClass } from '@/components/admin/docs-link';
 import { nextRun, timeAgo } from './time-text';
@@ -30,8 +30,6 @@ const DOCS_URL = 'https://bulwarkmail.org/docs/licensing';
 
 /** The same shape the server checks; a code that fails here is never sent. */
 const ACTIVATION_CODE = /^[A-Z0-9][A-Z0-9-]{6,38}[A-Z0-9]$/;
-/** A licence file is one line of text and a few comments. */
-const MAX_FILE_BYTES = 8 * 1024;
 
 const ENTITLEMENT_LABELS: Record<string, string> = {
   advisories: 'Early security notices',
@@ -189,8 +187,8 @@ export function LicensePage() {
     // The same file can be picked again after a failure.
     input.value = '';
     if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
-      setMessage({ type: 'error', text: 'This file is too large to be a Bulwark licence (more than 8 KB).' });
+    if (file.size > MAX_LICENSE_TEXT_LENGTH) {
+      setMessage({ type: 'error', text: `This file is too large to be a Bulwark licence (more than ${MAX_LICENSE_TEXT_LENGTH / 1024} KB).` });
       return;
     }
     let text: string;

@@ -145,16 +145,27 @@ describe('without a licence', () => {
     await waitFor(() => expect(feedback.messages).toContainEqual({ type: 'success', text: 'Licence installed.' }));
   });
 
-  it('refuses a file of more than 8 KB without sending it', async () => {
+  it('refuses a file of more than 32 KB without sending it', async () => {
     await renderPage();
-    const file = new File(['x'.repeat(8193)], 'photo.lic');
+    const file = new File(['x'.repeat(32769)], 'photo.lic');
     fireEvent.change(screen.getByLabelText('Upload licence file'), { target: { files: [file] } });
     await waitFor(() => expect(errors()).toHaveLength(1));
-    expect(errors()[0]).toContain('too large');
+    expect(errors()[0]).toBe('This file is too large to be a Bulwark licence (more than 32 KB).');
     expect(posts).toEqual([]);
 
-    fireEvent.change(screen.getByLabelText('Upload licence file'), { target: { files: [new File(['x'.repeat(8192)], 'ok.lic')] } });
+    fireEvent.change(screen.getByLabelText('Upload licence file'), { target: { files: [new File(['x'.repeat(32768)], 'ok.lic')] } });
     await waitFor(() => expect(posts).toHaveLength(1));
+  });
+
+  it('uploads a BWL2 licence file of 12 KB', async () => {
+    await renderPage();
+    const text = `# Bulwark licence
+# For Bulwark 1.23.0 or later.
+BWL2.2027-1.${'a'.repeat(12 * 1024)}.sig
+`;
+    fireEvent.change(screen.getByLabelText('Upload licence file'), { target: { files: [new File([text], 'bulwark.lic')] } });
+    await waitFor(() => expect(posts).toEqual([{ action: 'install', license: text }]));
+    expect(errors()).toEqual([]);
   });
 
   it('activates with a typed code, in upper case', async () => {
@@ -337,6 +348,18 @@ describe('the daily sync', () => {
     await renderPage();
     expect(screen.getByTestId('license-last-sync').textContent).toContain('Failed');
     expect(screen.getByText('Failed: getaddrinfo ENOTFOUND license.test')).toBeTruthy();
+  });
+
+  it('says when the licence server offered only the format for older versions, and warns before the licence ends', async () => {
+    const reason = 'The licence server offered the renewed licence only in the format for older versions of Bulwark, so the installed licence was kept. '
+      + 'It renews once the licence server offers the current format again. To renew now, download the licence file for older versions from the licence portal and upload it.';
+    // The route reports renews: false while the last sync failed, so the end date counts.
+    current = status({ license: installed({ daysLeft: 20, renews: false }) });
+    current.sync = { ...current.sync, lastSyncOk: false, lastSyncError: reason };
+    await renderPage();
+    expect(screen.getByTestId('license-last-sync').textContent).toContain('Failed');
+    expect(screen.getByText(`Failed: ${reason}`)).toBeTruthy();
+    expect(screen.getAllByText('Ends in 20 days').length).toBeGreaterThan(0);
   });
 
   it('syncs now on request', async () => {
