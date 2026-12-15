@@ -421,7 +421,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     fetchEmails,
     markAsRead,
     searchQuery,
-    setSearchQuery,
     isLoading,
     isLoadingEmail,
     setLoadingEmail,
@@ -476,7 +475,6 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     fetchEmails: state.fetchEmails,
     markAsRead: state.markAsRead,
     searchQuery: state.searchQuery,
-    setSearchQuery: state.setSearchQuery,
     isLoading: state.isLoading,
     isLoadingEmail: state.isLoadingEmail,
     setLoadingEmail: state.setLoadingEmail,
@@ -1555,7 +1553,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
 
   const {
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch,
-    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch, goToStarred,
+    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
+    handleSearchQueryChange, goToStarred,
     handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
@@ -2013,7 +2012,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           allInboxesReachable, allInboxesSelected, appName, closeInlineApp, connectionLost, fullscreenReading,
           handleClearSearch, handleInlineApp, handleMailboxSelect, handleManageApps, handleSearch,
           handleSelectContactSuggestion, inlineApp, isAdvancedSearchOpen, isRateLimited, isScheduledView,
-          mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery,
+          mvShell, rateLimitSecondsLeft, searchFilters, searchQuery, setFilterAnchor, setSearchQuery: handleSearchQueryChange,
           setShowShortcutsModal, spansAccounts: listSpansAccounts, tCommon, toggleAdvancedSearch,
         })}
         <div className="flex flex-1 overflow-hidden">
@@ -2127,7 +2126,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               isScheduledView, isUnifiedView, mailboxes, mobileSearchOpen, mvShell, renderSearchFolderSelect,
               runAdvancedSearchNow, saveSearchButtons, savedSearchHelp, savedSearchHelpId, searchFilters,
               searchQuery, selectAllEmails, selectedEmailKeys, selectedFolderHasUnread, selectedMailbox,
-              setMobileSearchOpen, setSearchFilters, setSearchQuery, t, toggleAdvancedSearch,
+              setMobileSearchOpen, setSearchFilters, setSearchQuery: handleSearchQueryChange, t,
+              toggleAdvancedSearch,
             })}
 
             {/* No hits: the list's empty state already says so. */}

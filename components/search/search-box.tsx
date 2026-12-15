@@ -99,6 +99,14 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdown) {
+      // Escape leaves the search, as the clear button does. The field's own
+      // Escape emptied only the text and left the results on screen.
+      if (e.key === "Escape" && (draft || value)) {
+        e.preventDefault();
+        setDraft("");
+        if (value) onClear();
+        return;
+      }
       if (e.key === "ArrowDown" && suggestions.length > 0 && !disabled) {
         e.preventDefault();
         setOpen(true);

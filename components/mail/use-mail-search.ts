@@ -130,6 +130,20 @@ export function useMailSearch({
     }
   };
 
+  // The box hands over its text when focus leaves it. An emptied box with no
+  // filter left is no search: setting only the text kept the results on
+  // screen as if they were the folder ("This mailbox is empty"), and the
+  // focus leaving for the list's "Clear search" removed that button before
+  // its click landed.
+  const handleSearchQueryChange = (query: string) => {
+    const state = useEmailStore.getState();
+    if (!query.trim() && state.searchQuery.trim() && isFilterEmpty(state.searchFilters)) {
+      void handleClearSearch();
+      return;
+    }
+    setSearchQuery(query);
+  };
+
   // Starred for Mountain View: the "All starred" view when the user has one, otherwise
   // the advanced-search star toggle, which shows the same messages as a
   // search. Used by `g s` and by Mountain View's Starred row.
@@ -259,7 +273,8 @@ export function useMailSearch({
 
   return {
     savedSearches, selectedSavedSearch, canSaveSearch, savedSearchHelp, savedSearchHelpId, saveSearch,
-    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch, goToStarred,
+    openSavedSearch, manageSavedSearch, handleSearch, handleSelectContactSuggestion, handleClearSearch,
+    handleSearchQueryChange, goToStarred,
     handleAdvancedSearch, handleAdvancedSearchDebounced, runAdvancedSearchNow, advancedSearchDebounceRef,
   };
 }

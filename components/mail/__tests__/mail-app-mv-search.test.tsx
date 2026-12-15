@@ -16,12 +16,14 @@ import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 type TopBarSearch = {
   onSubmit: (query: string) => void;
   onSelectContact: (contact: { email: string; name?: string }, field: 'from' | 'to') => void;
+  onQueryChange: (query: string) => void;
 };
 vi.mock('@/components/layout/mv-top-bar', () => ({
   MvTopBar: ({ search }: { search: TopBarSearch }) => (
     <>
       <button onClick={() => search.onSubmit('invoice')}>stub search</button>
       <button onClick={() => search.onSelectContact({ email: 'bob@example.org' }, 'from')}>stub contact</button>
+      <button onClick={() => search.onQueryChange('')}>stub emptied box</button>
       <input aria-label="stub search field" data-search-input />
     </>
   ),
@@ -154,6 +156,34 @@ describe('searching in Mountain View while a message is open', () => {
     // Long enough for a go-back that runs after the field is focused.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
     expect(selectedId()).toBe('m1');
+  });
+});
+
+// The box hands over an emptied query when focus leaves it, as it does on
+// the way to the list's "Clear search". That is leaving the search: the
+// folder comes back instead of the results staying as if they were it.
+describe('emptying the search box', () => {
+  it('reloads the folder when nothing else narrows the list', async () => {
+    useEmailStore.setState({ selectedEmail: null, searchQuery: 'nohits', emails: [] } as never);
+    render(<MailApp />);
+    const fetchEmails = useEmailStore.getState().fetchEmails as ReturnType<typeof vi.fn>;
+    fetchEmails.mockClear();
+    fireEvent.click(screen.getByText('stub emptied box'));
+    await waitFor(() => expect(fetchEmails).toHaveBeenCalledWith(expect.anything(), 'inbox'));
+    expect(useEmailStore.getState().searchQuery).toBe('');
+  });
+
+  it('keeps the filtered search when a filter is still set', async () => {
+    useEmailStore.setState({
+      selectedEmail: null, searchQuery: 'nohits', searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@example.org' },
+    } as never);
+    render(<MailApp />);
+    const fetchEmails = useEmailStore.getState().fetchEmails as ReturnType<typeof vi.fn>;
+    fetchEmails.mockClear();
+    fireEvent.click(screen.getByText('stub emptied box'));
+    expect(useEmailStore.getState().searchQuery).toBe('');
+    expect(useEmailStore.getState().searchFilters.from).toBe('bob@example.org');
+    expect(fetchEmails).not.toHaveBeenCalled();
   });
 });
 

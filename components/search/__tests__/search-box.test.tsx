@@ -243,6 +243,27 @@ describe('SearchBox draft', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('leaves the search on Escape, like the clear button', () => {
+    const onClear = vi.fn();
+    render(<Harness initial="invoice" onClear={onClear} />);
+    const event = fireEvent.keyDown(input(), { key: 'Escape' });
+
+    expect(event).toBe(false);
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(input().value).toBe('');
+  });
+
+  it('only empties typed text on Escape when no search is in force', () => {
+    const onClear = vi.fn();
+    render(<Harness onClear={onClear} />);
+    fireEvent.change(input(), { target: { value: 'zzz' } });
+    // Closes the suggestions first, as a submit does.
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(input().value).toBe('');
+    expect(onClear).not.toHaveBeenCalled();
+  });
+
   it('does nothing on Enter in an empty box when no search is in force', () => {
     const onClear = vi.fn();
     render(<Harness onClear={onClear} />);
