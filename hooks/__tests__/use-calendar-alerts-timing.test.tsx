@@ -148,3 +148,20 @@ describe('two reads ahead in quick succession', () => {
     await act(async () => { answer([]); });
   });
 });
+
+describe('a read ahead that fails', () => {
+  it('gives the throttle back, so the next check reads again', async () => {
+    const query = vi.fn<IJMAPClient['queryCalendarEvents']>()
+      .mockRejectedValueOnce(new Error('Server broke'))
+      .mockResolvedValue([]);
+    const client = { queryCalendarEvents: query, getAccountId: () => 'a' } as unknown as IJMAPClient;
+    useAuthStore.setState({ client, activeAccountId: 'login-a' });
+    renderHook(() => useCalendarAlerts());
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    // The next check: here turning reminders off and on, which reads ahead again.
+    act(() => { useSettingsStore.setState({ calendarNotificationsEnabled: false }); });
+    act(() => { useSettingsStore.setState({ calendarNotificationsEnabled: true }); });
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+  });
+});
