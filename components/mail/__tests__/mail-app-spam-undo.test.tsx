@@ -80,8 +80,8 @@ beforeEach(() => {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(folders),
-    // The reader reads the body of a message selected without one; this server has none to give.
-    getEmail: vi.fn().mockResolvedValue(null),
+    // The reader reads the body of a message selected without one: the listed row, as this server has it.
+    getEmail: vi.fn(async (id: string) => { const listed = useEmailStore.getState().emails.find((e) => e.id === id); return listed ? { ...listed, bodyValues: {} } : null; }),
     moveToTrash: vi.fn().mockResolvedValue(undefined),
     moveEmail: vi.fn().mockResolvedValue(undefined),
     deleteEmail: vi.fn().mockResolvedValue(undefined),

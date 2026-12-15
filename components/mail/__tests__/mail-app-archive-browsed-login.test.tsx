@@ -97,11 +97,13 @@ beforeEach(() => {
     getAccountId: () => 'cf', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(aFolders), createMailbox: vi.fn(),
+    getEmail: vi.fn(async (id: string) => { const listed = useEmailStore.getState().emails.find((e) => e.id === id); return listed ? { ...listed, bodyValues: {} } : null; }),
   });
   b = makeClientDouble({
     getAccountId: () => 'bf', getUsername: () => 'b@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue(bFolders),
+    getEmail: vi.fn(async (id: string) => { const listed = useEmailStore.getState().emails.find((e) => e.id === id); return listed ? { ...listed, bodyValues: {} } : null; }),
     createMailbox: vi.fn().mockResolvedValue(mailbox('k', 'archive', 'bf')),
   });
   useAuthStore.setState({

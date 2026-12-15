@@ -1080,7 +1080,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           return;
         }
         if (!failed) {
-          setLoadingEmail(false);
+          // The server has no such message: the reader lets go of it, as
+          // after a click on a message that is gone, instead of keeping its
+          // header over an empty pane.
+          abandonOpenEmail(null);
           return;
         }
         // The request failed: the reader says so with Retry, as for a

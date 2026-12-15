@@ -78,6 +78,7 @@ const SUBJECTS: Record<string, string> = { first: 'First', second: 'Second', thi
 let held: Map<string, () => void>;
 const getEmailImpl = (id: string): Promise<Email> => {
   if (id === 'bad') return Promise.reject(new Error('Server broke'));
+  if (id === 'gone') return Promise.resolve(null as unknown as Email);
   if (held.has(id)) return new Promise<Email>((resolve) => { held.set(id, () => resolve(message(id, SUBJECTS[id]))); });
   return Promise.resolve(message(id, SUBJECTS[id] ?? id));
 };
@@ -331,5 +332,20 @@ describe('requests on the plain paths', () => {
     }
     expect(fetchedIds()).toEqual(['second', 'third', 'second', 'fourth']);
     expect(useEmailStore.getState().isLoadingEmail).toBe(false);
+  });
+});
+
+describe('a message the store selects that the server no longer has', () => {
+  it('leaves the reader as a click on a gone message does, without a failure', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    await act(async () => {
+      useEmailStore.getState().selectEmail(message('gone', 'Gone', false));
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+    expect(useEmailStore.getState().isLoadingEmail).toBe(false);
+    expect(screen.queryByText('reader_failed')).toBeNull();
+    expect(screen.queryByText('reader: Gone')).toBeNull();
   });
 });
