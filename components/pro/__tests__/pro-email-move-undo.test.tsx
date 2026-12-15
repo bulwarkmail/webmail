@@ -85,6 +85,7 @@ vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
 vi.mock('@/stores/email/deletes', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   bulkDeleteIsPermanent: () => permanent.value,
+  deleteDestroysIn: () => permanent.value,
 }));
 vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ identities: [] }) }));
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));

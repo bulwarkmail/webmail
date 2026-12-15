@@ -91,9 +91,24 @@ export function destroyingFoldersOf(email: Email, client: IJMAPClient): { folder
   } catch {
     return null;
   }
+  return { folders: destroyingFoldersIn(mailboxes, accountId), mailboxes, accountId };
+}
+
+/** The Trash and Junk, by role, of account `accountId` (the own one without it) among `mailboxes`. */
+export function destroyingFoldersIn(mailboxes: readonly Mailbox[], accountId: string | undefined): DestroyingFolders {
   const own = mailboxes.filter((mb) => (accountId ? mb.accountId === accountId : !mb.isShared));
   const ids = (role: string) => own.filter((mb) => mb.role === role).flatMap((mb) => [mb.id, ...(mb.originalId ? [mb.originalId] : [])]);
-  return { folders: { trash: ids('trash'), junk: ids('junk') }, mailboxes, accountId };
+  return { trash: ids('trash'), junk: ids('junk') };
+}
+
+/**
+ * destroysOnDelete for a message read outside the list: its folders,
+ * `folders` (its account's folders and no other's, as a source action
+ * resolves them), the settings as they are.
+ */
+export function deleteDestroysIn(email: Pick<Email, 'mailboxIds'>, folders: readonly Mailbox[]): boolean {
+  const ids = (role: string) => folders.filter((mb) => mb.role === role).flatMap((mb) => [mb.id, ...(mb.originalId ? [mb.originalId] : [])]);
+  return destroysOnDelete(folderIdsOf(email), { trash: ids('trash'), junk: ids('junk') }, useSettingsStore.getState());
 }
 
 /** The ids of the folders a message is in. */
@@ -118,11 +133,16 @@ export function deleteDestroys(email: Email, client: IJMAPClient): boolean {
  * are looking at. Undefined when the message isn't such a one.
  */
 export function folderToLeaveOnDelete(email: Email, client: IJMAPClient, shown: Mailbox | undefined): Mailbox | undefined {
+  return folderToLeave(email, shown, () => deleteDestroys(email, client));
+}
+
+/** folderToLeaveOnDelete, with whether the delete destroys the message (`destroys`) worked out by the caller. */
+export function folderToLeave(email: Pick<Email, 'id' | 'mailboxIds'>, shown: Mailbox | undefined, destroys: () => boolean): Mailbox | undefined {
   const settings = useSettingsStore.getState();
   if (!shown || settings.deleteAction === 'permanent') return undefined;
   if (!(shown.role === 'trash' || (shown.role === 'junk' && settings.permanentlyDeleteJunk))) return undefined;
-  if (!inAccountFolder(email, shown) || folderIdsOf(email).length < 2) return undefined;
-  return deleteDestroys(email, client) ? undefined : shown;
+  if (!inAccountFolder(email as Email, shown) || folderIdsOf(email).length < 2) return undefined;
+  return destroys() ? undefined : shown;
 }
 
 // Deleting in this folder destroys the mail rather than moving it to the

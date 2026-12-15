@@ -27,7 +27,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
-import { bulkDeleteIsPermanent, deleteDestroys, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroys, deleteDestroysIn, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
@@ -306,7 +306,10 @@ export function useEmailActions({
     // its own. In Trash, and wherever deleting destroys mail, ask first.
     const current = folders.find((m) => m.id === selectedMailbox && inAccountFolder(target, m))
       ?? folders.find((m) => inAccountFolder(target, m));
-    const permanent = bulkDeleteIsPermanent(current);
+    // A destroy only when the message is in nothing but its Trash (or Junk):
+    // a copy in another folder is taken out of the folder on screen instead.
+    const destroying = bulkDeleteIsPermanent(current);
+    const permanent = destroying && deleteDestroysIn(target, folders);
     if (permanent) {
       const confirmed = await confirmDialog({
         title: t('remove_questions.delete_forever_title'),
@@ -322,7 +325,7 @@ export function useEmailActions({
     await leave();
     try {
       // false: a plugin stopped it and said why.
-      if (await deleteEmail(client, target.id, permanent, emailKeyFor(target), actionSource)) {
+      if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(client, restorePoints, undo, undefined, restore),

@@ -377,6 +377,8 @@ export interface EmailStore {
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts. `source`: a message read outside the list
    * (EmailActionSource); the action then needs no listed row.
+   * `forceDelete`: the folder it is deleted from destroys (Trash); the
+   * store still destroys only a message that is in nothing else.
    */
   deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. */

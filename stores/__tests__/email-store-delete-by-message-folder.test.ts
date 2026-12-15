@@ -178,6 +178,23 @@ describe('a message in Trash or Junk and in another folder too', () => {
     expect(destroyed()).toEqual([]);
     expect(takenOut()).toEqual(['both']);
   });
+
+  it('read outside the list (a conversation message, a Pro tab): taken out of Trash, not destroyed', async () => {
+    view('trash', []);
+    useEmailStore.setState({ selectedEmailKeys: new Set() });
+    const outside = both();
+    // Its caller browses Trash and asks for the destroy.
+    await useEmailStore.getState().deleteEmail(client, 'both', true, undefined, { clientAccountId: 'me', accountId: undefined, email: outside });
+    expect(destroyed()).toEqual([]);
+    expect(takenOut()).toEqual(['both']);
+  });
+
+  it('read outside the list and only in Trash: destroyed', async () => {
+    view('trash', []);
+    useEmailStore.setState({ selectedEmailKeys: new Set() });
+    await useEmailStore.getState().deleteEmail(client, 'gone', true, undefined, { clientAccountId: 'me', accountId: undefined, email: message('gone', 'trash') });
+    expect(destroyed()).toEqual(['gone']);
+  });
 });
 
 describe('a delete that destroys some and moves others', () => {

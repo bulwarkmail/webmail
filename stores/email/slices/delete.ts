@@ -11,7 +11,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
-import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, deleteDestroys, findTrashMailbox, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
+import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
@@ -296,24 +296,30 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const { deleteAction, permanentlyDeleteJunk } = useSettingsStore.getState();
         // A listed row: destroyed only when it is itself in Trash (or Junk, as
         // the user chose), whatever the list shows (deleteDestroys). A message
-        // read outside the list: its caller decides by the message's own
-        // folder (`forceDelete`), as does Junk with the setting on.
-        const permanent = target.row && !source
-          ? deleteDestroys(target.row, client)
-          : !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
-            || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
+        // read outside the list: when its caller asks for a destroy
+        // (`forceDelete`, in Trash), or in Junk with the setting on, and then
+        // only when the message is in nothing else (deleteDestroysIn). A
+        // destroy is never asked for here without a question.
+        const listed = !!target.row && !source;
+        const asked = !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
+          || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
+        const permanent = listed
+          ? deleteDestroys(target.row!, client)
+          : asked && deleteDestroysIn(email, mailboxes);
         if (emailHooks.onBeforeEmailDelete.size > 0
           && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [emailId], permanent }))) {
           return false;
         }
 
         // In the Trash or Junk on screen and in another folder too: out of
-        // the folder on screen only (folderToLeaveOnDelete).
-        const leave = !permanent && target.row && !source
-          ? folderToLeaveOnDelete(target.row, client, resolveActionMailboxes().find(m => m.id === get().selectedMailbox))
-          : undefined;
+        // the folder on screen only (folderToLeaveOnDelete). Read outside the
+        // list, the folder on screen is the browsed one when the message is
+        // in it, else its own.
+        const leave = permanent ? undefined : listed
+          ? folderToLeaveOnDelete(target.row!, client, resolveActionMailboxes().find(m => m.id === get().selectedMailbox))
+          : asked ? folderToLeave(email, mailboxes.find(m => m.id === get().selectedMailbox && inAccountFolder(email as Email, m)) ?? target.currentMailbox, () => false) : undefined;
         if (leave) {
-          await resolveActionClient(client).removeEmailsFromMailbox([emailId], jmapIdOf(leave), leave.isShared ? leave.accountId : undefined);
+          await effectiveClient.removeEmailsFromMailbox([emailId], jmapIdOf(leave), accountId);
           setHere((state) => withoutRows(state, target.isTarget));
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [emailId], permanent: false });
           return true;

@@ -8,7 +8,7 @@ import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { bulkDeleteIsPermanent } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroysIn } from "@/stores/email/deletes";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -473,7 +473,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     // In Trash (and wherever deleting destroys mail) this is a delete for
     // good: ask the main window's question first, and tell the store so, or
     // it "moves" the message to the Trash it is already in.
-    const permanent = bulkDeleteIsPermanent(current);
+    // A copy in another folder too is taken out of the folder on screen, not destroyed.
+    const destroying = bulkDeleteIsPermanent(current);
+    const permanent = destroying && deleteDestroysIn(email, sourceFolders);
     if (permanent) {
       const confirmed = await confirmDialog({
         title: tRemove('delete_forever_title'),
@@ -489,7 +491,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const restore = permanent ? null : restoreBatchesFor([email], client, restoreSource);
     try {
       // false: not deleted (a plugin stopped it), so the tab stays open.
-      if (await deleteEmail(client, email.id, permanent, emailKeyFor(email), { ...actionSource, email })) {
+      if (await deleteEmail(client, email.id, destroying, emailKeyFor(email), { ...actionSource, email })) {
         await offerMoveUndo('delete', client, restore, t, isPopoutWindow());
         onClose();
       }
