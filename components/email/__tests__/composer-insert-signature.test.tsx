@@ -370,6 +370,19 @@ describe('Signature in the composer bar', () => {
     expect(button()).toBeNull();
   });
 
+  // #2130: a forward of the user's own mail that ends with their closing
+  // counted as signed in plain text, and went out without the signature.
+  it('signs a plain text forward of a mail that ends with the same closing', async () => {
+    useSettingsStore.setState({ plainTextMode: true, signaturePosition: 'below_quote' });
+    const onSend = vi.fn();
+    const own = { ...REPLY_TO, from: [{ email: 'me@example.com', name: 'Me' }], htmlBody: undefined, body: 'Numbers attached.\n\nCheers, Me' };
+    const textarea = await openPlain({ mode: 'forward', replyTo: own, onSend, prefill: { to: ['bob@example.com'] } });
+    expect(textarea.value.endsWith('Cheers, Me')).toBe(true);
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(onSend.mock.calls[0][0].body.endsWith('Cheers, Me\n\nCheers, Me')).toBe(true);
+  });
+
   it('puts it above the quote header of a plain text reply, once', async () => {
     useSettingsStore.setState({ plainTextMode: true, signatureReplyForwardEnabled: false });
     const textarea = await openPlain({ mode: 'reply', replyTo: REPLY_TO });

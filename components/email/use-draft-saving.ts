@@ -217,6 +217,8 @@ interface DraftFields {
   body: string;
   plainTextMode: boolean;
   signature: SignatureIdentityLike;
+  /** Plain text: whether the body ends with the composer's own signature (ComposerDraftData.signatureAtEnd). */
+  signatureAtEnd: boolean | undefined;
   signatureSeparatorEnabled: boolean;
   imageAltText: (alt: string) => string;
   priority: MessagePriority;
@@ -248,7 +250,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   } = session;
   const {
     client: composerClient, sender, draftRecipients, draftHasContent, currentIdentityRawId, selectedIdentityId,
-    subAddressTag, subject, body, plainTextMode, signature: signatureIdentity, signatureSeparatorEnabled,
+    subAddressTag, subject, body, plainTextMode, signature: signatureIdentity, signatureAtEnd, signatureSeparatorEnabled,
     imageAltText, priority, selectedTagIds, classification, replyThreadingHeaders, attachments, attachmentsRef, setAttachments,
     rehomeForeignBlobs, removeDraftVersion, toStr, ccStr, bccStr, firstEditSeen, onDraftChange,
   } = fields;
@@ -295,6 +297,9 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
   const draftOptions = () => ({
     priority,
     classification,
+    // A plain-text draft says whether its end is the composer's signature:
+    // the one added here is (#2130).
+    ...(plainTextMode ? { signatureAtEnd: signatureIdentity ? true : signatureAtEnd } : {}),
     ...(selectedTagIds.length > 0 ? { keywords: selectedTagIds.map((id) => KEYWORD_PREFIX + id) } : {}),
   });
 

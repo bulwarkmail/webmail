@@ -3,6 +3,7 @@ import { findDraftIdentityIdForLogin, type DraftSource } from '@/lib/draft-sourc
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import type { Email, Identity, Mailbox } from '@/lib/jmap/types';
 import { messagePriorityFromHeaders } from '@/lib/message-priority';
+import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
 import { reopenedLabelChoice } from '@/lib/outgoing/classification';
 import { formatRecipient, parseRecipientList } from '@/lib/email-composer-utils';
 import { buildReplyRecipients, type ReplySource } from '@/lib/reply-recipients';
@@ -72,6 +73,7 @@ export function composerDataFromDraft(
     body,
     // Re-open in the format the draft was written in (#1022).
     plainTextMode,
+    signatureAtEnd: draftSignatureAtEnd(draft.headers),
     showCc: (draft.cc?.length || 0) > 0,
     showBcc: (draft.bcc?.length || 0) > 0,
     // Restore the identity the draft was composed with: the saved From (name and

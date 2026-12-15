@@ -31,6 +31,21 @@ describe('a handed-in body that has the signature without markers', () => {
     expect(withSignatureEmbedded(closed, { ...options, plainTextMode: false, forwardedSeparator })).toBe(closed);
   });
 
+  // #2130: in plain text the whole body was searched. A draft says whether
+  // its end is the composer's signature.
+  it('gets the signature in plain text when only the forwarded mail ends with the closing', () => {
+    const forwardedSeparator = '---------- Forwarded message ----------';
+    const provided = `FYI\n\n${forwardedSeparator}\nFrom: me@example.com\n\noriginal\n\nCheers,\nMe`;
+    const told = { ...options, plainTextMode: true, forwardedSeparator };
+    expect(withSignatureEmbedded(provided, { ...told, signatureAtEnd: false })).toBe(`${provided}\n\n-- \nCheers,\nMe`);
+    // Its own below the forwarded mail, or nothing said: no second copy.
+    expect(withSignatureEmbedded(provided, { ...told, signatureAtEnd: true })).toBe(provided);
+    expect(withSignatureEmbedded(provided, told)).toBe(provided);
+    // In what the user wrote: none added either.
+    const closed = `FYI\n\nCheers,\nMe\n\n${forwardedSeparator}\noriginal\n\nCheers,\nMe`;
+    expect(withSignatureEmbedded(closed, { ...told, signatureAtEnd: false })).toBe(closed);
+  });
+
   it('still gets the signature when only part of it is there', () => {
     expect(withSignatureEmbedded('<p>Hi</p><p>Cheers,</p>', { ...options, plainTextMode: false })).toContain('data-signature');
     expect(withSignatureEmbedded('Hi\n\nMe', { ...options, plainTextMode: true })).toBe('Hi\n\nMe\n\n-- \nCheers,\nMe');

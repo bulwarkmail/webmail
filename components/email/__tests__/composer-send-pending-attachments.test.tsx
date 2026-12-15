@@ -660,6 +660,21 @@ describe('one message per Send', () => {
   });
 });
 
+// #2130: a plain-text draft says whether its end is the composer's signature,
+// so a reopened forward of the user's own mail still gets one.
+describe('the signature marker of a plain-text draft', () => {
+  it('saves where the signature is', async () => {
+    useIdentityStore.setState({ identities: [{ id: 'me', name: 'Me', email: 'me@example.test', mayDelete: false, textSignature: 'Sig' }] });
+    await openComposer(false);
+    await advance(3000);
+    const saves = vi.mocked(client.createDraft).mock.calls;
+    expect(saves.length).toBeGreaterThan(0);
+    // The composer added it to the handed-in text: its own, at the end.
+    expect(saves.at(-1)![13]).toMatchObject({ signatureAtEnd: true });
+    expect(saves.at(-1)![2]).toBe('A text\n\n-- \nSig');
+  });
+});
+
 // #2130: closed while one of the later waits ran, the delay question or the
 // save just before the message goes: nothing goes, and nothing is said.
 describe('a Send stopped during its later waits', () => {

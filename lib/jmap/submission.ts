@@ -30,6 +30,7 @@ import { messagePriorityHeaders, type MessagePriority } from "@/lib/message-prio
 import { customHeaderProperties, withLabelHeaders } from "@/lib/outgoing/custom-headers";
 import { outgoingKeywordMap } from "@/lib/outgoing/outgoing-keywords";
 import { draftLabelProperty } from "@/lib/classification/labels";
+import { draftSignatureProperty } from "@/lib/compose/draft-signature";
 import { attachmentParts, HTML_PART_ID, relatedBodyStructure, repointAttachments, TEXT_PART_ID, type OutgoingBodyPart, type SavedPart } from "./outgoing-body";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
@@ -93,7 +94,7 @@ export class SubmissionSteps {
     references?: string[],
     // `classification`: the composer's label choice (an id, null for none),
     // kept in X-Bulwark-Label so a re-opened draft restores it.
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[] },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean },
   ): Promise<string> {
     // A draft for a group identity belongs in the group's Drafts, like its
     // Sent copy (#1090).
@@ -174,6 +175,8 @@ export class SubmissionSteps {
       // A re-opened draft reads its priority back from these (#970).
       ...messagePriorityHeaders(options?.priority),
       ...draftLabelProperty(options?.classification),
+      // Whether a plain-text draft ends with the composer's signature (#2130).
+      ...draftSignatureProperty(options?.signatureAtEnd),
     };
 
     // Images the HTML shows by cid: go into a multipart/related beside it

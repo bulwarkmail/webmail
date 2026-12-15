@@ -101,6 +101,7 @@ import {
   insertEmbeddedSignature,
   insertPlainTextSignature,
   plainComposeBodyHasSignature,
+  plainSignatureGoesAtEnd,
   plainComposeBodyToHtml,
   replaceEmbeddedSignature,
   replacePlainTextSignature,
@@ -294,6 +295,12 @@ export interface ComposerDraftData {
    * format it was written in (#1022).
    */
   plainTextMode?: boolean;
+  /**
+   * Plain text: whether the body ends with the composer's own signature
+   * (true), is known not to (false), or nobody said (undefined). Read from a
+   * re-opened draft's X-Bulwark-Signature, kept with a stashed compose.
+   */
+  signatureAtEnd?: boolean;
   /**
    * Threading headers of a re-opened reply draft (RFC 5322 In-Reply-To /
    * References). A draft re-opens in "compose" mode, where nothing else
@@ -903,9 +910,21 @@ export function EmailComposer({
   const [subject, setSubject] = useState(() => initialData?.subject ?? prefill?.subject ?? getInitialSubject());
   const [body, setBody] = useState(() =>
     initialData?.body != null
-      ? withSignatureEmbedded(initialData.body, { plainTextMode, identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail, forwardedSeparator: tQuote('forwarded_separator') })
+      ? withSignatureEmbedded(initialData.body, { plainTextMode, identity: initialSignatureIdentity, separator: signatureSeparatorEnabled, inNewMail: shouldEmbedSignatureInNewMail, forwardedSeparator: tQuote('forwarded_separator'), signatureAtEnd: initialData.signatureAtEnd })
       : getInitialBody()
   );
+  // Plain text: whether the end of the body is the composer's own signature
+  // (ComposerDraftData.signatureAtEnd). The same closing at the end of a
+  // forwarded or quoted mail is not (#2130).
+  const [plainSignatureAtEnd, setPlainSignatureAtEnd] = useState<boolean | undefined>(() => {
+    // Built here: at the end only in a new message that got one.
+    if (initialData?.body == null) return mode === 'compose' && shouldEmbedSignatureInNewMail;
+    // Added just now.
+    if (plainTextMode && body !== initialData.body) return true;
+    return initialData.signatureAtEnd;
+  });
+  const plainSignatureAtEndRef = useRef(plainSignatureAtEnd);
+  plainSignatureAtEndRef.current = plainSignatureAtEnd;
   const [showCc, setShowCc] = useState(() => initialData?.showCc
     ?? (prefill?.cc ? prefill.cc.length > 0 : getInitialCc().length > 0));
   const [showBcc, setShowBcc] = useState(initialData?.showBcc ?? false);
@@ -1352,9 +1371,11 @@ export function EmailComposer({
       // A new plain-text message carries the signature at the end of the
       // body, a reply or forward above its quote header.
       if (!identityChanged && !contentChanged) return;
-      const options = { separator: signatureSeparatorEnabled, quote: convertedQuote };
+      const options = { separator: signatureSeparatorEnabled, quote: convertedQuote, atEnd: plainSignatureAtEndRef.current };
       if (mode === 'compose') {
         setBody((prev) => replacePlainTextSignature(prev, previousIdentity, signatureIdentity, options));
+        // One where there was none goes at the end.
+        if (plainSignatureAtEndRef.current === false && !hadSignature) setPlainSignatureAtEnd(true);
         return;
       }
       // The signature identity of a reply is often only known after the body
@@ -1626,12 +1647,12 @@ export function EmailComposer({
   const quoteHeaderLine = getQuoteHeaderLine();
   const bodyCarriesSignature = useMemo(
     () => plainTextMode
-      ? plainComposeBodyHasSignature(body, signatureIdentity, quoteHeaderLine, convertedQuote)
+      ? plainComposeBodyHasSignature(body, signatureIdentity, quoteHeaderLine, convertedQuote, { atEnd: plainSignatureAtEnd, forwardedSeparator: tQuote('forwarded_separator') })
       : containsEmbeddedSignature(body),
     // Keyed on the signature fields rather than the identity object so an
     // unrelated identity edit doesn't recompute the (sanitizing) plain-text path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [body, plainTextMode, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, quoteHeaderLine, convertedQuote],
+    [body, plainTextMode, signatureIdentity?.htmlSignature, signatureIdentity?.textSignature, quoteHeaderLine, convertedQuote, plainSignatureAtEnd],
   );
 
   const signatureAlreadyInBody =
@@ -1649,12 +1670,16 @@ export function EmailComposer({
     && (signatureAlreadyInBody || !autoSignatureEnabled);
   const insertSignature = () => {
     if (plainTextMode) {
-      setBody((prev) => insertPlainTextSignature(prev, signatureIdentity, {
+      const where = { position: signaturePosition, quoteHeader: quoteHeaderLine, quote: convertedQuote };
+      const next = insertPlainTextSignature(body, signatureIdentity, {
+        ...where,
         separator: signatureSeparatorEnabled,
-        position: signaturePosition,
-        quoteHeader: quoteHeaderLine,
-        quote: convertedQuote,
-      }));
+        atEnd: plainSignatureAtEnd,
+        forwardedSeparator: tQuote('forwarded_separator'),
+      });
+      if (next === body) return;
+      if (plainSignatureGoesAtEnd(body, where)) setPlainSignatureAtEnd(true);
+      setBody(next);
       return;
     }
     const editor = editorRef.current;
@@ -1909,6 +1934,7 @@ export function EmailComposer({
     priority: priorityRef.current,
     classification: classificationRef.current.draftChoice,
     tags: selectedTagIds,
+    ...(stateRef.current.plainTextMode && plainSignatureAtEnd !== undefined ? { signatureAtEnd: plainSignatureAtEnd } : {}),
     // Edits the last save didn't cover; a minimised composer with
     // none needs no save before an automatic sign-out.
     unsaved: !uneditedRef.current && (changeVersionRef.current !== savedVersionRef.current || saveFailedRef.current),
@@ -2102,6 +2128,11 @@ export function EmailComposer({
     const { text, quote } = quoteHeader !== undefined
       ? htmlReplyToPlainText(html, signatureIdentity, options)
       : { text: htmlComposeBodyToPlainText(html, signatureIdentity, options), quote: undefined };
+    // The signature's marked range comes back at the end of a message, and
+    // above the quote of a reply that has one there.
+    setPlainSignatureAtEnd(quoteHeader !== undefined
+      ? (quote ? false : undefined)
+      : containsEmbeddedSignature(html));
     setConvertedQuote(quote);
     setBody(text);
     setPlainTextMode(true);
@@ -2234,9 +2265,12 @@ export function EmailComposer({
         if (hasUserText && textarea) {
           insertIntoTextarea(textarea, bodyContent);
         } else {
-          setBody((prev) => plainTextBodyHasSignature(prev, signatureIdentity)
+          // The field holds the text as it is now; the template was being filled in meanwhile.
+          const signed = plainSignatureAtEndRef.current !== false && plainTextBodyHasSignature(textarea?.value ?? '', signatureIdentity);
+          setBody(signed
             ? appendPlainTextSignature(bodyContent, signatureIdentity, { separator: signatureSeparatorEnabled })
             : bodyContent);
+          setPlainSignatureAtEnd(signed);
         }
       } else {
         const editor = editorRef.current;
@@ -2990,6 +3024,7 @@ export function EmailComposer({
     sender, draftRecipients, draftHasContent, login: loginFor(currentIdentityParts.localAccountId),
     currentIdentityRawId, selectedIdentityId, subAddressTag, subject, body, plainTextMode,
     signature: !signatureAlreadyInBody && autoSignatureEnabled ? signatureIdentity : null,
+    signatureAtEnd: plainSignatureAtEnd,
     signatureSeparatorEnabled, imageAltText, priority, selectedTagIds, replyThreadingHeaders,
     classification: classification.draftChoice,
     attachments, attachmentsRef, setAttachments, rehomeForeignBlobs, removeDraftVersion,
@@ -3216,6 +3251,7 @@ export function EmailComposer({
     setBccInput("");
     setSubject("");
     setBody("");
+    setPlainSignatureAtEnd(false);
     draftIdRef.current = null;
     draftAccountIdRef.current = undefined;
     draftLocalAccountIdRef.current = undefined;

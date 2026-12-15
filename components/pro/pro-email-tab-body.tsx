@@ -35,6 +35,7 @@ import { cn } from "@/lib/cn";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import { messagePriorityFromHeaders } from '@/lib/message-priority';
 import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classification';
+import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { confirmMailRemoval } from '@/lib/mail-removal-confirm';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
@@ -764,6 +765,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         // Re-open in the format the draft was written in, as the classic
         // view does: without it the composer's setting decided.
         plainTextMode,
+        signatureAtEnd: draftSignatureAtEnd(email.headers),
         showCc: (email.cc?.length || 0) > 0,
         showBcc: (email.bcc?.length || 0) > 0,
         selectedIdentityId: matchedIdentityId,

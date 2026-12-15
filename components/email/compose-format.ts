@@ -1,9 +1,10 @@
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { htmlToPlainText } from "@/lib/html-to-text";
-import { plainTextToComposerBody } from "@/lib/email-composer-utils";
+import { extractUserAuthoredText, plainTextToComposerBody } from "@/lib/email-composer-utils";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import {
   appendPlainTextSignature,
+  getPlainTextSignature,
   plainTextBodyHasSignature,
   plainTextBodyWithoutSignature,
   signatureHtmlSource,
@@ -190,9 +191,11 @@ export function replacePlainTextSignature(
   body: string,
   previous: SignatureIdentityLike,
   next: SignatureIdentityLike,
-  options: { separator: boolean },
+  options: { separator: boolean; atEnd?: boolean },
 ): string {
-  const hadSignature = plainTextBodyHasSignature(body, previous);
+  // Known not to end with the composer's signature: the same closing at the
+  // end of a forwarded mail stays.
+  const hadSignature = options.atEnd !== false && plainTextBodyHasSignature(body, previous);
   if (!hadSignature && hasSignature(previous)) return body;
   const bare = hadSignature ? plainTextBodyWithoutSignature(body, previous) : body;
   return appendPlainTextSignature(bare, next, options);
@@ -209,13 +212,14 @@ export function replacePlainTextSignatureAboveQuote(
   quoteHeader: string,
   previous: SignatureIdentityLike,
   next: SignatureIdentityLike,
-  options: { separator: boolean; quote?: ConvertedQuote },
+  options: { separator: boolean; quote?: ConvertedQuote; atEnd?: boolean },
 ): string {
   const at = plainQuoteStart(body, quoteHeader, options.quote);
   // With the quote gone, a signature that ends the message is still the one to swap.
-  if (at < 0) return plainTextBodyHasSignature(body, previous) ? replacePlainTextSignature(body, previous, next, options) : body;
+  if (at < 0) return options.atEnd !== false && plainTextBodyHasSignature(body, previous) ? replacePlainTextSignature(body, previous, next, options) : body;
   const head = body.slice(0, at).replace(/\n+$/, '');
-  return `${replacePlainTextSignature(head, previous, next, options)}\n\n${body.slice(at)}`;
+  // The part above the quote ends where the user's text does.
+  return `${replacePlainTextSignature(head, previous, next, { ...options, atEnd: undefined })}\n\n${body.slice(at)}`;
 }
 
 /**
@@ -248,18 +252,60 @@ function plainTextHeadAboveQuote(body: string, quoteHeader: string, quote?: Conv
 }
 
 /**
+ * Whether the signature's lines are in what the user wrote, one after the
+ * other, with or without the composer's marking: not in the mail quoted or
+ * forwarded below, which is often the user's own and ends with the same
+ * closing.
+ */
+export function plainTextHasSignatureLines(
+  provided: string, identity: SignatureIdentityLike, plainTextMode: boolean, forwardedSeparator: string | undefined,
+): boolean {
+  const lines = (value: string) => value.split('\n').map(line => line.trim()).filter(Boolean);
+  const signature = lines(getPlainTextSignature(identity));
+  if (!signature.length) return false;
+  const body = lines(extractUserAuthoredText(provided, { plainTextMode, forwardedSeparator }));
+  for (let start = 0; start + signature.length <= body.length; start++) {
+    if (signature.every((line, i) => body[start + i] === line)) return true;
+  }
+  return false;
+}
+
+/**
+ * Where the composer's own signature is in a plain-text body: `atEnd` true
+ * when the composer put it at the end, false when it knows it didn't (a
+ * forward or reply it built, a draft saved so), undefined when nothing says
+ * (a draft of another client): then a body ending with the signature has it.
+ */
+export interface PlainSignatureEnd {
+  atEnd?: boolean;
+  /** The "Forwarded message" line in the UI language, where the user's text ends. */
+  forwardedSeparator?: string;
+}
+
+/**
  * Whether a plain-text compose body carries the signature: at its end, or at
- * the end of the part above the quote header of a reply or forward.
+ * the end of the part above the quote header of a reply or forward. With the
+ * end known not to be the composer's, in what the user wrote (#2130).
  */
 export function plainComposeBodyHasSignature(
   body: string,
   identity: SignatureIdentityLike,
   quoteHeader = '',
   quote?: ConvertedQuote,
+  end: PlainSignatureEnd = {},
 ): boolean {
-  if (plainTextBodyHasSignature(body, identity)) return true;
+  if (end.atEnd !== false && plainTextBodyHasSignature(body, identity)) return true;
   const head = plainTextHeadAboveQuote(body, quoteHeader, quote);
-  return head !== null && plainTextBodyHasSignature(head, identity);
+  if (head !== null && plainTextBodyHasSignature(head, identity)) return true;
+  return end.atEnd === false && plainTextHasSignatureLines(body, identity, true, end.forwardedSeparator);
+}
+
+/** Whether insertPlainTextSignature puts the signature at the end of `body`. */
+export function plainSignatureGoesAtEnd(
+  body: string,
+  options: { position: 'above_quote' | 'below_quote'; quoteHeader?: string; quote?: ConvertedQuote },
+): boolean {
+  return !(options.position === 'above_quote' && plainTextHeadAboveQuote(body, options.quoteHeader ?? '', options.quote) !== null);
 }
 
 /**
@@ -269,9 +315,9 @@ export function plainComposeBodyHasSignature(
 export function insertPlainTextSignature(
   body: string,
   identity: SignatureIdentityLike,
-  options: { separator: boolean; position: 'above_quote' | 'below_quote'; quoteHeader?: string; quote?: ConvertedQuote },
+  options: { separator: boolean; position: 'above_quote' | 'below_quote'; quoteHeader?: string; quote?: ConvertedQuote } & PlainSignatureEnd,
 ): string {
-  if (plainComposeBodyHasSignature(body, identity, options.quoteHeader, options.quote)) return body;
+  if (plainComposeBodyHasSignature(body, identity, options.quoteHeader, options.quote, options)) return body;
   if (options.position === 'above_quote' && plainTextHeadAboveQuote(body, options.quoteHeader ?? '', options.quote) !== null) {
     return replacePlainTextSignatureAboveQuote(body, options.quoteHeader!, null, identity, options);
   }
