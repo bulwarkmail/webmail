@@ -6,7 +6,7 @@
 import { generateUUID } from '@/lib/uuid';
 import type { ContactCard, AddressBook } from "./types";
 import { textFilter } from "./search-utils";
-import { PartialAccountsError } from "./partial-accounts";
+import { deniesAccountAccess, PartialAccountsError } from "./partial-accounts";
 import { contactFromWire, contactToWire } from "./contact-wire";
 import { jmapError } from "./core/errors";
 import type { ClientHost } from "./client-host";
@@ -87,6 +87,8 @@ export class AddressBookSteps {
             allBooks.push(...books);
           }
         } catch (error) {
+          // A shared account whose shares hold no contacts: nothing there.
+          if (!isPrimary && deniesAccountAccess(error)) continue;
           console.error(`Failed to fetch address books for account ${accountId}:`, error);
           failed.push(accountId);
           failure ??= error;
@@ -208,6 +210,7 @@ export class AddressBookSteps {
           }));
           allContacts.push(...contacts);
         } catch (error) {
+          if (!isPrimary && deniesAccountAccess(error)) continue;
           console.error(`Failed to fetch contacts for account ${accountId}:`, error);
           failed.push(accountId);
           failure ??= error;
@@ -312,6 +315,7 @@ export class AddressBookSteps {
             allResults.push(...found);
           }
         } catch (error) {
+          if (!isPrimary && deniesAccountAccess(error)) continue;
           console.error(`Failed to search contacts for account ${accountId}:`, error);
         }
       }

@@ -19,6 +19,7 @@ import { DEFAULT_CALENDAR_COMPONENTS, mkCalendarCollection, newCalendarCollectio
 import { getAccountSlotHeadersFor } from "@/lib/auth/active-account-slot";
 import { SchedulingDeniedError } from "./scheduling-error";
 import { jmapError, jmapErrorType, jmapSetError } from "./core/errors";
+import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
 import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
@@ -26,7 +27,7 @@ import { CALENDARS_CAPABILITY, type JmapResponse, type JmapResult } from "./core
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isAbortError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, throwIfAborted, wallClockSeconds } from "./calendar-query-range";
-import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, type CalendarSetError, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getCalendarEventDebugSnapshot, getUserTimeZone, isCalendarAccessDenial, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
+import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, type CalendarSetError, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getCalendarEventDebugSnapshot, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
 
 export class CalendarSteps {
   constructor(private readonly c: ClientHost) {}
@@ -349,7 +350,7 @@ export class CalendarSteps {
           // Shared accounts are probed on suspicion (see
           // getCalendarCapableAccountIds); one that grants no calendar access
           // has no calendars to lose.
-          if (!isPrimary && isCalendarAccessDenial(error?.type, error?.description)) continue;
+          if (!isPrimary && isAccountAccessDenial(error?.type, error?.description)) continue;
           throw new Error(error?.description || error?.type || "Calendar/get failed");
         }
 
@@ -642,7 +643,7 @@ export class CalendarSteps {
    */
   #deniesCalendarAccess(accountId: string, error: unknown): boolean {
     if (accountId === this.c.api.getCalendarsAccountId()) return false;
-    if (!isCalendarAccessDenial(jmapErrorType(error), error instanceof Error ? error.message : undefined)) return false;
+    if (!deniesAccountAccess(error)) return false;
     this.calendarAccessDenied.add(accountId);
     debug.log('calendar', `No calendar access to account ${accountId} - skipping it from now on`);
     return true;
