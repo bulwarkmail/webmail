@@ -288,7 +288,10 @@ function ensureDevicePolicyWatcher(): void {
   if (devicePolicyWatched) return;
   devicePolicyWatched = true;
   lastNoDownloads = getStrictestDevices().noDownloads;
-  for (const store of [usePolicyStore, useAuthStore, useAccountSubjects]) store.subscribe(pushDevicePolicyToFrames);
+  // A stand-in store in tests may have no subscribe.
+  for (const store of [usePolicyStore, useAuthStore, useAccountSubjects]) {
+    if (typeof store.subscribe === 'function') store.subscribe(pushDevicePolicyToFrames);
+  }
 }
 
 /** Every frame hears about a Bulwark feature that replaces plugins turning on or off. */

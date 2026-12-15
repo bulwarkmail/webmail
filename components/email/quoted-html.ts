@@ -224,7 +224,10 @@ export const QuotedHtml = TiptapNode.create({
         if (noSave.textContent !== css) noSave.textContent = css;
       };
       applyNoSave();
-      const stopWatchingPolicy = [usePolicyStore, useAuthStore, useAccountSubjects].map((store) => store.subscribe(applyNoSave));
+      // A stand-in store in tests may have no subscribe.
+      const stopWatchingPolicy = [usePolicyStore, useAuthStore, useAccountSubjects]
+        .filter((store) => typeof store.subscribe === "function")
+        .map((store) => store.subscribe(applyNoSave));
       shadow.appendChild(inner);
       shadow.appendChild(noSave);
 
