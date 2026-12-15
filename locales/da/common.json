@@ -1251,6 +1251,7 @@
     "to_placeholder": "Modtageres e-mailadresser",
     "cc_placeholder": "Cc-modtagere",
     "bcc_placeholder": "Bcc-modtagere",
+    "domain_typo_hint": "Mente du {address}?",
     "subject_placeholder": "Emne",
     "cc_label": "Cc:",
     "bcc_label": "Bcc:",

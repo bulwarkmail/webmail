@@ -1249,6 +1249,7 @@
     "to_placeholder": "E-mailové adresy příjemců",
     "cc_placeholder": "Příjemci kopie",
     "bcc_placeholder": "Příjemci skryté kopie",
+    "domain_typo_hint": "Měli jste na mysli {address}?",
     "subject_placeholder": "Předmět",
     "cc_label": "Kopie:",
     "bcc_label": "Skrytá kopie:",

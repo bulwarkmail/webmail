@@ -1249,6 +1249,7 @@
     "to_placeholder": "Adresy e-mail odbiorców",
     "cc_placeholder": "Odbiorcy DW",
     "bcc_placeholder": "Odbiorcy UDW",
+    "domain_typo_hint": "Czy chodziło o {address}?",
     "subject_placeholder": "Temat",
     "cc_label": "DW:",
     "bcc_label": "UDW:",

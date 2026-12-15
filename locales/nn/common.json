@@ -1253,6 +1253,7 @@
     "to_placeholder": "E-postadressene til mottakarane",
     "cc_placeholder": "Mottakarar av kopi",
     "bcc_placeholder": "Mottakarar av blindkopi",
+    "domain_typo_hint": "Meinte du {address}?",
     "subject_placeholder": "Emne",
     "cc_label": "Kopi:",
     "bcc_label": "Blindkopi:",

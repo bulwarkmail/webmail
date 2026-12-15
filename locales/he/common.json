@@ -1185,6 +1185,7 @@
     "to_placeholder": "כתובות אימייל של נמענים",
     "cc_placeholder": "נמענים עותק",
     "bcc_placeholder": "נמעני עותק מוסתר",
+    "domain_typo_hint": "האם התכוונת ל-{address}?",
     "subject_placeholder": "נושא",
     "cc_label": "עותק:",
     "bcc_label": "עותק מוסתר:",

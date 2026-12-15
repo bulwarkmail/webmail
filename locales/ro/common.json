@@ -1252,6 +1252,7 @@
     "to_placeholder": "Adresele de e-mail ale destinatarilor",
     "cc_placeholder": "Destinatari în Cc",
     "bcc_placeholder": "Destinatari Bcc",
+    "domain_typo_hint": "Ați vrut să scrieți {address}?",
     "subject_placeholder": "Subiect",
     "cc_label": "Cc:",
     "bcc_label": "Bcc:",

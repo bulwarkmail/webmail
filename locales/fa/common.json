@@ -1252,6 +1252,7 @@
     "to_placeholder": "آدرس ایمیل گیرندگان",
     "cc_placeholder": "گیرندگان رونوشت",
     "bcc_placeholder": "گیرندگان رونوشت مخفی",
+    "domain_typo_hint": "منظورتان {address} بود؟",
     "subject_placeholder": "موضوع",
     "cc_label": "رونوشت:",
     "bcc_label": "رونوشت مخفی:",

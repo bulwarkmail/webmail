@@ -335,3 +335,35 @@ describe('composer: confirm before sending outside the organisation', () => {
     expect(container.querySelector('[data-external-recipient-confirm]')).toBeNull();
   });
 });
+
+describe('composer: a recipient at a misspelt provider domain', () => {
+  beforeEach(() => {
+    resetSendPipeline();
+    setExternalMail({ recipientWarning: false });
+  });
+  afterEach(() => {
+    cleanup();
+    resetSendPipeline();
+    vi.clearAllMocks();
+  });
+
+  const typo = { ...DRAFT, to: 'ann@gmial.com', cc: '' };
+
+  it('offers the corrected address under the fields and puts it in with one click', async () => {
+    const { container } = render(<EmailComposer initialData={typo} onSend={vi.fn()} />);
+    const hint = await screen.findByRole('button', { name: 'email_composer.domain_typo_hint' });
+    expect(container.textContent).toContain('ann@gmial.com');
+    fireEvent.click(hint);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'email_composer.domain_typo_hint' })).toBeNull());
+    expect(container.textContent).toContain('ann@gmail.com');
+    expect(container.textContent).not.toContain('ann@gmial.com');
+  });
+
+  it('never holds up sending', async () => {
+    const onSend = vi.fn();
+    render(<EmailComposer initialData={typo} onSend={onSend} />);
+    await screen.findByRole('button', { name: 'email_composer.domain_typo_hint' });
+    clickSend();
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+  });
+});

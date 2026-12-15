@@ -1253,6 +1253,7 @@
     "to_placeholder": "Mottagarens e-postadresser",
     "cc_placeholder": "Kopiamottagare",
     "bcc_placeholder": "Hemliga kopiamottagare",
+    "domain_typo_hint": "Menade du {address}?",
     "subject_placeholder": "Ämne",
     "cc_label": "Kopia:",
     "bcc_label": "Hemlig kopia:",

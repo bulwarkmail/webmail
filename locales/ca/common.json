@@ -1252,6 +1252,7 @@
     "to_placeholder": "Adreces electròniques dels destinataris",
     "cc_placeholder": "Destinataris amb CC",
     "bcc_placeholder": "Destinataris amb CCO",
+    "domain_typo_hint": "Volíeu dir {address}?",
     "subject_placeholder": "Assumpte",
     "cc_label": "CC:",
     "bcc_label": "CCO:",

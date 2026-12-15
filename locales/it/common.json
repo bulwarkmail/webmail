@@ -1249,6 +1249,7 @@
     "to_placeholder": "Indirizzi email dei destinatari",
     "cc_placeholder": "Destinatari in copia",
     "bcc_placeholder": "Destinatari in copia nascosta",
+    "domain_typo_hint": "Forse intendevi {address}?",
     "subject_placeholder": "Oggetto",
     "cc_label": "Cc:",
     "bcc_label": "Ccn:",

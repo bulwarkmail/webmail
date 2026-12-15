@@ -1249,6 +1249,7 @@
     "to_placeholder": "受信者のメールアドレス",
     "cc_placeholder": "CC受信者",
     "bcc_placeholder": "BCC受信者",
+    "domain_typo_hint": "{address} ではありませんか？",
     "subject_placeholder": "件名",
     "cc_label": "CC:",
     "bcc_label": "BCC:",

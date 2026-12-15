@@ -1673,6 +1673,7 @@
     "to_placeholder": "ที่อยู่อีเมลผู้รับ",
     "cc_placeholder": "ที่อยู่อีเมลสำเนา (Cc)",
     "bcc_placeholder": "ที่อยู่อีเมลสำเนาลับ (Bcc)",
+    "domain_typo_hint": "คุณหมายถึง {address} ใช่ไหม",
     "subject_placeholder": "หัวข้อเรื่อง",
     "cc_label": "สำเนา (Cc):",
     "bcc_label": "สำเนาลับ (Bcc):",

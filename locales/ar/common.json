@@ -1252,6 +1252,7 @@
     "to_placeholder": "عناوين البريد الإلكتروني للمستلمين",
     "cc_placeholder": "مستلمو النسخة",
     "bcc_placeholder": "مستلمو النسخة المخفية",
+    "domain_typo_hint": "هل تقصد {address}؟",
     "subject_placeholder": "الموضوع",
     "cc_label": "نسخة:",
     "bcc_label": "نسخة مخفية:",

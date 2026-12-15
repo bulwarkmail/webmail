@@ -1253,6 +1253,7 @@
     "to_placeholder": "E-poštni naslovi prejemnikov",
     "cc_placeholder": "Prejemniki v kopiji",
     "bcc_placeholder": "Prejemniki v skriti kopiji",
+    "domain_typo_hint": "Ste mislili {address}?",
     "subject_placeholder": "Zadeva",
     "cc_label": "Kp:",
     "bcc_label": "Skp:",

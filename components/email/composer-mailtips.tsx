@@ -8,6 +8,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { contactAddresses, externalMailContextFor, type ExternalMailContext } from '@/lib/external-mail';
 import { expandRecipients, type Recipient } from '@/lib/email-composer-utils';
 import { recipientsForWarning } from '@/lib/outgoing/external-recipients';
+import { correctedRecipientDomain } from '@/lib/outgoing/recipient-domain-typos';
 
 interface Props {
   accountId?: string | null;
@@ -16,9 +17,11 @@ interface Props {
   cc: Recipient[];
   bcc: Recipient[];
   missingLabel: boolean;
+  /** Puts `fixed` in place of the recipient `address` (a misspelt provider domain). */
+  onFixAddress?: (address: string, fixed: string) => void;
 }
 
-export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingLabel }: Props) {
+export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingLabel, onFixAddress }: Props) {
   const t = useTranslations();
   const policy = usePolicyStore(s => s.policy);
   const raw = usePolicyStore(s => s.rawPolicy);
@@ -58,7 +61,17 @@ export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingL
     }, account, known);
   }, [account, known, to, cc, bcc, senderEmail, accountId]);
 
-  if (!warnings.length && !missingLabel) return null;
+  // gmial.com and the like: a hint with the fix, never a hold on sending.
+  const typos = useMemo(() => {
+    const found = new Map<string, string>();
+    for (const chip of [...to, ...cc, ...bcc]) {
+      const fixed = chip.group ? null : correctedRecipientDomain(chip.email);
+      if (fixed) found.set(chip.email, fixed);
+    }
+    return [...found];
+  }, [to, cc, bcc]);
+
+  if (!warnings.length && !missingLabel && !typos.length) return null;
   return (
     <div role="status" aria-live="polite" aria-atomic="true" data-testid="composer-mailtips"
       className="space-y-1 py-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -70,6 +83,15 @@ export function ComposerMailTips({ accountId, senderEmail, to, cc, bcc, missingL
             .map(domain => <bdi className="me-2" key={domain}>{domain}</bdi>)}
         </p>
       )}
+      {typos.map(([address, fixed]) => (
+        <p key={address}>
+          {onFixAddress ? (
+            <button type="button" className="text-primary underline underline-offset-2 [overflow-wrap:anywhere]" onClick={() => onFixAddress(address, fixed)}>
+              {t('email_composer.domain_typo_hint', { address: fixed })}
+            </button>
+          ) : t('email_composer.domain_typo_hint', { address: fixed })}
+        </p>
+      ))}
       {missingLabel && <p>{t('classification.required_toast')}</p>}
     </div>
   );

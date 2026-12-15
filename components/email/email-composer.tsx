@@ -875,6 +875,13 @@ export function EmailComposer({
     ? parseRecipientList(initialData.cc)
     : prefill?.cc ? parseRecipientList(prefill.cc.join(', ')) : getInitialCc());
   const [bcc, setBcc] = useState<Recipient[]>(initialData ? parseRecipientList(initialData.bcc) : []);
+  // The hint under the fields corrects a recipient at a misspelt provider domain (gmial.com).
+  const fixRecipientAddress = useCallback((address: string, fixed: string) => {
+    const fix = (list: Recipient[]) => list.map((r) => (!r.group && r.email === address ? { ...r, email: fixed } : r));
+    setTo(fix);
+    setCc(fix);
+    setBcc(fix);
+  }, []);
   const [toInput, setToInput] = useState('');
   const [ccInput, setCcInput] = useState('');
   const [bccInput, setBccInput] = useState('');
@@ -4954,7 +4961,7 @@ export function EmailComposer({
             <p role="status" className="px-3 py-1 text-sm text-muted-foreground">{tClassification('encryption_required')}</p>
           )}
           <ComposerMailTips accountId={composingAccountId} senderEmail={currentIdentity?.email}
-            to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} />
+            to={to} cc={cc} bcc={bcc} missingLabel={classification.missing} onFixAddress={fixRecipientAddress} />
           {!mvWindow && <>{composerBar}{pluginRow}{offlineNotice}</>}
       </div>
 

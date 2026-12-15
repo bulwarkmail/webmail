@@ -1252,6 +1252,7 @@
     "to_placeholder": "Címzett e-mail címek",
     "cc_placeholder": "Másolat címzettek",
     "bcc_placeholder": "Titkos másolat címzettek",
+    "domain_typo_hint": "Erre gondoltál: {address}?",
     "subject_placeholder": "Tárgy",
     "cc_label": "Másolat:",
     "bcc_label": "Titkos másolat:",

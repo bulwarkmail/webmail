@@ -1249,6 +1249,7 @@
     "to_placeholder": "받는 사람 이메일 주소",
     "cc_placeholder": "참조 수신자",
     "bcc_placeholder": "숨은 참조 수신자",
+    "domain_typo_hint": "{address}을(를) 입력하려고 하셨나요?",
     "subject_placeholder": "제목",
     "cc_label": "참조:",
     "bcc_label": "숨은 참조:",

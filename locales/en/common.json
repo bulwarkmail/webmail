@@ -1253,6 +1253,7 @@
     "to_placeholder": "Recipient email addresses",
     "cc_placeholder": "Cc recipients",
     "bcc_placeholder": "Bcc recipients",
+    "domain_typo_hint": "Did you mean {address}?",
     "subject_placeholder": "Subject",
     "cc_label": "Cc:",
     "bcc_label": "Bcc:",

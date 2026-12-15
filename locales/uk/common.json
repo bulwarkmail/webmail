@@ -1249,6 +1249,7 @@
     "to_placeholder": "Адреси електронної пошти одержувачів",
     "cc_placeholder": "Одержувачі копії",
     "bcc_placeholder": "Одержувачі прихованої копії",
+    "domain_typo_hint": "Можливо, ви мали на увазі {address}?",
     "subject_placeholder": "Тема",
     "cc_label": "Копія:",
     "bcc_label": "Прихована копія:",

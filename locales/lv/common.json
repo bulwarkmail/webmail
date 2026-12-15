@@ -1249,6 +1249,7 @@
     "to_placeholder": "Saņēmēji",
     "cc_placeholder": "Kopijas saņēmēji",
     "bcc_placeholder": "Slepenās kopijas saņēmēji",
+    "domain_typo_hint": "Vai domājāt {address}?",
     "subject_placeholder": "Temats",
     "cc_label": "Kopija:",
     "bcc_label": "Slepenā kopija:",

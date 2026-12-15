@@ -1252,6 +1252,7 @@
     "to_placeholder": "Хүлээн авагчийн имэйл хаягууд",
     "cc_placeholder": "Cc хүлээн авагчид",
     "bcc_placeholder": "Bcc хүлээн авагчид",
+    "domain_typo_hint": "Та {address} гэж бичих гэсэн үү?",
     "subject_placeholder": "Сэдэв",
     "cc_label": "Хуулбар",
     "bcc_label": "Нууц хуулбар",

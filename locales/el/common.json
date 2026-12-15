@@ -1253,6 +1253,7 @@
     "to_placeholder": "Διευθύνσεις email παραληπτών",
     "cc_placeholder": "Παραλήπτες κοινοποίησης",
     "bcc_placeholder": "Παραλήπτες κρυφής κοινοποίησης",
+    "domain_typo_hint": "Μήπως εννοείτε {address};",
     "subject_placeholder": "Θέμα",
     "cc_label": "Κοινοποίηση:",
     "bcc_label": "Κρυφή κοινοποίηση:",

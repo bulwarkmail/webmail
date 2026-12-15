@@ -1253,6 +1253,7 @@
     "to_placeholder": "Địa chỉ email người nhận",
     "cc_placeholder": "Người nhận CC",
     "bcc_placeholder": "Người nhận BCC",
+    "domain_typo_hint": "Ý bạn là {address}?",
     "subject_placeholder": "Tiêu đề",
     "cc_label": "CC:",
     "bcc_label": "BCC:",

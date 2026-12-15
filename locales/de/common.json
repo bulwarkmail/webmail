@@ -1249,6 +1249,7 @@
     "to_placeholder": "E-Mail-Adressen der Empfänger",
     "cc_placeholder": "CC-Empfänger",
     "bcc_placeholder": "BCC-Empfänger",
+    "domain_typo_hint": "Meinten Sie {address}?",
     "subject_placeholder": "Betreff",
     "cc_label": "Cc:",
     "bcc_label": "Bcc:",

@@ -1249,6 +1249,7 @@
     "to_placeholder": "Адреса получателей",
     "cc_placeholder": "Получатели копии",
     "bcc_placeholder": "Получатели скрытой копии",
+    "domain_typo_hint": "Возможно, вы имели в виду {address}?",
     "subject_placeholder": "Тема",
     "cc_label": "Копия:",
     "bcc_label": "Скрытая копия:",

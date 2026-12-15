@@ -1249,6 +1249,7 @@
     "to_placeholder": "收件人",
     "cc_placeholder": "抄送",
     "bcc_placeholder": "密送",
+    "domain_typo_hint": "您是不是要输入 {address}？",
     "subject_placeholder": "主题",
     "cc_label": "抄送：",
     "bcc_label": "密送：",

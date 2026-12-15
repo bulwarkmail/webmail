@@ -1249,6 +1249,7 @@
     "to_placeholder": "Endereços de e-mail dos destinatários",
     "cc_placeholder": "Destinatários Cc",
     "bcc_placeholder": "Destinatários Cco",
+    "domain_typo_hint": "Você quis dizer {address}?",
     "subject_placeholder": "Assunto",
     "cc_label": "Cc:",
     "bcc_label": "Cco:",
