@@ -146,6 +146,35 @@ describe('downloads in flight', () => {
   });
 });
 
+describe('an upload that waited for its slot', () => {
+  it('gets its whole deadline from the moment it is sent', async () => {
+    vi.useFakeTimers();
+    const uploadTimes = [250_000, 100_000];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/upload/')) {
+        const ms = uploadTimes.shift()!;
+        await new Promise((resolve, reject) => {
+          setTimeout(resolve, ms);
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+        });
+        return new Response(JSON.stringify({ blobId: `blob-${ms}`, size: 1, type: 'text/plain' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(sessionWith({ maxConcurrentRequests: 1 })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    const core = new JmapCore(SERVER, 'me@example.test', 'secret');
+    await core.connect();
+    const file = () => new File(['x'], 'a.txt', { type: 'text/plain' });
+    const first = core.uploadBlob(file());
+    // Waits 250 s for the first, then takes 100 s itself: 350 s in all.
+    const second = core.uploadBlob(file()).then((r) => r.blobId, (e: Error) => e.name);
+    await vi.advanceTimersByTimeAsync(400_000);
+    await expect(first).resolves.toMatchObject({ blobId: 'blob-250000' });
+    await expect(second).resolves.toBe('blob-100000');
+    core.disconnect();
+  });
+});
+
 const counts = (partial: Partial<SlotCounts> = {}): SlotCounts => ({ user: 0, download: 0, upload: 0, background: 0, ...partial });
 
 describe('the scheduling rules', () => {
