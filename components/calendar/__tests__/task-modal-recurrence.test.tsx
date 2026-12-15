@@ -45,6 +45,20 @@ describe('TaskModal recurrence handling', () => {
     expect((recurrenceSelect as HTMLSelectElement).value).toBe('daily');
   });
 
+  it('does not save the last due date while the typed one cannot be read', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<TaskModal calendars={calendars} onSave={onSave} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Pay rent' } });
+    const due = screen.getByLabelText('tasks.due_date', { selector: 'input:not([aria-labelledby])' });
+    fireEvent.change(due, { target: { value: '2026-11-16' } });
+    fireEvent.change(due, { target: { value: '31/31/2026' } });
+    fireEvent.blur(due);
+    fireEvent.click(screen.getByText('tasks.save'));
+    await Promise.resolve();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(due).toHaveFocus();
+  });
+
   it('saves recurrenceRules when user selects daily recurrence on new task', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<TaskModal calendars={calendars} onSave={onSave} onClose={vi.fn()} />);

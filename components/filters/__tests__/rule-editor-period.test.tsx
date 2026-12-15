@@ -54,7 +54,8 @@ function openModal(props: Partial<React.ComponentProps<typeof RuleEditor>> = {})
 
 // The period sits under More options.
 const toggle = () => {
-  if (!screen.queryByLabelText('period_toggle')) fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
+  const more = screen.getByRole('button', { name: 'more_options' });
+  if (more.getAttribute('aria-expanded') !== 'true') fireEvent.click(more);
   return screen.getByLabelText('period_toggle') as HTMLInputElement;
 };
 const part = (field: string, which: 'date_of' | 'time_of') =>
@@ -136,6 +137,18 @@ describe('filter rule period (dialog)', () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
     expect(part('period_end', 'date_of').value).toBe('31/11/2026');
+  });
+
+  it('still refuses the date it cannot read once More options is folded away', () => {
+    const { onSave } = openModal({ rule: rule(), periodsSupported: true });
+    fireEvent.click(toggle());
+    enter('period_start', '2026-10-05T08:00');
+    fireEvent.change(part('period_end', 'date_of'), { target: { value: '31/11/2026' } });
+    fireEvent.blur(part('period_end', 'date_of'));
+    fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
   });
 
   it('refuses a year it cannot store, rather than leave that end open', () => {

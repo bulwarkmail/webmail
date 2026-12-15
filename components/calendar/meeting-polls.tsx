@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-time-field";
+import { invalidDateField } from "@/components/ui/date-field";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
 import { getEffectiveTimeZone, listTimeZones, toLocalDateTime } from "@/lib/timezone";
 import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
@@ -26,6 +27,11 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
   const tShared = useTranslations("booking_pages");
   async function findTimes(form: HTMLFormElement) {
     if (!client) return;
+    const unreadDate = invalidDateField(form);
+    if (unreadDate) {
+      unreadDate.reportValidity();
+      return;
+    }
     const fields = new FormData(form);
     const zone = String(fields.get("zone"));
     const deadline = wallTimeInstant(String(fields.get("deadline")), zone);
