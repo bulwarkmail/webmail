@@ -78,6 +78,8 @@ beforeEach(() => {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMailboxes: vi.fn().mockResolvedValue([inbox]),
+    // The reader reads the body of a message selected without one; this server has none to give.
+    getEmail: vi.fn().mockResolvedValue(null),
     batchUpdateKeywords: vi.fn().mockResolvedValue(undefined),
   };
   useAuthStore.setState({

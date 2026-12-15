@@ -769,6 +769,7 @@ export function createListSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
         setHere({
           error: error instanceof Error ? error.message : "Failed to fetch email content"
         });
+        if (options?.rethrow) throw error;
         return null;
       }
     },

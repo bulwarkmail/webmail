@@ -364,7 +364,8 @@ export interface EmailStore {
    * `ownerAccountId`: the JMAP account a link names for the message (#1351).
    * `select: false`: hand the message back without opening it.
    */
-  fetchEmailContent: (client: IJMAPClient, emailId: string, ownerAccountId?: string, options?: { select?: boolean }) => Promise<Email | null>;
+  /** `rethrow`: a failed request throws after `error` is set, instead of answering null (which then means the server has no such message). */
+  fetchEmailContent: (client: IJMAPClient, emailId: string, ownerAccountId?: string, options?: { select?: boolean; rethrow?: boolean }) => Promise<Email | null>;
   fetchQuota: (client: IJMAPClient) => Promise<void>;
   /**
    * `options.outbox`: a send from the composer or quick reply, which offline

@@ -1067,7 +1067,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const mine = last.token + 1;
     shownFetchRef.current = { token: mine, key, login, openSeq, pending: true };
     setLoadingEmail(true);
-    void fetchEmailContent(fetchClient, email.id, undefined, { select: false }).then((full) => {
+    // A request that failed is told from a message the server doesn't have
+    // (null), as a click tells them apart.
+    const answered = (full: Email | null, failed: boolean) => {
       if (mine !== shownFetchRef.current.token) return;
       shownFetchRef.current = { ...shownFetchRef.current, pending: false };
       if (openSeq !== emailOpenSeqRef.current) return;
@@ -1077,7 +1079,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
           finishOpenEmail(full);
           return;
         }
-        // The body didn't come: the reader says so with Retry, as for a
+        if (!failed) {
+          setLoadingEmail(false);
+          return;
+        }
+        // The request failed: the reader says so with Retry, as for a
         // message clicked that fails to load, instead of a header over an
         // empty pane.
         abandonOpenEmail(null);
@@ -1091,7 +1097,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       const nowClient = useAuthStore.getState().client;
       if (shown && another && !shown.bodyValues && nowClient) fetchShownBody(shown, nowClient);
       else setLoadingEmail(false);
-    });
+    };
+    void fetchEmailContent(fetchClient, email.id, undefined, { select: false, rethrow: true })
+      .then((full) => answered(full, false), () => answered(null, true));
   };
 
   // Auto-fetch full email content when an email is auto-selected (e.g. after delete/archive)
