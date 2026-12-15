@@ -8,7 +8,7 @@ import type { Editor } from "@tiptap/react";
 import { addParagraphSpacing, addTrailingParagraphBreaks } from "@/components/email/paragraph-breaks";
 import { buildSignatureBlock } from "@/components/email/signature-markers";
 import { sanitizeComposerIslandHtml } from "@/lib/email-sanitization";
-import { parkRemoteResources, restoreRemoteResources } from "@/lib/email-external-resources";
+import { PARKED_PICTURE_CSS, parkRemoteResources, restoreRemoteResources } from "@/lib/email-external-resources";
 import { useSettingsStore } from "@/stores/settings-store";
 import { remoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { remoteContentProxyBaseNow } from "@/hooks/use-remote-content-proxy";
@@ -227,6 +227,12 @@ export const QuotedHtml = TiptapNode.create({
       const stopWatchingPolicy = [usePolicyStore, useAuthStore, useAccountSubjects].map((store) => store.subscribe(applyNoSave));
       shadow.appendChild(inner);
       shadow.appendChild(noSave);
+      // Parked pictures are hidden, as the viewer hides blocked ones.
+      if (parks) {
+        const parkedPictures = document.createElement("style");
+        parkedPictures.textContent = PARKED_PICTURE_CSS;
+        shadow.appendChild(parkedPictures);
+      }
 
       // Track focus via focusin/focusout: inside a shadow root,
       // document.activeElement is retargeted to the host, so we can't rely on

@@ -392,6 +392,13 @@ const PARKED_ATTR_PREFIX = 'data-bulwark-remote-';
 const PARKABLE_URL_ATTRS = ['src', 'poster', 'background'] as const;
 
 /**
+ * A stylesheet for where parked HTML is shown: a picture parked without a
+ * source is hidden, as the viewer hides a blocked one. Left alone, the
+ * browser drew its broken-image icon with the alt text.
+ */
+export const PARKED_PICTURE_CSS = `img[${PARKED_ATTR_PREFIX}src]:not([src]){display:none!important}`;
+
+/**
  * Display-only counterpart of {@link blockExternalResourcesOnNode} for HTML
  * that is rendered in the app document itself (the quoted original in the
  * composer) and still has to be sent as written. Every external resource
