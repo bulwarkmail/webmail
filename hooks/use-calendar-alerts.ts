@@ -255,6 +255,8 @@ export function useCalendarAlerts() {
       const start = new Date(now - 10 * 60 * 1000).toISOString();
       const end = new Date(now + PROACTIVE_FETCH_HOURS * 60 * 60 * 1000).toISOString();
       const fetched = await client.queryCalendarEvents({ after: start, before: end });
+      // The login switched while this was on its way: these are its events.
+      if (useAuthStore.getState().client !== client) return;
       // Without synthetic ids the server answers with a series' master, whose start can
       // be years ago: only its occurrences have a fire time. Passes real occurrences through.
       const stamp = (ms: number) => format(new Date(ms), "yyyy-MM-dd'T'HH:mm:ss");
@@ -292,6 +294,18 @@ export function useCalendarAlerts() {
     if (!calendarNotificationsEnabled || !isAuthenticated) return;
     checkAlerts();
   }, [events, calendarNotificationsEnabled, isAuthenticated, checkAlerts]);
+
+  // A login switch: the next hours read for the login before are its own,
+  // and its reminders must not ring for the login switched to. They go, and
+  // the new login's are read at once instead of after the throttle.
+  const prefetchedForRef = useRef(client);
+  useEffect(() => {
+    if (prefetchedForRef.current === client) return;
+    prefetchedForRef.current = client;
+    proactiveEventsRef.current = [];
+    lastProactiveFetchRef.current = 0;
+    void proactiveFetch();
+  }, [client, proactiveFetch]);
 
   // An event created or moved elsewhere can have a reminder due within the
   // throttle window: read the next hours again when push reports a change.

@@ -80,3 +80,34 @@ describe('reminder timing', () => {
     expect(queryCalendarEvents).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('a login switch', () => {
+  it('rings no reminder for an event the login before read ahead', async () => {
+    const due = eventWithAlertAt('old', Date.now() + 2_000);
+    const own = { queryCalendarEvents: vi.fn<IJMAPClient['queryCalendarEvents']>().mockResolvedValue([due]), getAccountId: () => 'a' } as unknown as IJMAPClient;
+    const other = { queryCalendarEvents: vi.fn<IJMAPClient['queryCalendarEvents']>().mockResolvedValue([]), getAccountId: () => 'b' } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: own, activeAccountId: 'login-a' });
+    renderHook(() => useCalendarAlerts());
+    await waitFor(() => expect(own.queryCalendarEvents).toHaveBeenCalledTimes(1));
+    act(() => { useAuthStore.setState({ client: other, activeAccountId: 'login-b' }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 2_600)); });
+    expect(toastTitles()).toEqual([]);
+    // The login switched to has its next hours read at once.
+    expect(other.queryCalendarEvents).toHaveBeenCalled();
+  }, 10_000);
+
+  it('drops the read-ahead of the login before when it answers after the switch', async () => {
+    const due = eventWithAlertAt('late', Date.now() + 2_000);
+    let answer: (events: CalendarEvent[]) => void = () => {};
+    const own = { queryCalendarEvents: vi.fn(() => new Promise<CalendarEvent[]>((resolve) => { answer = resolve; })), getAccountId: () => 'a' } as unknown as IJMAPClient;
+    const other = { queryCalendarEvents: vi.fn<IJMAPClient['queryCalendarEvents']>().mockResolvedValue([]), getAccountId: () => 'b' } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: own, activeAccountId: 'login-a' });
+    renderHook(() => useCalendarAlerts());
+    await waitFor(() => expect(own.queryCalendarEvents).toHaveBeenCalledTimes(1));
+    act(() => { useAuthStore.setState({ client: other, activeAccountId: 'login-b' }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    await act(async () => { answer([due]); await new Promise((r) => setTimeout(r, 2_600)); });
+    expect(toastTitles()).toEqual([]);
+  }, 10_000);
+});
