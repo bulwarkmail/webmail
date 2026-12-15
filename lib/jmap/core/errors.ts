@@ -17,6 +17,8 @@ export interface JmapErrorInfo {
 
 export type JmapError = Error & {
   jmapType?: string;
+  /** The server's own words for why it refused, when it gave any. */
+  jmapDescription?: string;
   jmapProperties?: string[];
   jmapSetError?: boolean;
   jmapFailedIds?: string[];
@@ -26,6 +28,7 @@ export type JmapError = Error & {
 export function jmapError(message: string, info?: JmapErrorInfo | null): JmapError {
   const error: JmapError = new Error(message);
   if (info?.type) error.jmapType = info.type;
+  if (info?.description) error.jmapDescription = info.description;
   if (info?.properties?.length) error.jmapProperties = [...info.properties];
   return error;
 }

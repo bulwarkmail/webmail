@@ -1594,6 +1594,7 @@
     "source_copied": "Meldingskilden er kopiert til utklippstavlen",
     "error_sending": "Kunne ikke sende e-post",
     "error_deleting": "Kunne ikke slette e-post",
+    "some_not_deleted": "{count, plural, one {# melding kunne ikke slettes} other {# meldinger kunne ikke slettes}}",
     "error_loading": "Kunne ikke laste inn e-poster",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",

@@ -1608,6 +1608,7 @@
     "source_copied": "Izvorna koda je kopirana v odložišče",
     "error_sending": "Pošiljanje sporočila ni uspelo",
     "error_deleting": "Brisanje sporočila ni uspelo",
+    "some_not_deleted": "{count, plural, one {# sporočila ni bilo mogoče izbrisati} two {# sporočil ni bilo mogoče izbrisati} few {# sporočil ni bilo mogoče izbrisati} other {# sporočil ni bilo mogoče izbrisati}}",
     "error_loading": "Nalaganje sporočil ni uspelo",
     "new_email": "Novo sporočilo",
     "new_email_from": "Od {sender}",

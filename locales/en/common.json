@@ -1594,6 +1594,7 @@
     "source_copied": "Source copied to clipboard",
     "error_sending": "Failed to send email",
     "error_deleting": "Failed to delete email",
+    "some_not_deleted": "{count, plural, one {# message could not be deleted} other {# messages could not be deleted}}",
     "error_loading": "Failed to load emails",
     "new_email": "New email",
     "new_email_from": "From {sender}",

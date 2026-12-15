@@ -1602,6 +1602,7 @@
     "source_copied": "Kjelda er kopiert til utklippstavla",
     "error_sending": "Klarte ikkje sende e-posten",
     "error_deleting": "Klarte ikkje slette e-posten",
+    "some_not_deleted": "{count, plural, one {# melding kunne ikkje slettast} other {# meldingar kunne ikkje slettast}}",
     "error_loading": "Klarte ikkje laste inn e-postar",
     "new_email": "Ny e-post",
     "new_email_from": "Frå {sender}",

@@ -1594,6 +1594,7 @@
     "source_copied": "源码已复制到剪贴板",
     "error_sending": "发送邮件失败",
     "error_deleting": "删除邮件失败",
+    "some_not_deleted": "{count, plural, other {有 # 封邮件无法删除}}",
     "error_loading": "无法加载邮件",
     "new_email": "新邮件",
     "new_email_from": "来自 {sender}",

@@ -1594,6 +1594,7 @@
     "source_copied": "Kaynak panoya kopyalandı",
     "error_sending": "E-posta gönderilemedi",
     "error_deleting": "E-posta silinemedi",
+    "some_not_deleted": "{count, plural, other {# ileti silinemedi}}",
     "error_loading": "E-postalar yüklenemedi",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",

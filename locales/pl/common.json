@@ -1594,6 +1594,7 @@
     "source_copied": "Źródło skopiowane do schowka",
     "error_sending": "Nie udało się wysłać wiadomości",
     "error_deleting": "Nie udało się usunąć wiadomości",
+    "some_not_deleted": "{count, plural, one {Nie udało się usunąć # wiadomości} few {Nie udało się usunąć # wiadomości} many {Nie udało się usunąć # wiadomości} other {Nie udało się usunąć # wiadomości}}",
     "error_loading": "Nie udało się załadować wiadomości",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",

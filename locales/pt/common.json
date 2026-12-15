@@ -1594,6 +1594,7 @@
     "source_copied": "Código-fonte copiado para a área de transferência",
     "error_sending": "Falha ao enviar e-mail",
     "error_deleting": "Falha ao excluir e-mail",
+    "some_not_deleted": "{count, plural, one {Não foi possível excluir # mensagem} other {Não foi possível excluir # mensagens}}",
     "error_loading": "Falha ao carregar e-mails",
     "new_email": "Novo e-mail",
     "new_email_from": "De {sender}",

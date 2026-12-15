@@ -1594,6 +1594,7 @@
     "source_copied": "ソースをクリップボードにコピーしました",
     "error_sending": "メールの送信に失敗しました",
     "error_deleting": "メールの削除に失敗しました",
+    "some_not_deleted": "{count, plural, other {# 件のメッセージを削除できませんでした}}",
     "error_loading": "メールの読み込みに失敗しました",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",

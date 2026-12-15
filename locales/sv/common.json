@@ -1609,6 +1609,7 @@
     "source_copied": "Källkoden kopierades till urklipp",
     "error_sending": "Det gick inte att skicka e-postmeddelandet",
     "error_deleting": "Det gick inte att ta bort e-postmeddelandet",
+    "some_not_deleted": "{count, plural, one {# meddelande kunde inte tas bort} other {# meddelanden kunde inte tas bort}}",
     "error_loading": "Det gick inte att läsa in e-postmeddelandena",
     "new_email": "Nytt e-postmeddelande",
     "new_email_from": "Från {sender}",

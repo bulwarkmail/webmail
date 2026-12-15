@@ -1606,6 +1606,7 @@
     "source_copied": "Đã sao chép nguồn vào bảng nhớ tạm",
     "error_sending": "Không gửi được email",
     "error_deleting": "Không thể xóa email",
+    "some_not_deleted": "{count, plural, other {Không thể xóa # thư}}",
     "error_loading": "Không tải được email",
     "new_email": "Email mới",
     "new_email_from": "Từ {sender}",

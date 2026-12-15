@@ -1594,6 +1594,7 @@
     "source_copied": "Sursă copiată în clipboard",
     "error_sending": "Nu s-a putut trimite e-mailul",
     "error_deleting": "Nu s-a putut șterge e-mailul",
+    "some_not_deleted": "{count, plural, one {# mesaj nu a putut fi șters} few {# mesaje nu au putut fi șterse} other {# de mesaje nu au putut fi șterse}}",
     "error_loading": "Nu s-au putut încărca e-mailurile",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",

@@ -1594,6 +1594,7 @@
     "source_copied": "تم نسخ المصدر إلى الحافظة",
     "error_sending": "فشل إرسال الرسالة",
     "error_deleting": "فشل حذف الرسالة",
+    "some_not_deleted": "{count, plural, zero {تعذّر حذف # رسالة} one {تعذّر حذف رسالة واحدة} two {تعذّر حذف رسالتين} few {تعذّر حذف # رسائل} many {تعذّر حذف # رسالة} other {تعذّر حذف # رسالة}}",
     "error_loading": "فشل تحميل الرسائل",
     "new_email": "رسالة جديدة",
     "new_email_from": "من {sender}",

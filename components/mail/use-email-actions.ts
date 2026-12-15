@@ -155,11 +155,31 @@ export function useEmailActions({
     const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
     const restore = permanent ? null : restoreBatchesForSelection(client);
     opts.beforeDelete?.();
-    await runBatchEmailAction(() => batchDelete(client, permanent), {
+    // A server that refuses some of them (a shared folder where only some
+    // may be deleted) moves the others: those leave the list, the rest stay,
+    // and the toast says how many stayed and why, with Undo for the others.
+    const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
+    const picked = [...useEmailStore.getState().selectedEmailKeys].filter((key) => listedBefore.has(key));
+    let notDeleted: { count: number; reason: string } | null = null;
+    await runBatchEmailAction(async () => {
+      const done = await batchDelete(client, permanent);
+      const { emails: listed, error } = useEmailStore.getState();
+      if (done || !error || permanent) return done;
+      const listedNow = new Set(listed.map(emailKeyFor));
+      const left = picked.filter((key) => listedNow.has(key)).length;
+      if (left === 0 || left === picked.length) return done;
+      notDeleted = { count: left, reason: error };
+      useEmailStore.setState({ error: null });
+      return false;
+    }, {
       success: batchToastTitle(t, permanent ? 'delete' : 'trash', rows, disableThreading),
       error: t('notifications.error_deleting'),
       undo: undoMoveAction(client, restore, undo, undefined, opts.reopen),
     });
+    const partial = notDeleted as { count: number; reason: string } | null;
+    if (partial) {
+      toastWithUndo(t('notifications.some_not_deleted', { count: partial.count }), undoMoveAction(client, restore, undo, undefined, opts.reopen), partial.reason);
+    }
     return true;
   };
 

@@ -211,6 +211,28 @@ describe('Delete and Move on a conversation row of search results', () => {
     expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['o1']);
   });
 
+  // A shared folder where only some messages may be deleted: the server
+  // moves the others and names the refused one. The list kept rows that had
+  // moved, said "trash folder missing" and offered no Undo.
+  it('tells the truth when the server refuses part of it', async () => {
+    client.batchMoveEmails = vi.fn(async () => {
+      throw Object.assign(new Error('Failed to move emails: Forbidden'), { jmapFailedIds: ['m2'], jmapDescription: 'You may not delete this message.' });
+    });
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup([latest, reply, first, other], null);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    const title = 'notifications.some_not_deleted';
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === title)).toBe(true));
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'o1']);
+    const shown = useToastStore.getState().toasts.find((t) => t.title === title)!;
+    expect(shown.message).toBe('You may not delete this message.');
+    expect(useToastStore.getState().toasts.some((t) => /trash folder missing/.test(`${t.title} ${t.message ?? ''}`))).toBe(false);
+    shown.action!.onClick();
+    await waitFor(() => expect(client.restoreEmails).toHaveBeenCalled());
+    const restored = calls(client.restoreEmails).flatMap((call) => (call[0] as { id: string }[]).map((e) => e.id));
+    expect(restored).toEqual(expect.arrayContaining(['m1', 'm3']));
+  });
+
   it('closes the open message of the row once it is gone', async () => {
     setup([latest, reply, first, other], latest);
     fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));

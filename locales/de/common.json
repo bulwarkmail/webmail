@@ -1594,6 +1594,7 @@
     "source_copied": "Quelltext in Zwischenablage kopiert",
     "error_sending": "E-Mail senden fehlgeschlagen",
     "error_deleting": "E-Mail löschen fehlgeschlagen",
+    "some_not_deleted": "{count, plural, one {# Nachricht konnte nicht gelöscht werden} other {# Nachrichten konnten nicht gelöscht werden}}",
     "error_loading": "E-Mails laden fehlgeschlagen",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",

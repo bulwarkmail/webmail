@@ -1594,6 +1594,7 @@
     "source_copied": "Bron gekopieerd naar klembord",
     "error_sending": "Kan e-mail niet verzenden",
     "error_deleting": "Kan e-mail niet verwijderen",
+    "some_not_deleted": "{count, plural, one {# bericht kon niet worden verwijderd} other {# berichten konden niet worden verwijderd}}",
     "error_loading": "Kan e-mails niet laden",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",

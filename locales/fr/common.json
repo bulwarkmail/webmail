@@ -1594,6 +1594,7 @@
     "source_copied": "Source copiée dans le presse-papiers",
     "error_sending": "Échec de l'envoi de l'email",
     "error_deleting": "Échec de la suppression de l'email",
+    "some_not_deleted": "{count, plural, one {# message n'a pas pu être supprimé} other {# messages n'ont pas pu être supprimés}}",
     "error_loading": "Échec du chargement des emails",
     "new_email": "Nouvel email",
     "new_email_from": "De {sender}",

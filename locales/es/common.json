@@ -1594,6 +1594,7 @@
     "source_copied": "Código fuente copiado al portapapeles",
     "error_sending": "Error al enviar el correo",
     "error_deleting": "Error al eliminar el correo",
+    "some_not_deleted": "{count, plural, one {No se pudo eliminar # mensaje} other {No se pudieron eliminar # mensajes}}",
     "error_loading": "Error al cargar los correos",
     "new_email": "Nuevo correo",
     "new_email_from": "De {sender}",

@@ -1594,6 +1594,7 @@
     "source_copied": "Sorgente copiata negli appunti",
     "error_sending": "Impossibile inviare il messaggio",
     "error_deleting": "Impossibile eliminare il messaggio",
+    "some_not_deleted": "{count, plural, one {Non è stato possibile eliminare # messaggio} other {Non è stato possibile eliminare # messaggi}}",
     "error_loading": "Impossibile caricare i messaggi",
     "new_email": "Nuovo messaggio",
     "new_email_from": "Da {sender}",

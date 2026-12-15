@@ -1594,6 +1594,7 @@
     "source_copied": "Lähtekood kopeeriti lõikelauale",
     "error_sending": "E-kirja saatmine ebaõnnestus",
     "error_deleting": "E-kirja kustutamine ebaõnnestus",
+    "some_not_deleted": "{count, plural, one {# sõnumit ei saanud kustutada} other {# sõnumit ei saanud kustutada}}",
     "error_loading": "E-kirjade laadimine ebaõnnestus",
     "new_email": "Uus e-kiri",
     "new_email_from": "Saatja: {sender}",

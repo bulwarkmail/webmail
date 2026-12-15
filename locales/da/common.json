@@ -1594,6 +1594,7 @@
     "source_copied": "Kilde kopieret til udklipsholder",
     "error_sending": "Kunne ikke sende e-mail",
     "error_deleting": "Kunne ikke slette e-mail",
+    "some_not_deleted": "{count, plural, one {# besked kunne ikke slettes} other {# beskeder kunne ikke slettes}}",
     "error_loading": "Kunne ikke indlæse e-mails",
     "new_email": "Ny e-mail",
     "new_email_from": "Fra {sender}",

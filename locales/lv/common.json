@@ -1594,6 +1594,7 @@
     "source_copied": "Avota kods nokopēts starpliktuvē",
     "error_sending": "Neizdevās nosūtīt vēstuli",
     "error_deleting": "Neizdevās izdzēst vēstuli",
+    "some_not_deleted": "{count, plural, zero {# vēstules nevarēja izdzēst} one {# vēstuli nevarēja izdzēst} other {# vēstules nevarēja izdzēst}}",
     "error_loading": "Neizdevās ielādēt vēstules",
     "new_email": "Jauna vēstule",
     "new_email_from": "No: {sender}",

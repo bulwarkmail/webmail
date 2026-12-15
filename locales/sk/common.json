@@ -1594,6 +1594,7 @@
     "source_copied": "Zdrojový kód skopírovaný do schránky",
     "error_sending": "Odoslanie e-mailu zlyhalo",
     "error_deleting": "Odstránenie e-mailu zlyhalo",
+    "some_not_deleted": "{count, plural, one {# správu sa nepodarilo odstrániť} few {# správy sa nepodarilo odstrániť} other {# správ sa nepodarilo odstrániť}}",
     "error_loading": "Načítanie e-mailov zlyhalo",
     "new_email": "Nový e-mail",
     "new_email_from": "Od {sender}",

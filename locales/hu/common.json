@@ -1594,6 +1594,7 @@
     "source_copied": "Forrás a vágólapra másolva",
     "error_sending": "Nem sikerült elküldeni az e-mailt",
     "error_deleting": "Nem sikerült törölni az e-mailt",
+    "some_not_deleted": "{count, plural, one {# üzenetet nem sikerült törölni} other {# üzenetet nem sikerült törölni}}",
     "error_loading": "Nem sikerült betölteni az e-maileket",
     "new_email": "Új e-mail",
     "new_email_from": "{sender} feladótól",

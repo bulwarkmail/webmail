@@ -1594,6 +1594,7 @@
     "source_copied": "Эх сурвалжийг санах ой руу хуулсан",
     "error_sending": "Имэйл илгээж чадсангүй",
     "error_deleting": "Имэйл устгаж чадсангүй",
+    "some_not_deleted": "{count, plural, other {# мессежийг устгаж чадсангүй}}",
     "error_loading": "Имэйл ачаалж чадсангүй",
     "new_email": "Шинэ имэйл",
     "new_email_from": "{sender}",

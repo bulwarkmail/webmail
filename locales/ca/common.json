@@ -1594,6 +1594,7 @@
     "source_copied": "S'ha copiat el codi font al porta-retalls",
     "error_sending": "No s'ha pogut enviar el correu",
     "error_deleting": "No s'ha pogut suprimir el correu",
+    "some_not_deleted": "{count, plural, one {No s'ha pogut suprimir # missatge} other {No s'han pogut suprimir # missatges}}",
     "error_loading": "No s'han pogut carregar els correus",
     "new_email": "Correu nou",
     "new_email_from": "De {sender}",

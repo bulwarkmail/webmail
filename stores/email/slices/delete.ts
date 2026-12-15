@@ -1,6 +1,7 @@
 import type { EmailActionSource } from "@/stores/email/types";
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { setForThisLogin } from "@/stores/email/list-requests";
+import { jmapErrorFailedIds, type JmapError } from "@/lib/jmap/core/errors";
 import { rememberTrashOrigins } from "@/lib/trash-origin";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -91,6 +92,8 @@ interface TrashMove {
   movedKeys: Map<string, string>;
   /** Groups whose login is gone or whose account has no Trash. */
   failedAccounts: number;
+  /** Why the server refused some messages (its own words), when it did. */
+  refusal: string | null;
 }
 
 /**
@@ -108,7 +111,7 @@ async function moveSelectionToTrash(
   viewAccountId: string | undefined,
   alsoMarkRead: boolean,
 ): Promise<TrashMove> {
-  const result: TrashMove = { deletedIds: new Set(), movedKeys: new Map(), failedAccounts: 0 };
+  const result: TrashMove = { deletedIds: new Set(), movedKeys: new Map(), failedAccounts: 0, refusal: null };
   const mailboxesFor = (batch: SourceBatch) => (!batch.accountId ? mailboxes : sourceBatchMailboxes(batch));
   const jmapIdFor = (batch: SourceBatch) => batch.accountId ?? viewAccountId;
   await Promise.allSettled(batches.map(async (batch) => {
@@ -122,9 +125,18 @@ async function moveSelectionToTrash(
       result.failedAccounts++;
       return;
     }
-    await acctClient.batchMoveEmails(batch.ids, jmapIdOf(trashMailbox), jmapIdFor(batch), alsoMarkRead);
-    batch.messages.forEach(email => result.movedKeys.set(emailKeyFor(email), trashMailbox.id));
-    batch.ids.forEach(id => result.deletedIds.add(id));
+    // The server may refuse some messages of a batch and move the others (a
+    // shared folder where only some may be deleted): the error names the
+    // refused ones, and the rest did move.
+    let refused = new Set<string>();
+    try {
+      await acctClient.batchMoveEmails(batch.ids, jmapIdOf(trashMailbox), jmapIdFor(batch), alsoMarkRead);
+    } catch (error) {
+      refused = new Set(jmapErrorFailedIds(error) ?? batch.ids);
+      result.refusal ??= (error as JmapError).jmapDescription ?? (error instanceof Error ? error.message : null);
+    }
+    batch.messages.forEach(email => { if (!refused.has(email.id)) result.movedKeys.set(emailKeyFor(email), trashMailbox.id); });
+    batch.ids.forEach(id => { if (!refused.has(id)) result.deletedIds.add(id); });
   }));
   return result;
 }
@@ -221,7 +233,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         // through the active client but must carry the owner accountId, or the
         // move silently no-ops on the user's own account (resolveViewAccountId).
         const viewAccountId = currentMailbox?.isShared ? currentMailbox.accountId : undefined;
-        const { deletedIds, movedKeys, failedAccounts } = await moveSelectionToTrash(client, groupBySource(selectedEmails), mailboxes, viewAccountId, alsoMarkRead);
+        const { deletedIds, movedKeys, failedAccounts, refusal } = await moveSelectionToTrash(client, groupBySource(selectedEmails), mailboxes, viewAccountId, alsoMarkRead);
         const intoTrash = (mailbox: Mailbox, group: Email[]) =>
           movedCounts(group, e => movedKeys.get(emailKeyFor(e)), e => !alsoMarkRead && !e.keywords?.[KEYWORD_SEEN], undefined, knownMessages(get()))(mailbox);
 
@@ -242,7 +254,8 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             selectedEmailKeys: new Set(notFound),
             selectedEmail: null,
             isLoading: false,
-            error: 'Some emails could not be moved: trash folder missing for one or more accounts',
+            // The server's reason when it refused some; otherwise an account had no Trash.
+            error: refusal ?? 'Some emails could not be moved: trash folder missing for one or more accounts',
           });
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [...deletedIds], permanent: false });
           return false;

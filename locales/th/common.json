@@ -860,6 +860,7 @@
     "source_copied": "คัดลอกข้อความต้นฉบับลงคลิปบอร์ดแล้ว",
     "error_sending": "ส่งอีเมลไม่สำเร็จ",
     "error_deleting": "ลบอีเมลไม่สำเร็จ",
+    "some_not_deleted": "{count, plural, other {ลบอีเมล # ฉบับไม่ได้}}",
     "error_loading": "โหลดอีเมลไม่สำเร็จ",
     "new_email": "มีอีเมลใหม่",
     "new_email_from": "จาก {sender}",

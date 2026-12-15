@@ -1538,6 +1538,7 @@
     "source_copied": "המקור הועתק ללוח",
     "error_sending": "שליחת האימייל נכשלה",
     "error_deleting": "מחיקת האימייל נכשלה",
+    "some_not_deleted": "{count, plural, one {לא ניתן היה למחוק הודעה אחת} other {לא ניתן היה למחוק # הודעות}}",
     "error_loading": "טעינת האימייל נכשלה",
     "new_email": "מייל חדש",
     "new_email_from": "מ-{sender}",

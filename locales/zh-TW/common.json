@@ -1594,6 +1594,7 @@
     "source_copied": "原始碼已複製到剪貼簿",
     "error_sending": "傳送郵件失敗",
     "error_deleting": "刪除郵件失敗",
+    "some_not_deleted": "{count, plural, other {有 # 封郵件無法刪除}}",
     "error_loading": "無法載入郵件",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",
