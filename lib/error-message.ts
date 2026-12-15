@@ -16,6 +16,16 @@ export function errorMessage(error: unknown): string {
 }
 
 /**
+ * An error's own text for the user, or `fallback`. A request that never got a
+ * connection to the server (RequestNotSentError) carries only developer
+ * English, so it gets the fallback, which is translated.
+ */
+export function shownErrorText(error: unknown, fallback: string): string {
+  if (!(error instanceof Error) || error.name === 'RequestNotSentError') return fallback;
+  return error.message || fallback;
+}
+
+/**
  * The text of what a plugin threw. Plugin errors are made in the plugin's
  * frame, where `instanceof Error` of this side fails, so the `message` of any
  * object counts; anything else is read as errorMessage reads it.

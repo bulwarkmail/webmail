@@ -39,7 +39,10 @@ export function composerSendErrorToast(
   if (err instanceof ScheduleTooLateError) return { title: t('schedule_send_too_late') };
   // At a full submission quota only an administrator can help.
   if (err instanceof SubmissionQuotaError) return { title: sendFailureMessage(err, t) };
-  if (isServerOutage(err)) return { title: t('send_failed'), options: { message: tOfflineNotes('server_not_answering') } };
+  // Never sent: no free connection to the server in time (RequestNotSentError).
+  if (isServerOutage(err) || (err instanceof Error && err.name === 'RequestNotSentError')) {
+    return { title: t('send_failed'), options: { message: tOfflineNotes('server_not_answering') } };
+  }
   if (err instanceof Error && OFFLINE_SEND_ERRORS[err.name]) {
     // Offline mode (#523) refused to keep it: says why, in the user's language.
     return { title: t('send_failed'), options: { message: tOffline(OFFLINE_SEND_ERRORS[err.name]) } };

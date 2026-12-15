@@ -59,6 +59,7 @@ interface ReadReceiptInput {
 export function useReadReceipt({ email, messageSource, client, identities, currentMailboxRole, isDraft, noAutomaticActions }: ReadReceiptInput) {
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
+  const tNotes = useTranslations('offlineConflicts');
   const tNotifications = useTranslations('notifications');
   const readReceiptResponse = useSettingsStore((state) => state.readReceiptResponse);
   const messageSourceRef = useRef(messageSource);
@@ -200,7 +201,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
       // see which step (upload / import / submission) failed.
       console.error('Read-receipt (MDN) send failed:', err);
       toast.error(t('read_receipt.send_failed'), {
-        message: sendFailureMessage(err, tComposer),
+        message: sendFailureMessage(err, tComposer, tNotes),
       });
       throw err;
     }

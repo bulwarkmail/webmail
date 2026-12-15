@@ -16,6 +16,7 @@ import { FreeBusyShareSetting } from './free-busy-share-setting';
 import { EVENT_LENGTHS, type EventLength } from '@/lib/calendar-event-length';
 import { MAPS_PROVIDER_NAMES, MAPS_PROVIDERS, type MapsProvider } from '@/lib/event-links';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
+import { shownErrorText } from "@/lib/error-message";
 
 // Indexed by Date.getDay(), which is how calendarWorkingDays stores days.
 const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
@@ -130,7 +131,7 @@ export function CalendarSettings() {
             value={defaultIdentityId}
             onChange={(value) => {
               setDefaultParticipantIdentity(client, value).catch((err) => {
-                toast.error(err instanceof Error ? err.message : t('organizer_identity_failed'));
+                toast.error(shownErrorText(err, t('organizer_identity_failed')));
               });
             }}
             options={participantIdentities.map((i) => {

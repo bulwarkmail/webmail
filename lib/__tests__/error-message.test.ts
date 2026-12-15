@@ -53,3 +53,13 @@ describe('thrownText', () => {
     expect(thrownText(proxy)).toBe('Unknown error');
   });
 });
+
+describe('shownErrorText', () => {
+  it("shows an error's own text, but the fallback for a request that never went out", async () => {
+    const { shownErrorText } = await import('../error-message');
+    const { RequestNotSentError } = await import('../jmap/core/errors');
+    expect(shownErrorText(new Error('Calendar is read-only'), 'Could not share')).toBe('Calendar is read-only');
+    expect(shownErrorText(new RequestNotSentError(30_000), 'Could not share')).toBe('Could not share');
+    expect(shownErrorText('nope', 'Could not share')).toBe('Could not share');
+  });
+});

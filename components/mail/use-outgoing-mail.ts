@@ -98,6 +98,7 @@ export function useOutgoingMail({
   const tCommon = useTranslations('common');
   const tComposer = useTranslations('email_composer');
   const tViewer = useTranslations('email_viewer');
+  const tNotes = useTranslations('offlineConflicts');
   const settleReply = useReplySettlement();
   const lastUndoToastKeyRef = useRef<string | null>(null);
   const {
@@ -120,7 +121,7 @@ export function useOutgoingMail({
       announceRescheduled(result, delayedUntil);
     } catch (error) {
       console.error('Failed to reschedule the scheduled send:', error);
-      const { title, message } = rescheduleFailureToast(error, tViewer, tComposer, scheduledTime(email.scheduledSendAt));
+      const { title, message } = rescheduleFailureToast(error, tViewer, tComposer, scheduledTime(email.scheduledSendAt), tNotes);
       toast.error(title, message ? { message } : undefined);
     }
   };
@@ -346,7 +347,7 @@ export function useOutgoingMail({
                   } else {
                     pauseHeldSend(undoClient, pending, false);
                   }
-                  const { title, message } = rescheduleFailureToast(error, tViewer, tComposer, scheduledTime(pending.sendAt));
+                  const { title, message } = rescheduleFailureToast(error, tViewer, tComposer, scheduledTime(pending.sendAt), tNotes);
                   toast.error(title, message ? { message } : undefined);
                 }
               })();

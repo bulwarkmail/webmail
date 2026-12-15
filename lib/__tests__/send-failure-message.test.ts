@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RescheduleDroppedError, RescheduleRestoredError } from '../jmap/reschedule-error';
 import { NoLongerScheduledError, RecipientsRejectedError, ScheduleTooLateError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from '../jmap/email-submission';
-import { RequestTimeoutError } from '../jmap/core/errors';
+import { RequestNotSentError, RequestTimeoutError } from '../jmap/core/errors';
 import { SendCancelledCleanupError, cancelFailureToast, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast, sendFailureMessage } from '../send-failure-message';
 
 // Keys of a namespace, returned with their values so the test sees which
@@ -156,5 +156,16 @@ describe('cancelFailureToast', () => {
       .toEqual({ title: 'email_viewer.send_cancelled_restore_failed' });
     expect(cancelFailureToast(new SendCancelledCleanupError('remove', new Error('503')), tViewer, 'Undo send failed'))
       .toEqual({ title: 'email_viewer.send_cancelled_remove_failed' });
+  });
+});
+
+describe('a send that never got a connection to the server', () => {
+  const tNotes = translator('offlineConflicts');
+
+  it("says the server isn't answering, in the user's language, never the error's English text", () => {
+    const error = new RequestNotSentError(30_000);
+    expect(sendFailureMessage(error, t, tNotes)).toBe('offlineConflicts.server_not_answering');
+    expect(sendFailureMessage(error, t)).toBe('email_composer.send_failed');
+    expect(rescheduleFailureToast(error, tViewer, t, undefined, tNotes)).toEqual({ title: 'offlineConflicts.server_not_answering' });
   });
 });

@@ -231,7 +231,8 @@ describe('composer send errors', () => {
     const { unmount } = render(<EmailComposer initialData={DRAFT} onSend={vi.fn().mockRejectedValue(notSent)} />);
     fireEvent.click(sendButton());
     await waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(toastError).toHaveBeenCalledWith('send_failed', { message: notSent.message });
+    // The translated "server isn't answering", not the error's English text.
+    expect(toastError).toHaveBeenCalledWith('send_failed', { message: 'server_not_answering' });
     unmount();
 
     toastError.mockClear();

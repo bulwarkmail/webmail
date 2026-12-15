@@ -14,6 +14,7 @@ import { toast } from "@/stores/toast-store";
 import { useRestriction } from "@/hooks/use-restriction";
 import { allowedLevels } from "@/lib/delegation/delegation";
 import { OrgLockedNote } from "./org-locked-note";
+import { shownErrorText } from "@/lib/error-message";
 
 interface ShareCollectionDialogProps {
   client: IJMAPClient;
@@ -92,7 +93,7 @@ export function ShareCollectionDialog({
       await onShare(principalId, rights);
       toast.success(t("share_updated"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("share_failed"));
+      toast.error(shownErrorText(err, t("share_failed")));
     } finally {
       setSavingId(null);
     }
@@ -104,7 +105,7 @@ export function ShareCollectionDialog({
       await onShare(principalId, null);
       toast.success(t("share_removed"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("share_failed"));
+      toast.error(shownErrorText(err, t("share_failed")));
     } finally {
       setSavingId(null);
     }
@@ -120,7 +121,7 @@ export function ShareCollectionDialog({
       setSearch("");
       toast.success(t("share_added"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("share_failed"));
+      toast.error(shownErrorText(err, t("share_failed")));
     } finally {
       setSavingId(null);
     }

@@ -36,6 +36,7 @@ interface QuickReplyInput {
 export function useQuickReply({ email, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft }: QuickReplyInput) {
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
+  const tNotes = useTranslations('offlineConflicts');
   const tWords = useTranslations('compose_words');
   const quickReplyEnabled = useSettingsStore((state) => state.quickReplyEnabled);
   const [quickReplyText, setQuickReplyText] = useState("");
@@ -143,7 +144,7 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
     } catch (error) {
       console.error("Failed to send quick reply:", error);
       // The text stays in the box, so say why it did not go out.
-      toast.error(sendFailureMessage(error, tComposer));
+      toast.error(sendFailureMessage(error, tComposer, tNotes));
     } finally {
       setSendingFor((now) => (now === key ? null : now));
     }

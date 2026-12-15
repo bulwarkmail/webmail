@@ -396,6 +396,7 @@ export function EmailViewer({
   const archiveActionEnabled = useArchiveActionEnabled();
   const tWindows = useTranslations('pwaWindows');
   const tComposer = useTranslations('email_composer');
+  const tNotes = useTranslations('offlineConflicts');
   const tList = useTranslations('email_list');
   const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
@@ -640,11 +641,11 @@ export function EmailViewer({
     } catch (error) {
       console.error('Failed to reschedule the scheduled send:', error);
       const { title, message } = rescheduleFailureToast(
-        error, t, tComposer, scheduledSendAt ? formatDateTime(scheduledSendAt, timeFormat) : undefined,
+        error, t, tComposer, scheduledSendAt ? formatDateTime(scheduledSendAt, timeFormat) : undefined, tNotes,
       );
       toast.error(title, message ? { message } : undefined);
     }
-  }, [onRescheduleScheduled, t, tComposer, scheduledSendAt, timeFormat]);
+  }, [onRescheduleScheduled, t, tComposer, tNotes, scheduledSendAt, timeFormat]);
   const resolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const activeThemeId = useThemeStore((state) => state.activeThemeId);
   const { startTour } = useTour();

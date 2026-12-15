@@ -8,6 +8,7 @@ import { ShareCollectionDialog } from "@/components/settings/share-collection-di
 import { toast } from "@/stores/toast-store";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useTranslations } from "next-intl";
+import { shownErrorText } from "@/lib/error-message";
 
 interface MailboxShareDialogProps {
   client: IJMAPClient;
@@ -38,7 +39,7 @@ export function MailboxShareDialog({ client, mailbox, onClose }: MailboxShareDia
     try {
       setShareWith(await client.getMailboxShareWith(jmapMailboxId, accountId));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("share_failed"));
+      toast.error(shownErrorText(err, t("share_failed")));
       onClose();
     }
   }, [client, jmapMailboxId, accountId, onClose, t]);
