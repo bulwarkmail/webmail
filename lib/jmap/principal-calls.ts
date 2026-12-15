@@ -167,18 +167,21 @@ export class PrincipalSteps {
    * The principals behind accounts, by account id: who owns a calendar shared
    * with the user, with their name and address. Principal/get answers for
    * accounts the user can access even with directory queries off. A failed
-   * request gives an empty answer.
+   * request gives an empty answer, or throws with `throwOnError`: a caller
+   * that keeps the answer must not keep a failure as "no owner".
    */
-  async getAccountOwners(ids: string[]): Promise<Record<string, Principal>> {
+  async getAccountOwners(ids: string[], options?: { throwOnError?: boolean }): Promise<Record<string, Principal>> {
     if (!this.c.api.supportsPrincipals() || ids.length === 0) return {};
     try {
       const result = await principals.getPrincipals(this.c.backgroundTransport, this.c.accountId, ids, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
+      if (!result && options?.throwOnError) throw new Error('Principal/get failed');
       const owners: Record<string, Principal> = {};
       for (const principal of result?.list ?? []) {
         if (principal.id) owners[principal.id] = principal;
       }
       return owners;
-    } catch {
+    } catch (error) {
+      if (options?.throwOnError) throw error;
       return {};
     }
   }

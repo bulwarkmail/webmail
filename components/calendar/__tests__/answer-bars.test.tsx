@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AnswerBars, useAccountOwners, useAnswerView } from '../answer-bars';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -43,7 +43,7 @@ describe('AnswerBars', () => {
     const bar = await screen.findByTestId('answer-for-owner');
     // The i18n mock renders keys; the group is named by the label.
     expect(bar).toHaveAttribute('aria-label', 'answer_for');
-    expect(getAccountOwners).toHaveBeenCalledWith(['alice']);
+    expect(getAccountOwners).toHaveBeenCalledWith(['alice'], { throwOnError: true });
     fireEvent.click(bar.querySelectorAll('button')[0]);
     expect(onRespond).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'owner', eventId: 'alice:e1', participantId: 'alice', sentBy: 'mailto:bob@example.org',
@@ -104,6 +104,28 @@ describe('useAccountOwners', () => {
     render(createElement(Owners));
     expect(await screen.findByTestId('owners')).toHaveTextContent('DAVE,ERIN,FRANK');
     expect(getAccountOwners).toHaveBeenCalledTimes(1);
-    expect(getAccountOwners).toHaveBeenCalledWith(['dave', 'erin', 'frank']);
+    expect(getAccountOwners).toHaveBeenCalledWith(['dave', 'erin', 'frank'], { throwOnError: true });
+  });
+});
+
+describe('a failed owner lookup', () => {
+  it('is asked again, not kept as "no owner"', async () => {
+    const getAccountOwners = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ gina: { id: 'gina', type: 'individual', name: 'gina@example.org', description: 'Gina', email: 'gina@example.org' } });
+    const client = { getAccountOwners } as never;
+    const calendars = [{ ...calendar, id: 'gina:b', accountId: 'gina', accountName: 'gina@example.org' }] as Calendar[];
+    function Owners() {
+      const owners = useAccountOwners(client, calendars);
+      return createElement('div', { 'data-testid': 'owners' }, [...owners.values()].map((owner) => owner.name).join(','));
+    }
+    const first = render(createElement(Owners));
+    // The account name stands in while the owner is unknown.
+    expect(await screen.findByTestId('owners')).toHaveTextContent('gina@example.org');
+    await waitFor(() => expect(getAccountOwners).toHaveBeenCalledTimes(1));
+    first.unmount();
+    render(createElement(Owners));
+    expect(await screen.findByText('Gina')).toBeInTheDocument();
+    expect(getAccountOwners).toHaveBeenCalledTimes(2);
   });
 });

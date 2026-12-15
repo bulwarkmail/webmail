@@ -27,8 +27,13 @@ function loadAccountOwners(client: IJMAPClient, accountIds: readonly string[]): 
   }
   const missing = accountIds.filter((id, index) => !cache.has(id) && accountIds.indexOf(id) === index);
   if (missing.length > 0) {
+    const asked = cache;
+    // A failed lookup is no answer: it shows the account name now and is asked again next time.
     const found = client.getAccountOwners
-      ? client.getAccountOwners(missing).catch(() => ({} as Record<string, Principal>))
+      ? client.getAccountOwners(missing, { throwOnError: true }).catch(() => {
+          for (const id of missing) asked.delete(id);
+          return {} as Record<string, Principal>;
+        })
       : Promise.resolve({} as Record<string, Principal>);
     for (const id of missing) cache.set(id, found.then((byId) => byId[id] ?? null));
   }
