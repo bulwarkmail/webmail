@@ -1,7 +1,7 @@
 import type { MessageSpacing } from '@/stores/settings-state';
 import { DARK_PENDING_CLASS, emailColorScheme, emailDarkModeCss, resolveColorSchemeMedia } from './email-dark-mode';
 import { HELD_LINK_CSS, holdFrameLinks } from './email-frame-links';
-import { NO_SAVE_MEDIA_CSS, restrictMediaControls } from './device-frame';
+import { framePolicyStyle, restrictMediaControls } from './device-frame';
 import { hasFullBleedCanvas } from './email-full-bleed';
 
 /**
@@ -35,25 +35,6 @@ export interface EmailFrameDocument {
   noPrint: boolean;
   noDownloads: boolean;
 }
-
-/**
- * The device policies' rules for the frame ("No printing", "No downloads"),
- * out of a mail's reach. Important declarations in the first cascade layer
- * beat every important declaration of the mail's own <style>, which is
- * unlayered: the sanitizer takes a mail's @layer rules out, and the
- * properties set here out of its inline styles (restrictPolicyCssOnNode).
- * The unlayered copy is for engines without cascade layers.
- */
-function policyStyle(noPrint: boolean, noDownloads: boolean): string {
-  const rules = [
-    noPrint ? '@media print{html,body{display:none!important}}' : '',
-    noDownloads ? NO_SAVE_MEDIA_CSS.replace(/:([^;}]+)/g, ':$1!important') : '',
-  ].join('');
-  return rules ? `<style>@layer ${POLICY_LAYER}{${rules}}${rules}</style>` : '';
-}
-
-/** The frame's own cascade layer; a mail can't name it (its @layer rules are taken out). */
-export const POLICY_LAYER = 'bulwark-policy';
 
 /**
  * What makes the document new when the reading settings or, while it is
@@ -114,7 +95,7 @@ export function buildEmailFrameDocument(frame: EmailFrameDocument): string {
 <meta http-equiv="Content-Security-Policy" content="${frame.csp}">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="x-dns-prefetch-control" content="off">
-${policyStyle(frame.noPrint, frame.noDownloads)}<style>
+${framePolicyStyle(frame.noPrint, frame.noDownloads)}<style>
   /* Force content height: some emails set html/body { height: 100% }, which -
      combined with overflow:hidden and our scrollHeight-based auto-resize -
      collapses the measured height and clips everything below the fold. The
