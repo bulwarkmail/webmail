@@ -263,6 +263,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       alwaysCollapseQuotes: state.alwaysCollapseQuotes,
       showConversationInReader: state.showConversationInReader,
       attachmentImagePreviewsEnabled: state.attachmentImagePreviewsEnabled,
+      attachmentActions: state.attachmentActions,
       sidebarApps: state.sidebarApps,
       keepAppsLoaded: state.keepAppsLoaded,
       onboardingCompleted: state.onboardingCompleted,

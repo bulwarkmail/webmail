@@ -281,3 +281,33 @@ describe('renaming an attachment', () => {
     await waitFor(() => expect(onRename).toHaveBeenCalledWith(props.attachments[0]));
   });
 });
+
+describe('the tile buttons the user picked (Settings > Reading)', () => {
+  afterEach(() => {
+    window.bulwarkDesktop = undefined;
+    cleanup();
+  });
+
+  const tileButtons = () => within(screen.getByTestId('attachment')).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+
+  it('shows every button when nothing is picked', () => {
+    renderBar([file('1', 'report.pdf')], { onSaveToFiles: vi.fn(), onRename: vi.fn() });
+    expect(tileButtons()).toEqual(['download_named', 'save_to_files.title', 'rename_named', 'download_named']);
+  });
+
+  it('leaves out the buttons that are turned off, and a click on the tile still opens the file', () => {
+    const props = renderBar([file('1', 'report.pdf')], { onSaveToFiles: vi.fn(), onRename: vi.fn(), actions: ['rename'] });
+    expect(tileButtons()).toEqual(['download_named', 'rename_named']);
+    fireEvent.click(screen.getAllByRole('button', { name: 'download_named' })[0]);
+    expect(props.onOpen).toHaveBeenCalledWith(props.attachments[0]);
+  });
+
+  it('keeps every action in the desktop app right-click menu', async () => {
+    window.bulwarkDesktop = { version: 1, platform: 'win32', menu: { setState: () => {} } } as never;
+    renderBar([file('1', 'report.pdf')], { onRename: vi.fn(), onCopyFile: vi.fn(), actions: [] });
+    fireEvent.contextMenu(await screen.findByTestId('attachment'), { clientX: 5, clientY: 5 });
+    const menu = await screen.findByRole('menu');
+    const labels = within(menu).getAllByRole('menuitem').map((item) => item.querySelector('[data-menu-label]')?.textContent);
+    expect(labels).toEqual(['open', 'save_as', 'rename_menu', 'copy']);
+  });
+});

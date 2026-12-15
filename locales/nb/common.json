@@ -2517,6 +2517,14 @@
         "label": "Skjul innebygde bilder i vedleggslisten",
         "description": "Bilder som er innebygd i meldingsteksten, er ikke oppført som separate vedlegg"
       },
+      "attachment_actions": {
+        "label": "Knapper på vedlegg",
+        "description": "Velg hvilke knapper et vedlegg over meldingen viser. Et klikk på vedlegget åpner det fortsatt",
+        "download": "Last ned",
+        "save_to_files": "Lagre i Filer",
+        "rename": "Gi nytt navn",
+        "copy_as_file": "Kopier som fil"
+      },
       "attachment_image_previews": {
         "label": "Vis forhåndsvisninger av bilder i vedlegg",
         "description": "Vis bildevedlegg som miniatyrer i stedet for vanlige filikoner"

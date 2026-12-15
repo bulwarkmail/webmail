@@ -2529,6 +2529,14 @@
         "label": "Ẩn ảnh trong dòng khỏi danh sách tệp đính kèm",
         "description": "Ảnh được nhúng trong nội dung thư sẽ không được liệt kê thành tệp đính kèm riêng"
       },
+      "attachment_actions": {
+        "label": "Nút của tệp đính kèm",
+        "description": "Chọn các nút mà tệp đính kèm phía trên thư hiển thị. Nhấp vào tệp đính kèm vẫn mở tệp đó",
+        "download": "Tải xuống",
+        "save_to_files": "Lưu vào Tệp",
+        "rename": "Đổi tên",
+        "copy_as_file": "Sao chép dưới dạng tệp"
+      },
       "attachment_image_previews": {
         "label": "Hiển thị ảnh xem trước của tệp đính kèm",
         "description": "Hiển thị tệp ảnh đính kèm dưới dạng hình thu nhỏ thay vì biểu tượng tệp chung"

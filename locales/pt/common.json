@@ -2514,6 +2514,14 @@
         "label": "Ocultar imagens incorporadas dos anexos",
         "description": "As imagens incorporadas no corpo da mensagem não são listadas como anexos separados"
       },
+      "attachment_actions": {
+        "label": "Botões dos anexos",
+        "description": "Escolha quais botões um anexo acima da mensagem mostra. Um clique no anexo continua a abri-lo",
+        "download": "Transferir",
+        "save_to_files": "Guardar em Ficheiros",
+        "rename": "Mudar o nome",
+        "copy_as_file": "Copiar como ficheiro"
+      },
       "attachment_image_previews": {
         "label": "Mostrar prévias de imagens em anexos",
         "description": "Renderizar anexos de imagem como miniaturas em vez de ícones genéricos de arquivo"

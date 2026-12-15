@@ -2514,6 +2514,14 @@
         "label": "Satır içi görüntüleri eklerden gizle",
         "description": "İleti gövdesine gömülü görseller ayrı ek olarak listelenmez"
       },
+      "attachment_actions": {
+        "label": "Ek düğmeleri",
+        "description": "İletinin üstündeki bir ekin hangi düğmeleri göstereceğini seçin. Eke tıklamak onu yine açar",
+        "download": "İndir",
+        "save_to_files": "Dosyalara kaydet",
+        "rename": "Yeniden adlandır",
+        "copy_as_file": "Dosya olarak kopyala"
+      },
       "attachment_image_previews": {
         "label": "Eklerde resim önizlemelerini göster",
         "description": "Resim eklerini, genel dosya simgeleri yerine küçük resim kartları olarak göster"

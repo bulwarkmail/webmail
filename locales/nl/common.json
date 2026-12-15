@@ -2514,6 +2514,14 @@
         "label": "Inline-afbeeldingen verbergen uit bijlagenlijst",
         "description": "Afbeeldingen die in de berichttekst zijn ingesloten worden niet als aparte bijlagen weergegeven"
       },
+      "attachment_actions": {
+        "label": "Knoppen bij bijlagen",
+        "description": "Kies welke knoppen een bijlage boven het bericht toont. Een klik op de bijlage opent deze nog steeds",
+        "download": "Downloaden",
+        "save_to_files": "Opslaan in Bestanden",
+        "rename": "Naam wijzigen",
+        "copy_as_file": "Kopiëren als bestand"
+      },
       "attachment_image_previews": {
         "label": "Voorbeelden van afbeeldingen tonen in bijlagen",
         "description": "Toon afbeeldingsbijlagen als miniatuurkaarten in plaats van generieke bestandspictogrammen"

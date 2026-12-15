@@ -2514,6 +2514,14 @@
         "label": "在附件列表中隐藏内嵌图片",
         "description": "嵌入到邮件正文中的图片不会作为单独的附件显示"
       },
+      "attachment_actions": {
+        "label": "附件按钮",
+        "description": "选择邮件上方的附件显示哪些按钮。点击附件仍会打开它",
+        "download": "下载",
+        "save_to_files": "保存到文件",
+        "rename": "重命名",
+        "copy_as_file": "复制为文件"
+      },
       "attachment_image_previews": {
         "label": "在附件中显示图片预览",
         "description": "将图片附件显示为缩略图卡片，而不是通用文件图标"

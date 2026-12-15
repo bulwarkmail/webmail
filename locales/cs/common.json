@@ -2514,6 +2514,14 @@
         "label": "Skrýt vložené obrázky ze seznamu příloh",
         "description": "Obrázky vložené přímo do textu zprávy se nezobrazí jako samostatné přílohy"
       },
+      "attachment_actions": {
+        "label": "Tlačítka příloh",
+        "description": "Vyberte, která tlačítka zobrazí příloha nad zprávou. Kliknutím na přílohu ji stále otevřete",
+        "download": "Stáhnout",
+        "save_to_files": "Uložit do Souborů",
+        "rename": "Přejmenovat",
+        "copy_as_file": "Kopírovat jako soubor"
+      },
       "attachment_image_previews": {
         "label": "Zobrazit náhledy obrázků v přílohách",
         "description": "Zobrazovat obrázkové přílohy jako miniatury místo obecných ikon souborů"

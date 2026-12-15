@@ -2514,6 +2514,14 @@
         "label": "Masquer les images intégrées des pièces jointes",
         "description": "Les images intégrées au corps du message ne sont pas listées comme pièces jointes séparées"
       },
+      "attachment_actions": {
+        "label": "Boutons des pièces jointes",
+        "description": "Choisissez les boutons qu'affiche une pièce jointe au-dessus du message. Un clic sur la pièce jointe l'ouvre toujours",
+        "download": "Télécharger",
+        "save_to_files": "Enregistrer dans Fichiers",
+        "rename": "Renommer",
+        "copy_as_file": "Copier comme fichier"
+      },
       "attachment_image_previews": {
         "label": "Afficher les aperçus d'images dans les pièces jointes",
         "description": "Afficher les images jointes sous forme de vignettes plutôt qu'avec des icônes de fichier génériques"

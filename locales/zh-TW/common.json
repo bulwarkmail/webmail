@@ -2517,6 +2517,14 @@
         "label": "在附件清單中隱藏內嵌圖片",
         "description": "嵌入到郵件內文中的圖片不會作為單獨的附件顯示"
       },
+      "attachment_actions": {
+        "label": "附件按鈕",
+        "description": "選擇郵件上方的附件顯示哪些按鈕。點選附件仍會開啟它",
+        "download": "下載",
+        "save_to_files": "儲存到檔案",
+        "rename": "重新命名",
+        "copy_as_file": "複製為檔案"
+      },
       "attachment_image_previews": {
         "label": "在附件中顯示圖片預覽",
         "description": "將圖片附件顯示為縮圖卡片，而不是通用檔案圖示"

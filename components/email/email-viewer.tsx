@@ -406,7 +406,7 @@ export function EmailViewer({
     quickReplyEnabled, externalContentPolicy, messageSpacing, plainTextFont, mailAttachmentAction, addTrustedSender,
     isSenderTrusted, trustedSendersAddressBook, toolbarPosition, showToolbarLabelsSetting, interfaceLayout,
     calendarInvitationParsingEnabled, hideInlineImageAttachments, showVerificationCodes, timeFormat, simpleMode,
-    mailViewMode, readingMaskOn, emailAlwaysLightMode,
+    mailViewMode, readingMaskOn, emailAlwaysLightMode, attachmentActions,
   } = useReaderSettings();
   // No third-party traffic (#903), or the organisation locked "block": remote
   // content never loads, whatever trust says, and nothing offers to load it.
@@ -1023,6 +1023,7 @@ export function EmailViewer({
     onSaveToFiles: canSaveToFiles && !downloadsOff ? setSaveToFilesTarget : undefined,
     // The name only matters for a copy, and there are none to save.
     onRename: downloadsOff ? undefined : setRenameTarget,
+    actions: attachmentActions,
     pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} attachment={attachment} className="p-2 rounded-md" />,
     renderItem: (attachment: EffectiveAttachment, tile: (drag: AttachmentDragProps) => React.ReactNode) => (
       <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} sourceAccountId={messageSource?.clientAccountId} sourceJmapAccountId={blobAccountId ?? messageSource?.accountId} enabled={!downloadsOff} downloadName={resolveAttachmentName(attachment)}>

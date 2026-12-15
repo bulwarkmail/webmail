@@ -353,6 +353,14 @@
         "label": "Bilder im Text nicht als Anhang zeigen",
         "description": "Bilder, die zum Text der E-Mail gehören, stehen nicht noch einmal in der Liste der Anhänge"
       },
+      "attachment_actions": {
+        "label": "Knöpfe an Anhängen",
+        "description": "Wählen Sie, welche Knöpfe Sie an einer Datei über der Nachricht sehen. Mit einem Klick auf die Datei öffnen Sie sie weiter",
+        "download": "Herunterladen",
+        "save_to_files": "In Dateien speichern",
+        "rename": "Umbenennen",
+        "copy_as_file": "Als Datei kopieren"
+      },
       "attachment_image_previews": {
         "description": "Kleine Vorschaubilder von angehängten Bildern statt eines Datei-Symbols zeigen"
       },

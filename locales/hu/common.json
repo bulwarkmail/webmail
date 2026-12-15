@@ -2517,6 +2517,14 @@
         "label": "Beágyazott képek elrejtése a csatolmányok közül",
         "description": "Az üzenet törzsébe ágyazott képek nem jelennek meg külön csatolmányként"
       },
+      "attachment_actions": {
+        "label": "Mellékletgombok",
+        "description": "Válassza ki, mely gombokat mutasson az üzenet feletti melléklet. A mellékletre kattintva továbbra is megnyílik",
+        "download": "Letöltés",
+        "save_to_files": "Mentés a Fájlokba",
+        "rename": "Átnevezés",
+        "copy_as_file": "Másolás fájlként"
+      },
       "attachment_image_previews": {
         "label": "Kép előnézetek mutatása a csatolmányokban",
         "description": "Képcsatolmányok megjelenítése miniatűr kártyákként az általános fájlikonok helyett"

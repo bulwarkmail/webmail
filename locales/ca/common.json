@@ -2517,6 +2517,14 @@
         "label": "Amaga les imatges incrustades dels fitxers adjunts",
         "description": "Les imatges incrustades al cos del missatge no es llisten com a fitxers adjunts separats"
       },
+      "attachment_actions": {
+        "label": "Botons dels adjunts",
+        "description": "Trieu quins botons mostra un adjunt sobre el missatge. Un clic a l'adjunt encara l'obre",
+        "download": "Baixa",
+        "save_to_files": "Desa a Fitxers",
+        "rename": "Canvia el nom",
+        "copy_as_file": "Copia com a fitxer"
+      },
       "attachment_image_previews": {
         "label": "Mostra previsualitzacions d'imatge als fitxers adjunts",
         "description": "Renderitza els fitxers adjunts d'imatge com a targetes de miniatura en lloc d'icones de fitxer genèriques"

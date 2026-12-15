@@ -102,6 +102,10 @@ export const PAGE_GATES: Readonly<Partial<Record<SettingsSearchTab, keyof Featur
 export const HOVER_ACTION_IDS = [
   ['delete', 'delete'], ['star', 'star'], ['markRead', 'mark_read'], ['archive', 'archive'], ['tag', 'tag'], ['spam', 'spam'],
 ] as const;
+/** ALL_ATTACHMENT_ACTIONS in stores/settings-state.ts, with their labelKey. */
+export const ATTACHMENT_ACTION_IDS = [
+  ['download', 'download'], ['saveToFiles', 'save_to_files'], ['rename', 'rename'], ['copyAsFile', 'copy_as_file'],
+] as const;
 /** MONTH_TIMED_EVENT_STYLES in stores/settings-state.ts. */
 export const MONTH_TIMED_EVENT_STYLE_IDS = ['bar', 'text', 'dot'] as const;
 /** NOTIFICATION_SOUNDS in lib/notification-sound.ts (it imports lib/debug, which imports the store). */
@@ -267,6 +271,10 @@ const ENTRIES: SettingSchemaEntry[] = [
     opts(`${EB}attachment_click_action.`, ['preview', 'download'])),
   bool('attachmentImagePreviewsEnabled', 'reading', `${EB}attachment_image_previews.label`),
   bool('hideInlineImageAttachments', 'reading', `${EB}hide_inline_image_attachments.label`),
+  entry('attachmentActions', 'reading', `${EB}attachment_actions.label`, {
+    type: 'list',
+    options: ATTACHMENT_ACTION_IDS.map(([value, labelKey]) => ({ value, label: `${EB}attachment_actions.${labelKey}` })),
+  }),
   choice('filenameSpaceReplacement', 'reading', `${DL}spaces.label`, opts(`${DL}spaces.`, ['keep', 'underscore', 'dash'])),
   bool('filenameLowercase', 'reading', `${DL}lowercase.label`),
   bool('filenameStripDiacritics', 'reading', `${DL}strip_diacritics.label`),

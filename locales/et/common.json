@@ -2517,6 +2517,14 @@
         "label": "Peida reasisesed pildid manuste hulgast",
         "description": "Kirja sisusse põimitud pilte ei kuvata eraldi manustena"
       },
+      "attachment_actions": {
+        "label": "Manuste nupud",
+        "description": "Valige, milliseid nuppe sõnumi kohal olev manus näitab. Manusel klõpsamine avab selle endiselt",
+        "download": "Laadi alla",
+        "save_to_files": "Salvesta failidesse",
+        "rename": "Nimeta ümber",
+        "copy_as_file": "Kopeeri failina"
+      },
       "attachment_image_previews": {
         "label": "Kuva manustes piltide eelvaated",
         "description": "Kuva pildimanused pisipildikaartidena üldiste failiikoonide asemel"

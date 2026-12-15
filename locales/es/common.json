@@ -2514,6 +2514,14 @@
         "label": "Ocultar imágenes incrustadas de los adjuntos",
         "description": "Las imágenes incrustadas en el cuerpo del mensaje no se listan como adjuntos separados"
       },
+      "attachment_actions": {
+        "label": "Botones de los adjuntos",
+        "description": "Elige qué botones muestra un adjunto sobre el mensaje. Un clic en el adjunto sigue abriéndolo",
+        "download": "Descargar",
+        "save_to_files": "Guardar en Archivos",
+        "rename": "Cambiar nombre",
+        "copy_as_file": "Copiar como archivo"
+      },
       "attachment_image_previews": {
         "label": "Mostrar vistas previas de imágenes en adjuntos",
         "description": "Mostrar las imágenes adjuntas como tarjetas de miniatura en lugar de iconos de archivo genéricos"

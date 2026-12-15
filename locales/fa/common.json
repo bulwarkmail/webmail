@@ -2517,6 +2517,14 @@
         "label": "مخفی کردن تصاویر داخلی",
         "description": "عدم نمایش به عنوان پیوست"
       },
+      "attachment_actions": {
+        "label": "دکمه‌های پیوست",
+        "description": "انتخاب کنید پیوست بالای پیام کدام دکمه‌ها را نشان دهد. کلیک روی پیوست همچنان آن را باز می‌کند",
+        "download": "دانلود",
+        "save_to_files": "ذخیره در فایل‌ها",
+        "rename": "تغییر نام",
+        "copy_as_file": "کپی به‌صورت فایل"
+      },
       "attachment_image_previews": {
         "label": "پیش‌نمایش تصویر پیوست",
         "description": "نمایش thumbnail"

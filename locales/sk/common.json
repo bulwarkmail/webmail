@@ -2517,6 +2517,14 @@
         "label": "Skryť vložené obrázky zo zoznamu príloh",
         "description": "Obrázky vložené priamo do textu správy sa nezobrazia ako samostatné prílohy"
       },
+      "attachment_actions": {
+        "label": "Tlačidlá príloh",
+        "description": "Vyberte, ktoré tlačidlá zobrazí príloha nad správou. Kliknutím na prílohu ju stále otvoríte",
+        "download": "Stiahnuť",
+        "save_to_files": "Uložiť do Súborov",
+        "rename": "Premenovať",
+        "copy_as_file": "Kopírovať ako súbor"
+      },
       "attachment_image_previews": {
         "label": "Zobraziť náhľady obrázkov v prílohách",
         "description": "Zobrazovať obrázkové prílohy ako miniatúry namiesto všeobecných ikon súborov"

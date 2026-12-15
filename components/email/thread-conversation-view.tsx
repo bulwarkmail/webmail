@@ -657,6 +657,7 @@ export function ConversationEmailBody({
   const hideInlineImageAttachments = useSettingsStore((state) => state.hideInlineImageAttachments);
   const emailAlwaysLightMode = useSettingsStore((state) => state.emailAlwaysLightMode);
   const plainTextFont = useSettingsStore((state) => state.plainTextFont);
+  const attachmentActions = useSettingsStore((state) => state.attachmentActions);
   const reading = useMailReading({ wide: onCard });
   // No dark recolouring in a forced-colours mode: the browser maps the mail
   // to the user's colours itself.
@@ -873,7 +874,9 @@ export function ConversationEmailBody({
           rest behind "Show N more". Inline images stay in the body, so a
           message with only those has none. */}
       {renderConversationAttachments({
-         accountId, attachmentRow, attachmentsExpanded, blobClient, bodyStyle, canEditAttachment, canSaveToFiles,
+         accountId, attachmentRow, attachmentsExpanded, blobClient, bodyStyle, canEditAttachment,
+         // Its button can be turned off on Settings > Reading, as on the reader's tiles.
+         canSaveToFiles: canSaveToFiles && attachmentActions.includes('saveToFiles'),
          devices, editAccount, editAttachment, email, hiddenAttachments, mailAttachmentAction, onDownloadAttachment,
          openDecodedPart, phishingMarked, setAttachmentsExpanded, setSaveToFilesTarget, shownAttachments, source, t,
          visibleAttachments, wopiStatus,

@@ -2514,6 +2514,14 @@
         "label": "Nascondi le immagini inline dagli allegati",
         "description": "Le immagini incorporate nel corpo del messaggio non vengono elencate come allegati separati"
       },
+      "attachment_actions": {
+        "label": "Pulsanti degli allegati",
+        "description": "Scegli quali pulsanti mostra un allegato sopra il messaggio. Un clic sull'allegato lo apre comunque",
+        "download": "Scarica",
+        "save_to_files": "Salva in File",
+        "rename": "Rinomina",
+        "copy_as_file": "Copia come file"
+      },
       "attachment_image_previews": {
         "label": "Mostra anteprime delle immagini negli allegati",
         "description": "Mostra gli allegati immagine come miniature anziché con icone di file generiche"

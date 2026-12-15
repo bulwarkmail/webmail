@@ -2517,6 +2517,14 @@
         "label": "Hide inline images from attachments",
         "description": "Images embedded in the message body are not listed as separate attachments"
       },
+      "attachment_actions": {
+        "label": "Attachment buttons",
+        "description": "Choose which buttons an attachment above the message shows. A click on the attachment still opens it",
+        "download": "Download",
+        "save_to_files": "Save to Files",
+        "rename": "Rename",
+        "copy_as_file": "Copy as file"
+      },
       "attachment_image_previews": {
         "label": "Show image previews in attachments",
         "description": "Render image attachments as thumbnail cards instead of generic file icons"

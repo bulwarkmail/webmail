@@ -2514,6 +2514,14 @@
         "label": "Eingebettete Bilder in Anhangsliste ausblenden",
         "description": "Im Nachrichtentext eingebettete Bilder werden nicht als separate Anhänge aufgeführt"
       },
+      "attachment_actions": {
+        "label": "Schaltflächen an Anhängen",
+        "description": "Wählen Sie, welche Schaltflächen ein Anhang über der Nachricht zeigt. Ein Klick auf den Anhang öffnet ihn weiterhin",
+        "download": "Herunterladen",
+        "save_to_files": "In Dateien speichern",
+        "rename": "Umbenennen",
+        "copy_as_file": "Als Datei kopieren"
+      },
       "attachment_image_previews": {
         "label": "Bildvorschau in Anhängen anzeigen",
         "description": "Bildanhänge als Miniaturansichten statt als generische Dateisymbole anzeigen"

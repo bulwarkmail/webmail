@@ -2517,6 +2517,14 @@
         "label": "Skjul indlejrede billeder fra vedhæftninger",
         "description": "Billeder indlejret i beskedteksten vises ikke som separate vedhæftninger"
       },
+      "attachment_actions": {
+        "label": "Knapper på vedhæftninger",
+        "description": "Vælg hvilke knapper en vedhæftning over beskeden viser. Et klik på vedhæftningen åbner den stadig",
+        "download": "Download",
+        "save_to_files": "Gem i Filer",
+        "rename": "Omdøb",
+        "copy_as_file": "Kopiér som fil"
+      },
       "attachment_image_previews": {
         "label": "Vis billedforhåndsvisninger i vedhæftninger",
         "description": "Vis billedvedhæftninger som miniaturekort i stedet for generiske filikoner"

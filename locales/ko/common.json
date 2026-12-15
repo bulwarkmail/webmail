@@ -2514,6 +2514,14 @@
         "label": "첨부 파일 목록에서 인라인 이미지 숨기기",
         "description": "메시지 본문에 포함된 이미지는 별도의 첨부 파일로 표시되지 않습니다"
       },
+      "attachment_actions": {
+        "label": "첨부 파일 버튼",
+        "description": "메시지 위 첨부 파일에 표시할 버튼을 선택하세요. 첨부 파일을 클릭하면 계속 열립니다",
+        "download": "다운로드",
+        "save_to_files": "파일에 저장",
+        "rename": "이름 바꾸기",
+        "copy_as_file": "파일로 복사"
+      },
       "attachment_image_previews": {
         "label": "첨부 파일에 이미지 미리보기 표시",
         "description": "이미지 첨부 파일을 일반 파일 아이콘 대신 썸네일 카드로 표시합니다"

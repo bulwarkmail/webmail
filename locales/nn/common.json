@@ -2525,6 +2525,14 @@
         "label": "Gøym innebygde bilete frå vedlegga",
         "description": "Bilete som er innebygde i meldingsteksten, vert ikkje lista som eigne vedlegg"
       },
+      "attachment_actions": {
+        "label": "Knappar på vedlegg",
+        "description": "Vel kva knappar eit vedlegg over meldinga viser. Eit klikk på vedlegget opnar det framleis",
+        "download": "Last ned",
+        "save_to_files": "Lagre i Filer",
+        "rename": "Gi nytt namn",
+        "copy_as_file": "Kopier som fil"
+      },
       "attachment_image_previews": {
         "label": "Vis bilettilsyn i vedlegg",
         "description": "Vis biletvedlegg som miniatyrkort i staden for generiske filikon"

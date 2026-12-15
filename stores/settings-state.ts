@@ -178,6 +178,16 @@ export const ALL_HOVER_ACTIONS: { id: HoverAction; labelKey: string }[] = [
   { id: 'spam', labelKey: 'spam' },
 ];
 
+/** A button on an attachment tile above an open message. */
+export type AttachmentAction = 'download' | 'saveToFiles' | 'rename' | 'copyAsFile';
+
+export const ALL_ATTACHMENT_ACTIONS: { id: AttachmentAction; labelKey: string }[] = [
+  { id: 'download', labelKey: 'download' },
+  { id: 'saveToFiles', labelKey: 'save_to_files' },
+  { id: 'rename', labelKey: 'rename' },
+  { id: 'copyAsFile', labelKey: 'copy_as_file' },
+];
+
 export type DebugCategory = 'jmap' | 'calendar' | 'tasks' | 'auth' | 'filters' | 'email' | 'push' | 'contacts';
 
 export const ALL_DEBUG_CATEGORIES: { id: DebugCategory; labelKey: string }[] = [
@@ -528,6 +538,11 @@ export interface SettingsState extends AccessibilitySettings {
   // Render image attachments as thumbnail cards (preview the actual image
   // contents inside the chip) instead of generic file icons.
   attachmentImagePreviewsEnabled: boolean;
+
+  // The buttons an attachment tile above the message shows. Off, an action
+  // stays in the desktop app's right-click menu; a click on the tile still
+  // opens or downloads the file.
+  attachmentActions: AttachmentAction[];
 
   // Sidebar Apps
   sidebarApps: SidebarApp[];
@@ -890,6 +905,7 @@ export const DEFAULT_SETTINGS = {
   alwaysCollapseQuotes: false,
   showConversationInReader: true,
   attachmentImagePreviewsEnabled: true,
+  attachmentActions: ['download', 'saveToFiles', 'rename', 'copyAsFile'] as AttachmentAction[],
 
   // Sidebar Apps
   sidebarApps: [] as SidebarApp[],

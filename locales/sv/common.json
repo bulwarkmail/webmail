@@ -2532,6 +2532,14 @@
         "label": "Dölj infogade bilder från bilagor",
         "description": "Bilder som är inbäddade i meddelandetexten listas inte som separata bilagor"
       },
+      "attachment_actions": {
+        "label": "Knappar på bilagor",
+        "description": "Välj vilka knappar en bilaga ovanför meddelandet visar. Ett klick på bilagan öppnar den fortfarande",
+        "download": "Ladda ned",
+        "save_to_files": "Spara i Filer",
+        "rename": "Byt namn",
+        "copy_as_file": "Kopiera som fil"
+      },
       "attachment_image_previews": {
         "label": "Visa bildförhandsgranskningar bland bilagor",
         "description": "Visa bildbilagor som miniatyrkort i stället för allmänna filikoner"

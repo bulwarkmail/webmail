@@ -2517,6 +2517,14 @@
         "label": "Ascundeți imaginile încorporate din atașamente",
         "description": "Imaginile încorporate în corpul mesajului nu sunt listate ca atașamente separate"
       },
+      "attachment_actions": {
+        "label": "Butoanele atașamentelor",
+        "description": "Alegeți ce butoane afișează un atașament deasupra mesajului. Un clic pe atașament îl deschide în continuare",
+        "download": "Descarcă",
+        "save_to_files": "Salvează în Fișiere",
+        "rename": "Redenumește",
+        "copy_as_file": "Copiază ca fișier"
+      },
       "attachment_image_previews": {
         "label": "Afișați previzualizări ale imaginilor din atașamente",
         "description": "Afișați atașamentele de tip imagine sub formă de miniaturi, în loc de pictograme generice de fișiere"

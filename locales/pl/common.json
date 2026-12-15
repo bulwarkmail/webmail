@@ -2514,6 +2514,14 @@
         "label": "Ukryj obrazy osadzone z listy załączników",
         "description": "Obrazy osadzone w treści wiadomości nie są wyświetlane jako osobne załączniki"
       },
+      "attachment_actions": {
+        "label": "Przyciski załączników",
+        "description": "Wybierz, które przyciski pokazuje załącznik nad wiadomością. Kliknięcie załącznika nadal go otwiera",
+        "download": "Pobierz",
+        "save_to_files": "Zapisz w Plikach",
+        "rename": "Zmień nazwę",
+        "copy_as_file": "Kopiuj jako plik"
+      },
       "attachment_image_previews": {
         "label": "Pokaż podgląd obrazów w załącznikach",
         "description": "Wyświetlaj załączone obrazy jako miniatury zamiast ogólnych ikon plików"

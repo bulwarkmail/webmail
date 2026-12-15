@@ -2531,6 +2531,14 @@
         "label": "Skrij vstavljene slike med priponkami",
         "description": "Slike, vdelane v besedilo sporočila, niso navedene kot ločene priponke"
       },
+      "attachment_actions": {
+        "label": "Gumbi prilog",
+        "description": "Izberite, katere gumbe prikaže priloga nad sporočilom. Klik na prilogo jo še vedno odpre",
+        "download": "Prenesi",
+        "save_to_files": "Shrani v Datoteke",
+        "rename": "Preimenuj",
+        "copy_as_file": "Kopiraj kot datoteko"
+      },
       "attachment_image_previews": {
         "label": "Pokaži predoglede slik v priponkah",
         "description": "Slikovne priponke prikaži kot sličice namesto splošnih ikon datotek"
