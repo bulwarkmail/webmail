@@ -1061,8 +1061,13 @@ export const useFileStore = create<FileState>((set, get) => ({
       // or elsewhere, left the old one until the file was opened again.
       const { recentFiles } = get();
       const names = new Map(allNodes.filter(n => !inTrash.has(n.id)).map(n => [n.id, n.name]));
-      const prunedRecent = recentFiles.filter(r => names.has(r.id))
-        .map(r => (names.get(r.id) === r.name ? r : { ...r, name: names.get(r.id) ?? r.name }));
+      // Only what this listing covers: the own account's files are listed
+      // here, a shared account's only across accounts and only when it
+      // answered. A shared account that failed once lost its recent files.
+      const listedShares = new Set(allNodes.map(n => splitScopedId(n.id)?.accountId).filter(Boolean));
+      const listed = (id: string) => !isCrossAccountId(id) || listedShares.has(splitScopedId(id)?.accountId);
+      const prunedRecent = recentFiles.filter(r => !listed(r.id) || names.has(r.id))
+        .map(r => (!names.has(r.id) || names.get(r.id) === r.name ? r : { ...r, name: names.get(r.id) ?? r.name }));
       if (prunedRecent.length !== recentFiles.length || prunedRecent.some((r, i) => r !== recentFiles[i])) {
         keepOnDevice(RECENT_FILES_KEY, prunedRecent);
         set({ resources, allFolders, trashCount: trashed.length, recentFiles: prunedRecent, isLoading: false, hasListed: true });

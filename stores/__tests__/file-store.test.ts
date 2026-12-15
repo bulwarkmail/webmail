@@ -1101,6 +1101,29 @@ describe('file-store actions by id', () => {
     expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['r']);
   });
 
+  it("keeps a shared account's recent files when a listing doesn't cover that account", async () => {
+    const client = makeMockClient([file('r', 'report.txt', null)]);
+    Object.assign(client, {
+      // The other account answers, the owner's listing fails: it adds nothing.
+      listAllFileNodesAcrossAccounts: async () => [
+        { ...file('r', 'report.txt', null) },
+        { ...file('x', 'x.txt', null), id: 'other:x' },
+      ],
+    });
+    useFileStore.getState().initClient(client);
+    useFileStore.setState({ recentFiles: [
+      { name: 'plan.txt', id: 'owner:p', timestamp: 3 },
+      { name: 'gone.txt', id: 'other:gone', timestamp: 2 },
+      { name: 'report.txt', id: 'r', timestamp: 1 },
+    ] });
+    // The own account's listing says nothing about shared files.
+    await useFileStore.getState().navigate(null);
+    expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['owner:p', 'other:gone', 'r']);
+    // Across accounts: the other account answered and has no "gone" any more.
+    await useFileStore.getState().navigate('other:x', 'x');
+    expect(useFileStore.getState().recentFiles.map(r => r.id)).toEqual(['owner:p', 'r']);
+  });
+
   it('forgets a recent file', () => {
     useFileStore.setState({ recentFiles: [{ name: 'x', id: '1', timestamp: 1 }, { name: 'y', id: '2', timestamp: 2 }] });
     useFileStore.getState().removeRecentFile('1');
