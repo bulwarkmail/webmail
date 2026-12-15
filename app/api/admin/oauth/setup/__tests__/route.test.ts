@@ -188,7 +188,7 @@ describe('POST /api/admin/oauth/setup', () => {
     const res = await setup();
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe(
-      'This server runs a Stalwart older than 1.0.3. Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
+      'Bulwark needs Stalwart 1.0.3 or later. Update Stalwart, or use Bulwark 1.22 until then.',
     );
     expect(setCalls()).toEqual([]);
   });

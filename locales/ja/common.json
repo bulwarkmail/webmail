@@ -162,7 +162,7 @@
       "token_exchange_failed": "パスワードとコードは受け付けられましたが、メールサーバーがこのアプリのセッション開始を拒否しました。管理者に OAuth クライアントの設定を確認してもらってください。",
       "login_refused": "メールサーバーがコードを確認する前にこのサインインを拒否しました。OAuth クライアントの設定を確認するよう管理者に依頼してください。",
       "primary_sign_in_required": "先にメインのアカウントにサインインしてください。このサーバーは追加のアカウントとしてのみ追加できます。",
-      "server_too_old": "このサーバーでは 1.0.3 より古い Stalwart が動いています。Bulwark には Stalwart 1.0.3 以降が必要です。Stalwart を更新するか、それまでは Bulwark 1.22 をお使いください。"
+      "server_too_old": "Bulwark には Stalwart 1.0.3 以降が必要です。Stalwart を更新するか、それまでは Bulwark 1.22 をお使いください。"
     },
     "show_password": "パスワードを表示",
     "hide_password": "パスワードを隠す",

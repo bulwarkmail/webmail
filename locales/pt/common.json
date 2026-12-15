@@ -162,7 +162,7 @@
       "token_exchange_failed": "Sua senha e o código foram aceitos, mas o servidor de e-mail se recusou a iniciar uma sessão para este aplicativo. Peça ao administrador que verifique as configurações do cliente OAuth.",
       "login_refused": "O servidor de e-mail recusou este login antes de verificar o seu código. Peça ao administrador que verifique as configurações do cliente OAuth.",
       "primary_sign_in_required": "Inicie sessão primeiro na sua conta principal. Este servidor só pode ser adicionado como conta adicional.",
-      "server_too_old": "Este servidor usa uma versão do Stalwart anterior à 1.0.3. O Bulwark precisa do Stalwart 1.0.3 ou posterior. Atualize o Stalwart ou use o Bulwark 1.22 até lá."
+      "server_too_old": "O Bulwark precisa do Stalwart 1.0.3 ou posterior. Atualize o Stalwart ou use o Bulwark 1.22 até lá."
     },
     "show_password": "Mostrar senha",
     "hide_password": "Ocultar senha",

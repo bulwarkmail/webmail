@@ -162,7 +162,7 @@
       "token_exchange_failed": "비밀번호와 코드는 확인되었지만 메일 서버가 이 앱의 세션 시작을 거부했습니다. 관리자에게 OAuth 클라이언트 설정을 확인해 달라고 요청하세요.",
       "login_refused": "메일 서버가 코드를 확인하기 전에 이 로그인을 거부했습니다. 관리자에게 OAuth 클라이언트 설정을 확인해 달라고 요청하세요.",
       "primary_sign_in_required": "먼저 기본 계정에 로그인하세요. 이 서버는 추가 계정으로만 추가할 수 있어요.",
-      "server_too_old": "이 서버는 1.0.3보다 오래된 Stalwart를 실행합니다. Bulwark에는 Stalwart 1.0.3 이상이 필요합니다. Stalwart를 업데이트하거나 그때까지 Bulwark 1.22를 사용하세요."
+      "server_too_old": "Bulwark에는 Stalwart 1.0.3 이상이 필요합니다. Stalwart를 업데이트하거나 그때까지 Bulwark 1.22를 사용하세요."
     },
     "show_password": "비밀번호 표시",
     "hide_password": "비밀번호 숨기기",

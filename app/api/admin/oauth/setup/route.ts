@@ -283,7 +283,7 @@ async function stalwartFloor(creds: ServerCreds): Promise<'supported' | 'too_old
 }
 
 const STALWART_TOO_OLD =
-  'This server runs a Stalwart older than 1.0.3. Bulwark needs Stalwart 1.0.3 or later. '
+  'Bulwark needs Stalwart 1.0.3 or later. '
   + 'Update Stalwart, or use Bulwark 1.22 until then.';
 
 /**

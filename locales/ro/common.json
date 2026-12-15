@@ -162,7 +162,7 @@
       "token_exchange_failed": "Parola și codul au fost acceptate, dar serverul de e-mail a refuzat să pornească o sesiune pentru această aplicație. Cereți administratorului să verifice setările clientului OAuth.",
       "login_refused": "Serverul de e-mail a refuzat această autentificare înainte de a verifica codul. Cereți administratorului să verifice setările clientului OAuth.",
       "primary_sign_in_required": "Conectează-te mai întâi la contul principal. Acest server poate fi adăugat doar ca cont suplimentar.",
-      "server_too_old": "Acest server rulează o versiune Stalwart mai veche de 1.0.3. Bulwark are nevoie de Stalwart 1.0.3 sau mai nou. Actualizați Stalwart sau folosiți Bulwark 1.22 până atunci."
+      "server_too_old": "Bulwark are nevoie de Stalwart 1.0.3 sau mai nou. Actualizați Stalwart sau folosiți Bulwark 1.22 până atunci."
     },
     "show_password": "Afișează parola",
     "hide_password": "Ascunde parola",
