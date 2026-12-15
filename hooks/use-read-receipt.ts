@@ -215,7 +215,7 @@ export function useReadReceipt({ email, messageSource, client, identities, curre
     } finally {
       recordReceipt(receiptKey);
     }
-  }, [client, email, receiptKey, readReceiptRequestedBy, receiptIdentity, pickReceiptIdentity, t, tComposer, tNotifications, setMdnHandledLocally]);
+  }, [client, email, receiptKey, readReceiptRequestedBy, receiptIdentity, pickReceiptIdentity, t, tComposer, tNotes, tNotifications, setMdnHandledLocally]);
 
   const ignoreReadReceipt = useCallback(async () => {
     setMdnHandledLocally(true);
