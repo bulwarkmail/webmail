@@ -14,21 +14,29 @@ type Status = CalendarParticipant["participationStatus"];
 
 const owners = new WeakMap<IJMAPClient, Map<string, Promise<Principal | null>>>();
 
-/** The principal behind a shared account, asked once per client. */
-function loadAccountOwner(client: IJMAPClient, accountId: string): Promise<Principal | null> {
+/**
+ * The principals behind shared accounts, each asked once per client. The ones
+ * not asked yet go out in one Principal/get: one request per account filled
+ * the server's parallel-request limit on a calendar with many shared accounts.
+ */
+function loadAccountOwners(client: IJMAPClient, accountIds: readonly string[]): Promise<Array<Principal | null>> {
   let cache = owners.get(client);
   if (!cache) {
     cache = new Map();
     owners.set(client, cache);
   }
-  let owner = cache.get(accountId);
-  if (!owner) {
-    owner = client.getAccountOwners
-      ? client.getAccountOwners([accountId]).then((found) => found[accountId] ?? null).catch(() => null)
-      : Promise.resolve(null);
-    cache.set(accountId, owner);
+  const missing = accountIds.filter((id, index) => !cache.has(id) && accountIds.indexOf(id) === index);
+  if (missing.length > 0) {
+    const found = client.getAccountOwners
+      ? client.getAccountOwners(missing).catch(() => ({} as Record<string, Principal>))
+      : Promise.resolve({} as Record<string, Principal>);
+    for (const id of missing) cache.set(id, found.then((byId) => byId[id] ?? null));
   }
-  return owner;
+  return Promise.all(accountIds.map((id) => cache.get(id) ?? Promise.resolve(null)));
+}
+
+function loadAccountOwner(client: IJMAPClient, accountId: string): Promise<Principal | null> {
+  return loadAccountOwners(client, [accountId]).then(([owner]) => owner);
 }
 
 /**
@@ -129,8 +137,8 @@ export function useAccountOwners(client: IJMAPClient | null, calendars: readonly
     if (!client || !signature) return;
     let cancelled = false;
     const ids = signature.split("\n").map((line) => line.split("\t")[0]);
-    void Promise.all(ids.map((id) => loadAccountOwner(client, id).then((found) => [id, found] as const))).then((entries) => {
-      if (!cancelled) setPrincipals({ client, found: Object.fromEntries(entries) });
+    void loadAccountOwners(client, ids).then((found) => {
+      if (!cancelled) setPrincipals({ client, found: Object.fromEntries(ids.map((id, index) => [id, found[index]])) });
     });
     return () => { cancelled = true; };
   }, [client, signature]);

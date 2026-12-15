@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { AnswerBars, useAnswerView } from '../answer-bars';
+import { AnswerBars, useAccountOwners, useAnswerView } from '../answer-bars';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { CALENDAR_PRESETS } from '@/lib/jmap/share-rights';
@@ -89,5 +89,21 @@ describe('useAnswerView with the user invited too', () => {
     }
     render(createElement(Both));
     expect(await screen.findByTestId('targets')).toHaveTextContent('owner:alice:occ-2,self:own-2');
+  });
+});
+
+describe('useAccountOwners', () => {
+  it('asks for the owners of every shared account in one request', async () => {
+    const getAccountOwners = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { id, type: 'individual' as const, name: `${id}@example.org`, description: id.toUpperCase(), email: `${id}@example.org` }])));
+    const client = { getAccountOwners } as never;
+    const calendars = ['dave', 'erin', 'frank'].map((id) => ({ ...calendar, id: `${id}:b`, accountId: id, accountName: `${id}@example.org` })) as Calendar[];
+    function Owners() {
+      const owners = useAccountOwners(client, calendars);
+      return createElement('div', { 'data-testid': 'owners' }, [...owners.values()].map((owner) => owner.name).join(','));
+    }
+    render(createElement(Owners));
+    expect(await screen.findByTestId('owners')).toHaveTextContent('DAVE,ERIN,FRANK');
+    expect(getAccountOwners).toHaveBeenCalledTimes(1);
+    expect(getAccountOwners).toHaveBeenCalledWith(['dave', 'erin', 'frank']);
   });
 });
