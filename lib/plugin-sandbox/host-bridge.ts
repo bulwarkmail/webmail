@@ -761,7 +761,6 @@ export class SandboxInstance {
     });
   }
 
-  /** Push a new resolved theme so the slot iframe re-injects its theme CSS. */
   /** "No downloads" turned on or off: the frame's runtime refuses saving pictures, or stops. */
   setNoDownloads(noDownloads: boolean): void {
     if (this.destroyed) return;
@@ -773,6 +772,7 @@ export class SandboxInstance {
     this.send({ type: 'device-policy', noDownloads });
   }
 
+  /** Push a new resolved theme so the slot iframe re-injects its theme CSS. */
   setTheme(theme: ThemeSnapshot): void {
     if (this.destroyed) return;
     // Before init the frame is not listening yet and the message was lost,
