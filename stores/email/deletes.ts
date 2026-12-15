@@ -50,30 +50,79 @@ export function findTrashMailbox(
   });
 }
 
+/** The folders a delete destroys in, of one account: by role, never by name. */
+export interface DestroyingFolders {
+  /** The ids (and server ids) of the account's folders with the Trash role. */
+  trash: readonly string[];
+  /** The ids (and server ids) of the account's folders with the Junk role. */
+  junk: readonly string[];
+}
+
 /**
- * Whether deleting this message destroys it rather than moving it to the
- * Trash, decided by where the message itself is, never by the folder on
- * screen: a search made in Trash can list a conversation's Inbox and Sent
- * copies beside its Trash one, and the view's "permanent" destroyed them
- * all. A message in its own account's Trash, or in its Junk when the user
- * chose to delete spam for good, is destroyed; so is every message when
- * the "Delete action" setting says "Delete permanently". Anything else, and
- * a message whose folders can't be told, goes to the Trash.
+ * Whether Delete destroys a message rather than moving it to the Trash, from
+ * nothing but the message's own folders, its account's Trash and Junk (by
+ * role) and the two settings; never the folder on screen.
+ *
+ * The "Delete permanently" setting destroys every message. Otherwise a
+ * message is destroyed only when every folder it is in is that account's
+ * Trash, or its Junk with "Permanently delete spam" on. A message that is
+ * also in another folder (a copy made with "Copy to folder", or left by an
+ * IMAP client's COPY without expunge) is never destroyed, nor one with no
+ * folders. A folder named like a trash but without the role is no Trash: a
+ * name is not a role.
  */
+export function destroysOnDelete(
+  folderIds: readonly string[],
+  account: DestroyingFolders,
+  settings: { deleteAction: string; permanentlyDeleteJunk: boolean },
+): boolean {
+  if (settings.deleteAction === 'permanent') return true;
+  if (folderIds.length === 0) return false;
+  const destroying = new Set([...account.trash, ...(settings.permanentlyDeleteJunk ? account.junk : [])]);
+  return folderIds.every((id) => destroying.has(id));
+}
+
+/** The message's account's Trash and Junk, by role, as destroysOnDelete takes them. */
+export function destroyingFoldersOf(email: Email, client: IJMAPClient): { folders: DestroyingFolders; mailboxes: Mailbox[]; accountId: string | undefined } | null {
+  let mailboxes: Mailbox[];
+  let accountId: string | undefined;
+  try {
+    ({ mailboxes, accountId } = resolveEmailActionContext(email, client));
+  } catch {
+    return null;
+  }
+  const own = mailboxes.filter((mb) => (accountId ? mb.accountId === accountId : !mb.isShared));
+  const ids = (role: string) => own.filter((mb) => mb.role === role).flatMap((mb) => [mb.id, ...(mb.originalId ? [mb.originalId] : [])]);
+  return { folders: { trash: ids('trash'), junk: ids('junk') }, mailboxes, accountId };
+}
+
+/** The ids of the folders a message is in. */
+export function folderIdsOf(email: Pick<Email, 'mailboxIds'>): string[] {
+  return Object.keys(email.mailboxIds ?? {}).filter((id) => email.mailboxIds![id]);
+}
+
+/** destroysOnDelete for a message in the store: its account's folders, the settings as they are. */
 export function deleteDestroys(email: Email, client: IJMAPClient): boolean {
   const settings = useSettingsStore.getState();
   if (settings.deleteAction === 'permanent') return true;
-  let folders: Mailbox[];
-  let accountId: string | undefined;
-  try {
-    ({ mailboxes: folders, accountId } = resolveEmailActionContext(email, client));
-  } catch {
-    return false;
-  }
-  const trash = findTrashMailbox(folders, { accountId });
-  if (trash && inAccountFolder(email, trash)) return true;
-  if (!settings.permanentlyDeleteJunk) return false;
-  return folders.some((mb) => mb.role === 'junk' && (accountId ? mb.accountId === accountId : !mb.isShared) && inAccountFolder(email, mb));
+  const found = destroyingFoldersOf(email, client);
+  if (!found) return false;
+  return destroysOnDelete(folderIdsOf(email), found.folders, settings);
+}
+
+/**
+ * A message Delete takes out of the Trash or Junk shown rather than
+ * destroying it: it is in that folder and in another one too. The user
+ * deleted what they see there; the copy in the other folder isn't theirs to
+ * lose unasked, and moving it "to the Trash" would leave it in the Trash they
+ * are looking at. Undefined when the message isn't such a one.
+ */
+export function folderToLeaveOnDelete(email: Email, client: IJMAPClient, shown: Mailbox | undefined): Mailbox | undefined {
+  const settings = useSettingsStore.getState();
+  if (!shown || settings.deleteAction === 'permanent') return undefined;
+  if (!(shown.role === 'trash' || (shown.role === 'junk' && settings.permanentlyDeleteJunk))) return undefined;
+  if (!inAccountFolder(email, shown) || folderIdsOf(email).length < 2) return undefined;
+  return deleteDestroys(email, client) ? undefined : shown;
 }
 
 // Deleting in this folder destroys the mail rather than moving it to the

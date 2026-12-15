@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { emailKeyFor } from '@/lib/thread-utils';
-import { clearAllHooks } from '@/lib/plugin-hooks';
+import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
@@ -28,8 +28,12 @@ const message = (id: string, where: string): Email => ({
   receivedAt: '2026-10-01T00:00:00Z', size: 1, hasAttachment: false,
 } as Email);
 
+// The group account's folders as its server names them (raw ids).
+const GROUP_RAW: Mailbox[] = [];
 let client: JMAPClient;
 let sets: Args[];
+// The server refuses every destroy.
+let refuseDestroy = false;
 
 function view(folderId: string, emails: Email[]) {
   useEmailStore.setState({
@@ -44,14 +48,18 @@ const trashed = () => sets.flatMap((s) => Object.entries(s.update ?? {}).filter(
 beforeEach(() => {
   clearAllHooks();
   sets = [];
+  refuseDestroy = false;
   client = JMAPClient.withBearer(SERVER, 'synthetic', 'me@example.invalid');
   Object.assign(client, { accountId: 'c', apiUrl: `${SERVER}/jmap` });
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as { methodCalls: [string, Args, string][] };
     const methodResponses = body.methodCalls.map(([method, args, tag]) => {
-      if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: FOLDERS }, tag];
+      if (method === 'Mailbox/get') return [method, { accountId: args.accountId, list: args.accountId === 'd' ? GROUP_RAW : useEmailStore.getState().mailboxes }, tag];
       if (method === 'Email/set') {
         sets.push(args);
+        if (refuseDestroy && args.destroy) {
+          return [method, { accountId: args.accountId, notDestroyed: Object.fromEntries(args.destroy.map((id) => [id, { type: 'forbidden', description: 'Not allowed' }])) }, tag];
+        }
         return [method, {
           accountId: args.accountId, destroyed: args.destroy,
           updated: args.update && Object.fromEntries(Object.keys(args.update).map((id) => [id, null])),
@@ -128,6 +136,69 @@ describe('a delete decides by where each message is', () => {
     expect(destroyed()).toEqual([]);
     expect(sets.some((s) => s.update?.opened?.mailboxIds?.trash)).toBe(true);
   });
+
+  it('never takes a shared account\'s Trash in the sidebar for the own account\'s', async () => {
+    // A group's Trash shown among the own folders, whose server id is the
+    // own "work" folder's.
+    const groupTrash = { ...folder('d:work', 'trash'), accountId: 'd', isShared: true, originalId: 'work' } as Mailbox;
+    useEmailStore.setState({ mailboxes: [...FOLDERS, groupTrash] } as never);
+    view('work', [message('at-work', 'work')]);
+    await useEmailStore.getState().batchDelete(client);
+    expect(destroyed()).toEqual([]);
+    expect(trashed()).toEqual(['at-work']);
+  });
+});
+
+describe('a message in Trash or Junk and in another folder too', () => {
+  const both = () => ({ ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email);
+  const takenOut = () => sets.flatMap((s) => Object.entries(s.update ?? {}).filter(([, patch]) => (patch as Record<string, unknown>)['mailboxIds/trash'] === null).map(([id]) => id)).sort();
+
+  it('deleted in Trash: leaves Trash and stays in the Inbox, never destroyed', async () => {
+    view('trash', [both(), message('only', 'trash')]);
+    await useEmailStore.getState().batchDelete(client);
+    expect(destroyed()).toEqual(['only']);
+    expect(takenOut()).toEqual(['both']);
+    expect(trashed()).toEqual([]);
+    expect(useEmailStore.getState().emails).toEqual([]);
+  });
+
+  it('deleted in the Inbox: moved to Trash as any other', async () => {
+    view('inbox', [both()]);
+    await useEmailStore.getState().batchDelete(client);
+    expect(destroyed()).toEqual([]);
+    expect(takenOut()).toEqual([]);
+    expect(trashed()).toEqual(['both']);
+  });
+
+  it('the reader takes it out of the Trash on screen only', async () => {
+    const opened = both();
+    view('trash', [opened]);
+    useEmailStore.setState({ selectedEmail: opened, selectedEmailKeys: new Set() });
+    await useEmailStore.getState().deleteEmail(client, 'both', true, emailKeyFor(opened));
+    expect(destroyed()).toEqual([]);
+    expect(takenOut()).toEqual(['both']);
+  });
+});
+
+describe('a delete that destroys some and moves others', () => {
+  const mixed = () => [message('in-trash', 'trash'), message('in-inbox', 'inbox')];
+
+  it('moves nothing when a plugin stops the destroy', async () => {
+    emailHooks.onBeforeEmailDelete.register('veto', ({ permanent }) => !permanent);
+    view('trash', mixed());
+    expect(await useEmailStore.getState().batchDelete(client)).toBe(false);
+    expect(sets).toEqual([]);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['in-trash', 'in-inbox']);
+  });
+
+  it('moves nothing when the server refuses the destroy, and says why', async () => {
+    refuseDestroy = true;
+    view('trash', mixed());
+    expect(await useEmailStore.getState().batchDelete(client)).toBe(false);
+    expect(trashed()).toEqual([]);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['in-trash', 'in-inbox']);
+    expect(useEmailStore.getState().error).toBeTruthy();
+  });
 });
 
 describe('for any mix of folders', () => {
@@ -139,20 +210,58 @@ describe('for any mix of folders', () => {
       return state / 2147483648;
     };
   }
-  const WHERE = ['inbox', 'sent', 'drafts', 'junk', 'trash', 'work'];
+  const pick = <T,>(next: () => number, list: readonly T[]) => list[Math.floor(next() * list.length)];
 
-  it.each([false, true])('no id outside Trash or Junk ever reaches the destroy call (permanently delete spam: %s)', async (junkForGood) => {
-    const next = random(junkForGood ? 7 : 3);
-    for (let round = 0; round < 60; round++) {
+  // A second account (a group's), reached through the same login, whose
+  // folders' server ids repeat the own account's: its Inbox's raw id is
+  // "trash". A message of it judged against the own account's Trash is never
+  // destroyed.
+  const groupFolder = (raw: string, role: string | undefined): Mailbox => ({
+    ...folder(`d:${raw}`, role), accountId: 'd', isShared: true, originalId: raw,
+  } as Mailbox);
+  const GROUP = [groupFolder('trash', 'inbox'), groupFolder('inbox', 'sent'), groupFolder('djunk', 'junk'), groupFolder('dtrash', 'trash')];
+  GROUP_RAW.splice(0, GROUP_RAW.length, ...GROUP.map((f) => ({ ...f, id: f.originalId!, originalId: undefined }) as Mailbox));
+  const OWN_WHERE = ['inbox', 'sent', 'drafts', 'junk', 'trash', 'work'];
+  const GROUP_WHERE = ['trash', 'inbox', 'djunk', 'dtrash'];
+  // Without a Trash role: a folder only named like one.
+  const NO_TRASH_ROLE = FOLDERS.map((f) => (f.role === 'trash' ? { ...f, name: 'Deleted Items', role: undefined } : f));
+
+  /** What the rule says, worked out apart from the app's code. */
+  function destroys(email: Email, ownFolders: Mailbox[], settings: { deleteAction: string; permanentlyDeleteJunk: boolean }): boolean {
+    if (settings.deleteAction === 'permanent') return true;
+    const own = email.sourceAccountId === 'd' ? GROUP : ownFolders;
+    const raw = (f: Mailbox) => f.originalId ?? f.id;
+    const destroying = new Set(own.filter((f) => f.role === 'trash' || (settings.permanentlyDeleteJunk && f.role === 'junk')).map(raw));
+    const ids = Object.keys(email.mailboxIds);
+    return ids.length > 0 && ids.every((id) => destroying.has(id));
+  }
+
+  it.each([
+    ['own Trash by role', 3, FOLDERS],
+    ['no Trash role', 5, NO_TRASH_ROLE],
+  ] as const)('destroys exactly the messages whose every folder is their own account\'s Trash or Junk (%s)', async (_name, seed, ownFolders) => {
+    const next = random(seed);
+    useEmailStore.setState({ mailboxes: ownFolders, accountMailboxes: { 'me|d': GROUP } } as never);
+    for (let round = 0; round < 80; round++) {
       sets = [];
-      useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: junkForGood } as never);
+      const settings = { deleteAction: pick(next, ['trash', 'trash-and-read', 'permanent']), permanentlyDeleteJunk: next() < 0.5 };
+      useSettingsStore.setState(settings as never);
       const size = 1 + Math.floor(next() * 6);
-      const emails = Array.from({ length: size }, (_, i) => message(`m${round}-${i}`, WHERE[Math.floor(next() * WHERE.length)]));
-      view(WHERE[Math.floor(next() * WHERE.length)], emails);
+      const emails = Array.from({ length: size }, (_, i) => {
+        const group = next() < 0.4;
+        const where = group ? GROUP_WHERE : OWN_WHERE;
+        const count = 1 + Math.floor(next() * 3);
+        const mailboxIds = Object.fromEntries(Array.from({ length: count }, () => [pick(next, where), true]));
+        return {
+          ...message(`m${round}-${i}`, 'inbox'), mailboxIds,
+          ...(group ? { sourceClientAccountId: 'me', sourceAccountId: 'd' } : {}),
+        } as Email;
+      });
+      view(pick(next, ownFolders).id, emails);
       await useEmailStore.getState().batchDelete(client);
-      const destroyable = new Set(emails.filter((e) => e.mailboxIds.trash || (junkForGood && e.mailboxIds.junk)).map((e) => e.id));
-      for (const id of destroyed()) expect(destroyable.has(id), `round ${round}: ${id}`).toBe(true);
-      expect(destroyed()).toEqual([...destroyable].sort());
+      const expected = emails.filter((e) => destroys(e, ownFolders, settings)).map((e) => `${e.sourceAccountId ?? 'c'}:${e.id}`).sort();
+      const got = sets.flatMap((s) => (s.destroy ?? []).map((id) => `${s.accountId}:${id}`)).sort();
+      expect(got, `round ${round} (${JSON.stringify(settings)}): ${JSON.stringify(emails.map((e) => [e.sourceAccountId ?? 'c', Object.keys(e.mailboxIds)]))}`).toEqual(expected);
     }
   });
 });
