@@ -173,3 +173,17 @@ describe('the account a picture follows', () => {
     expect(out).toContain('data-cid="x"');
   });
 });
+
+describe('an attachment chip\'s thumbnail', () => {
+  it('is never a drag source of its own: the chip is', async () => {
+    const { ReaderAttachments } = await import('@/components/email/reader-attachments');
+    const item = { id: 'i', name: 'photo.png', type: 'image/png', size: 10, blobId: 'b' };
+    const { container } = render(
+      <ReaderAttachments attachments={[item]} thumbUrls={{ i: 'blob:thumb' }} opensPreview={() => true} onOpen={() => {}}
+        onDownload={() => {}} onDownloadAll={() => {}} downloadingAll={false} downloadsOff={false} />,
+    );
+    const img = container.querySelector('img[src="blob:thumb"]');
+    expect(img).not.toBeNull();
+    expect(img!.getAttribute('draggable')).toBe('false');
+  });
+});

@@ -59,3 +59,14 @@ describe('plugin avatars (Gravatar and the like)', () => {
     expect(container.textContent).toBe('ZO');
   });
 });
+
+// Review 16, finding 3: a row dragged by its avatar must drag the row, not
+// the image file (Firefox takes the deepest draggable element as the source).
+describe('the avatar picture', () => {
+  it('is never a drag source of its own', () => {
+    const { container } = render(<div>{PEOPLE.map((email) => <Avatar key={email} name={email} email={email} />)}</div>);
+    const imgs = [...container.querySelectorAll('img')];
+    expect(imgs.length).toBeGreaterThan(0);
+    expect(imgs.map((img) => img.getAttribute('draggable'))).toEqual(imgs.map(() => 'false'));
+  });
+});

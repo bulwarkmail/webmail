@@ -377,6 +377,9 @@ export function Avatar({ name, email, contactPhoto, size = "md", className, disa
           src={imgSrc}
           alt=""
           className="w-full h-full object-cover"
+          // A row dragged by its avatar drags the row, never the image file
+          // (Firefox takes the deepest draggable element).
+          draggable={false}
           onError={handleImgError}
           // /api/favicon and /api/bimi return a 1x1 transparent PNG (HTTP 200)
           // when there is no icon, to avoid spamming the DevTools console with

@@ -357,7 +357,8 @@ function CopyAsFileButton({ copy }: { copy: () => Promise<boolean> }) {
 
 function AttachmentThumb({ attachment, url, label }: { attachment: ReaderAttachmentItem; url?: string; label: string }) {
   if (url) {
-    return <img src={url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-md bg-muted object-cover" />;
+    // The chip is the drag source: its thumbnail never goes out as an image file.
+    return <img src={url} alt="" loading="lazy" draggable={false} className="h-10 w-10 shrink-0 rounded-md bg-muted object-cover" />;
   }
   const { icon: Icon, className } = attachmentIcon(attachment.type, attachment.name);
   return (
