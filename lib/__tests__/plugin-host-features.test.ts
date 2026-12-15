@@ -18,6 +18,7 @@ import {
   snapshotHostFeatures,
 } from '@/lib/plugin-sandbox/host-features';
 import { assistantFeatures } from '@/lib/plugin-sandbox/assistant';
+import { markTestHostMessage } from './helpers/host-message';
 
 /** The AI assistant's flags (lib/plugin-sandbox/assistant) come on top, as `plugin` sees them; their own tests check them. */
 const withAssistant = (core: Record<string, boolean>, plugin?: never) => ({ ...core, ...assistantFeatures(plugin), teamMailboxes: false, fileSearchResults: true });
@@ -118,7 +119,7 @@ const HOST_ORIGIN = window.location.origin;
 function post(source: unknown, origin: string, data: unknown): void {
   const ev = new MessageEvent('message', { data, origin });
   Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(ev);
+  window.dispatchEvent(markTestHostMessage(ev));
 }
 
 describe('api.host in the sandbox runtime', () => {

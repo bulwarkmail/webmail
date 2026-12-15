@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
+import { markTestHostMessage } from './helpers/host-message';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -16,7 +17,7 @@ const HOST_ORIGIN = window.location.origin;
 function post(source: unknown, data: unknown): void {
   const ev = new MessageEvent('message', { data, origin: HOST_ORIGIN });
   Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(ev);
+  window.dispatchEvent(markTestHostMessage(ev));
 }
 
 describe('the assistant flags in the sandbox runtime', () => {

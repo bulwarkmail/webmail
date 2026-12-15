@@ -394,6 +394,13 @@ export type HostToSandbox =
 export const SANDBOX_PATH = '/plugin-sandbox';
 
 /**
+ * Marks a hand-made host message in tests (lib/__tests__/helpers/host-message.ts).
+ * The runtime reads it only while NODE_ENV is "test"; the sandbox build
+ * defines NODE_ENV as "production", so a shipped frame never does.
+ */
+export const TEST_HOST_MESSAGE = Symbol.for('bulwark.test.host-message');
+
+/**
  * Path used for the privileged (same-origin) sandbox iframe `src`. A distinct
  * route so the iframe gets `allow-same-origin` (real WebCrypto + IndexedDB)
  * while keeping the same CSP relaxations as the untrusted sandbox. Matched in

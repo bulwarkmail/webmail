@@ -12,6 +12,7 @@ import { render, cleanup } from '@testing-library/react';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { usePolicyStore } from '@/stores/policy-store';
+import { markTestHostMessage } from './helpers/host-message';
 
 function setNoDownloads(on: boolean) {
   const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noDownloads: on } } };
@@ -49,7 +50,7 @@ const HOST_ORIGIN = window.location.origin;
 function post(source: unknown, data: unknown): void {
   const ev = new MessageEvent('message', { data, origin: HOST_ORIGIN });
   Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(ev);
+  window.dispatchEvent(markTestHostMessage(ev));
 }
 
 function refused(element: Element, type: 'contextmenu' | 'dragstart'): boolean {
@@ -92,6 +93,13 @@ describe('the slot frame\'s runtime', () => {
     expect(refused(picture, 'contextmenu')).toBe(true);
     expect(refused(picture, 'dragstart')).toBe(true);
     expect(Array.from(document.head.querySelectorAll('style'), (s) => s.textContent).join('')).toContain('-webkit-user-drag:none!important');
+
+    // The plugin's own code fires a 'device-policy' message at its window,
+    // naming the host as source and origin: not a real postMessage, ignored.
+    const forged = new MessageEvent('message', { data: { type: 'device-policy', noDownloads: false }, origin: HOST_ORIGIN });
+    Object.defineProperty(forged, 'source', { value: hostWindow });
+    window.dispatchEvent(forged);
+    expect(refused(picture, 'dragstart')).toBe(true);
 
     post(hostWindow, { type: 'device-policy', noDownloads: false });
     expect(refused(picture, 'dragstart')).toBe(false);

@@ -17,6 +17,7 @@ import { render, cleanup } from '@testing-library/react';
 import { generateCompositeKeyPair, signComposite } from '@/lib/pqc/signature';
 import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { statementText } from '@/lib/plugin-sandbox/bundle-statement';
+import { markTestHostMessage } from './helpers/host-message';
 
 const HOST_ORIGIN = window.location.origin;
 const ATTACKER_ORIGIN = 'https://attacker.example';
@@ -45,7 +46,7 @@ function post(source: unknown, origin: string, data: unknown): void {
   // jsdom only accepts real Window objects in the constructor's `source`;
   // override the prototype getter on the instance instead.
   Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(ev);
+  window.dispatchEvent(markTestHostMessage(ev));
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));

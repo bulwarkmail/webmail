@@ -27,7 +27,7 @@ import type {
   SlotInit,
   RegionalSnapshot,
 } from './protocol';
-import { BUNDLE_KEY_META, HOST_ORIGIN_META } from './protocol';
+import { BUNDLE_KEY_META, HOST_ORIGIN_META, TEST_HOST_MESSAGE } from './protocol';
 import { themeSnapshotToCSS, type ThemeSnapshot } from './host-theme';
 import { backgroundReactDom, backgroundUiKit } from './ui-kit/background-kit';
 import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent } from './ui-kit/floating-dropdown-bridge';
@@ -1827,6 +1827,11 @@ function handleHostMessage(ev: MessageEvent): void {
   // Both were bound by `resolveHost` before this listener was installed; a
   // message never establishes them (GHSA-96cx-gx36-3g79).
   if (!parentWindow || !parentOrigin) return;
+  // A real postMessage is trusted; a MessageEvent the plugin's code makes
+  // and dispatches at this window is not, whatever source and origin it
+  // names (it could turn the frame's "No downloads" off). Tests mark their
+  // hand-made messages instead (TEST_HOST_MESSAGE), read only in a test run.
+  if (!ev.isTrusted && !(process.env.NODE_ENV === 'test' && (ev as unknown as Record<symbol, unknown>)[TEST_HOST_MESSAGE] === true)) return;
   if (ev.source !== parentWindow) return;
   if (ev.origin !== parentOrigin) return;
 

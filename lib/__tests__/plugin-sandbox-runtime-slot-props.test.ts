@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, cleanup, screen, waitFor } from '@testing-library/react';
+import { markTestHostMessage } from './helpers/host-message';
 
 const HOST_ORIGIN = window.location.origin;
 
@@ -21,7 +22,7 @@ const hooks = globalThis as { __slotRendered?: (props: unknown) => void };
 function post(source: unknown, origin: string, data: unknown): void {
   const ev = new MessageEvent('message', { data, origin });
   Object.defineProperty(ev, 'source', { value: source });
-  window.dispatchEvent(ev);
+  window.dispatchEvent(markTestHostMessage(ev));
 }
 
 let hostWindow: { postMessage: ReturnType<typeof vi.fn> };
