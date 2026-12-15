@@ -301,6 +301,29 @@ describe('Files on this computer settings page', () => {
     useAuthStore.setState({ client: null });
   });
 
+  it("offers no folders of the account shown before when another one was picked while they loaded", async () => {
+    let releaseFolders: () => void = () => {};
+    const listAllFileNodes = vi.fn(() => new Promise((resolve) => {
+      releaseFolders = () => resolve([{ id: 'n-proj', name: 'Projects', parentId: null, blobId: null }]);
+    }));
+    const client = { listAllFileNodes };
+    const connected = useAuthStore.getState().getAllConnectedClients;
+    useAuthStore.setState({
+      client: client as never, activeAccountId: 'acc',
+      getAllConnectedClients: () => new Map([['acc', client], ['acc2', { listAllFileNodes: vi.fn(async () => []) }]]) as never,
+    });
+    setup({ roots: [], accounts: [{ id: 'acc', label: 'ann@example.org' }, { id: 'acc2', label: 'bob@example.org' }] });
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole('button', { name: 'Add folder…' }));
+      fireEvent.change(within(screen.getByTestId('files-sync-account')).getByRole('combobox', { name: 'Files of' }), { target: { value: 'acc2' } });
+      await act(async () => { releaseFolders(); await Promise.resolve(); });
+      expect(screen.queryByRole('dialog', { name: 'Which folder in Files?' })).toBeNull();
+    } finally {
+      useAuthStore.setState({ client: null, getAllConnectedClients: connected });
+    }
+  });
+
   it('says why a folder could not be added, and nothing when the picker was closed', async () => {
     useAuthStore.setState({ client: { listAllFileNodes: vi.fn(async () => [{ id: 'n-proj', name: 'Projects', parentId: null, blobId: null }]) } as never, activeAccountId: 'acc' });
     setup({ roots: [] });

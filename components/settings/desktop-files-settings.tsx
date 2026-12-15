@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, type AppIcon, Upload, Download, ClearAll, Folder,
@@ -361,9 +361,18 @@ function FoldersSection() {
 
   const folderRoots = roots.filter((r) => r.kind === "folder" && (!account || r.account === account));
 
+  // The account shown when the folders arrive: another one picked meanwhile
+  // must not be offered the first one's folders (a pick adds it under the
+  // account on screen).
+  const accountRef = useRef(account);
+  accountRef.current = account;
   const showFiles = () => {
+    const forAccount = account;
     setLoading(true);
-    loadFolders(account).then(setFolders, () => setError("folders.load_failed")).finally(() => setLoading(false));
+    loadFolders(forAccount).then(
+      (list) => { if (accountRef.current === forAccount) setFolders(list); },
+      () => { if (accountRef.current === forAccount) setError("folders.load_failed"); },
+    ).finally(() => setLoading(false));
   };
   const openPicker = () => {
     setError(null);
