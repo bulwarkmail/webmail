@@ -23,6 +23,7 @@ import {
   type ScrollWindowViewProps,
 } from "@/lib/calendar-scroll-window";
 import { usePrintStore } from "@/stores/print-store";
+import { isTeamView } from "@/lib/team-availability";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 import type { useCalendarViewMode } from "@/components/calendar/use-calendar-view-mode";
@@ -46,6 +47,8 @@ export function useCalendarNavigation(
       case "day": return jumpTo(addDays(base, step));
       // A phone's agenda pages by the week of its strip.
       case "agenda": return jumpTo(isMobile ? addWeeks(base, step) : addMonths(base, step));
+      case "team-week": return jumpTo(addWeeks(base, step));
+      case "team-month": return jumpTo(addMonths(base, step));
       case "tasks": return;
     }
   }, [normalizedViewMode, selectedDate, visibleDate, jumpTo, isMobile]);
@@ -65,8 +68,8 @@ export function useCalendarNavigation(
   const later = useTimeoutWhileMounted();
   const handleTouchEnd = useCallback((e: ReactTouchEvent) => {
     if (!touchStartRef.current || !isMobile) return;
-    // Week and day views scroll sideways themselves, skip swipe navigation
-    if (normalizedViewMode === 'week' || normalizedViewMode === 'day') { touchStartRef.current = null; return; }
+    // Week, day and Team views scroll sideways themselves, skip swipe navigation
+    if (normalizedViewMode === 'week' || normalizedViewMode === 'day' || isTeamView(normalizedViewMode)) { touchStartRef.current = null; return; }
     const touch = e.changedTouches[0];
     const dx = touch.clientX - touchStartRef.current.x;
     const dy = touch.clientY - touchStartRef.current.y;
@@ -201,7 +204,8 @@ export function useCalendarWindow(
     () => ({ weekStartsOn, monthGridDays: (date) => monthGridDaysRef.current(date) }),
     [weekStartsOn],
   );
-  const scrollMode: ScrollViewMode | null = normalizedViewMode === "tasks" ? null : normalizedViewMode;
+  // Tasks and the Team view show no events.
+  const scrollMode: ScrollViewMode | null = normalizedViewMode === "tasks" || isTeamView(normalizedViewMode) ? null : normalizedViewMode;
   const [focus, setFocus] = useState<CalendarFocus>(() => ({ date: selectedDate, nonce: 0 }));
   const [visibleDate, setVisibleDate] = useState<Date | null>(null);
   const [scrollWindowState, setScrollWindowState] = useState<ScrollWindowState>(

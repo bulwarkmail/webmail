@@ -4,6 +4,7 @@ import { readStored, writeStored, type StoredFormat } from "@/hooks/use-persiste
 import { useEffect, useCallback, useRef } from "react";
 import { useCalendarStore, isCalendarViewMode } from "@/stores/calendar-store";
 import type { CalendarViewMode } from "@/stores/calendar/types";
+import { isTeamView } from "@/lib/team-availability";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 
@@ -23,15 +24,19 @@ function readPhoneView(tasksAppOn: boolean): CalendarViewMode {
 }
 
 export function useCalendarViewMode(
-  { tasksSurface, linkSegments, router, isMobile }: ReturnType<typeof useCalendarShell>,
+  { tasksSurface, linkSegments, router, isMobile, client }: ReturnType<typeof useCalendarShell>,
   { viewMode, storeSetViewMode, showViewMode, enableCalendarTasks, showTasksApp,
     tasksPolicyEnabled }: ReturnType<typeof useCalendarData>,
 ) {
   const tasksAppOn = enableCalendarTasks && showTasksApp && tasksPolicyEnabled;
   const storedViewMode = isCalendarViewMode(viewMode) ? viewMode : "month";
+  // The Team view needs free/busy from the server (#1878).
+  const teamViewAvailable = !!client?.supportsAvailability?.() && !!client.getPrincipalsAvailability;
   const normalizedViewMode: CalendarViewMode = tasksSurface
     ? "tasks"
-    : tasksAppOn && storedViewMode === "tasks" ? "month" : storedViewMode;
+    : (tasksAppOn && storedViewMode === "tasks") || (!teamViewAvailable && isTeamView(storedViewMode))
+      ? "month"
+      : storedViewMode;
   // A view picked here: the calendar's views stay in the calendar, the task
   // list opens in the Tasks app while that has its own icon.
   const setViewMode = useCallback((mode: CalendarViewMode) => {
@@ -73,5 +78,5 @@ export function useCalendarViewMode(
     }
   }, [isMobile, tasksSurface, linkSegments, showViewMode, tasksAppOn]);
 
-  return { tasksAppOn, normalizedViewMode, setViewMode };
+  return { tasksAppOn, teamViewAvailable, normalizedViewMode, setViewMode };
 }

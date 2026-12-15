@@ -5133,6 +5133,8 @@
       "week_hint": "Hafta (w)",
       "day_hint": "Gün (d)",
       "agenda_hint": "Gündem (a)",
+      "team_week": "Ekip haftası",
+      "team_month": "Ekip ayı",
       "tasks": "Görevler",
       "tasks_hint": "Görevler (k)"
     },
@@ -5988,6 +5990,21 @@
     "unknown_note": "Bulwark meşgul saatleri yalnızca sizinle paylaşılan takvimlerde görür. Bu kişiler için boş olmayı paylaşılmamaktan ayıramaz.",
     "directory_off": "Bulwark bu sunucuda kişi arayamıyor. Yöneticiniz Stalwart’ta dizin sorgularını açabilir.",
     "not_looked_up": "Bu adres aranamadı"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# kişi} other {# kişi}}",
+    "add_people": "Kişi veya kişi grubu ekleyin",
+    "empty_title": "Ekibinizi ekleyin",
+    "empty": "Kimin hangi gün izinde olduğunu ve birkaç kişinin aynı anda ne zaman olmadığını bir bakışta görün.",
+    "person": "Kişi",
+    "free": "Uygun",
+    "partly": "Kısmen meşgul",
+    "partly_tentative": "Kısmen geçici",
+    "away": "Yok",
+    "away_tentative": "Belki yok",
+    "tentative": "Geçici",
+    "away_count": "Olmayanlar",
+    "away_rule": "Yok, takviminizin gün saatleri olan {start} ile {end} arasında meşgul demektir."
   },
   "scheduling_assistant": {
     "title": "Uygunluk",

@@ -5133,6 +5133,8 @@
       "week_hint": "Săptămână (s)",
       "day_hint": "Ziua (d)",
       "agenda_hint": "Agendă (a)",
+      "team_week": "Săptămâna echipei",
+      "team_month": "Luna echipei",
       "tasks": "Sarcini",
       "tasks_hint": "Sarcini (k)"
     },
@@ -5988,6 +5990,21 @@
     "unknown_note": "Bulwark vede orele ocupate doar în calendarele partajate cu dvs. Pentru aceste persoane nu poate deosebi liber de nepartajat.",
     "directory_off": "Bulwark nu poate căuta persoane pe acest server. Administratorul poate activa interogările de director în Stalwart.",
     "not_looked_up": "Adresa nu a putut fi căutată"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# persoană} few {# persoane} other {# de persoane}}",
+    "add_people": "Adăugați persoane sau un grup de contacte",
+    "empty_title": "Adăugați echipa",
+    "empty": "Vedeți dintr-o privire cine lipsește în fiecare zi și când lipsesc mai mulți deodată.",
+    "person": "Persoană",
+    "free": "Disponibil",
+    "partly": "Parțial ocupat",
+    "partly_tentative": "Parțial provizoriu",
+    "away": "Absent",
+    "away_tentative": "Poate absent",
+    "tentative": "Provizoriu",
+    "away_count": "Absenți",
+    "away_rule": "Absent înseamnă ocupat de la {start} la {end}, orele zilei din calendarul dvs."
   },
   "scheduling_assistant": {
     "title": "Disponibilitate",

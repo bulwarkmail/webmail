@@ -60,6 +60,24 @@ describe('phone toolbar', () => {
     expect(props.onViewModeChange).toHaveBeenCalledWith('month');
   });
 
+  it('lists the Team views after the others when the server shares free/busy (#1878)', () => {
+    measure(300, 120);
+    const props = renderToolbar({ viewMode: 'team-week', showTeamViews: true });
+    fireEvent.click(screen.getByTestId('calendar-title-menu'));
+    const items = screen.getAllByRole('menuitemradio');
+    expect(items.map((i) => i.textContent)).toEqual(['views.day', 'views.week', 'views.month', 'views.agenda', 'views.team_week', 'views.team_month']);
+    expect(screen.getByRole('menuitemradio', { name: 'views.team_week' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'views.team_month' }));
+    expect(props.onViewModeChange).toHaveBeenCalledWith('team-month');
+  });
+
+  it('leaves the Team views out without free/busy', () => {
+    measure(300, 120);
+    renderToolbar({ viewMode: 'month' });
+    fireEvent.click(screen.getByTestId('calendar-title-menu'));
+    expect(screen.queryByRole('menuitemradio', { name: 'views.team_week' })).toBeNull();
+  });
+
   it('names the month in full when it fits and short when it does not', () => {
     measure(300, 120);
     renderToolbar({ viewMode: 'month' });

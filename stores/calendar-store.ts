@@ -20,6 +20,8 @@ import { createCalendarsSlice } from '@/stores/calendar/slices/calendars';
 import { createEventsSlice } from '@/stores/calendar/slices/events';
 import { importEventsUnhooked } from '@/stores/calendar/event-import';
 import { createSubscriptionsSlice } from '@/stores/calendar/slices/subscriptions';
+import { createTeamSlice } from '@/stores/calendar/slices/team';
+import { readTeams } from '@/lib/team-availability';
 
 // Feed URLs entered as webcal or webcals need HTTPS for the server fetcher.
 // Keep this conversion at the store boundary for both adds and edits (#903).
@@ -27,7 +29,7 @@ function subscriptionFeedUrl(url: string): string {
   return url.replace(/^webcals?:\/\//i, 'https://');
 }
 
-const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'tasks'];
+const CALENDAR_VIEW_MODES: CalendarViewMode[] = ['month', 'week', 'day', 'agenda', 'team-week', 'team-month', 'tasks'];
 
 export function isCalendarViewMode(value: unknown): value is CalendarViewMode {
   return typeof value === 'string' && CALENDAR_VIEW_MODES.includes(value as CalendarViewMode);
@@ -77,6 +79,7 @@ export const useCalendarStore = create<CalendarStore>()(
       ...createCalendarsSlice(set, get),
       ...createEventsSlice(set, get),
       ...createSubscriptionsSlice(set, get, subscriptionFeedUrl),
+      ...createTeamSlice(set, get),
 
       importEvents: async (client, events, calendarId, options) => {
         if (!(await calendarHooks.onBeforeEventsImport.intercept({ calendarId, count: events.length }))) return null;
@@ -157,6 +160,7 @@ export const useCalendarStore = create<CalendarStore>()(
           taskCalendarKinds: mergedState.taskCalendarKinds && typeof mergedState.taskCalendarKinds === 'object' && !Array.isArray(mergedState.taskCalendarKinds)
             ? mergedState.taskCalendarKinds
             : {},
+          teamMembers: readTeams(mergedState.teamMembers),
         };
       },
       partialize: (state) => ({
@@ -166,6 +170,7 @@ export const useCalendarStore = create<CalendarStore>()(
         hiddenTaskListIds: state.hiddenTaskListIds,
         lastEventCalendarIds: state.lastEventCalendarIds,
         taskCalendarKinds: state.taskCalendarKinds,
+        teamMembers: state.teamMembers,
         viewMode: state.viewMode,
         icalSubscriptions: state.icalSubscriptions,
         deletedSubscriptionIds: state.deletedSubscriptionIds,

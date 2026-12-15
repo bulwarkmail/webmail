@@ -27,6 +27,7 @@ import { CalendarView } from "@/components/calendar/calendar-view";
 import { CalendarPageSidebar } from "@/components/calendar/calendar-page-sidebar";
 import { CalendarPageToolbar } from "@/components/calendar/calendar-page-toolbar";
 import { CalendarMenus, CalendarDialogs, WebcalAccountPicker } from "@/components/calendar/calendar-dialogs";
+import { isTeamView } from "@/lib/team-availability";
 
 // Keep the build flag at the import boundary. Hiding the menu alone still
 // ships server-only request handlers in the static calendar chunk.
@@ -108,7 +109,8 @@ export function CalendarApp(props: CalendarAppProps = {}) {
         {isMobile && <MobileEditors page={page} />}
         <CalendarDialogs page={page} />
       </div>
-      {printing && <PagePrint page={page} />}
+      {/* The Team view has no print layout: the browser prints the page as it is. */}
+      {printing && !isTeamView(page.mode.normalizedViewMode) && <PagePrint page={page} />}
     </div>
   );
 }

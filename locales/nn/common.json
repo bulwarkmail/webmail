@@ -5141,6 +5141,8 @@
       "week_hint": "Veke (w)",
       "day_hint": "Dag (d)",
       "agenda_hint": "Agenda (a)",
+      "team_week": "Teamveke",
+      "team_month": "Teammånad",
       "tasks": "Oppgåver",
       "tasks_hint": "Oppgåver (k)"
     },
@@ -5996,6 +5998,21 @@
     "unknown_note": "Bulwark ser berre opptekne tider i kalendrar som er delte med deg. For desse personane kan han ikkje skilje ledig frå ikkje delt.",
     "directory_off": "Bulwark kan ikkje slå opp folk på denne tenaren. Administratoren din kan slå på katalogspørringar i Stalwart.",
     "not_looked_up": "Klarte ikkje slå opp denne adressa"
+  },
+  "team_availability": {
+    "people": "{count, plural, one {# person} other {# personar}}",
+    "add_people": "Legg til personar eller ei kontaktgruppe",
+    "empty_title": "Legg til teamet ditt",
+    "empty": "Sjå med eitt blikk kven som er borte kva dag, og når fleire er borte samtidig.",
+    "person": "Person",
+    "free": "Ledig",
+    "partly": "Delvis oppteken",
+    "partly_tentative": "Delvis førebels",
+    "away": "Borte",
+    "away_tentative": "Kanskje borte",
+    "tentative": "Førebels",
+    "away_count": "Borte",
+    "away_rule": "Borte tyder oppteken frå {start} til {end}, dagtimane i kalenderen din."
   },
   "scheduling_assistant": {
     "title": "Tilgjenge",

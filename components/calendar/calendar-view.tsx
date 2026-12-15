@@ -7,6 +7,7 @@ import { CalendarMonthView } from "@/components/calendar/calendar-month-view";
 import { CalendarWeekView } from "@/components/calendar/calendar-week-view";
 import { CalendarDayView } from "@/components/calendar/calendar-day-view";
 import { CalendarAgendaView } from "@/components/calendar/calendar-agenda-view";
+import { CalendarTeamView } from "@/components/calendar/calendar-team-view";
 import { TaskListView, defaultTaskList } from "@/components/calendar/task-list-view";
 import { CalendarLoadErrorNotice } from "@/components/calendar/calendar-load-error-notice";
 import { TaskToolbar } from "@/components/calendar/task-toolbar";
@@ -15,6 +16,7 @@ import { TASKS_LOAD_ERROR } from "@/stores/task-store";
 import { CalendarOwnersContext } from "@/hooks/use-reply-emails";
 import { CalendarSearchResults } from "@/components/calendar/calendar-search";
 import type { CalendarPage } from "@/components/calendar/use-calendar-page";
+import { isTeamView } from "@/lib/team-availability";
 
 function CalendarTaskList({ page }: { page: CalendarPage }) {
   const { tasksSurface, t, describeError, isMobile, client } = page.shell;
@@ -175,6 +177,10 @@ function CalendarViewContent({ page }: { page: CalendarPage }) {
           onPickDay={jumpTo}
         />
       );
+    case "team-week":
+      return <CalendarTeamView selectedDate={selectedDate} range="week" />;
+    case "team-month":
+      return <CalendarTeamView selectedDate={selectedDate} range="month" />;
     case "tasks":
       return <CalendarTaskList page={page} />;
   }
@@ -188,7 +194,8 @@ export function CalendarView({ page }: { page: CalendarPage }) {
   const { accountOwners } = page.answers;
   // The calendars are loading: the view's grid in the skeleton's shapes,
   // where the real one is about to be drawn.
-  if (isLoading && calendars.length === 0) {
+  // The Team view draws its own rows while it loads.
+  if (isLoading && calendars.length === 0 && !isTeamView(normalizedViewMode)) {
     const skeletonText = calendarSkeletonText(t);
     const tasksText = tasksSurface ? tasksSkeletonText(t, tSidebar) : undefined;
     if (tasksSurface) return <TasksListSkeleton label={t("status.loading_calendars")} text={tasksText} />;

@@ -1,8 +1,12 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent, CalendarParticipantIdentity, CalendarRights, CreateCalendarOptions } from '@/lib/jmap/types';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
+import type { TeamMember } from '@/lib/team-availability';
 
-export type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda' | 'tasks';
+/** The Team view (#1878) over a week or a month: one view each in the view menu. */
+export type TeamViewMode = 'team-week' | 'team-month';
+
+export type CalendarViewMode = 'month' | 'week' | 'day' | 'agenda' | TeamViewMode | 'tasks';
 
 /** What a calendar was made to hold besides, or instead of, events. */
 export type TaskCalendarKind = 'tasks' | 'both';
@@ -159,6 +163,14 @@ export interface CalendarStore {
    */
   hiddenTaskListIds: string[];
   toggleTaskListVisibility: (calendarId: string) => void;
+  /**
+   * The people on the Team view (#1878), per account (the auth store's
+   * activeAccountId), kept on this device.
+   */
+  teamMembers: Record<string, TeamMember[]>;
+  /** Adds someone to the account's Team view; an address already on it is left alone. */
+  addTeamMember: (account: string, member: TeamMember) => void;
+  removeTeamMember: (account: string, email: string) => void;
   /**
    * The calendar a new event last went into, per local account ('' with one
    * account): new events, quick create and imports preselect it (pim-p2-4).
