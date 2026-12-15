@@ -17,6 +17,7 @@ import {
   moveLocalDateTime,
 } from "@/lib/timezone";
 import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { isRecurringTask } from "@/lib/calendar-task-scope";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
@@ -91,7 +92,7 @@ export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOp
           <ContextMenuItem icon={CalendarDot} label={t("tasks.due_today")} onClick={handle(() => onSetDue("today"))} />
           <ContextMenuItem icon={Sun} label={t("tasks.due_tomorrow")} onClick={handle(() => onSetDue("tomorrow"))} />
           <ContextMenuItem icon={CalendarWeek} label={tPc("due_next_week")} onClick={handle(() => onSetDue("next-week"))} />
-          {task.due && <ContextMenuItem icon={CalendarX} label={tPc("due_none")} onClick={handle(() => onSetDue("none"))} />}
+          {task.due && !isRecurringTask(task) && <ContextMenuItem icon={CalendarX} label={tPc("due_none")} onClick={handle(() => onSetDue("none"))} />}
           <ContextMenuSeparator />
           <ContextMenuItem icon={CalendarIcon} label={tPc("due_pick")} onClick={handle(onOpen)} />
         </ContextMenuSubMenu>

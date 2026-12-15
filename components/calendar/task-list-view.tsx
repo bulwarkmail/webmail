@@ -402,7 +402,7 @@ export function TaskListView({
           menuRef={menuRef}
           onOpen={() => onSelectTask(listedMenuTask)}
           onToggleComplete={() => onToggleComplete(listedMenuTask)}
-          onSetDue={onSetDue ? (choice) => onSetDue(rawMenuTask, choice) : undefined}
+          onSetDue={onSetDue ? (choice) => onSetDue(listedMenuTask, choice) : undefined}
           lists={moveLists}
           onMoveTo={onMoveTask ? (calendarId) => onMoveTask(rawMenuTask, calendarId) : undefined}
           onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => rawMenuTask.calendarIds?.[list.id])) ? () => onAddSubtask(rawMenuTask) : undefined}

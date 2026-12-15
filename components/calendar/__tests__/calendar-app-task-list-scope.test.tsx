@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 import { createRecurrenceRule } from '@/lib/recurrence-rule';
 import { requestOpenTask } from '@/lib/plugin-sandbox/open-task';
@@ -75,6 +75,8 @@ let deleteTask: ReturnType<typeof vi.fn>;
 let client: Record<string, unknown>;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
   updateTask = vi.fn().mockResolvedValue(true);
   deleteTask = vi.fn().mockResolvedValue(true);
   client = {
@@ -113,10 +115,27 @@ beforeEach(() => {
   } as never);
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 async function confirmDeleteThisTask() {
   fireEvent.click(await screen.findByText('this_task'));
   const confirm = (await screen.findAllByText('delete')).find((el) => el.closest('button'));
   await act(async () => { fireEvent.click(confirm!.closest('button')!); });
+}
+
+async function confirmEditScope(scopeLabel: 'this_task' | 'this_and_future_tasks' | 'all_tasks') {
+  fireEvent.click(await screen.findByText(scopeLabel));
+  const confirm = (await screen.findAllByText('save')).find((el) => el.closest('button'));
+  await act(async () => { fireEvent.click(confirm!.closest('button')!); });
+}
+
+async function pickContextMenuDue(label: string) {
+  const row = (await screen.findByText('Long run')).closest('[data-task-id="r2n"]')!;
+  fireEvent.contextMenu(row);
+  fireEvent.click(screen.getByTestId('task-menu-due'));
+  fireEvent.click(screen.getByText(label));
 }
 
 describe('CalendarApp task list recurring scope handling', () => {
@@ -163,5 +182,32 @@ describe('CalendarApp task list recurring scope handling', () => {
     });
 
     expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+  });
+
+  it('asks for the recurrence scope on context-menu Due date and updates only the open occurrence on "This task only"', async () => {
+    render(<CalendarApp surface="tasks" />);
+    await pickContextMenuDue('tasks.due_today');
+
+    expect(updateTask).not.toHaveBeenCalled();
+    await confirmEditScope('this_task');
+
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+    expect(updateTask).toHaveBeenCalledWith(client, 'r2n', {
+      'recurrenceOverrides/2026-11-14T00:00:00': { due: '2026-11-14T00:00:00' },
+    });
+  });
+
+  it('shifts both due and start together when choosing "All tasks" from context-menu Due date', async () => {
+    render(<CalendarApp surface="tasks" />);
+    await pickContextMenuDue('tasks.due_today');
+
+    expect(updateTask).not.toHaveBeenCalled();
+    await confirmEditScope('all_tasks');
+
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+    expect(updateTask).toHaveBeenCalledWith(client, 'r2n', {
+      due: '2026-10-31T00:00:00',
+      start: '2026-10-30T00:00:00',
+    });
   });
 });

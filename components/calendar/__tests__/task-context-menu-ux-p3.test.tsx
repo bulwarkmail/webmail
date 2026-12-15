@@ -15,6 +15,7 @@ vi.mock('next-intl', () => ({
 
 import { TaskListView } from '../task-list-view';
 import { dueFor } from '../task-context-menu';
+import { createRecurrenceRule } from '@/lib/recurrence-rule';
 
 const calendars = [
   { id: 'home', name: 'Home', color: '#123456', isTasksOnly: true },
@@ -32,11 +33,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-function renderList() {
+function renderList(listTasks: CalendarTask[] = [task]) {
   const props = {
     onSelectTask: vi.fn(), onToggleComplete: vi.fn(), onDeleteTask: vi.fn(), onSetDue: vi.fn(), onMoveTask: vi.fn(),
   };
-  render(<TaskListView tasks={[task]} calendars={calendars} filter="all" moveLists={calendars} {...props} />);
+  render(<TaskListView tasks={listTasks} calendars={calendars} filter="all" moveLists={calendars} {...props} />);
   return props;
 }
 
@@ -81,6 +82,27 @@ describe('the task menu (pim-p3-10)', () => {
     expect(dueFor(task, 'next-week')).toEqual({ due: '2026-11-09', showWithoutTime: true });
     expect(dueFor({ due: '2026-10-01T09:30:00', showWithoutTime: false }, 'tomorrow')).toEqual({ due: '2026-11-05T09:30:00', showWithoutTime: false });
     expect(dueFor({ due: '2026-10-01', showWithoutTime: true }, 'none')).toEqual({ due: null, showWithoutTime: true });
+  });
+
+  it('offers "No due date" for a plain dated task, but hides it for a recurring task', () => {
+    const dated = { ...task, id: 't2', title: 'Single dated', due: '2026-11-10' } as unknown as CalendarTask;
+    const recurring = {
+      ...task,
+      id: 't3',
+      title: 'Weekly standup',
+      due: '2026-11-10T00:00:00',
+      recurrenceRules: [createRecurrenceRule('weekly')],
+    } as unknown as CalendarTask;
+    renderList([dated, recurring]);
+
+    fireEvent.contextMenu(screen.getByText('Single dated'));
+    fireEvent.click(screen.getByTestId('task-menu-due'));
+    expect(screen.getByText('due_none')).toBeTruthy();
+
+    fireEvent.contextMenu(screen.getByText('Weekly standup'));
+    fireEvent.click(screen.getByTestId('task-menu-due'));
+    expect(screen.queryByText('due_none')).toBeNull();
+    expect(screen.getByText('tasks.due_tomorrow')).toBeTruthy();
   });
 });
 

@@ -128,10 +128,15 @@ export function useCalendarTaskActions(
 
   const handleSetTaskDue = useCallback((task: CalendarTask, choice: TaskDueChoice) => {
     if (!client) return;
+    if (isRecurringTask(task)) {
+      if (choice === "none") return;
+      setPendingScopeAction({ type: "edit_task", task, updates: dueFor(task, choice) });
+      return;
+    }
     taskStore.updateTask(client, task.id, dueFor(task, choice)).catch((error: unknown) => {
       toast.error(describeError(error, t("notifications.task_update_error")));
     });
-  }, [client, taskStore, describeError, t]);
+  }, [client, taskStore, describeError, t, setPendingScopeAction]);
 
   const handleMoveTask = useCallback((task: CalendarTask, calendarId: string) => {
     if (!client) return;
