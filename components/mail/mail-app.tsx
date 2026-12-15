@@ -1048,12 +1048,28 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   // The body is taken only for a message of the login it was read through:
   // ids repeat across logins, so after a switch a row with the same key is
   // another message.
+  // Only the newest of these fetches answers: one started later (by the
+  // effect after a login switch reset the loading flag, or by an earlier
+  // answer) supersedes it, and a message already being fetched is not asked
+  // for a second time.
+  const shownFetchRef = useRef<{ token: number; key: string; login: string | null; openSeq: number; pending: boolean }>({ token: 0, key: '', login: null, openSeq: -1, pending: false });
   const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
     const openSeq = emailOpenSeqRef.current;
     const key = emailKeyFor(email);
     const login = readerLoginOf(email);
+    const last = shownFetchRef.current;
+    // Its answer would be dropped once an open has started since, so only a
+    // fetch of the same open is a duplicate.
+    if (last.pending && last.key === key && last.login === login && last.openSeq === openSeq) {
+      setLoadingEmail(true);
+      return;
+    }
+    const mine = last.token + 1;
+    shownFetchRef.current = { token: mine, key, login, openSeq, pending: true };
     setLoadingEmail(true);
     void fetchEmailContent(fetchClient, email.id, undefined, { select: false }).then((full) => {
+      if (mine !== shownFetchRef.current.token) return;
+      shownFetchRef.current = { ...shownFetchRef.current, pending: false };
       if (openSeq !== emailOpenSeqRef.current) return;
       const shown = useEmailStore.getState().selectedEmail;
       if (shown && emailKeyFor(shown) === key && stillLoginsMessage(shown, login)) {

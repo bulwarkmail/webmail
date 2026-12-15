@@ -76,11 +76,12 @@ const plugin = {
 const SUBJECTS: Record<string, string> = { first: 'First', second: 'Second', third: 'Third', fourth: 'Fourth', bad: 'Bad' };
 /** Ids whose body answers only when released; `bad` always fails. */
 let held: Map<string, () => void>;
-const getEmail = vi.fn((id: string) => {
+const getEmailImpl = (id: string): Promise<Email> => {
   if (id === 'bad') return Promise.reject(new Error('Server broke'));
   if (held.has(id)) return new Promise<Email>((resolve) => { held.set(id, () => resolve(message(id, SUBJECTS[id]))); });
   return Promise.resolve(message(id, SUBJECTS[id] ?? id));
-});
+};
+const getEmail = vi.fn(getEmailImpl);
 const release = async (...ids: string[]) => {
   await act(async () => {
     for (const id of ids) held.get(id)!();
@@ -96,7 +97,7 @@ beforeEach(() => {
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   clearAllHooks();
   resetOpenEmail();
-  getEmail.mockClear();
+  getEmail.mockReset().mockImplementation(getEmailImpl);
   held = new Map([['first', () => {}]]);
   const client = {
     moveToTrash: vi.fn().mockResolvedValue(undefined),
@@ -277,4 +278,51 @@ describe('a message of a login that has no client', () => {
     expect(fetchedIds().filter((id) => id === 'third').length).toBeLessThanOrEqual(1);
     expect(useEmailStore.getState().isLoadingEmail).toBe(false);
   }, 10_000);
+});
+
+describe('a login switch while a body is on its way', () => {
+  it('asks for the bodyless message the login switched to puts back only once', async () => {
+    const store = () => useEmailStore.getState();
+    const mine = new Map<string, () => void>();
+    getEmail.mockImplementation((id: string) => new Promise<Email>((resolve) => { mine.set(id, () => resolve(message(id, SUBJECTS[id] ?? id))); }));
+    const otherPending = new Map<string, () => void>();
+    const otherGet = vi.fn((id: string) => new Promise<Email>((resolve) => { otherPending.set(id, () => resolve(message(id, `Other ${id}`))); }));
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    act(() => { store().selectEmail(message('first', 'First', false)); });
+    await act(async () => { await store().deleteEmail(useAuthStore.getState().client as never, 'first'); });
+    expect(store().selectedEmail?.id).toBe('second');
+    const other = { ...(useAuthStore.getState().client as object), getEmail: otherGet };
+    act(() => {
+      // What a switch does: the stores are reset (loading flag off), the login
+      // switched to gets its client, and its snapshot puts back the row it had
+      // open, still without its body.
+      useEmailStore.setState({ selectedEmail: null, isLoadingEmail: false } as never);
+      useAuthStore.setState({
+        client: other as never, activeAccountId: 'login-b',
+        getClientForAccount: (id: string) => (id === 'login-b' ? other : undefined) as never,
+      });
+      useEmailStore.setState({ selectedEmail: message('xrow', 'Restored', false), emails: [message('xrow', 'Restored', false)] } as never);
+    });
+    await act(async () => { mine.get('first')!(); await new Promise((r) => setTimeout(r, 20)); });
+    const asked = otherGet.mock.calls.filter((c) => c[0] === 'xrow').length;
+    await act(async () => { for (const go of otherPending.values()) go(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(asked).toBe(1);
+    expect(store().selectedEmail?.id).toBe('xrow');
+    expect(store().selectedEmail?.bodyValues).toBeDefined();
+    expect(store().isLoadingEmail).toBe(false);
+  });
+});
+
+describe('requests on the plain paths', () => {
+  it('asks once per message for a click, j/k and an open from search', async () => {
+    useEmailStore.setState({ searchQuery: 'from:x' } as never);
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    for (const id of ['second', 'third', 'second', 'fourth']) {
+      await act(async () => { await dispatchApiCall(plugin, 'ui.openEmail', [{ id }]).catch(() => {}); });
+    }
+    expect(fetchedIds()).toEqual(['second', 'third', 'second', 'fourth']);
+    expect(useEmailStore.getState().isLoadingEmail).toBe(false);
+  });
 });
