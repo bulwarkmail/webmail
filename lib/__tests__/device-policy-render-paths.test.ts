@@ -32,6 +32,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
 
 const ROOT = process.cwd();
 
@@ -53,7 +54,16 @@ const FRAMES: Record<string, { holds: RegExp; why: string }> = {
 const FRAME = /srcDoc=|\.srcdoc\s*=|<iframe\b|createElement\(\s*['"]iframe/;
 
 /** The source without its comments, so a comment that names a frame doesn't count. */
-const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+/**
+ * The source without its comments, so a comment that names a frame doesn't
+ * count. Parsed and printed by TypeScript: a `/*` inside a string or a
+ * regular expression (an `accept="image/*"`) is no comment.
+ */
+function code(text: string, name = 'file.tsx'): string {
+  if (!FRAME.test(text)) return '';
+  const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, false, name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  return ts.createPrinter({ removeComments: true }).printFile(source);
+}
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -65,10 +75,17 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+describe('the guard', () => {
+  it('reads past a comment opener inside a string, and skips comments only', () => {
+    expect(FRAME.test(code('const accept = "image/*";\nexport const X = () => <iframe srcDoc="x" />; // */\n'))).toBe(true);
+    expect(FRAME.test(code('// <iframe> in a comment\nexport const Y = 1;\n/* <iframe> */\n'))).toBe(false);
+  });
+});
+
 describe('frames that show received content', () => {
   const found = ['app', 'components', 'hooks', 'lib', 'stores']
     .flatMap((dir) => sources(join(ROOT, dir)))
-    .filter((file) => FRAME.test(code(readFileSync(file, 'utf8'))))
+    .filter((file) => FRAME.test(code(readFileSync(file, 'utf8'), file)))
     .map((file) => relative(ROOT, file).replace(/\\/g, '/'))
     .sort();
 
