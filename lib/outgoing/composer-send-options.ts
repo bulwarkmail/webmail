@@ -1,5 +1,19 @@
 import type { MessagePriority } from '@/lib/message-priority';
 
+/**
+ * The message a reply or forward answers, flagged once the message is
+ * delivered. A send kept in the offline outbox carries it there, so the
+ * flag goes on only when the outbox delivers it.
+ */
+export interface ReplyAnswer {
+  emailId: string;
+  keyword: '$answered' | '$forwarded';
+  /** The login the message is in. */
+  login?: string;
+  /** Its JMAP account, when not the login's own. */
+  accountId?: string;
+}
+
 /** What the composer's onSend hands its host beyond the message itself. */
 export interface ComposerSendExtras {
   requestReadReceipt?: boolean;
@@ -19,6 +33,8 @@ export interface ComposerSendExtras {
   draftAccountId?: string;
   /** Keywords plugins set for the Sent copy (lib/outgoing/outgoing-keywords.ts). */
   keywords?: string[];
+  /** The message this one answers, for the offline outbox. */
+  answers?: ReplyAnswer;
 }
 
 /**
@@ -41,5 +57,6 @@ export function composerSendOptions(data: ComposerSendExtras): ComposerSendExtra
     localAccountId: data.localAccountId,
     draftAccountId: data.draftAccountId,
     ...(data.keywords?.length ? { keywords: data.keywords } : {}),
+    ...(data.answers ? { answers: data.answers } : {}),
   };
 }

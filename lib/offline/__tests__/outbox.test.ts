@@ -205,6 +205,31 @@ describe('the outbox', () => {
     expect(order).toEqual(['send', 'patch']);
   });
 
+  // A reply kept offline flagged its original as answered at once, and the
+  // flag went to the server even when the reply was refused (#2130).
+  it('flags the message a reply answers only once the outbox delivered the reply', async () => {
+    const answer = { emailId: 'm1', keyword: '$answered', login: 'acc' };
+    const refusing = fakeClient({ sendEmail: vi.fn(async () => { throw new Error('Recipient address rejected'); }) });
+    useAuthStore.setState({ client: refusing as never, activeAccountId: 'acc' });
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    setOnline(false);
+    await sendArgs(refusing, { outbox: true, answers: answer });
+    setOnline(true);
+    const onAnswered = vi.fn();
+    await flushQueue('acc', refusing as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true, onAnswered });
+    expect(onAnswered).not.toHaveBeenCalled();
+
+    const client = fakeClient();
+    useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });
+    setOnline(false);
+    await sendArgs(client, { outbox: true, answers: answer });
+    setOnline(true);
+    await flushQueue('acc', client as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true, onAnswered });
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+    expect(onAnswered).toHaveBeenCalledWith(answer);
+  });
+
   it('keeps a send the server refused, marked failed, and one cut off on the way, marked uncertain', async () => {
     const client = fakeClient({ sendEmail: vi.fn(async () => { throw new Error('Recipient address rejected'); }) });
     useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });

@@ -11,7 +11,7 @@ import { resolveComposeAccountEmail } from "@/lib/reply-identity";
 import { toast } from "@/stores/toast-store";
 import { useProTabStore, registerProTabCloseInterceptor, type ProComposeTabData } from "@/stores/pro-tab-store";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
-import { markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { refreshRepliedThread } from "@/lib/replied-thread";
 import { formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { announceSent } from "@/lib/plugin-after-send";
@@ -86,7 +86,10 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       // The composer's whole options, as the mail page passes them: the tab
       // used to send without priority, read receipt, DSN, REQUIRETLS, plugin
       // headers and the classification label.
-      const result = await sendComposerMessage(sendEmail, sendClient, sendData);
+      const mode = data.initialData?.mode ?? data.mode;
+      const result = await sendComposerMessage(sendEmail, sendClient, {
+        ...sendData, answers: replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined),
+      });
       submitted = true;
       if (result.filingError) {
         // The mail went out, but filing it to Sent or removing the old draft
@@ -102,7 +105,6 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       }
       announceSent(result, sendData, sendClient);
 
-      const mode = data.initialData?.mode ?? data.mode;
       const keyword = replyKeyword(mode);
       const original = data.sourceEmailId;
       if (original && keyword) {
@@ -114,7 +116,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
           client: clientForLogin(source?.clientAccountId, client),
           accountId: source?.accountId,
         });
-        await settleReply(sendClient, result, () => markOriginal(client, original, keyword, source),
+        await settleReply(sendClient, result, () => markOriginal(client, original, keyword, source, result),
           archive && (async () => {
             // The tab can outlive the original row. Resolve its conversation
             // only after Undo, in the account the message came from.

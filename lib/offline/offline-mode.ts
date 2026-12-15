@@ -25,6 +25,8 @@
 import { onStoreKeyMissing, storeKeyLayers } from '@/lib/app-lock/controller';
 import { IS_LITE } from '@/lib/lite';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
+import { debug } from '@/lib/debug';
 import { desktopJmapBase } from '@/lib/desktop/jmap-route';
 import { devicesForAccount, devicesForNoOne, signedInAccountIds } from '@/lib/device-policy';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
@@ -841,6 +843,17 @@ async function flushAreas(account: string, client: NonNullable<ReturnType<typeof
   }
 }
 
+/** Flags the message a delivered reply or forward answers, in its own login and account. Best effort. */
+async function markAnswered(client: IJMAPClient, answer: ReplyAnswer): Promise<void> {
+  try {
+    await useEmailStore.getState().markEmailKeyword(client, answer.emailId, answer.keyword, {
+      clientAccountId: answer.login, accountId: answer.accountId,
+    });
+  } catch (error) {
+    debug.error(`Failed to set ${answer.keyword} after the outbox sent the reply:`, error);
+  }
+}
+
 export async function flushAll(): Promise<void> {
   if (useOfflineStore.getState().startedOffline) {
     void leaveOfflineStart();
@@ -869,6 +882,7 @@ export async function flushAll(): Promise<void> {
       onScheduled: offerUndo,
       retryLater: () => scheduleFlushAll(LOOKUP_AGAIN_MS),
       onDraftSent: () => emitTypesChanged(client, ['Email', 'Mailbox', 'Thread']),
+      onAnswered: (answer) => void markAnswered(client, answer),
     }).catch(() => {});
     await flushAreas(account, client);
   }

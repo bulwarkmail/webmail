@@ -3,6 +3,7 @@ import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { HeldSendCounts } from "@/lib/held-send";
 import type { IJMAPClient, RawSubmissionOptions } from "@/lib/jmap/client-interface";
 import type { MessagePriority } from "@/lib/message-priority";
+import type { ReplyAnswer } from "@/lib/outgoing/composer-send-options";
 import type { HeldKeywords, SortLevel } from "@/lib/message-list-order";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
@@ -369,7 +370,7 @@ export interface EmailStore {
    * `options.outbox`: a send from the composer or quick reply, which offline
    * mode may keep in its outbox while the server can't be reached (#523).
    */
-  sendEmail: (client: IJMAPClient, to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, fromName?: string, htmlBody?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, inReplyTo?: string[], references?: string[], delayedUntil?: string, envelopeMailFrom?: string, options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; labelHeaders?: Record<string, string>; localAccountId?: string; draftAccountId?: string; outbox?: boolean; keywords?: string[] }) => Promise<SendEmailResult>;
+  sendEmail: (client: IJMAPClient, to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, fromName?: string, htmlBody?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, inReplyTo?: string[], references?: string[], delayedUntil?: string, envelopeMailFrom?: string, options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; labelHeaders?: Record<string, string>; localAccountId?: string; draftAccountId?: string; outbox?: boolean; keywords?: string[]; answers?: ReplyAnswer }) => Promise<SendEmailResult>;
   sendRawEmail: (client: IJMAPClient, rawMimeBlob: Blob, identityId: string, delayedUntil?: string, envelopeRecipients?: string[], options?: { outbox?: boolean; submission?: RawSubmissionOptions }) => Promise<SendEmailResult>;
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id

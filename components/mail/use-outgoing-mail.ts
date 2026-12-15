@@ -12,7 +12,7 @@ import type { MailDeepLink } from "@/lib/deep-links";
 import type { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
-import { heldSendKey, markOriginal, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
+import { heldSendKey, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
 import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
@@ -461,7 +461,9 @@ export function useOutgoingMail({
       const effectiveMode = pendingDraft?.mode ?? composerMode;
       const originalEmailId = answeredEmailId;
 
-      const result = await sendComposerMessage(sendEmail, sendClient, data);
+      const result = await sendComposerMessage(sendEmail, sendClient, {
+        ...data, answers: replyAnswer(originalEmailId, effectiveMode, answeredEmailSource),
+      });
       submitted = true;
       announceSent(result, data, sendClient);
       // "Sent" with View. A delayed or scheduled send gets the undo toast, and
@@ -563,7 +565,7 @@ export function useOutgoingMail({
         accountId: answeredSource?.accountId,
       });
       await settleReply(sendClient, result, async () => {
-        if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource);
+        if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
         await fileWithOriginal();
       }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
@@ -792,7 +794,11 @@ export function useOutgoingMail({
       delayedUntil,
       undefined,
       // Every step ran, so offline mode may keep the reply in its outbox (#523).
-      { ...(labelled.labelHeaders ? { labelHeaders: labelled.labelHeaders } : {}), outbox: true },
+      {
+        ...(labelled.labelHeaders ? { labelHeaders: labelled.labelHeaders } : {}),
+        outbox: true,
+        answers: replyAnswer(originalEmailId, 'reply', originalSource),
+      },
     );
     // As after the composer's send: the server refused some recipients, held
     // reply or not, and nothing else would say they never get it.
@@ -812,7 +818,7 @@ export function useOutgoingMail({
       client: clientForLogin(originalSource.clientAccountId, client),
       accountId: originalSource.accountId,
     });
-    await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource), archivePlan,
+    await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource, result), archivePlan,
       { kind: 'quick-reply', emailId: originalEmailId, text: body });
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,

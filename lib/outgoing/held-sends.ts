@@ -5,6 +5,7 @@ import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
 import { holdSend, type HeldSendExtras } from './held-registry';
+import type { ReplyAnswer } from './composer-send-options';
 import { runArchiveAfterReply, type ArchiveAfterReply } from '@/lib/archive-after-reply';
 import { toastWithUndo, undoLabels, undoMoveAction } from '@/lib/email-action-toast';
 import { debug } from '@/lib/debug';
@@ -25,9 +26,23 @@ export function replyKeyword(mode: string) {
   if (mode === 'forward') return '$forwarded';
 }
 
+/**
+ * What a send carries of the message it answers, for the offline outbox to
+ * flag once it delivers it: the login and account it is in, fixed now.
+ */
+export function replyAnswer(emailId: string | undefined, mode: string, source: EmailWriteSource | undefined): ReplyAnswer | undefined {
+  const keyword = replyKeyword(mode);
+  if (!emailId || !keyword) return undefined;
+  const login = source?.clientAccountId ?? useAuthStore.getState().activeAccountId ?? undefined;
+  return { emailId, keyword, ...(login ? { login } : {}), ...(source?.accountId ? { accountId: source.accountId } : {}) };
+}
+
 // Flags the message a reply or forward answered, in that message's own
-// account, so the flag lands on shared and group mail too (#281).
-export async function markOriginal(client: IJMAPClient, emailId: string, keyword: '$answered' | '$forwarded', source: EmailWriteSource | undefined) {
+// account, so the flag lands on shared and group mail too (#281). Not for a
+// send kept in the offline outbox: it flags the message once it delivers
+// the reply (`replyAnswer`).
+export async function markOriginal(client: IJMAPClient, emailId: string, keyword: '$answered' | '$forwarded', source: EmailWriteSource | undefined, result?: SendEmailResult) {
+  if (result?.queued) return;
   try {
     await useEmailStore.getState().markEmailKeyword(client, emailId, keyword, source);
   } catch (e) {
