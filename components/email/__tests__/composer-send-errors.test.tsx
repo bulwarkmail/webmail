@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
+import { RequestNotSentError, RequestTimeoutError } from '@/lib/jmap/core/errors';
 
 // ─── Heavy component mocks (mirrors reply-addressing.test.tsx) ────────────────
 
@@ -223,6 +224,21 @@ describe('composer send errors', () => {
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(toastError).toHaveBeenCalledWith('send_failed', { message: 'send_offline' });
+  });
+
+  it('says a send that never got a connection to the server failed, and one that timed out on the way may have gone', async () => {
+    const notSent = new RequestNotSentError(30_000);
+    const { unmount } = render(<EmailComposer initialData={DRAFT} onSend={vi.fn().mockRejectedValue(notSent)} />);
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(toastError).toHaveBeenCalledWith('send_failed', { message: notSent.message });
+    unmount();
+
+    toastError.mockClear();
+    render(<EmailComposer initialData={DRAFT} onSend={vi.fn().mockRejectedValue(new RequestTimeoutError(30_000))} />);
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(toastError.mock.calls[0][0]).toBe('send_timeout');
   });
 
   it('puts the server\'s message under a plain title', async () => {

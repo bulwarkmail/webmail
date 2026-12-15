@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RequestNotSentError } from '@/lib/jmap/core/errors';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -267,6 +268,23 @@ describe('the outbox', () => {
     const retryLater = vi.fn();
     await flushQueue('acc', cut as unknown as JMAPClient, { notify: vi.fn(), allowed: () => true, retryLater });
     expect(retryLater).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a send that never got a connection to the server as waiting, not uncertain', async () => {
+    const client = fakeClient({ sendEmail: vi.fn(async () => { throw new RequestNotSentError(30_000); }) });
+    useAuthStore.setState({ client: client as never, activeAccountId: 'acc' });
+    writeEnabled(['acc']);
+    stop = startOfflineMode();
+    setOnline(false);
+    await sendArgs(client, { outbox: true });
+    setOnline(true);
+    const retryLater = vi.fn();
+    const notify = vi.fn();
+    await flushQueue('acc', client as unknown as JMAPClient, { notify, allowed: () => true, retryLater });
+    const { outbox } = await readQueue('acc');
+    expect(outbox[0].status).toBe('waiting');
+    expect(retryLater).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'send-failed' }));
   });
 
   it('sends nothing once the organisation forbids offline mode', async () => {

@@ -208,8 +208,9 @@ export class SendUnconfirmedError extends Error {
 
 // Refusals that come before anything runs: the client never sent the request
 // (offline, still waiting out a rate limit, a login it won't try again), or
-// the server turned it away as a whole.
-const NEVER_RAN = new Set(['OfflineUnavailableError', 'SendNotStartedError', 'RateLimitError', 'CredentialsRefusedError', 'AccountUnavailableError']);
+// the server turned it away as a whole. RequestNotSentError: it waited too
+// long for a free connection to the server and never left the client.
+const NEVER_RAN = new Set(['OfflineUnavailableError', 'SendNotStartedError', 'RateLimitError', 'CredentialsRefusedError', 'AccountUnavailableError', 'RequestNotSentError']);
 
 /**
  * Whether a request that failed without an answer certainly never ran on the
