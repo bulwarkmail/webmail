@@ -188,6 +188,28 @@ describe('SchedulingTimeline', () => {
     expect(picked.end.getTime() - picked.start.getTime()).toBe(60 * 60 * 1000);
   });
 
+  it('leaves the event where it is when the people changed before the next free time was found', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-02T08:00:00Z'));
+    const { client } = fakeClient({ bob: [busy('2026-11-05T08:00:00Z', '2026-11-05T16:00:00Z')] });
+    useAuthStore.setState({ client } as never);
+    const { onPick, rerender } = show({ attendees: [PEOPLE[0]] });
+    await screen.findByTestId('scheduling-timeline-none');
+    // The search answers only when let go.
+    const lookUp = client.getPrincipalsAvailability.bind(client);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    (client as unknown as { getPrincipalsAvailability: typeof lookUp }).getPrincipalsAvailability = async (...args) => {
+      await held;
+      return lookUp(...args);
+    };
+    fireEvent.click(screen.getByTestId('scheduling-timeline-find-next'));
+    rerender(createElement(SchedulingTimeline, { attendees: [PEOPLE[1]], start: START, end: END, onPick }));
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it('says so when the server refuses free/busy', async () => {
     const { client, calls } = fakeClient({}, { mayGetAvailability: false });
     useAuthStore.setState({ client } as never);

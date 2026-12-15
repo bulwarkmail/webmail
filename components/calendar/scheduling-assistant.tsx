@@ -290,6 +290,10 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
   // "Find the next free time" when the day has none: the ten working days after it.
   const [next, setNext] = useState<{ key: string; busy: boolean; outcome: SuggestionOutcome | null } | null>(null);
   const nextHere = next?.key === loadKey ? next : null;
+  // The day and people on screen when a search answers: one asked for
+  // another day or other people must not move the event.
+  const loadKeyRef = useRef(loadKey);
+  loadKeyRef.current = loadKey;
   const findNext = async () => {
     if (!client) return;
     const key = loadKey;
@@ -305,6 +309,7 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
       visibleOwners,
       ownWindow: savedWindow ?? null,
     }).catch((): SuggestionOutcome => ({ kind: "unavailable" }));
+    if (loadKeyRef.current !== key) return;
     if (outcome.kind === "ok" && outcome.result.slots.length > 0) {
       setNext(null);
       onPick(outcome.result.slots[0]);
