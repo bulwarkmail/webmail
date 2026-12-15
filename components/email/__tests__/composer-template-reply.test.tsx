@@ -69,6 +69,7 @@ vi.mock('@/stores/auth-store', () => {
     typeof sel === 'function' ? sel(state) : state;
   hook.getState = () => state;
   hook.setState = (p: Partial<typeof state>) => Object.assign(state, p);
+  hook.subscribe = () => () => {};
   return { useAuthStore: hook };
 });
 
