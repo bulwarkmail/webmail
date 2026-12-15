@@ -12,6 +12,7 @@ on:
       # DOMPurify or Playwright bump is left to the nightly run.
       - lib/base64url.ts
       - lib/browser-url.ts
+      - lib/device-frame.ts
       - lib/email-data-uri-guard.ts
       - lib/email-external-resources.ts
       - lib/email-links.ts
@@ -31,6 +32,7 @@ on:
       # DOMPurify or Playwright bump is left to the nightly run.
       - lib/base64url.ts
       - lib/browser-url.ts
+      - lib/device-frame.ts
       - lib/email-data-uri-guard.ts
       - lib/email-external-resources.ts
       - lib/email-links.ts

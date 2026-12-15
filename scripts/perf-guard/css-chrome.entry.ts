@@ -1,6 +1,7 @@
 /**
  * What css-chrome.spec.ts loads into its page, bundled by esbuild: the
- * sanitizer's entry points that write a mail's CSS, and the frame's CSP.
+ * sanitizer's entry points that write a mail's CSS, the frame's CSP and its
+ * device-policy style.
  */
 
 import {
@@ -13,6 +14,7 @@ import {
   sanitizeSignatureHtmlForPreview,
 } from '@/lib/email-sanitization';
 import { parkRemoteResources, withoutAppOriginResources } from '@/lib/email-external-resources';
+import { framePolicyStyle } from '@/lib/device-frame';
 
 declare global {
   interface Window {
@@ -22,6 +24,7 @@ declare global {
 
 const api = {
   emailIframeCsp,
+  framePolicyStyle,
   sanitizeComposerIslandHtml,
   sanitizeEmailBodyForIframe,
   sanitizePluginBodyHtml,

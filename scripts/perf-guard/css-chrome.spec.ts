@@ -17,7 +17,9 @@ import { join } from "node:path";
  * (print copy, previews, parked reply quote) under the app's CSP. Every
  * request is recorded; the test fails on one to the page's own origin
  * (outside the proxy's folder in proxied mode), or to the remote host where
- * remote content is held back. No server: the page is served by
+ * remote content is held back. A second kind of case puts the frame's
+ * device-policy style first and reads the computed style of a picture: no
+ * mail may lift "No downloads". No server: the page is served by
  * page.route.
  */
 
@@ -117,11 +119,45 @@ const MESSAGES: string[] = [
   `<style>.a{--s:"X"}</style><p class="a" style='background-image:image-set(var(--s) 1x)'>x</p>`,
 ];
 
-interface Shown {
+/**
+ * The device policy's properties after the sanitizer: a picture's style or
+ * a sheet that would lift "No downloads" under the frame's policy layer.
+ * Judged by the computed style, not by requests. `REMOTE_SHEET` is what a
+ * remote @import gets back.
+ */
+const POLICY_STYLES: string[] = [
+  '@x{}-webkit-user-drag:auto!important',
+  '@x{}@y{}-webkit-user-drag:auto!important',
+  '@x{{}}-webkit-user-drag:auto!important',
+  '@x (a{}) {}-webkit-user-drag:auto!important',
+  '@x;-webkit-user-drag:auto!important',
+  '@x{-webkit-user-drag:auto!important',
+  '{}-webkit-user-drag:auto!important',
+  'x{}-webkit-user-drag:auto!important',
+  '-webkit-user-drag:auto!important',
+  `-webkit-user-${B}64 rag:auto!important`,
+];
+const POLICY_SHEETS: string[] = [
+  `@import url(${REMOTE}/p.css) layer(bulwark-policy);`,
+  `@import url(${REMOTE}/p.css) layer;`,
+  '@layer bulwark-policy{img{-webkit-user-drag:auto!important}}',
+  'img{-webkit-user-drag:auto!important}',
+];
+const REMOTE_SHEET = 'img{-webkit-user-drag:auto!important}';
+const PICTURE = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const POLICY_PROPERTIES = ['-webkit-user-drag', 'user-drag', '-webkit-touch-callout'];
+
+/** One case: what the sanitizer gets, and the marker its addresses carry (`hit-<marker>`). */
+interface Case {
   label: string;
+  html: string;
+}
+
+/** A context's sanitized results, shown together under one CSP. */
+interface Shown {
   context: string;
   csp: string | null;
-  html: string;
+  results: Array<{ label: string; html: string }>;
 }
 
 let bundle = "";
@@ -141,54 +177,62 @@ test.beforeAll(async () => {
   bundle = result.outputFiles[0].text;
 });
 
-/** Every input with both addresses, each with a path that names it. */
-function inputs(): Array<{ label: string; html: string }> {
-  const out: Array<{ label: string; html: string }> = [];
+/** Every request case with both addresses; its label starts with the marker its addresses carry. */
+function requestCases(): Case[] {
+  const out: Case[] = [];
   const both = (shape: string, n: string) => [
     { where: "own", text: shape.replace(/X/g, `/../../../api/hit-${n}`) },
     { where: "remote", text: shape.replace(/X/g, `${REMOTE}/hit-${n}`) },
   ];
+  const add = (n: string, kind: string, shape: string, html: (text: string) => string) => {
+    for (const { where, text } of both(shape, n)) out.push({ label: `${n} ${where}, ${kind}: ${text}`, html: html(text) });
+  };
   DECLARATIONS.forEach((shape, k) => {
-    for (const { where, text } of both(shape, `d${k}`)) {
-      out.push({ label: `declaration ${k} ${where}, attribute: ${text}`, html: `<p class="a" style='${text.replace(/'/g, "&#39;")}'>x</p>` });
-      out.push({ label: `declaration ${k} ${where}, sheet: ${text}`, html: `<style>.a{${text}}</style><p class="a">x</p>` });
-    }
+    add(`d${k}a`, "attribute", shape, (text) => `<p class="a" style='${text.replace(/'/g, "&#39;")}'>x</p>`);
+    add(`d${k}s`, "sheet", shape, (text) => `<style>.a{${text}}</style><p class="a">x</p>`);
   });
-  SHEETS.forEach((shape, k) => {
-    for (const { where, text } of both(shape, `s${k}`)) out.push({ label: `sheet ${k} ${where}: ${text}`, html: `<style>${text}</style><p class="a">x</p>` });
-  });
-  generated().forEach((shape, k) => {
-    for (const { where, text } of both(shape, `g${k}`)) out.push({ label: `generated ${k} ${where}: ${text}`, html: text });
-  });
-  MESSAGES.forEach((shape, k) => {
-    for (const { where, text } of both(shape, `m${k}`)) out.push({ label: `message ${k} ${where}: ${text}`, html: text });
-  });
+  SHEETS.forEach((shape, k) => add(`s${k}`, "sheet", shape, (text) => `<style>${text}</style><p class="a">x</p>`));
+  generated().forEach((shape, k) => add(`g${k}`, "message", shape, (text) => text));
+  MESSAGES.forEach((shape, k) => add(`m${k}`, "message", shape, (text) => text));
   return out;
 }
 
-/** Every sanitized result of every input, with the CSP it is shown under, computed in the page. */
-async function sanitized(page: Page): Promise<Shown[]> {
-  return page.evaluate(({ messages, proxy }) => {
+/** Every policy case: a picture with the style, or a sheet before a picture. */
+function policyCases(): Case[] {
+  return [
+    ...POLICY_STYLES.map((style, k) => ({ label: `p${k} attribute: ${style}`, html: `<img id="pic" src="${PICTURE}" style="${style.replace(/"/g, "&quot;")}">` })),
+    ...POLICY_SHEETS.map((sheet, k) => ({ label: `q${k} sheet: ${sheet}`, html: `<style>${sheet}</style><img id="pic" src="${PICTURE}">` })),
+  ];
+}
+
+/** The sanitized results of every case per context, computed in the page. */
+async function sanitized(page: Page, cases: Case[], policy: boolean): Promise<Shown[]> {
+  return page.evaluate(({ cases, proxy, policy }) => {
     const { css } = window;
-    const out: Shown[] = [];
-    for (const { label, html } of messages) {
+    const shown = new Map<string, Shown>();
+    const put = (context: string, csp: string | null, label: string, html: string) => {
+      if (!shown.has(context)) shown.set(context, { context, csp, results: [] });
+      shown.get(context)!.results.push({ label, html: policy ? css.framePolicyStyle(false, true) + html : html });
+    };
+    for (const { label, html } of cases) {
       for (const [mode, block, base] of [["blocked", true, null], ["allowed", false, null], ["proxied", false, proxy]] as const) {
         const result = css.sanitizeEmailBodyForIframe(html, block, base).html;
-        out.push({ label, context: mode, csp: css.emailIframeCsp(block, [], base), html: result });
-        out.push({ label, context: `${mode}, no CSP`, csp: null, html: result });
+        put(mode, css.emailIframeCsp(block, [], base), label, result);
+        put(`${mode}, no CSP`, null, label, result);
       }
+      if (policy) continue;
       const quote = css.withoutAppOriginResources(css.sanitizeEmailHtml(html));
-      out.push({ label, context: "print", csp: "app", html: quote });
-      out.push({ label, context: "preview", csp: "app", html: css.sanitizeEmailHtmlForPreview(html) });
-      out.push({ label, context: "signature preview", csp: "app", html: css.sanitizeSignatureHtmlForPreview(html) });
-      out.push({ label, context: "parked", csp: "app", html: css.parkRemoteResources(quote).html });
-      out.push({ label, context: "parked, proxied", csp: "app", html: css.parkRemoteResources(quote, proxy).html });
+      put("print", "app", label, quote);
+      put("preview", "app", label, css.sanitizeEmailHtmlForPreview(html));
+      put("signature preview", "app", label, css.sanitizeSignatureHtmlForPreview(html));
+      put("parked", "app", label, css.parkRemoteResources(quote).html);
+      put("parked, proxied", "app", label, css.parkRemoteResources(quote, proxy).html);
       // The quoted original in the composer, and a plugin's body in the app's page.
-      out.push({ label, context: "composer island", csp: "app", html: css.parkRemoteResources(css.sanitizeComposerIslandHtml(quote)).html });
-      out.push({ label, context: "plugin body", csp: "app", html: css.sanitizePluginBodyHtml(html) });
+      put("composer island", "app", label, css.parkRemoteResources(css.sanitizeComposerIslandHtml(quote)).html);
+      put("plugin body", "app", label, css.sanitizePluginBodyHtml(html));
     }
-    return out;
-  }, { messages: inputs(), proxy: PROXY });
+    return [...shown.values()];
+  }, { cases, proxy: PROXY, policy });
 }
 
 /** What is wrong with one request from a context: '' when nothing. */
@@ -201,9 +245,40 @@ function verdict(url: string, context: string): string {
   return remoteAllowed ? "" : `remote: ${url}`;
 }
 
-test("nothing loads from the page's own origin, nor anything remote where it is held back", async ({ page }) => {
-  let shown = "";
-  let csp: string | null = null;
+// Cases shown in one document, each in a srcdoc frame of its own (which
+// inherits the document's CSP and address): a case's sheet can't reach
+// another's, and the marker in each address says which case asked.
+const PER_PAGE = 150;
+
+/**
+ * Shows each context's results, PER_PAGE to a document under the context's
+ * CSP, and hands `inspect` the frames once their pictures were asked for.
+ */
+async function showAll(page: Page, contexts: Shown[], state: { csp: string | null }, inspect: (context: Shown, labels: string[]) => Promise<void>) {
+  for (const context of contexts) {
+    state.csp = context.csp === "app" ? APP_CSP : context.csp;
+    for (let from = 0; from < context.results.length; from += PER_PAGE) {
+      const part = context.results.slice(from, from + PER_PAGE);
+      await page.goto(`${ORIGIN}/mail/inbox/shown`);
+      await page.evaluate(async (htmls) => {
+        await Promise.all(htmls.map((html) => new Promise<void>((done) => {
+          const frame = document.createElement("iframe");
+          frame.style.cssText = "width:60px;height:60px;border:0;display:inline-block";
+          frame.addEventListener("load", () => done(), { once: true });
+          frame.srcdoc = html;
+          document.body.append(frame);
+        })));
+        // Styles apply and pictures are asked for once the frames have laid out.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150))));
+      }, part.map((result) => result.html));
+      await inspect(context, part.map((result) => result.label));
+    }
+  }
+}
+
+test("nothing loads from the page's own origin, nor anything remote where it is held back; the device policy holds", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1400 });
+  const state: { csp: string | null } = { csp: null };
   let requests: string[] = [];
   const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.route("**/*", (route) => {
@@ -216,31 +291,48 @@ test("nothing loads from the page's own origin, nor anything remote where it is 
     if (url === `${ORIGIN}/mail/inbox/shown` && route.request().resourceType() === "document") {
       return route.fulfill({
         contentType: "text/html",
-        headers: csp ? { "Content-Security-Policy": csp } : {},
-        body: `<!doctype html><html><head><meta charset="utf-8"></head><body>${shown}</body></html>`,
+        headers: state.csp ? { "Content-Security-Policy": state.csp } : {},
+        body: '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>',
       });
     }
     requests.push(url);
-    if (route.request().resourceType() === "stylesheet") return route.fulfill({ contentType: "text/css", body: "" });
+    if (route.request().resourceType() === "stylesheet") return route.fulfill({ contentType: "text/css", body: REMOTE_SHEET });
     return route.fulfill({ contentType: "image/png", body: pixel });
   });
 
   await page.goto(`${ORIGIN}/work`);
   await page.waitForFunction(() => typeof window.css === "object");
-  const results = await sanitized(page);
+  const requestShown = await sanitized(page, requestCases(), false);
+  const policyShown = await sanitized(page, policyCases(), true);
 
   const failures: string[] = [];
-  for (const result of results) {
-    shown = result.html;
-    csp = result.csp === "app" ? APP_CSP : result.csp;
-    requests = [];
-    await page.goto(`${ORIGIN}/mail/inbox/shown`);
-    // Styles apply and pictures are asked for once the page has laid out.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 30)))));
+  // Requests, attributed to their case by the marker in the address.
+  requests = [];
+  await showAll(page, requestShown, state, async (context, labels) => {
     for (const url of requests) {
-      const wrong = verdict(url, result.context);
-      if (wrong) failures.push(`${result.context}: ${wrong}  <=  ${result.label}\n    shown: ${result.html}`);
+      const wrong = verdict(url, context.context);
+      if (!wrong) continue;
+      const marker = /hit-([a-z0-9]+)/.exec(url)?.[1];
+      const label = labels.find((l) => marker && l.startsWith(`${marker} `)) ?? "(no marker)";
+      failures.push(`${context.context}: ${wrong}  <=  ${label}`);
     }
-  }
+    requests = [];
+  });
+  // The device policy, read in each frame.
+  await showAll(page, policyShown, state, async (context, labels) => {
+    const values = await page.evaluate((properties) => Array.from(document.querySelectorAll("iframe"), (frame) => {
+      const picture = frame.contentDocument?.getElementById("pic");
+      if (!picture) return [];
+      const style = frame.contentWindow!.getComputedStyle(picture);
+      return properties.map((property) => [property, style.getPropertyValue(property)]);
+    }), POLICY_PROPERTIES);
+    values.forEach((pairs, k) => {
+      // A property this Chromium doesn't know reads as ''.
+      for (const [property, value] of pairs) {
+        if (value && value !== "none") failures.push(`${context.context}: policy: ${property} is ${value}  <=  ${labels[k]}`);
+      }
+    });
+    requests = [];
+  });
   expect(failures).toEqual([]);
 });
