@@ -14,6 +14,34 @@ export interface HeldSendCounts {
   sent?: number;
   /** The Scheduled count before the send. */
   scheduled: number;
+  /**
+   * When the sends still in their Undo window at this send go. `sent` and
+   * `scheduled` are from before the first of them: each one that has gone
+   * counts in Sent again.
+   */
+  heldBefore?: string[];
+}
+
+/**
+ * The counts to keep for a send made while `earlier` still waits in its Undo
+ * window: from before that one, so neither shows until it goes.
+ */
+export function countsWithEarlierHold(
+  now: HeldSendCounts,
+  earlier: { sendAt: string; countsBefore?: HeldSendCounts } | null | undefined,
+  at = Date.now(),
+): HeldSendCounts {
+  const before = earlier?.countsBefore;
+  const sendAt = earlier ? Date.parse(earlier.sendAt) : NaN;
+  if (!before || !isUndoWindow(earlier!.sendAt, at) || !(sendAt > at)) return now;
+  const stillHeld = (before.heldBefore ?? []).filter((time) => Date.parse(time) > at);
+  // Another login's send has no copy in this login's Sent.
+  const sent = now.sent === undefined || before.sent === undefined ? now.sent : Math.min(now.sent, before.sent + (before.heldBefore?.length ?? 0) - stillHeld.length);
+  return {
+    sent,
+    scheduled: Math.min(now.scheduled, before.scheduled),
+    ...(sent !== now.sent ? { heldBefore: [...stillHeld, earlier!.sendAt] } : {}),
+  };
 }
 
 export function isUndoWindow(sendAt: string | undefined, now = Date.now()): boolean {
@@ -34,7 +62,8 @@ export function withoutHeldSend(
 ): { mailboxes: Mailbox[]; scheduledTotal: number } {
   if (!held?.countsBefore || !isUndoWindow(held.sendAt, now)) return { mailboxes, scheduledTotal };
   const before = held.countsBefore;
-  const sentBefore = before.sent;
+  const gone = (before.heldBefore ?? []).filter((time) => Date.parse(time) <= now).length;
+  const sentBefore = before.sent === undefined ? undefined : before.sent + gone;
   const adjusted = sentBefore === undefined ? mailboxes : mailboxes.map((mb) =>
     mb.role === 'sent' && !mb.isShared && mb.totalEmails > sentBefore ? { ...mb, totalEmails: sentBefore } : mb);
   return { mailboxes: adjusted, scheduledTotal: Math.min(scheduledTotal, before.scheduled) };

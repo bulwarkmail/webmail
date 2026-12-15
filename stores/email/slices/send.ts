@@ -1,5 +1,5 @@
 import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
-import type { HeldSendCounts } from "@/lib/held-send";
+import { countsWithEarlierHold, type HeldSendCounts } from "@/lib/held-send";
 import { useAuthStore } from "@/stores/auth-store";
 import { getOutboxHooks } from "@/lib/offline/outbox-hooks";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -18,10 +18,11 @@ export function createSendSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       try {
         // What Sent and Scheduled counted before: a send in its Undo window
         // doesn't count yet (mail-p2-8).
-        const countsBefore: HeldSendCounts = {
+        // With another send still in its window, from before that one.
+        const countsBefore: HeldSendCounts = countsWithEarlierHold({
           sent: useAuthStore.getState().client === client ? get().mailboxes.find((mb) => mb.role === 'sent' && !mb.isShared)?.totalEmails : undefined,
           scheduled: get().scheduledTotal,
-        };
+        }, get().pendingUndoSend);
         // Files attached while offline are uploaded now that the server answers.
         const sendAttachments = attachments && getOutboxHooks() ? await getOutboxHooks()!.resolveHeldAttachments(client, attachments) : attachments;
         const result = await client.sendEmail(to, subject, body, cc, bcc, identityId, fromEmail, draftId, fromName, htmlBody, sendAttachments, inReplyTo, references, delayedUntil, envelopeMailFrom, options);

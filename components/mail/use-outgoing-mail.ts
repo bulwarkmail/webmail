@@ -318,7 +318,8 @@ export function useOutgoingMail({
                     // Shared-identity sends live in the shared account (#874).
                     pending.submissionAccountId,
                   );
-                  clearPendingUndoSend();
+                  // Only this send's: another may wait for its Undo meanwhile.
+                  if (stillPending()) clearPendingUndoSend();
                   releaseHeldSend(undoClient, pending);
                   // The recipients are checked again for the release.
                   const refused = partlyRefusedWarning(result, tComposer);

@@ -34,6 +34,18 @@ describe('the counts before a held send', () => {
     expect(useEmailStore.getState().pendingUndoSend?.countsBefore).toEqual({ sent: 51, scheduled: 2 });
   });
 
+  // #2130: the first one's copy is in Sent and Scheduled already, and may still be undone.
+  it('records the counts from before an earlier send that still waits for Undo', async () => {
+    await useEmailStore.getState().sendEmail(client, ['bob@example.net'], 'Subject', 'body');
+    const first = useEmailStore.getState().pendingUndoSend!;
+    useEmailStore.setState({ mailboxes: [mailbox('mb-sent', 'sent', 52)], scheduledTotal: 3 });
+    (client.sendEmail as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      scheduled: true, emailId: 'sent-2', emailSubmissionId: 'sub-2', sendAt: new Date(Date.now() + 8000).toISOString(),
+    });
+    await useEmailStore.getState().sendEmail(client, ['carol@example.net'], 'Other', 'body');
+    expect(useEmailStore.getState().pendingUndoSend?.countsBefore).toEqual({ sent: 51, scheduled: 2, heldBefore: [first.sendAt] });
+  });
+
   it("records no Sent count for another login's send", async () => {
     const otherLogin = { ...client } as unknown as IJMAPClient;
     await useEmailStore.getState().sendEmail(otherLogin, ['bob@example.net'], 'Subject', 'body');

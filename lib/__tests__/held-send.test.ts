@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { addEcho, isUndoWindow, mergeEchoes, sentEcho, settleSent, withoutHeldSend } from '../held-send';
+import { addEcho, countsWithEarlierHold, isUndoWindow, mergeEchoes, sentEcho, settleSent, withoutHeldSend } from '../held-send';
 
 const mb = (role: string, totalEmails: number, extra: Partial<Mailbox> = {}) =>
   ({ id: role, name: role, role, totalEmails, unreadEmails: 0, ...extra }) as Mailbox;
@@ -31,6 +31,36 @@ describe('withoutHeldSend', () => {
   it('leaves a shared Sent folder alone', () => {
     const view = withoutHeldSend([mb('sent', 9, { isShared: true })], 0, { sendAt: soon, countsBefore: { sent: 5, scheduled: 0 } }, now);
     expect(view.mailboxes[0].totalEmails).toBe(9);
+  });
+});
+
+// Two sends in their Undo windows at once: the second's counts showed the
+// first as sent and scheduled while it could still be undone (#2130).
+describe('a second send while the first waits for Undo', () => {
+  const first = { sendAt: soon, countsBefore: { sent: 51, scheduled: 0 } };
+  const later = new Date(now + 9000).toISOString();
+
+  it('keeps the counts from before the first', () => {
+    const counts = countsWithEarlierHold({ sent: 52, scheduled: 1 }, first, now);
+    expect(counts).toEqual({ sent: 51, scheduled: 0, heldBefore: [soon] });
+    const both = withoutHeldSend([mb('sent', 53)], 2, { sendAt: later, countsBefore: counts }, now);
+    expect(both.mailboxes[0].totalEmails).toBe(51);
+    expect(both.scheduledTotal).toBe(0);
+  });
+
+  it('counts the first in Sent once it went, while the second still waits', () => {
+    const counts = countsWithEarlierHold({ sent: 52, scheduled: 1 }, first, now);
+    const view = withoutHeldSend([mb('sent', 53)], 1, { sendAt: later, countsBefore: counts }, now + 6000);
+    expect(view.mailboxes[0].totalEmails).toBe(52);
+  });
+
+  it('takes the counts as they are with nothing else waiting, or after it went', () => {
+    expect(countsWithEarlierHold({ sent: 52, scheduled: 1 }, null, now)).toEqual({ sent: 52, scheduled: 1 });
+    expect(countsWithEarlierHold({ sent: 52, scheduled: 1 }, first, now + 6000)).toEqual({ sent: 52, scheduled: 1 });
+  });
+
+  it("leaves Sent alone for another login's send", () => {
+    expect(countsWithEarlierHold({ sent: undefined, scheduled: 1 }, first, now)).toEqual({ sent: undefined, scheduled: 0 });
   });
 });
 
