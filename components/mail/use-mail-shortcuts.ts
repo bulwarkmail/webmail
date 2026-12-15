@@ -38,7 +38,8 @@ import { useProTabStore } from "@/stores/pro-tab-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { moveFoldersFor } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { ruleSelection } from "@/stores/email/row-where";
 import type { CrossAccountMoveReceipt } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
 
@@ -304,8 +305,14 @@ export function useMailShortcuts({
       if (shortcutsTargetSelection && client) {
         // The spam actions take bare ids of the viewed account: resolve the
         // selection keys through the loaded rows and thread members.
-        const ids = resolveSelectedEmails(useEmailStore.getState()).map(e => e.id);
-        const restore = restoreBatchesForSelection(client);
+        // The ticks as the conversation rule lets Spam and Not spam take them.
+        const messages = ruleSelection(client, isInJunk ? 'notSpam' : 'spam');
+        if (messages.length === 0) {
+          toast.info(t('notifications.spam_own_copies', { count: useEmailStore.getState().selectedEmailKeys.size }));
+          return;
+        }
+        const ids = messages.map(e => e.id);
+        const restore = restoreBatchesFor(messages, client);
         try {
           if (isInJunk) {
             if (await batchUndoSpam(client, ids)) toastWithUndo(t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }), undoMoveAction(client, restore, undo));

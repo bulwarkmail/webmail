@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useUIStore } from '@/stores/ui-store';
 import { useSelectionBatchActions } from '../use-selection-batch-actions';
+import { deleteMessages } from '@/lib/delete-messages';
 
 // A conversation row acts by the rule in lib/conversation-row.ts however it
 // is acted on. Ticking the row and using the selection bar, and dragging
@@ -160,6 +161,26 @@ describe('the selection bar on a ticked conversation row of search results', () 
     await act(async () => { await b.handleBatchArchive(); });
     await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === 'row_only_drafts')).toBe(true));
     expect(touched()).toEqual([]);
+  });
+});
+
+// The Mountain View toolbar and the keyboard shortcuts call the store's batch
+// actions on the ticks: the store keeps to the rule itself.
+const STORE_TABLE: Array<[string, () => Promise<unknown>, string[]]> = [
+  ['delete', () => deleteMessages({ client: client as never, confirm: async () => true, t: ((k: string) => k) as never, tRemove: ((k: string) => k) as never, undo: {} as never, disableThreading: false }), ['m1', 'm2', 'm3']],
+  ['archive', () => useEmailStore.getState().batchArchive(client as never), ['m1', 'm3']],
+  ['move', () => useEmailStore.getState().batchMoveToMailbox(client as never, 'projects'), ['m1', 'm2', 'm3']],
+  ['mark read', () => useEmailStore.getState().batchMarkAsRead(client as never, true), ['m1', 'm2', 'm3']],
+  ['star', () => useEmailStore.getState().batchSetStarred(client as never, true), ['m1', 'm2', 'm3']],
+  ['tag', () => useEmailStore.getState().batchSetTag(client as never, 'red', true), ['m1', 'm2', 'm3']],
+];
+
+describe("the store's batch actions on a ticked conversation row of search results", () => {
+  it.each(STORE_TABLE)('%s takes what the own action of the row takes', async (_name, run, expected) => {
+    const emails = searchRow();
+    list(emails, emails.filter((e) => e.threadId === 't1'));
+    await act(async () => { await run(); });
+    await waitFor(() => expect(touched()).toEqual(expected));
   });
 });
 

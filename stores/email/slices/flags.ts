@@ -13,6 +13,7 @@ import { KEYWORD_FLAGGED, KEYWORD_SEEN, keywordPointer } from "@/lib/jmap/patch-
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCountReadDelta, knownMessages, readCounts } from "@/stores/email/counters";
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
+import { ruleKeys } from "@/stores/email/row-where";
 import { accountFolders, isAggregateListView, listRowSource, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceRowMatcher } from "@/stores/email/routing";
 import { setKeyword, singleEmailMatcher, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, groupByOwner, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
@@ -526,8 +527,10 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     },
 
     // Batch operations
-    batchMarkAsRead: async (client, read, target, keys): Promise<boolean> => {
+    batchMarkAsRead: async (client, read, target, named): Promise<boolean> => {
       const { selectedEmailKeys } = get();
+      // The ticks as the conversation rule lets the action take them.
+      const keys = named ?? (target ? undefined : ruleKeys(client, 'read'));
       const epoch = currentStoreEpoch();
       // The selection is keyed by owning account; JMAP takes the bare ids of
       // exactly those emails, never the keys and never a lookup by id (which
@@ -586,10 +589,10 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       return true;
     },
 
-    batchSetTag: async (client, tagId, add, target, keys): Promise<boolean> => {
+    batchSetTag: async (client, tagId, add, target, named): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const selectedEmailKeys = keys ?? get().selectedEmailKeys;
+      const selectedEmailKeys = named ?? (target ? undefined : ruleKeys(client, 'tag')) ?? get().selectedEmailKeys;
       if (!target && selectedEmailKeys.size === 0) return true;
 
       // Both prefixes name the same tag when read, so taking one off clears
@@ -648,10 +651,10 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       return true;
     },
 
-    batchSetStarred: async (client, starred, keys): Promise<boolean> => {
+    batchSetStarred: async (client, starred, named): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const selectedEmailKeys = keys ?? get().selectedEmailKeys;
+      const selectedEmailKeys = named ?? ruleKeys(client, 'star') ?? get().selectedEmailKeys;
       if (selectedEmailKeys.size === 0) return true;
       // By the account each message lives in, as toggleStar routes one.
       const groups = groupByOwner(

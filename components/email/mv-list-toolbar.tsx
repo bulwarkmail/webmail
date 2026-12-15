@@ -31,7 +31,8 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
-import { restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
+import { ruleSelection } from "@/stores/email/row-where";
 import { type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useRemoveFromFolder } from "@/hooks/use-remove-from-folder";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
@@ -335,8 +336,14 @@ export function MvListToolbar({
   const handleSpam = () =>
     run(async () => {
       if (!client) return;
-      const ids = resolveSelectedEmails(useEmailStore.getState()).map((email) => email.id);
-      const restore = restoreBatchesForSelection(client);
+      // The ticks as the conversation rule lets Spam and Not spam take them.
+      const messages = ruleSelection(client, isInJunk ? "notSpam" : "spam");
+      if (messages.length === 0) {
+        toast.info(tRoot("notifications.spam_own_copies", { count: useEmailStore.getState().selectedEmailKeys.size }));
+        return;
+      }
+      const ids = messages.map((email) => email.id);
+      const restore = restoreBatchesFor(messages, client);
       try {
         if (isInJunk) {
           if (await batchUndoSpam(client, ids)) toastWithUndo(tSpam("toast_not_spam_batch", { count: ids.length }), undoMoveAction(client, restore, undo));

@@ -155,7 +155,7 @@ export async function markSelectionReadWithUndo(
 ): Promise<void> {
   const epoch = currentStoreEpoch();
   const points = keywordRestorePoints(selectedFor(keys), ["$seen"], { $seen: read });
-  await runBatchEmailAction(() => useEmailStore.getState().batchMarkAsRead(client, read, undefined, keys), {
+  await runBatchEmailAction(() => (keys ? useEmailStore.getState().batchMarkAsRead(client, read, undefined, keys) : useEmailStore.getState().batchMarkAsRead(client, read)), {
     success: words.success,
     error: words.error,
     undo: undoKeywordAction(client, points, words.labels),
@@ -181,7 +181,7 @@ export async function setSelectionTagWithUndo(
   const names = tagKeywords(tagId);
   const points = keywordRestorePoints(selectedFor(keys), names)
     .filter((p) => names.some((name) => p.changes[name]) !== add);
-  const done = await useEmailStore.getState().batchSetTag(client, tagId, add, undefined, keys);
+  const done = await (keys ? useEmailStore.getState().batchSetTag(client, tagId, add, undefined, keys) : useEmailStore.getState().batchSetTag(client, tagId, add));
   if (done && points.length > 0) {
     recordQuietUndo(words.describe(points.length), undoKeywordAction(client, points, words.labels));
   }
@@ -242,7 +242,7 @@ export async function setSelectionStarredWithUndo(
   keys?: Set<string>,
 ): Promise<void> {
   const points = keywordRestorePoints(selectedFor(keys), ["$flagged"], { $flagged: starred });
-  await runBatchEmailAction(() => useEmailStore.getState().batchSetStarred(client, starred, keys), {
+  await runBatchEmailAction(() => (keys ? useEmailStore.getState().batchSetStarred(client, starred, keys) : useEmailStore.getState().batchSetStarred(client, starred)), {
     success: words.success,
     error: words.error,
     undo: undoKeywordAction(client, points, words.labels),

@@ -48,8 +48,9 @@ interface UseSelectionBatchActionsOptions {
  * and a toast that counts what the bar counts (mail-18). One at a time:
  * the bar's buttons wait while one runs. A ticked conversation row gives
  * each action what the row's own action takes of it (listSelectionFor,
- * lib/conversation-row.ts): no draft from outside Drafts, and Archive and
- * Spam leave the user's Sent copies in Sent.
+ * lib/conversation-row.ts; the store's batch actions keep to it on the
+ * ticks too): no draft from outside Drafts, and Archive and Spam leave the
+ * user's Sent copies in Sent.
  */
 export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) {
   const {
@@ -88,7 +89,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
       success: tNotifications(read ? 'emails_marked_read' : 'emails_marked_unread', { count: keys.size }),
       error: tNotifications('error_updating'),
       labels: undo,
-    }, keys);
+    });
   };
 
   const handleBatchMarkAsRead = async (read: boolean) => {
@@ -125,7 +126,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
       await setSelectionTagWithUndo(client, tagId, add, {
         describe: (count) => tNotifications(add ? 'emails_tagged' : 'tag_removed_count', { count }),
         labels: undo,
-      }, keysFor('tag'));
+      });
     } catch (error) {
       console.error("Failed to tag emails:", error);
       toast.error(tNotifications('error_updating'));
@@ -140,7 +141,7 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
         success: tSelection(starred ? 'starred' : 'unstarred'),
         error: tNotifications('error_updating'),
         labels: undo,
-      }, keysFor('star'));
+      });
     } finally {
       later(() => setIsProcessing(false), 500);
     }

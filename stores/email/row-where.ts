@@ -6,6 +6,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { viewedFolder } from "@/stores/email/deletes";
 import { inAccountFolder, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
 import { emailState } from "@/stores/email/store-handle";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
 
 /**
@@ -58,4 +59,20 @@ export function ticksConversation(selected: ReadonlySet<string>): boolean {
     rows.set(key, [...(rows.get(key) ?? []), emailKeyFor(email)]);
   }
   return [...rows.values()].some((keys) => keys.length > 1 && keys.every((key) => selected.has(key)));
+}
+
+/**
+ * For a store action on the ticks: the keys it may take when the conversation
+ * rule leaves some ticked messages out (listSelectionFor), else undefined
+ * (all of them).
+ */
+export function ruleKeys(client: IJMAPClient | null, action: RowAction): Set<string> | undefined {
+  const ticks = emailState().selectedEmailKeys;
+  const keys = listSelectionFor(client, action, ticks);
+  return keys.size === ticks.size ? undefined : keys;
+}
+
+/** The ticked messages `action` takes (listSelectionFor), as messages. */
+export function ruleSelection(client: IJMAPClient | null, action: RowAction): Email[] {
+  return resolveSelectedEmails({ ...emailState(), selectedEmailKeys: listSelectionFor(client, action) });
 }

@@ -13,6 +13,7 @@ import { ArchiveMailboxNotFoundError, archiveAggregateSelection, archiveTarget, 
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { moveSourceMailboxId } from "@/stores/email/moves";
 import { isAggregateListView, resolveEmailActionContext } from "@/stores/email/routing";
+import { ruleKeys } from "@/stores/email/row-where";
 import { resolveSelectedEmails, resolveSelectionRows } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
@@ -319,9 +320,11 @@ export function createArchiveSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
   return {
     // `keys`: the messages to archive (a conversation row's) in place of the
     // ticked rows, whose ticks it leaves alone.
-    batchArchive: async (client, target, keys): Promise<boolean> => {
+    batchArchive: async (client, target, named): Promise<boolean> => {
       if (!isArchiveActionEnabled()) return false;
       if (target) return archiveTarget(client, target);
+      // The ticks as the conversation rule lets Archive take them.
+      const keys = named ?? ruleKeys(client, 'archive');
       if ((keys ?? get().selectedEmailKeys).size === 0) return true;
       if (isAggregateListView()) {
         // The listed rows and the members of expanded threads the selection

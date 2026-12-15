@@ -10,6 +10,7 @@ import { applyBatchMailboxCounterUpdate, arrivalCounts, countOut, knownMessages,
 import { canRemoveFromFolder, moveRowsToMailbox, moveSourceMailboxId, movedEmailState, otherAccountFolder, removalFolder, resolveMoveDestination } from "@/stores/email/moves";
 import { receiptPoint, restoreBatchesFor } from "@/stores/email/restore-points";
 import type { SourceActionContext} from "@/stores/email/routing";
+import { ruleKeys } from "@/stores/email/row-where";
 import { MoveFolderUnavailableError, inAccountFolder, isAggregateListView, listRowSource, moveFoldersFor, resolveActionClient, resolveActionMailboxes, resolveDestLocalAccountId, resolveEmailActionContext, resolveSourceActionContext, resolveViewAccountId, sourceActionFolders } from "@/stores/email/routing";
 import { dropFromSelection, nextSelectedAfterRemoval, singleEmailMatcher } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows } from "@/stores/email/source-batches";
@@ -849,7 +850,9 @@ export function createMoveSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 
       if (unknown > 0) throw new Error(`${unknown} message(s) could not be put back`);
     },
 
-    batchMoveToMailbox: async (client, toMailboxId, target, receipts, keys): Promise<boolean> => {
+    batchMoveToMailbox: async (client, toMailboxId, target, receipts, named): Promise<boolean> => {
+      // The ticks as the conversation rule lets Move take them.
+      const keys = named ?? (target ? undefined : ruleKeys(client, 'move'));
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { emails } = get();

@@ -11,6 +11,7 @@ import { recordUndo } from "@/lib/undo-history";
 import { toast } from "@/stores/toast-store";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
+import { ruleKeys } from "@/stores/email/row-where";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -81,7 +82,13 @@ export async function deleteMessages(o: {
 }): Promise<boolean> {
   const { client, oneConversation = false, confirm, t, tRemove, undo, disableThreading } = o;
   const state = useEmailStore.getState();
-  const keys = o.keys ?? state.selectedEmailKeys;
+  // The ticks as the conversation rule lets Delete take them (ruleKeys).
+  const named = o.keys ?? ruleKeys(client, 'delete');
+  const keys = named ?? state.selectedEmailKeys;
+  if (keys.size === 0) {
+    toast.info(t('notifications.row_only_drafts', { count: state.selectedEmailKeys.size }));
+    return false;
+  }
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
   const { forever, trash } = deletePlan(messages, client);
   const more = o.sentCopies ? tRemove('includes_sent', { count: o.sentCopies }) : undefined;
@@ -96,7 +103,7 @@ export async function deleteMessages(o: {
   await runBatchEmailAction(async () => {
     // Decided again by where each message is now; destroyed only when the
     // question said so (`forever`).
-    const done = await useEmailStore.getState().batchDelete(client, o.keys, new Set(forever.map(emailKeyFor)));
+    const done = await useEmailStore.getState().batchDelete(client, named, new Set(forever.map(emailKeyFor)));
     const { emails: listed, error } = useEmailStore.getState();
     if (done || !error || trashKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));
