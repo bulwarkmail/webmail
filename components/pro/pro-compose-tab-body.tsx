@@ -87,9 +87,8 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
       // used to send without priority, read receipt, DSN, REQUIRETLS, plugin
       // headers and the classification label.
       const mode = data.initialData?.mode ?? data.mode;
-      const result = await sendComposerMessage(sendEmail, sendClient, {
-        ...sendData, answers: replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined),
-      });
+      const answers = replyAnswer(data.sourceEmailId ?? undefined, mode, data.sourceEmailSource ?? undefined);
+      const result = await sendComposerMessage(sendEmail, sendClient, { ...sendData, answers });
       submitted = true;
       if (result.filingError) {
         // The mail went out, but filing it to Sent or removing the old draft
@@ -123,7 +122,7 @@ export function ProComposeTabBody({ tabId, data }: ProComposeTabBodyProps) {
             const [row] = await archive.client.getEmailFields([original], ['id', 'threadId', 'keywords']);
             if (!row || (row.keywords as Record<string, boolean> | undefined)?.$draft) return null;
             return { ...archive, threadId: typeof row.threadId === 'string' ? row.threadId : undefined };
-          }));
+          }), undefined, answers);
       }
 
       if (result.scheduled) {

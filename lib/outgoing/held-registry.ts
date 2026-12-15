@@ -5,11 +5,14 @@ import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { PendingUndoSend } from '@/stores/email/types';
 import { isUndoWindow } from '@/lib/held-send';
+import { forgetHeldAnswer, rememberHeldAnswer, type HeldAnswer } from './held-answers';
 
 /** What waits with a send in its Undo window (mail-p2-8). */
 export type HeldSendExtras = {
   /** Marks the answered message; runs once the message really goes. */
   answer?: () => Promise<void>;
+  /** What `answer` flags, kept for this tab so a reload still flags it (held-answers.ts). */
+  answerFor?: Pick<HeldAnswer, 'answer' | 'sent'>;
   /** Tells plugins the send went; `scheduledFor` when it goes later instead. */
   announce?: (submissionId: string, scheduledFor?: string) => void;
   origin?:
@@ -64,6 +67,8 @@ export function releaseHeldSend(client: IJMAPClient | undefined, send: Submissio
 function schedule(send: Submission, sendAt: string, extras: HeldSendExtras) {
   const key = keyOf(undefined, send);
   const existing = holds.get(key);
+  const answerFor = extras.answerFor;
+  if (answerFor) rememberHeldAnswer({ key, sendAt, ...answerFor });
   if (existing) {
     Object.assign(existing.extras, extras);
     return;
@@ -80,6 +85,7 @@ function schedule(send: Submission, sendAt: string, extras: HeldSendExtras) {
     clearTimeout(timer);
     unsubscribe?.();
     holds.delete(key);
+    forgetHeldAnswer(key);
   } };
   holds.set(key, entry);
 }

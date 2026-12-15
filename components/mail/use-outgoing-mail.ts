@@ -462,9 +462,8 @@ export function useOutgoingMail({
       const effectiveMode = pendingDraft?.mode ?? composerMode;
       const originalEmailId = answeredEmailId;
 
-      const result = await sendComposerMessage(sendEmail, sendClient, {
-        ...data, answers: replyAnswer(originalEmailId, effectiveMode, answeredEmailSource),
-      });
+      const answers = replyAnswer(originalEmailId, effectiveMode, answeredEmailSource);
+      const result = await sendComposerMessage(sendEmail, sendClient, { ...data, answers });
       submitted = true;
       announceSent(result, data, sendClient);
       // "Sent" with View. A delayed or scheduled send gets the undo toast, and
@@ -568,7 +567,7 @@ export function useOutgoingMail({
       await settleReply(sendClient, result, async () => {
         if (originalEmailId && keyword) await markOriginal(client, originalEmailId, keyword, answeredSource, result);
         await fileWithOriginal();
-      }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined);
+      }, archivePlan, composerState ? { kind: 'composer', state: composerState, sourceEmailId: originalEmailId } : undefined, answers);
       if (effectiveMode === 'reply' || effectiveMode === 'replyAll') {
         const replied = composerSourceEmail?.id === originalEmailId ? composerSourceEmail : null;
         echoSentReply(replied, {
@@ -747,6 +746,7 @@ export function useOutgoingMail({
 
     const originalEmailId = selectedEmail.id;
     const originalSource = emailWriteSource(selectedEmail, client);
+    const quickAnswer = replyAnswer(originalEmailId, 'reply', originalSource);
     const sendDelaySeconds = useSettingsStore.getState().sendDelaySeconds;
     let delayedUntil: string | undefined;
     if (sendDelaySeconds > 0) {
@@ -798,7 +798,7 @@ export function useOutgoingMail({
       {
         ...(labelled.labelHeaders ? { labelHeaders: labelled.labelHeaders } : {}),
         outbox: true,
-        answers: replyAnswer(originalEmailId, 'reply', originalSource),
+        answers: quickAnswer,
       },
     );
     // As after the composer's send: the server refused some recipients, held
@@ -820,7 +820,7 @@ export function useOutgoingMail({
       accountId: originalSource.accountId,
     });
     await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource, result), archivePlan,
-      { kind: 'quick-reply', emailId: originalEmailId, text: body });
+      { kind: 'quick-reply', emailId: originalEmailId, text: body }, quickAnswer);
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,
       fromEmail: headerFromEmail, fromName: headerFromName,

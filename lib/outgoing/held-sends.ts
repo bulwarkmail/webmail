@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
-import { holdSend, type HeldSendExtras } from './held-registry';
+import { holdSend, sendingLogin, type HeldSendExtras } from './held-registry';
 import type { ReplyAnswer } from './composer-send-options';
 import { runArchiveAfterReply, type ArchiveAfterReply } from '@/lib/archive-after-reply';
 import { toastWithUndo, undoLabels, undoMoveAction } from '@/lib/email-action-toast';
@@ -78,6 +78,8 @@ export function useReplySettlement() {
     answer: () => Promise<void>,
     archivePlan: ArchivePlan | null,
     origin?: HeldSendExtras['origin'],
+    /** What `answer` flags, so a reload during the Undo window still flags it. */
+    target?: ReplyAnswer,
   ) {
     // Kept in the offline outbox: the reply hasn't gone, so the original stays.
     if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
@@ -85,6 +87,9 @@ export function useReplySettlement() {
       await answer();
       if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
     };
-    if (!holdSend(client, result, { answer: settle, origin })) await settle();
+    const answerFor = target && result.emailId
+      ? { answer: target, sent: { emailId: result.emailId, login: sendingLogin(client), ...(result.emailAccountId ? { accountId: result.emailAccountId } : {}) } }
+      : undefined;
+    if (!holdSend(client, result, { answer: settle, origin, ...(answerFor ? { answerFor } : {}) })) await settle();
   };
 }

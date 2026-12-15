@@ -25,6 +25,7 @@ import { useMailAttachments } from "@/components/mail/use-mail-attachments";
 import { useMailSearch } from "@/components/mail/use-mail-search";
 import { SavedSearchButtons, SearchFolderSelect } from "@/components/mail/mail-search-controls";
 import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-send";
+import { resumeHeldAnswers } from "@/lib/outgoing/held-answers";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
 import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, CROSS_VIEW_BY_ID, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
@@ -793,6 +794,23 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     const timer = setTimeout(() => setScheduledClock(Date.now()), Math.max(0, next - Date.now()) + 50);
     return () => clearTimeout(timer);
   }, [scheduledSends, scheduledClock]);
+
+  // A reload during a reply's Undo window: its answered flag is still set
+  // once the reply has gone (#2130).
+  const hasClient = !!client;
+  useEffect(() => {
+    if (!hasClient) return;
+    return resumeHeldAnswers({
+      clientFor: (login) => clientForLogin(login, useAuthStore.getState().client),
+      mark: async (answer) => {
+        const reading = clientForLogin(answer.login, useAuthStore.getState().client);
+        if (!reading) return;
+        await useEmailStore.getState().markEmailKeyword(reading, answer.emailId, answer.keyword, {
+          clientAccountId: answer.login, accountId: answer.accountId,
+        });
+      },
+    });
+  }, [hasClient]);
 
   useEffect(() => {
     if (!pendingUndoSend) return;
