@@ -24,13 +24,29 @@ import { RequestNotSentError } from './errors';
  *    L = 1: 1, L = 2: 1, L = 3: 1, L = 4: 2, L = 8: 4.
  *    Downloads have no share of their own: they may take any slot but the kept one.
  * 5. Background work starts only when no user request and no download waits.
+ *    This follows from rules 2 and 3 and the order below: a user request
+ *    waits only when every slot is in use, and a download only when that or
+ *    the non-user share is full, which stop background work too.
  * 6. Within a kind, first come first served: a new request never overtakes a
  *    waiting one of its kind.
  * 7. Work-conserving: after every event (a request arrives or ends, a waiter
  *    leaves, the limit changes), every waiter the rules above let start has
  *    started.
  * Among kinds that may start, user requests go first, then downloads, then
- * uploads, then background work.
+ * uploads, then background work. At L = 2 an upload holds the one non-user
+ * slot, so downloads (inline images) wait for it to finish.
+ *
+ * Deadlines: a user request's deadline counts its wait for a slot (someone is
+ * waiting); every other kind's runs from the slot, so a queued upload or
+ * import doesn't lose time it used to have. A request whose deadline counts
+ * the wait is sent only with at least minWireMs of it left (the smaller of
+ * 10 s and a third of the deadline): a JMAP round trip on a slow link takes
+ * seconds, and one sent with less would time out on the wire, where whether
+ * it reached the server can't be told. Otherwise it fails as
+ * RequestNotSentError. The check runs when it would start, against the
+ * clock, so a page that was frozen or hidden (timers held back) judges its
+ * waiters by the time that really passed: one past its deadline fails as not
+ * sent, one with enough left goes.
  */
 export type SlotKind = 'user' | 'download' | 'upload' | 'background';
 
@@ -54,14 +70,13 @@ export function uploadCap(limit: number): number {
   return Math.max(1, Math.floor(limit / 2));
 }
 
-/** Whether one more request of `kind` may start with `inFlight` running (rules 1 to 5). */
-function mayStart(kind: SlotKind, limit: number, inFlight: SlotCounts, waiting: SlotCounts): boolean {
+/** Whether one more request of `kind` may start with `inFlight` running (rules 1 to 4; 5 follows). */
+function mayStart(kind: SlotKind, limit: number, inFlight: SlotCounts): boolean {
   const total = inFlight.user + inFlight.download + inFlight.upload + inFlight.background;
   if (total >= limit) return false;
   if (kind === 'user') return true;
   if (total - inFlight.user >= limit - keptSlots(limit)) return false;
   if (kind === 'upload') return inFlight.upload < uploadCap(limit);
-  if (kind === 'background') return waiting.user === 0 && waiting.download === 0;
   return true;
 }
 
@@ -75,7 +90,7 @@ export function decide(limit: number, inFlight: SlotCounts, waiting: SlotCounts)
   const queued = { ...waiting };
   const starts: SlotKind[] = [];
   for (;;) {
-    const kind = SLOT_KINDS.find((k) => queued[k] > 0 && mayStart(k, limit, running, queued));
+    const kind = SLOT_KINDS.find((k) => queued[k] > 0 && mayStart(k, limit, running));
     if (!kind) return starts;
     starts.push(kind);
     running[kind]++;
@@ -83,13 +98,20 @@ export function decide(limit: number, inFlight: SlotCounts, waiting: SlotCounts)
   }
 }
 
+/** The least of a counted deadline a request must have left to be sent. */
+export function minWireMs(timeoutMs: number): number {
+  return Math.min(10_000, timeoutMs / 3);
+}
+
 export interface SlotOptions {
   kind?: SlotKind;
   /**
-   * How long the request may wait for a slot, counted from its arrival. One
-   * that waited longer was never sent and fails with RequestNotSentError.
+   * The request's deadline. A user request's counts from its arrival, the
+   * wait for a slot included; every other kind's from its slot.
    */
-  waitDeadlineMs?: number;
+  timeoutMs?: number;
+  /** Count the wait for a kind that doesn't by default (the keep-alive echo). */
+  deadlineCountsWait?: boolean;
   /** Aborting while queued leaves the queue at once. */
   signal?: AbortSignal;
 }
@@ -105,10 +127,11 @@ export class RequestSlots {
   /** `limit` is read at every event; call limitChanged() when it changes. */
   constructor(private readonly limit: () => unknown) {}
 
-  /** `send` gets how long the request waited for its slot, in ms. */
-  run<T>(send: (waitedMs: number) => Promise<T>, options: SlotOptions = {}): Promise<T> {
+  /** `send` gets the deadline left for the wire, or undefined without one. */
+  run<T>(send: (timeoutMs: number | undefined) => Promise<T>, options: SlotOptions = {}): Promise<T> {
     const kind = options.kind ?? 'user';
-    const { waitDeadlineMs, signal } = options;
+    const { timeoutMs, signal } = options;
+    const countsWait = timeoutMs !== undefined && (options.deadlineCountsWait ?? kind === 'user');
     if (signal?.aborted) return Promise.reject(signal.reason ?? abortError());
     const arrivedAt = Date.now();
     return new Promise<T>((resolve, reject) => {
@@ -133,10 +156,19 @@ export class RequestSlots {
       const waiter: Waiter = {
         start: () => {
           detach();
+          let wire = timeoutMs;
+          if (countsWait && timeoutMs !== undefined) {
+            wire = timeoutMs - (Date.now() - arrivedAt);
+            // Too little left to be worth sending: it fails as never sent.
+            if (wire < minWireMs(timeoutMs)) {
+              reject(new RequestNotSentError(timeoutMs));
+              return;
+            }
+          }
           this.inFlight[kind]++;
           let result: Promise<T>;
           try {
-            result = send(Date.now() - arrivedAt);
+            result = send(wire);
           } catch (error) {
             result = Promise.reject(error);
           }
@@ -150,8 +182,8 @@ export class RequestSlots {
       this.schedule();
       // Started at once: no wait to bound, nothing to leave.
       if (!this.waiting[kind].includes(waiter)) return;
-      if (waitDeadlineMs !== undefined) {
-        timer = setTimeout(() => leave(new RequestNotSentError(waitDeadlineMs)), waitDeadlineMs);
+      if (countsWait && timeoutMs !== undefined) {
+        timer = setTimeout(() => leave(new RequestNotSentError(timeoutMs)), timeoutMs - minWireMs(timeoutMs));
       }
       if (signal) {
         signal.addEventListener('abort', onAbort, { once: true });
@@ -165,9 +197,15 @@ export class RequestSlots {
     this.schedule();
   }
 
+  /**
+   * Starts one waiter at a time, deciding again after each: a send that
+   * queued another request in the same tick only changes what comes next.
+   */
   private schedule(): void {
-    const waiting = Object.fromEntries(SLOT_KINDS.map((k) => [k, this.waiting[k].length])) as SlotCounts;
-    for (const kind of decide(usableLimit(this.limit()), this.inFlight, waiting)) {
+    for (;;) {
+      const waiting = Object.fromEntries(SLOT_KINDS.map((k) => [k, this.waiting[k].length])) as SlotCounts;
+      const [kind] = decide(usableLimit(this.limit()), this.inFlight, waiting);
+      if (!kind) return;
       this.waiting[kind].shift()?.start();
     }
   }

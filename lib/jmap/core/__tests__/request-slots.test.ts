@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JmapCore, call, sendBatch } from '../index';
-import { RequestSlots, SLOT_KINDS, decide, keptSlots, uploadCap, usableLimit, type SlotCounts, type SlotKind } from '../request-slots';
+import { RequestSlots, decide, keptSlots, uploadCap, usableLimit, type SlotCounts, type SlotKind } from '../request-slots';
 
 const SERVER = 'https://jmap.example.test';
 const LIMIT = JSON.stringify({ type: 'urn:ietf:params:jmap:error:limit', limit: 'maxConcurrentRequests', status: 400 });
@@ -211,7 +211,7 @@ describe('the scheduling rules', () => {
   });
 
   it('reads an unusable limit as the session default of 4', () => {
-    expect([-1, 0, NaN, '8', 'x', undefined, Infinity].map(usableLimit)).toEqual([4, 4, 4, 8, 4, 4, 4]);
+    expect([-1, 0, NaN, '8', 'x', undefined, Infinity, 2.7].map(usableLimit)).toEqual([4, 4, 4, 8, 4, 4, 4, 2]);
   });
 });
 
@@ -219,9 +219,15 @@ describe('the scheduling rules', () => {
  * The model: random events at limits 1 to 8, the rules checked after each.
  * A small seeded generator, so a failure names the step it happened at.
  */
+/**
+ * The model: the real RequestSlots driven by random events on fake timers
+ * (arrivals of each kind, ends, aborts, waits that run out, limit changes),
+ * at limits 1 to 8. The rules are restated here from the file's comment, not
+ * read from its helpers, and every start is checked when it happens.
+ */
 describe('the scheduler against the rules', () => {
-  const SEED = 20261215;
-  const STEPS = 5000;
+  const SEED = 20261216;
+  const STEPS = 6000;
 
   function random(seed: number) {
     let state = seed >>> 0;
@@ -234,104 +240,116 @@ describe('the scheduler against the rules', () => {
     };
   }
 
-  /** Arrival order per kind, as ids, and what runs. */
-  interface Model { limit: number; running: Map<number, SlotKind>; queues: Record<SlotKind, number[]>; nextId: number }
-
-  function step(model: Model) {
-    const waiting = counts(Object.fromEntries(SLOT_KINDS.map((k) => [k, model.queues[k].length])));
-    const inFlight = counts();
-    for (const kind of model.running.values()) inFlight[kind]++;
-    const starts = decide(model.limit, inFlight, waiting);
-    for (const kind of starts) model.running.set(model.queues[kind].shift()!, kind);
-    return starts;
-  }
-
-  /** Rules 1 to 5 restated from the file's comment, apart from the code under test. */
-  function allowed(kind: SlotKind, L: number, inFlight: SlotCounts, waiting: SlotCounts): boolean {
-    const total = inFlight.user + inFlight.download + inFlight.upload + inFlight.background;
+  const ORDER: SlotKind[] = ['user', 'download', 'upload', 'background'];
+  // Rules 1, 3 and 4, read off the comment: room for non-user work, the upload cap.
+  const nonUserRoom = (L: number) => (L === 1 ? 1 : L - 1);
+  const uploadRoom = (L: number) => (L < 4 ? 1 : Math.trunc(L / 2));
+  const fits = (kind: SlotKind, L: number, run: Record<SlotKind, number>) => {
+    const total = run.user + run.download + run.upload + run.background;
     if (total >= L) return false;
     if (kind === 'user') return true;
-    const kept = L > 1 ? 1 : 0;
-    if (total - inFlight.user >= L - kept) return false;
-    if (kind === 'upload') return inFlight.upload < Math.max(1, Math.floor(L / 2));
-    if (kind === 'background') return waiting.user === 0 && waiting.download === 0;
-    return true;
-  }
+    if (total - run.user >= nonUserRoom(L)) return false;
+    return kind !== 'upload' || run.upload < uploadRoom(L);
+  };
 
-  function checkRules(model: Model, at: number) {
-    const inFlight = counts();
-    for (const kind of model.running.values()) inFlight[kind]++;
-    const waiting = counts(Object.fromEntries(SLOT_KINDS.map((k) => [k, model.queues[k].length])));
-    const total = SLOT_KINDS.reduce((sum, k) => sum + inFlight[k], 0);
-    const others = total - inFlight.user;
-    const L = model.limit;
-    const where = `step ${at}, limit ${L}, in flight ${JSON.stringify(inFlight)}, waiting ${JSON.stringify(waiting)}`;
-    // Rules 1, 3 and 4 hold for what started under the current limit; a
-    // lower limit lets the surplus end without starting more (checked by the
-    // shrink below), so they are checked against the decision instead.
-    // Rule 2: a user request waits only when every slot is in use.
-    if (waiting.user > 0) expect(total, where).toBeGreaterThanOrEqual(L);
-    // Rule 7: nothing waits that the rules, as written above, would start.
-    for (const kind of SLOT_KINDS) {
-      if (waiting[kind] > 0) expect(allowed(kind, L, inFlight, waiting), `${where}: a ${kind} request could start`).toBe(false);
-    }
-    // Rule 5: background starts only when no user request and no download waits.
-    if (waiting.user > 0 || waiting.download > 0) {
-      expect(decide(L, inFlight, counts({ ...waiting, background: waiting.background + 1 })).includes('background'), where).toBe(false);
-    }
-    return { inFlight, total, others };
-  }
+  interface Req { id: number; kind: SlotKind; state: 'waiting' | 'running' | 'done' | 'left'; sent: boolean; arrivedAt: number; timeoutMs?: number; finish?: () => void; abort?: AbortController }
 
-  it(`keeps every rule through ${STEPS} random events (seed ${SEED})`, () => {
-    const next = random(SEED);
-    const model: Model = { limit: 4, running: new Map(), queues: { user: [], download: [], upload: [], background: [] }, nextId: 1 };
-    for (let i = 0; i < STEPS; i++) {
+  async function drive(seed: number, steps: number, drainOnly = false) {
+    vi.useFakeTimers();
+    const next = random(seed);
+    let limit = 1 + Math.floor(next() * 8);
+    const slots = new RequestSlots(() => limit);
+    const reqs: Req[] = [];
+    const running = () => {
+      const run = { user: 0, download: 0, upload: 0, background: 0 };
+      for (const r of reqs) if (r.state === 'running') run[r.kind]++;
+      return run;
+    };
+    // A waiter whose counted deadline left too little to be sent fails as it would start: not a candidate.
+    const expired = (r: Req) => r.timeoutMs !== undefined && r.timeoutMs - (Date.now() - r.arrivedAt) < Math.min(10_000, r.timeoutMs / 3);
+    const waiting = (kind: SlotKind) => reqs.filter((r) => r.kind === kind && r.state === 'waiting' && !expired(r));
+    let at = 0;
+    const where = () => `seed ${seed}, event ${at}, limit ${limit}`;
+
+    const arrive = (kind: SlotKind) => {
+      const req: Req = { id: reqs.length, kind, state: 'waiting', sent: false, arrivedAt: Date.now() };
+      reqs.push(req);
+      if (next() < 0.2) req.abort = new AbortController();
+      const timeoutMs = kind === 'user' && next() < 0.7 ? 30 + Math.floor(next() * 400) : undefined;
+      req.timeoutMs = timeoutMs;
+      void slots.run(() => {
+        // Checked at the moment of the start, against the requests running now.
+        const run = running();
+        expect(req.state, `${where()}: started twice or after it left`).toBe('waiting');
+        expect(fits(kind, limit, run), `${where()}: a ${kind} request started that the rules don't allow (${JSON.stringify(run)})`).toBe(true);
+        // Rule 6: no earlier request of its kind still waits.
+        expect(waiting(kind)[0]?.id, `${where()}: overtook an earlier ${kind} request`).toBe(req.id);
+        // Order: a more urgent kind still waiting couldn't have started instead.
+        for (const k of ORDER.slice(0, ORDER.indexOf(kind))) {
+          if (waiting(k).length) expect(fits(k, limit, run), `${where()}: a waiting ${k} request was passed over`).toBe(false);
+        }
+        req.state = 'running';
+        req.sent = true;
+        return new Promise<void>((resolve) => { req.finish = resolve; });
+      }, { kind, timeoutMs, signal: req.abort?.signal }).then(
+        () => { req.state = 'done'; },
+        (error: Error) => {
+          expect(req.sent, `${where()}: ${error.name} for a request that was sent`).toBe(false);
+          expect(['RequestNotSentError', 'AbortError']).toContain(error.name);
+          req.state = 'left';
+        },
+      );
+    };
+
+    const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+    const checkState = () => {
+      const run = running();
+      // Rule 7 and rule 2: nothing waits that could start now.
+      for (const kind of ORDER) {
+        if (waiting(kind).length) expect(fits(kind, limit, run), `${where()}: a ${kind} request waits though it could start`).toBe(false);
+      }
+    };
+
+    for (at = 0; at < steps && !drainOnly; at++) {
       const roll = next();
-      if (roll < 0.45) {
-        const kind = SLOT_KINDS[Math.floor(next() * 4)];
-        model.queues[kind].push(model.nextId++);
-      } else if (roll < 0.8) {
-        const ids = [...model.running.keys()];
-        if (ids.length) model.running.delete(ids[Math.floor(next() * ids.length)]);
+      if (roll < 0.4) arrive(ORDER[Math.floor(next() * 4)]);
+      else if (roll < 0.75) {
+        const live = reqs.filter((r) => r.state === 'running');
+        if (live.length) live[Math.floor(next() * live.length)].finish!();
+      } else if (roll < 0.85) {
+        const queued = reqs.filter((r) => r.state === 'waiting' && r.abort);
+        if (queued.length) queued[Math.floor(next() * queued.length)].abort!.abort();
       } else if (roll < 0.95) {
-        // A waiter leaves: aborted or past its deadline.
-        const kind = SLOT_KINDS[Math.floor(next() * 4)];
-        const queue = model.queues[kind];
-        if (queue.length) queue.splice(Math.floor(next() * queue.length), 1);
+        await vi.advanceTimersByTimeAsync(Math.floor(next() * 200));
       } else {
-        model.limit = 1 + Math.floor(next() * 8);
+        limit = 1 + Math.floor(next() * 8);
+        slots.limitChanged();
       }
-      const before = { ...model.queues };
-      const order = Object.fromEntries(SLOT_KINDS.map((k) => [k, [...before[k]]])) as Record<SlotKind, number[]>;
-      const starts = step(model);
-      // Rule 6: within a kind, the earliest waiters start.
-      for (const kind of SLOT_KINDS) {
-        const started = starts.filter((k) => k === kind).length;
-        expect(order[kind].slice(started), `step ${i}`).toEqual(model.queues[kind]);
-      }
-      const { inFlight, total, others } = checkRules(model, i);
-      // Rules 1, 3 and 4 for every request started now.
-      if (starts.length) {
-        expect(total, `step ${i}`).toBeLessThanOrEqual(model.limit);
-        if (starts.some((k) => k !== 'user')) expect(others, `step ${i}`).toBeLessThanOrEqual(model.limit - (model.limit > 1 ? 1 : 0));
-        if (starts.includes('upload')) expect(inFlight.upload, `step ${i}`).toBeLessThanOrEqual(Math.max(1, Math.floor(model.limit / 2)));
-      }
+      await settle();
+      checkState();
     }
-  });
 
-  it('starts everything that waits once arrivals stop and slots free up', () => {
-    const next = random(SEED + 1);
-    for (let limit = 1; limit <= 8; limit++) {
-      const model: Model = { limit, running: new Map(), queues: { user: [], download: [], upload: [], background: [] }, nextId: 1 };
-      for (let i = 0; i < 200; i++) model.queues[SLOT_KINDS[Math.floor(next() * 4)]].push(model.nextId++);
-      step(model);
-      for (let i = 0; i < 1000 && (model.running.size || SLOT_KINDS.some((k) => model.queues[k].length)); i++) {
-        const ids = [...model.running.keys()];
-        model.running.delete(ids[Math.floor(next() * ids.length)]);
-        step(model);
+    // Liveness: no more arrivals; ends, time and limit changes until all is done.
+    for (let i = 0; i < 5000 && reqs.some((r) => r.state === 'waiting' || r.state === 'running'); i++) {
+      const live = reqs.filter((r) => r.state === 'running');
+      if (live.length) live[Math.floor(next() * live.length)].finish!();
+      if (next() < 0.1) {
+        limit = 1 + Math.floor(next() * 8);
+        slots.limitChanged();
       }
-      expect(SLOT_KINDS.map((k) => model.queues[k].length), `limit ${limit}`).toEqual([0, 0, 0, 0]);
+      if (next() < 0.1) await vi.advanceTimersByTimeAsync(50);
+      await settle();
+      checkState();
     }
+    expect(reqs.filter((r) => r.state === 'waiting' || r.state === 'running').length, 'left waiting or running').toBe(0);
+    return reqs;
+  }
+
+  it(`keeps every rule through ${STEPS} random events on the real class (seed ${SEED})`, async () => {
+    const reqs = await drive(SEED, STEPS);
+    // The run went through every kind of outcome.
+    expect(reqs.some((r) => r.state === 'left' && r.sent === false)).toBe(true);
+    expect(new Set(reqs.filter((r) => r.state === 'done').map((r) => r.kind)).size).toBe(4);
   });
 });
 
@@ -413,7 +431,7 @@ describe('RequestSlots', () => {
     const uploads = [slots.run(w.send('up0'), { kind: 'upload' }), slots.run(w.send('up1'), { kind: 'upload' })];
     const users = [slots.run(w.send('u0')), slots.run(w.send('u1'))];
     // Full: a user request waits with a deadline, a poll waits behind it.
-    const late = slots.run(w.send('late'), { waitDeadlineMs: 20 }).catch((error: Error) => error.name);
+    const late = slots.run(w.send('late'), { timeoutMs: 30 }).catch((error: Error) => error.name);
     const poll = slots.run(w.send('poll'), { kind: 'background' });
     await w.finish('u0');
     expect(w.started).toEqual(['up0', 'up1', 'u0', 'u1', 'late']);
@@ -444,7 +462,8 @@ describe('RequestSlots', () => {
     const slots = new RequestSlots(() => 1);
     const w = wire();
     const first = slots.run(w.send('first'));
-    const late = slots.run(w.send('late'), { waitDeadlineMs: 1000 }).catch((error: Error) => error);
+    // 1.5 s in all, and at least a third of it for the wire: it gives up waiting at 1 s.
+    const late = slots.run(w.send('late'), { timeoutMs: 1500 }).catch((error: Error) => error);
     await vi.advanceTimersByTimeAsync(1000);
     const error = await late;
     expect((error as Error).name).toBe('RequestNotSentError');
@@ -462,7 +481,7 @@ describe('RequestSlots', () => {
     const slots = new RequestSlots(() => 1);
     const w = wire();
     const first = slots.run(w.send('first'));
-    const second = slots.run(w.send('second'), { waitDeadlineMs: 1000 });
+    const second = slots.run(w.send('second'), { timeoutMs: 1500 });
     await vi.advanceTimersByTimeAsync(400);
     await w.finish('first');
     // Sent at 400 ms: its wait deadline is gone, and the wire past it doesn't fail it.
@@ -473,18 +492,125 @@ describe('RequestSlots', () => {
     await first;
   });
 
-  it('tells a request how long it waited', async () => {
+  it("hands a user request what is left of its deadline, and other kinds their whole deadline", async () => {
     vi.useFakeTimers();
     const slots = new RequestSlots(() => 1);
     const w = wire();
     const first = slots.run(w.send('first'));
-    let waited: number | undefined;
-    const second = slots.run((ms) => { waited = ms; return Promise.resolve('second'); });
-    await vi.advanceTimersByTimeAsync(400);
+    const given: Record<string, number | undefined> = {};
+    const take = (label: string) => (ms: number | undefined) => { given[label] = ms; return Promise.resolve(label); };
+    const user = slots.run(take('user'), { timeoutMs: 30_000 });
+    const upload = slots.run(take('upload'), { kind: 'upload', timeoutMs: 300_000 });
+    const poll = slots.run(take('poll'), { kind: 'background', timeoutMs: 30_000 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await w.finish('first');
+    await Promise.all([user, upload, poll, first]);
+    expect(given).toEqual({ user: 20_000, upload: 300_000, poll: 30_000 });
+  });
+
+  it('lets an upload wait longer than its deadline and still gives it the whole deadline', async () => {
+    vi.useFakeTimers();
+    const slots = new RequestSlots(() => 1);
+    const w = wire();
+    const first = slots.run(w.send('first'), { kind: 'upload', timeoutMs: 300_000 });
+    let given: number | undefined;
+    const second = slots.run((ms) => { given = ms; return Promise.resolve('second'); }, { kind: 'upload', timeoutMs: 300_000 });
+    await vi.advanceTimersByTimeAsync(320_000);
     await w.finish('first');
     await expect(second).resolves.toBe('second');
-    expect(waited).toBe(400);
+    expect(given).toBe(300_000);
     await first;
+  });
+
+  it('fails a user request as never sent when it would start with too little of its deadline left', async () => {
+    vi.useFakeTimers();
+    const slots = new RequestSlots(() => 1);
+    const w = wire();
+    const first = slots.run(w.send('first'));
+    const send = vi.fn(() => Promise.resolve('late'));
+    const late = slots.run(send, { timeoutMs: 30_000 }).catch((error: Error) => error.name);
+    // The slot frees at 25 s: 5 s left, less than the 10 s a send needs.
+    await vi.advanceTimersByTimeAsync(19_000);
+    vi.setSystemTime(Date.now() + 6_000);
+    await w.finish('first');
+    await expect(late).resolves.toBe('RequestNotSentError');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('judges its waiters by the time that really passed after the page was frozen', async () => {
+    vi.useFakeTimers();
+    const slots = new RequestSlots(() => 1);
+    const w = wire();
+    const first = slots.run(w.send('first'));
+    const early = slots.run(w.send('early'), { timeoutMs: 30_000 }).catch((error: Error) => error.name);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const later = slots.run(w.send('later'), { timeoutMs: 30_000 });
+    // Frozen for 12 s: the clock moves, no timer runs. Then the slot frees.
+    vi.setSystemTime(Date.now() + 12_000);
+    await w.finish('first');
+    // 27 s for the first waiter: too late, never sent. 12 s for the second: it goes.
+    await expect(early).resolves.toBe('RequestNotSentError');
+    expect(w.started).toEqual(['first', 'later']);
+    await w.finish('later');
+    await later;
+  });
+
+  it('attaches no timer and no abort listener to a request that starts at once', async () => {
+    vi.useFakeTimers();
+    const slots = new RequestSlots(() => 2);
+    const w = wire();
+    const controller = new AbortController();
+    const listen = vi.spyOn(controller.signal, 'addEventListener');
+    const now = slots.run(w.send('now'), { timeoutMs: 30_000, signal: controller.signal });
+    expect(w.started).toEqual(['now']);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(listen).not.toHaveBeenCalled();
+    await w.finish('now');
+    await now;
+  });
+
+  it('takes its abort listener off the signal once a queued request starts', async () => {
+    const slots = new RequestSlots(() => 1);
+    const w = wire();
+    const first = slots.run(w.send('first'));
+    const controller = new AbortController();
+    const add = vi.spyOn(controller.signal, 'addEventListener');
+    const remove = vi.spyOn(controller.signal, 'removeEventListener');
+    const queued = slots.run(w.send('queued'), { signal: controller.signal });
+    expect(add).toHaveBeenCalledWith('abort', expect.any(Function), { once: true });
+    await w.finish('first');
+    expect(w.started).toEqual(['first', 'queued']);
+    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0][1]);
+    await w.finish('queued');
+    await queued;
+  });
+
+  it('stays within the limit when a request queues another as it starts', async () => {
+    let limit = 1;
+    const slots = new RequestSlots(() => limit);
+    let inFlight = 0;
+    let most = 0;
+    const open: Array<() => void> = [];
+    const send = (then?: () => void) => () => {
+      inFlight++;
+      most = Math.max(most, inFlight);
+      then?.();
+      return new Promise<void>((resolve) => open.push(() => { inFlight--; resolve(); }));
+    };
+    const all: Promise<unknown>[] = [slots.run(send())];
+    // The first waiter queues one more from inside its start.
+    all.push(slots.run(send(() => { all.push(slots.run(send())); })));
+    all.push(slots.run(send()));
+    limit = 3;
+    slots.limitChanged();
+    expect(most).toBeLessThanOrEqual(3);
+    for (let i = 0; i < 20 && open.length; i++) {
+      open.shift()!();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(most).toBeLessThanOrEqual(3);
+    }
+    await Promise.all(all);
   });
 
   it('drops an aborted request from the queue at once', async () => {

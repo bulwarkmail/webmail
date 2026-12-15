@@ -3,6 +3,14 @@ import type { PushStreamBudget } from './push-budget';
 import type { JmapInterceptor } from './interceptor';
 import { DEFAULT_SERVER_QUIRKS, isLoginRefusal, type ServerQuirks } from './server-quirks';
 import { RequestSlots, type SlotKind } from './request-slots';
+
+/** Which slot a request takes (RequestSlots). */
+export interface SlotRequest {
+  kind?: SlotKind;
+  signal?: AbortSignal;
+  /** Count the wait in the deadline for a kind that doesn't by default. */
+  deadlineCountsWait?: boolean;
+}
 import { AccountUnavailableError, CredentialsRefusedError, RateLimitError, RequestTimeoutError } from './errors';
 import {
   CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY,
@@ -894,7 +902,7 @@ export abstract class SessionConnection {
   protected gated<T>(
     methodCalls: JmapMethodCall[],
     send: (timeoutMs: number) => Promise<T>,
-    slot: { kind?: SlotKind; signal?: AbortSignal } = {},
+    slot: SlotRequest = {},
   ): Promise<T> {
     // The slot is taken inside the gate: a request the gate holds back must not block one it waits for.
     const inSlot = () => this.inSlot(send, SessionConnection.REQUEST_TIMEOUT_MS, slot);
@@ -903,25 +911,15 @@ export abstract class SessionConnection {
 
   /**
    * Runs `send` in one of the slots the server's parallel-request limit
-   * allows (RequestSlots). Someone waits for a user request, so its
-   * `timeoutMs` counts the wait for the slot too, and one that waited it out
-   * fails with RequestNotSentError; `send` gets what is left. Every other
-   * kind gets its whole `timeoutMs` from the moment it is sent, as before
-   * the slots: a queued upload or import must not fail where it used to
-   * succeed. Their wait is bounded by the requests ahead of them, each of
-   * which ends within its own deadline.
+   * allows (RequestSlots, which says whose deadline counts the wait).
+   * `send` gets the deadline left for the wire.
    */
   protected inSlot<T>(
     send: (timeoutMs: number) => Promise<T>,
     timeoutMs: number,
-    slot: { kind?: SlotKind; signal?: AbortSignal } = {},
+    slot: SlotRequest = {},
   ): Promise<T> {
-    const kind = slot.kind ?? 'user';
-    const waitCounts = kind === 'user';
-    return this.requestSlots.run(
-      (waitedMs) => send(waitCounts ? Math.max(1, timeoutMs - waitedMs) : timeoutMs),
-      { kind, signal: slot.signal, waitDeadlineMs: waitCounts ? timeoutMs : undefined },
-    );
+    return this.requestSlots.run((wire) => send(wire ?? timeoutMs), { ...slot, timeoutMs });
   }
 
   /** `init` with the credentials mode the hooks ask for, unless it names its own. */
