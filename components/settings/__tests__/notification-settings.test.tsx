@@ -108,6 +108,22 @@ describe('NotificationSettings - pushNotifyInboxOnly', () => {
     );
   });
 
+  it('shows the devices of the account switched to when the list of the one before answers later', async () => {
+    const list = webPush.listPushDevices as ReturnType<typeof vi.fn>;
+    let releaseOld: () => void = () => {};
+    list.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseOld = () => resolve([{ id: 'old-1', deviceClientId: 'oldoldold-device', isThisDevice: false, relayStatus: 'active', expires: null }]);
+    }));
+    const { findByText, queryByText } = render(<NotificationSettings />);
+    await findByText('push.devices_loading');
+    const otherClient = { getAccountId: () => 'acct-2' } as unknown as typeof fakeClient;
+    await act(async () => { useAuthStore.setState({ client: otherClient }); });
+    await findByText('push.devices_empty');
+    await act(async () => { releaseOld(); await Promise.resolve(); });
+    expect(queryByText('oldoldol')).toBeNull();
+    expect(queryByText('push.devices_empty')).not.toBeNull();
+  });
+
   it('checks push again when the user comes back to the tab', async () => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     const { findByText } = render(<NotificationSettings />);

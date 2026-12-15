@@ -36,6 +36,7 @@ import { webPushErrorKey } from '@/lib/web-push-errors';
 import type { PushDevice } from '@/lib/web-push';
 import { IS_LITE } from '@/lib/lite';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
+import { useLatestRequest } from '@/hooks/use-latest-request';
 import {
   resolveActiveRelayUrl,
   resolvePushRelayOptions,
@@ -160,15 +161,20 @@ export function NotificationSettings() {
   // The device list is worth loading even when push is off on this browser -
   // revoking a stale registration left on another device is exactly what you
   // come here for.
+  // After an account switch the list of the account switched from may still
+  // be on its way: only the newest list is shown.
+  const beginDevices = useLatestRequest();
   const refreshDevices = useCallback(async () => {
     if (!client) return;
+    const current = beginDevices();
     setDevices({ kind: 'loading' });
     try {
-      setDevices({ kind: 'loaded', devices: await listPushDevices({ client, relayBaseUrl: activeRelayUrl }) });
+      const list = await listPushDevices({ client, relayBaseUrl: activeRelayUrl });
+      if (current()) setDevices({ kind: 'loaded', devices: list });
     } catch {
-      setDevices({ kind: 'error' });
+      if (current()) setDevices({ kind: 'error' });
     }
-  }, [client, activeRelayUrl]);
+  }, [client, activeRelayUrl, beginDevices]);
 
   useEffect(() => {
     void refreshDevices();
