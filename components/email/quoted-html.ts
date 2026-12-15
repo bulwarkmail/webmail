@@ -13,6 +13,9 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { remoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { remoteContentProxyBaseNow } from "@/hooks/use-remote-content-proxy";
 import { getStrictestDevices } from "@/lib/device-policy";
+import { usePolicyStore } from "@/stores/policy-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { useAccountSubjects } from "@/lib/org/account-subjects";
 import { NO_SAVE_MEDIA_IMPORTANT_CSS } from "@/lib/device-frame";
 
 // Marker attribute that identifies the quoted-original wrapper in serialized
@@ -212,13 +215,18 @@ export const QuotedHtml = TiptapNode.create({
       // this shadow root); the page's CSS doesn't reach in here, so the
       // drag and long-press rules go in with the quote. Like remote
       // content, it follows the strictest account signed in: the draft
-      // doesn't say which account it quotes.
-      if (getStrictestDevices().noDownloads) {
-        const noSave = document.createElement("style");
-        noSave.textContent = NO_SAVE_MEDIA_IMPORTANT_CSS;
-        shadow.appendChild(noSave);
-      }
+      // doesn't say which account it quotes. Read again whenever the policy
+      // or the signed-in accounts change (a draft restored before the policy
+      // loaded), by this node view itself: no React render is involved.
+      const noSave = document.createElement("style");
+      const applyNoSave = () => {
+        const css = getStrictestDevices().noDownloads ? NO_SAVE_MEDIA_IMPORTANT_CSS : "";
+        if (noSave.textContent !== css) noSave.textContent = css;
+      };
+      applyNoSave();
+      const stopWatchingPolicy = [usePolicyStore, useAuthStore, useAccountSubjects].map((store) => store.subscribe(applyNoSave));
       shadow.appendChild(inner);
+      shadow.appendChild(noSave);
 
       // Track focus via focusin/focusout: inside a shadow root,
       // document.activeElement is retargeted to the host, so we can't rely on
@@ -280,6 +288,7 @@ export const QuotedHtml = TiptapNode.create({
         destroy: () => {
           cancelAnimationFrame(frame);
           inner.removeEventListener("input", syncBack);
+          for (const stop of stopWatchingPolicy) stop();
         },
       };
     };

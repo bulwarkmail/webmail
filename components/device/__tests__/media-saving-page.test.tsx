@@ -117,6 +117,17 @@ describe('the reply quote under "No downloads"', () => {
     setNoDownloads(false);
     expect(quoteStyles()).not.toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
   });
+
+  it('picks the rules up when the policy loads or changes while the composer is open', () => {
+    setNoDownloads(false);
+    expect(quoteStyles()).not.toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
+    const host = editor!.view.dom.querySelector('.quoted-html-island') as HTMLElement;
+    const styles = () => Array.from(host.shadowRoot!.querySelectorAll('style'), (style) => style.textContent ?? '');
+    setNoDownloads(true);
+    expect(styles()).toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
+    setNoDownloads(false);
+    expect(styles()).not.toContain(NO_SAVE_MEDIA_IMPORTANT_CSS);
+  });
 });
 
 describe('received content', () => {
