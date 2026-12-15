@@ -309,7 +309,8 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         emailId, clientOverride, accountId, blobSource: source, applied: false,
         promise: accountId || clientOverride
           ? client.getEmail(emailId, source.accountId)
-          : fetchEmailContent(client, emailId),
+          // Read only: the Mail tab's open message stays as it is.
+          : fetchEmailContent(client, emailId, undefined, { select: false }),
       };
       loadRef.current = load;
     }
