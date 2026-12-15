@@ -286,6 +286,10 @@ function receivedInvite(attendeeAddress = SELF): CalendarEvent {
 }
 
 describe('canUserRsvp (issue #937)', () => {
+  it('is false once the organiser cancelled the event', () => {
+    expect(canUserRsvp({ ...receivedInvite(), status: 'cancelled' }, ctx(ALL_RIGHTS))).toBe(false);
+  });
+
   it('is true for an externally organized invite in the user\'s own calendar', () => {
     expect(canUserRsvp(receivedInvite(), ctx(ALL_RIGHTS))).toBe(true);
   });

@@ -88,6 +88,8 @@ export interface ResolveAnswerInput {
 /** Which answer bars an event shows, and what to say instead of one. */
 export function resolveAnswerTargets(input: ResolveAnswerInput): AnswerView {
   const { event, calendar, userEmails, owner, ownCopy } = input;
+  // A cancelled event takes no reply, neither the user's nor the owner's.
+  if (event.status === 'cancelled') return { targets: [], note: null, answeredBy: null };
   const selfId = getUserParticipantId(event, userEmails);
   const selfTarget = (): AnswerTarget[] => (input.canRsvpSelf && selfId
     ? [{ kind: 'self', eventId: event.id, participantId: selfId, status: event.participants?.[selfId]?.participationStatus ?? null }]

@@ -101,6 +101,15 @@ describe('resolveAnswerTargets', () => {
   });
 });
 
+describe('a cancelled event', () => {
+  it('offers no answer for the owner or the user', () => {
+    const cancelled = invitation(['alice@example.org', 'bob@example.org'], { status: 'cancelled' });
+    const view = resolveAnswerTargets(base(cancelled, { canRsvpSelf: true }));
+    expect(view.targets).toEqual([]);
+    expect(view.note).toBeNull();
+  });
+});
+
 describe('accountOwnerOf', () => {
   it('falls back to the account name when the principal is unknown', () => {
     expect(accountOwnerOf(null, 'Alice@Example.org')).toEqual({ name: 'Alice@Example.org', emails: ['alice@example.org'], isGroup: false });

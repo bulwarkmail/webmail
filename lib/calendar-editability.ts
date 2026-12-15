@@ -85,6 +85,9 @@ export function canUserRsvp(
   event: CalendarEvent,
   ctx: EditabilityContext,
 ): boolean {
+  // A cancelled event takes no reply: the organiser called it off (iTIP CANCEL).
+  if (event.status === 'cancelled') return false;
+
   const calIds = Object.keys(event.calendarIds ?? {});
 
   // Subscriptions are a one-way copy; there is no scheduling path to reply on.
