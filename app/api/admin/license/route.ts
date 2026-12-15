@@ -54,9 +54,9 @@ function fail(error: string, status: number): NextResponse {
 }
 
 /** The installed licence, when it verifies. */
-function installedLicense(state: LicenseStateFile): { license: License; testKey: boolean } | null {
+async function installedLicense(state: LicenseStateFile): Promise<{ license: License; testKey: boolean } | null> {
   if (!state.license) return null;
-  const verified = verifyLicense(state.license);
+  const verified = await verifyLicense(state.license);
   return verified.ok ? { license: verified.license, testKey: verified.testKey } : null;
 }
 
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
     if ('error' in auth) return auth.error;
 
     const state = await loadState();
-    const installed = installedLicense(state);
+    const installed = await installedLicense(state);
     const [counts, sync, reportPreview] = await Promise.all([
       getLoginCounts(),
       effectiveSync(state),
@@ -190,7 +190,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (body.action === 'remove') {
-      const before = installedLicense(await loadState());
+      const before = await installedLicense(await loadState());
       await removeLicense();
       await auditLog('license.remove', who(before?.license), ip);
       return json({ ok: true });
@@ -206,13 +206,13 @@ export async function POST(request: NextRequest) {
         before = current.sync;
         current.sync = setting;
       });
-      await auditLog('license.set-sync', { ...who(installedLicense(state)?.license), from: before, to: setting }, ip);
+      await auditLog('license.set-sync', { ...who((await installedLicense(state))?.license), from: before, to: setting }, ip);
       return json({ ok: true });
     }
 
     if (body.action === 'sync-now') {
       const result = await syncOnce({ reason: 'admin-manual' });
-      const installed = installedLicense(await loadState());
+      const installed = await installedLicense(await loadState());
       await auditLog(
         'license.sync-now',
         { ...who(installed?.license), ok: result.ok, renewed: result.renewed ?? false, error: result.error ?? null },
@@ -242,7 +242,7 @@ export async function POST(request: NextRequest) {
       const includeDiagnostics = body.includeDiagnostics === true;
 
       const state = await loadState();
-      const installed = installedLicense(state);
+      const installed = await installedLicense(state);
       if (!installed) return fail('No licence is installed.', 400);
       if (!hasEntitlement(installed.license, 'support')) return fail('This licence does not include support.', 403);
       const sync = await effectiveSync(state);

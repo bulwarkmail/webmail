@@ -27,7 +27,11 @@ export interface License {
   validUntil: string;
 }
 
-export type LicenseVerifyFailure = 'format' | 'unknown-key' | 'signature' | 'payload';
+/**
+ * Why a licence was refused. `needs-update`: a later format, or a BWL2 licence under a key this
+ * version doesn't know yet. `too-long`: longer than its format allows.
+ */
+export type LicenseVerifyFailure = 'format' | 'too-long' | 'needs-update' | 'unknown-key' | 'signature' | 'payload';
 
 export type LicenseVerifyResult =
   | { ok: true; license: License; kid: string; /** Signed by a key from BULWARK_LICENSE_PUBLIC_KEYS, not a built-in one. */ testKey: boolean }
@@ -48,7 +52,7 @@ export interface LicenseNotice {
 export type SyncSetting = 'on' | 'off';
 
 export interface LicenseStateFile {
-  /** The licence as issued (`BWL1.…`), or null. */
+  /** The licence as issued (`BWL1.…` or `BWL2.…`), or null. */
   license: string | null;
   /**
    * A random id for this installation, made for licensing only. It is not

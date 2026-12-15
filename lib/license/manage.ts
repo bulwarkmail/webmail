@@ -15,6 +15,8 @@ export type InstallResult =
 
 const VERIFY_ERRORS: Record<LicenseVerifyFailure, string> = {
   format: 'This is not a Bulwark licence.',
+  'too-long': 'This file is longer than a Bulwark licence can be. Upload the licence file as you downloaded it.',
+  'needs-update': 'This licence needs a newer version of Bulwark. Update Bulwark, or download the licence for older versions from the licence portal and upload that one.',
   'unknown-key': 'This licence was signed with a key this version of Bulwark does not know. Update Bulwark and try again.',
   signature: 'The licence is damaged or was changed: its signature does not match.',
   payload: 'The licence could not be read. Update Bulwark and try again.',
@@ -22,7 +24,7 @@ const VERIFY_ERRORS: Record<LicenseVerifyFailure, string> = {
 
 /** Store an uploaded or pasted licence. Replaces the one installed. */
 export async function installLicense(input: string): Promise<InstallResult> {
-  const verified = verifyLicense(input);
+  const verified = await verifyLicense(input);
   if (!verified.ok) return { ok: false, error: VERIFY_ERRORS[verified.reason], reason: verified.reason };
   const text = extractLicenseText(input);
   const now = new Date().toISOString();
@@ -74,7 +76,7 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
   const state = await loadState();
   if (!state.license) return { ok: false, error: NO_LICENSE_ERROR };
   if (!(await effectiveSync(state)).enabled) return { ok: false, error: SYNC_OFF_ERROR };
-  const current = verifyLicense(state.license);
+  const current = await verifyLicense(state.license);
   if (!current.ok) return { ok: false, error: 'the installed licence does not verify' };
 
   const now = new Date().toISOString();
@@ -98,7 +100,7 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
 
   let renewedText: string | null = null;
   if (answer.license && extractLicenseText(answer.license) !== state.license) {
-    const fresh = verifyLicense(answer.license);
+    const fresh = await verifyLicense(answer.license);
     if (
       fresh.ok
       && fresh.license.id === current.license.id
@@ -134,7 +136,7 @@ export async function sendSupportRequest(
 ): Promise<{ ok: true; reference: string } | { ok: false; error: string; status?: number }> {
   const state = await loadState();
   if (!state.license) return { ok: false, error: NO_LICENSE_ERROR };
-  const verified = verifyLicense(state.license);
+  const verified = await verifyLicense(state.license);
   if (!verified.ok || !verified.license.entitlements.includes('support')) {
     return { ok: false, error: 'This licence does not include support.' };
   }

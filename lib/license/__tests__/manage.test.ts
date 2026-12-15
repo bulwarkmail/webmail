@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeSigner, signLicense } from './helpers';
+import { makeHybridSigner, makeSigner, signLicense, signLicenseV2 } from './helpers';
 import type { LicenseStateFile } from '../types';
 
 const mode = vi.hoisted(() => ({ noThirdParty: false }));
@@ -72,6 +72,31 @@ describe('installLicense', () => {
   });
 });
 
+describe('BWL2 licences', () => {
+  it('tells the admin what to do with a BWL2 licence this version has no key for', async () => {
+    const { installLicense } = await import('../manage');
+    const result = await installLicense(await signLicenseV2(await makeHybridSigner('2027-1')));
+    expect(result).toEqual({
+      ok: false,
+      reason: 'needs-update',
+      error: 'This licence needs a newer version of Bulwark. Update Bulwark, or download the licence for older versions from the licence portal and upload that one.',
+    });
+  });
+
+  it('takes the BWL2 text of the installed BWL1 licence from a sync and sends both key ids', async () => {
+    const hybrid = await makeHybridSigner('dev-pq');
+    vi.stubEnv('BULWARK_LICENSE_PUBLIC_KEYS', `dev:${signer.key.publicKey},dev-pq:mldsa65-ed25519:${hybrid.key.publicKey}`);
+    const v1 = signLicense(signer);
+    const v2 = await signLicenseV2(hybrid);
+    answer = () => ({ json: { license: v2 } });
+    const { installLicense, syncOnce } = await import('../manage');
+    await installLicense(v1);
+    expect(await syncOnce()).toEqual({ ok: true, renewed: true });
+    expect(calls[0].body.license_keys).toEqual(['2026-1', 'dev', 'dev-pq']);
+    expect(stateFile().license).toBe(v2);
+  });
+});
+
 describe('activateWithCode', () => {
   it('swaps the code for a licence and installs it', async () => {
     const text = signLicense(signer);
@@ -80,7 +105,10 @@ describe('activateWithCode', () => {
     expect(await activateWithCode('BW-ABCD-EFGH-JKLM')).toMatchObject({ ok: true });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://license.test/v1/activate');
-    expect(calls[0].body).toEqual({ code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId });
+    // license_keys: the key ids this instance verifies with, so the server hands out a format it reads.
+    expect(calls[0].body).toEqual({
+      code: 'BW-ABCD-EFGH-JKLM', installation_id: stateFile().installationId, license_keys: ['2026-1', 'dev'],
+    });
     expect(stateFile().license).toBe(text);
   });
 
@@ -128,6 +156,7 @@ describe('syncOnce', () => {
     expect(calls[0].url).toBe('https://license.test/v1/sync');
     expect(calls[0].body.license).toBe(text);
     expect(calls[0].body.installation_id).toBe(stateFile().installationId);
+    expect(calls[0].body.license_keys).toEqual(['2026-1', 'dev']);
     expect(calls[0].body.report).toMatchObject({
       schema: 1, version: '1.23.0', stalwart_version: '1.0.2', users: { total_90d: 263, active_7d: 180 },
     });

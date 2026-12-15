@@ -1,4 +1,5 @@
 import { logger } from '@/lib/logger';
+import { trustedKeyIds } from './key';
 import { licenseServerUrl } from './state';
 import type { LicenseNotice, LicenseReport } from './types';
 
@@ -6,7 +7,9 @@ import type { LicenseNotice, LicenseReport } from './types';
 // with a JSON body to a host only the environment can change, never follow
 // a redirect, and take nothing from the answer on trust: a licence in it is
 // verified like an uploaded one, and notices are checked field by field
-// before they are stored or shown.
+// before they are stored or shown. Activation and sync name the keys this
+// instance verifies licences with (`license_keys`), so the licence server
+// hands out the format this version reads.
 
 const TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 64 * 1024;
@@ -89,7 +92,7 @@ export async function requestActivation(
   code: string,
   installationId: string,
 ): Promise<{ ok: true; license: string } | ClientFailure> {
-  const res = await post('/v1/activate', { code, installation_id: installationId });
+  const res = await post('/v1/activate', { code, installation_id: installationId, license_keys: trustedKeyIds() });
   if (!res.ok) return res;
   if (typeof res.data.license !== 'string') return { ok: false, error: 'malformed answer' };
   return { ok: true, license: res.data.license };
@@ -112,7 +115,7 @@ export async function requestSync(
   installationId: string,
   report: LicenseReport | null,
 ): Promise<SyncAnswer | ClientFailure> {
-  const res = await post('/v1/sync', { license, installation_id: installationId, report });
+  const res = await post('/v1/sync', { license, installation_id: installationId, report, license_keys: trustedKeyIds() });
   if (!res.ok) return res;
   return {
     ok: true,
