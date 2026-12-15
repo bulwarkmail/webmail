@@ -898,7 +898,7 @@ describe('CalendarInvitationBanner', () => {
         mocks.calendarState.rsvpEvent.mockResolvedValue(true);
 
         render(<CalendarInvitationBanner email={makeEmail({ id: 'email-10', sourceAccountId: 'team' } as Partial<Email>)} />);
-        await waitFor(() => expect(mocks.clientMock.getAccountOwners).toHaveBeenCalledWith(['team']));
+        await waitFor(() => expect(mocks.clientMock.getAccountOwners).toHaveBeenCalledWith(['team'], { throwOnError: true }));
         fireEvent.click(await screen.findByText('Accept'));
 
         await waitFor(() => {
@@ -919,7 +919,7 @@ describe('CalendarInvitationBanner', () => {
         mocks.calendarState.rsvpEvent.mockResolvedValue(true);
 
         render(<CalendarInvitationBanner email={makeEmail({ id: 'email-11', sourceAccountId: 'boss' } as Partial<Email>)} />);
-        await waitFor(() => expect(mocks.clientMock.getAccountOwners).toHaveBeenCalledWith(['boss']));
+        await waitFor(() => expect(mocks.clientMock.getAccountOwners).toHaveBeenCalledWith(['boss'], { throwOnError: true }));
         fireEvent.click(await screen.findByText('Accept'));
 
         await waitFor(() => {
