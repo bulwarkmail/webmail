@@ -241,6 +241,16 @@ describe('an action on a search row with a draft and a Sent copy', () => {
     await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.message === 'includes_sent')).toBe(true));
   });
 
+  // A row of only the user's own copies: Spam reported the newest of them,
+  // teaching the filter their own mail. It reports nothing and says why.
+  it('reports nothing for a row of only messages the user sent, and says so', async () => {
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup([message('m3', 30, { mailboxIds: { sent: true } }), message('m2', 20, { mailboxIds: { sent: true } }), other], 'inbox');
+    fireEvent.click(await screen.findByText('row spam', {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === 'notifications.spam_own_copies')).toBe(true));
+    expect(touched()).toEqual([]);
+  });
+
   it('deletes the drafts of a row in Drafts', async () => {
     setup([
       message('d2', 40, { mailboxIds: { drafts: true }, keywords: { $draft: true } }),

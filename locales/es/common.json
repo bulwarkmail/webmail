@@ -1604,6 +1604,7 @@
     "server_said": "El servidor dijo: {reason}",
     "delete_refused": "El servidor se negó a eliminarlos sin dar un motivo.",
     "delete_trash_missing": "Una de las cuentas no tiene carpeta Papelera.",
+    "spam_own_copies": "{count, plural, one {No se marcó como spam: este mensaje lo enviaste tú.} other {No se marcaron como spam: estos mensajes los enviaste tú.}}",
     "error_loading": "Error al cargar los correos",
     "new_email": "Nuevo correo",
     "new_email_from": "De {sender}",

@@ -1604,6 +1604,7 @@
     "server_said": "De server antwoordde: {reason}",
     "delete_refused": "De server weigerde ze te verwijderen zonder reden.",
     "delete_trash_missing": "Een van de accounts heeft geen prullenbak.",
+    "spam_own_copies": "{count, plural, one {Niet als spam gemeld: dit bericht heb je zelf verstuurd.} other {Niet als spam gemeld: deze berichten heb je zelf verstuurd.}}",
     "error_loading": "Kan e-mails niet laden",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",

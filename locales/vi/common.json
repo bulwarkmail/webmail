@@ -1616,6 +1616,7 @@
     "server_said": "Máy chủ trả lời: {reason}",
     "delete_refused": "Máy chủ từ chối xóa mà không nêu lý do.",
     "delete_trash_missing": "Một trong các tài khoản không có thư mục Thùng rác.",
+    "spam_own_copies": "{count, plural, other {Không báo cáo là thư rác: đây là thư bạn đã gửi.}}",
     "error_loading": "Không tải được email",
     "new_email": "Email mới",
     "new_email_from": "Từ {sender}",

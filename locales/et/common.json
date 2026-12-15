@@ -1604,6 +1604,7 @@
     "server_said": "Server vastas: {reason}",
     "delete_refused": "Server keeldus neid kustutamast põhjust ütlemata.",
     "delete_trash_missing": "Ühel kontodest pole prügikasti kausta.",
+    "spam_own_copies": "{count, plural, one {Rämpspostiks ei märgitud: selle sõnumi saatsid sina.} other {Rämpspostiks ei märgitud: need sõnumid saatsid sina.}}",
     "error_loading": "E-kirjade laadimine ebaõnnestus",
     "new_email": "Uus e-kiri",
     "new_email_from": "Saatja: {sender}",

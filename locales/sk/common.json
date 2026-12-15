@@ -1604,6 +1604,7 @@
     "server_said": "Server odpovedal: {reason}",
     "delete_refused": "Server ich odmietol odstrániť bez uvedenia dôvodu.",
     "delete_trash_missing": "Jeden z účtov nemá priečinok Kôš.",
+    "spam_own_copies": "{count, plural, one {Nenahlásené ako spam: túto správu ste odoslali vy.} few {Nenahlásené ako spam: tieto správy ste odoslali vy.} other {Nenahlásené ako spam: tieto správy ste odoslali vy.}}",
     "error_loading": "Načítanie e-mailov zlyhalo",
     "new_email": "Nový e-mail",
     "new_email_from": "Od {sender}",

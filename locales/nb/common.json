@@ -1604,6 +1604,7 @@
     "server_said": "Serveren svarte: {reason}",
     "delete_refused": "Serveren nektet å slette dem uten å oppgi grunn.",
     "delete_trash_missing": "En av kontoene har ingen papirkurv.",
+    "spam_own_copies": "{count, plural, one {Ikke rapportert som søppelpost: du sendte denne meldingen selv.} other {Ikke rapportert som søppelpost: du sendte disse meldingene selv.}}",
     "error_loading": "Kunne ikke laste inn e-poster",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",

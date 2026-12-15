@@ -1604,6 +1604,7 @@
     "server_said": "قال الخادم: {reason}",
     "delete_refused": "رفض الخادم حذفها دون ذكر السبب.",
     "delete_trash_missing": "أحد الحسابات ليس فيه مجلد سلة مهملات.",
+    "spam_own_copies": "{count, plural, one {لم يُبلَّغ عنها كرسالة مزعجة: أنت من أرسلها.} other {لم يُبلَّغ عنها كرسائل مزعجة: أنت من أرسلها.}}",
     "error_loading": "فشل تحميل الرسائل",
     "new_email": "رسالة جديدة",
     "new_email_from": "من {sender}",

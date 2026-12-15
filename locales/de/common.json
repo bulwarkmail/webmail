@@ -1604,6 +1604,7 @@
     "server_said": "Der Server meldet: {reason}",
     "delete_refused": "Der Server hat das Löschen ohne Begründung abgelehnt.",
     "delete_trash_missing": "Eines der Konten hat keinen Papierkorb.",
+    "spam_own_copies": "{count, plural, one {Nicht als Spam gemeldet: Diese Nachricht haben Sie selbst gesendet.} other {Nicht als Spam gemeldet: Diese Nachrichten haben Sie selbst gesendet.}}",
     "error_loading": "E-Mails laden fehlgeschlagen",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",

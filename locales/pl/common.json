@@ -1604,6 +1604,7 @@
     "server_said": "Serwer odpowiedział: {reason}",
     "delete_refused": "Serwer odmówił usunięcia bez podania powodu.",
     "delete_trash_missing": "Jedno z kont nie ma folderu Kosz.",
+    "spam_own_copies": "{count, plural, one {Nie zgłoszono jako spam: to Ty wysłałeś tę wiadomość.} few {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.} many {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.} other {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.}}",
     "error_loading": "Nie udało się załadować wiadomości",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",

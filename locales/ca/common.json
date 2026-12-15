@@ -1604,6 +1604,7 @@
     "server_said": "El servidor ha dit: {reason}",
     "delete_refused": "El servidor no les ha volgut suprimir i no n'ha dit el motiu.",
     "delete_trash_missing": "Un dels comptes no té cap carpeta de paperera.",
+    "spam_own_copies": "{count, plural, one {No s'ha marcat com a correu brossa: l'has enviat tu.} other {No s'han marcat com a correu brossa: els has enviat tu.}}",
     "error_loading": "No s'han pogut carregar els correus",
     "new_email": "Correu nou",
     "new_email_from": "De {sender}",

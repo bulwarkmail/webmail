@@ -1604,6 +1604,7 @@
     "server_said": "伺服器回覆：{reason}",
     "delete_refused": "伺服器拒絕刪除，未說明原因。",
     "delete_trash_missing": "其中一個帳戶沒有垃圾桶資料夾。",
+    "spam_own_copies": "{count, plural, other {未回報為垃圾郵件：這些是你寄出的郵件。}}",
     "error_loading": "無法載入郵件",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",

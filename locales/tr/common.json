@@ -1604,6 +1604,7 @@
     "server_said": "Sunucunun yanıtı: {reason}",
     "delete_refused": "Sunucu bir neden belirtmeden silmeyi reddetti.",
     "delete_trash_missing": "Hesaplardan birinde Çöp Kutusu klasörü yok.",
+    "spam_own_copies": "{count, plural, other {İstenmeyen olarak bildirilmedi: bu iletileri siz gönderdiniz.}}",
     "error_loading": "E-postalar yüklenemedi",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",

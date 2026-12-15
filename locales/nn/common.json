@@ -1612,6 +1612,7 @@
     "server_said": "Tenaren svarte: {reason}",
     "delete_refused": "Tenaren nekta å slette dei utan å gje grunn.",
     "delete_trash_missing": "Ein av kontoane har inga papirkorg.",
+    "spam_own_copies": "{count, plural, one {Ikkje meldt som søppelpost: denne meldinga sende du sjølv.} other {Ikkje meldt som søppelpost: desse meldingane sende du sjølv.}}",
     "error_loading": "Klarte ikkje laste inn e-postar",
     "new_email": "Ny e-post",
     "new_email_from": "Frå {sender}",

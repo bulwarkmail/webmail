@@ -1604,6 +1604,7 @@
     "server_said": "Il server ha risposto: {reason}",
     "delete_refused": "Il server ha rifiutato di eliminarli senza indicare il motivo.",
     "delete_trash_missing": "Uno degli account non ha una cartella Cestino.",
+    "spam_own_copies": "{count, plural, one {Non segnalato come spam: questo messaggio l'hai inviato tu.} other {Non segnalati come spam: questi messaggi li hai inviati tu.}}",
     "error_loading": "Impossibile caricare i messaggi",
     "new_email": "Nuovo messaggio",
     "new_email_from": "Da {sender}",

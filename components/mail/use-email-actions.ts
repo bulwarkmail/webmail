@@ -646,8 +646,16 @@ export function useEmailActions({
     }
   };
   const handleSpamRow = async (email: Email, conversation?: Email[]) => {
-    const members = rowTargets(email, conversation, 'spam');
-    if (members.length < 2) return handleMarkAsSpam(members[0] ?? email);
+    const where = rowWhere();
+    const members = rowTargets(email, conversation, 'spam')
+      .filter((member) => where.folderRole === 'sent' || !(where.inSent(member) || where.inDrafts(member)));
+    // Only the user's own copies: nothing to report, and reporting them
+    // would teach the filter their own mail. Say so rather than do nothing.
+    if (members.length === 0) {
+      toast.info(t('notifications.spam_own_copies', { count: conversation?.length ?? 1 }));
+      return;
+    }
+    if (members.length < 2) return handleMarkAsSpam(members[0]);
     await runSpamRow(members, true);
   };
   const handleUndoSpamRow = async (email: Email, conversation?: Email[]) => {

@@ -1618,6 +1618,7 @@
     "server_said": "Strežnik je odgovoril: {reason}",
     "delete_refused": "Strežnik jih ni hotel izbrisati in ni navedel razloga.",
     "delete_trash_missing": "Eden od računov nima mape Koš.",
+    "spam_own_copies": "{count, plural, one {Ni prijavljeno kot vsiljena pošta: to sporočilo ste poslali vi.} two {Ni prijavljeno kot vsiljena pošta: ti sporočili ste poslali vi.} few {Ni prijavljeno kot vsiljena pošta: ta sporočila ste poslali vi.} other {Ni prijavljeno kot vsiljena pošta: ta sporočila ste poslali vi.}}",
     "error_loading": "Nalaganje sporočil ni uspelo",
     "new_email": "Novo sporočilo",
     "new_email_from": "Od {sender}",

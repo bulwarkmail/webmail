@@ -1604,6 +1604,7 @@
     "server_said": "Serveris atbildēja: {reason}",
     "delete_refused": "Serveris atteicās tās dzēst, nenorādot iemeslu.",
     "delete_trash_missing": "Vienam no kontiem nav atkritnes mapes.",
+    "spam_own_copies": "{count, plural, zero {Nav ziņots kā par surogātpastu: šīs vēstules sūtījāt jūs.} one {Nav ziņots kā par surogātpastu: šo vēstuli sūtījāt jūs.} other {Nav ziņots kā par surogātpastu: šīs vēstules sūtījāt jūs.}}",
     "error_loading": "Neizdevās ielādēt vēstules",
     "new_email": "Jauna vēstule",
     "new_email_from": "No: {sender}",

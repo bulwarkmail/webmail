@@ -1604,6 +1604,7 @@
     "server_said": "サーバーの応答: {reason}",
     "delete_refused": "サーバーは理由を示さずに削除を拒否しました。",
     "delete_trash_missing": "ゴミ箱フォルダーのないアカウントがあります。",
+    "spam_own_copies": "{count, plural, other {迷惑メールとして報告しませんでした: あなたが送信したメッセージです。}}",
     "error_loading": "メールの読み込みに失敗しました",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",

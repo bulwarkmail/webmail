@@ -1548,6 +1548,7 @@
     "server_said": "השרת השיב: {reason}",
     "delete_refused": "השרת סירב למחוק אותן בלי לציין סיבה.",
     "delete_trash_missing": "באחד החשבונות אין תיקיית אשפה.",
+    "spam_own_copies": "{count, plural, one {לא דווח כספאם: את ההודעה הזו שלחת בעצמך.} other {לא דווחו כספאם: את ההודעות האלה שלחת בעצמך.}}",
     "error_loading": "טעינת האימייל נכשלה",
     "new_email": "מייל חדש",
     "new_email_from": "מ-{sender}",

@@ -1604,6 +1604,7 @@
     "server_said": "Серверийн хариу: {reason}",
     "delete_refused": "Сервер шалтгаан хэлэхгүйгээр устгахаас татгалзлаа.",
     "delete_trash_missing": "Нэг бүртгэлд хогийн сав хавтас байхгүй.",
+    "spam_own_copies": "{count, plural, other {Спам гэж мэдээлээгүй: эдгээрийг та өөрөө илгээсэн.}}",
     "error_loading": "Имэйл ачаалж чадсангүй",
     "new_email": "Шинэ имэйл",
     "new_email_from": "{sender}",

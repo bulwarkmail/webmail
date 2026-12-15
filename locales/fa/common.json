@@ -1604,6 +1604,7 @@
     "server_said": "پاسخ سرور: {reason}",
     "delete_refused": "سرور بدون ذکر دلیل از حذف آن‌ها خودداری کرد.",
     "delete_trash_missing": "یکی از حساب‌ها پوشه سطل زباله ندارد.",
+    "spam_own_copies": "{count, plural, other {به‌عنوان هرزنامه گزارش نشد: این پیام‌ها را خودتان فرستاده‌اید.}}",
     "error_loading": "بارگذاری ایمیل‌ها ناموفق بود",
     "new_email": "ایمیل جدید",
     "new_email_from": "از {sender}",

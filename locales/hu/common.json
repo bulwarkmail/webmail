@@ -1604,6 +1604,7 @@
     "server_said": "A szerver válasza: {reason}",
     "delete_refused": "A szerver indoklás nélkül megtagadta a törlést.",
     "delete_trash_missing": "Az egyik fióknak nincs Kuka mappája.",
+    "spam_own_copies": "{count, plural, other {Nem jelentetted levélszemétként: ezeket te küldted.}}",
     "error_loading": "Nem sikerült betölteni az e-maileket",
     "new_email": "Új e-mail",
     "new_email_from": "{sender} feladótól",

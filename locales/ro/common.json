@@ -1604,6 +1604,7 @@
     "server_said": "Serverul a răspuns: {reason}",
     "delete_refused": "Serverul a refuzat ștergerea fără să dea un motiv.",
     "delete_trash_missing": "Unul dintre conturi nu are dosar Coș de gunoi.",
+    "spam_own_copies": "{count, plural, one {Nu a fost raportat ca spam: tu ai trimis acest mesaj.} few {Nu au fost raportate ca spam: tu ai trimis aceste mesaje.} other {Nu au fost raportate ca spam: tu ai trimis aceste mesaje.}}",
     "error_loading": "Nu s-au putut încărca e-mailurile",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",
