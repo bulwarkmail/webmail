@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../client';
+import { CONCURRENT_REQUEST_RETRY_DELAYS_MS } from '../core/server-quirks';
 
 // A message with more inline images than the server's maxConcurrentRequests
 // showed some of them blank: Stalwart refuses the surplus downloads with a
@@ -37,7 +38,7 @@ describe('a download the server refused for being one too many in parallel', () 
 
   it('still fails after the last replay', async () => {
     vi.useFakeTimers();
-    const { client } = clientWith([refusal, refusal, refusal, refusal, refusal]);
+    const { client } = clientWith(Array.from({ length: CONCURRENT_REQUEST_RETRY_DELAYS_MS.length + 1 }, () => refusal));
     const blob = client.fetchBlob('b1', 'logo.png', 'image/png');
     const outcome = blob.then(() => 'loaded', (error: Error) => error.message);
     await vi.runAllTimersAsync();

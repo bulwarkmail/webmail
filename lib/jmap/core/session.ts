@@ -2,6 +2,7 @@
 import type { PushStreamBudget } from './push-budget';
 import type { JmapInterceptor } from './interceptor';
 import { DEFAULT_SERVER_QUIRKS, isLoginRefusal, type ServerQuirks } from './server-quirks';
+import { RequestSlots } from './request-slots';
 import { AccountUnavailableError, CredentialsRefusedError, RateLimitError, RequestTimeoutError } from './errors';
 import {
   CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY,
@@ -183,6 +184,9 @@ export abstract class SessionConnection {
   protected downloadUrl: string = "";
 
   protected capabilities: Record<string, unknown> = {};
+
+  /** API requests in flight, held to the session's maxConcurrentRequests. */
+  private readonly requestSlots = new RequestSlots(() => this.getMaxConcurrentRequests());
 
   protected session: JmapSession | null = null;
 
@@ -887,7 +891,9 @@ export abstract class SessionConnection {
 
   /** Runs one request to the server through the `gate` hook, if there is one. */
   protected gated<T>(methodCalls: JmapMethodCall[], send: () => Promise<T>): Promise<T> {
-    return this.hooks.gate ? this.hooks.gate(methodCalls, send) : send();
+    // The slot is taken inside the gate: a request the gate holds back must not block one it waits for.
+    const inSlot = () => this.requestSlots.run(send);
+    return this.hooks.gate ? this.hooks.gate(methodCalls, inSlot) : inSlot();
   }
 
   /** `init` with the credentials mode the hooks ask for, unless it names its own. */

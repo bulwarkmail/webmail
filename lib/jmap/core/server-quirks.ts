@@ -55,4 +55,4 @@ export function isConcurrentRequestRefusal(status: number, body: string): boolea
 }
 
 /** Base back-off per attempt when the server refuses a request for being one too many in parallel. */
-export const CONCURRENT_REQUEST_RETRY_DELAYS_MS = [200, 400, 800];
+export const CONCURRENT_REQUEST_RETRY_DELAYS_MS = [200, 400, 800, 1600, 3200, 3200];
