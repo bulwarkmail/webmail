@@ -1,6 +1,7 @@
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { plainTextToComposerBody } from "@/lib/email-composer-utils";
+import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import {
   appendPlainTextSignature,
   plainTextBodyHasSignature,
@@ -352,21 +353,21 @@ function plainQuoteStart(body: string, header?: string, quote?: ConvertedQuote):
   return at;
 }
 
-const QUOTE_LINE = /^>/;
-
 // Plain text to editor HTML, with runs of "> " lines as a <blockquote> (one
-// level per ">"), so a quote stays a quote in the rich editor.
-function plainTextWithQuotesToHtml(text: string): string {
+// level per ">"), so a quote stays a quote in the rich editor. Inside a
+// quote every ">" is one more level: ">>text" is text two levels down.
+function plainTextWithQuotesToHtml(text: string, nested = false): string {
+  const isQuote = nested ? (line: string) => line.startsWith('>') : isPlainQuoteLine;
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
-  if (!lines.some((line) => QUOTE_LINE.test(line))) return plainTextToComposerBody(text);
+  if (!lines.some(isQuote)) return plainTextToComposerBody(text);
   const parts: string[] = [];
   let i = 0;
   while (i < lines.length) {
-    const quoted = QUOTE_LINE.test(lines[i]);
+    const quoted = isQuote(lines[i]);
     const run: string[] = [];
-    while (i < lines.length && QUOTE_LINE.test(lines[i]) === quoted) run.push(lines[i++]);
+    while (i < lines.length && isQuote(lines[i]) === quoted) run.push(lines[i++]);
     if (quoted) {
-      parts.push(`<blockquote>${plainTextWithQuotesToHtml(run.map((line) => line.replace(/^> ?/, '')).join('\n')) || '<p></p>'}</blockquote>`);
+      parts.push(`<blockquote>${plainTextWithQuotesToHtml(run.map((line) => line.replace(/^> ?/, '')).join('\n'), true) || '<p></p>'}</blockquote>`);
     } else {
       parts.push(plainTextToComposerBody(run.join('\n').replace(/^\n+|\n+$/g, '')));
     }

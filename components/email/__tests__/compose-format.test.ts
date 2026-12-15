@@ -92,6 +92,15 @@ describe('compose-format (#1022): HTML <-> plain text switch', () => {
       expect(containsEmbeddedSignature(html)).toBe(false);
     });
 
+    it('keeps a line the user starts with ">" and text as their own (#2130)', () => {
+      const text = 'Stock:\n>5 items\n\n>> older\n>>>oldest\n>\n> quoted';
+      expect(plainComposeBodyToHtml(text, identity, { separator: true })).toBe(
+        '<p>Stock:<br>&gt;5 items</p>'
+        + '<blockquote><blockquote><p>older</p><blockquote><p>oldest</p></blockquote></blockquote><p>quoted</p></blockquote>',
+      );
+      expect(extractUserAuthoredText(text, { plainTextMode: true })).toBe('Stock:\n>5 items\n');
+    });
+
     it('turns "> " lines back into a quote, one level per marker', () => {
       const text = 'Thanks\n\nOn Monday Bob wrote:\n> Line one\n> Line two\n>\n> > older\nnot quoted';
       expect(plainComposeBodyToHtml(text, identity, { separator: true })).toBe(

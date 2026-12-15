@@ -3,6 +3,7 @@ import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { htmlToPlainText } from "@/lib/html-to-text";
 import { hasMeaningfulHtmlBody } from "@/lib/signature-utils";
+import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";
 import type { Email } from "@/lib/jmap/types";
@@ -204,7 +205,7 @@ export function collectInlineImageCids(html: string): Set<string> {
  * the default keyword list is broad and multilingual (#570). We strip:
  *   - HTML mode: the QuotedHtml island ([data-quoted-html]) and any <blockquote>
  *     (the wrapper used when the original had no HTML part), then convert to text.
- *   - Plain-text mode: lines prefixed with ">" (the reply quote).
+ *   - Plain-text mode: quote lines (isPlainQuoteLine), the reply quote.
  *   - Both modes: everything from the "Forwarded message" separator onward, which
  *     also removes the forwarded From/Date/Subject header lines and the bare
  *     forwarded original (which carries no blockquote/island wrapper).
@@ -222,7 +223,7 @@ export function extractUserAuthoredText(
   if (plainTextMode) {
     text = body
       .split("\n")
-      .filter((line) => !/^\s*>/.test(line))
+      .filter((line) => !isPlainQuoteLine(line))
       .join("\n");
   } else {
     const doc = new DOMParser().parseFromString(`<body>${body}</body>`, "text/html");

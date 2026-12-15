@@ -8,6 +8,7 @@
  */
 
 import { extractUserAuthoredText } from '@/lib/email-composer-utils';
+import { isPlainQuoteLine } from '@/lib/compose/plain-quote';
 import { sanitizeSignatureHtml } from '@/lib/email-sanitization';
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { getPlainTextSignature } from '@/lib/signature-utils';
@@ -82,7 +83,7 @@ export function textCarriesSignature(text: string, signature: FilledSignature, f
   const variants = [textLinesOf(signature), htmlLinesOf(signature)].filter((lines) => lines.length > 0);
   if (variants.length === 0) return true;
   const own = textLines(extractUserAuthoredText(text, { plainTextMode: true, forwardedSeparator }));
-  const unquoted = textLines(text.split(/\r?\n/).filter((line) => !/^\s*>/.test(line)).join('\n'));
+  const unquoted = textLines(text.split(/\r?\n/).filter((line) => !isPlainQuoteLine(line)).join('\n'));
   return variants.some((lines) => containsLines(own, lines) || endsWithLines(unquoted, lines));
 }
 
@@ -100,6 +101,6 @@ export function htmlCarriesDisclaimer(html: string, disclaimer: FilledSignature)
 
 /** Whether a text body ends with the disclaimer, as the text template or as the text made from the HTML one. */
 export function textCarriesDisclaimer(text: string, disclaimer: FilledSignature): boolean {
-  const own = textLines(text.split(/\r?\n/).filter((line) => !/^\s*>/.test(line)).join('\n'));
+  const own = textLines(text.split(/\r?\n/).filter((line) => !isPlainQuoteLine(line)).join('\n'));
   return endsWithLines(own, textLinesOf(disclaimer)) || endsWithLines(own, htmlLinesOf(disclaimer));
 }
