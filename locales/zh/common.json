@@ -7138,7 +7138,7 @@
       "error_approval_pending": "正在等待管理员批准此插件。",
       "error_auto_disabled": "由于反复出错已关闭。重新开启即可再试一次。",
       "error_server_refused": "服务器拒绝了此插件，因此它不会运行。其设置和数据会保留。你的管理员可以查看原因。",
-      "error_signature_unchecked": "无法检查此插件的签名。检查恢复正常后，它会在下次启动应用时重新启动。",
+      "error_signature_unchecked": "无法检查此插件的签名。检查恢复正常后，下次打开应用时它会再次运行。",
       "error_signing_key_gone": "服务器不再列出用于签名此插件的密钥，因此它不会运行。你的管理员可以将其移除后重新安装。",
       "error_signing_key_changed": "服务器的签名密钥已更改。你的管理员重新签名后，此插件会重新启动。",
       "accounts_heading": "已连接的账户",

@@ -7138,7 +7138,7 @@
       "error_approval_pending": "Se așteaptă ca administratorul să aprobe acest plugin.",
       "error_auto_disabled": "Dezactivat pentru că a eșuat în mod repetat. Activați-l din nou pentru a reîncerca.",
       "error_server_refused": "Serverul refuză acest plugin, așa că nu rulează. Setările și datele lui sunt păstrate. Administratorul dvs. poate vedea motivul.",
-      "error_signature_unchecked": "Semnătura acestui plugin nu a putut fi verificată. Pornește din nou la următoarea pornire a aplicației, imediat ce verificarea funcționează.",
+      "error_signature_unchecked": "Semnătura acestui plugin nu a putut fi verificată. Va funcționa din nou data viitoare când deschideți aplicația, imediat ce verificarea funcționează.",
       "error_signing_key_gone": "Serverul nu mai listează cheia cu care a fost semnat acest plugin, așa că nu rulează. Administratorul dvs. îl poate elimina și instala din nou.",
       "error_signing_key_changed": "Cheia de semnare a serverului s-a schimbat. Acest plugin pornește din nou imediat ce administratorul dvs. l-a semnat.",
       "accounts_heading": "Conturi conectate",

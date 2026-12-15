@@ -7138,7 +7138,7 @@
       "error_approval_pending": "Esperando a que tu administrador apruebe este complemento.",
       "error_auto_disabled": "Desactivado porque fallaba una y otra vez. Actívalo de nuevo para volver a intentarlo.",
       "error_server_refused": "El servidor rechaza este complemento, así que no se ejecuta. Se conservan sus ajustes y sus datos. Tu administrador puede ver el motivo.",
-      "error_signature_unchecked": "No se ha podido comprobar la firma de este complemento. Vuelve a iniciarse la próxima vez que abras la aplicación, en cuanto la comprobación funcione.",
+      "error_signature_unchecked": "No se ha podido comprobar la firma de este complemento. Volverá a funcionar la próxima vez que abras la aplicación, en cuanto la comprobación funcione.",
       "error_signing_key_gone": "El servidor ya no incluye la clave con la que se firmó este complemento, así que no se ejecuta. Tu administrador puede quitarlo e instalarlo de nuevo.",
       "error_signing_key_changed": "La clave de firma del servidor ha cambiado. Este complemento vuelve a iniciarse en cuanto tu administrador lo haya firmado.",
       "accounts_heading": "Cuentas conectadas",

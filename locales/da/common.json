@@ -7138,7 +7138,7 @@
       "error_approval_pending": "Venter på, at din administrator godkender dette plugin.",
       "error_auto_disabled": "Slået fra, fordi det blev ved med at fejle. Slå det til igen for at prøve igen.",
       "error_server_refused": "Serveren afviser dette plugin, så det kører ikke. Dets indstillinger og data bevares. Din administrator kan se hvorfor.",
-      "error_signature_unchecked": "Pluginnets signatur kunne ikke kontrolleres. Det starter igen, næste gang appen starter, når kontrollen virker.",
+      "error_signature_unchecked": "Pluginnets signatur kunne ikke kontrolleres. Det kører igen, næste gang appen åbnes, når kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke længere den nøgle, som dette plugin blev signeret med, så det kører ikke. Din administrator kan fjerne det og installere det igen.",
       "error_signing_key_changed": "Serverens signeringsnøgle er ændret. Dette plugin starter igen, når din administrator har signeret det.",
       "accounts_heading": "Forbundne konti",

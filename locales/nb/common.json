@@ -7138,7 +7138,7 @@
       "error_approval_pending": "Venter på at administratoren din skal godkjenne dette tillegget.",
       "error_auto_disabled": "Slått av fordi det feilet gjentatte ganger. Slå det på igjen for å prøve på nytt.",
       "error_server_refused": "Serveren avviser dette tillegget, så det kjører ikke. Innstillingene og dataene blir beholdt. Administratoren din kan se hvorfor.",
-      "error_signature_unchecked": "Signaturen til dette tillegget kunne ikke kontrolleres. Det starter igjen neste gang appen starter, så snart kontrollen virker.",
+      "error_signature_unchecked": "Signaturen til dette tillegget kunne ikke kontrolleres. Det kjører igjen neste gang appen åpnes, så snart kontrollen virker.",
       "error_signing_key_gone": "Serveren viser ikke lenger nøkkelen dette tillegget ble signert med, så det kjører ikke. Administratoren din kan fjerne det og installere det på nytt.",
       "error_signing_key_changed": "Signeringsnøkkelen til serveren er endret. Dette tillegget starter igjen når administratoren din har signert det.",
       "accounts_heading": "Tilkoblede kontoer",

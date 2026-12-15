@@ -7138,7 +7138,7 @@
       "error_approval_pending": "正在等待管理員核准此外掛程式。",
       "error_auto_disabled": "由於反覆出錯已關閉。重新開啟即可再試一次。",
       "error_server_refused": "伺服器拒絕了此外掛程式，因此它不會執行。其設定和資料會保留。你的管理員可以查看原因。",
-      "error_signature_unchecked": "無法檢查此外掛程式的簽章。檢查恢復正常後，它會在下次啟動應用程式時重新啟動。",
+      "error_signature_unchecked": "無法檢查此外掛程式的簽章。檢查恢復正常後，下次開啟應用程式時它會再次執行。",
       "error_signing_key_gone": "伺服器不再列出用來簽署此外掛程式的金鑰，因此它不會執行。你的管理員可以將其移除後重新安裝。",
       "error_signing_key_changed": "伺服器的簽署金鑰已變更。你的管理員重新簽署後，此外掛程式會重新啟動。",
       "accounts_heading": "已連線的帳號",

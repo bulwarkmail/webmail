@@ -7153,7 +7153,7 @@
       "error_approval_pending": "Väntar på att din administratör ska godkänna det här insticksprogrammet.",
       "error_auto_disabled": "Stängdes av eftersom det fortsatte att misslyckas. Slå på det igen för att försöka på nytt.",
       "error_server_refused": "Servern nekar det här insticksprogrammet, så det körs inte. Dess inställningar och data sparas. Din administratör kan se varför.",
-      "error_signature_unchecked": "Insticksprogrammets signatur kunde inte kontrolleras. Det startar igen nästa gång appen startar, så snart kontrollen fungerar.",
+      "error_signature_unchecked": "Insticksprogrammets signatur kunde inte kontrolleras. Det körs igen nästa gång appen öppnas, så snart kontrollen fungerar.",
       "error_signing_key_gone": "Servern listar inte längre nyckeln som det här insticksprogrammet signerades med, så det körs inte. Din administratör kan ta bort det och installera det igen.",
       "error_signing_key_changed": "Serverns signeringsnyckel har ändrats. Det här insticksprogrammet startar igen när din administratör har signerat det.",
       "accounts_heading": "Anslutna konton",

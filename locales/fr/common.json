@@ -7138,7 +7138,7 @@
       "error_approval_pending": "En attente de l'approbation de ce plugin par votre administrateur.",
       "error_auto_disabled": "Désactivé parce qu'il échouait sans cesse. Réactivez-le pour réessayer.",
       "error_server_refused": "Le serveur refuse ce plugin, il ne s'exécute donc pas. Ses paramètres et ses données sont conservés. Votre administrateur peut voir pourquoi.",
-      "error_signature_unchecked": "Impossible de vérifier la signature de ce plugin. Il redémarre au prochain lancement de l'application dès que la vérification fonctionne.",
+      "error_signature_unchecked": "Impossible de vérifier la signature de ce plugin. Il fonctionnera de nouveau au prochain lancement de l'application, dès que la vérification fonctionne.",
       "error_signing_key_gone": "Le serveur ne liste plus la clé avec laquelle ce plugin a été signé, il ne s'exécute donc pas. Votre administrateur peut le supprimer et l'installer de nouveau.",
       "error_signing_key_changed": "La clé de signature du serveur a changé. Ce plugin redémarre dès que votre administrateur l'a signé.",
       "accounts_heading": "Comptes connectés",

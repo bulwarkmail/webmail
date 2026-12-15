@@ -7152,7 +7152,7 @@
       "error_approval_pending": "Čaka, da skrbnik odobri ta vtičnik.",
       "error_auto_disabled": "Izklopljen, ker je vedno znova odpovedoval. Vklopite ga, da poskusite znova.",
       "error_server_refused": "Strežnik zavrača ta vtičnik, zato se ne izvaja. Njegove nastavitve in podatki ostanejo shranjeni. Vaš skrbnik lahko vidi, zakaj.",
-      "error_signature_unchecked": "Podpisa tega vtičnika ni bilo mogoče preveriti. Znova se zažene ob naslednjem zagonu aplikacije, ko bo preverjanje delovalo.",
+      "error_signature_unchecked": "Podpisa tega vtičnika ni bilo mogoče preveriti. Znova bo deloval, ko boste naslednjič odprli aplikacijo in bo preverjanje delovalo.",
       "error_signing_key_gone": "Strežnik ne navaja več ključa, s katerim je bil ta vtičnik podpisan, zato se ne izvaja. Vaš skrbnik ga lahko odstrani in znova namesti.",
       "error_signing_key_changed": "Podpisni ključ strežnika se je spremenil. Ta vtičnik se znova zažene, ko ga bo vaš skrbnik podpisal.",
       "accounts_heading": "Povezani računi",
