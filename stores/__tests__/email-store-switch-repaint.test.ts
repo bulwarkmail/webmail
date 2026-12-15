@@ -109,6 +109,22 @@ describe('background refresh of restored rows', () => {
     expect(useEmailStore.getState().emailListSync?.state).toBe('s2');
   });
 
+  it("re-reads the page when the rows' baseline is another account's", async () => {
+    // Rows of another login in a folder with the same id (every Stalwart
+    // Inbox is "a"): catching them up against this account's state kept
+    // them on screen until the folder was clicked again (#2129).
+    restoreRows(UNREAD_FIRST);
+    useEmailStore.setState({ emailListSync: { state: 's1', accountId: 'other', mailboxId: 'inbox' } });
+    const { client, getEmails, getEmailChanges } = makeClient();
+
+    await useEmailStore.getState().fetchEmails(client, 'inbox', { background: true });
+
+    expect(getEmailChanges).not.toHaveBeenCalled();
+    expect(getEmails).toHaveBeenCalled();
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['b', 'a']);
+    expect(useEmailStore.getState().emailListSync).toEqual({ state: 's2', accountId: 'acc', mailboxId: 'inbox' });
+  });
+
   it('re-reads the page when the order changed since the rows were fetched', async () => {
     restoreRows([]);
     const { client, getEmails } = makeClient();
