@@ -175,9 +175,13 @@ describe('loadSandboxedPlugin when a frame is slow to boot', () => {
   const hung = () => ({ ...fakeBackground(), initPromise: new Promise(() => {}) });
 
   // The bundle check runs on real promises and crypto: wait for the frame
-  // that is due before moving the clock past its timeout.
+  // that is due before moving the clock past its timeout. A clock moved
+  // before the frame exists leaves its timeout unfired and the load hanging,
+  // so the wait is bounded by real time, not by a number of turns.
   const framesStarted = async (count: number) => {
-    for (let i = 0; i < 2000 && mocks.createBackgroundInstance.mock.calls.length < count; i++) {
+    const deadline = performance.now() + 10_000;
+    while (mocks.createBackgroundInstance.mock.calls.length < count) {
+      if (performance.now() > deadline) throw new Error(`frame ${count} did not start`);
       await new Promise((resolve) => setImmediate(resolve));
     }
     await new Promise((resolve) => setImmediate(resolve));
