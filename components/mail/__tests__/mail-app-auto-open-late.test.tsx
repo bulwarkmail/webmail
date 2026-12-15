@@ -59,6 +59,9 @@ const inbox = {
   sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0, isSubscribed: true,
 } as Mailbox;
 
+const folder = (id: string, role: string) => ({ ...inbox, id, originalId: id, name: role, role }) as Mailbox;
+const FOLDERS = [inbox, folder('trash', 'trash'), folder('archive', 'archive')];
+
 const message = (id: string, subject: string, body = true) => ({
   id, threadId: `t-${id}`, subject, receivedAt: '2026-12-01T10:00:00Z', keywords: { $seen: true },
   mailboxIds: { inbox: true }, from: [{ email: 'x@example.org' }],
@@ -70,11 +73,21 @@ const plugin = {
   permissions: ['email:read'], entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
 } as InstalledPlugin;
 
-let releaseFirst: () => void = () => {};
+const SUBJECTS: Record<string, string> = { first: 'First', second: 'Second', third: 'Third', fourth: 'Fourth', bad: 'Bad' };
+/** Ids whose body answers only when released; `bad` always fails. */
+let held: Map<string, () => void>;
 const getEmail = vi.fn((id: string) => {
-  if (id === 'first') return new Promise<Email>((resolve) => { releaseFirst = () => resolve(message('first', 'First')); });
-  return Promise.resolve(message(id, 'Second'));
+  if (id === 'bad') return Promise.reject(new Error('Server broke'));
+  if (held.has(id)) return new Promise<Email>((resolve) => { held.set(id, () => resolve(message(id, SUBJECTS[id]))); });
+  return Promise.resolve(message(id, SUBJECTS[id] ?? id));
 });
+const release = async (...ids: string[]) => {
+  await act(async () => {
+    for (const id of ids) held.get(id)!();
+    await new Promise((r) => setTimeout(r, 20));
+  });
+};
+const fetchedIds = () => getEmail.mock.calls.map((call) => call[0]);
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
@@ -84,10 +97,14 @@ beforeEach(() => {
   clearAllHooks();
   resetOpenEmail();
   getEmail.mockClear();
+  held = new Map([['first', () => {}]]);
   const client = {
+    moveToTrash: vi.fn().mockResolvedValue(undefined),
+    moveEmail: vi.fn().mockResolvedValue(undefined),
+    batchMoveEmails: vi.fn().mockResolvedValue(undefined),
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
-    getMailboxes: vi.fn().mockResolvedValue([inbox]),
+    getMailboxes: vi.fn().mockResolvedValue(FOLDERS),
     getEmail,
     getSharedAccounts: () => [{ id: 'acc', name: 'acc', isPrimary: true, capabilities: { mail: true } }],
   };
@@ -98,8 +115,8 @@ beforeEach(() => {
   });
   useSettingsStore.setState({ enableUnifiedMailbox: false, mailLayout: 'split', archiveMode: 'single', deleteAction: 'trash' } as never);
   useEmailStore.setState({
-    emails: [message('first', 'First', false), message('second', 'Second', false)],
-    selectedEmail: null, selectedMailbox: 'inbox', selectedKeyword: null, mailboxes: [inbox],
+    emails: ['first', 'second', 'third', 'fourth', 'bad'].map((id) => message(id, SUBJECTS[id], false)),
+    selectedEmail: null, selectedMailbox: 'inbox', selectedKeyword: null, mailboxes: FOLDERS,
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
     isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
     searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '',
@@ -129,7 +146,7 @@ describe('a message selected without its body', () => {
     expect(await screen.findByText('reader: Second')).toBeTruthy();
 
     await act(async () => {
-      releaseFirst();
+      held.get('first')!();
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(useEmailStore.getState().selectedEmail?.id).toBe('second');
@@ -143,10 +160,85 @@ describe('a message selected without its body', () => {
     act(() => { useEmailStore.getState().selectEmail(message('first', 'First', false)); });
     expect(useEmailStore.getState().isLoadingEmail).toBe(true);
     await act(async () => {
-      releaseFirst();
+      held.get('first')!();
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(useEmailStore.getState().selectedEmail?.bodyValues).toBeDefined();
     expect(useEmailStore.getState().isLoadingEmail).toBe(false);
+  });
+});
+
+describe('a message the store moves the reader to while a body is on its way', () => {
+  const store = () => useEmailStore.getState();
+  const client = () => useAuthStore.getState().client as never;
+  const shown = () => store().selectedEmail;
+  const mount = async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    act(() => { store().selectEmail(message('first', 'First', false)); });
+  };
+
+  it('gets its body after two deletes in a row', async () => {
+    held.set('second', () => {});
+    await mount();
+    await act(async () => { await store().deleteEmail(client(), 'first'); });
+    expect(shown()?.id).toBe('second');
+    await act(async () => { await store().deleteEmail(client(), 'second'); });
+    expect(shown()?.id).toBe('third');
+    await release('first', 'second');
+    expect(shown()?.id).toBe('third');
+    expect(shown()?.bodyValues).toBeDefined();
+    expect(store().isLoadingEmail).toBe(false);
+    expect(screen.getByText('reader: Third')).toBeTruthy();
+  });
+
+  it('gets its body after two archives in a row', async () => {
+    held.set('second', () => {});
+    await mount();
+    await act(async () => { await store().moveToMailbox(client(), 'first', 'archive'); });
+    await act(async () => { await store().moveToMailbox(client(), 'second', 'archive'); });
+    expect(shown()?.id).toBe('third');
+    await release('first', 'second');
+    expect(shown()?.id).toBe('third');
+    expect(shown()?.bodyValues).toBeDefined();
+    expect(store().isLoadingEmail).toBe(false);
+  });
+
+  it('shows the message opened after a delete (j) with its body', async () => {
+    await mount();
+    await act(async () => { await store().deleteEmail(client(), 'first'); });
+    await act(async () => { await dispatchApiCall(plugin, 'ui.openEmail', [{ id: 'fourth' }]).catch(() => {}); });
+    await release('first');
+    expect(shown()?.id).toBe('fourth');
+    expect(shown()?.bodyValues).toBeDefined();
+    expect(store().isLoadingEmail).toBe(false);
+  });
+
+  it('ends on the last message of a held-down j with its body', async () => {
+    held.set('second', () => {});
+    await mount();
+    // Each key opens the next message before the last one answered.
+    for (const id of ['second', 'third', 'fourth']) {
+      await act(async () => {
+        void dispatchApiCall(plugin, 'ui.openEmail', [{ id }]).catch(() => {});
+        await new Promise((r) => setTimeout(r, 5));
+      });
+    }
+    await release('first', 'second');
+    expect(shown()?.id).toBe('fourth');
+    expect(shown()?.bodyValues).toBeDefined();
+    expect(store().isLoadingEmail).toBe(false);
+  });
+
+  it('asks once for a body that fails, says so, and does not try again by itself', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    await act(async () => {
+      store().selectEmail(message('bad', 'Bad', false));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(fetchedIds().filter((id) => id === 'bad')).toHaveLength(1);
+    expect(store().error).toBe('Server broke');
+    expect(store().isLoadingEmail).toBe(false);
   });
 });

@@ -1037,27 +1037,39 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     selectEmail(null);
   }, [mvShell, cursorOnly, selectEmail, setCursorOnly]);
 
+  // The body of a message the store put in the reader without one (the
+  // neighbour after a delete, archive or move). The answer belongs to that
+  // message only: an open started while it was on its way (a click, j/k)
+  // owns the reader, and a late answer must neither bring this message back
+  // nor end that open's loading state. When the store moved the reader on by
+  // itself meanwhile (a second delete), the message shown now is fetched in
+  // its place: the effect below skipped it while this fetch held the loading
+  // flag. A failed fetch of the message shown ends there, without a retry.
+  const fetchShownBody = (email: Email, fetchClient: NonNullable<typeof client>) => {
+    const openSeq = emailOpenSeqRef.current;
+    const key = emailKeyFor(email);
+    setLoadingEmail(true);
+    void fetchEmailContent(fetchClient, email.id, undefined, { select: false }).then((full) => {
+      if (openSeq !== emailOpenSeqRef.current) return;
+      const shown = useEmailStore.getState().selectedEmail;
+      if (shown && emailKeyFor(shown) === key) {
+        if (full) finishOpenEmail(full);
+        else setLoadingEmail(false);
+        return;
+      }
+      const nowClient = useAuthStore.getState().client;
+      if (shown && !shown.bodyValues && nowClient) fetchShownBody(shown, nowClient);
+      else setLoadingEmail(false);
+    });
+  };
+
   // Auto-fetch full email content when an email is auto-selected (e.g. after delete/archive)
   useEffect(() => {
     if (!selectedEmail || !client) return;
     // If the email lacks bodyValues, it was auto-selected from the list and needs full content.
     // Skip when handleEmailSelect already started a fetch (it sets isLoadingEmail before
     // calling selectEmail on the stub), to avoid a duplicate request.
-    if (!selectedEmail.bodyValues && !isLoadingEmail) {
-      // The answer belongs to this message only: an open started while it was
-      // on its way (a click on the next message) owns the reader, and a late
-      // answer must neither bring this message back nor end that open's
-      // loading state.
-      const openSeq = emailOpenSeqRef.current;
-      const key = emailKeyFor(selectedEmail);
-      setLoadingEmail(true);
-      void fetchEmailContent(client, selectedEmail.id, undefined, { select: false }).then((full) => {
-        if (openSeq !== emailOpenSeqRef.current) return;
-        const shown = useEmailStore.getState().selectedEmail;
-        if (full && shown && emailKeyFor(shown) === key) finishOpenEmail(full);
-        else setLoadingEmail(false);
-      });
-    }
+    if (!selectedEmail.bodyValues && !isLoadingEmail) fetchShownBody(selectedEmail, client);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEmail?.id, selectedEmail?.sourceClientAccountId, selectedEmail?.sourceAccountId]);
 
