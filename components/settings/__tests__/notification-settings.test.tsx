@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { NotificationSettings } from '../notification-settings';
@@ -122,6 +122,28 @@ describe('NotificationSettings - pushNotifyInboxOnly', () => {
     await act(async () => { releaseOld(); await Promise.resolve(); });
     expect(queryByText('oldoldol')).toBeNull();
     expect(queryByText('push.devices_empty')).not.toBeNull();
+  });
+
+  it('keeps the devices of the account switched to when a revoke on the account before refreshes after the switch', async () => {
+    const otherClient = { getAccountId: () => 'acct-2' } as unknown as typeof fakeClient;
+    const list = webPush.listPushDevices as ReturnType<typeof vi.fn>;
+    list.mockImplementation(async ({ client }: { client: unknown }) => (client === otherClient ? [] : [
+      { id: 'old-1', deviceClientId: 'oldoldold-device', isThisDevice: false, relayStatus: 'active', expires: null },
+    ]));
+    let releaseRevoke: () => void = () => {};
+    (webPush.revokePushDevice as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise<void>((resolve) => { releaseRevoke = resolve; }));
+    const { findByText, findByRole, queryByText, getAllByRole } = render(<NotificationSettings />);
+    await findByText('oldoldol');
+    fireEvent.click(getAllByRole('button', { name: 'push.revoke' })[0]);
+    const dialog = await findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'push.revoke' }));
+    await waitFor(() => expect(webPush.revokePushDevice).toHaveBeenCalled());
+    await act(async () => { useAuthStore.setState({ client: otherClient }); });
+    await findByText('push.devices_empty');
+    await act(async () => { releaseRevoke(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(queryByText('oldoldol')).toBeNull();
+    expect(queryByText('push.devices_empty')).not.toBeNull();
+    list.mockImplementation(async () => []);
   });
 
   it('checks push again when the user comes back to the tab', async () => {

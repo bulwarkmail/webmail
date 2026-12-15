@@ -143,11 +143,14 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const setMessage = useAdminFeedback();
   const iconFor = useExtensionIcons();
 
-  // Another extension opened while this one loads (the page stays mounted
-  // from one id to the next): only the newest load fills it.
-  const beginLoad = useLatestRequest();
+  // The page stays mounted from one extension to the next: only a load for
+  // the extension on screen fills it, also when an action's reload for the
+  // one before (a rollback) finishes after the switch.
+  const beginLoad = useLatestRequest(`${kind}:${id}`);
   const load = useCallback(async () => {
-    const current = beginLoad();
+    const current = beginLoad(`${kind}:${id}`);
+    // Asked from a screen that is gone (an action's follow-up): nothing to show.
+    if (!current()) return;
     const [listRes, configRes] = await Promise.all([
       apiFetch(words.endpoint),
       kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),

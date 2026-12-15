@@ -161,12 +161,15 @@ export function NotificationSettings() {
   // The device list is worth loading even when push is off on this browser -
   // revoking a stale registration left on another device is exactly what you
   // come here for.
-  // After an account switch the list of the account switched from may still
-  // be on its way: only the newest list is shown.
-  const beginDevices = useLatestRequest();
+  // Only the list of the account on screen is shown: after a switch, the
+  // old account's list, or an action's refresh started on the old account,
+  // is dropped when it arrives.
+  const beginDevices = useLatestRequest<unknown[]>([client, activeRelayUrl]);
   const refreshDevices = useCallback(async () => {
     if (!client) return;
-    const current = beginDevices();
+    const current = beginDevices([client, activeRelayUrl]);
+    // Asked from a screen that is gone (an action's follow-up): nothing to show.
+    if (!current()) return;
     setDevices({ kind: 'loading' });
     try {
       const list = await listPushDevices({ client, relayBaseUrl: activeRelayUrl });

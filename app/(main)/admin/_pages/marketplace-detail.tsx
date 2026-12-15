@@ -161,10 +161,13 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     setSelected(new URLSearchParams(window.location.search).get('version'));
   }, []);
 
-  // The version picked last is the one previewed, whichever answer comes first.
-  const beginPreview = useLatestRequest();
+  // Only the preview of the version picked is shown, whichever answer comes
+  // first, also an uninstall's reload for a version picked before.
+  const beginPreview = useLatestRequest<string | null>(selected ?? null);
   const fetchPreview = useCallback(async (version: string | null) => {
-    const current = beginPreview();
+    const current = beginPreview(version);
+    // Asked from a screen that is gone (an action's follow-up): nothing to show.
+    if (!current()) return;
     setLoading(true);
     setError(null);
     try {

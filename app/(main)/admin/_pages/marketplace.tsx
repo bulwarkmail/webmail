@@ -311,10 +311,13 @@ export function MarketplacePage() {
     return () => { current = false; };
   }, [quickInstall]);
 
-  // A search, filter, sort or page asked for while the last one is on its way wins.
-  const beginFetch = useLatestRequest();
+  // Only the list of the search, filter, sort and page on screen is shown,
+  // whichever request started last.
+  const beginFetch = useLatestRequest(JSON.stringify([query, typeFilter, page, perPage, sort]));
   const fetchExtensions = useCallback(async () => {
-    const current = beginFetch();
+    const current = beginFetch(JSON.stringify([query, typeFilter, page, perPage, sort]));
+    // Asked from a screen that is gone (an action's follow-up): nothing to show.
+    if (!current()) return;
     setLoading(true);
     setError(null);
     try {

@@ -39,10 +39,13 @@ export function DeviceRegistryPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
 
-  // A search or page asked for while the last one is on its way wins.
-  const beginLoad = useLatestRequest();
+  // Only the list of the page and search on screen is shown, also when an
+  // action's reload from an earlier page finishes after it.
+  const beginLoad = useLatestRequest(`${offset}|${search}`);
   const load = useCallback(async () => {
-    const current = beginLoad();
+    const current = beginLoad(`${offset}|${search}`);
+    // Asked from a screen that is gone (an action's follow-up): nothing to show.
+    if (!current()) return;
     try {
       const params = new URLSearchParams({ offset: String(offset), limit: String(PAGE_SIZE) });
       if (search) params.set('q', search);
