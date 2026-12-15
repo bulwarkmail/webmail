@@ -758,7 +758,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
       handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
       handleMoveRow: (emailId, mailboxId, emailKey, conversation) => handleMoveRow(emailId, mailboxId, emailKey, conversation),
-      toggleStarWithUndo: (email, conversation) => toggleStarWithUndo(email, conversation),
+      toggleStarWithUndo: (email, conversation) => toggleStarRow(email, conversation),
+      markReadRow: (target, read) => markReadRow(target, read),
     },
   });
 
@@ -1524,7 +1525,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
     reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage,
     handleMoveConversation, handleDeleteRow, handleMoveRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow,
-    handleTogglePinnedRow, handleArchive, removeFromFolder, openEmailCanLeaveFolder,
+    handleTogglePinnedRow, markReadRow, toggleStarRow, setTagRow, handleArchive, removeFromFolder, openEmailCanLeaveFolder,
     handleMoveToMailbox, handleToggleStar,
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
@@ -2166,14 +2167,14 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
               handleForward, handleForwardAsAttachment, handleMarkAsSpam: handleSpamRow, handleMoveToMailbox: handleMoveRow,
               handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll,
-              handleSelectContactSuggestion, handleSetTag, handleTogglePinned: handleTogglePinnedRow,
+              handleSelectContactSuggestion, handleSetTag: setTagRow, handleTogglePinned: handleTogglePinnedRow,
               handleUndoSpam: handleUndoSpamRow,
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
-              loadMoreScheduledEmails, markReadWithUndo, mvShell, openEmailInWindow, paneConversationView,
+              loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, paneConversationView,
               proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,
               searchMailboxId, searchQuery, selectEmail, selectedEmail, selectedMailbox, selectionPaneHost,
               setComposerMode, setCursorOnly, setPendingDraft, setRescheduleTarget, t, toastUpdateFailure,
-              toggleStarWithUndo, viewMailboxes, viewingAccountId, windowDoubleClick,
+              toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
               onRetry: () => reloadCurrentList(),
             })}
             </div>

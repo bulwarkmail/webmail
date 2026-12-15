@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, zero {Tās tiks pārvietotas uz atkritni.} one {Tā tiks pārvietota uz atkritni.} other {Tās tiks pārvietotas uz atkritni.}}",
       "delete_conversation_title": "Dzēst šo saraksti?",
       "delete_conversation_message": "Tās vēstules tiks pārvietotas uz atkritni.",
+      "includes_sent": "{count, plural, zero {Tajā ir # jūsu nosūtītas vēstules.} one {Tajā ir # jūsu nosūtīta vēstule.} other {Tajā ir # jūsu nosūtītas vēstules.}}",
       "archive_title": "{count, plural, zero {Arhivēt # vēstules?} one {Arhivēt šo vēstuli?} other {Arhivēt # vēstules?}}",
       "archive_message": "{count, plural, zero {Tās tiks pārvietotas uz jūsu arhīvu.} one {Tā tiks pārvietota uz jūsu arhīvu.} other {Tās tiks pārvietotas uz jūsu arhīvu.}}",
       "archive_conversation_title": "Arhivēt šo saraksti?",

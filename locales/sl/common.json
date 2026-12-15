@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Premaknjeno bo v koš.} two {Premaknjeni bosta v koš.} few {Premaknjena bodo v koš.} other {Premaknjena bodo v koš.}}",
       "delete_conversation_title": "Izbrišem ta pogovor?",
       "delete_conversation_message": "Njegova sporočila bodo premaknjena v koš.",
+      "includes_sent": "{count, plural, one {Med njimi je sporočilo, ki ste ga poslali.} two {Med njimi sta # sporočili, ki ste ju poslali.} few {Med njimi so # sporočila, ki ste jih poslali.} other {Med njimi je # sporočil, ki ste jih poslali.}}",
       "archive_title": "{count, plural, one {Arhiviram to sporočilo?} two {Arhiviram # sporočili?} few {Arhiviram # sporočila?} other {Arhiviram # sporočil?}}",
       "archive_message": "{count, plural, one {Premaknjeno bo v arhiv.} two {Premaknjeni bosta v arhiv.} few {Premaknjena bodo v arhiv.} other {Premaknjena bodo v arhiv.}}",
       "archive_conversation_title": "Arhiviram ta pogovor?",

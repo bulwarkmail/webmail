@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {به سطل زباله منتقل می‌شود.} other {به سطل زباله منتقل می‌شوند.}}",
       "delete_conversation_title": "این گفتگو حذف شود؟",
       "delete_conversation_message": "پیام‌های آن به سطل زباله منتقل می‌شوند.",
+      "includes_sent": "{count, plural, other {این شامل # پیامی است که فرستاده‌اید.}}",
       "archive_title": "{count, plural, one {این ایمیل بایگانی شود؟} other {# ایمیل بایگانی شوند؟}}",
       "archive_message": "{count, plural, one {به بایگانی شما منتقل می‌شود.} other {به بایگانی شما منتقل می‌شوند.}}",
       "archive_conversation_title": "این گفتگو بایگانی شود؟",

@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {ستُنقل إلى سلة المهملات.} other {ستُنقل إلى سلة المهملات.}}",
       "delete_conversation_title": "حذف هذه المحادثة؟",
       "delete_conversation_message": "ستُنقل رسائلها إلى سلة المهملات.",
+      "includes_sent": "{count, plural, one {ويشمل ذلك رسالة أرسلتها.} two {ويشمل ذلك رسالتين أرسلتهما.} few {ويشمل ذلك # رسائل أرسلتها.} other {ويشمل ذلك # رسالة أرسلتها.}}",
       "archive_title": "{count, plural, one {أرشفة هذه الرسالة؟} other {أرشفة # رسائل؟}}",
       "archive_message": "{count, plural, one {ستُنقل إلى الأرشيف.} other {ستُنقل إلى الأرشيف.}}",
       "archive_conversation_title": "أرشفة هذه المحادثة؟",

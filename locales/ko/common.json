@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, other {휴지통으로 이동해요.}}",
       "delete_conversation_title": "이 대화를 삭제할까요?",
       "delete_conversation_message": "대화의 메시지가 휴지통으로 이동해요.",
+      "includes_sent": "{count, plural, other {보낸 메시지 #개도 포함돼요.}}",
       "archive_title": "{count, plural, other {메일 #개를 보관할까요?}}",
       "archive_message": "{count, plural, other {보관함으로 이동해요.}}",
       "archive_conversation_title": "이 대화를 보관할까요?",

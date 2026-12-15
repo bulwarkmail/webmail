@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Sie wird in den Papierkorb verschoben.} other {Sie werden in den Papierkorb verschoben.}}",
       "delete_conversation_title": "Diese Unterhaltung löschen?",
       "delete_conversation_message": "Ihre Nachrichten werden in den Papierkorb verschoben.",
+      "includes_sent": "{count, plural, one {Darunter ist eine Nachricht, die Sie gesendet haben.} other {Darunter sind # Nachrichten, die Sie gesendet haben.}}",
       "archive_title": "{count, plural, one {Diese E-Mail archivieren?} other {# E-Mails archivieren?}}",
       "archive_message": "{count, plural, one {Sie wird in Ihr Archiv verschoben.} other {Sie werden in Ihr Archiv verschoben.}}",
       "archive_conversation_title": "Diese Unterhaltung archivieren?",

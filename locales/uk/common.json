@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Його буде переміщено в кошик.} other {Їх буде переміщено в кошик.}}",
       "delete_conversation_title": "Видалити цю розмову?",
       "delete_conversation_message": "Її повідомлення буде переміщено в кошик.",
+      "includes_sent": "{count, plural, one {Серед них # надіслане вами повідомлення.} few {Серед них # надіслані вами повідомлення.} many {Серед них # надісланих вами повідомлень.} other {Серед них # надісланого вами повідомлення.}}",
       "archive_title": "{count, plural, one {Архівувати цей лист?} few {Архівувати # листи?} many {Архівувати # листів?} other {Архівувати # листа?}}",
       "archive_message": "{count, plural, one {Його буде переміщено в архів.} other {Їх буде переміщено в архів.}}",
       "archive_conversation_title": "Архівувати цю розмову?",

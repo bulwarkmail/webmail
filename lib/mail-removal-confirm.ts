@@ -30,12 +30,14 @@ export async function confirmConversationRemoval(
   kind: 'delete' | 'archive',
   confirm: ConfirmFn,
   t: RemovalConfirmT,
+  /** A sentence more for the message (how many of the user's Sent copies go too). */
+  more?: string,
 ): Promise<boolean> {
   const settings = useSettingsStore.getState();
   if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
   return confirm({
     title: t(`${kind}_conversation_title`, { count: 1 }),
-    message: t(`${kind}_conversation_message`, { count: 1 }),
+    message: [t(`${kind}_conversation_message`, { count: 1 }), more].filter(Boolean).join(' '),
     confirmText: t(kind, { count: 1 }),
     variant: kind === 'delete' ? 'destructive' : 'default',
   });

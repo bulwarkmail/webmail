@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {A kukába kerül.} other {A kukába kerülnek.}}",
       "delete_conversation_title": "Törlöd ezt a beszélgetést?",
       "delete_conversation_message": "Az üzenetei a kukába kerülnek.",
+      "includes_sent": "{count, plural, other {Ebbe # általad küldött üzenet is beletartozik.}}",
       "archive_title": "{count, plural, one {Archiválod ezt az e-mailt?} other {Archiválsz # e-mailt?}}",
       "archive_message": "{count, plural, one {Az archívumodba kerül.} other {Az archívumodba kerülnek.}}",
       "archive_conversation_title": "Archiválod ezt a beszélgetést?",

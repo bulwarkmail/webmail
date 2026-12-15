@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Den flyttes til papirkurven.} other {De flyttes til papirkurven.}}",
       "delete_conversation_title": "Slette denne samtalen?",
       "delete_conversation_message": "Meldingene i den flyttes til papirkurven.",
+      "includes_sent": "{count, plural, one {Det gjelder også en melding du har sendt.} other {Det gjelder også # meldinger du har sendt.}}",
       "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-poster?}}",
       "archive_message": "{count, plural, one {Den flyttes til arkivet ditt.} other {De flyttes til arkivet ditt.}}",
       "archive_conversation_title": "Arkivere denne samtalen?",

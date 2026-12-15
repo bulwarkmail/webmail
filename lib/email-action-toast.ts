@@ -302,7 +302,7 @@ export function toastWithUndo(title: string, undo: UndoToastAction | undefined, 
  */
 export async function runBatchEmailAction(
   run: () => Promise<boolean | void>,
-  messages: { success?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean },
+  messages: { success?: string; successMessage?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean },
 ): Promise<void> {
   // An error left over from an earlier action is not this action's outcome.
   useEmailStore.setState({ error: null });
@@ -322,6 +322,6 @@ export async function runBatchEmailAction(
   if (storeError) {
     toast.error(messages.error, storeError);
   } else if (ran !== false && messages.success) {
-    toastWithUndo(messages.success, messages.undo);
+    toastWithUndo(messages.success, messages.undo, messages.successMessage);
   }
 }

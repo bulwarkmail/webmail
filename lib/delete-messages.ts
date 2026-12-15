@@ -28,10 +28,10 @@ export function deletePlan(messages: Email[], client: IJMAPClient): { forever: E
  * asked about as that conversation, never with the batch question.
  */
 async function confirmDelete(o: {
-  forever: number; trash: number; oneConversation: boolean;
+  forever: number; trash: number; oneConversation: boolean; more?: string;
   confirm: ConfirmFn; t: Translate; tRemove: RemovalConfirmT;
 }): Promise<boolean> {
-  const { forever, trash, oneConversation, confirm, t, tRemove } = o;
+  const { forever, trash, oneConversation, more, confirm, t, tRemove } = o;
   if (forever > 0) {
     const title = trash > 0
       ? (oneConversation ? t('email_list.confirm_remove.delete_conversation_title') : t('email_list.batch_actions.delete_confirm_title'))
@@ -39,9 +39,9 @@ async function confirmDelete(o: {
     const message = trash > 0
       ? t('mail_p3_actions.delete_mixed_message', { forever, trash })
       : (oneConversation ? t('mail_p3_actions.delete_conversation_forever_message', { count: forever }) : t('mail_p3_actions.delete_forever_batch_message', { count: forever }));
-    return confirm({ title, message, confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
+    return confirm({ title, message: [message, more].filter(Boolean).join(' '), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
   }
-  if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove);
+  if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, more);
   if (!useSettingsStore.getState().confirmBulkDelete) return confirmMailRemoval('delete', trash, confirm, tRemove);
   return confirm({
     title: t('email_list.batch_actions.delete_confirm_title'),
@@ -74,13 +74,16 @@ export async function deleteMessages(o: {
   beforeDelete?: () => void;
   /** Undo's last step: open again what was open. */
   reopen?: () => void;
+  /** The user's Sent copies among them that the list's folder doesn't show (a search row); said in the question and the toast. */
+  sentCopies?: number;
 }): Promise<boolean> {
   const { client, oneConversation = false, confirm, t, tRemove, undo, disableThreading } = o;
   const state = useEmailStore.getState();
   const keys = o.keys ?? state.selectedEmailKeys;
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
   const { forever, trash } = deletePlan(messages, client);
-  if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), oneConversation, confirm, t, tRemove }))) return false;
+  const more = o.sentCopies ? tRemove('includes_sent', { count: o.sentCopies }) : undefined;
+  if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), oneConversation, more, confirm, t, tRemove }))) return false;
   const rows = selectionRowCount(messages, keys.size, disableThreading);
   const restore = trash.length > 0 ? restoreBatchesFor(trash, client) : null;
   const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
@@ -102,6 +105,7 @@ export async function deleteMessages(o: {
     success: forever.length > 0 && trash.length > 0
       ? t('notifications.deleted_mixed', { forever: forever.length, trash: trash.length })
       : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading),
+    successMessage: more,
     error: t('notifications.error_deleting'),
     undo: undoAction,
   });

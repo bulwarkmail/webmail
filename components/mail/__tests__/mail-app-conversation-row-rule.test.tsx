@@ -91,7 +91,7 @@ function mailbox(id: string, role: string | undefined): Mailbox {
 }
 const folders = [
   mailbox('inbox', 'inbox'), mailbox('sent', 'sent'), mailbox('archive', 'archive'), mailbox('junk', 'junk'),
-  mailbox('trash', 'trash'), mailbox('projects', undefined),
+  mailbox('trash', 'trash'), mailbox('projects', undefined), mailbox('drafts', 'drafts'),
 ];
 const message = (id: string, minute: number, extra: Partial<Email> = {}) => ({
   id, threadId: 't1', subject: 'Plans', receivedAt: new Date(Date.UTC(2026, 9, 31, 10, minute)).toISOString(),
@@ -102,7 +102,7 @@ const other = { ...message('o1', 1), threadId: 't2' } as Email;
 /** Every message id the server was sent, per method. */
 let sent: Map<string, Set<string>>;
 let client: Record<string, unknown>;
-const IDS = new Set(['m1', 'm2', 'm3', 'o1']);
+const IDS = new Set(['m1', 'm2', 'm3', 'o1', 'd1', 'd2']);
 function record(method: string, args: unknown[]) {
   const ids = sent.get(method) ?? new Set<string>();
   const walk = (value: unknown) => {
@@ -203,6 +203,52 @@ describe('an action on a conversation row of three messages', () => {
     await waitFor(() => expect(touched()).toEqual(expected));
     // Nothing on the other conversation's row.
     expect(touched()).not.toContain('o1');
+  });
+});
+
+// A search row holds what the search found, wherever it is: here an unsent
+// reply in Drafts (the newest) and the user's reply in Sent beside two
+// Inbox messages. No row action touches the draft; Archive and Spam leave
+// the Sent copy in Sent.
+const searchRow = () => [
+  message('d1', 40, { mailboxIds: { drafts: true }, keywords: { $draft: true, $seen: false } }),
+  message('m3', 30), message('m2', 20, { mailboxIds: { sent: true } }), message('m1', 10), other,
+];
+const SEARCH_TABLE: Array<[string, string[]]> = [
+  ['delete', ALL],
+  ['move', ALL],
+  ['archive', ['m1', 'm3']],
+  ['spam', ['m1', 'm3']],
+  ['mark read', ALL],
+  ['tag', ALL],
+  // Nothing starred: the newest message that isn't the draft.
+  ['star', ['m3']],
+];
+
+describe('an action on a search row with a draft and a Sent copy', () => {
+  it.each(SEARCH_TABLE)('%s leaves the draft alone', async (action, expected) => {
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup(searchRow(), 'inbox');
+    fireEvent.click(await screen.findByText(`row ${action}`, {}, { timeout: 5000 }));
+    await waitFor(() => expect(touched()).toEqual(expected));
+    expect(touched()).not.toContain('d1');
+  });
+
+  it('says that Delete takes a message the user sent', async () => {
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup(searchRow(), 'inbox');
+    fireEvent.click(await screen.findByText('row delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.message === 'includes_sent')).toBe(true));
+  });
+
+  it('deletes the drafts of a row in Drafts', async () => {
+    setup([
+      message('d2', 40, { mailboxIds: { drafts: true }, keywords: { $draft: true } }),
+      message('d1', 30, { mailboxIds: { drafts: true }, keywords: { $draft: true } }),
+    ], 'drafts');
+    // The row's conversation is t1; both are its drafts.
+    fireEvent.click(await screen.findByText('row delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(touched()).toEqual(['d1', 'd2']));
   });
 });
 

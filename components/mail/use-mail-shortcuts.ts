@@ -72,6 +72,7 @@ interface LaterHandlers {
   handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMoveRow: (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => Promise<void>;
   toggleStarWithUndo: (email: Email, conversation?: Email[]) => Promise<void>;
+  markReadRow: (target: Email | Email[], read: boolean) => Promise<void>;
 }
 
 interface MailShortcutsOptions {
@@ -150,7 +151,7 @@ export function useMailShortcuts({
     handleCancelScheduledSend, handleMarkAsSpam, handleUndoSpam, goToStarred,
     handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
     toastUpdateFailure, deleteSelectedRows, handleManualRefresh,
-    handleDeleteRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleMoveRow, toggleStarWithUndo,
+    handleDeleteRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleMoveRow, toggleStarWithUndo, markReadRow,
   } = later;
   // A Mountain View cursor on a row that isn't open is that row: its keys
   // act on the messages the row holds, as its buttons do. An open message
@@ -273,7 +274,7 @@ export function useMailShortcuts({
           labels: undo,
         });
       } else if (selectedEmail) {
-        await markReadWithUndo(cursorRow ?? selectedRowEmails, false).catch(toastUpdateFailure);
+        await (cursorRow ? markReadRow(cursorRow, false) : markReadWithUndo(selectedRowEmails, false)).catch(toastUpdateFailure);
       }
     },
     onMarkAsRead: async () => {
@@ -286,7 +287,7 @@ export function useMailShortcuts({
           labels: undo,
         });
       } else if (selectedEmail) {
-        await markReadWithUndo(cursorRow ?? selectedRowEmails, true).catch(toastUpdateFailure);
+        await (cursorRow ? markReadRow(cursorRow, true) : markReadWithUndo(selectedRowEmails, true)).catch(toastUpdateFailure);
       }
     },
     onToggleSpam: async () => {

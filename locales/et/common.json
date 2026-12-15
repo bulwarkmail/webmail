@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {See viiakse prügikasti.} other {Need viiakse prügikasti.}}",
       "delete_conversation_title": "Kas kustutada see vestlus?",
       "delete_conversation_message": "Selle sõnumid viiakse prügikasti.",
+      "includes_sent": "{count, plural, one {Nende hulgas on üks sinu saadetud sõnum.} other {Nende hulgas on # sinu saadetud sõnumit.}}",
       "archive_title": "{count, plural, one {Kas arhiveerida see kiri?} other {Kas arhiveerida # kirja?}}",
       "archive_message": "{count, plural, one {See viiakse sinu arhiivi.} other {Need viiakse sinu arhiivi.}}",
       "archive_conversation_title": "Kas arhiveerida see vestlus?",

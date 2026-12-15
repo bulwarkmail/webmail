@@ -27,7 +27,8 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
-import { bulkDeleteIsPermanent, deleteDestroys, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroys, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
@@ -133,7 +134,7 @@ export function useEmailActions({
   // settings say, with Undo. False when the user said no. `oneConversation`:
   // the rows are one conversation row's messages, asked about as that one
   // item (confirmConversationRemoval), never with the batch question.
-  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; keys?: Set<string> } = {}): Promise<boolean> => {
+  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean; sentCopies?: number; keys?: Set<string> } = {}): Promise<boolean> => {
     if (!client) return false;
     return deleteMessages({ client, confirm: confirmDialog, t, tRemove, undo, disableThreading, ...opts });
   };
@@ -276,9 +277,9 @@ export function useEmailActions({
   // conversation's row in the list and Delete do, for the messages of it the
   // list holds (`members`), with the batch delete's question and Undo. Once
   // the user said yes, `leave` moves on as after Delete.
-  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean } = {}) => {
+  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean; sentCopies?: number } = {}) => {
     if (!client || members.length < 2) return;
-    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, keys: keysOf(members) });
+    await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation, sentCopies: opts.sentCopies, keys: keysOf(members) });
   };
 
   // Delete in one conversation message's menu (#2124): that message alone,
@@ -544,30 +545,26 @@ export function useEmailActions({
     }
   };
 
-  // ---------------------------------------------------------------------
-  // The rule for conversation rows:
-  //
-  // An action on a conversation row acts on the messages the row holds: the
-  // conversation's messages the list has (in a folder, those in that
-  // folder; in search results, the ones the search found, wherever they
-  // are), as ticking the row and using the action does. That holds for
-  // every way a row is acted on: its hover buttons, a swipe, its menu, drag
-  // to a folder, and the keys on a Mountain View cursor row. It covers
-  // Delete, Move, Archive, Spam, Not spam, Pin, mark read or unread, star,
-  // tags, Remove from this folder and Copy to account.
-  //
-  // An action in the reader on the open message acts on that message,
-  // unless its name says "conversation" (Delete conversation, Move
-  // conversation to…).
-  //
-  // Reply, Reply all, Forward, Forward as attachment, Edit, Print, Save as,
-  // View source, Find from sender and Rules are about one message, and take
-  // the row's newest.
-  //
-  // Spam leaves out the user's own copies (in Sent or Drafts): a reply they
-  // sent is not spam, and reporting it would teach the filter their own mail.
-  // ---------------------------------------------------------------------
-  //
+  // Conversation rows act by the rule in lib/conversation-row.ts
+  // (rowMessages): the messages the row holds, never a draft from outside
+  // Drafts, and Archive and Spam leave Sent copies in Sent.
+  const inFolderOfRole = (email: Email, role: string): boolean => {
+    if (!client) return false;
+    try {
+      return resolveEmailActionContext(email, client).mailboxes.some((folder) => folder.role === role && inAccountFolder(email, folder));
+    } catch {
+      return false;
+    }
+  };
+  const rowWhere = () => ({
+    folderRole: viewedFolder(viewMailboxes, { selectedMailbox, isUnifiedView, unifiedRole: useEmailStore.getState().unifiedRole })?.role ?? null,
+    inSent: (email: Email) => inFolderOfRole(email, 'sent'),
+    inDrafts: (email: Email) => inFolderOfRole(email, 'drafts'),
+  });
+  /** What a row's action takes: the newest message alone for a row of one, else rowMessages. */
+  const rowTargets = (email: Email, conversation: Email[] | undefined, action: RowAction): Email[] =>
+    disableThreading || !conversation || conversation.length < 2 ? [email] : rowMessages(conversation, action, rowWhere());
+
   // A conversation the open message is part of leaves the reader as the
   // open message's own removal does.
   // Undo's reopening is set up once the action goes ahead (`leave`), not
@@ -586,31 +583,39 @@ export function useEmailActions({
     };
   };
   const handleDeleteRow = async (email: Email, conversation?: Email[]) => {
-    if (disableThreading || !conversation || conversation.length < 2) return handleDelete(email);
-    const { leave, reopen } = leavingConversation(conversation);
-    await handleDeleteConversation(conversation, leave, reopen, { oneConversation: true });
+    const members = rowTargets(email, conversation, 'delete');
+    if (members.length < 2) return members[0] ? handleDelete(members[0]) : undefined;
+    const { leave, reopen } = leavingConversation(members);
+    await handleDeleteConversation(members, leave, reopen, { oneConversation: true, sentCopies: sentCopiesOutsideFolder(members, rowWhere()) });
   };
   const handleMoveRow = async (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => {
-    if (disableThreading || !conversation || conversation.length < 2) return handleMoveToMailbox(emailId, mailboxId, emailKey);
-    const { leave, reopen } = leavingConversation(conversation);
-    await moveConversationTo(conversation, mailboxId, leave, reopen);
+    const newest = conversation?.find((member) => (emailKey ? emailKeyFor(member) === emailKey : member.id === emailId));
+    const members = newest ? rowTargets(newest, conversation, 'move') : [];
+    if (!newest || members.length < 2) {
+      if (newest && members.length === 0) return;
+      const only = members[0];
+      return only ? handleMoveToMailbox(only.id, mailboxId, emailKeyFor(only)) : handleMoveToMailbox(emailId, mailboxId, emailKey);
+    }
+    const { leave, reopen } = leavingConversation(members);
+    await moveConversationTo(members, mailboxId, leave, reopen);
   };
   const handleArchiveRow = async (email: Email, conversation?: Email[]) => {
-    if (disableThreading || !conversation || conversation.length < 2) return handleArchive(email);
+    const members = rowTargets(email, conversation, 'archive');
+    if (members.length < 2) return members[0] ? handleArchive(members[0]) : undefined;
     if (!client) return;
     // In Archive, Archive's place brings the conversation back to the Inbox,
     // as it does for one message (mail-p3-4).
     const archiveInbox = isUnifiedView ? undefined : archiveInboxTarget(viewMailboxes, selectedMailbox);
-    const { leave, reopen } = leavingConversation(conversation);
+    const { leave, reopen } = leavingConversation(members);
     if (archiveInbox) {
-      await moveConversationTo(conversation, archiveInbox.id, leave, reopen);
+      await moveConversationTo(members, archiveInbox.id, leave, reopen);
       return;
     }
     if (!isArchiveActionEnabled()) return;
     if (!(await confirmConversationRemoval('archive', confirmDialog, tRemove))) return;
-    const restore = restoreBatchesFor(conversation, client);
+    const restore = restoreBatchesFor(members, client);
     leave();
-    await runBatchEmailAction(() => useEmailStore.getState().batchArchive(client, undefined, keysOf(conversation)), {
+    await runBatchEmailAction(() => useEmailStore.getState().batchArchive(client, undefined, keysOf(members)), {
       success: batchToastTitle(t, 'archive', 1, disableThreading),
       undo: undoMoveAction(client, restore, undo, undefined, reopen),
       error: t('notifications.error_archiving'),
@@ -618,16 +623,6 @@ export function useEmailActions({
         ? t('email_viewer.archive_mailbox_not_found')
         : undefined,
     });
-  };
-  // The user's own copies: in Sent or Drafts of their own account.
-  const isOwnCopy = (email: Email): boolean => {
-    if (!client) return false;
-    try {
-      const folders = resolveEmailActionContext(email, client).mailboxes;
-      return folders.some((folder) => (folder.role === 'sent' || folder.role === 'drafts') && inAccountFolder(email, folder));
-    } catch {
-      return false;
-    }
   };
   const runSpamRow = async (members: Email[], spam: boolean) => {
     if (!client) return;
@@ -651,20 +646,25 @@ export function useEmailActions({
     }
   };
   const handleSpamRow = async (email: Email, conversation?: Email[]) => {
-    const members = disableThreading || !conversation ? [email] : conversation.filter((member) => !isOwnCopy(member));
+    const members = rowTargets(email, conversation, 'spam');
     if (members.length < 2) return handleMarkAsSpam(members[0] ?? email);
     await runSpamRow(members, true);
   };
   const handleUndoSpamRow = async (email: Email, conversation?: Email[]) => {
-    if (disableThreading || !conversation || conversation.length < 2) return handleUndoSpam(email);
-    await runSpamRow(conversation, false);
+    const members = rowTargets(email, conversation, 'notSpam');
+    if (members.length < 2) return members[0] ? handleUndoSpam(members[0]) : undefined;
+    await runSpamRow(members, false);
   };
   // Pin on a conversation row: the row shows pinned while any of its
   // messages is, so the pin comes off every pinned one; otherwise the newest
   // is pinned, which pins the row.
   const handleTogglePinnedRow = async (email: Email, conversation?: Email[]) => {
-    const pinned = disableThreading ? [] : (conversation ?? []).filter((member) => member.keywords?.['$pinned'] === true);
-    if (!client || pinned.length < 2) return handleTogglePinned(pinned[0] ?? email);
+    const members = rowTargets(email, conversation, 'pin');
+    const pinned = members.filter((member) => member.keywords?.['$pinned'] === true);
+    if (!client || pinned.length < 2) {
+      const target = pinned[0] ?? members[0];
+      return target ? handleTogglePinned(target) : undefined;
+    }
     try {
       for (const member of pinned) {
         await patchEmailKeywords(client, member.id, { $pinned: false }, emailKeyFor(member));
@@ -674,6 +674,23 @@ export function useEmailActions({
       console.error("Failed to toggle pin:", error);
       toast.error(t('notifications.error_updating'));
     }
+  };
+  // Read, star and tags on a row (its buttons, a swipe, its menu, the cursor keys).
+  const markReadRow = async (target: Email | Email[], read: boolean): Promise<void> => {
+    if (!Array.isArray(target)) return markReadWithUndo(target, read);
+    const members = rowTargets(target[0], target, 'read');
+    if (members.length > 0) await markReadWithUndo(members, read);
+  };
+  const toggleStarRow = async (email: Email, conversation?: Email[]): Promise<void> => {
+    const members = rowTargets(email, conversation, 'star');
+    if (members.length > 0) await toggleStarWithUndo(members[0], members);
+  };
+  const setTagRow = async (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => {
+    const newest = conversation?.find((member) => (emailKey ? emailKeyFor(member) === emailKey : member.id === emailId));
+    if (!newest) return handleSetTag(emailId, tagId, emailKey, conversation);
+    const members = rowTargets(newest, conversation, 'tag');
+    if (members.length === 0) return;
+    await handleSetTag(members[0].id, tagId, emailKeyFor(members[0]), members);
   };
 
   const handleToggleStar = async () => {
@@ -830,6 +847,7 @@ export function useEmailActions({
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
     reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation,
     handleDeleteRow, handleMoveRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleTogglePinnedRow, handleArchive,
+    markReadRow, toggleStarRow, setTagRow,
     removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
     handleTogglePinned, handleSetTag,
   };

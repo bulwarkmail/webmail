@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Ele vai para a lixeira.} other {Eles vão para a lixeira.}}",
       "delete_conversation_title": "Excluir esta conversa?",
       "delete_conversation_message": "As mensagens dela vão para a lixeira.",
+      "includes_sent": "{count, plural, one {Isso inclui uma mensagem que você enviou.} other {Isso inclui # mensagens que você enviou.}}",
       "archive_title": "{count, plural, one {Arquivar este e-mail?} other {Arquivar # e-mails?}}",
       "archive_message": "{count, plural, one {Ele vai para a pasta Arquivo.} other {Eles vão para a pasta Arquivo.}}",
       "archive_conversation_title": "Arquivar esta conversa?",

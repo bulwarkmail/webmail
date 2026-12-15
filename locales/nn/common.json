@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Han vert flytta til papirkorga.} other {Dei vert flytta til papirkorga.}}",
       "delete_conversation_title": "Slette denne samtalen?",
       "delete_conversation_message": "Meldingane i samtalen vert flytta til papirkorga.",
+      "includes_sent": "{count, plural, one {Det gjeld òg ei melding du har sendt.} other {Det gjeld òg # meldingar du har sendt.}}",
       "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-postar?}}",
       "archive_message": "{count, plural, one {Han vert flytta til arkivet ditt.} other {Dei vert flytta til arkivet ditt.}}",
       "archive_conversation_title": "Arkivere denne samtalen?",

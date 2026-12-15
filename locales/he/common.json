@@ -523,6 +523,7 @@
       "delete_message": "{count, plural, one {היא תועבר לאשפה.} other {הן יועברו לאשפה.}}",
       "delete_conversation_title": "למחוק את השיחה הזו?",
       "delete_conversation_message": "ההודעות שלה יועברו לאשפה.",
+      "includes_sent": "{count, plural, one {זה כולל הודעה ששלחת.} other {זה כולל # הודעות ששלחת.}}",
       "archive_title": "{count, plural, one {להעביר את ההודעה הזו לארכיון?} other {להעביר # הודעות לארכיון?}}",
       "archive_message": "{count, plural, one {היא תועבר לארכיון שלך.} other {הן יועברו לארכיון שלך.}}",
       "archive_conversation_title": "להעביר את השיחה הזו לארכיון?",

@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Přesune se do koše.} other {Přesunou se do koše.}}",
       "delete_conversation_title": "Odstranit tuto konverzaci?",
       "delete_conversation_message": "Její zprávy se přesunou do koše.",
+      "includes_sent": "{count, plural, one {Patří k nim zpráva, kterou jste odeslali.} few {Patří k nim # zprávy, které jste odeslali.} other {Patří k nim # zpráv, které jste odeslali.}}",
       "archive_title": "{count, plural, one {Archivovat tuto zprávu?} few {Archivovat # zprávy?} other {Archivovat # zpráv?}}",
       "archive_message": "{count, plural, one {Přesune se do archivu.} other {Přesunou se do archivu.}}",
       "archive_conversation_title": "Archivovat tuto konverzaci?",

@@ -1087,6 +1087,7 @@
       "delete_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ถังขยะ}}",
       "delete_conversation_title": "ลบการสนทนานี้ไหม",
       "delete_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ถังขยะ",
+      "includes_sent": "{count, plural, other {รวมถึงอีเมลที่คุณส่ง # ฉบับ}}",
       "archive_title": "{count, plural, other {เก็บอีเมล # ฉบับถาวรหรือไม่}}",
       "archive_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ที่เก็บถาวร}}",
       "archive_conversation_title": "เก็บถาวรการสนทนานี้ไหม",

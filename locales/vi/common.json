@@ -579,6 +579,7 @@
       "delete_message": "{count, plural, one {Thư sẽ được chuyển vào Thùng rác.} other {Các thư sẽ được chuyển vào Thùng rác.}}",
       "delete_conversation_title": "Xóa cuộc trò chuyện này?",
       "delete_conversation_message": "Các thư trong đó sẽ được chuyển vào Thùng rác.",
+      "includes_sent": "{count, plural, other {Bao gồm # thư bạn đã gửi.}}",
       "archive_title": "{count, plural, one {Lưu trữ email này?} other {Lưu trữ # email?}}",
       "archive_message": "{count, plural, one {Thư sẽ được chuyển vào mục Lưu trữ.} other {Các thư sẽ được chuyển vào mục Lưu trữ.}}",
       "archive_conversation_title": "Lưu trữ cuộc trò chuyện này?",
