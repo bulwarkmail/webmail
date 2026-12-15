@@ -51,6 +51,8 @@ export interface ScrollWindowViewProps {
   isLoading?: boolean;
   /** Reports the day at the top / start of the viewport as the user scrolls. */
   onVisibleDateChange?: (date: Date) => void;
+  /** How many days a narrow week shows at once; null when it shows the whole week. */
+  onVisibleSpanChange?: (days: number | null) => void;
 }
 
 export interface ScrollWindowOptions {

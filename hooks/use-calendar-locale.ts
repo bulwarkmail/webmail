@@ -134,10 +134,10 @@ export function useCalendarLocale() {
     return date.toLocaleString(intlLocaleOf(locale), { month: "short", year: "numeric" });
   };
 
-  /** Week range label (e.g. "6 – 12 Farvardin 1404"). */
-  const formatWeekRange = (weekStart: Date): string => {
+  /** Week range label (e.g. "6 – 12 Farvardin 1404"); `days` for fewer than a week from `weekStart`. */
+  const formatWeekRange = (weekStart: Date, days = 7): string => {
     const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 6);
+    weekEnd.setDate(weekEnd.getDate() + days - 1);
     if (isJalali) {
       const start = toJalali(weekStart);
       const end = toJalali(weekEnd);

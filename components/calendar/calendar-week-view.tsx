@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useCallback } from "react";
+import { useMemo, useRef, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import { useTranslations } from "next-intl";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { format, isSameDay, eachDayOfInterval, startOfWeek } from "date-fns";
@@ -22,6 +22,7 @@ import { ChevronDown, ChevronUp } from "@/components/icons";
 import { indexOfDayOnOrAfter } from "@/lib/calendar-display-range";
 import { TimeGrid } from "@/components/calendar/time-grid-body";
 import { useTimeGridWidth, useTimeGridScroll } from "@/components/calendar/use-time-grid-scroll";
+import { setScrollStart } from "@/hooks/use-scroll-window";
 import { type TimeGridProps, useGridDays } from "@/components/calendar/use-grid-days";
 
 interface CalendarWeekViewProps extends TimeGridProps {
@@ -123,6 +124,26 @@ function useWeekGrid(props: CalendarWeekViewProps) {
     return focusIndex;
   }, [visibleDayKey, days, focusIndex]);
   const visibleColumns = isMobile ? Math.max(1, Math.ceil(viewportWidth / colWidth)) : columnsPerPage;
+
+  // Three days a page start at the day in focus. Once the whole week fits
+  // again (the editor beside it closed, the window widened), it starts at the
+  // week's first day again, not at whatever day was first in the pages.
+  const wasCompact = useRef(compact);
+  useLayoutEffect(() => {
+    const ended = wasCompact.current && !compact;
+    wasCompact.current = compact;
+    const root = rootRef.current;
+    const first = days[visibleStartIndex];
+    if (!ended || !root || !first || isMobile) return;
+    const index = indexOfDayOnOrAfter(days, startOfWeek(first, { weekStartsOn: weekStart }));
+    setScrollStart(root, "horizontal", index * colWidth);
+    setVisibleDayKey(days[index] ? dayKey(days[index]) : null);
+  }, [compact, days, visibleStartIndex, weekStart, colWidth, isMobile]);
+  // The title names the days on screen: three while compact.
+  const { onVisibleSpanChange } = props;
+  useEffect(() => {
+    onVisibleSpanChange?.(compact ? columnsPerPage : null);
+  }, [compact, columnsPerPage, onVisibleSpanChange]);
 
   // Max combined rows (events + tasks) across the visible days
   const maxContentRows = useMemo(() => {

@@ -17,7 +17,7 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
   const { setShowImportModal, searchQuery, setSearchQuery, mobileSearchOpen, setMobileSearchOpen,
     searchInputRef, setShowSubscriptionModal, mobileReturnToMonth, setMobileReturnToMonth } = page.editors;
   const { sidebarCollapsed, toggleSidebarCollapsed } = page.pane;
-  const { visibleDate } = page.dateWindow;
+  const { visibleDate, visibleSpan } = page.dateWindow;
   const { navigatePrev, navigateNext, goToToday, navigateBackToMonth } = page.navigation;
   const { refreshCalendar } = page.refresh;
   const { openCreateForView, createLabel } = page.create;
@@ -28,6 +28,7 @@ export function CalendarPageToolbar({ page }: { page: CalendarPage }) {
     <CalendarToolbar
       selectedDate={selectedDate}
       visibleDate={visibleDate}
+      visibleSpan={visibleSpan}
       viewMode={normalizedViewMode}
       onPrev={() => { leaveSearch(); navigatePrev(); }}
       onNext={() => { leaveSearch(); navigateNext(); }}

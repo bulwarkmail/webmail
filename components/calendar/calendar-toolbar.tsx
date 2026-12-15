@@ -18,6 +18,8 @@ interface CalendarToolbarProps {
   selectedDate: Date;
   /** Day at the top / start of the scrolled view, when it differs from the selection. */
   visibleDate?: Date | null;
+  /** Days a narrow week shows at once; the title names those, not a whole week. */
+  visibleSpan?: number | null;
   viewMode: CalendarViewMode;
   onPrev: () => void;
   onNext: () => void;
@@ -78,6 +80,7 @@ const VIEW_SHORTCUTS: Record<CalendarViewMode, string> = {
 export function CalendarToolbar({
   selectedDate,
   visibleDate,
+  visibleSpan,
   viewMode,
   onPrev,
   onNext,
@@ -141,6 +144,8 @@ export function CalendarToolbar({
       case "week": {
         // A reported visible date is the first column in view; the selected
         // day is shown from the start of its week.
+        // Three days a page start at the selected day, not the week's first.
+        if (visibleSpan) return formatWeekRange(visibleDate ?? selectedDate, visibleSpan);
         const ws = visibleDate ?? startOfWeek(selectedDate, { weekStartsOn });
         return isMobile
           ? formatWeekRangeShort(ws)

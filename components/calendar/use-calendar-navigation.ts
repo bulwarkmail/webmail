@@ -204,6 +204,8 @@ export function useCalendarWindow(
   const scrollMode: ScrollViewMode | null = normalizedViewMode === "tasks" ? null : normalizedViewMode;
   const [focus, setFocus] = useState<CalendarFocus>(() => ({ date: selectedDate, nonce: 0 }));
   const [visibleDate, setVisibleDate] = useState<Date | null>(null);
+  // Days a narrow week shows at once (three a page); null for the whole week.
+  const [visibleSpan, setVisibleSpan] = useState<number | null>(null);
   const [scrollWindowState, setScrollWindowState] = useState<ScrollWindowState>(
     () => freshScrollWindowState(scrollMode ?? "month", selectedDate),
   );
@@ -280,6 +282,7 @@ export function useCalendarWindow(
   }, []);
   useEffect(() => {
     setVisibleDate(null);
+    if (normalizedViewMode !== "week") setVisibleSpan(null);
   }, [normalizedViewMode]);
 
   const scrollViewProps: ScrollWindowViewProps = {
@@ -291,6 +294,7 @@ export function useCalendarWindow(
     onExtendEnd: calendarFreeScroll && scrollWindow?.canExtendEnd ? extendWindowEnd : undefined,
     isLoading: isLoadingEvents,
     onVisibleDateChange: handleVisibleDateChange,
+    onVisibleSpanChange: setVisibleSpan,
   };
 
   const dateRange = useMemo(() => {
@@ -301,5 +305,5 @@ export function useCalendarWindow(
     };
   }, [scrollWindow]);
 
-  return { weekStartsOn, visibleDate, scrollWindow, jumpTo, scrollViewProps, dateRange };
+  return { weekStartsOn, visibleDate, visibleSpan, scrollWindow, jumpTo, scrollViewProps, dateRange };
 }

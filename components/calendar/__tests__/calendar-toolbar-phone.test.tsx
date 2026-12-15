@@ -92,3 +92,15 @@ describe('phone toolbar', () => {
     expect(screen.getByRole('button', { name: 'nav_open_menu' })).toBeInTheDocument();
   });
 });
+
+describe('week title', () => {
+  it('names the three days on screen in a narrow pane, from the selected day', () => {
+    renderToolbar({ viewMode: 'week', isMobile: false, selectedDate: new Date(2026, 11, 12), visibleSpan: 3 });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Dec 12\D+14, 2026/);
+  });
+
+  it('names the whole week from its first day otherwise', () => {
+    renderToolbar({ viewMode: 'week', isMobile: false, selectedDate: new Date(2026, 11, 12), weekStartsOn: 1 } as never);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Dec 7\D+13, 2026/);
+  });
+});

@@ -76,3 +76,60 @@ describe('Week view in a narrow pane', () => {
     expect(screen.getByRole('grid', { name: 'views.week' }).style.overflowX).toBe('');
   });
 });
+
+// Opening the event editor beside the week made it three days a page,
+// starting at the selected day (a Saturday in the report). The week kept
+// that start once the editor closed, under a title of seven days from it.
+describe('Week view leaving three days a page', () => {
+  const lefts = new WeakMap<Element, number>();
+  beforeEach(() => {
+    useSettingsStore.setState({ calendarNarrowWeekAllDays: false });
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockImplementation(function (this: HTMLElement) { return lefts.get(this) ?? 0; });
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'set').mockImplementation(function (this: HTMLElement, value: number) { lefts.set(this, value); });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  function renderSaturday(onVisibleSpanChange = vi.fn()) {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    const view = (nonce: number) => (
+      <CalendarWeekView
+        focus={{ date: new Date(2026, 11, 12), nonce }}
+        windowKey="week:2026-12-07"
+        rangeStart={new Date(2026, 10, 30)}
+        rangeEnd={new Date(2026, 11, 20)}
+        selectedDate={new Date(2026, 11, 12)}
+        events={[]}
+        calendars={calendars}
+        onSelectDate={vi.fn()}
+        onSelectEvent={vi.fn()}
+        onCreateAtTime={vi.fn()}
+        onVisibleSpanChange={onVisibleSpanChange}
+      />
+    );
+    // Mounted, then sent to the Saturday, as a save does with the editor open.
+    const { rerender } = render(view(0));
+    rerender(view(1));
+    return onVisibleSpanChange;
+  }
+
+  const strip = () => screen.getByRole('grid', { name: 'views.week' });
+
+  it('goes back to the start of the week when the whole week fits again', () => {
+    renderSaturday();
+    // Compact: the Saturday (day 12 of the 21 loaded from Nov 30) is first.
+    expect(strip().scrollLeft).toBeCloseTo(12 * columnWidth());
+    fireEvent.click(screen.getByRole('button', { name: 'week_all_days' }));
+    // Monday, Dec 7: day 7.
+    expect(strip().scrollLeft).toBeCloseTo(7 * columnWidth());
+  });
+
+  it('tells the title how many days are on screen', () => {
+    const span = renderSaturday();
+    expect(span).toHaveBeenLastCalledWith(3);
+    fireEvent.click(screen.getByRole('button', { name: 'week_all_days' }));
+    expect(span).toHaveBeenLastCalledWith(null);
+  });
+});
