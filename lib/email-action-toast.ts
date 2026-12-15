@@ -137,6 +137,12 @@ export function recordQuietUndo(title: string, undo: UndoToastAction | undefined
   if (undo) recordUndo(title, undo.onClick, undo.keys);
 }
 
+/** The ticked messages, or those of them `keys` names. */
+function selectedFor(keys: Set<string> | undefined): Email[] {
+  const state = useEmailStore.getState();
+  return resolveSelectedEmails(keys ? { ...state, selectedEmailKeys: keys } : state);
+}
+
 /**
  * Marks the selection read or unread, with a toast that offers Undo. The
  * messages the change leaves alone are not put back.
@@ -145,10 +151,11 @@ export async function markSelectionReadWithUndo(
   client: IJMAPClient,
   read: boolean,
   words: { success: string; error: string; labels: UndoLabels },
+  keys?: Set<string>,
 ): Promise<void> {
   const epoch = currentStoreEpoch();
-  const points = keywordRestorePoints(resolveSelectedEmails(useEmailStore.getState()), ["$seen"], { $seen: read });
-  await runBatchEmailAction(() => useEmailStore.getState().batchMarkAsRead(client, read), {
+  const points = keywordRestorePoints(selectedFor(keys), ["$seen"], { $seen: read });
+  await runBatchEmailAction(() => useEmailStore.getState().batchMarkAsRead(client, read, undefined, keys), {
     success: words.success,
     error: words.error,
     undo: undoKeywordAction(client, points, words.labels),
@@ -169,11 +176,12 @@ export async function setSelectionTagWithUndo(
   tagId: string,
   add: boolean,
   words: { describe: (count: number) => string; labels: UndoLabels },
+  keys?: Set<string>,
 ): Promise<boolean> {
   const names = tagKeywords(tagId);
-  const points = keywordRestorePoints(resolveSelectedEmails(useEmailStore.getState()), names)
+  const points = keywordRestorePoints(selectedFor(keys), names)
     .filter((p) => names.some((name) => p.changes[name]) !== add);
-  const done = await useEmailStore.getState().batchSetTag(client, tagId, add);
+  const done = await useEmailStore.getState().batchSetTag(client, tagId, add, undefined, keys);
   if (done && points.length > 0) {
     recordQuietUndo(words.describe(points.length), undoKeywordAction(client, points, words.labels));
   }
@@ -231,9 +239,10 @@ export async function setSelectionStarredWithUndo(
   client: IJMAPClient,
   starred: boolean,
   words: { success: string; error: string; labels: UndoLabels },
+  keys?: Set<string>,
 ): Promise<void> {
-  const points = keywordRestorePoints(resolveSelectedEmails(useEmailStore.getState()), ["$flagged"], { $flagged: starred });
-  await runBatchEmailAction(() => useEmailStore.getState().batchSetStarred(client, starred), {
+  const points = keywordRestorePoints(selectedFor(keys), ["$flagged"], { $flagged: starred });
+  await runBatchEmailAction(() => useEmailStore.getState().batchSetStarred(client, starred, keys), {
     success: words.success,
     error: words.error,
     undo: undoKeywordAction(client, points, words.labels),

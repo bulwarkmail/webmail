@@ -1605,6 +1605,8 @@
     "delete_refused": "Le serveur a refusé de les supprimer sans donner de raison.",
     "delete_trash_missing": "L'un des comptes n'a pas de dossier Corbeille.",
     "spam_own_copies": "{count, plural, one {Non signalé comme spam : vous avez envoyé ce message.} other {Non signalés comme spam : vous avez envoyé ces messages.}}",
+    "row_only_drafts": "{count, plural, one {Inchangé : c'est un brouillon. Ouvrez Brouillons pour le modifier.} other {Inchangés : ce sont des brouillons. Ouvrez Brouillons pour les modifier.}}",
+    "archive_own_copies": "{count, plural, one {Non archivé : vous avez envoyé ce message, il reste dans Envoyés.} other {Non archivés : vous avez envoyé ces messages, ils restent dans Envoyés.}}",
     "error_loading": "Échec du chargement des emails",
     "new_email": "Nouvel email",
     "new_email_from": "De {sender}",

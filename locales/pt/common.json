@@ -1605,6 +1605,8 @@
     "delete_refused": "O servidor recusou a exclusão sem dar um motivo.",
     "delete_trash_missing": "Uma das contas não tem pasta Lixeira.",
     "spam_own_copies": "{count, plural, one {Não denunciada como spam: foi você que enviou esta mensagem.} other {Não denunciadas como spam: foi você que enviou estas mensagens.}}",
+    "row_only_drafts": "{count, plural, one {Sem alterações: é um rascunho. Abra Rascunhos para alterá-lo.} other {Sem alterações: são rascunhos. Abra Rascunhos para alterá-los.}}",
+    "archive_own_copies": "{count, plural, one {Não arquivada: foi você que enviou esta mensagem, ela fica em Enviados.} other {Não arquivadas: foi você que enviou estas mensagens, elas ficam em Enviados.}}",
     "error_loading": "Falha ao carregar e-mails",
     "new_email": "Novo e-mail",
     "new_email_from": "De {sender}",

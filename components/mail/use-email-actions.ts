@@ -27,8 +27,9 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
-import { bulkDeleteIsPermanent, deleteDestroys, deleteDestroysIn, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroys, deleteDestroysIn, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
+import { listRowWhere } from "@/stores/email/row-where";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
@@ -551,19 +552,7 @@ export function useEmailActions({
   // Conversation rows act by the rule in lib/conversation-row.ts
   // (rowMessages): the messages the row holds, never a draft from outside
   // Drafts, and Archive and Spam leave Sent copies in Sent.
-  const inFolderOfRole = (email: Email, role: string): boolean => {
-    if (!client) return false;
-    try {
-      return resolveEmailActionContext(email, client).mailboxes.some((folder) => folder.role === role && inAccountFolder(email, folder));
-    } catch {
-      return false;
-    }
-  };
-  const rowWhere = () => ({
-    folderRole: viewedFolder(viewMailboxes, { selectedMailbox, isUnifiedView, unifiedRole: useEmailStore.getState().unifiedRole })?.role ?? null,
-    inSent: (email: Email) => inFolderOfRole(email, 'sent'),
-    inDrafts: (email: Email) => inFolderOfRole(email, 'drafts'),
-  });
+  const rowWhere = () => listRowWhere(client);
   /** What a row's action takes: the newest message alone for a row of one, else rowMessages. */
   const rowTargets = (email: Email, conversation: Email[] | undefined, action: RowAction): Email[] =>
     disableThreading || !conversation || conversation.length < 2 ? [email] : rowMessages(conversation, action, rowWhere());
@@ -585,9 +574,18 @@ export function useEmailActions({
       reopen: () => reopenOpen?.(),
     };
   };
+  // A row the rule leaves nothing of (drafts outside Drafts; for Archive
+  // also the user's Sent copies): nothing is done, and it says why.
+  const onlyDrafts = (conversation: Email[] | undefined) => {
+    const where = rowWhere();
+    const count = conversation?.length ?? 1;
+    const drafts = (conversation ?? []).every((e) => e.keywords?.$draft === true || where.inDrafts(e));
+    toast.info(drafts ? t('notifications.row_only_drafts', { count }) : t('notifications.archive_own_copies', { count }));
+  };
   const handleDeleteRow = async (email: Email, conversation?: Email[]) => {
     const members = rowTargets(email, conversation, 'delete');
-    if (members.length < 2) return members[0] ? handleDelete(members[0]) : undefined;
+    if (members.length === 0) return onlyDrafts(conversation);
+    if (members.length < 2) return handleDelete(members[0]);
     const { leave, reopen } = leavingConversation(members);
     await handleDeleteConversation(members, leave, reopen, { oneConversation: true, sentCopies: sentCopiesOutsideFolder(members, rowWhere()) });
   };
@@ -595,7 +593,7 @@ export function useEmailActions({
     const newest = conversation?.find((member) => (emailKey ? emailKeyFor(member) === emailKey : member.id === emailId));
     const members = newest ? rowTargets(newest, conversation, 'move') : [];
     if (!newest || members.length < 2) {
-      if (newest && members.length === 0) return;
+      if (newest && members.length === 0) return onlyDrafts(conversation);
       const only = members[0];
       return only ? handleMoveToMailbox(only.id, mailboxId, emailKeyFor(only)) : handleMoveToMailbox(emailId, mailboxId, emailKey);
     }
@@ -604,7 +602,8 @@ export function useEmailActions({
   };
   const handleArchiveRow = async (email: Email, conversation?: Email[]) => {
     const members = rowTargets(email, conversation, 'archive');
-    if (members.length < 2) return members[0] ? handleArchive(members[0]) : undefined;
+    if (members.length === 0) return onlyDrafts(conversation);
+    if (members.length < 2) return handleArchive(members[0]);
     if (!client) return;
     // In Archive, Archive's place brings the conversation back to the Inbox,
     // as it does for one message (mail-p3-4).

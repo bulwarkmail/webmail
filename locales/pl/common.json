@@ -1605,6 +1605,8 @@
     "delete_refused": "Serwer odmówił usunięcia bez podania powodu.",
     "delete_trash_missing": "Jedno z kont nie ma folderu Kosz.",
     "spam_own_copies": "{count, plural, one {Nie zgłoszono jako spam: to Ty wysłałeś tę wiadomość.} few {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.} many {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.} other {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.}}",
+    "row_only_drafts": "{count, plural, one {Bez zmian: to wersja robocza. Otwórz Wersje robocze, aby ją zmienić.} few {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.} many {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.} other {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.}}",
+    "archive_own_copies": "{count, plural, one {Nie zarchiwizowano: to Ty wysłałeś tę wiadomość, zostaje w Wysłanych.} few {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.} many {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.} other {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.}}",
     "error_loading": "Nie udało się załadować wiadomości",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",

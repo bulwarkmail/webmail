@@ -1605,6 +1605,8 @@
     "delete_refused": "Server keeldus neid kustutamast põhjust ütlemata.",
     "delete_trash_missing": "Ühel kontodest pole prügikasti kausta.",
     "spam_own_copies": "{count, plural, one {Rämpspostiks ei märgitud: selle sõnumi saatsid sina.} other {Rämpspostiks ei märgitud: need sõnumid saatsid sina.}}",
+    "row_only_drafts": "{count, plural, one {Ei muudetud: see on mustand. Ava selle muutmiseks Mustandid.} other {Ei muudetud: need on mustandid. Ava nende muutmiseks Mustandid.}}",
+    "archive_own_copies": "{count, plural, one {Ei arhiveeritud: selle sõnumi saatsid sina, see jääb Saadetud kausta.} other {Ei arhiveeritud: need sõnumid saatsid sina, need jäävad Saadetud kausta.}}",
     "error_loading": "E-kirjade laadimine ebaõnnestus",
     "new_email": "Uus e-kiri",
     "new_email_from": "Saatja: {sender}",

@@ -1,0 +1,61 @@
+import type { Email } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
+import { listFolderRole, rowSelection, type RowAction, type RowWhere } from "@/lib/conversation-row";
+import { useSettingsStore } from "@/stores/settings-store";
+import { viewedFolder } from "@/stores/email/deletes";
+import { inAccountFolder, resolveActionMailboxes, resolveEmailActionContext } from "@/stores/email/routing";
+import { emailState } from "@/stores/email/store-handle";
+import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
+
+/**
+ * Where the list's rows are, as rowMessages takes it: the folder the list
+ * shows (none for a tag view or a search across folders, listFolderRole),
+ * and whether a message is in its own account's Sent or Drafts.
+ */
+export function listRowWhere(client: IJMAPClient | null): RowWhere {
+  const state = emailState();
+  const mailboxes = resolveActionMailboxes();
+  const viewed = viewedFolder(mailboxes, state);
+  const searching = !!state.searchQuery?.trim() || (!!state.searchFilters && !isFilterEmpty(state.searchFilters));
+  const inRole = (email: Email, role: string): boolean => {
+    if (!client) return false;
+    try {
+      return resolveEmailActionContext(email, client).mailboxes.some((folder) => folder.role === role && inAccountFolder(email, folder));
+    } catch {
+      return false;
+    }
+  };
+  return {
+    folderRole: state.selectedKeyword ? null : listFolderRole({
+      viewedRole: viewed?.role, searching, searchMailboxId: state.searchMailboxId,
+      roleOf: (id) => mailboxes.find((m) => m.id === id)?.role,
+    }),
+    inSent: (email) => inRole(email, 'sent'),
+    inDrafts: (email) => inRole(email, 'drafts'),
+  };
+}
+
+/**
+ * The ticked messages a selection-bar action (or a drag of the selection)
+ * takes: ticked conversation rows as their row's own action would
+ * (rowSelection). A list without conversation rows takes every tick.
+ */
+export function listSelectionFor(client: IJMAPClient | null, action: RowAction, selected?: ReadonlySet<string>): Set<string> {
+  const state = emailState();
+  const ticks = selected ?? state.selectedEmailKeys;
+  if (useSettingsStore.getState().disableThreading || state.isScheduledView) return new Set(ticks);
+  return rowSelection(ticks, state.emails, action, listRowWhere(client));
+}
+
+/** Whether the ticks hold a whole conversation row of the list (listSelectionFor may take less of it). */
+export function ticksConversation(selected: ReadonlySet<string>): boolean {
+  const state = emailState();
+  if (useSettingsStore.getState().disableThreading || state.isScheduledView) return false;
+  const rows = new Map<string, string[]>();
+  for (const email of state.emails) {
+    const key = threadKeyFor(email);
+    rows.set(key, [...(rows.get(key) ?? []), emailKeyFor(email)]);
+  }
+  return [...rows.values()].some((keys) => keys.length > 1 && keys.every((key) => selected.has(key)));
+}

@@ -504,21 +504,21 @@ export interface EmailStore {
   setEmailKeywordsLocal: (emailId: string, keywords: Record<string, boolean>, emailKey?: string, source?: EmailActionSource, previousEmail?: Email) => void;
 
   // Batch operations
-  /** Acts on the selection, or on `target`'s messages when given. */
-  batchMarkAsRead: (client: IJMAPClient, read: boolean, target?: BatchActionTarget) => Promise<boolean>;
+  /** Acts on the selection, or on `target`'s messages when given, or on the ticked messages `keys` names. */
+  batchMarkAsRead: (client: IJMAPClient, read: boolean, target?: BatchActionTarget, keys?: Set<string>) => Promise<boolean>;
   /**
    * Put a tag on, or take it off, every selected message. Their other tags
    * and keywords stay as they are, and so does the selection, so several
    * tags can be applied in a row. Rejects when a write fails. (#1077)
    */
-  /** `target`: these messages (target.emails) instead of the selection. */
-  batchSetTag: (client: IJMAPClient, tagId: string, add: boolean, target?: BatchActionTarget) => Promise<boolean>;
+  /** `target`: these messages (target.emails) instead of the selection; `keys`: those of the selection it names. */
+  batchSetTag: (client: IJMAPClient, tagId: string, add: boolean, target?: BatchActionTarget, keys?: Set<string>) => Promise<boolean>;
   /**
    * Star every selected message, or take the star off every one. Written per account,
    * as toggleStar writes one; the star hooks hear each account's messages. Rejects when
-   * a write fails.
+   * a write fails. `keys`: those of the selection it names.
    */
-  batchSetStarred: (client: IJMAPClient, starred: boolean) => Promise<boolean>;
+  batchSetStarred: (client: IJMAPClient, starred: boolean, keys?: Set<string>) => Promise<boolean>;
   /** Deletes the ticked rows, or the messages `keys` names; each is destroyed or moved to the Trash by where it is (deleteDestroys). */
   batchDelete:(client: IJMAPClient, keys?: Set<string>) => Promise<boolean>;
   /**

@@ -1605,6 +1605,8 @@
     "delete_refused": "De server weigerde ze te verwijderen zonder reden.",
     "delete_trash_missing": "Een van de accounts heeft geen prullenbak.",
     "spam_own_copies": "{count, plural, one {Niet als spam gemeld: dit bericht heb je zelf verstuurd.} other {Niet als spam gemeld: deze berichten heb je zelf verstuurd.}}",
+    "row_only_drafts": "{count, plural, one {Niet gewijzigd: dit is een concept. Open Concepten om het te wijzigen.} other {Niet gewijzigd: dit zijn concepten. Open Concepten om ze te wijzigen.}}",
+    "archive_own_copies": "{count, plural, one {Niet gearchiveerd: dit bericht heb je zelf verstuurd, het blijft in Verzonden.} other {Niet gearchiveerd: deze berichten heb je zelf verstuurd, ze blijven in Verzonden.}}",
     "error_loading": "Kan e-mails niet laden",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",

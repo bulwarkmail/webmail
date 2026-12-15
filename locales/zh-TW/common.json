@@ -1605,6 +1605,8 @@
     "delete_refused": "伺服器拒絕刪除，未說明原因。",
     "delete_trash_missing": "其中一個帳戶沒有垃圾桶資料夾。",
     "spam_own_copies": "{count, plural, other {未回報為垃圾郵件：這些是你寄出的郵件。}}",
+    "row_only_drafts": "{count, plural, other {未變更：這些是草稿。請開啟草稿匣進行變更。}}",
+    "archive_own_copies": "{count, plural, other {未封存：這些是你寄出的郵件，仍保留在寄件備份中。}}",
     "error_loading": "無法載入郵件",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",

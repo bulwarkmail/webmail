@@ -16,6 +16,7 @@ import { toast } from "@/stores/toast-store";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { useSettingsStore } from "@/stores/settings-store";
+import { dropRowAction } from "@/lib/conversation-row";
 
 /**
  * Returns the source accountId for an email being dragged. In unified view
@@ -75,7 +76,7 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
     refreshCurrentMailbox: state.refreshCurrentMailbox,
     mailboxes: state.mailboxes,
   })));
-  const { isDragging, sourceMailboxId, draggedEmails, endDrag, markDropped } = useDragDropContext();
+  const { isDragging, sourceMailboxId, draggedEmails: dragged, rowFor, endDrag, markDropped } = useDragDropContext();
 
   // Determine if this is a valid drop target
   const isValidTarget = useCallback(() => {
@@ -139,7 +140,23 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
         return;
       }
 
-      const emailIds: string[] = JSON.parse(emailIdsJson);
+      let emailIds: string[] = JSON.parse(emailIdsJson);
+      // Conversation rows dropped on Archive or Junk: what the row's Archive
+      // or Spam takes, so the user's Sent copies stay in Sent
+      // (lib/conversation-row.ts).
+      const action = dropRowAction(mailbox.role);
+      let draggedEmails = dragged;
+      if (rowFor && action !== "move") {
+        const taken = new Set(rowFor(action).map(emailKeyFor));
+        draggedEmails = dragged.filter((em) => taken.has(emailKeyFor(em)));
+        const ids = new Set(draggedEmails.map((em) => em.id));
+        emailIds = emailIds.filter((id) => ids.has(id));
+        if (emailIds.length === 0) {
+          toast.info(tRoot(action === "archive" ? "notifications.archive_own_copies" : "notifications.spam_own_copies", { count: dragged.length }));
+          endDrag();
+          return;
+        }
+      }
       markDropped();
 
       // The local account the folder belongs to: the one whose list it is in.
@@ -268,7 +285,7 @@ export function useMailboxDrop({ mailbox, accountId, onDropComplete, onSuccess, 
     } finally {
       endDrag();
     }
-  }, [client, mailbox, accountId, mailboxes, isValidTarget, moveEmailsToMailbox, crossAccountMoveEmails, draggedEmails, sourceMailboxId, clearSelection, refreshCurrentMailbox, endDrag, markDropped, onDropComplete, onSuccess, onError, tListExtra, tRoot]);
+  }, [client, mailbox, accountId, mailboxes, isValidTarget, moveEmailsToMailbox, crossAccountMoveEmails, dragged, rowFor, sourceMailboxId, clearSelection, refreshCurrentMailbox, endDrag, markDropped, onDropComplete, onSuccess, onError, tListExtra, tRoot]);
 
   const valid = isValidTarget();
 

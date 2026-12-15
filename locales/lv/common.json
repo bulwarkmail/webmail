@@ -1605,6 +1605,8 @@
     "delete_refused": "Serveris atteicās tās dzēst, nenorādot iemeslu.",
     "delete_trash_missing": "Vienam no kontiem nav atkritnes mapes.",
     "spam_own_copies": "{count, plural, zero {Nav ziņots kā par surogātpastu: šīs vēstules sūtījāt jūs.} one {Nav ziņots kā par surogātpastu: šo vēstuli sūtījāt jūs.} other {Nav ziņots kā par surogātpastu: šīs vēstules sūtījāt jūs.}}",
+    "row_only_drafts": "{count, plural, zero {Nav mainīts: tie ir melnraksti. Atveriet Melnrakstus, lai tos mainītu.} one {Nav mainīts: tas ir melnraksts. Atveriet Melnrakstus, lai to mainītu.} other {Nav mainīts: tie ir melnraksti. Atveriet Melnrakstus, lai tos mainītu.}}",
+    "archive_own_copies": "{count, plural, zero {Nav arhivēts: šīs vēstules sūtījāt jūs, tās paliek Nosūtītajās.} one {Nav arhivēts: šo vēstuli sūtījāt jūs, tā paliek Nosūtītajās.} other {Nav arhivēts: šīs vēstules sūtījāt jūs, tās paliek Nosūtītajās.}}",
     "error_loading": "Neizdevās ielādēt vēstules",
     "new_email": "Jauna vēstule",
     "new_email_from": "No: {sender}",

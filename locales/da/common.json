@@ -1605,6 +1605,8 @@
     "delete_refused": "Serveren afviste at slette dem uden at give en grund.",
     "delete_trash_missing": "En af kontiene har ingen papirkurv.",
     "spam_own_copies": "{count, plural, one {Ikke meldt som spam: du har selv sendt beskeden.} other {Ikke meldt som spam: du har selv sendt beskederne.}}",
+    "row_only_drafts": "{count, plural, one {Ikke ændret: det er en kladde. Åbn Kladder for at ændre den.} other {Ikke ændret: det er kladder. Åbn Kladder for at ændre dem.}}",
+    "archive_own_copies": "{count, plural, one {Ikke arkiveret: du har selv sendt beskeden, så den bliver i Sendt.} other {Ikke arkiveret: du har selv sendt beskederne, så de bliver i Sendt.}}",
     "error_loading": "Kunne ikke indlæse e-mails",
     "new_email": "Ny e-mail",
     "new_email_from": "Fra {sender}",

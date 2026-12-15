@@ -515,7 +515,8 @@ describe('ZIP failure handling and retry', () => {
     expect(generation).not.toHaveBeenCalled();
     expect(payload.has('DownloadURL')).toBe(false);
     expect(payload.get('application/x-email-ids')).toBe('["one","two"]');
-    expect(startDrag).toHaveBeenLastCalledWith(pair(), 'inbox');
+    // A whole conversation ticked: the drop gets what each row action takes of it.
+    expect(startDrag).toHaveBeenLastCalledWith(pair(), 'inbox', expect.any(Function));
   });
 
   it.each(['missing blob', 'all missing blobs', 'unavailable client', 'all unavailable clients'])('rejects the entire selection for %s', async (reason) => {
@@ -704,7 +705,7 @@ describe('message row drag hover wiring', () => {
     const { payload, dataTransfer } = rowDrag(row);
     expect(payload.has('DownloadURL')).toBe(true); // synchronous dragstart
     expect(dataTransfer.effectAllowed).toBe('copyMove');
-    expect(startDrag).toHaveBeenLastCalledWith(expect.arrayContaining(emails), 'inbox');
+    expect(startDrag).toHaveBeenLastCalledWith(expect.arrayContaining(emails), 'inbox', ...(kind === 'thread header' ? [expect.any(Function)] : []));
     if (kind === 'single message') {
       expect(await text(payloadBlob(payload))).toBe(bytes('shared-b', authB));
     } else {

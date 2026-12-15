@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore } from '@/stores/account-store';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { emailKeyFor } from '@/lib/thread-utils';
 import { EmailList } from '../email-list';
 
 // The selection bar offers what the selection's context menu offers (R6):
@@ -63,7 +64,8 @@ describe('selection bar', () => {
     render(<EmailList emails={inTrash} />);
     fireEvent.click(screen.getByTestId('batch-delete'));
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
-    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), undefined));
+    // The ticked messages, by key (listSelectionFor).
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), new Set(inTrash.map(emailKeyFor))));
   });
 
   it('counts conversations in its toasts, as its title does (mail-18)', async () => {
@@ -94,7 +96,7 @@ describe('selection bar: Move, read state and the reading pane', () => {
     render(<EmailList emails={useEmailStore.getState().emails} />);
     fireEvent.click(screen.getByTestId('batch-move'));
     fireEvent.click(await screen.findByRole('menuitem', { name: /work/ }));
-    await waitFor(() => expect(batchMoveToMailbox).toHaveBeenCalledWith(expect.anything(), 'work', undefined, expect.any(Array)));
+    await waitFor(() => expect(batchMoveToMailbox).toHaveBeenCalledWith(expect.anything(), 'work', undefined, expect.any(Array), useEmailStore.getState().selectedEmailKeys));
   });
 
   it('offers Mark as read while one selected message is unread', async () => {

@@ -26,11 +26,18 @@ import {
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTranslations } from "next-intl";
 import { toast } from "@/stores/toast-store";
+import { type RowAction } from "@/lib/conversation-row";
+import { listSelectionFor, ticksConversation } from "@/stores/email/row-where";
 
 interface UseEmailDragOptions {
   email: Email;
   sourceMailboxId: string;
   threadEmails?: Email[];
+  /**
+   * A conversation row: what each row action takes of its messages
+   * (rowMessages). A drag takes those for Move.
+   */
+  rowFor?: (action: RowAction) => Email[];
 }
 
 interface UseEmailDragReturn {
@@ -186,7 +193,7 @@ function getReadyBundle(emails: RoutedEmail[], bundleOptions: EmailFilenameOptio
   return null;
 }
 
-export function useEmailDrag({ email, sourceMailboxId, threadEmails }: UseEmailDragOptions): UseEmailDragReturn {
+export function useEmailDrag({ email, sourceMailboxId, threadEmails, rowFor }: UseEmailDragOptions): UseEmailDragReturn {
   const tNotifications = useTranslations("notifications");
   // The selection and the list are read when a drag starts, not subscribed
   // to: every message row runs this hook, and a subscription to the list
@@ -267,13 +274,21 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails }: UseEmailD
     const state = useEmailStore.getState();
     const { selectedEmailKeys } = state;
     // Determine which emails to drag:
-    // - If current email is selected, drag all selected
-    // - If threadEmails provided (thread header), drag all thread emails
+    // - If current email is selected, drag all selected, ticked conversation
+    //   rows as their row's Move takes them (rowSelection)
+    // - A conversation row: what its Move takes (rowFor)
     // - Otherwise, drag only this email
     const isSelected = selectedEmailKeys.has(emailKeyFor(email));
-    const emailsToDrag = isSelected
-      ? resolveSelectedEmails(state)
-      : threadEmails || [email];
+    const dragRow = isSelected
+      ? (ticksConversation(selectedEmailKeys) ? (action: RowAction) => resolveSelectedEmails({ ...state, selectedEmailKeys: listSelectionFor(client, action, selectedEmailKeys) }) : undefined)
+      : rowFor;
+    const emailsToDrag = dragRow ? dragRow("move") : isSelected ? resolveSelectedEmails(state) : threadEmails || [email];
+    // A row of only drafts outside Drafts: nothing to drag, and it says why.
+    if (emailsToDrag.length === 0) {
+      e.preventDefault();
+      toast.info(tNotifications("row_only_drafts", { count: (threadEmails ?? [email]).length }));
+      return;
+    }
 
     e.dataTransfer.effectAllowed = "copyMove";
     e.dataTransfer.setData(
@@ -365,8 +380,9 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails }: UseEmailD
       dragPreview.remove();
     });
 
-    startDrag(emailsToDrag, sourceMailboxId);
-  }, [email, sourceMailboxId, startDrag, threadEmails, dragOutEnabled, client, prefetchSingle, filenameOptions, bundleOptions, tNotifications]);
+    if (dragRow) startDrag(emailsToDrag, sourceMailboxId, dragRow);
+    else startDrag(emailsToDrag, sourceMailboxId);
+  }, [email, sourceMailboxId, startDrag, threadEmails, rowFor, dragOutEnabled, client, prefetchSingle, filenameOptions, bundleOptions, tNotifications]);
 
   const handleDragEnd = useCallback(() => {
     endDrag();

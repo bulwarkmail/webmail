@@ -526,7 +526,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
     },
 
     // Batch operations
-    batchMarkAsRead: async (client, read, target): Promise<boolean> => {
+    batchMarkAsRead: async (client, read, target, keys): Promise<boolean> => {
       const { selectedEmailKeys } = get();
       const epoch = currentStoreEpoch();
       // The selection is keyed by owning account; JMAP takes the bare ids of
@@ -535,7 +535,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // names its messages, and the account they belong to, itself. In a list
       // that mixes accounts a selected row found nowhere is left alone and
       // reported (resolveSelectionRows).
-      const selection = target ? null : resolveSelectionRows();
+      const selection = target ? null : resolveSelectionRows(keys);
       const selectedEmails = selection?.rows ?? [];
       const notFound = selection && isAggregateListView() ? selection.unknown : [];
       const targetIds = target ? new Set(target.emailIds) : null;
@@ -586,10 +586,10 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       return true;
     },
 
-    batchSetTag: async (client, tagId, add, target): Promise<boolean> => {
+    batchSetTag: async (client, tagId, add, target, keys): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      const { selectedEmailKeys } = get();
+      const selectedEmailKeys = keys ?? get().selectedEmailKeys;
       if (!target && selectedEmailKeys.size === 0) return true;
 
       // Both prefixes name the same tag when read, so taking one off clears
@@ -605,7 +605,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       // A message already in the wanted state needs no write. A targeted call
       // names the login and account of its messages itself.
       const groups = groupByOwner(
-        (target ? target.emails ?? [] : resolveSelectedEmails(get())).filter(email => tagKeys.some(key => email.keywords?.[key] === true) !== add),
+        (target ? target.emails ?? [] : resolveSelectedEmails({ ...get(), selectedEmailKeys })).filter(email => tagKeys.some(key => email.keywords?.[key] === true) !== add),
         (email) => (target ? { client: target.client, accountId: target.accountId } : resolveEmailActionContext(email, client)),
       );
 
@@ -648,13 +648,14 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
       return true;
     },
 
-    batchSetStarred: async (client, starred): Promise<boolean> => {
+    batchSetStarred: async (client, starred, keys): Promise<boolean> => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
-      if (get().selectedEmailKeys.size === 0) return true;
+      const selectedEmailKeys = keys ?? get().selectedEmailKeys;
+      if (selectedEmailKeys.size === 0) return true;
       // By the account each message lives in, as toggleStar routes one.
       const groups = groupByOwner(
-        resolveSelectedEmails(get()).filter(email => !!email.keywords?.[KEYWORD_FLAGGED] !== starred),
+        resolveSelectedEmails({ ...get(), selectedEmailKeys }).filter(email => !!email.keywords?.[KEYWORD_FLAGGED] !== starred),
         (email) => resolveEmailActionContext(email, client),
       );
       if (groups.size === 0) return true;

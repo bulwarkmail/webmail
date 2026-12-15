@@ -1605,6 +1605,8 @@
     "delete_refused": "サーバーは理由を示さずに削除を拒否しました。",
     "delete_trash_missing": "ゴミ箱フォルダーのないアカウントがあります。",
     "spam_own_copies": "{count, plural, other {迷惑メールとして報告しませんでした: あなたが送信したメッセージです。}}",
+    "row_only_drafts": "{count, plural, other {変更していません: 下書きです。変更するには下書きフォルダーを開いてください。}}",
+    "archive_own_copies": "{count, plural, other {アーカイブしていません: あなたが送信したメッセージなので、送信済みに残ります。}}",
     "error_loading": "メールの読み込みに失敗しました",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",

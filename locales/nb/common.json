@@ -1605,6 +1605,8 @@
     "delete_refused": "Serveren nektet å slette dem uten å oppgi grunn.",
     "delete_trash_missing": "En av kontoene har ingen papirkurv.",
     "spam_own_copies": "{count, plural, one {Ikke rapportert som søppelpost: du sendte denne meldingen selv.} other {Ikke rapportert som søppelpost: du sendte disse meldingene selv.}}",
+    "row_only_drafts": "{count, plural, one {Ikke endret: dette er et utkast. Åpne Utkast for å endre det.} other {Ikke endret: dette er utkast. Åpne Utkast for å endre dem.}}",
+    "archive_own_copies": "{count, plural, one {Ikke arkivert: du sendte denne meldingen selv, så den blir i Sendt.} other {Ikke arkivert: du sendte disse meldingene selv, så de blir i Sendt.}}",
     "error_loading": "Kunne ikke laste inn e-poster",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",

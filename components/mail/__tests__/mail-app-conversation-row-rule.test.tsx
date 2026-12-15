@@ -251,6 +251,30 @@ describe('an action on a search row with a draft and a Sent copy', () => {
     expect(touched()).toEqual([]);
   });
 
+  // A search across folders lists rows from anywhere: the folder open
+  // behind it says nothing about them. In Drafts, a row's Delete took the
+  // draft; in Sent, Archive took the Sent copy.
+  it.each([
+    ['delete', 'drafts', ALL],
+    ['archive', 'sent', ['m1', 'm3']],
+  ])('%s with %s open behind a search across folders keeps to the rule', async (action, folder, expected) => {
+    useEmailStore.setState({ searchQuery: 'plans', searchMailboxId: '' } as never);
+    setup(searchRow(), folder);
+    fireEvent.click(await screen.findByText(`row ${action}`, {}, { timeout: 5000 }));
+    await waitFor(() => expect(touched()).toEqual(expected));
+  });
+
+  it.each(['delete', 'archive', 'move'])('%s on a search row of only drafts says why nothing happened', async (action) => {
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup([
+      message('d2', 40, { mailboxIds: { drafts: true }, keywords: { $draft: true } }),
+      message('d1', 30, { mailboxIds: { drafts: true }, keywords: { $draft: true } }), other,
+    ], 'inbox');
+    fireEvent.click(await screen.findByText(`row ${action}`, {}, { timeout: 5000 }));
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === 'notifications.row_only_drafts')).toBe(true));
+    expect(touched()).toEqual([]);
+  });
+
   it('deletes the drafts of a row in Drafts', async () => {
     setup([
       message('d2', 40, { mailboxIds: { drafts: true }, keywords: { $draft: true } }),

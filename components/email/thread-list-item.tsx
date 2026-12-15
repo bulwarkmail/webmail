@@ -19,6 +19,9 @@ import { SelectableAvatar } from "@/components/email/selectable-avatar";
 import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock, Folder } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useAuthStore } from "@/stores/auth-store";
+import { rowMessages } from "@/lib/conversation-row";
+import { listRowWhere } from "@/stores/email/row-where";
 import { KEYWORD_PALETTE } from "@/stores/settings-keywords";
 import { useShallow } from "zustand/react/shallow";
 import { useListRowShape, LIST_COLUMN_CLASS } from "@/hooks/use-list-row-shape";
@@ -1238,6 +1241,8 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       email: latestEmail,
       sourceMailboxId: selectedMailbox,
       threadEmails: thread.emails,
+      // What each of the row's actions takes (lib/conversation-row.ts).
+      rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(useAuthStore.getState().client)),
     });
 
     const [hoverActionsArmed, armHoverActions] = useArmOnPointerOver();

@@ -1605,6 +1605,8 @@
     "delete_refused": "El servidor se negó a eliminarlos sin dar un motivo.",
     "delete_trash_missing": "Una de las cuentas no tiene carpeta Papelera.",
     "spam_own_copies": "{count, plural, one {No se marcó como spam: este mensaje lo enviaste tú.} other {No se marcaron como spam: estos mensajes los enviaste tú.}}",
+    "row_only_drafts": "{count, plural, one {Sin cambios: es un borrador. Abre Borradores para cambiarlo.} other {Sin cambios: son borradores. Abre Borradores para cambiarlos.}}",
+    "archive_own_copies": "{count, plural, one {No se archivó: este mensaje lo enviaste tú y se queda en Enviados.} other {No se archivaron: estos mensajes los enviaste tú y se quedan en Enviados.}}",
     "error_loading": "Error al cargar los correos",
     "new_email": "Nuevo correo",
     "new_email_from": "De {sender}",

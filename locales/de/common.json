@@ -1605,6 +1605,8 @@
     "delete_refused": "Der Server hat das Löschen ohne Begründung abgelehnt.",
     "delete_trash_missing": "Eines der Konten hat keinen Papierkorb.",
     "spam_own_copies": "{count, plural, one {Nicht als Spam gemeldet: Diese Nachricht haben Sie selbst gesendet.} other {Nicht als Spam gemeldet: Diese Nachrichten haben Sie selbst gesendet.}}",
+    "row_only_drafts": "{count, plural, one {Nicht geändert: Das ist ein Entwurf. Öffnen Sie dafür die Entwürfe.} other {Nicht geändert: Das sind Entwürfe. Öffnen Sie dafür die Entwürfe.}}",
+    "archive_own_copies": "{count, plural, one {Nicht archiviert: Diese Nachricht haben Sie selbst gesendet, sie bleibt in Gesendet.} other {Nicht archiviert: Diese Nachrichten haben Sie selbst gesendet, sie bleiben in Gesendet.}}",
     "error_loading": "E-Mails laden fehlgeschlagen",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",

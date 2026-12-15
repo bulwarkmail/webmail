@@ -1605,6 +1605,8 @@
     "delete_refused": "서버가 이유를 밝히지 않고 삭제를 거부했어요.",
     "delete_trash_missing": "휴지통 폴더가 없는 계정이 있어요.",
     "spam_own_copies": "{count, plural, other {스팸으로 신고하지 않았어요: 직접 보낸 메시지예요.}}",
+    "row_only_drafts": "{count, plural, other {변경하지 않았어요: 임시 보관 메일이에요. 바꾸려면 임시 보관함을 여세요.}}",
+    "archive_own_copies": "{count, plural, other {보관하지 않았어요: 직접 보낸 메시지라 보낸편지함에 남아요.}}",
     "error_loading": "메일을 불러오지 못했어요",
     "new_email": "새 메일이 도착했어요",
     "new_email_from": "{sender}님이 보낸 메일",

@@ -59,6 +59,7 @@ import { densityShowsAttachmentChips, type Density } from "@/lib/density";
 import { useUIStore } from "@/stores/ui-store";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getThreadTagIds } from "@/lib/thread-utils";
+import { listRowWhere } from "@/stores/email/row-where";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
@@ -565,11 +566,7 @@ export function EmailList({
       && group.emails.some((email) => emailKeyFor(email) === emailKeyFor(contextMenuEmail))) ?? null
     : null;
   // The conversation rule for what the menu's own row actions take (lib/conversation-row.ts).
-  const rowWhere = {
-    folderRole: effectiveMailboxRole,
-    inSent: (email: Email) => Object.keys(email.mailboxIds ?? {}).some((id) => mailboxes.find((mb) => mb.id === id)?.role === 'sent'),
-    inDrafts: (email: Email) => Object.keys(email.mailboxIds ?? {}).some((id) => mailboxes.find((mb) => mb.id === id)?.role === 'drafts'),
-  };
+  const rowWhere = () => listRowWhere(client);
   /**
    * Whose sender the menu's Rules entry uses: every selected message, or the
    * row's own message. A thread row whose newest message is the user's own
@@ -1785,7 +1782,7 @@ export function EmailList({
           tagIds={contextMenuConversation ? getThreadTagIds(contextMenuConversation.emails) : undefined}
           onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
           onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
-          onRemoveFromFolder={() => void removeFromFolder(contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'removeFromFolder', rowWhere) : [contextMenuEmail!])}
+          onRemoveFromFolder={() => void removeFromFolder(contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'removeFromFolder', rowWhere()) : [contextMenuEmail!])}
           onMarkAsSpam={() => onMarkAsSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onUndoSpam={() => onUndoSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onEditDraft={() => onEditDraft?.(contextMenuEmail!)}
@@ -1798,7 +1795,7 @@ export function EmailList({
           onCopyToAccount={async (accountId, mailboxId) => {
             const emails = selectedEmailKeys.has(emailKeyFor(contextMenuEmail!)) && selectedEmailKeys.size > 1
               ? resolveSelectedEmails(useEmailStore.getState())
-              : contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'copy', rowWhere) : [contextMenuEmail!];
+              : contextMenuConversation ? rowMessages(contextMenuConversation.emails, 'copy', rowWhere()) : [contextMenuEmail!];
             await copyToAccount(emails, accountId, mailboxId);
           }}
           onOpenInWindow={openInWindow && contextMenuEmail ? () => openInWindow(contextMenuEmail) : undefined}
