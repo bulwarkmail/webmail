@@ -9,6 +9,7 @@ import { AdminPageHeader } from '@/components/admin/page-header';
 import { useAdminFeedback } from '@/components/admin/feedback';
 import { inputClass } from '@/components/admin/config-items';
 import { cn } from '@/lib/cn';
+import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export default function ChangePasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const setMessage = useAdminFeedback();
   const [loading, setLoading] = useState(false);
+  const later = useTimeoutWhileMounted();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,7 +45,7 @@ export default function ChangePasswordPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => router.push('/admin'), 2000);
+      later(() => router.push('/admin'), 2000);
     } else {
       const data = await res.json().catch(() => ({}));
       setMessage({ type: 'error', text: data.error || 'Could not change the password.' });
