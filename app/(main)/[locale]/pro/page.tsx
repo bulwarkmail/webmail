@@ -26,7 +26,7 @@ import { GlobalSearchPalette } from "@/components/global-search/global-search-pa
 import { SearchTabBody } from "@/components/global-search/search-tab-body";
 import { useGlobalSearchStore } from "@/stores/global-search-store";
 import { ProTabBar } from "@/components/pro/pro-tab-bar";
-import { droppedEmailTabs, droppedFolderTab, emailTabPath, mailTabPath } from "@/components/pro/pro-tab-address";
+import { droppedEmailTabs, droppedFolderTab, emailTabPath, mailTabPath, standardPathLeavingPro } from "@/components/pro/pro-tab-address";
 import { tabLogin } from "@/components/pro/pro-tab-login";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
 import {
@@ -249,7 +249,7 @@ export default function ProHome() {
         ? `/${kind}`
         : '/';
       if (!proInterface) {
-        window.location.replace(`${getPathPrefix()}${surface}`);
+        window.location.replace(standardPathLeavingPro(kind, `${getPathPrefix()}${surface}`));
         return;
       }
       // The flags come from a store that a standard page may have left behind

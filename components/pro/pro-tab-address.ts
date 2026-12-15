@@ -1,4 +1,4 @@
-import { buildMailPath } from "@/lib/deep-links";
+import { buildMailPath, matchSurface } from "@/lib/deep-links";
 import type { EmailDragSource } from "@/lib/email-drag-payload";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
@@ -74,4 +74,16 @@ export function droppedEmailTabs(sources: EmailDragSource[], fallbackTitle: stri
     });
   }
   return tabs;
+}
+
+/**
+ * Where turning the Pro interface off lands: the address the focused tab
+ * wrote when it names that tab's page (Settings > Appearance, a calendar
+ * day), else `fallback`, its surface. The bare surface opened Settings on
+ * the tab stored last, not the one the switch is on.
+ */
+export function standardPathLeavingPro(kind: string | undefined, fallback: string): string {
+  const here = matchSurface(window.location.pathname);
+  if (!kind || here?.surface !== kind || here.segments.length === 0) return fallback;
+  return `${window.location.pathname}${window.location.search}`;
 }
