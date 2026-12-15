@@ -1772,9 +1772,12 @@ let propsBeforeBoot: Record<string, unknown> | null = null;
 
 // "No downloads" in a slot frame: the host's word (SlotInit.noDownloads,
 // 'device-policy'). App code in the frame, installed before the plugin's
-// bundle runs, on the window in the capture phase: a listener the plugin
-// adds later runs after it and can't undo the cancelled menu or drag. A
-// frame the plugin builds inside this one has none of it.
+// bundle runs, on the window in the capture phase. It stops the person
+// using the frame from saving or dragging out a picture the plugin shows.
+// It is no boundary against the plugin's own code, which runs in the same
+// realm and which the admin trusts by installing it: that code can replace
+// preventDefault, remove the style or fire a 'device-policy' message of its
+// own, and a frame it builds inside this one has none of it.
 let noDownloads = false;
 let noSaveStyle: HTMLStyleElement | null = null;
 
