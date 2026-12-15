@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { DragEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ATTACHMENT_DRAG_MIME, parseAttachmentDragPayload } from "@/lib/attachment-drag-payload";
-import { useAttachmentDrag, type AttachmentDragSource } from "../use-attachment-drag";
+import { HOVER_PREFETCH_MAX_BYTES, useAttachmentDrag, type AttachmentDragSource } from "../use-attachment-drag";
 
 function dragEvent() {
   const data = new Map<string, string>();
@@ -64,6 +64,21 @@ describe("useAttachmentDrag", () => {
     act(() => result.current.onPointerEnter());
 
     expect(getBlobUrl).not.toHaveBeenCalled();
+  });
+
+  it("leaves a large file for the drag: crossing the tile fetches nothing, a drag starts the fetch", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+    );
+    const getBlobUrl = vi.fn(() => Promise.withResolvers<string | null>().promise);
+    const { result } = renderHook(() => useAttachmentDrag({ ...source, size: HOVER_PREFETCH_MAX_BYTES + 1, getBlobUrl }, true));
+
+    act(() => result.current.onPointerEnter());
+    expect(getBlobUrl).not.toHaveBeenCalled();
+
+    const { event } = dragEvent();
+    act(() => result.current.onDragStart(event));
+    expect(getBlobUrl).toHaveBeenCalledTimes(1);
   });
 
   it("lets a token-only drag start before the blob URL exists", () => {

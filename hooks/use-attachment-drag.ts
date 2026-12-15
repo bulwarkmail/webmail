@@ -33,6 +33,15 @@ function detectDragOutSupport(): boolean {
   return /Chrome|Chromium|Edg\//.test(ua);
 }
 
+/**
+ * The most the pointer merely passing over a row or tile downloads ahead of a
+ * drag. Prefetching on hover is what lets a drag hand the OS a ready file, but
+ * it runs for everything the pointer crosses: a 50 MB message was fetched whole
+ * each time the mouse went over its row on the way to another one. Past this
+ * size the bytes wait for the drag itself, which starts them for the next try.
+ */
+export const HOVER_PREFETCH_MAX_BYTES = 5 * 1024 * 1024;
+
 export interface AttachmentDragSource {
   name: string;
   type: string;
@@ -121,6 +130,12 @@ export function useAttachmentDrag(
       });
   }, [enabled, downloadUrlSupported, source, nativeDrag]);
 
+  // The pointer crossing a tile is no sign of a drag: a large file waits for one.
+  const prefetchOnHover = useCallback(() => {
+    if ((source.size ?? 0) > HOVER_PREFETCH_MAX_BYTES) return;
+    prefetch();
+  }, [source.size, prefetch]);
+
   const handleDragStart = useCallback(
     (e: DragEvent<HTMLDivElement>) => {
       const url = urlRef.current;
@@ -193,7 +208,7 @@ export function useAttachmentDrag(
 
   return {
     draggable: true,
-    onPointerEnter: prefetch,
+    onPointerEnter: prefetchOnHover,
     onDragStart: handleDragStart,
     onDragEnd: handleDragEnd,
     ...(nativeDrag ? { onCopyAsFile: copyAsFile } : {}),

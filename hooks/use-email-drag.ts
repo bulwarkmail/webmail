@@ -11,7 +11,7 @@ import { EMAIL_IDS_DRAG_MIME, EMAIL_SOURCES_DRAG_MIME, type EmailDragSource } fr
 import { useAuthStore } from "@/stores/auth-store";
 import { useDragDropContext } from "@/contexts/drag-drop-context";
 import { useUIStore } from "@/stores/ui-store";
-import { isDragOutSupported } from "@/hooks/use-attachment-drag";
+import { HOVER_PREFETCH_MAX_BYTES, isDragOutSupported } from "@/hooks/use-attachment-drag";
 import { canDragNativeFiles, forgetDragBlob, keepDragBlob, keptDragBlob, startNativeFileDrag } from "@/lib/desktop/file-drag";
 import { canExport } from "@/lib/device-policy";
 import { appUrl, buildMailPath } from "@/lib/deep-links";
@@ -254,6 +254,9 @@ export function useEmailDrag({ email, sourceMailboxId, threadEmails }: UseEmailD
       ? resolveSelectedEmails(state)
       : threadEmails || [email];
     if (!selected.every((em) => canExport(em))) return;
+    // The rows the pointer passes over are no sign of a drag: a large message,
+    // or a selection large together, waits for the drag itself.
+    if (selected.reduce((total, em) => total + (em.size || 0), 0) > HOVER_PREFETCH_MAX_BYTES) return;
     if (selected.length > 1) {
       if (selected.some((em) => em.blobId)) {
         prefetchEmailBundle(selected.map((em) => routeEmail(em, filenameOptions)), bundleOptions);
