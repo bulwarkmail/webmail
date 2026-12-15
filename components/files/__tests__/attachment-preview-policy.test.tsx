@@ -44,3 +44,34 @@ describe('the attachment previews under a device policy', () => {
     expect(htmlAttachmentDocument('<img src="cid:a">', true)).not.toContain('bulwark-policy');
   });
 });
+
+describe('the HTML attachment as the preview modal shows it', () => {
+  it('carries the policy style of the file\'s account', async () => {
+    const { usePolicyStore } = await import('@/stores/policy-store');
+    const { DEFAULT_POLICY } = await import('@/lib/admin/types');
+    const { DEFAULT_ORGANISATION_POLICY } = await import('@/lib/admin/organisation-policy');
+    const { FilePreviewModal } = await import('../file-preview-modal');
+    const policy = { ...DEFAULT_POLICY, organisation: { ...DEFAULT_ORGANISATION_POLICY, devices: { ...DEFAULT_ORGANISATION_POLICY.devices, noDownloads: true } } };
+    const initial = usePolicyStore.getState();
+    usePolicyStore.setState({ policy, rawPolicy: policy, subject: null, loaded: true });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    try {
+      const { container, findByTitle } = render(
+        <FilePreviewModal
+          name="page.html"
+          onClose={() => {}}
+          onDownload={() => {}}
+          getFileContent={async () => ({ blob: new Blob(['<p>x</p><img src="cid:a">'], { type: 'text/html' }), contentType: 'text/html' })}
+          policyAccount={null}
+        />,
+      );
+      await findByTitle('page.html');
+      const doc = container.ownerDocument.querySelector('iframe[title="page.html"]')?.getAttribute('srcdoc') ?? '';
+      expect(doc).toContain(NO_DOWNLOADS);
+    } finally {
+      usePolicyStore.setState(initial, true);
+      vi.restoreAllMocks();
+    }
+  });
+});
