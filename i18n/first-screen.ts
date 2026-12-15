@@ -30,6 +30,11 @@ export const FIRST_SCREEN_MESSAGES: readonly string[] = [
   'offline.signout.lost', 'offline.outbox.no_subject',
   'notifications.undo', 'notifications.undo_done', 'notifications.undo_failed', 'notifications.undo_hint', 'notifications.undone',
   'proofreading.shortcuts',
+  // The questions before a delete or an archive in the list: a dialog opened in
+  // the first second would otherwise show an empty title and message.
+  'remove_questions.archive', 'remove_questions.archive_message', 'remove_questions.archive_title', 'remove_questions.delete',
+  'remove_questions.delete_confirm_message', 'remove_questions.delete_confirm_title',
+  'remove_questions.delete_message', 'remove_questions.delete_title',
   'settings.appearance.theme',
   'sharing.no_match',
   // Team mailboxes: the mention notifier and the list's assign actions make their labels up front.
