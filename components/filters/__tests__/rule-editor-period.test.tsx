@@ -126,6 +126,18 @@ describe('filter rule period (dialog)', () => {
     expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
   });
 
+  it('keeps a date it cannot read after leaving the field, rather than leave that end open', () => {
+    const { onSave } = openModal({ rule: rule(), periodsSupported: true });
+    fireEvent.click(toggle());
+    enter('period_start', '2026-10-05T08:00');
+    fireEvent.change(part('period_end', 'date_of'), { target: { value: '31/11/2026' } });
+    fireEvent.blur(part('period_end', 'date_of'));
+    save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
+    expect(part('period_end', 'date_of').value).toBe('31/11/2026');
+  });
+
   it('refuses a year it cannot store, rather than leave that end open', () => {
     const { onSave } = openModal({ rule: rule(), periodsSupported: true });
     fireEvent.click(toggle());

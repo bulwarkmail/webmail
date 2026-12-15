@@ -9334,6 +9334,7 @@
     "date": "تاریخ",
     "time": "زمان",
     "date_of": "{field}: تاریخ",
-    "time_of": "{field}: زمان"
+    "time_of": "{field}: زمان",
+    "invalid": "تاریخی مانند {example} وارد کنید."
   }
 }

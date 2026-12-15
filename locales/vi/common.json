@@ -9342,6 +9342,7 @@
     "date": "Ngày",
     "time": "Giờ",
     "date_of": "{field}: ngày",
-    "time_of": "{field}: giờ"
+    "time_of": "{field}: giờ",
+    "invalid": "Nhập ngày như {example}."
   }
 }

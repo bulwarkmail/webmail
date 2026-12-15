@@ -144,7 +144,7 @@ describe('CalendarApp task list recurring scope handling', () => {
     const titleBtn = (await screen.findByText('Long run')).closest('button')!;
     fireEvent.click(titleBtn);
 
-    const dueInput = await screen.findByDisplayValue('2026-11-15');
+    const dueInput = await screen.findByDisplayValue('11/15/2026');
     expect(dueInput).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'tasks.delete' }));
@@ -181,7 +181,7 @@ describe('CalendarApp task list recurring scope handling', () => {
       expect(requestOpenTask(plugin, 'r2n')).toBe(true);
     });
 
-    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+    expect(await screen.findByDisplayValue('11/15/2026')).toBeTruthy();
   });
 
   it('asks for the recurrence scope on context-menu Due date and updates only the open occurrence on "This task only"', async () => {

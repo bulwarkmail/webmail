@@ -9336,6 +9336,7 @@
     "date": "Dátum",
     "time": "Időpont",
     "date_of": "{field}: dátum",
-    "time_of": "{field}: időpont"
+    "time_of": "{field}: időpont",
+    "invalid": "Adjon meg egy dátumot így: {example}."
   }
 }

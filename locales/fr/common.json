@@ -9344,6 +9344,7 @@
     "date": "Date",
     "time": "Heure",
     "date_of": "{field}: date",
-    "time_of": "{field}: heure"
+    "time_of": "{field}: heure",
+    "invalid": "Saisissez une date comme {example}."
   }
 }
