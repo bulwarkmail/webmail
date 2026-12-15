@@ -14,6 +14,21 @@ import { useTitleBadgeCount } from '@/hooks/use-title-badge';
 let owner: symbol | null = null;
 
 /**
+ * Next's route announcer (an alert region in a `next-route-announcer`
+ * shadow root) speaks the title on a navigation and keeps the text. The
+ * title changes without one (a folder, the reader closing, leaving mail), so
+ * it held an old message's subject long after: a title it no longer matches
+ * is emptied, which says nothing. Its text node stays for Next's next write.
+ */
+function clearStaleRouteAnnouncement(title: string): void {
+  const region = document.querySelector('next-route-announcer')?.shadowRoot?.firstElementChild;
+  if (!region?.textContent || region.textContent === title) return;
+  region.childNodes.forEach((node) => {
+    if (node.nodeType === Node.TEXT_NODE) node.nodeValue = '';
+  });
+}
+
+/**
  * Sets the browser-tab title for a surface: "<context> - <account> - <app>"
  * (see formatTabTitle). Pass a context that is already localized, or nothing
  * for a surface that has nothing to add.
@@ -61,6 +76,7 @@ export function useDocumentTitle(
       if (current === title || current === readBack) return;
       document.title = title;
       readBack = document.title;
+      clearStaleRouteAnnouncement(readBack);
     };
     apply();
     const observer = new MutationObserver(apply);

@@ -145,6 +145,33 @@ describe('useDocumentTitle', () => {
     expect(document.title).toBe('Sign in');
   });
 
+  // Next's route announcer speaks the title on a navigation and keeps the
+  // text. The mail app's title changes without one (a folder, the reader
+  // closing), so the alert region held an old message's subject.
+  describe("Next's route announcer", () => {
+    function announcer(text: string) {
+      const host = document.createElement('next-route-announcer');
+      const region = document.createElement('div');
+      region.setAttribute('role', 'alert');
+      region.appendChild(document.createTextNode(text));
+      host.attachShadow({ mode: 'open' }).appendChild(region);
+      document.body.appendChild(host);
+      return { host, region };
+    }
+
+    it('is emptied when the title moves on from what it said', () => {
+      const { host, region } = announcer('Re: Plans - jane@example.com - Acme Mail');
+      const { rerender } = renderHook(({ context }) => useDocumentTitle(context), { initialProps: { context: 'Re: Plans' } });
+      expect(region.textContent).toBe('Re: Plans - jane@example.com - Acme Mail');
+      rerender({ context: 'Inbox' });
+      expect(document.title).toBe('Inbox - jane@example.com - Acme Mail');
+      expect(region.textContent).toBe('');
+      // The text node stays for Next's next announcement.
+      expect(region.childNodes).toHaveLength(1);
+      host.remove();
+    });
+  });
+
   describe('inside a wrapper that reads the count from the title', () => {
     it('leads with the unread count', () => {
       setTitleBadge(3);
