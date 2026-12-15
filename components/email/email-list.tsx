@@ -135,14 +135,14 @@ interface EmailListProps {
   /** `conversation`: every message of a conversation row; a starred row unstars them all (#1985). */
   onToggleStar?: (email: Email, conversation?: Email[]) => void;
   onTogglePinned?: (email: Email) => void;
-  onDelete?: (email: Email) => void;
+  onDelete?: (email: Email, conversation?: Email[]) => void;
   onArchive?: (email: Email) => void;
   /**
    * `emailKey` (emailKeyFor of the row) tells namesakes in other accounts apart.
    * `conversation`: every message of a conversation row, which the change covers.
    */
   onSetTag?: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => void;
-  onMoveToMailbox?: (emailId: string, mailboxId: string, emailKey?: string) => void;
+  onMoveToMailbox?: (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => void;
   onMarkAsSpam?: (email: Email) => void;
   onUndoSpam?: (email: Email) => void;
   onOpenAttachment?: (email: Email, attachment: Attachment) => void;
@@ -1773,11 +1773,11 @@ export function EmailList({
           starred={contextMenuConversation ? contextMenuConversation.hasStarred : undefined}
           onToggleStar={() => onToggleStar?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onTogglePinned={onTogglePinned ? () => onTogglePinned(contextMenuEmail!) : undefined}
-          onDelete={() => onDelete?.(contextMenuEmail!)}
+          onDelete={() => onDelete?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onArchive={() => onArchive?.(contextMenuEmail!)}
           tagIds={contextMenuConversation ? getThreadTagIds(contextMenuConversation.emails) : undefined}
           onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
-          onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!))}
+          onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
           onRemoveFromFolder={() => void removeFromFolder([contextMenuEmail!])}
           onMarkAsSpam={() => onMarkAsSpam?.(contextMenuEmail!)}
           onUndoSpam={() => onUndoSpam?.(contextMenuEmail!)}

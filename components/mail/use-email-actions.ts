@@ -557,6 +557,30 @@ export function useEmailActions({
     }
   };
 
+  // Delete and Move on a conversation row (its menu, hover buttons, swipe):
+  // every message of it the list holds, as ticking the row and Delete or
+  // Move do, and as read, star and tags already did. In a folder these are
+  // the conversation's messages in that folder; in search results, the ones
+  // the search found, wherever they are. A conversation the open message is
+  // part of leaves the reader as the open message's own removal does.
+  const leavingConversation = (members: Email[]) => {
+    const open = useEmailStore.getState().selectedEmail;
+    const openMember = open ? members.find((member) => emailKeyFor(member) === emailKeyFor(open)) : undefined;
+    return openMember
+      ? { leave: () => leaveIfOpen(openMember), reopen: reopenAfterUndo(openMember) }
+      : { leave: () => {}, reopen: undefined };
+  };
+  const handleDeleteRow = async (email: Email, conversation?: Email[]) => {
+    if (disableThreading || !conversation || conversation.length < 2) return handleDelete(email);
+    const { leave, reopen } = leavingConversation(conversation);
+    await handleDeleteConversation(conversation, leave, reopen);
+  };
+  const handleMoveRow = async (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => {
+    if (disableThreading || !conversation || conversation.length < 2) return handleMoveToMailbox(emailId, mailboxId, emailKey);
+    const { leave, reopen } = leavingConversation(conversation);
+    await moveConversationTo(conversation, mailboxId, leave, reopen);
+  };
+
   const handleToggleStar = async () => {
     if (!client || !selectedEmail) return;
 
@@ -709,7 +733,8 @@ export function useEmailActions({
 
   return {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
-    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation, handleArchive,
+    reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation,
+    handleDeleteRow, handleMoveRow, handleArchive,
     removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
     handleTogglePinned, handleSetTag,
   };

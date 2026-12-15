@@ -35,7 +35,7 @@ export interface MailListProps {
   handleCancelScheduledSend: (email: Email) => Promise<void>;
   handleClearSearch: () => Promise<void>;
   handleCompose: (onOpen?: (() => void) | undefined) => Promise<void>;
-  handleDelete: (emailToDelete?: Email | null) => Promise<void>;
+  handleDelete: (email: Email, conversation?: Email[]) => Promise<void>;
   handleEditAsNew: (email: Email) => Promise<void>;
   handleEditDraft: (email?: Email | undefined, source?: DraftSource | undefined, options?: { underMessage?: boolean | undefined; replyAllTo?: Email | undefined; }) => Promise<void>;
   handleEmailPrefetch: (email: Email) => void;
@@ -43,7 +43,7 @@ export interface MailListProps {
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
   handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, conversation?: Email[]) => Promise<void>;
   handleOpenConversation: (thread: ThreadGroup) => Promise<void>;
   handleOpenListAttachment: (email: Email, attachment: Attachment) => Promise<void>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
@@ -219,8 +219,8 @@ export function renderMailList({
         onTogglePinned={async (email) => {
           await handleTogglePinned(email);
         }}
-        onDelete={async (email) => {
-          await handleDelete(email);
+        onDelete={async (email, conversation) => {
+          await handleDelete(email, conversation);
         }}
         onArchive={archiveActionEnabled ? async (email) => {
           await handleArchive(email);

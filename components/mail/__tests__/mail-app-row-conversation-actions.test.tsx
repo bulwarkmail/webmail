@@ -1,0 +1,179 @@
+import React, { Suspense, lazy } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Email, Mailbox } from '@/lib/jmap/types';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { usePluginStore } from '@/stores/plugin-store';
+import { useThemeStore } from '@/stores/theme-store';
+import { useToastStore } from '@/stores/toast-store';
+import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { clearAllHooks } from '@/lib/plugin-hooks';
+
+
+vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
+  const Component = lazy(async () => ({ default: await load() }));
+  return function Dynamic(props: Record<string, unknown>) {
+    return <Suspense fallback={null}><Component {...props} /></Suspense>;
+  };
+} }));
+vi.mock('@/components/email/email-viewer', () => ({ EmailViewer: () => <div>stub viewer</div> }));
+vi.mock('@/components/email/email-composer', () => ({ EmailComposer: () => null }));
+vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
+vi.mock('@/components/layout/navigation-rail', () => ({ NavigationRail: () => null }));
+vi.mock('@/components/layout/calendar-event-notification-toaster', () => ({ CalendarEventNotificationToaster: () => null }));
+vi.mock('@/components/layout/share-notification-toaster', () => ({ ShareNotificationToaster: () => null }));
+vi.mock('@/components/layout/mobile-header', () => ({ MobileHeader: () => null }));
+vi.mock('@/components/email/message-list-tabs', () => ({ useMessageListPanelProps: (id: string) => ({ id }), MessageListTabs: () => null }));
+vi.mock('@/components/search/search-box', () => ({ SearchBox: () => null }));
+vi.mock('@/components/tour/tour-provider', () => ({ useTour: () => ({ activeTour: null, registerStep: vi.fn() }) }));
+vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
+vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }) }));
+vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
+vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
+vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
+vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
+vi.mock('@/hooks/use-media-query', () => ({
+  useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
+  useMediaQuery: () => false,
+  useIsDesktop: () => true,
+}));
+vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
+type RowProps = {
+  emails: Email[];
+  onDelete?: (email: Email, conversation?: Email[]) => void;
+  onMoveToMailbox?: (id: string, mailboxId: string, key?: string, conversation?: Email[]) => void;
+};
+// The row of conversation t1, as its menu, hover buttons and swipe hand it over.
+vi.mock('@/components/email/email-list', () => ({
+  EmailList: ({ emails, onDelete, onMoveToMailbox }: RowProps) => {
+    const members = emails.filter((e) => e.threadId === 't1');
+    const newest = members[0];
+    return (
+      <div>
+        <button onClick={() => onDelete?.(newest, members)}>stub row delete</button>
+        <button onClick={() => onMoveToMailbox?.(newest.id, 'archive', undefined, members)}>stub row move</button>
+        <button onClick={() => onDelete?.(newest)}>stub message delete</button>
+      </div>
+    );
+  },
+}));
+
+const { MailApp } = await import('../mail-app');
+
+function mailbox(id: string, role: string): Mailbox {
+  return {
+    id, name: role, role, sortOrder: 0, totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1, isSubscribed: true,
+  } as Mailbox;
+}
+const folders = [mailbox('inbox', 'inbox'), mailbox('sent', 'sent'), mailbox('archive', 'archive'), mailbox('trash', 'trash')];
+const message = (id: string, threadId: string, at: string) => ({
+  id, threadId, subject: 'Plans', receivedAt: at, keywords: { $seen: true }, mailboxIds: { inbox: true },
+} as unknown as Email);
+const first = message('m1', 't1', '2026-10-26T10:00:00Z');
+const reply = message('m2', 't1', '2026-10-26T11:00:00Z');
+const latest = message('m3', 't1', '2026-10-26T12:00:00Z');
+const other = message('o1', 't2', '2026-10-26T09:00:00Z');
+
+let client: Record<string, ReturnType<typeof vi.fn> | (() => unknown)>;
+
+function setup(emails: Email[], open: Email | null) {
+  useEmailStore.setState({ emails, selectedEmail: open } as never);
+  render(<MailApp />);
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
+  useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
+  useToastStore.setState({ toasts: [] });
+  clearAllHooks();
+  client = {
+    getAccountId: () => 'acc', getUsername: () => 'a@example.org',
+    getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
+    getMailboxes: vi.fn().mockResolvedValue(folders),
+    moveToTrash: vi.fn().mockResolvedValue(undefined),
+    batchMoveEmails: vi.fn().mockResolvedValue(undefined),
+    batchDeleteEmails: vi.fn().mockResolvedValue(undefined),
+    restoreEmails: vi.fn().mockResolvedValue(undefined),
+  };
+  useAuthStore.setState({
+    isAuthenticated: true, isLoading: false, client: client as never, activeAccountId: 'login-a', identities: [],
+    getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined) as never,
+    getAllConnectedClients: () => new Map([['login-a', client]]) as never,
+  });
+  useSettingsStore.setState({
+    enableUnifiedMailbox: false, mailLayout: 'split', interfaceLayout: 'default', disableThreading: false,
+    permanentlyDeleteJunk: false, deleteAction: 'trash', confirmDelete: false, confirmBulkDelete: false,
+  } as never);
+  useEmailStore.setState({
+    selectedMailbox: 'inbox', selectedKeyword: null, mailboxes: folders,
+    viewingAccountId: null, accountMailboxes: {}, isUnifiedView: false, unifiedRole: null,
+    isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
+    searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '',
+    selectedEmailKeys: new Set(),
+    fetchMailboxes: vi.fn().mockResolvedValue(undefined), fetchEmails: vi.fn().mockResolvedValue(undefined),
+    fetchQuota: vi.fn().mockResolvedValue(undefined), fetchTagCounts: vi.fn().mockResolvedValue(undefined),
+    refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
+  } as never);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const calls = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls;
+
+// A search lists a conversation's messages wherever they are, one row per
+// conversation. Delete and Move on that row act on every message it stands
+// for, as ticking it and Delete do, and as on a folder's conversation row:
+// they moved only the newest message, and the row counted down (5, 4, 3).
+const inSent = { ...reply, mailboxIds: { sent: true } } as Email;
+
+describe('Delete and Move on a conversation row of search results', () => {
+  it('moves every message of the row to Trash in one batch, with Undo', async () => {
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup([latest, inSent, first, other], null);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    const [ids, to] = calls(client.batchMoveEmails)[0];
+    expect([...ids].sort()).toEqual(['m1', 'm2', 'm3']);
+    expect(to).toBe('trash');
+    expect(client.moveToTrash).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['o1']);
+    const title = 'mail_p2_list.conversations_to_trash';
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === title)).toBe(true));
+  });
+
+  it('moves every message of the row to the picked folder', async () => {
+    // The search runs again after a move; here it finds what is left.
+    useEmailStore.setState({ searchQuery: 'plans', refreshCurrentMailbox: vi.fn().mockResolvedValue(undefined) } as never);
+    setup([latest, inSent, first, other], null);
+    fireEvent.click(await screen.findByText('stub row move', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    const [ids, to] = calls(client.batchMoveEmails)[0];
+    expect([...ids].sort()).toEqual(['m1', 'm2', 'm3']);
+    expect(to).toBe('archive');
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['o1']);
+  });
+
+  it('deletes one message when the row is one message', async () => {
+    useEmailStore.setState({ searchQuery: 'plans' } as never);
+    setup([latest, inSent, first, other], null);
+    fireEvent.click(await screen.findByText('stub message delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.moveToTrash).toHaveBeenCalledTimes(1));
+    expect(calls(client.moveToTrash)[0][0]).toBe('m3');
+    expect(client.batchMoveEmails).not.toHaveBeenCalled();
+  });
+
+  it('closes the open message of the row once it is gone', async () => {
+    setup([latest, reply, first, other], latest);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.id ?? null).not.toBe('m3'));
+  });
+});

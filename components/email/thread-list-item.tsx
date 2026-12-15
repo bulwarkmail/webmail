@@ -503,7 +503,7 @@ interface ThreadListItemProps {
   onToggleStar?: (email: Email, conversation?: Email[]) => void;
   /** A conversation row passes all of its messages: the change covers them all (#1683). */
   onMarkAsRead?: (email: Email, read: boolean, conversation?: Email[]) => void;
-  onDelete?: (email: Email) => void;
+  onDelete?: (email: Email, conversation?: Email[]) => void;
   onArchive?: (email: Email) => void;
   onSetTag?: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => void;
   onMarkAsSpam?: (email: Email) => void;
@@ -1267,7 +1267,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       leftAction: threadSwipeLeftAction,
       run: {
         archive: onArchive && (() => onArchive(latestEmail)),
-        delete: onDelete && (() => onDelete(latestEmail)),
+        delete: onDelete && (() => onDelete(latestEmail, thread.emails)),
         markRead: onMarkAsRead && (() => onMarkAsRead(latestEmail, hasUnread, thread.emails)),
         star: onToggleStar && (() => onToggleStar(latestEmail, thread.emails)),
         spam: onMarkAsSpam && (() => onMarkAsSpam(latestEmail)),
@@ -1829,7 +1829,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               backgroundClassName={rowTint ? rowTint : mvRow ? mvHoverBackground(isChecked, hasUnread, isSelected) : ((isSelected || isChecked) ? "bg-accent" : "bg-muted")}
               onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
               onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
-              onDelete={onDelete ? () => onDelete(latestEmail) : undefined}
+              onDelete={onDelete ? () => onDelete(latestEmail, thread.emails) : undefined}
               onArchive={onArchive ? () => onArchive(latestEmail) : undefined}
               tagIds={tagIds}
               onSetTag={onSetTag ? (color) => onSetTag(latestEmail.id, color, emailKeyFor(latestEmail), thread.emails) : undefined}

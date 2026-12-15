@@ -1517,7 +1517,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
     reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage,
-    handleMoveConversation, handleArchive, removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar,
+    handleMoveConversation, handleDeleteRow, handleMoveRow, handleArchive, removeFromFolder, openEmailCanLeaveFolder,
+    handleMoveToMailbox, handleToggleStar,
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
     client, selectedEmail, emails, mailboxes, viewMailboxes, selectedMailbox, isUnifiedView, unifiedRole,
@@ -2155,8 +2156,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
               cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
-              handleDelete, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
-              handleForward, handleForwardAsAttachment, handleMarkAsSpam, handleMoveToMailbox,
+              handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
+              handleForward, handleForwardAsAttachment, handleMarkAsSpam, handleMoveToMailbox: handleMoveRow,
               handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll,
               handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam,
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
