@@ -34,6 +34,7 @@ import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent } from './ui-
 import { interpolate, lookup, textDirection, type LocaleTables } from './plugin-i18n';
 import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
 import { frameEscapeListener } from './frame-escape';
+import { blockMediaSaving, NO_SAVE_MEDIA_IMPORTANT_CSS } from '../device-frame';
 import type {
   AppInfoView, AppSettingsView, HostFeaturesView, SettingsSearchResult, CalendarEventInput, CalendarEventView, CalendarView, ComposeInput, DraftInput, EmailForwardInput, EmailForwardResult, EmailReadView,
   EmailSummary, IdentityPatch, IdentityView, MailboxView, NotificationInput, SlotName, TaskInput,
@@ -1769,10 +1770,29 @@ let slotPropsUpdater: ((next: Record<string, unknown>) => void) | null = null;
 /** The last props-update that arrived before bootSlot was ready for it. */
 let propsBeforeBoot: Record<string, unknown> | null = null;
 
+// "No downloads" in a slot frame: the host's word (SlotInit.noDownloads,
+// 'device-policy'). App code in the frame, installed before the plugin's
+// bundle runs, on the window in the capture phase: a listener the plugin
+// adds later runs after it and can't undo the cancelled menu or drag. A
+// frame the plugin builds inside this one has none of it.
+let noDownloads = false;
+let noSaveStyle: HTMLStyleElement | null = null;
+
+function applyNoDownloads(on: boolean): void {
+  if (!noSaveStyle) {
+    blockMediaSaving(window, () => noDownloads);
+    noSaveStyle = document.createElement('style');
+    document.head.appendChild(noSaveStyle);
+  }
+  noDownloads = on;
+  noSaveStyle.textContent = on ? NO_SAVE_MEDIA_IMPORTANT_CSS : '';
+}
+
 async function handleInit(payload: InitPayload): Promise<void> {
   if (bootDone) return;
   bootDone = true;
   mode = payload.mode;
+  if (payload.mode === 'slot') applyNoDownloads(payload.noDownloads === true);
   // Make the active locale available to plugin code (api.i18n) right away -
   // not only after the first 'locale-change' push.
   applyLocale(payload.locale, payload.regional);
@@ -1884,6 +1904,10 @@ function handleHostMessage(ev: MessageEvent): void {
 
     case 'host-change':
       applyHostFeatures(msg.features);
+      break;
+
+    case 'device-policy':
+      if (mode === 'slot') applyNoDownloads(msg.noDownloads === true);
       break;
 
     case 'props-update':

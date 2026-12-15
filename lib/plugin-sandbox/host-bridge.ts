@@ -27,6 +27,10 @@ import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
 import { useSettingsStore } from '@/stores/settings-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useAccountSubjects } from '@/lib/org/account-subjects';
+import { getStrictestDevices } from '@/lib/device-policy';
 import type { DateLocale } from '@/stores/settings-state';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
@@ -264,6 +268,29 @@ function pushThemeToFrames(): void {
   }
 }
 
+// "No downloads" in the slot frames: their runtime refuses the context
+// menu and dragging on pictures (SlotInit.noDownloads). Plugins span
+// accounts, so the strictest signed-in account decides, as for Ctrl+P.
+let devicePolicyWatched = false;
+let lastNoDownloads: boolean | null = null;
+
+function pushDevicePolicyToFrames(): void {
+  const noDownloads = getStrictestDevices().noDownloads;
+  if (noDownloads === lastNoDownloads) return;
+  lastNoDownloads = noDownloads;
+  for (const instance of liveInstances) {
+    if (instance.mode !== 'slot') continue;
+    try { instance.setNoDownloads(noDownloads); } catch { /* one broken iframe must not stop the rest */ }
+  }
+}
+
+function ensureDevicePolicyWatcher(): void {
+  if (devicePolicyWatched) return;
+  devicePolicyWatched = true;
+  lastNoDownloads = getStrictestDevices().noDownloads;
+  for (const store of [usePolicyStore, useAuthStore, useAccountSubjects]) store.subscribe(pushDevicePolicyToFrames);
+}
+
 /** Every frame hears about a Bulwark feature that replaces plugins turning on or off. */
 function pushHostFeaturesToFrames(features: HostFeaturesView): void {
   for (const instance of liveInstances) {
@@ -475,7 +502,10 @@ export class SandboxInstance {
     });
     hostContainer.appendChild(this.iframe);
     liveInstances.add(this);
-    if (this.mode === 'slot') ensureThemeWatcher();
+    if (this.mode === 'slot') {
+      ensureThemeWatcher();
+      ensureDevicePolicyWatcher();
+    }
     watchHostFeatures(pushHostFeaturesToFrames);
 
     // Send init after the iframe runtime signals it's ready.
@@ -732,6 +762,17 @@ export class SandboxInstance {
   }
 
   /** Push a new resolved theme so the slot iframe re-injects its theme CSS. */
+  /** "No downloads" turned on or off: the frame's runtime refuses saving pictures, or stops. */
+  setNoDownloads(noDownloads: boolean): void {
+    if (this.destroyed) return;
+    // Before init the frame is not listening yet: it boots with this value.
+    if (this.pendingInit?.mode === 'slot') {
+      this.pendingInit.noDownloads = noDownloads;
+      return;
+    }
+    this.send({ type: 'device-policy', noDownloads });
+  }
+
   setTheme(theme: ThemeSnapshot): void {
     if (this.destroyed) return;
     // Before init the frame is not listening yet and the message was lost,
@@ -899,6 +940,7 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     regional: opts.regional ?? snapshotRegionalSettings(opts.locale),
     theme: snapshotHostTheme(),
     hostFeatures: snapshotHostFeatures(opts.plugin),
+    noDownloads: getStrictestDevices().noDownloads,
   };
   return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown);
 }

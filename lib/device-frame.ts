@@ -124,7 +124,7 @@ function insideAppDragSource(media: Element): boolean {
  * received content, so a mail can't make one).
  */
 export function blockMediaSaving(
-  target: Document | HTMLElement,
+  target: Document | HTMLElement | Window,
   isOn: (picture: Element) => boolean,
   options: { appDragSources?: boolean } = {},
 ): () => void {
