@@ -15,6 +15,9 @@
  * | Reply quote in the composer (quoted-html.ts, a shadow root in the app page) | the page-wide blocker (events cross the shadow boundary), the no-save rules in the shadow root | Ctrl+P blanked |
  * | Draft body images in the composer (TipTap, inline attachments) | the page-wide blocker, strictest account (the composer has no marker) | Ctrl+P blanked |
  * | Plugin HTML in the app page (sanitizePluginBodyHtml), structured-mail cards | the page-wide blocker | Ctrl+P blanked; ui.print refused |
+ * | Plugin slot frames (host-bridge.ts, the sandbox runtime inside) | the runtime refuses the context menu and dragging and adds the no-save CSS when the host says "No downloads" (strictest account); a privileged plugin, or a frame a plugin builds inside its own, escapes it: plugins are trusted code | ui.print refused; Ctrl+P blanked |
+ * | Office editor (wopi-editor.tsx), the operator's sidebar apps (sidebar-app-frames-host.tsx) | the server tells the editor (DisableExport and the like); sidebar apps are the operator's own sites, not mail | the same |
+ * | PDF preview frame (file-preview-modal.tsx) | not used under No downloads or No printing (pdf.js instead) | the same |
  * | Print copies (print-file.ts, the plugin print frame) | not needed: the print path; with only No downloads on, saving as PDF stays possible (documented) | never opened under No printing |
  * | Desktop app | Electron loads the same web app; no own document | the same |
  *
@@ -22,8 +25,9 @@
  * default: a region marked with DEVICE_ACCOUNT_ATTR follows its account,
  * the rest the strictest signed-in account. A frame doesn't send its
  * events to the page, so each frame document has to carry the policy
- * itself: this test fails when a file starts building a frame (`srcDoc=`,
- * `.srcdoc =`) without being listed below with how it does.
+ * itself: this test fails when a file starts building a frame (an
+ * `<iframe` element, `createElement('iframe')`, `srcDoc=`, `.srcdoc =`)
+ * without being listed below with how it does, or why it needs nothing.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -37,12 +41,19 @@ const FRAMES: Record<string, { holds: RegExp; why: string }> = {
   'components/email/email-viewer.tsx': { holds: /buildEmailFrameDocument\(/, why: 'the reader' },
   'components/email/thread-conversation-view.tsx': { holds: /buildEmailFrameDocument\(/, why: 'the conversation view' },
   'components/files/eml-preview.tsx': { holds: /attachmentFrameDocument\(/, why: 'an attached message' },
-  'components/files/file-preview-modal.tsx': { holds: /attachmentFrameDocument\(/, why: 'an HTML attachment' },
+  'components/files/file-preview-modal.tsx': { holds: /attachmentFrameDocument\(/, why: 'an HTML attachment; its PDF frame is only used while neither No downloads nor No printing is on (pdfViaPdfJs)' },
+  'components/files/wopi-editor.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: 'the office editor: the server tells it the policy' },
+  'components/layout/sidebar-app-frames-host.tsx': { holds: /useStrictestDevices\(\)\.noDownloads/, why: "the operator's sidebar apps, not mail" },
+  'lib/plugin-sandbox/host-bridge.ts': { holds: /noDownloads: getStrictestDevices\(\)\.noDownloads/, why: "a plugin's frame: its runtime follows No downloads (SlotInit.noDownloads)" },
+  'lib/print-pdf.ts': { holds: /createElement\('iframe'\)/, why: 'a PDF print copy: printing is refused under No printing before it opens' },
   'lib/print-file.ts': { holds: /frame\.srcdoc = doc/, why: 'a print copy: printing is refused under No printing before it opens' },
   'lib/plugin-sandbox/host-api-print.ts': { holds: /canPrintAnywhere\(\)/, why: 'a plugin print copy, refused under No printing' },
 };
 
-const FRAME = /srcDoc=|\.srcdoc\s*=/;
+const FRAME = /srcDoc=|\.srcdoc\s*=|<iframe\b|createElement\(\s*['"]iframe/;
+
+/** The source without its comments, so a comment that names a frame doesn't count. */
+const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -57,7 +68,7 @@ function sources(dir: string, out: string[] = []): string[] {
 describe('frames that show received content', () => {
   const found = ['app', 'components', 'hooks', 'lib', 'stores']
     .flatMap((dir) => sources(join(ROOT, dir)))
-    .filter((file) => FRAME.test(readFileSync(file, 'utf8')))
+    .filter((file) => FRAME.test(code(readFileSync(file, 'utf8'))))
     .map((file) => relative(ROOT, file).replace(/\\/g, '/'))
     .sort();
 
