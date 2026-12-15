@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DateField } from '../date-field';
+import { useSettingsStore } from '@/stores/settings-store';
+
+function Harness({ initial, clearable, onValue }: { initial: string; clearable?: boolean; onValue?: (v: string) => void }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <>
+      <label htmlFor="d">Due</label>
+      <DateField id="d" value={value} clearable={clearable} onChange={(v) => { setValue(v); onValue?.(v); }} />
+      <output data-testid="value">{value}</output>
+    </>
+  );
+}
+
+const input = () => screen.getByLabelText('Due') as HTMLInputElement;
+const value = () => screen.getByTestId('value').textContent;
+const initial = useSettingsStore.getState();
+
+afterEach(() => {
+  cleanup();
+  useSettingsStore.setState({ dateLocale: initial.dateLocale, firstDayOfWeek: initial.firstDayOfWeek });
+});
+
+describe('DateField: dates in the app setting, whatever the browser or OS language', () => {
+  it.each([
+    ['en-GB', '05/11/2026'],
+    ['en-US', '11/05/2026'],
+    ['iso', '2026-11-05'],
+  ] as const)('shows the date in the %s setting', (dateLocale, shown) => {
+    useSettingsStore.setState({ dateLocale });
+    render(<Harness initial="2026-11-05" />);
+    expect(input()).toHaveValue(shown);
+  });
+
+  it('takes a date typed in the setting, and ISO always', () => {
+    useSettingsStore.setState({ dateLocale: 'en-GB' });
+    render(<Harness initial="" />);
+    fireEvent.change(input(), { target: { value: '7/12/2026' } });
+    expect(value()).toBe('2026-12-07');
+    fireEvent.blur(input());
+    expect(input()).toHaveValue('07/12/2026');
+    fireEvent.change(input(), { target: { value: '2027-01-02' } });
+    expect(value()).toBe('2027-01-02');
+  });
+
+  it('marks text that is no date, and goes back to the last date on blur', () => {
+    useSettingsStore.setState({ dateLocale: 'en-GB' });
+    render(<Harness initial="2026-11-05" />);
+    fireEvent.change(input(), { target: { value: '31/11/2026' } });
+    expect(input()).toHaveAttribute('aria-invalid', 'true');
+    expect(value()).toBe('2026-11-05');
+    fireEvent.blur(input());
+    expect(input()).toHaveValue('05/11/2026');
+    expect(input()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('removes the date when the text is emptied', () => {
+    render(<Harness initial="2026-11-05" />);
+    fireEvent.change(input(), { target: { value: '' } });
+    expect(value()).toBe('');
+    fireEvent.blur(input());
+    expect(input()).toHaveValue('');
+  });
+
+  it('keeps a date that must stay when the text is emptied', () => {
+    useSettingsStore.setState({ dateLocale: 'iso' });
+    const onValue = vi.fn();
+    render(<Harness initial="2026-11-05" clearable={false} onValue={onValue} />);
+    fireEvent.change(input(), { target: { value: '' } });
+    expect(input()).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.blur(input());
+    expect(input()).toHaveValue('2026-11-05');
+    expect(onValue).not.toHaveBeenCalled();
+  });
+
+  it('shows an example in the setting where there is no date yet', () => {
+    useSettingsStore.setState({ dateLocale: 'en-US' });
+    render(<Harness initial="" />);
+    expect(input().placeholder).toBe(`12/31/${new Date().getFullYear()}`);
+  });
+
+  it('picks a day from a calendar that starts on the set weekday', () => {
+    useSettingsStore.setState({ dateLocale: 'en-GB', firstDayOfWeek: 1 });
+    render(<Harness initial="2026-11-05" />);
+    fireEvent.click(screen.getByRole('button', { name: 'due_pick' }));
+    const grid = screen.getByRole('grid');
+    expect(within(grid).getAllByRole('columnheader')[0]).toHaveTextContent('days.mon');
+    fireEvent.click(within(grid).getByRole('button', { name: 'Friday, November 6, 2026' }));
+    expect(value()).toBe('2026-11-06');
+    expect(input()).toHaveValue('06/11/2026');
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+
+  it('sends the date in a plain form as yyyy-MM-dd', () => {
+    useSettingsStore.setState({ dateLocale: 'en-GB' });
+    render(
+      <form data-testid="form">
+        <DateField aria-label="Due" name="due" defaultValue="2026-11-05" />
+      </form>,
+    );
+    fireEvent.change(input(), { target: { value: '09/11/2026' } });
+    const data = new FormData(screen.getByTestId('form') as HTMLFormElement);
+    expect(data.get('due')).toBe('2026-11-09');
+  });
+});

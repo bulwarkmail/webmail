@@ -9107,5 +9107,11 @@
       "save": "저장",
       "save_note": "사용자에게 15분 이내에 반영됩니다"
     }
+  },
+  "date_field": {
+    "date": "날짜",
+    "time": "시간",
+    "date_of": "{field}: 날짜",
+    "time_of": "{field}: 시간"
   }
 }

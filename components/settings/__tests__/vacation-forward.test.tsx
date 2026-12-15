@@ -351,47 +351,34 @@ describe('forwarding in the vacation card', () => {
 });
 
 describe('the vacation period in the card', () => {
-  const dateField = (index: number) => document.querySelectorAll('input[type="datetime-local"]')[index] as HTMLInputElement;
-  // jsdom never holds a field half filled in: let it say so, as a browser does.
-  const halfFilledIn = (input: HTMLInputElement, half: boolean) =>
-    Object.defineProperty(input, 'validity', { value: { badInput: half }, configurable: true });
+  const part = (which: 'date_of' | 'time_of') =>
+    within(screen.getByRole('group', { name: 'until_label' })).getByLabelText(new RegExp('^' + which)) as HTMLInputElement;
+  const errorOf = (input: HTMLInputElement) => document.getElementById(input.getAttribute('aria-describedby')!)?.textContent;
 
-  it('will not take a date without its time for no date at all', async () => {
+  it('will not take a time without its date for no date at all', async () => {
     const server = stalwart([rule('a')]);
     await openCard(server);
-    // A browser reports the end as empty once its time is cleared.
-    halfFilledIn(dateField(1), true);
-    fireEvent.change(dateField(1), { target: { value: '' } });
+    fireEvent.change(part('date_of'), { target: { value: '' } });
+    fireEvent.blur(part('date_of'));
+    expect(part('time_of').value).toBe('');
+    fireEvent.change(part('time_of'), { target: { value: '18:00' } });
     expect(screen.getByText('warnings.invalid_date')).toBeInTheDocument();
     // Said under the field it is about.
-    expect(dateField(1).getAttribute('aria-invalid')).toBe('true');
-    expect(document.getElementById(dateField(1).getAttribute('aria-describedby')!)?.textContent).toBe('warnings.invalid_date');
+    expect(part('date_of').getAttribute('aria-invalid')).toBe('true');
+    expect(errorOf(part('date_of'))).toBe('warnings.invalid_date');
     await settle();
     expect(server.client.setVacationResponse).not.toHaveBeenCalled();
 
-    halfFilledIn(dateField(1), false);
-    fireEvent.change(dateField(1), { target: { value: '2026-10-17T18:00' } });
+    fireEvent.change(part('date_of'), { target: { value: '2026-10-17' } });
     expect(screen.queryByText('warnings.invalid_date')).toBeNull();
     await save(server);
-  });
-
-  it('checks the fields again on save, which a field filled in only half may never have told', async () => {
-    const server = stalwart([rule('a')]);
-    await openCard(server);
-    // Typing in it: an empty field left alone turns into a text field with a
-    // placeholder (settings-p2-19).
-    fireEvent.focus(dateField(1));
-    fireEvent.change(dateField(1), { target: { value: '' } });
-    halfFilledIn(dateField(1), true);
-    expect(await screen.findByText('warnings.invalid_date', undefined, { timeout: 3000 })).toBeInTheDocument();
-    expect(server.client.setVacationResponse).not.toHaveBeenCalled();
   });
 
   it('will not save a year with more than four digits', async () => {
     const server = stalwart([rule('a')]);
     await openCard(server);
-    fireEvent.change(dateField(1), { target: { value: '20266-10-16T18:00' } });
-    expect(dateField(1).value).toBe('20266-10-16T18:00');
+    fireEvent.change(part('date_of'), { target: { value: '20266-10-16' } });
+    expect(part('date_of').value).toBe('20266-10-16');
     expect(screen.getByText('warnings.invalid_date')).toBeInTheDocument();
     await settle();
     expect(server.client.setVacationResponse).not.toHaveBeenCalled();
@@ -400,8 +387,10 @@ describe('the vacation period in the card', () => {
   it('says an end before the start under the end date and keeps it from the server', async () => {
     const server = stalwart([rule('a')]);
     await openCard(server);
-    fireEvent.change(dateField(1), { target: { value: '2026-10-01T09:00' } });
-    expect(document.getElementById(dateField(1).getAttribute('aria-describedby')!)?.textContent).toBe('warnings.end_before_start');
+    fireEvent.change(part('date_of'), { target: { value: '2026-10-01' } });
+    fireEvent.blur(part('date_of'));
+    fireEvent.change(part('time_of'), { target: { value: '09:00' } });
+    expect(errorOf(part('date_of'))).toBe('warnings.end_before_start');
     await settle();
     expect(server.client.setVacationResponse).not.toHaveBeenCalled();
   });

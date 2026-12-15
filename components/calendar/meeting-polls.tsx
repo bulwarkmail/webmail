@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
 import { getEffectiveTimeZone, listTimeZones, toLocalDateTime } from "@/lib/timezone";
 import { meetingEvent, wallTimeInstant } from "@/lib/calendar/meeting-event";
@@ -97,7 +98,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
         <label className="block">{tShared("time_zone")}<select className={field} name="zone" defaultValue={getEffectiveTimeZone()}>
           {listTimeZones().map(zone => <option key={zone}>{zone}</option>)}
         </select></label>
-        <label className="block">{t("deadline")}<input className={field} type="datetime-local" name="deadline" required /></label>
+        <div className="block">{t("deadline")}<DateTimeField aria-label={t("deadline")} name="deadline" required /></div>
         {client?.supportsAvailability?.() && !!client.getPrincipalsAvailability && <Button type="button" variant="outline"
           onClick={e => { if (e.currentTarget.form) void findTimes(e.currentTarget.form); }}>{t("suggest")}</Button>}
         <div className="flex flex-wrap gap-2">{suggestions.map(value => <Button key={value} type="button" variant="outline"
@@ -108,9 +109,9 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
             next[empty < 0 ? next.length : empty] = value;
             setOptions(next);
           }}>{value.replace("T"," ")}</Button>)}</div>
-        {options.map((value,i) => <label className="block" key={i}>{t("option",{number:i+1})}
-          <input className={field} name="start" type="datetime-local" required value={value} onChange={e => setOptions(options.map((v,j) => i === j ? e.target.value : v))} />
-        </label>)}
+        {options.map((value,i) => <div className="block" key={i}>{t("option",{number:i+1})}
+          <DateTimeField aria-label={t("option",{number:i+1})} name="start" required value={value} onChange={next => setOptions(options.map((v,j) => i === j ? next : v))} />
+        </div>)}
         <div className="flex flex-wrap gap-2">
           {options.length < 20 && <Button type="button" variant="outline" onClick={() => setOptions([...options,""])}>{tShared("add_time")}</Button>}
           {options.length > 2 && <Button type="button" variant="outline" onClick={() => setOptions(options.slice(0,-1))}>{tShared("remove_time")}</Button>}

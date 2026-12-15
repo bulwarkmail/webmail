@@ -9107,5 +9107,11 @@
       "save": "Guardar",
       "save_note": "Los usuarios reciben el cambio en un plazo de 15 minutos"
     }
+  },
+  "date_field": {
+    "date": "Fecha",
+    "time": "Hora",
+    "date_of": "{field}: fecha",
+    "time_of": "{field}: hora"
   }
 }

@@ -9107,5 +9107,11 @@
       "save": "Salvar",
       "save_note": "Os usuários recebem a alteração em até 15 minutos"
     }
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Hora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: hora"
   }
 }

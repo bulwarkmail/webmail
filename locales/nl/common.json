@@ -9107,5 +9107,11 @@
       "save": "Opslaan",
       "save_note": "Gebruikers krijgen de wijziging binnen 15 minuten"
     }
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Tijd",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: tijd"
   }
 }

@@ -9107,5 +9107,11 @@
       "save": "Uložit",
       "save_note": "Uživatelé změnu dostanou do 15 minut"
     }
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Čas",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: čas"
   }
 }

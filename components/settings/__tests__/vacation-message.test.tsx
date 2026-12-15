@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
@@ -147,25 +147,18 @@ describe('the out-of-office form', () => {
     expect(editor().dataset.toolbar).toBe('short');
   });
 
-  it('shows empty dates as words, and the date picker once a field is used', async () => {
+  it('shows empty dates as words, and takes a date in the app date format', async () => {
     await openCard(blank());
-    const from = screen.getByLabelText('from_label') as HTMLInputElement;
-    const until = screen.getByLabelText('until_label') as HTMLInputElement;
-    expect(from.type).toBe('text');
-    expect(from.placeholder).toBe('from_placeholder');
-    expect(until.type).toBe('text');
-    expect(until.placeholder).toBe('until_placeholder');
+    const from = within(screen.getByRole('group', { name: 'from_label' }));
+    const until = within(screen.getByRole('group', { name: 'until_label' }));
+    expect(from.getByLabelText(/^date_of/)).toHaveAttribute('placeholder', 'from_placeholder');
+    expect(until.getByLabelText(/^date_of/)).toHaveAttribute('placeholder', 'until_placeholder');
 
-    fireEvent.focus(from);
-    expect(from.type).toBe('datetime-local');
-    fireEvent.change(from, { target: { value: '2030-01-02T09:00' } });
-    fireEvent.blur(from);
-    // A field with a date keeps the picker; the empty one goes back to words.
-    expect(from.type).toBe('datetime-local');
-    expect(from.value).toBe('2030-01-02T09:00');
-    fireEvent.focus(until);
-    fireEvent.blur(until);
-    expect(until.type).toBe('text');
+    fireEvent.change(from.getByLabelText(/^date_of/), { target: { value: '01/02/2030' } });
+    fireEvent.blur(from.getByLabelText(/^date_of/));
+    expect(from.getByLabelText(/^date_of/)).toHaveValue('01/02/2030');
+    expect(from.getByLabelText(/^time_of/)).toHaveValue('00:00');
+    expect(until.getByLabelText(/^date_of/)).toHaveValue('');
   });
 });
 

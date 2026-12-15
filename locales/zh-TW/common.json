@@ -9107,5 +9107,11 @@
       "save": "儲存",
       "save_note": "使用者會在 15 分鐘內收到變更"
     }
+  },
+  "date_field": {
+    "date": "日期",
+    "time": "時間",
+    "date_of": "{field}: 日期",
+    "time_of": "{field}: 時間"
   }
 }

@@ -9107,5 +9107,11 @@
       "save": "Lagre",
       "save_note": "Brukerne får endringen innen 15 minutter"
     }
+  },
+  "date_field": {
+    "date": "Dato",
+    "time": "Klokkeslett",
+    "date_of": "{field}: dato",
+    "time_of": "{field}: klokkeslett"
   }
 }

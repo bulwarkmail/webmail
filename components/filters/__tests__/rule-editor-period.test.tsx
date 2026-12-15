@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
@@ -57,8 +57,16 @@ const toggle = () => {
   if (!screen.queryByLabelText('period_toggle')) fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
   return screen.getByLabelText('period_toggle') as HTMLInputElement;
 };
-const startInput = () => screen.getByLabelText('period_start') as HTMLInputElement;
-const endInput = () => screen.getByLabelText('period_end') as HTMLInputElement;
+const part = (field: string, which: 'date_of' | 'time_of') =>
+  within(screen.getByRole('group', { name: field })).getByLabelText(which) as HTMLInputElement;
+const enter = (field: string, value: string) => {
+  const [date, time] = value.split('T');
+  fireEvent.change(part(field, 'date_of'), { target: { value: date } });
+  fireEvent.blur(part(field, 'date_of'));
+  fireEvent.change(part(field, 'time_of'), { target: { value: time } });
+  fireEvent.blur(part(field, 'time_of'));
+};
+const shown = (field: string) => part(field, 'date_of').value + ' ' + part(field, 'time_of').value;
 const save = () => fireEvent.click(screen.getByText('save'));
 
 describe('filter rule period (dialog)', () => {
@@ -72,8 +80,8 @@ describe('filter rule period (dialog)', () => {
     fireEvent.click(toggle());
     expect(screen.getByText('period_hint')).toBeInTheDocument();
     // Berlin: CEST (+02:00) on 5 Oct, CET (+01:00) after the switch on 25 Oct.
-    fireEvent.change(startInput(), { target: { value: '2026-10-05T08:00' } });
-    fireEvent.change(endInput(), { target: { value: '2026-10-26T18:00' } });
+    enter('period_start', '2026-10-05T08:00');
+    enter('period_end', '2026-10-26T18:00');
     save();
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(saved()).toMatchObject({
@@ -85,7 +93,7 @@ describe('filter rule period (dialog)', () => {
   it('keeps the start open', () => {
     const { saved } = openModal({ rule: rule(), periodsSupported: true });
     fireEvent.click(toggle());
-    fireEvent.change(endInput(), { target: { value: '2026-10-16T18:00' } });
+    enter('period_end', '2026-10-16T18:00');
     save();
     expect(saved().activeUntil).toBe('2026-10-16T16:00:00.000Z');
     expect(saved().activeFrom).toBeUndefined();
@@ -94,7 +102,7 @@ describe('filter rule period (dialog)', () => {
   it('keeps the end open', () => {
     const { saved } = openModal({ rule: rule(), periodsSupported: true });
     fireEvent.click(toggle());
-    fireEvent.change(startInput(), { target: { value: '2026-10-05T08:00' } });
+    enter('period_start', '2026-10-05T08:00');
     save();
     expect(saved().activeFrom).toBe('2026-10-05T06:00:00.000Z');
     expect(saved().activeUntil).toBeUndefined();
@@ -108,13 +116,11 @@ describe('filter rule period (dialog)', () => {
     expect(screen.getByRole('alert').textContent).toBe('validation_period_empty');
   });
 
-  it('will not take a date without its time for an open end', () => {
+  it('will not take a time without its date for an open end', () => {
     const { onSave } = openModal({ rule: rule(), periodsSupported: true });
     fireEvent.click(toggle());
-    fireEvent.change(startInput(), { target: { value: '2026-10-05T08:00' } });
-    // A browser reads a field it holds half filled in as empty, often without
-    // an event; jsdom never holds one, so the field says so here.
-    Object.defineProperty(endInput(), 'validity', { value: { badInput: true }, configurable: true });
+    enter('period_start', '2026-10-05T08:00');
+    fireEvent.change(part('period_end', 'time_of'), { target: { value: '18:00' } });
     save();
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
@@ -123,32 +129,25 @@ describe('filter rule period (dialog)', () => {
   it('refuses a year it cannot store, rather than leave that end open', () => {
     const { onSave } = openModal({ rule: rule(), periodsSupported: true });
     fireEvent.click(toggle());
-    fireEvent.change(startInput(), { target: { value: '2026-10-05T08:00' } });
-    fireEvent.change(endInput(), { target: { value: '20266-10-16T18:00' } });
+    enter('period_start', '2026-10-05T08:00');
+    fireEvent.change(part('period_end', 'date_of'), { target: { value: '20266-10-16' } });
     save();
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
 
     // The last minute of 9999 in New York is year 10000 in UTC already.
     useSettingsStore.setState({ timeZone: 'America/New_York' });
-    fireEvent.change(endInput(), { target: { value: '9999-12-31T23:59' } });
+    enter('period_end', '9999-12-31T23:59');
     save();
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('validation_period_invalid');
   });
 
-  it('offers no year past 9999', () => {
-    openModal({ rule: rule(), periodsSupported: true });
-    fireEvent.click(toggle());
-    expect(startInput().max).toBe('9999-12-31T23:59');
-    expect(endInput().max).toBe('9999-12-31T23:59');
-  });
-
   it('refuses an end that is not after the start', () => {
     const { onSave } = openModal({ rule: rule(), periodsSupported: true });
     fireEvent.click(toggle());
-    fireEvent.change(startInput(), { target: { value: '2026-10-16T18:00' } });
-    fireEvent.change(endInput(), { target: { value: '2026-10-16T18:00' } });
+    enter('period_start', '2026-10-16T18:00');
+    enter('period_end', '2026-10-16T18:00');
     save();
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toBe('validation_period_order');
@@ -160,8 +159,8 @@ describe('filter rule period (dialog)', () => {
       periodsSupported: true,
     });
     expect(toggle().checked).toBe(true);
-    expect(startInput().value).toBe('2026-10-05T08:00');
-    expect(endInput().value).toBe('2026-10-26T18:00');
+    expect(shown('period_start')).toBe('05/10/2026 08:00');
+    expect(shown('period_end')).toBe('26/10/2026 18:00');
   });
 
   it('keeps a saved boundary exactly while it is left as shown', () => {
@@ -169,8 +168,8 @@ describe('filter rule period (dialog)', () => {
     // back, when 02:30 comes twice.
     const period = { activeFrom: '2026-10-05T06:00:30.000Z', activeUntil: '2026-10-25T00:30:00.000Z' };
     const { saved } = openModal({ rule: rule(period), periodsSupported: true });
-    expect(startInput().value).toBe('2026-10-05T08:00');
-    expect(endInput().value).toBe('2026-10-25T02:30');
+    expect(shown('period_start')).toBe('05/10/2026 08:00');
+    expect(shown('period_end')).toBe('25/10/2026 02:30');
     save();
     expect(saved()).toMatchObject(period);
   });
@@ -180,7 +179,7 @@ describe('filter rule period (dialog)', () => {
       rule: rule({ activeFrom: '2026-10-05T06:00:30.000Z', activeUntil: '2026-10-16T16:00:00.000Z' }),
       periodsSupported: true,
     });
-    fireEvent.change(endInput(), { target: { value: '2026-10-18T12:00' } });
+    enter('period_end', '2026-10-18T12:00');
     save();
     expect(saved()).toMatchObject({
       activeFrom: '2026-10-05T06:00:30.000Z',
@@ -210,7 +209,7 @@ describe('filter rule period (dialog)', () => {
     const previewMatches = vi.fn().mockResolvedValue({ items: [], total: 3, complete: true, inFolder: 1 });
     openModal({ initialRule: rule({ actions: [{ type: 'mark_read' }] }), periodsSupported: true, previewMatches, offerApplyToExisting: true });
     fireEvent.click(toggle());
-    fireEvent.change(startInput(), { target: { value: '2026-10-05T08:00' } });
+    enter('period_start', '2026-10-05T08:00');
     await waitFor(() => expect(previewMatches).toHaveBeenLastCalledWith(
       expect.objectContaining({ activeFrom: '2026-10-05T06:00:00.000Z', activeUntil: undefined }),
       expect.anything(),

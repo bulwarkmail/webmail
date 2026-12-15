@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { useSettingsStore } from "@/stores/settings-store";
 import { schedulePresets } from "@/lib/schedule-presets";
 import { cn } from "@/lib/cn";
@@ -130,17 +130,18 @@ export function ScheduleSendDialog({
           </button>
         ))}
       </div>
-      <Input
+      <DateTimeField
         ref={fieldRef}
-        type="datetime-local"
         aria-label={heading}
         aria-invalid={!!error}
         value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
+        defaultTime="08:00"
+        onChange={(next) => {
+          setValue(next);
           setError("");
         }}
-        className={cn(error && "border-destructive")}
+        dateClassName={cn(error && "border-destructive")}
+        timeClassName={cn(error && "border-destructive")}
       />
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     </Dialog>

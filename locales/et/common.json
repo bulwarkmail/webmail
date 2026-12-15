@@ -9107,5 +9107,11 @@
       "save": "Salvesta",
       "save_note": "Kasutajad saavad muudatuse 15 minuti jooksul"
     }
+  },
+  "date_field": {
+    "date": "Kuupäev",
+    "time": "Kellaaeg",
+    "date_of": "{field}: kuupäev",
+    "time_of": "{field}: kellaaeg"
   }
 }

@@ -9107,5 +9107,11 @@
       "save": "Mentés",
       "save_note": "A felhasználók 15 percen belül megkapják a módosítást"
     }
+  },
+  "date_field": {
+    "date": "Dátum",
+    "time": "Időpont",
+    "date_of": "{field}: dátum",
+    "time_of": "{field}: időpont"
   }
 }

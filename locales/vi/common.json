@@ -9119,5 +9119,11 @@
       "save": "Lưu",
       "save_note": "Người dùng nhận được thay đổi trong vòng 15 phút"
     }
+  },
+  "date_field": {
+    "date": "Ngày",
+    "time": "Giờ",
+    "date_of": "{field}: ngày",
+    "time_of": "{field}: giờ"
   }
 }

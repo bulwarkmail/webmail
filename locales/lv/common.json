@@ -9107,5 +9107,11 @@
       "save": "Saglabāt",
       "save_note": "Lietotāji saņems izmaiņas 15 minūšu laikā"
     }
+  },
+  "date_field": {
+    "date": "Datums",
+    "time": "Laiks",
+    "date_of": "{field}: datums",
+    "time_of": "{field}: laiks"
   }
 }

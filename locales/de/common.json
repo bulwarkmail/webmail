@@ -9107,5 +9107,11 @@
       "save": "Speichern",
       "save_note": "Benutzer erhalten die Änderung innerhalb von 15 Minuten"
     }
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "date_of": "{field}: Datum",
+    "time_of": "{field}: Uhrzeit"
   }
 }
