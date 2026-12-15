@@ -101,15 +101,18 @@ export async function syncOnce(opts?: { reason?: string }): Promise<{ ok: boolea
   let renewedText: string | null = null;
   if (answer.license && extractLicenseText(answer.license) !== state.license) {
     const fresh = await verifyLicense(answer.license);
+    // A post-quantum (BWL2) licence is never swapped back for an Ed25519-only (BWL1) one.
+    const downgrade = state.license.startsWith('BWL2.') && !extractLicenseText(answer.license).startsWith('BWL2.');
     if (
       fresh.ok
+      && !downgrade
       && fresh.license.id === current.license.id
       && Date.parse(fresh.license.issuedAt) >= Date.parse(current.license.issuedAt)
     ) {
       renewedText = extractLicenseText(answer.license);
     } else {
       logger.warn('license: the licence server sent a licence that was not taken', {
-        reason: fresh.ok ? 'other licence or older' : fresh.reason,
+        reason: !fresh.ok ? fresh.reason : downgrade ? 'BWL1 in place of BWL2' : 'other licence or older',
       });
     }
   }

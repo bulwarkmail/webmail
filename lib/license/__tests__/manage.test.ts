@@ -95,6 +95,22 @@ describe('BWL2 licences', () => {
     expect(calls[0].body.license_keys).toEqual(['2026-1', 'dev', 'dev-pq']);
     expect(stateFile().license).toBe(v2);
   });
+
+  it('never swaps an installed BWL2 licence for a BWL1 one, even a newer one', async () => {
+    const hybrid = await makeHybridSigner('dev-pq');
+    vi.stubEnv('BULWARK_LICENSE_PUBLIC_KEYS', `dev:${signer.key.publicKey},dev-pq:mldsa65-ed25519:${hybrid.key.publicKey}`);
+    const v2 = await signLicenseV2(hybrid);
+    answer = () => ({ json: { license: signLicense(signer, { issuedAt: '2027-12-01T00:00:00.000Z', validUntil: '2028-12-15T00:00:00.000Z' }) } });
+    const { installLicense, syncOnce } = await import('../manage');
+    await installLicense(v2);
+    expect(await syncOnce()).toEqual({ ok: true, renewed: false });
+    expect(stateFile().license).toBe(v2);
+    // A renewed BWL2 licence is taken.
+    const renewed = await signLicenseV2(hybrid, { issuedAt: '2027-12-01T00:00:00.000Z', validUntil: '2028-12-15T00:00:00.000Z' });
+    answer = () => ({ json: { license: renewed } });
+    expect(await syncOnce()).toEqual({ ok: true, renewed: true });
+    expect(stateFile().license).toBe(renewed);
+  });
 });
 
 describe('activateWithCode', () => {
