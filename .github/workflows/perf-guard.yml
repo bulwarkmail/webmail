@@ -41,7 +41,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/install-playwright-browser.sh chromium
 
       # The same bundler the Docker image uses, with the dev mock compiled in.
       - name: Build

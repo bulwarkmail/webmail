@@ -247,7 +247,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/install-playwright-browser.sh chromium
 
       # prepare.mjs prunes every test tree in the checkout; the E2E suite
       # lives under scripts/lite/smoke, which it leaves alone.
@@ -292,7 +292,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: bash scripts/install-playwright-browser.sh chromium
 
       - name: Build demo bundle
         env:

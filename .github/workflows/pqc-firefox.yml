@@ -50,7 +50,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps firefox
+        run: bash scripts/install-playwright-browser.sh firefox
 
       - name: Run privileged-frame signature check in Firefox
         env:
