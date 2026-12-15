@@ -166,6 +166,33 @@ describe('an address with a view (#1727)', () => {
     await waitFor(() => expect(useCalendarStore.getState().viewMode).toBe('month'));
     expect(JSON.parse(localStorage.getItem('calendar-storage')!).state.viewMode).toBe('week');
   });
+
+  const views = ['month', 'week', 'day', 'agenda'] as const;
+  describe.each([
+    ['a stored view', 'week'],
+    ['another stored view', 'month'],
+    ['no stored view', null],
+  ] as const)('on a direct load with %s', (_label, stored) => {
+    it.each(views)('opens /calendar/%s/<date> in that view and keeps it in the address', async (view) => {
+      setUp([makeEvent()], stored ?? 'month');
+      if (!stored) localStorage.removeItem('calendar-storage');
+      // A direct load: the session comes up after the page has rendered.
+      useAuthStore.setState({ isAuthenticated: false, client: null } as never);
+      window.history.replaceState(null, '', `/calendar/${view}/2027-02-10`);
+      const writes: string[] = [];
+      const original = History.prototype.replaceState;
+      vi.spyOn(window.history, 'replaceState').mockImplementation((d, u, url) => { writes.push(String(url)); original.call(window.history, d, u, url); });
+      render(<CalendarApp linkSegments={[view, '2027-02-10']} />);
+      await new Promise((r) => setTimeout(r, 0));
+      useAuthStore.setState({ isAuthenticated: true, client: client as never });
+      await waitFor(() => expect(useCalendarStore.getState().viewMode).toBe(view));
+      await waitFor(() => expect(window.location.pathname).toBe(`/calendar/${view}/2027-02-10`));
+      vi.restoreAllMocks();
+      // The address never shows another view or day on the way.
+      expect(writes.filter((url) => url !== `/calendar/${view}/2027-02-10`)).toEqual([]);
+      expect(sameDay(useCalendarStore.getState().selectedDate, 2027, 1, 10)).toBe(true);
+    });
+  });
 });
 
 describe('an event without a title (pim-p3-12)', () => {

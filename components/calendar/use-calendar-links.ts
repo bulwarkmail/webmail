@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback, useRef } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
@@ -74,6 +74,10 @@ export function useCalendarLinks(
   applyCalendarDeepLinkRef.current = applyCalendarDeepLink;
 
   const deepLinkHandledRef = useRef(false);
+  // The address is the link until it has been applied: written from the view
+  // before, it showed the stored view and today while the session came up,
+  // and the link was gone from the address.
+  const [linkApplied, setLinkApplied] = useState(false);
   useEffect(() => {
     if (deepLinkHandledRef.current) return;
     if (!isAuthenticated || !client) return;
@@ -83,6 +87,7 @@ export function useCalendarLinks(
     const segments = entry?.segments ?? [];
     const link = parseCalendarPath(segments, new URLSearchParams(entry?.search ?? window.location.search));
     deepLinkHandledRef.current = true;
+    setLinkApplied(true);
     if (!link) return;
     applyCalendarDeepLinkRef.current(link);
   }, [isAuthenticated, client, linkSegments, tasksSurface]);
@@ -116,10 +121,11 @@ export function useCalendarLinks(
     date: selectedDate,
     ...(showEventModal && editEvent ? calendarEventLinkState(editEvent, activeLocalAccountId) : {}),
   }));
+  const linkPathShown = tasksSurface || linkApplied ? calendarLinkPath : null;
   useDeepLinkUrl(
     isEmbedded
-      ? (isFocusedProTab ? calendarLinkPath : null)
-      : proInterfaceActive ? null : calendarLinkPath,
+      ? (isFocusedProTab ? linkPathShown : null)
+      : proInterfaceActive ? null : linkPathShown,
   );
 
   return { isFocusedProTab, isPaneScoped, inFront, mobileTaskEditorRef };
