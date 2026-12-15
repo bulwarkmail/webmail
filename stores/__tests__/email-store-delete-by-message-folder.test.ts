@@ -346,14 +346,17 @@ describe('for any mix of folders', () => {
   it.each([
     ['own Trash by role', 3, FOLDERS],
     ['no Trash role', 5, NO_TRASH_ROLE],
-  ] as const)('destroys exactly the messages whose every folder is their own account\'s Trash or Junk (%s)', async (_name, seed, ownFolders) => {
+  ] as const)('destroys exactly the messages whose every folder is their own account\'s Trash or Junk, and takes out or moves the rest (%s)', async (_name, seed, ownFolders) => {
     const next = random(seed);
-    useEmailStore.setState({ mailboxes: ownFolders, accountMailboxes: { 'me|d': GROUP } } as never);
     for (let round = 0; round < 80; round++) {
       sets = [];
       const settings = { deleteAction: pick(next, ['trash', 'trash-and-read', 'permanent']), permanentlyDeleteJunk: next() < 0.5 };
       useSettingsStore.setState(settings as never);
       const size = 1 + Math.floor(next() * 6);
+      // The list: one of the own folders, or every account's Trash or Junk.
+      const selected = pick(next, [...ownFolders.map((f) => f.id), '__unified_trash__', '__unified_junk__']);
+      const unifiedView = selected === '__unified_trash__' ? 'trash' : selected === '__unified_junk__' ? 'junk' : null;
+      useEmailStore.setState({ mailboxes: ownFolders, accountMailboxes: { 'me|d': GROUP, 'me|c': ownFolders } } as never);
       const emails = Array.from({ length: size }, (_, i) => {
         const group = next() < 0.4;
         const where = group ? GROUP_WHERE : OWN_WHERE;
@@ -363,14 +366,43 @@ describe('for any mix of folders', () => {
         // conversation rule's (which keeps drafts out of a whole ticked row).
         return {
           ...message(`m${round}-${i}`, 'inbox'), threadId: `t${round}-${i}`, mailboxIds,
-          ...(group ? { sourceClientAccountId: 'me', sourceAccountId: 'd' } : {}),
+          ...(group ? { sourceClientAccountId: 'me', sourceAccountId: 'd' } : unifiedView ? { sourceClientAccountId: 'me', sourceAccountId: 'c' } : {}),
         } as Email;
       });
-      view(pick(next, ownFolders).id, emails);
+      if (unifiedView) {
+        useEmailStore.setState({
+          isUnifiedView: true, unifiedRole: unifiedView, selectedMailbox: selected,
+          emails, selectedEmailKeys: new Set(emails.map(emailKeyFor)), searchQuery: '', searchMailboxId: '',
+        } as never);
+      } else {
+        useEmailStore.setState({ isUnifiedView: false, unifiedRole: null } as never);
+        view(selected, emails);
+      }
       await useEmailStore.getState().batchDelete(client);
-      const expected = emails.filter((e) => destroys(e, ownFolders, settings)).map((e) => `${e.sourceAccountId ?? 'c'}:${e.id}`).sort();
-      const got = sets.flatMap((s) => (s.destroy ?? []).map((id) => `${s.accountId}:${id}`)).sort();
-      expect(got, `round ${round} (${JSON.stringify(settings)}): ${JSON.stringify(emails.map((e) => [e.sourceAccountId ?? 'c', Object.keys(e.mailboxIds)]))}`).toEqual(expected);
+      // What happens to each: destroyed, taken out of the Trash or Junk on
+      // screen (its own, in a unified view), or moved to its account's Trash.
+      const raw = (f: Mailbox) => f.originalId ?? f.id;
+      const expected = emails.map((e) => {
+        const acc = e.sourceAccountId === 'd' ? 'd' : 'c';
+        if (destroys(e, ownFolders, settings)) return `${acc}:${e.id}:destroyed`;
+        const own = acc === 'd' ? GROUP : ownFolders;
+        const ids = Object.keys(e.mailboxIds);
+        const shown = unifiedView
+          ? own.find((f) => f.role === unifiedView && e.mailboxIds[raw(f)])
+          : acc === 'c' ? own.find((f) => f.id === selected && e.mailboxIds[raw(f)]) : undefined;
+        if (settings.deleteAction !== 'permanent' && shown && ids.length > 1 && (shown.role === 'trash' || (shown.role === 'junk' && settings.permanentlyDeleteJunk))) return `${acc}:${e.id}:out:${raw(shown)}`;
+        return `${acc}:${e.id}:trash`;
+      }).sort();
+      const got = sets.flatMap((s) => [
+        ...(s.destroy ?? []).map((id) => `${s.accountId}:${id}:destroyed`),
+        ...Object.entries(s.update ?? {}).flatMap(([id, patch]) => {
+          const p = patch as Record<string, unknown>;
+          const out = Object.keys(p).filter((k) => k.startsWith('mailboxIds/') && p[k] === null).map((k) => `${s.accountId}:${id}:out:${k.slice('mailboxIds/'.length)}`);
+          const to = p.mailboxIds as Record<string, boolean> | undefined;
+          return [...out, ...(to && (to.trash || to.dtrash) ? [`${s.accountId}:${id}:trash`] : [])];
+        }),
+      ]).sort();
+      expect(got, `round ${round} ${selected} (${JSON.stringify(settings)}): ${JSON.stringify(emails.map((e) => [e.sourceAccountId ?? 'c', Object.keys(e.mailboxIds)]))}`).toEqual(expected);
     }
   });
 });

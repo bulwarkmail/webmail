@@ -167,9 +167,15 @@ export function folderToLeave(email: Pick<Email, 'id' | 'mailboxIds'>, folders: 
   return destroys() ? undefined : shown;
 }
 
-/** folderToLeave for a listed message in the view on screen: its own account's folders in a view of every account, else the list's. */
+/**
+ * folderToLeave for a listed message in the view on screen, among its own
+ * account's folders: a folder id of another account (a group's, whose server
+ * ids repeat the own ones) is never the one it leaves.
+ */
 export function folderToLeaveOnDelete(email: Email, client: IJMAPClient, view: LeaveView = currentLeaveView()): Mailbox | undefined {
-  const folders = view.unifiedRole ? (destroyingFoldersOf(email, client)?.mailboxes ?? []) : resolveActionMailboxes();
+  const own = destroyingFoldersOf(email, client);
+  if (!own) return undefined;
+  const folders = own.mailboxes.filter((mb) => (own.accountId ? mb.accountId === own.accountId : !mb.isShared));
   return folderToLeave(email, folders, view, () => deleteDestroys(email, client));
 }
 
