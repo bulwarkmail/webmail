@@ -241,6 +241,11 @@ export function MvTopBar({
             onSubmit={search.onSubmit}
             onClear={search.onClear}
             onSelectContact={search.onSelectContact}
+            onEscape={() => {
+              if (!search.filtersOpen) return false;
+              search.onToggleFilters();
+              return true;
+            }}
             disabled={search.disabled}
             placeholder={t("search_placeholder")}
           />

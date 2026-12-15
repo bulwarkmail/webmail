@@ -144,6 +144,11 @@ export function renderMailSearchBar({
               autoFocus={isMobile && mobileSearchOpen}
               onSubmit={(query) => { handleSearch(query); setMobileSearchOpen(false); }}
               onClear={() => { handleClearSearch(); setMobileSearchOpen(false); }}
+              onEscape={() => {
+                if (!isAdvancedSearchOpen) return false;
+                toggleAdvancedSearch();
+                return true;
+              }}
               onSelectContact={(contact, field) => {
                 handleSelectContactSuggestion(contact, field);
                 setMobileSearchOpen(false);
