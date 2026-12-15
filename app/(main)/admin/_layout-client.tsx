@@ -160,7 +160,8 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!authenticated) return;
     let cancelled = false;
-    apiFetch('/api/setup/status')
+    // Not /api/setup/status: once setup is done the proxy answers 404 there.
+    apiFetch('/api/admin/auth')
       .then(res => (res.ok ? res.json() : null))
       .then(data => { if (!cancelled) setConfigReadOnly(data?.readOnly === true); })
       .catch(() => {});

@@ -39,13 +39,12 @@ export function AuthPage() {
   const [setupSignIn, setSetupSignIn] = useState<{ signedIn: boolean; username?: string } | null>(null);
 
   useEffect(() => {
-    apiFetch('/api/setup/status')
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => setConfigReadOnly(data?.readOnly === true))
-      .catch(() => {});
     apiFetch('/api/admin/auth')
       .then(res => (res.ok ? res.json() : null))
-      .then(data => setLastLogin(typeof data?.lastLogin === 'string' ? data.lastLogin : null))
+      .then(data => {
+        setLastLogin(typeof data?.lastLogin === 'string' ? data.lastLogin : null);
+        setConfigReadOnly(data?.readOnly === true);
+      })
       .catch(() => {});
     const checkSignIn = () => {
       apiFetch('/api/admin/oauth/setup')

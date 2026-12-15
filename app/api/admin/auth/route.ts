@@ -8,6 +8,7 @@ import { auditLog } from '@/lib/admin/audit';
 import { logger } from '@/lib/logger';
 import { getStalwartCredentials, type StalwartCredentials } from '@/lib/stalwart/credentials';
 import { configManager } from '@/lib/admin/config-manager';
+import { isConfigReadOnly } from '@/lib/admin/paths';
 import { grantsAdminAccess, normalizeUrl } from '@/lib/admin/jmap-servers';
 import { getStalwartAdminAccessMode, type StalwartAdminAccessMode } from '@/lib/admin/stalwart-admin-access';
 import { isStoreUnavailable } from '@/lib/admin/admin-store';
@@ -502,6 +503,8 @@ export async function GET(request: NextRequest) {
       ...(result.payload.name ? { signedInAs: result.payload.name } : {}),
       lastLogin: meta?.lastLogin,
       passwordChangedAt: meta?.passwordChangedAt,
+      // ADMIN_CONFIG_READONLY: the panel says up front that nothing can be saved (#1249).
+      readOnly: isConfigReadOnly(),
     }, {
       headers: { 'Cache-Control': 'no-store' },
     });
