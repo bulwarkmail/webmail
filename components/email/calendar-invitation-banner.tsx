@@ -482,9 +482,9 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     || !supportsCalendar
   );
 
-  // The reader's notice row (ReaderNotice): the icon plain, the banner's
-  // title as the notice's name, the actions after the text. Folded away, the
-  // whole row opens it.
+  // The reader's notice row (ReaderNotice): the icon plain, the event and
+  // what kind of message it is as the notice's name, the buttons under the
+  // details, as they always were. Folded away, the whole row opens it.
   const collapsedRow = isCollapsed ? {
     onClick: () => setIsCollapsed(false),
     onKeyDown: (e: { key: string; preventDefault: () => void }) => {
@@ -501,16 +501,8 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     <ReaderNotice
       icon={isCancellation ? CalendarX : CalendarEventIcon}
       tone={isCancellation ? 'muted' : 'foreground'}
-      label={bannerTitle}
+      label={summary?.title ? `${bannerTitle}: ${summary.title}` : bannerTitle}
       rootProps={{ className: cn('rounded-md transition-colors', isCollapsed && 'cursor-pointer hover:bg-muted/50'), ...collapsedRow }}
-      actions={renderInvitationActions({
-        allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp,
-        existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
-        handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
-        parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
-        showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
-        viewActionLabel,
-      })}
     >
       {/* When and where, for the printout of this message: its print copy has no card. */}
       {summary && (
@@ -537,6 +529,8 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
             )}>
               {summary?.title || bannerTitle}
             </h3>
+            {/* What kind of message it is, folded away too. */}
+            {summary?.title && <div className="text-xs text-muted-foreground">{bannerTitle}</div>}
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -566,6 +560,14 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
           currentRsvp, declinedInfo, existingEvent, formatSchedule, hasStatusPills, myParticipant, parsedEvent,
           participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries,
           trustAssessment, trustMessage, userIsOptional, userIsOrganizer,
+        })}
+        {renderInvitationActions({
+          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp,
+          existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
+          handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
+          parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
+          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
+          viewActionLabel,
         })}
       </div>
     </ReaderNotice>

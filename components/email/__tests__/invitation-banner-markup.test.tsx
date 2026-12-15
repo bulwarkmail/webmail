@@ -311,6 +311,24 @@ describe('invitation banner markup', () => {
     expect(markup(container.firstElementChild)).toMatchSnapshot();
   });
 
+  // Folded, the row read only "Planning expand": what kind of message it is
+  // had moved into the row's aria-label. And the answer buttons sat to the
+  // right of the details on a wide reader instead of under them.
+  it('says what it is, folded too, and keeps its buttons under the details', async () => {
+    mocks.clientMock.parseCalendarEvents.mockResolvedValue([invite()]);
+    const container = await shown(mail('REQUEST'));
+    const accept = await screen.findByText('Accept');
+    const details = screen.getByTestId('invitation-when');
+    const column = details.closest('.space-y-2') as HTMLElement;
+    expect(column.contains(accept)).toBe(true);
+    expect(details.compareDocumentPosition(accept) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByText('collapse'));
+    const row = container.querySelector('[role="button"]') as HTMLElement;
+    expect(row.textContent).toContain('Calendar Invitation');
+    expect(row.textContent).toContain('Planning');
+    expect(row.getAttribute('aria-label')).toBe('Calendar Invitation: Planning');
+  });
+
   it('says when the file cannot be read', async () => {
     mocks.clientMock.parseCalendarEvents.mockRejectedValue(new Error('not a calendar'));
     expect(markup((await shown(mail('REQUEST'))).firstElementChild)).toMatchSnapshot();
