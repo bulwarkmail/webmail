@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Email } from "@/lib/jmap/types";
+import { emailKeyFor } from "@/lib/thread-utils";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { EmailBlobContext } from "@/stores/email/types";
 import type { AttachmentInfo, AttachmentPreview } from "@/lib/plugin-types";
@@ -63,7 +64,12 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     stripDiacritics: filenameStripDiacritics,
     collapseSeparators: filenameCollapseSeparators,
   }), [attachmentDownloadTemplate, filenameSpaceReplacement, filenameLowercase, filenameStripDiacritics, filenameCollapseSeparators]);
-  const [isDownloadingAll, setIsDownloadingAll] = useState(false);
+  // The reader stays mounted from message to message: a zip or folder save
+  // in progress belongs to the message it was started on, and the next
+  // message's buttons stay free.
+  const shownKey = email ? emailKeyFor(email) : '';
+  const [downloadingFor, setDownloadingFor] = useState<string | null>(null);
+  const isDownloadingAll = downloadingFor !== null && downloadingFor === shownKey;
 
   const resolveAttachmentName = useCallback(
     (attachment: EffectiveAttachment) => {
@@ -210,7 +216,8 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
   const handleDownloadAllAttachments = useCallback(async () => {
     if (isDownloadingAll || attachments.length === 0) return;
     if (!downloadAllowed('attachment', email)) return;
-    setIsDownloadingAll(true);
+    const key = shownKey;
+    setDownloadingFor(key);
     try {
       const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
@@ -245,9 +252,9 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       console.error('Failed to download attachments:', error);
       toast.error(tFiles('download_error'));
     } finally {
-      setIsDownloadingAll(false);
+      setDownloadingFor((now) => (now === key ? null : now));
     }
-  }, [isDownloadingAll, attachments, readAttachmentContent, email, t, tFiles]);
+  }, [isDownloadingAll, attachments, readAttachmentContent, email, shownKey, t, tFiles]);
 
   // Save every attachment into a folder the user picks. These writes don't
   // pass saveBlobAs, so the device policy is asked here: before the picker,
@@ -262,7 +269,8 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       if (!isPickerCancelled(error)) void handleDownloadAllAttachments();
       return;
     }
-    setIsDownloadingAll(true);
+    const key = shownKey;
+    setDownloadingFor(key);
     try {
       const result = await saveFilesToFolder(
         folder,
@@ -281,9 +289,9 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
         toast.error(tWindows('save_failed', { folder: result.folder }));
       }
     } finally {
-      setIsDownloadingAll(false);
+      setDownloadingFor((now) => (now === key ? null : now));
     }
-  }, [isDownloadingAll, attachments, readAttachmentContent, handleDownloadAllAttachments, email, tWindows]);
+  }, [isDownloadingAll, attachments, readAttachmentContent, handleDownloadAllAttachments, email, shownKey, tWindows]);
 
   return {
     resolveName: resolveAttachmentName,
