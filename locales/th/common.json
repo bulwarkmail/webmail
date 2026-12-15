@@ -2408,6 +2408,7 @@
     },
     "mv_position": "{index} จาก {total}",
     "copy": "คัดลอก",
+    "quick_reply_saved_to_drafts": "ยังไม่ได้ส่ง บันทึกไว้ในฉบับร่างแล้ว",
     "contact_added": "เพิ่มผู้ติดต่อแล้ว",
     "save_to_files": {
       "title": "บันทึกลงไฟล์",

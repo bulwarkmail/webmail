@@ -45,7 +45,6 @@ import { useQuietState } from "@/hooks/use-quiet-state";
 import { rememberedTrashOrigin } from "@/lib/trash-origin";
 import { type MessageActionEntry, type MessageActionKey, type MessageActionOptions } from "./message-actions";
 import { useMessageActionShortcut } from "./message-action-shortcuts";
-import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
 import { PhishingMarkBanner } from "./phishing-mark-banner";
 import { OwnResponseBanner, hasOwnResponse } from "./own-response-banner";
 import { turnOffLinks } from "@/lib/phishing-links";
@@ -215,9 +214,11 @@ export interface EmailViewerProps {
   /** Resolves false when nothing was sent (the user went back), so the text stays. */
   /** `composerId`: the id plugins know the quick reply by, for its send checks. */
   /** `identityId`: the identity a plugin picked for it (onSelectReplyIdentity). */
-  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string }) => Promise<boolean | void>;
+  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
   /** Keeps the typed quick reply as a draft before an automatic sign-out (lib/compose-flush-registry.ts). */
-  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string }) => Promise<void>;
+  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>;
+  /** Opens a reply draft saved from a quick reply that did not go out. */
+  onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
   onMarkAsSpam?: () => void;
   onUndoSpam?: () => void;
   onMoveToMailbox?: (mailboxId: string) => void;
@@ -348,6 +349,7 @@ export function EmailViewer({
   onDownloadAttachment,
   onQuickReply,
   onSaveQuickReplyDraft,
+  onOpenQuickReplyDraft,
   onMarkAsSpam,
   onUndoSpam,
   onMoveToMailbox,
@@ -659,9 +661,9 @@ export function EmailViewer({
   const [allowExternalContent, setAllowExternalContent] = useState(false);
   // The quick reply under the message: its text, the identity it goes out
   // from, sending, and its draft when the user is signed out.
-  const quickReply = useQuickReply({ email, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft });
+  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft });
   const {
-    setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, inputRef: quickReplyRef, boxRef: quickReplyBoxRef,
+    setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
   } = quickReply;
   const [showSourceModal, setShowSourceModal] = useQuietState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useQuietState(false);
@@ -842,8 +844,6 @@ export function EmailViewer({
   useEffect(() => {
     // 'allow' = always allow, 'block' = always block, 'ask' = user decides per email
     setAllowExternalContent(externalContentPolicy === 'allow');
-    setQuickReplyText("");
-    setIsQuickReplyFocused(false);
     setShowSourceModal(false);
     setEmailViewDarkOverride(null);
     setPlainViewOverride(null);
@@ -852,22 +852,17 @@ export function EmailViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email?.id, externalContentPolicy]);
 
-  // Undo send on a quick reply puts its text back here, where it was
-  // written (mail-p2-8). After the reset above, which runs on the same open.
-  const quickReplyRestoreWaiting = useQuickReplyRestoreStore((s) => !!email && s.pending?.emailId === email.id);
+  // The quick reply box belongs to the open message as it was when it
+  // opened (useQuickReply's key), not to its bare id: the same id in another
+  // account of the login (a shared mailbox, the unified inbox) is another
+  // message, and text typed under one must not be sendable under the other.
+  // A search or another folder browsed under the open message changes
+  // nothing. An Undo or a send that ends later puts its text back through
+  // the box itself (lib/quick-reply-boxes.ts).
   useEffect(() => {
-    if (!quickReplyRestoreWaiting || !email) return;
-    const text = useQuickReplyRestoreStore.getState().take(email.id);
-    if (text === null) return;
-    setQuickReplyText(text);
-    setIsQuickReplyFocused(true);
-    requestAnimationFrame(() => {
-      const box = quickReplyRef.current;
-      if (!box) return;
-      box.focus();
-      box.setSelectionRange(box.value.length, box.value.length);
-    });
-  }, [quickReplyRestoreWaiting, email, setIsQuickReplyFocused, setQuickReplyText, quickReplyRef]);
+    setQuickReplyText("");
+    setIsQuickReplyFocused(false);
+  }, [quickReply.key, setQuickReplyText, setIsQuickReplyFocused]);
 
   const { urls: cidBlobUrls, parts: cidBlobParts } = useCidBlobUrls(blobClient, blobAccountId, email?.id, email?.attachments, pluginRenderedAttachments);
 

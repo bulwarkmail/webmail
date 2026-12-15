@@ -1083,6 +1083,7 @@
     "plugin_panel_hide": "Amaga el tauler del connector",
     "plugin_panel": "Tauler del connector",
     "copy": "Copia",
+    "quick_reply_saved_to_drafts": "No s'ha enviat. S'ha desat a Esborranys.",
     "contact_added": "S'ha afegit el contacte",
     "save_to_files": {
       "title": "Desa a Fitxers",

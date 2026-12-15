@@ -731,10 +731,12 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   }, [handleReply]);
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string }) => {
-    if (!client || !email) return;
-    await saveQuickReplyDraft({
-      client, email, identities, body, replyPrefix: t('email_composer.prefix.reply'),
+  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string }): Promise<string | void> => {
+    // A reply that did not go out names the message it answers (`email`).
+    const answered = extra?.email ?? email;
+    if (!client || !answered || !body.trim()) return;
+    return saveQuickReplyDraft({
+      client, email: answered, identities, body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId,
     });
   }, [client, email, identities, t]);

@@ -1083,6 +1083,7 @@
     "plugin_panel_hide": "Ocultar el panel del complemento",
     "plugin_panel": "Panel del complemento",
     "copy": "Copiar",
+    "quick_reply_saved_to_drafts": "No enviado. Guardado en Borradores.",
     "contact_added": "Contacto añadido",
     "save_to_files": {
       "title": "Guardar en Archivos",

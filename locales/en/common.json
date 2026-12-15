@@ -1080,6 +1080,7 @@
     },
     "mv_position": "{index} of {total}",
     "copy": "Copy",
+    "quick_reply_saved_to_drafts": "Not sent. Saved to Drafts.",
     "contact_added": "Contact added",
     "save_to_files": {
       "title": "Save to Files",

@@ -1080,6 +1080,7 @@
     },
     "mv_position": "{index} από {total}",
     "copy": "Αντιγραφή",
+    "quick_reply_saved_to_drafts": "Δεν στάλθηκε. Αποθηκεύτηκε στα Πρόχειρα.",
     "contact_added": "Η επαφή προστέθηκε",
     "save_to_files": {
       "title": "Αποθήκευση στα Αρχεία",

@@ -1083,6 +1083,7 @@
     "plugin_panel_hide": "Скрыть панель плагина",
     "plugin_panel": "Панель плагина",
     "copy": "Копировать",
+    "quick_reply_saved_to_drafts": "Не отправлено. Сохранено в черновиках.",
     "contact_added": "Контакт добавлен",
     "save_to_files": {
       "title": "Сохранить в «Файлы»",

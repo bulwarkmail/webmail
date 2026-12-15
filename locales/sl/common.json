@@ -1080,6 +1080,7 @@
     },
     "mv_position": "{index} od {total}",
     "copy": "Kopiraj",
+    "quick_reply_saved_to_drafts": "Ni poslano. Shranjeno med osnutke.",
     "contact_added": "Stik je dodan",
     "save_to_files": {
       "title": "Shrani v Datoteke",

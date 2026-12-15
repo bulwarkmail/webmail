@@ -8,7 +8,6 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
-import { useQuickReplyRestoreStore } from '@/stores/quick-reply-restore-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
@@ -26,18 +25,30 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
     return <Suspense fallback={null}><Component {...props} /></Suspense>;
   };
 } }));
-type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string) => Promise<boolean | void>; onReply?: () => void };
+type ViewerProps = { mvConversation?: { id: string; isScheduled?: boolean }[]; onQuickReply?: (body: string, extra?: { quickReplyKey?: string }) => Promise<boolean | void>; onReply?: () => void; onSaveQuickReplyDraft?: (body: string, extra?: { email?: unknown; login?: string }) => Promise<string | void> };
+// The reader's quick reply box, as lib/quick-reply-boxes.ts sees it.
+const quickBox = vi.hoisted(() => ({ key: 'm1-box', text: '', open: true }));
+// A quick reply that did not go out, saved by the reader after it moved on (useQuickReply).
+const savedReply = vi.hoisted(() => ({ text: 'Count me in', login: 'login-b', id: null as string | null | undefined }));
 vi.mock('@/components/email/thread-conversation-view', () => ({}));
-vi.mock('@/components/email/email-viewer', () => ({
-  EmailViewer: ({ mvConversation, onQuickReply, onReply }: ViewerProps) => (
-    <div>
-      <div data-testid="reader">{mvConversation ? mvConversation.map((e) => e.id).join(',') : 'no conversation'}</div>
-      <div data-testid="reader-scheduled">{(mvConversation ?? []).filter((e) => e.isScheduled).map((e) => e.id).join(',')}</div>
-      <button type="button" onClick={() => void onQuickReply?.('Thanks, see you there')}>quick send</button>
-      <button type="button" onClick={() => onReply?.()}>reply</button>
-    </div>
-  ),
-}));
+vi.mock('@/components/email/email-viewer', async () => {
+  const { useEffect } = await import('react');
+  const { registerQuickReplyBox } = await import('@/lib/quick-reply-boxes');
+  return {
+    EmailViewer: ({ mvConversation, onQuickReply, onReply, onSaveQuickReplyDraft }: ViewerProps) => {
+      useEffect(() => (quickBox.open ? registerQuickReplyBox({ key: () => quickBox.key, text: () => quickBox.text, put: (text) => { quickBox.text = text; } }) : undefined), []);
+      return (
+        <div>
+          <div data-testid="reader">{mvConversation ? mvConversation.map((e) => e.id).join(',') : 'no conversation'}</div>
+          <div data-testid="reader-scheduled">{(mvConversation ?? []).filter((e) => e.isScheduled).map((e) => e.id).join(',')}</div>
+          <button type="button" onClick={() => void onQuickReply?.('Thanks, see you there', { quickReplyKey: quickBox.key })}>quick send</button>
+          <button type="button" onClick={() => onReply?.()}>reply</button>
+          <button type="button" onClick={() => void onSaveQuickReplyDraft?.(savedReply.text, { email: { id: 'm1', subject: 'Plans', from: [{ email: 'ben@example.org' }], to: [{ email: 'a@example.org' }], messageId: ['m1@example.org'] }, login: savedReply.login }).then((id) => { savedReply.id = id ?? null; })}>save unsent reply</button>
+        </div>
+      );
+    },
+  };
+});
 type ComposerProps = {
   mode: string;
   initialData?: { draftId?: string | null; body?: string } | null;
@@ -71,7 +82,7 @@ vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Mail' }), getCachedConfig: () => null }));
 vi.mock('@/hooks/use-identity-sync', () => ({ useIdentitySync: () => {} }));
-vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [] }));
+vi.mock('@/hooks/use-pro-multi-account-identities', () => ({ useProMultiAccountIdentities: () => [], cachedIdentitiesForAccount: () => undefined }));
 vi.mock('@/hooks/use-pro-multi-account-mailboxes', () => ({ useProMultiAccountMailboxes: () => {} }));
 vi.mock('@/hooks/use-wopi-status', () => ({ useWopiStatus: () => null, canWopiOpen: () => false }));
 vi.mock('@/hooks/use-browser-navigation', () => ({ useBrowserNavigation: () => {} }));
@@ -108,7 +119,8 @@ beforeEach(() => {
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   useToastStore.setState({ toasts: [] });
-  useQuickReplyRestoreStore.setState({ pending: null });
+  Object.assign(quickBox, { key: 'm1-box', text: '', open: true });
+  Object.assign(savedReply, { text: 'Count me in', login: 'login-b', id: undefined });
   clearAllHooks();
   forgetEmailPrefetches();
   folders = [mailbox('inbox', 'inbox'), mailbox('sent', 'sent', 51), mailbox('drafts', 'drafts')];
@@ -190,9 +202,36 @@ describe('a quick reply in its Undo window', () => {
     await act(async () => { undo.action!.onClick(); });
     await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
     await waitFor(() => expect(reader).toHaveTextContent(/^m0,m1$/));
-    await waitFor(() => expect(useQuickReplyRestoreStore.getState().pending).toEqual({ emailId: 'm1', text: 'Thanks, see you there' }));
+    // Back in the box of the message it answered, and the draft the undone send left goes.
+    await waitFor(() => expect(quickBox.text).toBe('Thanks, see you there'));
     expect(client.deleteEmail).toHaveBeenCalledWith('sent-1', undefined);
     expect(markEmailKeyword).not.toHaveBeenCalled();
+  });
+
+  it('Undo after the reader moved on: the reply stays a draft, the notice says so and opens it', async () => {
+    render(<MailApp />);
+    const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
+    await waitFor(() => expect(reader).toHaveTextContent('m0,m1'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'quick send' }));
+    await waitFor(() => expect(sendEmail).toHaveBeenCalled());
+    const undo = await waitFor(() => {
+      const toast = useToastStore.getState().toasts.find((t) => t.action);
+      expect(toast).toBeTruthy();
+      return toast!;
+    });
+    // The box on screen is now under another message.
+    quickBox.key = 'm7-box';
+    await act(async () => { undo.action!.onClick(); });
+    await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
+    const notice = await waitFor(() => {
+      const found = useToastStore.getState().toasts.find((t) => t.title === 'email_viewer.quick_reply_saved_to_drafts');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    expect(notice.action?.label).toBe('compose_dock.open_draft');
+    expect(quickBox.text).toBe('');
+    expect(client.deleteEmail).not.toHaveBeenCalled();
   });
 
   it('brings an undone reply back into the dock, as it was', async () => {
@@ -222,6 +261,38 @@ describe('a quick reply in its Undo window', () => {
 
 // mail-p3 (p2-1 left over): after "Sent" the reply's card kept a scheduled
 // clock for about 15 s, Scheduled counted 1, and the row's count lagged.
+describe('a quick reply saved as a draft after the reader moved on', () => {
+  const clientB = { getAccountId: () => 'acc-b', createDraft: vi.fn() };
+  beforeEach(() => {
+    clientB.createDraft = vi.fn().mockResolvedValue('draft-b');
+    client.createDraft = vi.fn().mockResolvedValue('draft-a');
+    useAuthStore.setState({ getClientForAccount: (id: string) => (id === 'login-a' ? client : id === 'login-b' ? clientB : undefined) as never });
+  });
+
+  it('goes to Drafts of the login it was written under, as a reply, and hands back the draft', async () => {
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'save unsent reply' }));
+    await waitFor(() => expect(savedReply.id).toBe('draft-b'));
+    expect(client.createDraft).not.toHaveBeenCalled();
+    const [to, subject, body, , , , , , , , , inReplyTo] = clientB.createDraft.mock.calls[0];
+    expect(to).toEqual(['ben@example.org']);
+    expect(subject).toMatch(/Plans$/);
+    expect(body).toBe('Count me in');
+    expect(inReplyTo).toEqual(['m1@example.org']);
+  });
+
+  it('never saves an empty or blank text', async () => {
+    savedReply.text = ' \n\t ';
+    render(<MailApp />);
+    await screen.findByTestId('reader', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'save unsent reply' }));
+    await waitFor(() => expect(savedReply.id).toBeNull());
+    expect(clientB.createDraft).not.toHaveBeenCalled();
+    expect(client.createDraft).not.toHaveBeenCalled();
+  });
+});
+
 describe('a quick reply once the server has it', () => {
   it('shows no scheduled clock, counts in its row, and leaves Scheduled once its time has come', async () => {
     render(<MailApp />);

@@ -1083,6 +1083,7 @@
     "plugin_panel_hide": "Nascondi il pannello del plugin",
     "plugin_panel": "Pannello del plugin",
     "copy": "Copia",
+    "quick_reply_saved_to_drafts": "Non inviato. Salvato nelle bozze.",
     "contact_added": "Contatto aggiunto",
     "save_to_files": {
       "title": "Salva in File",

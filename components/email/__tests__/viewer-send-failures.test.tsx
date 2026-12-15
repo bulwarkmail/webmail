@@ -108,7 +108,7 @@ describe('viewer send failures', () => {
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('submission_quota'));
-    expect(onQuickReply).toHaveBeenCalledWith('Thanks!', { composerId: expect.any(String) });
+    expect(onQuickReply).toHaveBeenCalledWith('Thanks!', { composerId: expect.any(String), quickReplyKey: expect.any(String) });
     expect((box as HTMLTextAreaElement).value).toBe('Thanks!');
   });
 
@@ -448,6 +448,141 @@ describe('a quick reply still on its way when the reader moves to the next messa
     expect((screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement).value).toBe('For the second one');
     fireEvent.keyDown(screen.getByPlaceholderText('quick_reply_to'), { key: 'Enter', ctrlKey: true });
     await waitFor(() => expect(onQuickReply).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('a quick reply whose send fails', () => {
+  const clientA = { getAccountId: () => 'acc-a' };
+  const box = () => screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement;
+  let save: ReturnType<typeof vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>>;
+  let openDraft: ReturnType<typeof vi.fn<(draftId: string, login: string) => void>>;
+  beforeEach(() => {
+    useAuthStore.setState({ isAuthenticated: true, activeAccountId: 'login-a', getClientForAccount: (id: string) => (id === 'login-a' ? clientA : undefined) } as never);
+    save = vi.fn<(body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>>().mockResolvedValue('draft-1');
+    openDraft = vi.fn<(draftId: string, login: string) => void>();
+  });
+  afterEach(() => {
+    useAuthStore.setState({ isAuthenticated: false, activeAccountId: null, getClientForAccount: () => undefined } as never);
+    useEmailStore.setState({ mailboxes: [], selectedMailbox: '', searchQuery: '' } as never);
+  });
+  const setUp = async (first: Email = makeEmail(), text = 'Count me in') => {
+    let fail: (error: Error) => void = () => {};
+    const onQuickReply = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox', onQuickReply, onSaveQuickReplyDraft: save, onOpenQuickReplyDraft: openDraft };
+    const view = render(<EmailViewer email={first} {...props} />);
+    fireEvent.change(box(), { target: { value: text } });
+    fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(onQuickReply).toHaveBeenCalledOnce());
+    const failNow = async () => { await act(async () => { fail(new SubmissionQuotaError(QUOTA, true)); await new Promise((r) => setTimeout(r, 20)); }); };
+    const show = (email: Email) => view.rerender(<EmailViewer email={email} {...props} />);
+    return { failNow, show };
+  };
+  const lastNotice = () => {
+    const call = toastError.mock.calls.at(-1)!;
+    return { title: call[0], options: call[1] as { message?: string; action?: { label: string; onClick: () => void } } };
+  };
+
+  it('never left: the text stays in the box, the notice says why, nothing is saved', async () => {
+    const { failNow } = await setUp();
+    await failNow();
+    expect(box().value).toBe('Count me in');
+    expect(toastError).toHaveBeenLastCalledWith('submission_quota');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('left and came back to an empty box: the text goes back into it, nothing is saved', async () => {
+    const { failNow, show } = await setUp();
+    show(makeEmail({ id: 'e2' }));
+    show(makeEmail());
+    expect(box().value).toBe('');
+    await failNow();
+    expect(box().value).toBe('Count me in');
+    expect(toastError).toHaveBeenLastCalledWith('submission_quota');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('came back and typed: the new text stays, the failed one is saved as a draft reply, with a way to open it', async () => {
+    const { failNow, show } = await setUp();
+    show(makeEmail({ id: 'e2' }));
+    show(makeEmail());
+    fireEvent.change(box(), { target: { value: 'Something new' } });
+    await failNow();
+    expect(box().value).toBe('Something new');
+    expect(save).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledWith('Count me in', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+    const notice = lastNotice();
+    expect(notice.title).toBe('quick_reply_saved_to_drafts');
+    expect(notice.options.message).toBe('submission_quota');
+    expect(notice.options.action!.label).toBe('open_draft');
+    notice.options.action!.onClick();
+    expect(openDraft).toHaveBeenCalledWith('draft-1', 'login-a');
+  });
+
+  it('moved on: the next message keeps its own text and the reply is saved as a draft to its own message', async () => {
+    const { failNow, show } = await setUp();
+    show(makeEmail({ id: 'e2' }));
+    fireEvent.change(box(), { target: { value: 'For the second one' } });
+    await failNow();
+    expect(box().value).toBe('For the second one');
+    expect(save).toHaveBeenCalledWith('Count me in', expect.objectContaining({ email: expect.objectContaining({ id: 'e1' }), login: 'login-a' }));
+    expect(lastNotice().title).toBe('quick_reply_saved_to_drafts');
+  });
+
+  it('login switched: saved as a draft through the login the reply was written under', async () => {
+    const { failNow, show } = await setUp(makeEmail({ sourceClientAccountId: 'login-a', sourceAccountId: 'acc-a' }));
+    useAuthStore.setState({ activeAccountId: 'login-b' } as never);
+    show(makeEmail({ sourceClientAccountId: 'login-b', sourceAccountId: 'acc-b' }));
+    await failNow();
+    expect(save).toHaveBeenCalledWith('Count me in', expect.objectContaining({ login: 'login-a' }));
+    expect(box().value).toBe('');
+  });
+
+  it('signed out before the failure arrives: nothing is saved and nothing is shown', async () => {
+    const { failNow, show } = await setUp();
+    show(makeEmail({ id: 'e2' }));
+    toastError.mockClear();
+    useAuthStore.setState({ isAuthenticated: false } as never);
+    await failNow();
+    expect(save).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('the draft cannot be saved either: the notice offers the text to copy, cut to a few lines', async () => {
+    save.mockRejectedValue(new Error('Drafts refused'));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const long = Array.from({ length: 8 }, (_, n) => `Line ${n} of the answer`).join(String.fromCharCode(10));
+    const { failNow, show } = await setUp(makeEmail(), long);
+    show(makeEmail({ id: 'e2' }));
+    await failNow();
+    const notice = lastNotice();
+    expect(notice.title).toBe('submission_quota');
+    expect(notice.options.message!.split(String.fromCharCode(10)).length).toBe(3);
+    expect(notice.options.action!.label).toBe('copy');
+    notice.options.action!.onClick();
+    await act(async () => { await Promise.resolve(); });
+    expect(writeText).toHaveBeenCalledWith(long);
+  });
+
+  it('under an open shared-folder message, a search started meanwhile leaves the typed text in the box', () => {
+    useEmailStore.setState({
+      mailboxes: [{ id: 'S:team', originalId: 'team', name: 'Team', accountId: 'shared-acc', isShared: true }] as never,
+      selectedMailbox: 'S:team', searchQuery: '',
+    } as never);
+    const props = { mailboxes, selectedMailbox: 'S:team', currentMailboxRole: undefined, onQuickReply: vi.fn() };
+    const { rerender } = render(<EmailViewer email={makeEmail()} {...props} />);
+    fireEvent.change(box(), { target: { value: 'typed before the search' } });
+    act(() => { useEmailStore.setState({ searchQuery: 'invoice' } as never); });
+    rerender(<EmailViewer email={makeEmail()} {...props} />);
+    expect(box().value).toBe('typed before the search');
+  });
+
+  it('from one account’s message to another account’s with the same id, the box is empty', () => {
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox', onQuickReply: vi.fn() };
+    const { rerender } = render(<EmailViewer email={makeEmail()} {...props} />);
+    fireEvent.change(box(), { target: { value: 'typed under own' } });
+    rerender(<EmailViewer email={makeEmail({ sourceClientAccountId: 'login-a', sourceAccountId: 'shared-acc' })} {...props} />);
+    expect(box().value).toBe('');
   });
 });
 

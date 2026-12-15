@@ -47,7 +47,9 @@ describe('quick reply addressing', () => {
 describe('saving a quick reply as a draft before an automatic sign-out', () => {
   it('saves the typed text as a threaded reply draft', async () => {
     const createDraft = vi.fn().mockResolvedValue('d1');
-    await saveQuickReplyDraft({ client: { createDraft } as never, email: message, identities: [me, team], body: 'On it.', replyPrefix: 'Re:' });
+    const savedId = await saveQuickReplyDraft({ client: { createDraft } as never, email: message, identities: [me, team], body: 'On it.', replyPrefix: 'Re:' });
+    // The id, for the notice's Open action.
+    expect(savedId).toBe('d1');
 
     expect(createDraft).toHaveBeenCalledTimes(1);
     const [to, subject, body, , , identityId, fromEmail, draftId, , fromName, htmlBody, inReplyTo, references] = createDraft.mock.calls[0];

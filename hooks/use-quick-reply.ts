@@ -14,17 +14,29 @@ import { useComposingSurface } from "@/hooks/use-composing-surface";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { useExternalRecipientConfirmStore } from "@/stores/external-recipient-confirm-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { toast } from "@/stores/toast-store";
+import { messageIdentity, messageKeyOf, type MessageIdentity } from "@/lib/message-identity";
+import { registerQuickReplyBox } from "@/lib/quick-reply-boxes";
+import { keepUnsentQuickReply } from "@/lib/outgoing/unsent-quick-reply";
+import type { EmailBlobContext } from "@/stores/email/types";
 
 interface QuickReplyInput {
   email: Email | null | undefined;
+  /** Where the message is, when the view hands that in (a Pro tab, a link): see messageIdentity. */
+  source?: EmailBlobContext | null;
   /** The active login's identities. */
   identities: Identity[];
   activeAccountId: string | null;
   /** Sends the reply; false when the user stepped back from a pre-send question. */
-  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string }) => Promise<boolean | void>;
-  /** Keeps typed text as a draft on an automatic sign-out. */
-  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string }) => Promise<void>;
+  onQuickReply?: (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }) => Promise<boolean | void>;
+  /**
+   * Saves text as a reply draft and resolves to the draft's id: the box's
+   * text on an automatic sign-out, or a reply whose send failed after the
+   * reader moved on (`email` and `login`: the message it answers, when it is
+   * not the one shown).
+   */
+  onSaveQuickReplyDraft?: (body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>;
+  /** Opens a saved reply draft in the composer. */
+  onOpenQuickReplyDraft?: (draftId: string, login: string) => void;
 }
 
 /**
@@ -33,11 +45,13 @@ interface QuickReplyInput {
  * plugins know it by, sending it, and its draft when the user is signed out
  * while typing.
  */
-export function useQuickReply({ email, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft }: QuickReplyInput) {
+export function useQuickReply({ email, source, identities, activeAccountId, onQuickReply, onSaveQuickReplyDraft, onOpenQuickReplyDraft }: QuickReplyInput) {
   const t = useTranslations('email_viewer');
   const tComposer = useTranslations('email_composer');
   const tNotes = useTranslations('offlineConflicts');
   const tWords = useTranslations('compose_words');
+  const tDock = useTranslations('compose_dock');
+  const tNotifications = useTranslations('notifications');
   const quickReplyEnabled = useSettingsStore((state) => state.quickReplyEnabled);
   const [quickReplyText, setQuickReplyText] = useState("");
   const quickReplyRef = useRef<HTMLTextAreaElement>(null);
@@ -54,9 +68,22 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
   const quickReplyPlaceholder = quickReplyNames
     ? tWords('quick_reply_to', { names: quickReplyNames })
     : t('quick_reply_placeholder');
-  // The quick reply's message and account, for the plugin pick below and
-  // the plugin actions' id.
-  const quickReplyKey = email ? JSON.stringify([email.id, activeAccountId, email.sourceClientAccountId, email.sourceAccountId]) : '';
+  // What the open message is (login, account, id), read once when it opens
+  // and kept while it stays open: for a row without stamps the browsed folder
+  // decides the account, and a search started under the open message must
+  // not turn it into another message. A new message (another id, other
+  // stamps, another source handed in) reads it again. The box, its sending
+  // state, the plugin pick below and the plugin actions' id follow it.
+  const openedAs = email
+    ? JSON.stringify([email.id, email.sourceClientAccountId ?? null, email.sourceAccountId ?? null, source?.clientAccountId ?? null, source?.accountId ?? null])
+    : '';
+  const [opened, setOpened] = useState<{ as: string; identity: MessageIdentity | null }>(() => ({ as: openedAs, identity: email ? messageIdentity(email, source) : null }));
+  let identity = opened.identity;
+  if (opened.as !== openedAs) {
+    identity = email ? messageIdentity(email, source) : null;
+    setOpened({ as: openedAs, identity });
+  }
+  const quickReplyKey = email ? messageKeyOf(identity, email) : '';
   // The reader stays mounted from message to message: a quick reply on its
   // way belongs to the message it was written under. It shows as sending
   // there only, and when it is done it clears that message's box, not the
@@ -127,13 +154,38 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
       await (identityId ? save(text, { identityId }) : save(text));
     });
   }, [hasQuickReplyDraft]);
+  // The box, for a send or an Undo that ends after the user moved on: it
+  // finds the box of the message it answers here, if that is still open.
+  useEffect(() => registerQuickReplyBox({
+    key: () => shownKeyRef.current,
+    text: () => quickReplyDraftRef.current.text,
+    put: (text) => {
+      setQuickReplyText(text);
+      setIsQuickReplyFocused(true);
+      requestAnimationFrame(() => {
+        const box = quickReplyRef.current;
+        if (!box) return;
+        box.focus();
+        box.setSelectionRange(box.value.length, box.value.length);
+      });
+    },
+  }), [setIsQuickReplyFocused]);
   const handleSendQuickReply = async () => {
     if (!quickReplyText.trim() || !onQuickReply || isSendingQuickReply) return;
     const key = quickReplyKey;
+    // Taken now: what the reply answers, from which login, and the plugin's
+    // pick for it, for a draft of it saved later.
+    const sentFor = email;
+    const sentIdentity = identity;
+    const sentPluginIdentityId = quickReplyPluginIdentityId;
+    const save = onSaveQuickReplyDraft;
+    const openDraft = onOpenQuickReplyDraft;
+    const text = quickReplyText;
     setSendingFor(key);
     try {
       const sent = await onQuickReply(quickReplyText, {
         composerId: quickReplyComposerId,
+        quickReplyKey: key,
         ...(quickReplyPluginIdentityId ? { identityId: quickReplyPluginIdentityId } : {}),
       });
       // Back on a pre-send question keeps what the user typed.
@@ -143,8 +195,22 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
       }
     } catch (error) {
       console.error("Failed to send quick reply:", error);
-      // The text stays in the box, so say why it did not go out.
-      toast.error(sendFailureMessage(error, tComposer, tNotes));
+      // In its box when that is still open, else a draft reply: never only
+      // in memory (keepUnsentQuickReply).
+      const login = sentIdentity?.login;
+      await keepUnsentQuickReply({
+        key, text, reason: sendFailureMessage(error, tComposer, tNotes),
+        save: async () => {
+          if (!save || !sentFor || !login) return null;
+          const draftId = await save(text, { email: sentFor, login, ...(sentPluginIdentityId ? { identityId: sentPluginIdentityId } : {}) });
+          return draftId || null;
+        },
+        ...(openDraft && login ? { openDraft: (draftId: string) => openDraft(draftId, login) } : {}),
+        labels: {
+          savedToDrafts: t('quick_reply_saved_to_drafts'), open: tDock('open_draft'), copy: t('copy'),
+          copied: tNotifications('copied_to_clipboard'), copyFailed: tNotifications('copy_failed'),
+        },
+      });
     } finally {
       setSendingFor((now) => (now === key ? null : now));
     }

@@ -14,7 +14,8 @@ import { readerLoginOf } from "@/components/mail/reader-login";
 import type { PlaceholderWords } from "@/lib/placeholder-check";
 import { heldSendKey, markOriginal, replyAnswer, replyKeyword, useReplySettlement } from "@/lib/outgoing/held-sends";
 import { planArchiveAfterReply } from "@/lib/archive-after-reply";
-import { useQuickReplyRestoreStore } from "@/stores/quick-reply-restore-store";
+import { keepUnsentQuickReply } from "@/lib/outgoing/unsent-quick-reply";
+import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
 import { heldSend, pauseHeldSend, releaseHeldSend, replaceHeldSend, takeHeldSend, type HeldSendExtras } from "@/lib/outgoing/held-registry";
 import { confirmUndo, onUndoConfirmed, undoFailureToast } from "@/lib/outgoing/undo";
 import { SendCancelledCleanupError, partlyRefusedWarning, rescheduleFailureToast, rescheduledToast } from "@/lib/send-failure-message";
@@ -235,14 +236,26 @@ export function useOutgoingMail({
       return (await openEmail(listed)) === 'opened';
     };
     if (origin.kind === 'quick-reply') {
-      if (!(await reopen(origin.emailId))) return false;
-      // Back in the quick reply box, so the draft the server made of it goes.
-      try {
-        await undoClient.deleteEmail(restored.id, pending.submissionAccountId);
-      } catch (error) {
-        debug.error('Undid a quick reply, but removing its draft failed:', error);
+      // Back into its box when the message it answers is still open there;
+      // otherwise it stays the draft the undone send left in Drafts, and the
+      // notice says so (keepUnsentQuickReply).
+      const outcome = await keepUnsentQuickReply({
+        key: origin.key ?? '', text: origin.text, reason: null,
+        save: async () => restored.id,
+        openDraft: () => void handleEditDraft(restored, { accountId: pending.submissionAccountId, localAccountId: undoLogin }).catch(reportDraftOpenFailure),
+        labels: {
+          savedToDrafts: t('email_viewer.quick_reply_saved_to_drafts'), open: t('compose_dock.open_draft'),
+          copy: t('email_viewer.copy'), copied: t('notifications.copied_to_clipboard'), copyFailed: t('notifications.copy_failed'),
+        },
+      });
+      if (outcome === 'box') {
+        // In the box again, so the draft the server made of it goes.
+        try {
+          await undoClient.deleteEmail(restored.id, pending.submissionAccountId);
+        } catch (error) {
+          debug.error('Undid a quick reply, but removing its draft failed:', error);
+        }
       }
-      useQuickReplyRestoreStore.getState().restore(origin.emailId, origin.text);
       return true;
     }
     const state: ComposerDraftData = {
@@ -609,17 +622,25 @@ export function useOutgoingMail({
   };
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string }) => {
-    if (!client || !selectedEmail) return;
-    await saveQuickReplyDraft({
-      client, email: selectedEmail, identities, body, replyPrefix: t('email_composer.prefix.reply'),
+  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string }): Promise<string | void> => {
+    // `email` and `login`: the message a reply that did not go out answers,
+    // when the reader has moved on. Saved through that message's login, from
+    // that login's addresses, as its quick reply would have been sent.
+    if (!body.trim()) return;
+    const answered = extra?.email ?? selectedEmail;
+    const login = extra?.login;
+    const saveClient = login ? loginClientOf(login) : client;
+    if (!saveClient || !answered) return;
+    const saveIdentities = !login || login === activeAccountId ? identities : (cachedIdentitiesForAccount(login) ?? []);
+    return saveQuickReplyDraft({
+      client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId,
     });
   };
 
   // Resolves true once the reply went out (or was scheduled), false when it
   // stopped before sending, so the quick-reply box keeps the text.
-  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string }): Promise<boolean> => {
+  const handleQuickReply = async (body: string, extra?: { composerId?: string; identityId?: string; quickReplyKey?: string }): Promise<boolean> => {
     if (!client || !selectedEmail) return false;
 
     // The quick reply sends through the active login, from its identities.
@@ -821,7 +842,7 @@ export function useOutgoingMail({
       accountId: originalSource.accountId,
     });
     await settleReply(client, result, () => markOriginal(client, originalEmailId, '$answered', originalSource, result), archivePlan,
-      { kind: 'quick-reply', emailId: originalEmailId, text: body }, quickAnswer);
+      { kind: 'quick-reply', emailId: originalEmailId, text: body, ...(extra?.quickReplyKey ? { key: extra.quickReplyKey } : {}) }, quickAnswer);
     echoSentReply(selectedEmail, {
       emailId: result.emailId, to: recipients, subject: labelled.subject, text: finalBody,
       fromEmail: headerFromEmail, fromName: headerFromName,

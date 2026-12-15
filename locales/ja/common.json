@@ -1083,6 +1083,7 @@
     "plugin_panel_hide": "プラグインパネルを隠す",
     "plugin_panel": "プラグインパネル",
     "copy": "コピー",
+    "quick_reply_saved_to_drafts": "送信されませんでした。下書きに保存しました。",
     "contact_added": "連絡先を追加しました",
     "save_to_files": {
       "title": "ファイルに保存",

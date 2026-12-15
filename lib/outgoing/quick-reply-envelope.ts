@@ -64,9 +64,12 @@ export function quickReplyRecipients(email: ReplySource, identities: Identity[])
 }
 
 /**
- * Saves the text typed into a quick reply as a draft reply, before an
- * automatic sign-out (lib/compose-flush-registry.ts). Plain text, threaded
- * like the reply would be; the signature is added when it is sent.
+ * Saves the text of a quick reply as a draft reply: before an automatic
+ * sign-out (lib/compose-flush-registry.ts), or when its send failed after the
+ * reader moved on (lib/outgoing/unsent-quick-reply.ts). Plain text, threaded
+ * like the reply would be (In-Reply-To, References), to the recipients and
+ * from the identity the reply would have had; the signature is added when it
+ * is sent. Resolves to the draft's id.
  */
 export async function saveQuickReplyDraft(input: {
   client: IJMAPClient;
@@ -76,11 +79,11 @@ export async function saveQuickReplyDraft(input: {
   replyPrefix: string;
   /** The identity a plugin picked for the quick reply, see quickReplyEnvelope. */
   pluginIdentityId?: string | null;
-}): Promise<void> {
+}): Promise<string> {
   const { client, email, identities, body, replyPrefix } = input;
   const { recipients, sendingIdentity } = quickReplyEnvelope(email, identities, input.pluginIdentityId);
   const threading = computeReplyThreadingHeaders({ messageId: email.messageId, references: email.references });
-  await client.createDraft(
+  return client.createDraft(
     recipients,
     buildReplySubject(email.subject || '', replyPrefix),
     body,

@@ -16,7 +16,8 @@ export type HeldSendExtras = {
   /** Tells plugins the send went; `scheduledFor` when it goes later instead. */
   announce?: (submissionId: string, scheduledFor?: string) => void;
   origin?:
-    | { kind: 'quick-reply'; emailId: string; text: string }
+    // `key`: the open message's key in its quick reply box (messageKeyOf), for Undo to find that box.
+    | { kind: 'quick-reply'; emailId: string; text: string; key?: string }
     | { kind: 'composer'; state: ComposerDraftData; sourceEmailId?: string };
 };
 
