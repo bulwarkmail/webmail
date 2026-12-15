@@ -53,7 +53,6 @@ const FRAMES: Record<string, { holds: RegExp; why: string }> = {
 
 const FRAME = /srcDoc=|\.srcdoc\s*=|<iframe\b|createElement\(\s*['"]iframe/;
 
-/** The source without its comments, so a comment that names a frame doesn't count. */
 /**
  * The source without its comments, so a comment that names a frame doesn't
  * count. Parsed and printed by TypeScript: a `/*` inside a string or a

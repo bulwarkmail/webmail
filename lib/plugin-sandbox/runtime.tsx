@@ -1828,9 +1828,12 @@ function handleHostMessage(ev: MessageEvent): void {
   // message never establishes them (GHSA-96cx-gx36-3g79).
   if (!parentWindow || !parentOrigin) return;
   // A real postMessage is trusted; a MessageEvent the plugin's code makes
-  // and dispatches at this window is not, whatever source and origin it
-  // names (it could turn the frame's "No downloads" off). Tests mark their
-  // hand-made messages instead (TEST_HOST_MESSAGE), read only in a test run.
+  // and dispatches at this window is not, and is dropped here. This stops
+  // only that: plugin code that redefines the event's source and origin
+  // getters and posts to its own window still passes, as its own code can
+  // undo anything this frame does to itself (see "No downloads" above).
+  // Tests mark their hand-made messages instead (TEST_HOST_MESSAGE), read
+  // only in a test run.
   if (!ev.isTrusted && !(process.env.NODE_ENV === 'test' && (ev as unknown as Record<symbol, unknown>)[TEST_HOST_MESSAGE] === true)) return;
   if (ev.source !== parentWindow) return;
   if (ev.origin !== parentOrigin) return;
