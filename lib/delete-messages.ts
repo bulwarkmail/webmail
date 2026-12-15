@@ -1,0 +1,111 @@
+import type { Email } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { confirmConversationRemoval, confirmMailRemoval, type ConfirmFn, type RemovalConfirmT } from "@/lib/mail-removal-confirm";
+import { runBatchEmailAction, toastWithUndo, undoMoveAction, type UndoLabels } from "@/lib/email-action-toast";
+import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
+import { emailKeyFor } from "@/lib/thread-utils";
+import { useEmailStore } from "@/stores/email-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import { deleteDestroys } from "@/stores/email/deletes";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
+import { restoreBatchesFor } from "@/stores/email/restore-points";
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** What deleting these messages does to each: destroyed, or moved to the Trash (deleteDestroys). */
+export function deletePlan(messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[] } {
+  const forever: Email[] = [];
+  const trash: Email[] = [];
+  for (const message of messages) (deleteDestroys(message, client) ? forever : trash).push(message);
+  return { forever, trash };
+}
+
+/**
+ * The question before a delete, by what it does to each message: messages
+ * destroyed are always asked about, with their count, and with the count
+ * moved to the Trash when the set holds both; a move to the Trash only as
+ * the settings say. `oneConversation`: one conversation row's messages,
+ * asked about as that conversation, never with the batch question.
+ */
+async function confirmDelete(o: {
+  forever: number; trash: number; oneConversation: boolean;
+  confirm: ConfirmFn; t: Translate; tRemove: RemovalConfirmT;
+}): Promise<boolean> {
+  const { forever, trash, oneConversation, confirm, t, tRemove } = o;
+  if (forever > 0) {
+    const title = trash > 0
+      ? (oneConversation ? t('email_list.confirm_remove.delete_conversation_title') : t('email_list.batch_actions.delete_confirm_title'))
+      : (oneConversation ? t('mail_p3_actions.delete_conversation_forever_title') : t('mail_p3_actions.delete_forever_batch_title', { count: forever }));
+    const message = trash > 0
+      ? t('mail_p3_actions.delete_mixed_message', { forever, trash })
+      : (oneConversation ? t('mail_p3_actions.delete_conversation_forever_message', { count: forever }) : t('mail_p3_actions.delete_forever_batch_message', { count: forever }));
+    return confirm({ title, message, confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
+  }
+  if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove);
+  if (!useSettingsStore.getState().confirmBulkDelete) return confirmMailRemoval('delete', trash, confirm, tRemove);
+  return confirm({
+    title: t('email_list.batch_actions.delete_confirm_title'),
+    message: t('email_list.batch_actions.delete_confirm_message', { count: trash }),
+    confirmText: t('email_list.batch_actions.delete'),
+    variant: 'destructive',
+  });
+}
+
+/**
+ * Deletes the ticked rows, or the messages `keys` names (a conversation
+ * row's), the one way every Delete of several messages goes: asked first as
+ * confirmDelete says, then each message destroyed or moved to the Trash by
+ * where it is (batchDelete), and a toast that says what happened, with Undo
+ * for what went to the Trash. A server that refuses some of the move (a
+ * shared folder where only some may be deleted) moves the others: those
+ * leave the list, the rest stay, and the toast says how many stayed and why.
+ * False when the user said no.
+ */
+export async function deleteMessages(o: {
+  client: IJMAPClient;
+  keys?: Set<string>;
+  oneConversation?: boolean;
+  confirm: ConfirmFn;
+  t: Translate;
+  tRemove: RemovalConfirmT;
+  undo: UndoLabels;
+  disableThreading: boolean;
+  /** Runs once the user said yes, right before the delete. */
+  beforeDelete?: () => void;
+  /** Undo's last step: open again what was open. */
+  reopen?: () => void;
+}): Promise<boolean> {
+  const { client, oneConversation = false, confirm, t, tRemove, undo, disableThreading } = o;
+  const state = useEmailStore.getState();
+  const keys = o.keys ?? state.selectedEmailKeys;
+  const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
+  const { forever, trash } = deletePlan(messages, client);
+  if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), oneConversation, confirm, t, tRemove }))) return false;
+  const rows = selectionRowCount(messages, keys.size, disableThreading);
+  const restore = trash.length > 0 ? restoreBatchesFor(trash, client) : null;
+  const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
+  o.beforeDelete?.();
+  const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
+  const trashKeys = trash.map(emailKeyFor).filter((key) => listedBefore.has(key));
+  let notDeleted: { count: number; reason: string } | null = null;
+  await runBatchEmailAction(async () => {
+    const done = await useEmailStore.getState().batchDelete(client, o.keys);
+    const { emails: listed, error } = useEmailStore.getState();
+    if (done || !error || trashKeys.length === 0) return done;
+    const listedNow = new Set(listed.map(emailKeyFor));
+    const left = trashKeys.filter((key) => listedNow.has(key)).length;
+    if (left === 0 || left === trashKeys.length) return done;
+    notDeleted = { count: left, reason: error };
+    useEmailStore.setState({ error: null });
+    return false;
+  }, {
+    success: forever.length > 0 && trash.length > 0
+      ? t('notifications.deleted_mixed', { forever: forever.length, trash: trash.length })
+      : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading),
+    error: t('notifications.error_deleting'),
+    undo: undoAction,
+  });
+  const partial = notDeleted as { count: number; reason: string } | null;
+  if (partial) toastWithUndo(t('notifications.some_not_deleted', { count: partial.count }), undoAction, partial.reason);
+  return true;
+}

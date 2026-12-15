@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Nepůjde ji obnovit.",
     "delete_forever_batch_message": "{count, plural, one {Nepůjde ji obnovit.} other {Nepůjde je obnovit.}}",
     "delete_conversation_forever_title": "Smazat tuto konverzaci natrvalo?",
-    "delete_conversation_forever_message": "Její zprávy nepůjde obnovit."
+    "delete_conversation_forever_message": "Její zprávy nepůjde obnovit.",
+    "delete_mixed_message": "{forever, plural, one {# zpráva bude smazána natrvalo} few {# zprávy budou smazány natrvalo} other {# zpráv bude smazáno natrvalo}}, {trash, plural, one {# se přesune do koše} few {# se přesunou do koše} other {# se přesune do koše}}."
   },
   "external_mail": {
     "sender_label": "Externí",
@@ -1598,6 +1599,7 @@
     "error_sending": "Odeslání zprávy selhalo",
     "error_deleting": "Odstranění zprávy selhalo",
     "some_not_deleted": "{count, plural, one {# zprávu nebylo možné odstranit} few {# zprávy nebylo možné odstranit} other {# zpráv nebylo možné odstranit}}",
+    "deleted_mixed": "{forever, plural, one {# zpráva smazána natrvalo} few {# zprávy smazány natrvalo} other {# zpráv smazáno natrvalo}}, {trash, plural, one {# přesunuta do koše} few {# přesunuty do koše} other {# přesunuto do koše}}",
     "error_loading": "Načtení zprávy selhalo",
     "new_email": "Nová zpráva",
     "new_email_from": "Od {sender}",

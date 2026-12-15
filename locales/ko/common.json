@@ -1174,7 +1174,8 @@
     "delete_forever_message": "되돌릴 수 없습니다.",
     "delete_forever_batch_message": "{count, plural, one {되돌릴 수 없습니다.} other {되돌릴 수 없습니다.}}",
     "delete_conversation_forever_title": "이 대화를 영구 삭제할까요?",
-    "delete_conversation_forever_message": "대화의 메시지를 되돌릴 수 없습니다."
+    "delete_conversation_forever_message": "대화의 메시지를 되돌릴 수 없습니다.",
+    "delete_mixed_message": "{forever, plural, other {메시지 #개는 영구 삭제되고}} {trash, plural, other {#개는 휴지통으로 이동해요}}."
   },
   "external_mail": {
     "sender_label": "외부",
@@ -1598,6 +1599,7 @@
     "error_sending": "메일 전송에 실패했어요",
     "error_deleting": "메일 삭제에 실패했어요",
     "some_not_deleted": "{count, plural, other {메시지 #개를 삭제하지 못했어요}}",
+    "deleted_mixed": "{forever, plural, other {#개 영구 삭제}}, {trash, plural, other {#개 휴지통으로 이동}}",
     "error_loading": "메일을 불러오지 못했어요",
     "new_email": "새 메일이 도착했어요",
     "new_email_from": "{sender}님이 보낸 메일",

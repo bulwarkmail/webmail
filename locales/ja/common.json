@@ -1174,7 +1174,8 @@
     "delete_forever_message": "元に戻すことはできません。",
     "delete_forever_batch_message": "{count, plural, one {元に戻すことはできません。} other {元に戻すことはできません。}}",
     "delete_conversation_forever_title": "この会話を完全に削除しますか？",
-    "delete_conversation_forever_message": "会話内のメッセージは元に戻すことはできません。"
+    "delete_conversation_forever_message": "会話内のメッセージは元に戻すことはできません。",
+    "delete_mixed_message": "{forever, plural, other {# 件のメッセージは完全に削除され}}、{trash, plural, other {# 件はゴミ箱に移動します}}。"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1598,6 +1599,7 @@
     "error_sending": "メールの送信に失敗しました",
     "error_deleting": "メールの削除に失敗しました",
     "some_not_deleted": "{count, plural, other {# 件のメッセージを削除できませんでした}}",
+    "deleted_mixed": "{forever, plural, other {# 件を完全に削除}}、{trash, plural, other {# 件をゴミ箱に移動しました}}",
     "error_loading": "メールの読み込みに失敗しました",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",

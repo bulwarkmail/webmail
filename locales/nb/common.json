@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Du får den ikke tilbake.",
     "delete_forever_batch_message": "{count, plural, one {Du får den ikke tilbake.} other {Du får dem ikke tilbake.}}",
     "delete_conversation_forever_title": "Slette denne samtalen for godt?",
-    "delete_conversation_forever_message": "Du får ikke meldingene i den tilbake."
+    "delete_conversation_forever_message": "Du får ikke meldingene i den tilbake.",
+    "delete_mixed_message": "{forever, plural, one {# melding slettes for godt} other {# meldinger slettes for godt}}, {trash, plural, other {# flyttes til papirkurven}}."
   },
   "external_mail": {
     "sender_label": "Ekstern",
@@ -1598,6 +1599,7 @@
     "error_sending": "Kunne ikke sende e-post",
     "error_deleting": "Kunne ikke slette e-post",
     "some_not_deleted": "{count, plural, one {# melding kunne ikke slettes} other {# meldinger kunne ikke slettes}}",
+    "deleted_mixed": "{forever, plural, one {# melding slettet for godt} other {# meldinger slettet for godt}}, {trash, plural, other {# flyttet til papirkurven}}",
     "error_loading": "Kunne ikke laste inn e-poster",
     "new_email": "Ny e-post",
     "new_email_from": "Fra {sender}",

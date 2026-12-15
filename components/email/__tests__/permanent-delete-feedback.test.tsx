@@ -76,7 +76,7 @@ for (const surface of ['mountain', 'default', 'context']) describe(surface + ' p
     expect(calls).toEqual([['ok', 'no']]);
     expect(toast[kind === 'success' ? 'error' : 'success']).not.toHaveBeenCalled();
     expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(kind === 'success' ? [] : kind === 'partial' ? ['no'] : ['ok', 'no']);
-    if (kind === 'partial') expect(toast.error).toHaveBeenCalledWith('error_deleting', expect.stringContaining('Synthetic refusal'));
+    if (kind === 'partial') expect(toast.error).toHaveBeenCalledWith('notifications.error_deleting', expect.stringContaining('Synthetic refusal'));
   });
 
   it('keeps a plugin veto silent without sending a delete', async () => {
@@ -113,7 +113,7 @@ for (const surface of ['mountain', 'default', 'context']) describe(surface + ' p
     expect(toast.success).not.toHaveBeenCalled();
     if (kind === 'same-view') {
       expect(useEmailStore.getState().error).toContain('Old delete failed');
-      expect(toast.error).toHaveBeenCalledWith('error_deleting', expect.stringContaining('Old delete failed'));
+      expect(toast.error).toHaveBeenCalledWith('notifications.error_deleting', expect.stringContaining('Old delete failed'));
     } else {
       const current = useEmailStore.getState();
       expect(current.emails).toBe(expected.emails); expect(current.selectedEmailKeys).toBe(expected.selectedEmailKeys);

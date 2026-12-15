@@ -72,6 +72,8 @@ describe('Delete in the reader after the list dropped the message (#1958)', () =
   });
 
   it('destroys the open message when deleting permanently', async () => {
+    // A listed message is destroyed by where it is or by this setting, not by a caller's flag.
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
     await expect(useEmailStore.getState().deleteEmail(client, 'e1', true)).resolves.toBe(true);
 
     expect(client.deleteEmail).toHaveBeenCalledWith('e1', undefined);

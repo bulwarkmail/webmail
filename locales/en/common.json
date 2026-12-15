@@ -1174,7 +1174,8 @@
     "delete_forever_message": "You can't get it back.",
     "delete_forever_batch_message": "{count, plural, one {You can't get it back.} other {You can't get them back.}}",
     "delete_conversation_forever_title": "Delete this conversation forever?",
-    "delete_conversation_forever_message": "You can't get its messages back."
+    "delete_conversation_forever_message": "You can't get its messages back.",
+    "delete_mixed_message": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {trash, plural, other {# moved to Trash}}."
   },
   "external_mail": {
     "sender_label": "External",
@@ -1598,6 +1599,7 @@
     "error_sending": "Failed to send email",
     "error_deleting": "Failed to delete email",
     "some_not_deleted": "{count, plural, one {# message could not be deleted} other {# messages could not be deleted}}",
+    "deleted_mixed": "{forever, plural, one {# message deleted forever} other {# messages deleted forever}}, {trash, plural, other {# moved to Trash}}",
     "error_loading": "Failed to load emails",
     "new_email": "New email",
     "new_email_from": "From {sender}",

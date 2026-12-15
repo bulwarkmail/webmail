@@ -3,15 +3,14 @@
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { MoveFolders } from "@/stores/email/types";
-import type { Email, Mailbox, UnifiedMailboxRole } from "@/lib/jmap/types";
+import type { Email } from "@/lib/jmap/types";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { useMemo } from "react";
 import { batchToastTitle } from "@/lib/selection-toast";
 import { useEmailStore } from "@/stores/email-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { bulkDeleteIsPermanent, viewedFolder } from "@/stores/email/deletes";
-import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
+import { deleteMessages } from "@/lib/delete-messages";
 import { restoreBatchesForSelection } from "@/stores/email/restore-points";
 import { type CrossAccountMoveReceipt } from "@/stores/email/types";
 import { useShallow } from "zustand/react/shallow";
@@ -30,18 +29,14 @@ interface UseSelectionBatchActionsOptions {
   emails: Email[];
   /** A batch action is running: the bar's buttons wait. */
   isProcessing: boolean;
-  isUnifiedView: boolean;
   /** Runs `fn` after `ms` unless the list has gone (useTimeoutWhileMounted). */
   later: (fn: () => void, ms: number) => void;
-  mailboxes: Mailbox[];
   selectedEmailKeys: Set<string>;
-  selectedMailbox: string;
   /** The folders the selection's own login offers (useMoveFolders). */
   selectionFolders: MoveFolders;
   /** What the bar counts: conversations when it shows them (mail-18). */
   selectionRows: number;
   setIsProcessing: (processing: boolean) => void;
-  unifiedRole: UnifiedMailboxRole | null;
 }
 
 /**
@@ -52,7 +47,7 @@ interface UseSelectionBatchActionsOptions {
  */
 export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) {
   const {
-    client, confirmDialog, disableThreading, emails, isProcessing, isUnifiedView, later, mailboxes, selectedEmailKeys, selectedMailbox, selectionFolders, selectionRows, setIsProcessing, unifiedRole,
+    client, confirmDialog, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
   } = page;
   const tSpam = useTranslations('email_viewer.spam');
   const tNotifications = useTranslations('notifications');
@@ -61,8 +56,8 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
   const tRoot = useTranslations();
   const undo = undoLabels(tNotifications);
   const tRemove = useTranslations('email_list.confirm_remove');
-  const { batchDelete, batchMoveToMailbox, batchArchive, batchMarkAsSpam, batchUndoSpam } = useEmailStore(useShallow((state) => ({
-    batchDelete: state.batchDelete, batchMoveToMailbox: state.batchMoveToMailbox, batchArchive: state.batchArchive,
+  const { batchMoveToMailbox, batchArchive, batchMarkAsSpam, batchUndoSpam } = useEmailStore(useShallow((state) => ({
+    batchMoveToMailbox: state.batchMoveToMailbox, batchArchive: state.batchArchive,
     batchMarkAsSpam: state.batchMarkAsSpam, batchUndoSpam: state.batchUndoSpam,
   })));
 
@@ -207,25 +202,13 @@ export function useSelectionBatchActions(page: UseSelectionBatchActionsOptions) 
     }
   };
 
+  // Each message is destroyed or moved to the Trash by where it is, not by
+  // the folder on screen (deleteMessages).
   const handleBatchDelete = async () => {
     if (!client || isProcessing) return;
-
-    const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
-    const isInTrash = bulkDeleteIsPermanent(currentMailbox);
-
-    if (!(await confirmBatchDelete({
-      count: selectedEmailKeys.size, permanent: isInTrash, folder: currentMailbox, confirm: confirmDialog, t: tRoot, tRemove,
-    }))) return;
-
     setIsProcessing(true);
-    const rows = selectionRows;
-    const restore = isInTrash ? null : restoreBatchesForSelection(client);
     try {
-      await runBatchEmailAction(() => batchDelete(client, isInTrash), {
-        success: batchToastTitle(tRoot, isInTrash ? 'delete' : 'trash', rows, disableThreading),
-        error: tNotifications('error_deleting'),
-        undo: undoMoveAction(client, restore, undo),
-      });
+      await deleteMessages({ client, confirm: confirmDialog, t: tRoot, tRemove, undo, disableThreading });
     } finally {
       later(() => setIsProcessing(false), 500);
     }

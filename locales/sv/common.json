@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Det går inte att få tillbaka det.",
     "delete_forever_batch_message": "{count, plural, one {Det går inte att få tillbaka det.} other {Det går inte att få tillbaka dem.}}",
     "delete_conversation_forever_title": "Ta bort den här konversationen permanent?",
-    "delete_conversation_forever_message": "Det går inte att få tillbaka dess meddelanden."
+    "delete_conversation_forever_message": "Det går inte att få tillbaka dess meddelanden.",
+    "delete_mixed_message": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {trash, plural, other {# flyttas till papperskorgen}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1613,6 +1614,7 @@
     "error_sending": "Det gick inte att skicka e-postmeddelandet",
     "error_deleting": "Det gick inte att ta bort e-postmeddelandet",
     "some_not_deleted": "{count, plural, one {# meddelande kunde inte tas bort} other {# meddelanden kunde inte tas bort}}",
+    "deleted_mixed": "{forever, plural, one {# meddelande borttaget permanent} other {# meddelanden borttagna permanent}}, {trash, plural, other {# flyttade till papperskorgen}}",
     "error_loading": "Det gick inte att läsa in e-postmeddelandena",
     "new_email": "Nytt e-postmeddelande",
     "new_email_from": "Från {sender}",

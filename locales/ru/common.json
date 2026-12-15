@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Вернуть его будет нельзя.",
     "delete_forever_batch_message": "{count, plural, one {Вернуть его будет нельзя.} other {Вернуть их будет нельзя.}}",
     "delete_conversation_forever_title": "Удалить эту переписку навсегда?",
-    "delete_conversation_forever_message": "Вернуть её письма будет нельзя."
+    "delete_conversation_forever_message": "Вернуть её письма будет нельзя.",
+    "delete_mixed_message": "{forever, plural, one {# письмо будет удалено навсегда} few {# письма будут удалены навсегда} many {# писем будут удалены навсегда} other {# письма будут удалены навсегда}}, {trash, plural, one {# будет перемещено в корзину} few {# будут перемещены в корзину} many {# будут перемещены в корзину} other {# будут перемещены в корзину}}."
   },
   "external_mail": {
     "sender_label": "Внешнее",
@@ -1598,6 +1599,7 @@
     "error_sending": "Не удалось отправить письмо",
     "error_deleting": "Не удалось удалить письмо",
     "some_not_deleted": "{count, plural, one {Не удалось удалить # письмо} few {Не удалось удалить # письма} many {Не удалось удалить # писем} other {Не удалось удалить # письма}}",
+    "deleted_mixed": "{forever, plural, one {# письмо удалено навсегда} few {# письма удалены навсегда} many {# писем удалены навсегда} other {# письма удалены навсегда}}, {trash, plural, one {# перемещено в корзину} few {# перемещены в корзину} many {# перемещены в корзину} other {# перемещены в корзину}}",
     "error_loading": "Не удалось загрузить письма",
     "new_email": "Новое письмо",
     "new_email_from": "От {sender}",

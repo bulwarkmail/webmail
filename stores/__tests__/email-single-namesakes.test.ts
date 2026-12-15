@@ -94,6 +94,8 @@ describe('single-email actions with a namesake in another account', () => {
   });
 
   it('permanently deletes only the clicked row', async () => {
+    // A listed message is destroyed by where it is or by this setting, not by a caller's flag.
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
     await useEmailStore.getState().deleteEmail(clientA, clicked.id, true, emailKeyFor(clicked));
 
     expect(clientB.deleteEmail).toHaveBeenCalledWith('eiaaaabc', 'account-b');

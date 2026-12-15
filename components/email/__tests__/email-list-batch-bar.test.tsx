@@ -50,13 +50,20 @@ describe('selection bar', () => {
     await waitFor(() => expect(batchMarkAsSpam).toHaveBeenCalledWith(expect.anything(), ['one', 'two']));
   });
 
+  // What a delete does is decided by where each message is: messages in
+  // Trash are deleted for good, also in the unified Trash, whose id names no
+  // folder (#1738).
   it('deletes for good in the unified Trash, whose id names no folder (#1738)', async () => {
     const batchDelete = vi.fn().mockResolvedValue(true);
-    useEmailStore.setState({ batchDelete, isUnifiedView: true, unifiedRole: 'trash', selectedMailbox: '__unified_trash__' });
-    render(<EmailList emails={useEmailStore.getState().emails} />);
+    const inTrash = useEmailStore.getState().emails.map((e) => ({ ...e, mailboxIds: { trash: true } }) as Email);
+    useEmailStore.setState({
+      batchDelete, emails: inTrash, mailboxes: [folder('inbox', 'inbox'), folder('trash', 'trash')],
+      isUnifiedView: true, unifiedRole: 'trash', selectedMailbox: '__unified_trash__',
+    });
+    render(<EmailList emails={inTrash} />);
     fireEvent.click(screen.getByTestId('batch-delete'));
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
-    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), true));
+    await waitFor(() => expect(batchDelete).toHaveBeenCalledWith(expect.anything(), undefined));
   });
 
   it('counts conversations in its toasts, as its title does (mail-18)', async () => {

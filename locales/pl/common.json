@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Nie da się jej odzyskać.",
     "delete_forever_batch_message": "{count, plural, one {Nie da się jej odzyskać.} other {Nie da się ich odzyskać.}}",
     "delete_conversation_forever_title": "Usunąć tę rozmowę na zawsze?",
-    "delete_conversation_forever_message": "Nie da się odzyskać jej wiadomości."
+    "delete_conversation_forever_message": "Nie da się odzyskać jej wiadomości.",
+    "delete_mixed_message": "{forever, plural, one {# wiadomość zostanie usunięta na zawsze} few {# wiadomości zostaną usunięte na zawsze} many {# wiadomości zostanie usuniętych na zawsze} other {# wiadomości zostanie usuniętych na zawsze}}, {trash, plural, one {# trafi do kosza} few {# trafią do kosza} many {# trafi do kosza} other {# trafi do kosza}}."
   },
   "external_mail": {
     "sender_label": "Zewnętrzny",
@@ -1598,6 +1599,7 @@
     "error_sending": "Nie udało się wysłać wiadomości",
     "error_deleting": "Nie udało się usunąć wiadomości",
     "some_not_deleted": "{count, plural, one {Nie udało się usunąć # wiadomości} few {Nie udało się usunąć # wiadomości} many {Nie udało się usunąć # wiadomości} other {Nie udało się usunąć # wiadomości}}",
+    "deleted_mixed": "{forever, plural, one {# wiadomość usunięta na zawsze} few {# wiadomości usunięte na zawsze} many {# wiadomości usuniętych na zawsze} other {# wiadomości usuniętych na zawsze}}, {trash, plural, one {# przeniesiona do kosza} few {# przeniesione do kosza} many {# przeniesionych do kosza} other {# przeniesionych do kosza}}",
     "error_loading": "Nie udało się załadować wiadomości",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",

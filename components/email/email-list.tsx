@@ -846,7 +846,7 @@ export function EmailList({
   const {
     handleBatchArchive, handleBatchDelete, handleBatchMarkAsRead, handleBatchMarkAsSpam, handleBatchMoveToMailbox, handleBatchSetStarred, handleBatchToggleTag, handleBatchUndoSpam, markSelectionRead, selectionTags,
   } = useSelectionBatchActions({
-    client, confirmDialog, disableThreading, emails, isProcessing, isUnifiedView, later, mailboxes, selectedEmailKeys, selectedMailbox, selectionFolders, selectionRows, setIsProcessing, unifiedRole,
+    client, confirmDialog, disableThreading, emails, isProcessing, later, selectedEmailKeys, selectionFolders, selectionRows, setIsProcessing,
   });
 
   // Move on the selection bar (mail-10): the folders the selection's own

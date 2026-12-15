@@ -3,11 +3,11 @@
 import { useShallow } from "zustand/react/shallow";
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
-import type { Email, Mailbox, ThreadGroup, UnifiedMailboxRole } from "@/lib/jmap/types";
+import type { Email, Mailbox, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { confirmConversationRemoval, confirmMailRemoval } from "@/lib/mail-removal-confirm";
-import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
+import { deleteMessages } from "@/lib/delete-messages";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { createMailboxWithHooks } from "@/lib/plugin-mail-hooks";
@@ -28,7 +28,7 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { bulkDeleteIsPermanent, viewedFolder, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroys, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/restore-points";
 import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
@@ -38,12 +38,10 @@ interface EmailActionsOptions {
   client: IJMAPClient | null;
   selectedEmail: Email | null;
   emails: Email[];
-  mailboxes: Mailbox[];
   /** The folders of the login browsed (see viewMailboxes in the mail page). */
   viewMailboxes: Mailbox[];
   selectedMailbox: string;
   isUnifiedView: boolean;
-  unifiedRole: UnifiedMailboxRole | null;
   disableThreading: boolean;
   isMobile: boolean;
   mvShell: boolean;
@@ -70,7 +68,7 @@ interface EmailActionsOptions {
  * back to the list or on to the next message, as "Return to the list" says.
  */
 export function useEmailActions({
-  client, selectedEmail, emails, mailboxes, viewMailboxes, selectedMailbox, isUnifiedView, unifiedRole,
+  client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
   disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
   interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
   backToList, openEmail,
@@ -81,11 +79,11 @@ export function useEmailActions({
   // "Confirm before deleting / archiving" (lib/mail-removal-confirm).
   const tRemove = useTranslations('email_list.confirm_remove');
   const {
-    markAsRead, toggleStar, deleteEmail, batchDelete, moveThreadToMailbox, fetchMailboxes, moveToMailboxCrossAware,
+    markAsRead, toggleStar, deleteEmail, moveThreadToMailbox, fetchMailboxes, moveToMailboxCrossAware,
     markAsSpam, undoSpam, patchEmailKeywords, refreshCurrentMailbox, fetchTagCounts,
   } = useEmailStore(useShallow((state) => ({
     markAsRead: state.markAsRead, toggleStar: state.toggleStar, deleteEmail: state.deleteEmail,
-    batchDelete: state.batchDelete, moveThreadToMailbox: state.moveThreadToMailbox,
+    moveThreadToMailbox: state.moveThreadToMailbox,
     fetchMailboxes: state.fetchMailboxes, moveToMailboxCrossAware: state.moveToMailboxCrossAware,
     markAsSpam: state.markAsSpam, undoSpam: state.undoSpam, patchEmailKeywords: state.patchEmailKeywords,
     refreshCurrentMailbox: state.refreshCurrentMailbox, fetchTagCounts: state.fetchTagCounts,
@@ -138,49 +136,7 @@ export function useEmailActions({
   // item (confirmConversationRemoval), never with the batch question.
   const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean } = {}): Promise<boolean> => {
     if (!client) return false;
-    const count = useEmailStore.getState().selectedEmailKeys.size;
-    const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
-    const permanent = bulkDeleteIsPermanent(currentMailbox);
-    const confirmed = !opts.oneConversation
-      ? await confirmBatchDelete({ count, permanent, folder: currentMailbox, confirm: confirmDialog, t, tRemove })
-      : permanent
-        ? await confirmDialog({
-            title: t('mail_p3_actions.delete_conversation_forever_title'),
-            message: t('mail_p3_actions.delete_conversation_forever_message', { count }),
-            confirmText: t('reader_actions.delete_forever'),
-            variant: "destructive",
-          })
-        : await confirmConversationRemoval('delete', confirmDialog, tRemove);
-    if (!confirmed) return false;
-    const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
-    const restore = permanent ? null : restoreBatchesForSelection(client);
-    opts.beforeDelete?.();
-    // A server that refuses some of them (a shared folder where only some
-    // may be deleted) moves the others: those leave the list, the rest stay,
-    // and the toast says how many stayed and why, with Undo for the others.
-    const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
-    const picked = [...useEmailStore.getState().selectedEmailKeys].filter((key) => listedBefore.has(key));
-    let notDeleted: { count: number; reason: string } | null = null;
-    await runBatchEmailAction(async () => {
-      const done = await batchDelete(client, permanent);
-      const { emails: listed, error } = useEmailStore.getState();
-      if (done || !error || permanent) return done;
-      const listedNow = new Set(listed.map(emailKeyFor));
-      const left = picked.filter((key) => listedNow.has(key)).length;
-      if (left === 0 || left === picked.length) return done;
-      notDeleted = { count: left, reason: error };
-      useEmailStore.setState({ error: null });
-      return false;
-    }, {
-      success: batchToastTitle(t, permanent ? 'delete' : 'trash', rows, disableThreading),
-      error: t('notifications.error_deleting'),
-      undo: undoMoveAction(client, restore, undo, undefined, opts.reopen),
-    });
-    const partial = notDeleted as { count: number; reason: string } | null;
-    if (partial) {
-      toastWithUndo(t('notifications.some_not_deleted', { count: partial.count }), undoMoveAction(client, restore, undo, undefined, opts.reopen), partial.reason);
-    }
-    return true;
+    return deleteMessages({ client, confirm: confirmDialog, t, tRemove, undo, disableThreading, ...opts });
   };
 
   // Taking the open message out of the folder (delete, archive, move, spam,
@@ -264,26 +220,19 @@ export function useEmailActions({
     // login and account, as the delete itself is routed: its source in a list
     // that mixes accounts, else the folder being browsed. Never the list cached
     // under the bare account id, which can be another server's account. (#281)
-    let action: ReturnType<typeof resolveEmailActionContext>;
     try {
-      action = resolveEmailActionContext(emailToDelete, client);
+      resolveEmailActionContext(emailToDelete, client);
     } catch (error) {
       toast.error(t('notifications.error_deleting'), error instanceof Error ? error.message : undefined);
       return;
     }
-    const actionMailboxes = action.mailboxes;
 
-    // Check if we're currently in the trash or junk folder. In unified view the
-    // "current folder" is the unified role within the email's account.
-    const currentMailbox = isUnifiedView
-      ? (actionMailboxes.find(m => m.role === unifiedRole && emailToDelete.mailboxIds?.[m.id])
-          ?? actionMailboxes.find(m => m.role === unifiedRole))
-      : actionMailboxes.find(m => m.id === selectedMailbox);
-    const isInTrash = currentMailbox?.role === 'trash';
-    // Trash, Junk with "permanently delete junk", or the "Delete permanently"
-    // setting: the mail is destroyed, so ask first, as the batch delete does.
-    // A move to Trash gets Undo instead.
-    const permanent = bulkDeleteIsPermanent(currentMailbox);
+    // Destroyed when the message is itself in Trash (or Junk, as the user
+    // chose), or with the "Delete permanently" setting: never because the
+    // list it was opened from is Trash (a search there lists other folders'
+    // mail). So ask first, as the batch delete does; a move to Trash gets
+    // Undo instead.
+    const permanent = deleteDestroys(emailToDelete, client);
     const restore = permanent ? null : restoreBatchesFor([emailToDelete], client);
 
     if (permanent) {
@@ -306,7 +255,7 @@ export function useEmailActions({
     // it. In Trash it always destroys. (#281 for the account routing)
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
-      if (await deleteEmail(client, emailToDelete.id, isInTrash, emailKeyFor(emailToDelete))) {
+      if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete))) {
         toastWithUndo(permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'), undoMoveAction(client, restore, undo, undefined, reopen));
       }
     } catch (error) {

@@ -1174,7 +1174,8 @@
     "delete_forever_message": "دیگر نمی‌توانید آن را برگردانید.",
     "delete_forever_batch_message": "{count, plural, one {دیگر نمی‌توانید آن را برگردانید.} other {دیگر نمی‌توانید آن‌ها را برگردانید.}}",
     "delete_conversation_forever_title": "این گفتگو برای همیشه حذف شود؟",
-    "delete_conversation_forever_message": "دیگر نمی‌توانید پیام‌های آن را برگردانید."
+    "delete_conversation_forever_message": "دیگر نمی‌توانید پیام‌های آن را برگردانید.",
+    "delete_mixed_message": "{forever, plural, other {# پیام برای همیشه حذف می‌شود}}، {trash, plural, other {# پیام به سطل زباله منتقل می‌شود}}."
   },
   "external_mail": {
     "sender_label": "خارجی",
@@ -1598,6 +1599,7 @@
     "error_sending": "ارسال ایمیل ناموفق بود",
     "error_deleting": "حذف ایمیل ناموفق بود",
     "some_not_deleted": "{count, plural, one {# پیام حذف نشد} other {# پیام حذف نشد}}",
+    "deleted_mixed": "{forever, plural, other {# پیام برای همیشه حذف شد}}، {trash, plural, other {# پیام به سطل زباله منتقل شد}}",
     "error_loading": "بارگذاری ایمیل‌ها ناموفق بود",
     "new_email": "ایمیل جدید",
     "new_email_from": "از {sender}",

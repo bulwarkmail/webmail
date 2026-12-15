@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -231,6 +231,24 @@ describe('Delete and Move on a conversation row of search results', () => {
     await waitFor(() => expect(client.restoreEmails).toHaveBeenCalled());
     const restored = calls(client.restoreEmails).flatMap((call) => (call[0] as { id: string }[]).map((e) => e.id));
     expect(restored).toEqual(expect.arrayContaining(['m1', 'm3']));
+  });
+
+  // In Trash with the search looking in every folder, a row holds copies in
+  // and out of Trash: only those in Trash are deleted for good, and the
+  // question and the toast say how many of each.
+  it('says what happens to each when the row holds messages in and out of Trash', async () => {
+    useEmailStore.setState({ selectedMailbox: 'trash', searchQuery: 'plans', searchMailboxId: '' } as never);
+    const inTrash = { ...reply, mailboxIds: { trash: true } } as Email;
+    setup([latest, inTrash, first, other], null);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('mail_p3_actions.delete_mixed_message');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'reader_actions.delete_forever' }));
+    await waitFor(() => expect(client.batchDeleteEmails).toHaveBeenCalledTimes(1));
+    expect(calls(client.batchDeleteEmails)[0][0]).toEqual(['m2']);
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === 'notifications.deleted_mixed')).toBe(true));
+    const moved = calls(client.batchMoveEmails).flatMap((call) => call[0] as string[]);
+    expect(moved.sort()).toEqual(['m1', 'm3']);
   });
 
   it('closes the open message of the row once it is gone', async () => {

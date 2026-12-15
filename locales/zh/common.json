@@ -1174,7 +1174,8 @@
     "delete_forever_message": "删除后无法恢复。",
     "delete_forever_batch_message": "{count, plural, one {删除后无法恢复。} other {删除后无法恢复。}}",
     "delete_conversation_forever_title": "永久删除此会话？",
-    "delete_conversation_forever_message": "会话中的邮件删除后无法恢复。"
+    "delete_conversation_forever_message": "会话中的邮件删除后无法恢复。",
+    "delete_mixed_message": "{forever, plural, other {# 封邮件将被永久删除}}，{trash, plural, other {# 封将移到废纸篓}}。"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1598,6 +1599,7 @@
     "error_sending": "发送邮件失败",
     "error_deleting": "删除邮件失败",
     "some_not_deleted": "{count, plural, other {有 # 封邮件无法删除}}",
+    "deleted_mixed": "{forever, plural, other {已永久删除 # 封}}，{trash, plural, other {已将 # 封移到废纸篓}}",
     "error_loading": "无法加载邮件",
     "new_email": "新邮件",
     "new_email_from": "来自 {sender}",

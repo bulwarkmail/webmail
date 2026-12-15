@@ -1174,7 +1174,8 @@
     "delete_forever_message": "No podrás recuperarlo.",
     "delete_forever_batch_message": "{count, plural, one {No podrás recuperarlo.} other {No podrás recuperarlos.}}",
     "delete_conversation_forever_title": "¿Eliminar esta conversación para siempre?",
-    "delete_conversation_forever_message": "No podrás recuperar sus mensajes."
+    "delete_conversation_forever_message": "No podrás recuperar sus mensajes.",
+    "delete_mixed_message": "{forever, plural, one {# mensaje se eliminará para siempre} other {# mensajes se eliminarán para siempre}}, {trash, plural, one {# se moverá a la papelera} other {# se moverán a la papelera}}."
   },
   "external_mail": {
     "sender_label": "Externo",
@@ -1598,6 +1599,7 @@
     "error_sending": "Error al enviar el correo",
     "error_deleting": "Error al eliminar el correo",
     "some_not_deleted": "{count, plural, one {No se pudo eliminar # mensaje} other {No se pudieron eliminar # mensajes}}",
+    "deleted_mixed": "{forever, plural, one {# mensaje eliminado para siempre} other {# mensajes eliminados para siempre}}, {trash, plural, one {# movido a la papelera} other {# movidos a la papelera}}",
     "error_loading": "Error al cargar los correos",
     "new_email": "Nuevo correo",
     "new_email_from": "De {sender}",

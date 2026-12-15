@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Δεν μπορείτε να το ανακτήσετε.",
     "delete_forever_batch_message": "{count, plural, one {Δεν μπορείτε να το ανακτήσετε.} other {Δεν μπορείτε να τα ανακτήσετε.}}",
     "delete_conversation_forever_title": "Οριστική διαγραφή αυτής της συνομιλίας;",
-    "delete_conversation_forever_message": "Δεν μπορείτε να ανακτήσετε τα μηνύματά της."
+    "delete_conversation_forever_message": "Δεν μπορείτε να ανακτήσετε τα μηνύματά της.",
+    "delete_mixed_message": "{forever, plural, one {# μήνυμα θα διαγραφεί οριστικά} other {# μηνύματα θα διαγραφούν οριστικά}}, {trash, plural, one {# θα μετακινηθεί στον Κάδο} other {# θα μετακινηθούν στον Κάδο}}."
   },
   "external_mail": {
     "sender_label": "Εξωτερικός",
@@ -1610,6 +1611,7 @@
     "error_sending": "Αποτυχία αποστολής μηνύματος",
     "error_deleting": "Αποτυχία διαγραφής μηνύματος",
     "some_not_deleted": "{count, plural, one {Δεν ήταν δυνατή η διαγραφή # μηνύματος} other {Δεν ήταν δυνατή η διαγραφή # μηνυμάτων}}",
+    "deleted_mixed": "{forever, plural, one {# μήνυμα διαγράφηκε οριστικά} other {# μηνύματα διαγράφηκαν οριστικά}}, {trash, plural, one {# μετακινήθηκε στον Κάδο} other {# μετακινήθηκαν στον Κάδο}}",
     "error_loading": "Αποτυχία φόρτωσης μηνυμάτων",
     "new_email": "Νέο μήνυμα",
     "new_email_from": "Από {sender}",

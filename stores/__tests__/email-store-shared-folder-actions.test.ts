@@ -127,7 +127,8 @@ describe('non-unified shared-folder batch action routing', () => {
   });
 
   it('batchDelete moves shared emails to the SHARED trash on the owner account', async () => {
-    await useEmailStore.getState().batchDelete(activeClient, false);
+    useSettingsStore.setState({ deleteAction: 'trash' } as never);
+    await useEmailStore.getState().batchDelete(activeClient);
 
     // Owner account + owner's trash id, reached via the active client — NOT the
     // user's own trash on their own account.
@@ -229,7 +230,8 @@ describe('non-unified shared-folder batch action routing', () => {
       selectedEmailKeys: new Set(['o1', 'o2']),
     });
 
-    await useEmailStore.getState().batchDelete(activeClient, false);
+    useSettingsStore.setState({ deleteAction: 'trash' } as never);
+    await useEmailStore.getState().batchDelete(activeClient);
 
     expect(activeClient.batchMoveEmails).toHaveBeenCalledWith(['o1', 'o2'], 'a-trash', undefined, false);
   });

@@ -1174,7 +1174,8 @@
     "delete_forever_message": "لا يمكنك استعادتها.",
     "delete_forever_batch_message": "{count, plural, one {لا يمكنك استعادتها.} other {لا يمكنك استعادتها.}}",
     "delete_conversation_forever_title": "حذف هذه المحادثة نهائيًا؟",
-    "delete_conversation_forever_message": "لا يمكنك استعادة رسائلها."
+    "delete_conversation_forever_message": "لا يمكنك استعادة رسائلها.",
+    "delete_mixed_message": "{forever, plural, one {ستُحذف رسالة واحدة نهائيًا} two {ستُحذف رسالتان نهائيًا} few {ستُحذف # رسائل نهائيًا} other {ستُحذف # رسالة نهائيًا}}، {trash, plural, one {وتُنقل رسالة واحدة إلى سلة المهملات} two {وتُنقل رسالتان إلى سلة المهملات} few {وتُنقل # رسائل إلى سلة المهملات} other {وتُنقل # رسالة إلى سلة المهملات}}."
   },
   "external_mail": {
     "sender_label": "خارجي",
@@ -1598,6 +1599,7 @@
     "error_sending": "فشل إرسال الرسالة",
     "error_deleting": "فشل حذف الرسالة",
     "some_not_deleted": "{count, plural, zero {تعذّر حذف # رسالة} one {تعذّر حذف رسالة واحدة} two {تعذّر حذف رسالتين} few {تعذّر حذف # رسائل} many {تعذّر حذف # رسالة} other {تعذّر حذف # رسالة}}",
+    "deleted_mixed": "{forever, plural, one {حُذفت رسالة واحدة نهائيًا} two {حُذفت رسالتان نهائيًا} few {حُذفت # رسائل نهائيًا} other {حُذفت # رسالة نهائيًا}}، {trash, plural, one {ونُقلت رسالة واحدة إلى سلة المهملات} two {ونُقلت رسالتان إلى سلة المهملات} few {ونُقلت # رسائل إلى سلة المهملات} other {ونُقلت # رسالة إلى سلة المهملات}}",
     "error_loading": "فشل تحميل الرسائل",
     "new_email": "رسالة جديدة",
     "new_email_from": "من {sender}",

@@ -317,9 +317,10 @@ describe('MvListToolbar failure feedback', () => {
 describe('MvListToolbar delete prompt', () => {
   const batchDelete = vi.fn().mockResolvedValue(undefined);
 
+  // The messages are in the folder on screen: a delete decides by where each one is.
   const select = (folder: Mailbox) => {
     useEmailStore.setState({
-      emails: [message('a'), message('b')],
+      emails: [message('a'), message('b')].map((e) => ({ ...e, mailboxIds: { [folder.id]: true } })),
       mailboxes: [folder],
       selectedMailbox: folder.id,
       selectedEmailKeys: new Set(['a', 'b']),
@@ -387,9 +388,9 @@ describe('MvListToolbar delete toast', () => {
     ['deleted for good in the bin', mailbox('trash', 'Trash', 'trash'), 'mail_p2_list.conversations_deleted'],
   ])('counts the conversation of two ticked messages, %s', async (_what, folder, title) => {
     useSettingsStore.setState({ confirmBulkDelete: false, permanentlyDeleteJunk: false, confirmDelete: false, disableThreading: false } as never);
-    // a and b are one conversation.
+    // a and b are one conversation, in the folder on screen.
     useEmailStore.setState({
-      emails: [{ ...message('a'), threadId: 't1' }, { ...message('b'), threadId: 't1' }],
+      emails: [{ ...message('a'), threadId: 't1', mailboxIds: { [folder.id]: true } }, { ...message('b'), threadId: 't1', mailboxIds: { [folder.id]: true } }],
       mailboxes: [folder],
       selectedMailbox: folder.id,
       selectedEmailKeys: new Set(['a', 'b']),

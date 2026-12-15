@@ -5,6 +5,7 @@ import { useAuthStore } from '../auth-store';
 import { emailKeyFor } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { useSettingsStore } from '@/stores/settings-store';
 
 /**
  * Batch actions over a selection that holds a namesake: the same email id in
@@ -45,6 +46,7 @@ let clientA: ReturnType<typeof makeClient>;
 let clientB: ReturnType<typeof makeClient>;
 
 beforeEach(() => {
+  useSettingsStore.setState({ deleteAction: 'trash' } as never);
   const trashA = mailbox({ id: 'trash-a', name: 'Trash', role: 'trash', accountId: 'account-a' });
   const trashB = mailbox({ id: 'trash-b', name: 'Trash', role: 'trash', accountId: 'account-b' });
   clientA = makeClient([trashA]);
@@ -75,7 +77,8 @@ beforeEach(() => {
 describe('batch actions with a namesake in another account', () => {
   it('permanently deletes only the ticked account copy', async () => {
     useEmailStore.getState().toggleEmailSelection(b);
-    await useEmailStore.getState().batchDelete(clientA, true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await useEmailStore.getState().batchDelete(clientA);
 
     expect(clientB.batchDeleteEmails).toHaveBeenCalledWith(['eiaaaabc'], 'account-b');
     expect(clientA.batchDeleteEmails).not.toHaveBeenCalled();
@@ -151,7 +154,8 @@ describe('selection reaching expanded thread members', () => {
       threadEmailsCache: new Map([['account-a/account-a:thr', [row, member]]]),
       selectedEmailKeys: new Set([emailKeyFor(member)]),
     });
-    await useEmailStore.getState().batchDelete(clientA, true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await useEmailStore.getState().batchDelete(clientA);
 
     expect(clientA.batchDeleteEmails).toHaveBeenCalledWith(['member'], 'account-a');
   });

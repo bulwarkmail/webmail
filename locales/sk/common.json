@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Nebude ju možné obnoviť.",
     "delete_forever_batch_message": "{count, plural, one {Nebude ju možné obnoviť.} other {Nebude ich možné obnoviť.}}",
     "delete_conversation_forever_title": "Odstrániť túto konverzáciu natrvalo?",
-    "delete_conversation_forever_message": "Jej správy nebude možné obnoviť."
+    "delete_conversation_forever_message": "Jej správy nebude možné obnoviť.",
+    "delete_mixed_message": "{forever, plural, one {# správa sa odstráni natrvalo} few {# správy sa odstránia natrvalo} other {# správ sa odstráni natrvalo}}, {trash, plural, one {# sa presunie do koša} few {# sa presunú do koša} other {# sa presunie do koša}}."
   },
   "external_mail": {
     "sender_label": "Externé",
@@ -1598,6 +1599,7 @@
     "error_sending": "Odoslanie e-mailu zlyhalo",
     "error_deleting": "Odstránenie e-mailu zlyhalo",
     "some_not_deleted": "{count, plural, one {# správu sa nepodarilo odstrániť} few {# správy sa nepodarilo odstrániť} other {# správ sa nepodarilo odstrániť}}",
+    "deleted_mixed": "{forever, plural, one {# správa odstránená natrvalo} few {# správy odstránené natrvalo} other {# správ odstránených natrvalo}}, {trash, plural, one {# presunutá do koša} few {# presunuté do koša} other {# presunutých do koša}}",
     "error_loading": "Načítanie e-mailov zlyhalo",
     "new_email": "Nový e-mail",
     "new_email_from": "Od {sender}",

@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Nem tudod visszahozni.",
     "delete_forever_batch_message": "{count, plural, one {Nem tudod visszahozni.} other {Nem tudod visszahozni őket.}}",
     "delete_conversation_forever_title": "Véglegesen törlöd ezt a beszélgetést?",
-    "delete_conversation_forever_message": "Az üzeneteit nem tudod visszahozni."
+    "delete_conversation_forever_message": "Az üzeneteit nem tudod visszahozni.",
+    "delete_mixed_message": "{forever, plural, other {# üzenet véglegesen törlődik}}, {trash, plural, other {# a kukába kerül}}."
   },
   "external_mail": {
     "sender_label": "Külső",
@@ -1598,6 +1599,7 @@
     "error_sending": "Nem sikerült elküldeni az e-mailt",
     "error_deleting": "Nem sikerült törölni az e-mailt",
     "some_not_deleted": "{count, plural, one {# üzenetet nem sikerült törölni} other {# üzenetet nem sikerült törölni}}",
+    "deleted_mixed": "{forever, plural, other {# üzenet véglegesen törölve}}, {trash, plural, other {# a kukába került}}",
     "error_loading": "Nem sikerült betölteni az e-maileket",
     "new_email": "Új e-mail",
     "new_email_from": "{sender} feladótól",

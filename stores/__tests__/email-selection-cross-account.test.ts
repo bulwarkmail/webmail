@@ -4,6 +4,7 @@ import { useAuthStore } from '../auth-store';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { emailKeyFor } from '@/lib/thread-utils';
 import type { Email } from '@/lib/jmap/types';
+import { useSettingsStore } from '@/stores/settings-store';
 
 /**
  * Email ids are per-account, so the same id exists in several accounts
@@ -32,6 +33,7 @@ const mine = twin('account-a', 'mia');
 const theirs = twin('account-b', 'di un altro account');
 
 beforeEach(() => {
+  useSettingsStore.setState({ deleteAction: 'trash' } as never);
   clientA = makeClient();
   clientB = makeClient();
   useAuthStore.setState({
@@ -73,7 +75,8 @@ describe('selection across accounts sharing an email id', () => {
 
   it('deletes only the selected account copy', async () => {
     useEmailStore.getState().toggleEmailSelection(theirs);
-    expect(await useEmailStore.getState().batchDelete(clientA, true)).toBe(true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    expect(await useEmailStore.getState().batchDelete(clientA)).toBe(true);
     const remaining = useEmailStore.getState().emails;
     expect(remaining.map(e => e.sourceAccountId)).toEqual(['account-a']);
     expect(remaining[0]).toBe(mine);
@@ -88,7 +91,8 @@ describe('selection across accounts sharing an email id', () => {
       getClientForAccount: (id: string) => (id === 'account-a' ? clientA : undefined) as never,
     });
     useEmailStore.getState().toggleEmailSelection(theirs);
-    expect(await useEmailStore.getState().batchDelete(clientA, true)).toBe(false);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    expect(await useEmailStore.getState().batchDelete(clientA)).toBe(false);
     const state = useEmailStore.getState();
     expect(state.error).toBe('Not connected');
     expect(state.emails).toEqual([mine, theirs]);

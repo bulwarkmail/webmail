@@ -119,7 +119,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { bulkDeleteIsPermanent } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroys } from "@/stores/email/deletes";
 import { type EmailBlobContext } from "@/stores/email/types";
 import { trashRestoreTarget } from "@/lib/trash-restore-target";
 import { useListSelection } from "@/lib/plugin-sandbox/assistant/b.list-selection";
@@ -470,7 +470,10 @@ export function EmailViewer({
   const isInTrashFolder = currentMailboxRole === 'trash';
   const tActions = useTranslations('reader_actions');
   const tP3 = useTranslations('mail_p3_actions');
-  const deleteIsPermanent = bulkDeleteIsPermanent({ role: currentMailboxRole });
+  // By where the message is, as the delete itself decides: one opened from a
+  // search made in Trash may be in the Inbox.
+  const deleteClient = useAuthStore((state) => state.client);
+  const deleteIsPermanent = email && deleteClient ? deleteDestroys(email, deleteClient) : bulkDeleteIsPermanent({ role: currentMailboxRole });
   // Marking your own outgoing mail as spam makes no sense - hide the action
   // in Sent, Drafts and Scheduled.
   const spamApplicable = spamApplicableIn(currentMailboxRole);

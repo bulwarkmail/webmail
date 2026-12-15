@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Үүнийг буцааж авах боломжгүй.",
     "delete_forever_batch_message": "{count, plural, one {Үүнийг буцааж авах боломжгүй.} other {Тэдгээрийг буцааж авах боломжгүй.}}",
     "delete_conversation_forever_title": "Энэ харилцан яриаг бүрмөсөн устгах уу?",
-    "delete_conversation_forever_message": "Түүний мессежүүдийг буцааж авах боломжгүй."
+    "delete_conversation_forever_message": "Түүний мессежүүдийг буцааж авах боломжгүй.",
+    "delete_mixed_message": "{forever, plural, other {# мессеж бүрмөсөн устгагдана}}, {trash, plural, other {# нь хогийн сав руу шилжинэ}}."
   },
   "external_mail": {
     "sender_label": "Гадаад",
@@ -1598,6 +1599,7 @@
     "error_sending": "Имэйл илгээж чадсангүй",
     "error_deleting": "Имэйл устгаж чадсангүй",
     "some_not_deleted": "{count, plural, other {# мессежийг устгаж чадсангүй}}",
+    "deleted_mixed": "{forever, plural, other {# мессеж бүрмөсөн устгагдлаа}}, {trash, plural, other {# нь хогийн сав руу шилжлээ}}",
     "error_loading": "Имэйл ачаалж чадсангүй",
     "new_email": "Шинэ имэйл",
     "new_email_from": "{sender}",

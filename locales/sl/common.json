@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Ne boste ga mogli dobiti nazaj.",
     "delete_forever_batch_message": "{count, plural, one {Ne boste ga mogli dobiti nazaj.} two {Ne boste ju mogli dobiti nazaj.} few {Ne boste jih mogli dobiti nazaj.} other {Ne boste jih mogli dobiti nazaj.}}",
     "delete_conversation_forever_title": "Izbrišem ta pogovor za vedno?",
-    "delete_conversation_forever_message": "Njegovih sporočil ne boste mogli dobiti nazaj."
+    "delete_conversation_forever_message": "Njegovih sporočil ne boste mogli dobiti nazaj.",
+    "delete_mixed_message": "{forever, plural, one {# sporočilo bo za vedno izbrisano} two {# sporočili bosta za vedno izbrisani} few {# sporočila bodo za vedno izbrisana} other {# sporočil bo za vedno izbrisanih}}, {trash, plural, one {# bo premaknjeno v koš} two {# bosta premaknjeni v koš} few {# bodo premaknjena v koš} other {# bo premaknjenih v koš}}."
   },
   "external_mail": {
     "sender_label": "Zunanje",
@@ -1612,6 +1613,7 @@
     "error_sending": "Pošiljanje sporočila ni uspelo",
     "error_deleting": "Brisanje sporočila ni uspelo",
     "some_not_deleted": "{count, plural, one {# sporočila ni bilo mogoče izbrisati} two {# sporočil ni bilo mogoče izbrisati} few {# sporočil ni bilo mogoče izbrisati} other {# sporočil ni bilo mogoče izbrisati}}",
+    "deleted_mixed": "{forever, plural, one {# sporočilo za vedno izbrisano} two {# sporočili za vedno izbrisani} few {# sporočila za vedno izbrisana} other {# sporočil za vedno izbrisanih}}, {trash, plural, one {# premaknjeno v koš} two {# premaknjeni v koš} few {# premaknjena v koš} other {# premaknjenih v koš}}",
     "error_loading": "Nalaganje sporočil ni uspelo",
     "new_email": "Novo sporočilo",
     "new_email_from": "Od {sender}",

@@ -517,7 +517,8 @@ export interface EmailStore {
    * a write fails.
    */
   batchSetStarred: (client: IJMAPClient, starred: boolean) => Promise<boolean>;
-  batchDelete:(client: IJMAPClient, permanent?: boolean) => Promise<boolean>;
+  /** Deletes the ticked rows, or the messages `keys` names; each is destroyed or moved to the Trash by where it is (deleteDestroys). */
+  batchDelete:(client: IJMAPClient, keys?: Set<string>) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.

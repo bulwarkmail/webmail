@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Geri alamazsınız.",
     "delete_forever_batch_message": "{count, plural, one {Geri alamazsınız.} other {Geri alamazsınız.}}",
     "delete_conversation_forever_title": "Bu sohbet kalıcı olarak silinsin mi?",
-    "delete_conversation_forever_message": "İletilerini geri alamazsınız."
+    "delete_conversation_forever_message": "İletilerini geri alamazsınız.",
+    "delete_mixed_message": "{forever, plural, other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# ileti çöp kutusuna taşınacak}}."
   },
   "external_mail": {
     "sender_label": "Harici",
@@ -1598,6 +1599,7 @@
     "error_sending": "E-posta gönderilemedi",
     "error_deleting": "E-posta silinemedi",
     "some_not_deleted": "{count, plural, other {# ileti silinemedi}}",
+    "deleted_mixed": "{forever, plural, other {# ileti kalıcı olarak silindi}}, {trash, plural, other {# ileti çöp kutusuna taşındı}}",
     "error_loading": "E-postalar yüklenemedi",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",

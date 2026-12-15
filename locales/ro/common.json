@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Nu îl mai poți recupera.",
     "delete_forever_batch_message": "{count, plural, one {Nu îl mai poți recupera.} other {Nu le mai poți recupera.}}",
     "delete_conversation_forever_title": "Ștergi definitiv această conversație?",
-    "delete_conversation_forever_message": "Nu îi mai poți recupera mesajele."
+    "delete_conversation_forever_message": "Nu îi mai poți recupera mesajele.",
+    "delete_mixed_message": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {trash, plural, one {# va fi mutat în coșul de gunoi} other {# vor fi mutate în coșul de gunoi}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1598,6 +1599,7 @@
     "error_sending": "Nu s-a putut trimite e-mailul",
     "error_deleting": "Nu s-a putut șterge e-mailul",
     "some_not_deleted": "{count, plural, one {# mesaj nu a putut fi șters} few {# mesaje nu au putut fi șterse} other {# de mesaje nu au putut fi șterse}}",
+    "deleted_mixed": "{forever, plural, one {# mesaj șters definitiv} few {# mesaje șterse definitiv} other {# de mesaje șterse definitiv}}, {trash, plural, one {# mutat în coșul de gunoi} other {# mutate în coșul de gunoi}}",
     "error_loading": "Nu s-au putut încărca e-mailurile",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",

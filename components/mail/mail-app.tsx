@@ -1528,7 +1528,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     handleMoveToMailbox, handleToggleStar,
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
-    client, selectedEmail, emails, mailboxes, viewMailboxes, selectedMailbox, isUnifiedView, unifiedRole,
+    client, selectedEmail, emails, viewMailboxes, selectedMailbox, isUnifiedView,
     disableThreading, isMobile, mvShell, cursorOnly, paneConversationView, fullscreenReading, mailLayout,
     interfaceLayout, conversationThread, closePhoneConversation, confirmDialog, moveUnavailableHint,
     // Defined further down, with the reader's open and back.

@@ -133,11 +133,12 @@ export function sourceBatchMailboxes(batch: SourceBatch): Mailbox[] {
  * and keep selected, never written in the account the list happens to be
  * reached through.
  */
-export function resolveSelectionRows(): { rows: Email[]; unknown: string[] } {
+export function resolveSelectionRows(keys?: Set<string>): { rows: Email[]; unknown: string[] } {
   const state = emailState();
-  const rows = resolveSelectedEmails(state);
+  const selection = keys ?? state.selectedEmailKeys;
+  const rows = resolveSelectedEmails({ ...state, selectedEmailKeys: selection });
   const found = new Set(rows.map(emailKeyFor));
-  return { rows, unknown: [...state.selectedEmailKeys].filter((key) => !found.has(key)) };
+  return { rows, unknown: [...selection].filter((key) => !found.has(key)) };
 }
 
 /** Items by the client that reaches them, then by the JMAP account they belong to (undefined: the client's own). */

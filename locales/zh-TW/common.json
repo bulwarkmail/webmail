@@ -1174,7 +1174,8 @@
     "delete_forever_message": "刪除後無法復原。",
     "delete_forever_batch_message": "{count, plural, one {刪除後無法復原。} other {刪除後無法復原。}}",
     "delete_conversation_forever_title": "永久刪除此對話串？",
-    "delete_conversation_forever_message": "對話串中的郵件刪除後無法復原。"
+    "delete_conversation_forever_message": "對話串中的郵件刪除後無法復原。",
+    "delete_mixed_message": "{forever, plural, other {# 封郵件將被永久刪除}}，{trash, plural, other {# 封將移到垃圾桶}}。"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1598,6 +1599,7 @@
     "error_sending": "傳送郵件失敗",
     "error_deleting": "刪除郵件失敗",
     "some_not_deleted": "{count, plural, other {有 # 封郵件無法刪除}}",
+    "deleted_mixed": "{forever, plural, other {已永久刪除 # 封}}，{trash, plural, other {已將 # 封移到垃圾桶}}",
     "error_loading": "無法載入郵件",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",

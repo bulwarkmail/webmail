@@ -300,7 +300,8 @@ describe('unified-view single-email action routing (#281)', () => {
       ]),
     });
 
-    await useEmailStore.getState().batchDelete(activeClient, true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await useEmailStore.getState().batchDelete(activeClient);
 
     expect(activeClient.batchDeleteEmails).toHaveBeenCalledWith(['email-shared'], 'owner-x');
     const shared = useEmailStore.getState().mailboxes.find(m => m.id === 'owner-x:x-inbox')!;
@@ -356,7 +357,8 @@ describe('unified-view single-email action routing (#281)', () => {
     expect(before.unifiedCounts.find(c => c.role === 'inbox')).toMatchObject({ unreadEmails: 6, totalEmails: 15 });
     expect(before.crossUnreadCount).toBe(6);
 
-    await useEmailStore.getState().batchDelete(activeClient, true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await useEmailStore.getState().batchDelete(activeClient);
 
     const after = useEmailStore.getState();
     // Underlying folder counter dropped...
@@ -483,14 +485,16 @@ describe('unified-view batch actions with two logins that share account ids', ()
   });
 
   it('destroys each login\'s messages through its own client', async () => {
-    await useEmailStore.getState().batchDelete(client016, true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await useEmailStore.getState().batchDelete(client016);
 
     expect(callsOf(client016.batchDeleteEmails)).toEqual([[['m016'], 'e'], [['t016'], 'c']]);
     expect(callsOf(client10.batchDeleteEmails)).toEqual([[['m10'], 'e'], [['t10'], 'c']]);
   });
 
   it('moves each login\'s messages to that login\'s own Deleted Items', async () => {
-    await useEmailStore.getState().batchDelete(client016, false);
+    useSettingsStore.setState({ deleteAction: 'trash' } as never);
+    await useEmailStore.getState().batchDelete(client016);
 
     expect(callsOf(client016.batchMoveEmails)).toEqual([[['m016'], 'b', 'e', false], [['t016'], 'b', 'c', false]]);
     expect(callsOf(client10.batchMoveEmails)).toEqual([[['m10'], 'k', 'e', false], [['t10'], 'q', 'c', false]]);
@@ -845,7 +849,8 @@ describe('lists that mix accounts, without the unified views\' cache and after b
     });
 
     it('deletes into that login\'s own Deleted Items', async () => {
-      await useEmailStore.getState().batchDelete(client016, false);
+      useSettingsStore.setState({ deleteAction: 'trash' } as never);
+      await useEmailStore.getState().batchDelete(client016);
 
       expect(callsOf(client10.batchMoveEmails)).toEqual([[['m10'], 'k', 'd', false]]);
       expect(callsOf(client016.batchMoveEmails)).toEqual([]);
@@ -934,14 +939,16 @@ describe('lists that mix accounts, without the unified views\' cache and after b
     // The id with no account went to the account the list is reached
     // through, where it names usera's own message.
     it('deletes it into the team\'s Deleted Items, not the own account\'s', async () => {
-      await useEmailStore.getState().batchDelete(client016, false);
+      useSettingsStore.setState({ deleteAction: 'trash' } as never);
+      await useEmailStore.getState().batchDelete(client016);
 
       expect(callsOf(client016.batchMoveEmails)).toEqual([[['eaaaaab'], 'b', 'c', false]]);
       expect(useEmailStore.getState().error).toBeNull();
     });
 
     it('destroys it in the team account', async () => {
-      await useEmailStore.getState().batchDelete(client016, true);
+      useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+      await useEmailStore.getState().batchDelete(client016);
 
       expect(callsOf(client016.batchDeleteEmails)).toEqual([[['eaaaaab'], 'c']]);
     });
@@ -974,7 +981,8 @@ describe('lists that mix accounts, without the unified views\' cache and after b
 
       await useEmailStore.getState().batchMarkAsRead(client016, true);
       expect(error()).toBe('Message not found in the list');
-      await useEmailStore.getState().batchDelete(client016, false);
+      useSettingsStore.setState({ deleteAction: 'trash' } as never);
+      await useEmailStore.getState().batchDelete(client016);
       expect(error()).toBe('Message not found in the list');
       await useEmailStore.getState().batchMoveToMailbox(client016, 'f');
       expect(error()).toBe('Message not found in the list');
@@ -997,7 +1005,8 @@ describe('lists that mix accounts, without the unified views\' cache and after b
       expect(callsOf(client016.markAsSpam)).toEqual([['eaaaaab', 'd', false]]);
 
       useEmailStore.setState({ emails: [own], selectedEmailKeys: new Set([emailKeyFor(own)]) });
-      await useEmailStore.getState().batchDelete(client016, false);
+      useSettingsStore.setState({ deleteAction: 'trash' } as never);
+      await useEmailStore.getState().batchDelete(client016);
       expect(callsOf(client016.batchMoveEmails)).toEqual([[['eaaaaab'], 'b', 'd', false]]);
     });
   });

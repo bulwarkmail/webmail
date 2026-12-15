@@ -78,7 +78,8 @@ describe('removing a login that is not the active one', () => {
 
     useAuthStore.getState().removeAccount(b);
     await useEmailStore.getState().batchDelete(active);
-    await useEmailStore.getState().batchDelete(active, true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await useEmailStore.getState().batchDelete(active);
 
     expect(active.batchMoveEmails).not.toHaveBeenCalled();
     expect(active.batchDeleteEmails).not.toHaveBeenCalled();

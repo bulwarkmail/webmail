@@ -97,7 +97,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
   it('destroys selected A/c:p and B/c:q through their own clients, leaving unselected A/c:q alone', async () => {
     const p = email('a', 'p'), unselected = email('a', 'q'), q = email('b', 'q');
     select([p, unselected, q], [p, q]);
-    expect(await useEmailStore.getState().batchDelete(a, true)).toBe(true);
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     expectWrite('a', { accountId: 'c', destroy: ['p'] });
     expectWrite('b', { accountId: 'c', destroy: ['q'] });
     expect(useEmailStore.getState().emails).toEqual([unselected]);
@@ -111,8 +112,13 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
   ] as const)('destroys in the unified %s, whose virtual id names no folder (#1738)', async (role, settings) => {
     useEmailStore.setState({ unifiedRole: role, selectedMailbox: `__unified_${role}__` });
     useSettingsStore.setState(settings);
-    folders.a.d = [mailbox('group-trash', 'd', true)];
-    const own = email('a', 'p'), group = email('a', 'q', 'd');
+    // The messages are in that folder of their own account: a delete
+    // destroys by where each message is, not by the view.
+    const junk = (id: string, owner = 'c', shared = false): Mailbox => ({ ...mailbox(id, owner, shared), name: 'Junk', role: 'junk' });
+    folders.a.c = [mailbox('trash-a'), junk('junk-a')];
+    folders.a.d = [mailbox('group-trash', 'd', true), junk('group-junk', 'd', true)];
+    const own = { ...email('a', 'p'), mailboxIds: { [`${role}-a`]: true } };
+    const group = { ...email('a', 'q', 'd'), mailboxIds: { [`group-${role}`]: true } };
     select([own, group]);
     expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     expect(writes().map(r => r.args)).toEqual([
@@ -141,7 +147,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
   it.each([false, true])('keeps equal raw email and mailbox IDs on distinct clients (permanent=%s)', async permanent => {
     folders.a.c = [mailbox('trash')]; folders.b.c = [mailbox('trash')];
     select([email('a', 'same'), email('b', 'same')]);
-    expect(await useEmailStore.getState().batchDelete(a, permanent)).toBe(true);
+    useSettingsStore.setState({ deleteAction: permanent ? 'permanent' : 'trash' } as never);
+    expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     for (const login of ['a', 'b'] as const) expectWrite(login, permanent
       ? { accountId: 'c', destroy: ['same'] }
       : { accountId: 'c', update: { same: { mailboxIds: { trash: true } } } });
@@ -161,7 +168,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
   it.each([false, true])('preserves unstamped primary-folder requests (permanent=%s)', async permanent => {
     useEmailStore.setState({ isUnifiedView: false, selectedMailbox: 'inbox', mailboxes: [mailbox('primary-trash')] });
     select([unstamped('p')]);
-    expect(await useEmailStore.getState().batchDelete(a, permanent)).toBe(true);
+    useSettingsStore.setState({ deleteAction: permanent ? 'permanent' : 'trash' } as never);
+    expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     expectWrite('a', permanent ? { accountId: 'c', destroy: ['p'] }
       : { accountId: 'c', update: { p: { mailboxIds: { 'primary-trash': true } } } });
     expect(requests).toHaveLength(permanent ? 2 : 1);
@@ -173,7 +181,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
       accountMailboxes: { b: [{ ...trash, id: 'd:inbox', role: 'inbox' }, trash], d: [mailbox('wrong-owner-cache', 'd', true)] },
     });
     select([unstamped('p')]);
-    expect(await useEmailStore.getState().batchDelete(a, permanent)).toBe(true);
+    useSettingsStore.setState({ deleteAction: permanent ? 'permanent' : 'trash' } as never);
+    expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     expectWrite('b', permanent ? { accountId: 'd', destroy: ['p'] }
       : { accountId: 'd', update: { p: { mailboxIds: { trash: true } } } });
     expect(requests).toHaveLength(permanent ? 2 : 1);
@@ -183,7 +192,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
     const row = email('a', 'row'), memberA = email('a', 'same'), memberB = email('b', 'same');
     select([row], [memberA, memberB]);
     useEmailStore.setState({ threadEmailsCache: new Map([[threadKeyFor(memberA), [row, memberA]], [threadKeyFor(memberB), [memberB]]]) });
-    expect(await useEmailStore.getState().batchDelete(a, permanent)).toBe(true);
+    useSettingsStore.setState({ deleteAction: permanent ? 'permanent' : 'trash' } as never);
+    expect(await useEmailStore.getState().batchDelete(a)).toBe(true);
     expect(writes()).toHaveLength(2);
     for (const login of ['a', 'b'] as const) expectWrite(login, permanent
       ? { accountId: 'c', destroy: ['same'] }
@@ -194,7 +204,8 @@ describe('bulk Delete/Trash authenticated-client routing', () => {
   it.each([false, true])('does not merge an unavailable stamped source into a connected source with the same owner (permanent=%s)', async permanent => {
     useAuthStore.setState({ getClientForAccount: (id: string) => id === 'a' ? a : undefined } as never);
     select([email('a', 'p'), email('b', 'q')]);
-    await useEmailStore.getState().batchDelete(a, permanent);
+    useSettingsStore.setState({ deleteAction: permanent ? 'permanent' : 'trash' } as never);
+    await useEmailStore.getState().batchDelete(a);
     expectWrite('a', permanent ? { accountId: 'c', destroy: ['p'] }
       : { accountId: 'c', update: { p: { mailboxIds: { 'trash-a': true } } } });
     expect(requests.every(r => r.login === 'a')).toBe(true);

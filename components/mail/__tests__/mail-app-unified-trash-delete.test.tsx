@@ -72,7 +72,9 @@ beforeEach(() => {
   });
   useSettingsStore.setState({ enableUnifiedMailbox: false, deleteAction: 'trash', confirmBulkDelete: false } as never);
   useEmailStore.setState({
-    emails: [], selectedEmail: null, selectedMailbox: '__unified_trash__', selectedKeyword: null, mailboxes: [inbox, trash],
+    // In Trash: a delete decides by where each message is, whatever the view's id names.
+    emails: ['p', 'q'].map((id) => ({ id, threadId: id, mailboxIds: { trash: true }, keywords: {}, receivedAt: '2026-10-01T00:00:00Z' })),
+    selectedEmail: null, selectedMailbox: '__unified_trash__', selectedKeyword: null, mailboxes: [inbox, trash],
     viewingAccountId: null, accountMailboxes: {}, isUnifiedView: true, unifiedRole: 'trash',
     isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',
     searchFilters: { ...DEFAULT_SEARCH_FILTERS }, searchMailboxId: '', isAdvancedSearchOpen: false,
@@ -96,6 +98,6 @@ describe('Delete key in the unified Trash', () => {
     act(() => { done = onDelete(); });
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
     await act(() => done);
-    await waitFor(() => expect(useEmailStore.getState().batchDelete).toHaveBeenCalledWith(expect.anything(), true));
+    await waitFor(() => expect(useEmailStore.getState().batchDelete).toHaveBeenCalledWith(expect.anything(), undefined));
   });
 });

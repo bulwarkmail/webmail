@@ -1174,7 +1174,8 @@
     "delete_forever_message": "Sie können sie nicht zurückholen.",
     "delete_forever_batch_message": "{count, plural, one {Sie können sie nicht zurückholen.} other {Sie können sie nicht zurückholen.}}",
     "delete_conversation_forever_title": "Diese Unterhaltung endgültig löschen?",
-    "delete_conversation_forever_message": "Sie können ihre Nachrichten nicht zurückholen."
+    "delete_conversation_forever_message": "Sie können ihre Nachrichten nicht zurückholen.",
+    "delete_mixed_message": "{forever, plural, one {# Nachricht wird endgültig gelöscht} other {# Nachrichten werden endgültig gelöscht}}, {trash, plural, one {# wird in den Papierkorb verschoben} other {# werden in den Papierkorb verschoben}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1598,6 +1599,7 @@
     "error_sending": "E-Mail senden fehlgeschlagen",
     "error_deleting": "E-Mail löschen fehlgeschlagen",
     "some_not_deleted": "{count, plural, one {# Nachricht konnte nicht gelöscht werden} other {# Nachrichten konnten nicht gelöscht werden}}",
+    "deleted_mixed": "{forever, plural, one {# Nachricht endgültig gelöscht} other {# Nachrichten endgültig gelöscht}}, {trash, plural, other {# in den Papierkorb verschoben}}",
     "error_loading": "E-Mails laden fehlgeschlagen",
     "new_email": "Neue E-Mail",
     "new_email_from": "Von {sender}",

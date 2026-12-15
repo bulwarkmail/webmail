@@ -11,7 +11,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
-import { namespacedFolder, resolveActionMailboxes, sourceMailboxesKey } from "@/stores/email/routing";
+import { inAccountFolder, namespacedFolder, resolveActionMailboxes, resolveEmailActionContext, sourceMailboxesKey } from "@/stores/email/routing";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 
@@ -45,10 +45,37 @@ export function findTrashMailbox(
   });
 }
 
+/**
+ * Whether deleting this message destroys it rather than moving it to the
+ * Trash, decided by where the message itself is, never by the folder on
+ * screen: a search made in Trash can list a conversation's Inbox and Sent
+ * copies beside its Trash one, and the view's "permanent" destroyed them
+ * all. A message in its own account's Trash, or in its Junk when the user
+ * chose to delete spam for good, is destroyed; so is every message when
+ * the "Delete action" setting says "Delete permanently". Anything else, and
+ * a message whose folders can't be told, goes to the Trash.
+ */
+export function deleteDestroys(email: Email, client: IJMAPClient): boolean {
+  const settings = useSettingsStore.getState();
+  if (settings.deleteAction === 'permanent') return true;
+  let folders: Mailbox[];
+  let accountId: string | undefined;
+  try {
+    ({ mailboxes: folders, accountId } = resolveEmailActionContext(email, client));
+  } catch {
+    return false;
+  }
+  const trash = findTrashMailbox(folders, { accountId });
+  if (trash && inAccountFolder(email, trash)) return true;
+  if (!settings.permanentlyDeleteJunk) return false;
+  return folders.some((mb) => mb.role === 'junk' && (accountId ? mb.accountId === accountId : !mb.isShared) && inAccountFolder(email, mb));
+}
+
 // Deleting in this folder destroys the mail rather than moving it to the
 // trash: in Trash, in Junk when the user chose that, and everywhere when the
-// "Delete action" setting says "Delete permanently". batchDelete and the
-// single delete decide the same way.
+// "Delete action" setting says "Delete permanently". What one message's
+// delete does is deleteDestroys; this is for questions about a folder as a
+// whole (emptying it).
 export function bulkDeleteIsPermanent(mailbox: { role?: string | null } | undefined): boolean {
   const settings = useSettingsStore.getState();
   if (mailbox?.role === 'trash' || settings.deleteAction === 'permanent') return true;
@@ -204,7 +231,7 @@ async function refreshDeletedOwners(groups: DeleteGroup[], epoch: number, failur
 }
 
 /** Permanent deletion has its own confirmation contract; Trash keeps its move path. */
-export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Promise<boolean> {
+export async function permanentlyDeleteSelection(passedClient: IJMAPClient, keys?: Set<string>): Promise<boolean> {
   const get = emailState;
   const set = setEmailState;
   const initial = get();
@@ -215,7 +242,7 @@ export async function permanentlyDeleteSelection(passedClient: IJMAPClient): Pro
     && get().viewToken === initial.viewToken && get().searchQuery === initial.searchQuery
     && get().searchFilters === initial.searchFilters && get().searchMailboxId === initial.searchMailboxId
     && useMessageListTabsStore.getState().activeTabId === tabId;
-  const { rows: selection, unknown } = resolveSelectionRows();
+  const { rows: selection, unknown } = resolveSelectionRows(keys);
   const rows = selection.map(email => ({ ...email, mailboxIds: { ...email.mailboxIds }, keywords: { ...email.keywords } }));
   const failures = notFoundFailures(unknown);
   const viewClient = initial.viewingAccountId

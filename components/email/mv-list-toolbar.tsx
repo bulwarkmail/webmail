@@ -26,11 +26,10 @@ import { useShallow } from "zustand/react/shallow";
 import { useEmailStore } from "@/stores/email-store";
 import { ArchiveMailboxNotFoundError } from "@/stores/email/archive";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
+import { deleteMessages } from "@/lib/delete-messages";
 import { useSettingsStore } from "@/stores/settings-store";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { getMailboxPath } from "@/lib/mailbox-tree";
-import { bulkDeleteIsPermanent } from "@/stores/email/deletes";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesForSelection } from "@/stores/email/restore-points";
 import { type CrossAccountMoveReceipt } from "@/stores/email/types";
@@ -149,7 +148,6 @@ export function MvListToolbar({
     selectAllEmails,
     clearSelection,
     batchArchive,
-    batchDelete,
     batchMarkAsSpam,
     batchUndoSpam,
     batchMoveToMailbox,
@@ -166,7 +164,6 @@ export function MvListToolbar({
     selectAllEmails: state.selectAllEmails,
     clearSelection: state.clearSelection,
     batchArchive: state.batchArchive,
-    batchDelete: state.batchDelete,
     batchMarkAsSpam: state.batchMarkAsSpam,
     batchUndoSpam: state.batchUndoSpam,
     batchMoveToMailbox: state.batchMoveToMailbox,
@@ -268,15 +265,8 @@ export function MvListToolbar({
   const handleDelete = () =>
     run(async () => {
       if (!client) return;
-      const target = { role: currentRole };
-      const permanent = bulkDeleteIsPermanent(target);
-      if (!(await confirmBatchDelete({ count: selectionCount, permanent, folder: target, confirm: confirmDialog, t: tRoot, tRemove }))) return;
-      const restore = permanent ? null : restoreBatchesForSelection(client);
-      await runBatchEmailAction(() => batchDelete(client, permanent), {
-        success: batchToastTitle(tRoot, permanent ? "delete" : "trash", selectionRows, disableThreading),
-        error: tNotifications("error_deleting"),
-        undo: undoMoveAction(client, restore, undo),
-      });
+      // Each message is destroyed or moved to the Trash by where it is, not by the folder on screen.
+      await deleteMessages({ client, confirm: confirmDialog, t: tRoot, tRemove, undo, disableThreading });
     });
 
   const selectedEmails = resolveSelectedEmails(useEmailStore.getState());

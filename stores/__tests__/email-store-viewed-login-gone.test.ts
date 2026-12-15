@@ -106,7 +106,8 @@ describe('the folder of a login whose client is gone stays open in the sidebar',
 
   it('a bulk delete of its rows does not reach the active login', async () => {
     await attempt(() => useEmailStore.getState().batchDelete(asClient()));
-    await attempt(() => useEmailStore.getState().batchDelete(asClient(), true));
+    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
+    await attempt(() => useEmailStore.getState().batchDelete(asClient()));
     expect(writes(active)).toEqual([]);
   });
 
