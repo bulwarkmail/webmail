@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Видалити цей лист?} few {Видалити # листи?} many {Видалити # листів?} other {Видалити # листа?}}",
       "delete_message": "{count, plural, one {Його буде переміщено в кошик.} other {Їх буде переміщено в кошик.}}",
+      "delete_conversation_title": "Видалити цю розмову?",
+      "delete_conversation_message": "Її повідомлення буде переміщено в кошик.",
       "archive_title": "{count, plural, one {Архівувати цей лист?} few {Архівувати # листи?} many {Архівувати # листів?} other {Архівувати # листа?}}",
       "archive_message": "{count, plural, one {Його буде переміщено в архів.} other {Їх буде переміщено в архів.}}",
       "delete": "Видалити",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Видалити це повідомлення назавжди?",
     "delete_forever_batch_title": "{count, plural, one {Видалити це повідомлення назавжди?} other {Видалити ці повідомлення (#) назавжди?}}",
     "delete_forever_message": "Повернути його не вийде.",
-    "delete_forever_batch_message": "{count, plural, one {Повернути його не вийде.} other {Повернути їх не вийде.}}"
+    "delete_forever_batch_message": "{count, plural, one {Повернути його не вийде.} other {Повернути їх не вийде.}}",
+    "delete_conversation_forever_title": "Видалити цю розмову назавжди?",
+    "delete_conversation_forever_message": "Повернути її повідомлення не вийде."
   },
   "external_mail": {
     "sender_label": "Зовнішнє",

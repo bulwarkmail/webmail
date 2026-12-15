@@ -108,7 +108,8 @@ beforeEach(() => {
   });
   useSettingsStore.setState({
     enableUnifiedMailbox: false, mailLayout: 'split', interfaceLayout: 'default', disableThreading: false,
-    permanentlyDeleteJunk: false, deleteAction: 'trash', confirmDelete: false, confirmBulkDelete: false,
+    // The app's defaults: no question before a delete, the batch question before a bulk one.
+    permanentlyDeleteJunk: false, deleteAction: 'trash', confirmDelete: false, confirmBulkDelete: true,
   } as never);
   useEmailStore.setState({
     selectedMailbox: 'inbox', selectedKeyword: null, mailboxes: folders,
@@ -168,6 +169,35 @@ describe('Delete and Move on a conversation row of search results', () => {
     await waitFor(() => expect(client.moveToTrash).toHaveBeenCalledTimes(1));
     expect(calls(client.moveToTrash)[0][0]).toBe('m3');
     expect(client.batchMoveEmails).not.toHaveBeenCalled();
+  });
+
+  // One row is one item: never the batch question ("Delete these emails?
+  // ... 3 emails"), which counted emails while the toast counted one
+  // conversation.
+  it('asks no batch question, with the default settings', async () => {
+    setup([latest, inSent, first, other], null);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('asks about the conversation under "Confirm before deleting"', async () => {
+    useSettingsStore.setState({ confirmDelete: true } as never);
+    setup([latest, inSent, first, other], null);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('delete_conversation_title');
+    expect(dialog).not.toHaveTextContent('delete_confirm_title');
+  });
+
+  it('asks about the conversation before deleting it for good in Trash', async () => {
+    const inTrash = [latest, reply].map((e) => ({ ...e, mailboxIds: { trash: true } }) as Email);
+    useEmailStore.setState({ selectedMailbox: 'trash' } as never);
+    setup(inTrash, null);
+    fireEvent.click(await screen.findByText('stub row delete', {}, { timeout: 5000 }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('mail_p3_actions.delete_conversation_forever_title');
+    expect(dialog).not.toHaveTextContent('delete_forever_batch_title');
   });
 
   it('closes the open message of the row once it is gone', async () => {

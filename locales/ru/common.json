@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Удалить это письмо?} few {Удалить # письма?} many {Удалить # писем?} other {Удалить # письма?}}",
       "delete_message": "{count, plural, one {Оно будет перемещено в корзину.} other {Они будут перемещены в корзину.}}",
+      "delete_conversation_title": "Удалить эту переписку?",
+      "delete_conversation_message": "Её письма будут перемещены в корзину.",
       "archive_title": "{count, plural, one {Архивировать это письмо?} few {Архивировать # письма?} many {Архивировать # писем?} other {Архивировать # письма?}}",
       "archive_message": "{count, plural, one {Оно будет перемещено в архив.} other {Они будут перемещены в архив.}}",
       "delete": "Удалить",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Удалить это сообщение навсегда?",
     "delete_forever_batch_title": "{count, plural, one {Удалить это сообщение навсегда?} other {Удалить эти сообщения (#) навсегда?}}",
     "delete_forever_message": "Вернуть его будет нельзя.",
-    "delete_forever_batch_message": "{count, plural, one {Вернуть его будет нельзя.} other {Вернуть их будет нельзя.}}"
+    "delete_forever_batch_message": "{count, plural, one {Вернуть его будет нельзя.} other {Вернуть их будет нельзя.}}",
+    "delete_conversation_forever_title": "Удалить эту переписку навсегда?",
+    "delete_conversation_forever_message": "Вернуть её письма будет нельзя."
   },
   "external_mail": {
     "sender_label": "Внешнее",

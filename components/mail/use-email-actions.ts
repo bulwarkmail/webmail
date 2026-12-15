@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import type { Email, Mailbox, ThreadGroup, UnifiedMailboxRole } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { ConfirmFn } from "@/lib/mail-removal-confirm";
-import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
+import { confirmConversationRemoval, confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { confirmBatchDelete } from "@/lib/batch-delete-confirm";
 import { isArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -133,13 +133,25 @@ export function useEmailActions({
   };
 
   // Delete on the ticked rows: the batch delete, asked first as the
-  // settings say, with Undo. False when the user said no.
-  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void } = {}): Promise<boolean> => {
+  // settings say, with Undo. False when the user said no. `oneConversation`:
+  // the rows are one conversation row's messages, asked about as that one
+  // item (confirmConversationRemoval), never with the batch question.
+  const deleteSelectedRows = async (opts: { beforeDelete?: () => void; reopen?: () => void; oneConversation?: boolean } = {}): Promise<boolean> => {
     if (!client) return false;
     const count = useEmailStore.getState().selectedEmailKeys.size;
     const currentMailbox = viewedFolder(mailboxes, { selectedMailbox, isUnifiedView, unifiedRole });
     const permanent = bulkDeleteIsPermanent(currentMailbox);
-    if (!(await confirmBatchDelete({ count, permanent, folder: currentMailbox, confirm: confirmDialog, t, tRemove }))) return false;
+    const confirmed = !opts.oneConversation
+      ? await confirmBatchDelete({ count, permanent, folder: currentMailbox, confirm: confirmDialog, t, tRemove })
+      : permanent
+        ? await confirmDialog({
+            title: t('mail_p3_actions.delete_conversation_forever_title'),
+            message: t('mail_p3_actions.delete_conversation_forever_message', { count }),
+            confirmText: t('reader_actions.delete_forever'),
+            variant: "destructive",
+          })
+        : await confirmConversationRemoval('delete', confirmDialog, tRemove);
+    if (!confirmed) return false;
     const rows = selectionRowCount(resolveSelectedEmails(useEmailStore.getState()), count, disableThreading);
     const restore = permanent ? null : restoreBatchesForSelection(client);
     opts.beforeDelete?.();
@@ -290,11 +302,11 @@ export function useEmailActions({
   // conversation's row in the list and Delete do, for the messages of it the
   // list holds (`members`), with the batch delete's question and Undo. Once
   // the user said yes, `leave` moves on as after Delete.
-  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void) => {
+  const handleDeleteConversation = async (members: Email[], leave: () => void, reopen?: () => void, opts: { oneConversation?: boolean } = {}) => {
     if (!client || members.length < 2) return;
     const before = useEmailStore.getState().selectedEmailKeys;
     useEmailStore.setState({ selectedEmailKeys: new Set(members.map(emailKeyFor)) });
-    const done = await deleteSelectedRows({ beforeDelete: leave, reopen });
+    const done = await deleteSelectedRows({ beforeDelete: leave, reopen, oneConversation: opts.oneConversation });
     if (!done) useEmailStore.setState({ selectedEmailKeys: before });
   };
 
@@ -572,17 +584,25 @@ export function useEmailActions({
   // the conversation's messages in that folder; in search results, the ones
   // the search found, wherever they are. A conversation the open message is
   // part of leaves the reader as the open message's own removal does.
+  // Undo's reopening is set up once the action goes ahead (`leave`), not
+  // before a question the user may answer No to.
   const leavingConversation = (members: Email[]) => {
     const open = useEmailStore.getState().selectedEmail;
     const openMember = open ? members.find((member) => emailKeyFor(member) === emailKeyFor(open)) : undefined;
-    return openMember
-      ? { leave: () => leaveIfOpen(openMember), reopen: reopenAfterUndo(openMember) }
-      : { leave: () => {}, reopen: undefined };
+    if (!openMember) return { leave: () => {}, reopen: undefined };
+    let reopenOpen: (() => void) | undefined;
+    return {
+      leave: () => {
+        reopenOpen = reopenAfterUndo(openMember);
+        leaveIfOpen(openMember);
+      },
+      reopen: () => reopenOpen?.(),
+    };
   };
   const handleDeleteRow = async (email: Email, conversation?: Email[]) => {
     if (disableThreading || !conversation || conversation.length < 2) return handleDelete(email);
     const { leave, reopen } = leavingConversation(conversation);
-    await handleDeleteConversation(conversation, leave, reopen);
+    await handleDeleteConversation(conversation, leave, reopen, { oneConversation: true });
   };
   const handleMoveRow = async (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => {
     if (disableThreading || !conversation || conversation.length < 2) return handleMoveToMailbox(emailId, mailboxId, emailKey);

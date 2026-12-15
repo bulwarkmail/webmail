@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Delete this email?} other {Delete # emails?}}",
       "delete_message": "{count, plural, one {It moves to the trash.} other {They move to the trash.}}",
+      "delete_conversation_title": "Delete this conversation?",
+      "delete_conversation_message": "Its messages move to the trash.",
       "archive_title": "{count, plural, one {Archive this email?} other {Archive # emails?}}",
       "archive_message": "{count, plural, one {It moves to your archive.} other {They move to your archive.}}",
       "delete": "Delete",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Delete this message forever?",
     "delete_forever_batch_title": "{count, plural, one {Delete this message forever?} other {Delete these # messages forever?}}",
     "delete_forever_message": "You can't get it back.",
-    "delete_forever_batch_message": "{count, plural, one {You can't get it back.} other {You can't get them back.}}"
+    "delete_forever_batch_message": "{count, plural, one {You can't get it back.} other {You can't get them back.}}",
+    "delete_conversation_forever_title": "Delete this conversation forever?",
+    "delete_conversation_forever_message": "You can't get its messages back."
   },
   "external_mail": {
     "sender_label": "External",

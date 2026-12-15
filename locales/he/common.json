@@ -521,6 +521,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {למחוק את ההודעה הזו?} other {למחוק # הודעות?}}",
       "delete_message": "{count, plural, one {היא תועבר לאשפה.} other {הן יועברו לאשפה.}}",
+      "delete_conversation_title": "למחוק את השיחה הזו?",
+      "delete_conversation_message": "ההודעות שלה יועברו לאשפה.",
       "archive_title": "{count, plural, one {להעביר את ההודעה הזו לארכיון?} other {להעביר # הודעות לארכיון?}}",
       "archive_message": "{count, plural, one {היא תועבר לארכיון שלך.} other {הן יועברו לארכיון שלך.}}",
       "delete": "מחק",
@@ -1109,7 +1111,9 @@
     "delete_forever_title": "למחוק את ההודעה הזו לצמיתות?",
     "delete_forever_batch_title": "{count, plural, one {למחוק את ההודעה הזו לצמיתות?} other {למחוק את # ההודעות האלה לצמיתות?}}",
     "delete_forever_message": "לא תהיה דרך לשחזר אותה.",
-    "delete_forever_batch_message": "{count, plural, one {לא תהיה דרך לשחזר אותה.} other {לא תהיה דרך לשחזר אותן.}}"
+    "delete_forever_batch_message": "{count, plural, one {לא תהיה דרך לשחזר אותה.} other {לא תהיה דרך לשחזר אותן.}}",
+    "delete_conversation_forever_title": "למחוק את השיחה הזו לצמיתות?",
+    "delete_conversation_forever_message": "לא תהיה דרך לשחזר את ההודעות שלה."
   },
   "external_mail": {
     "sender_label": "חיצוני",

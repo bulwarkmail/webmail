@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {¿Eliminar este correo?} other {¿Eliminar # correos?}}",
       "delete_message": "{count, plural, one {Se moverá a la papelera.} other {Se moverán a la papelera.}}",
+      "delete_conversation_title": "¿Eliminar esta conversación?",
+      "delete_conversation_message": "Sus mensajes se moverán a la papelera.",
       "archive_title": "{count, plural, one {¿Archivar este correo?} other {¿Archivar # correos?}}",
       "archive_message": "{count, plural, one {Se moverá a tu archivo.} other {Se moverán a tu archivo.}}",
       "delete": "Eliminar",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "¿Eliminar este mensaje para siempre?",
     "delete_forever_batch_title": "{count, plural, one {¿Eliminar este mensaje para siempre?} other {¿Eliminar estos # mensajes para siempre?}}",
     "delete_forever_message": "No podrás recuperarlo.",
-    "delete_forever_batch_message": "{count, plural, one {No podrás recuperarlo.} other {No podrás recuperarlos.}}"
+    "delete_forever_batch_message": "{count, plural, one {No podrás recuperarlo.} other {No podrás recuperarlos.}}",
+    "delete_conversation_forever_title": "¿Eliminar esta conversación para siempre?",
+    "delete_conversation_forever_message": "No podrás recuperar sus mensajes."
   },
   "external_mail": {
     "sender_label": "Externo",

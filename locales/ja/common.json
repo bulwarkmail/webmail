@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, other {#件のメールを削除しますか？}}",
       "delete_message": "{count, plural, other {ゴミ箱に移動します。}}",
+      "delete_conversation_title": "この会話を削除しますか？",
+      "delete_conversation_message": "会話内のメッセージはゴミ箱に移動します。",
       "archive_title": "{count, plural, other {#件のメールをアーカイブしますか？}}",
       "archive_message": "{count, plural, other {アーカイブに移動します。}}",
       "delete": "削除",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "このメッセージを完全に削除しますか？",
     "delete_forever_batch_title": "{count, plural, one {このメッセージを完全に削除しますか？} other {これら # 件のメッセージを完全に削除しますか？}}",
     "delete_forever_message": "元に戻すことはできません。",
-    "delete_forever_batch_message": "{count, plural, one {元に戻すことはできません。} other {元に戻すことはできません。}}"
+    "delete_forever_batch_message": "{count, plural, one {元に戻すことはできません。} other {元に戻すことはできません。}}",
+    "delete_conversation_forever_title": "この会話を完全に削除しますか？",
+    "delete_conversation_forever_message": "会話内のメッセージは元に戻すことはできません。"
   },
   "external_mail": {
     "sender_label": "外部",

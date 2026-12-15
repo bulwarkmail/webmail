@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, other {要删除 # 封邮件吗？}}",
       "delete_message": "{count, plural, other {邮件将移到废纸篓。}}",
+      "delete_conversation_title": "删除此会话？",
+      "delete_conversation_message": "会话中的邮件将移到废纸篓。",
       "archive_title": "{count, plural, other {要归档 # 封邮件吗？}}",
       "archive_message": "{count, plural, other {邮件将移到归档。}}",
       "delete": "删除",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "要永久删除这封邮件吗？",
     "delete_forever_batch_title": "{count, plural, one {要永久删除这封邮件吗？} other {要永久删除这 # 封邮件吗？}}",
     "delete_forever_message": "删除后无法恢复。",
-    "delete_forever_batch_message": "{count, plural, one {删除后无法恢复。} other {删除后无法恢复。}}"
+    "delete_forever_batch_message": "{count, plural, one {删除后无法恢复。} other {删除后无法恢复。}}",
+    "delete_conversation_forever_title": "永久删除此会话？",
+    "delete_conversation_forever_message": "会话中的邮件删除后无法恢复。"
   },
   "external_mail": {
     "sender_label": "外部",

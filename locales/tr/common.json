@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Bu e-posta silinsin mi?} other {# e-posta silinsin mi?}}",
       "delete_message": "{count, plural, other {Çöp kutusuna taşınır.}}",
+      "delete_conversation_title": "Bu sohbet silinsin mi?",
+      "delete_conversation_message": "İletileri çöp kutusuna taşınır.",
       "archive_title": "{count, plural, one {Bu e-posta arşivlensin mi?} other {# e-posta arşivlensin mi?}}",
       "archive_message": "{count, plural, other {Arşivinize taşınır.}}",
       "delete": "Sil",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Bu ileti kalıcı olarak silinsin mi?",
     "delete_forever_batch_title": "{count, plural, one {Bu ileti kalıcı olarak silinsin mi?} other {Bu # ileti kalıcı olarak silinsin mi?}}",
     "delete_forever_message": "Geri alamazsınız.",
-    "delete_forever_batch_message": "{count, plural, one {Geri alamazsınız.} other {Geri alamazsınız.}}"
+    "delete_forever_batch_message": "{count, plural, one {Geri alamazsınız.} other {Geri alamazsınız.}}",
+    "delete_conversation_forever_title": "Bu sohbet kalıcı olarak silinsin mi?",
+    "delete_conversation_forever_message": "İletilerini geri alamazsınız."
   },
   "external_mail": {
     "sender_label": "Harici",

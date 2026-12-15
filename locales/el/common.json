@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Διαγραφή αυτού του μηνύματος;} other {Διαγραφή # μηνυμάτων;}}",
       "delete_message": "{count, plural, one {Θα μετακινηθεί στον Κάδο.} other {Θα μετακινηθούν στον Κάδο.}}",
+      "delete_conversation_title": "Διαγραφή αυτής της συνομιλίας;",
+      "delete_conversation_message": "Τα μηνύματά της θα μετακινηθούν στον Κάδο.",
       "archive_title": "{count, plural, one {Αρχειοθέτηση αυτού του μηνύματος;} other {Αρχειοθέτηση # μηνυμάτων;}}",
       "archive_message": "{count, plural, one {Θα μετακινηθεί στο αρχείο σας.} other {Θα μετακινηθούν στο αρχείο σας.}}",
       "delete": "Διαγραφή",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Οριστική διαγραφή αυτού του μηνύματος;",
     "delete_forever_batch_title": "{count, plural, one {Οριστική διαγραφή αυτού του μηνύματος;} other {Οριστική διαγραφή αυτών των # μηνυμάτων;}}",
     "delete_forever_message": "Δεν μπορείτε να το ανακτήσετε.",
-    "delete_forever_batch_message": "{count, plural, one {Δεν μπορείτε να το ανακτήσετε.} other {Δεν μπορείτε να τα ανακτήσετε.}}"
+    "delete_forever_batch_message": "{count, plural, one {Δεν μπορείτε να το ανακτήσετε.} other {Δεν μπορείτε να τα ανακτήσετε.}}",
+    "delete_conversation_forever_title": "Οριστική διαγραφή αυτής της συνομιλίας;",
+    "delete_conversation_forever_message": "Δεν μπορείτε να ανακτήσετε τα μηνύματά της."
   },
   "external_mail": {
     "sender_label": "Εξωτερικός",

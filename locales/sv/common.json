@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Ta bort det här e-postmeddelandet?} other {Ta bort # e-postmeddelanden?}}",
       "delete_message": "{count, plural, one {Det flyttas till papperskorgen.} other {De flyttas till papperskorgen.}}",
+      "delete_conversation_title": "Ta bort den här konversationen?",
+      "delete_conversation_message": "Dess meddelanden flyttas till papperskorgen.",
       "archive_title": "{count, plural, one {Arkivera det här e-postmeddelandet?} other {Arkivera # e-postmeddelanden?}}",
       "archive_message": "{count, plural, one {Det flyttas till arkivet.} other {De flyttas till arkivet.}}",
       "delete": "Ta bort",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Ta bort det här meddelandet permanent?",
     "delete_forever_batch_title": "{count, plural, one {Ta bort det här meddelandet permanent?} other {Ta bort dessa # meddelanden permanent?}}",
     "delete_forever_message": "Det går inte att få tillbaka det.",
-    "delete_forever_batch_message": "{count, plural, one {Det går inte att få tillbaka det.} other {Det går inte att få tillbaka dem.}}"
+    "delete_forever_batch_message": "{count, plural, one {Det går inte att få tillbaka det.} other {Det går inte att få tillbaka dem.}}",
+    "delete_conversation_forever_title": "Ta bort den här konversationen permanent?",
+    "delete_conversation_forever_message": "Det går inte att få tillbaka dess meddelanden."
   },
   "external_mail": {
     "sender_label": "Extern",

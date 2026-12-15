@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Usunąć tę wiadomość?} few {Usunąć # wiadomości?} many {Usunąć # wiadomości?} other {Usunąć # wiadomości?}}",
       "delete_message": "{count, plural, one {Zostanie przeniesiona do kosza.} other {Zostaną przeniesione do kosza.}}",
+      "delete_conversation_title": "Usunąć tę rozmowę?",
+      "delete_conversation_message": "Jej wiadomości zostaną przeniesione do kosza.",
       "archive_title": "{count, plural, one {Zarchiwizować tę wiadomość?} few {Zarchiwizować # wiadomości?} many {Zarchiwizować # wiadomości?} other {Zarchiwizować # wiadomości?}}",
       "archive_message": "{count, plural, one {Zostanie przeniesiona do archiwum.} other {Zostaną przeniesione do archiwum.}}",
       "delete": "Usuń",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Usunąć tę wiadomość na zawsze?",
     "delete_forever_batch_title": "{count, plural, one {Usunąć tę wiadomość na zawsze?} other {Usunąć te wiadomości (#) na zawsze?}}",
     "delete_forever_message": "Nie da się jej odzyskać.",
-    "delete_forever_batch_message": "{count, plural, one {Nie da się jej odzyskać.} other {Nie da się ich odzyskać.}}"
+    "delete_forever_batch_message": "{count, plural, one {Nie da się jej odzyskać.} other {Nie da się ich odzyskać.}}",
+    "delete_conversation_forever_title": "Usunąć tę rozmowę na zawsze?",
+    "delete_conversation_forever_message": "Nie da się odzyskać jej wiadomości."
   },
   "external_mail": {
     "sender_label": "Zewnętrzny",

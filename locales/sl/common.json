@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Izbrišem to sporočilo?} two {Izbrišem # sporočili?} few {Izbrišem # sporočila?} other {Izbrišem # sporočil?}}",
       "delete_message": "{count, plural, one {Premaknjeno bo v koš.} two {Premaknjeni bosta v koš.} few {Premaknjena bodo v koš.} other {Premaknjena bodo v koš.}}",
+      "delete_conversation_title": "Izbrišem ta pogovor?",
+      "delete_conversation_message": "Njegova sporočila bodo premaknjena v koš.",
       "archive_title": "{count, plural, one {Arhiviram to sporočilo?} two {Arhiviram # sporočili?} few {Arhiviram # sporočila?} other {Arhiviram # sporočil?}}",
       "archive_message": "{count, plural, one {Premaknjeno bo v arhiv.} two {Premaknjeni bosta v arhiv.} few {Premaknjena bodo v arhiv.} other {Premaknjena bodo v arhiv.}}",
       "delete": "Izbriši",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Izbrišem to sporočilo za vedno?",
     "delete_forever_batch_title": "{count, plural, one {Izbrišem to sporočilo za vedno?} two {Izbrišem ti # sporočili za vedno?} few {Izbrišem ta # sporočila za vedno?} other {Izbrišem teh # sporočil za vedno?}}",
     "delete_forever_message": "Ne boste ga mogli dobiti nazaj.",
-    "delete_forever_batch_message": "{count, plural, one {Ne boste ga mogli dobiti nazaj.} two {Ne boste ju mogli dobiti nazaj.} few {Ne boste jih mogli dobiti nazaj.} other {Ne boste jih mogli dobiti nazaj.}}"
+    "delete_forever_batch_message": "{count, plural, one {Ne boste ga mogli dobiti nazaj.} two {Ne boste ju mogli dobiti nazaj.} few {Ne boste jih mogli dobiti nazaj.} other {Ne boste jih mogli dobiti nazaj.}}",
+    "delete_conversation_forever_title": "Izbrišem ta pogovor za vedno?",
+    "delete_conversation_forever_message": "Njegovih sporočil ne boste mogli dobiti nazaj."
   },
   "external_mail": {
     "sender_label": "Zunanje",

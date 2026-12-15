@@ -21,6 +21,26 @@ export type RemovalConfirmT = (key: string, values: { count: number }) => string
  * A permanent delete has its own, stronger question; ask this one only when
  * no other confirmation is shown, so nobody is asked twice.
  */
+/**
+ * The same question for one conversation row (its Delete or Archive button,
+ * a swipe, its menu): one item, asked about as a conversation, as its toast
+ * then names it ("1 conversation moved to Trash"), not as a batch of emails.
+ */
+export async function confirmConversationRemoval(
+  kind: 'delete' | 'archive',
+  confirm: ConfirmFn,
+  t: RemovalConfirmT,
+): Promise<boolean> {
+  const settings = useSettingsStore.getState();
+  if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
+  return confirm({
+    title: t(`${kind}_conversation_title`, { count: 1 }),
+    message: t(`${kind}_conversation_message`, { count: 1 }),
+    confirmText: t(kind, { count: 1 }),
+    variant: kind === 'delete' ? 'destructive' : 'default',
+  });
+}
+
 export async function confirmMailRemoval(
   kind: 'delete' | 'archive',
   count: number,

@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Slette denne e-posten?} other {Slette # e-poster?}}",
       "delete_message": "{count, plural, one {Den flyttes til papirkurven.} other {De flyttes til papirkurven.}}",
+      "delete_conversation_title": "Slette denne samtalen?",
+      "delete_conversation_message": "Meldingene i den flyttes til papirkurven.",
       "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-poster?}}",
       "archive_message": "{count, plural, one {Den flyttes til arkivet ditt.} other {De flyttes til arkivet ditt.}}",
       "delete": "Slett",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Slette denne meldingen for godt?",
     "delete_forever_batch_title": "{count, plural, one {Slette denne meldingen for godt?} other {Slette disse # meldingene for godt?}}",
     "delete_forever_message": "Du får den ikke tilbake.",
-    "delete_forever_batch_message": "{count, plural, one {Du får den ikke tilbake.} other {Du får dem ikke tilbake.}}"
+    "delete_forever_batch_message": "{count, plural, one {Du får den ikke tilbake.} other {Du får dem ikke tilbake.}}",
+    "delete_conversation_forever_title": "Slette denne samtalen for godt?",
+    "delete_conversation_forever_message": "Du får ikke meldingene i den tilbake."
   },
   "external_mail": {
     "sender_label": "Ekstern",

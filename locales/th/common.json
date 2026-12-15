@@ -1083,6 +1083,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, other {ลบอีเมล # ฉบับหรือไม่}}",
       "delete_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ถังขยะ}}",
+      "delete_conversation_title": "ลบการสนทนานี้ไหม",
+      "delete_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ถังขยะ",
       "archive_title": "{count, plural, other {เก็บอีเมล # ฉบับถาวรหรือไม่}}",
       "archive_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ที่เก็บถาวร}}",
       "delete": "ลบ",
@@ -2493,7 +2495,9 @@
     "delete_forever_title": "ลบข้อความนี้อย่างถาวรหรือไม่",
     "delete_forever_batch_title": "{count, plural, one {ลบข้อความนี้อย่างถาวรหรือไม่} other {ลบข้อความ # ฉบับนี้อย่างถาวรหรือไม่}}",
     "delete_forever_message": "คุณจะกู้คืนไม่ได้",
-    "delete_forever_batch_message": "{count, plural, one {คุณจะกู้คืนไม่ได้} other {คุณจะกู้คืนไม่ได้}}"
+    "delete_forever_batch_message": "{count, plural, one {คุณจะกู้คืนไม่ได้} other {คุณจะกู้คืนไม่ได้}}",
+    "delete_conversation_forever_title": "ลบการสนทนานี้ถาวรไหม",
+    "delete_conversation_forever_message": "คุณจะกู้คืนอีเมลในการสนทนานี้ไม่ได้"
   },
   "external_mail": {
     "sender_label": "ภายนอก",

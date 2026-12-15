@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, zero {Dzēst # vēstules?} one {Dzēst šo vēstuli?} other {Dzēst # vēstules?}}",
       "delete_message": "{count, plural, zero {Tās tiks pārvietotas uz atkritni.} one {Tā tiks pārvietota uz atkritni.} other {Tās tiks pārvietotas uz atkritni.}}",
+      "delete_conversation_title": "Dzēst šo saraksti?",
+      "delete_conversation_message": "Tās vēstules tiks pārvietotas uz atkritni.",
       "archive_title": "{count, plural, zero {Arhivēt # vēstules?} one {Arhivēt šo vēstuli?} other {Arhivēt # vēstules?}}",
       "archive_message": "{count, plural, zero {Tās tiks pārvietotas uz jūsu arhīvu.} one {Tā tiks pārvietota uz jūsu arhīvu.} other {Tās tiks pārvietotas uz jūsu arhīvu.}}",
       "delete": "Dzēst",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Neatgriezeniski dzēst šo ziņojumu?",
     "delete_forever_batch_title": "{count, plural, one {Neatgriezeniski dzēst šo ziņojumu?} other {Neatgriezeniski dzēst šos # ziņojumus?}}",
     "delete_forever_message": "To vairs nevarēs atgūt.",
-    "delete_forever_batch_message": "{count, plural, one {To vairs nevarēs atgūt.} other {Tos vairs nevarēs atgūt.}}"
+    "delete_forever_batch_message": "{count, plural, one {To vairs nevarēs atgūt.} other {Tos vairs nevarēs atgūt.}}",
+    "delete_conversation_forever_title": "Neatgriezeniski dzēst šo saraksti?",
+    "delete_conversation_forever_message": "Tās vēstules vairs nevarēs atgūt."
   },
   "external_mail": {
     "sender_label": "Ārējs",

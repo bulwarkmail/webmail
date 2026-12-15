@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Deze e-mail verwijderen?} other {# e-mails verwijderen?}}",
       "delete_message": "{count, plural, one {Hij gaat naar de prullenbak.} other {Ze gaan naar de prullenbak.}}",
+      "delete_conversation_title": "Dit gesprek verwijderen?",
+      "delete_conversation_message": "De berichten ervan gaan naar de prullenbak.",
       "archive_title": "{count, plural, one {Deze e-mail archiveren?} other {# e-mails archiveren?}}",
       "archive_message": "{count, plural, one {Hij gaat naar uw archief.} other {Ze gaan naar uw archief.}}",
       "delete": "Verwijderen",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Dit bericht definitief verwijderen?",
     "delete_forever_batch_title": "{count, plural, one {Dit bericht definitief verwijderen?} other {Deze # berichten definitief verwijderen?}}",
     "delete_forever_message": "Je kunt het niet terughalen.",
-    "delete_forever_batch_message": "{count, plural, one {Je kunt het niet terughalen.} other {Je kunt ze niet terughalen.}}"
+    "delete_forever_batch_message": "{count, plural, one {Je kunt het niet terughalen.} other {Je kunt ze niet terughalen.}}",
+    "delete_conversation_forever_title": "Dit gesprek definitief verwijderen?",
+    "delete_conversation_forever_message": "Je kunt de berichten ervan niet terughalen."
   },
   "external_mail": {
     "sender_label": "Extern",

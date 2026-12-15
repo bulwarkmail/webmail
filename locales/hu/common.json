@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Törlöd ezt az e-mailt?} other {Törölsz # e-mailt?}}",
       "delete_message": "{count, plural, one {A kukába kerül.} other {A kukába kerülnek.}}",
+      "delete_conversation_title": "Törlöd ezt a beszélgetést?",
+      "delete_conversation_message": "Az üzenetei a kukába kerülnek.",
       "archive_title": "{count, plural, one {Archiválod ezt az e-mailt?} other {Archiválsz # e-mailt?}}",
       "archive_message": "{count, plural, one {Az archívumodba kerül.} other {Az archívumodba kerülnek.}}",
       "delete": "Törlés",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Véglegesen törlöd ezt az üzenetet?",
     "delete_forever_batch_title": "{count, plural, one {Véglegesen törlöd ezt az üzenetet?} other {Véglegesen törlöd ezt a(z) # üzenetet?}}",
     "delete_forever_message": "Nem tudod visszahozni.",
-    "delete_forever_batch_message": "{count, plural, one {Nem tudod visszahozni.} other {Nem tudod visszahozni őket.}}"
+    "delete_forever_batch_message": "{count, plural, one {Nem tudod visszahozni.} other {Nem tudod visszahozni őket.}}",
+    "delete_conversation_forever_title": "Véglegesen törlöd ezt a beszélgetést?",
+    "delete_conversation_forever_message": "Az üzeneteit nem tudod visszahozni."
   },
   "external_mail": {
     "sender_label": "Külső",

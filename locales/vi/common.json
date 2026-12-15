@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Xóa email này?} other {Xóa # email?}}",
       "delete_message": "{count, plural, one {Thư sẽ được chuyển vào Thùng rác.} other {Các thư sẽ được chuyển vào Thùng rác.}}",
+      "delete_conversation_title": "Xóa cuộc trò chuyện này?",
+      "delete_conversation_message": "Các thư trong đó sẽ được chuyển vào Thùng rác.",
       "archive_title": "{count, plural, one {Lưu trữ email này?} other {Lưu trữ # email?}}",
       "archive_message": "{count, plural, one {Thư sẽ được chuyển vào mục Lưu trữ.} other {Các thư sẽ được chuyển vào mục Lưu trữ.}}",
       "delete": "Xóa",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Xóa vĩnh viễn thư này?",
     "delete_forever_batch_title": "{count, plural, one {Xóa vĩnh viễn thư này?} other {Xóa vĩnh viễn # thư này?}}",
     "delete_forever_message": "Bạn sẽ không lấy lại được.",
-    "delete_forever_batch_message": "{count, plural, one {Bạn sẽ không lấy lại được.} other {Bạn sẽ không lấy lại được.}}"
+    "delete_forever_batch_message": "{count, plural, one {Bạn sẽ không lấy lại được.} other {Bạn sẽ không lấy lại được.}}",
+    "delete_conversation_forever_title": "Xóa vĩnh viễn cuộc trò chuyện này?",
+    "delete_conversation_forever_message": "Bạn sẽ không lấy lại được các thư trong đó."
   },
   "external_mail": {
     "sender_label": "Bên ngoài",

@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Vols suprimir aquest correu?} other {Vols suprimir # correus?}}",
       "delete_message": "{count, plural, one {Es mourà a la paperera.} other {Es mouran a la paperera.}}",
+      "delete_conversation_title": "Vols suprimir aquesta conversa?",
+      "delete_conversation_message": "Els seus missatges es mouran a la paperera.",
       "archive_title": "{count, plural, one {Vols arxivar aquest correu?} other {Vols arxivar # correus?}}",
       "archive_message": "{count, plural, one {Es mourà al teu arxiu.} other {Es mouran al teu arxiu.}}",
       "delete": "Suprimeix",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Vols suprimir aquest missatge per sempre?",
     "delete_forever_batch_title": "{count, plural, one {Vols suprimir aquest missatge per sempre?} other {Vols suprimir aquests # missatges per sempre?}}",
     "delete_forever_message": "No el podràs recuperar.",
-    "delete_forever_batch_message": "{count, plural, one {No el podràs recuperar.} other {No els podràs recuperar.}}"
+    "delete_forever_batch_message": "{count, plural, one {No el podràs recuperar.} other {No els podràs recuperar.}}",
+    "delete_conversation_forever_title": "Vols suprimir aquesta conversa per sempre?",
+    "delete_conversation_forever_message": "No en podràs recuperar els missatges."
   },
   "external_mail": {
     "sender_label": "Extern",

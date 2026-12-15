@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Энэ имэйлийг устгах уу?} other {# имэйлийг устгах уу?}}",
       "delete_message": "{count, plural, other {Хогийн сав руу шилжинэ.}}",
+      "delete_conversation_title": "Энэ харилцан яриаг устгах уу?",
+      "delete_conversation_message": "Түүний мессежүүд хогийн сав руу шилжинэ.",
       "archive_title": "{count, plural, one {Энэ имэйлийг архивлах уу?} other {# имэйлийг архивлах уу?}}",
       "archive_message": "{count, plural, other {Таны архив руу шилжинэ.}}",
       "delete": "Устгах",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Энэ зурвасыг бүрмөсөн устгах уу?",
     "delete_forever_batch_title": "{count, plural, one {Энэ зурвасыг бүрмөсөн устгах уу?} other {Эдгээр # зурвасыг бүрмөсөн устгах уу?}}",
     "delete_forever_message": "Үүнийг буцааж авах боломжгүй.",
-    "delete_forever_batch_message": "{count, plural, one {Үүнийг буцааж авах боломжгүй.} other {Тэдгээрийг буцааж авах боломжгүй.}}"
+    "delete_forever_batch_message": "{count, plural, one {Үүнийг буцааж авах боломжгүй.} other {Тэдгээрийг буцааж авах боломжгүй.}}",
+    "delete_conversation_forever_title": "Энэ харилцан яриаг бүрмөсөн устгах уу?",
+    "delete_conversation_forever_message": "Түүний мессежүүдийг буцааж авах боломжгүй."
   },
   "external_mail": {
     "sender_label": "Гадаад",

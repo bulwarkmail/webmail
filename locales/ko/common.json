@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, other {메일 #개를 삭제할까요?}}",
       "delete_message": "{count, plural, other {휴지통으로 이동해요.}}",
+      "delete_conversation_title": "이 대화를 삭제할까요?",
+      "delete_conversation_message": "대화의 메시지가 휴지통으로 이동해요.",
       "archive_title": "{count, plural, other {메일 #개를 보관할까요?}}",
       "archive_message": "{count, plural, other {보관함으로 이동해요.}}",
       "delete": "삭제",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "이 메시지를 영구 삭제할까요?",
     "delete_forever_batch_title": "{count, plural, one {이 메시지를 영구 삭제할까요?} other {메시지 #개를 영구 삭제할까요?}}",
     "delete_forever_message": "되돌릴 수 없습니다.",
-    "delete_forever_batch_message": "{count, plural, one {되돌릴 수 없습니다.} other {되돌릴 수 없습니다.}}"
+    "delete_forever_batch_message": "{count, plural, one {되돌릴 수 없습니다.} other {되돌릴 수 없습니다.}}",
+    "delete_conversation_forever_title": "이 대화를 영구 삭제할까요?",
+    "delete_conversation_forever_message": "대화의 메시지를 되돌릴 수 없습니다."
   },
   "external_mail": {
     "sender_label": "외부",

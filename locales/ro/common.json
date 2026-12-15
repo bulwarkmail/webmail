@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Ștergi acest e-mail?} few {Ștergi # e-mailuri?} other {Ștergi # de e-mailuri?}}",
       "delete_message": "{count, plural, one {Va fi mutat în coșul de gunoi.} other {Vor fi mutate în coșul de gunoi.}}",
+      "delete_conversation_title": "Ștergi această conversație?",
+      "delete_conversation_message": "Mesajele ei vor fi mutate în coșul de gunoi.",
       "archive_title": "{count, plural, one {Arhivezi acest e-mail?} few {Arhivezi # e-mailuri?} other {Arhivezi # de e-mailuri?}}",
       "archive_message": "{count, plural, one {Va fi mutat în arhiva ta.} other {Vor fi mutate în arhiva ta.}}",
       "delete": "Șterge",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Ștergi definitiv acest mesaj?",
     "delete_forever_batch_title": "{count, plural, one {Ștergi definitiv acest mesaj?} other {Ștergi definitiv aceste # mesaje?}}",
     "delete_forever_message": "Nu îl mai poți recupera.",
-    "delete_forever_batch_message": "{count, plural, one {Nu îl mai poți recupera.} other {Nu le mai poți recupera.}}"
+    "delete_forever_batch_message": "{count, plural, one {Nu îl mai poți recupera.} other {Nu le mai poți recupera.}}",
+    "delete_conversation_forever_title": "Ștergi definitiv această conversație?",
+    "delete_conversation_forever_message": "Nu îi mai poți recupera mesajele."
   },
   "external_mail": {
     "sender_label": "Extern",

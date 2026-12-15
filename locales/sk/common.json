@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {Odstrániť tento e-mail?} few {Odstrániť # e-maily?} other {Odstrániť # e-mailov?}}",
       "delete_message": "{count, plural, one {Presunie sa do koša.} other {Presunú sa do koša.}}",
+      "delete_conversation_title": "Odstrániť túto konverzáciu?",
+      "delete_conversation_message": "Jej správy sa presunú do koša.",
       "archive_title": "{count, plural, one {Archivovať tento e-mail?} few {Archivovať # e-maily?} other {Archivovať # e-mailov?}}",
       "archive_message": "{count, plural, one {Presunie sa do archívu.} other {Presunú sa do archívu.}}",
       "delete": "Odstrániť",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "Odstrániť túto správu natrvalo?",
     "delete_forever_batch_title": "{count, plural, one {Odstrániť túto správu natrvalo?} other {Odstrániť tieto správy (#) natrvalo?}}",
     "delete_forever_message": "Nebude ju možné obnoviť.",
-    "delete_forever_batch_message": "{count, plural, one {Nebude ju možné obnoviť.} other {Nebude ich možné obnoviť.}}"
+    "delete_forever_batch_message": "{count, plural, one {Nebude ju možné obnoviť.} other {Nebude ich možné obnoviť.}}",
+    "delete_conversation_forever_title": "Odstrániť túto konverzáciu natrvalo?",
+    "delete_conversation_forever_message": "Jej správy nebude možné obnoviť."
   },
   "external_mail": {
     "sender_label": "Externé",

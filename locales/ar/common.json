@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {حذف هذه الرسالة؟} other {حذف # رسائل؟}}",
       "delete_message": "{count, plural, one {ستُنقل إلى سلة المهملات.} other {ستُنقل إلى سلة المهملات.}}",
+      "delete_conversation_title": "حذف هذه المحادثة؟",
+      "delete_conversation_message": "ستُنقل رسائلها إلى سلة المهملات.",
       "archive_title": "{count, plural, one {أرشفة هذه الرسالة؟} other {أرشفة # رسائل؟}}",
       "archive_message": "{count, plural, one {ستُنقل إلى الأرشيف.} other {ستُنقل إلى الأرشيف.}}",
       "delete": "حذف",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "حذف هذه الرسالة نهائيًا؟",
     "delete_forever_batch_title": "{count, plural, one {حذف هذه الرسالة نهائيًا؟} other {حذف هذه الرسائل (#) نهائيًا؟}}",
     "delete_forever_message": "لا يمكنك استعادتها.",
-    "delete_forever_batch_message": "{count, plural, one {لا يمكنك استعادتها.} other {لا يمكنك استعادتها.}}"
+    "delete_forever_batch_message": "{count, plural, one {لا يمكنك استعادتها.} other {لا يمكنك استعادتها.}}",
+    "delete_conversation_forever_title": "حذف هذه المحادثة نهائيًا؟",
+    "delete_conversation_forever_message": "لا يمكنك استعادة رسائلها."
   },
   "external_mail": {
     "sender_label": "خارجي",

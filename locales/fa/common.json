@@ -577,6 +577,8 @@
     "confirm_remove": {
       "delete_title": "{count, plural, one {این ایمیل حذف شود؟} other {# ایمیل حذف شوند؟}}",
       "delete_message": "{count, plural, one {به سطل زباله منتقل می‌شود.} other {به سطل زباله منتقل می‌شوند.}}",
+      "delete_conversation_title": "این گفتگو حذف شود؟",
+      "delete_conversation_message": "پیام‌های آن به سطل زباله منتقل می‌شوند.",
       "archive_title": "{count, plural, one {این ایمیل بایگانی شود؟} other {# ایمیل بایگانی شوند؟}}",
       "archive_message": "{count, plural, one {به بایگانی شما منتقل می‌شود.} other {به بایگانی شما منتقل می‌شوند.}}",
       "delete": "حذف",
@@ -1165,7 +1167,9 @@
     "delete_forever_title": "این پیام برای همیشه حذف شود؟",
     "delete_forever_batch_title": "{count, plural, one {این پیام برای همیشه حذف شود؟} other {این # پیام برای همیشه حذف شوند؟}}",
     "delete_forever_message": "دیگر نمی‌توانید آن را برگردانید.",
-    "delete_forever_batch_message": "{count, plural, one {دیگر نمی‌توانید آن را برگردانید.} other {دیگر نمی‌توانید آن‌ها را برگردانید.}}"
+    "delete_forever_batch_message": "{count, plural, one {دیگر نمی‌توانید آن را برگردانید.} other {دیگر نمی‌توانید آن‌ها را برگردانید.}}",
+    "delete_conversation_forever_title": "این گفتگو برای همیشه حذف شود؟",
+    "delete_conversation_forever_message": "دیگر نمی‌توانید پیام‌های آن را برگردانید."
   },
   "external_mail": {
     "sender_label": "خارجی",
