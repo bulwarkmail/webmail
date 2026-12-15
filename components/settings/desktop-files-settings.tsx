@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import {
   AlertCircle, AlertTriangle, FolderOpen, FolderSync, HelpCircle, Loader2, type AppIcon, Upload, Download, ClearAll, Folder,
@@ -363,9 +363,10 @@ function FoldersSection() {
 
   // The account shown when the folders arrive: another one picked meanwhile
   // must not be offered the first one's folders (a pick adds it under the
-  // account on screen).
+  // account on screen). Taken over at commit, so a render React throws away
+  // doesn't count as on screen.
   const accountRef = useRef(account);
-  accountRef.current = account;
+  useLayoutEffect(() => { accountRef.current = account; });
   const showFiles = () => {
     const forAccount = account;
     setLoading(true);

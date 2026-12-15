@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { forwardRef, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Loader2 } from "@/components/icons";
 import { useAuthStore } from "@/stores/auth-store";
@@ -291,9 +291,10 @@ export const SchedulingTimeline = forwardRef<HTMLDivElement, SchedulingTimelineP
   const [next, setNext] = useState<{ key: string; busy: boolean; outcome: SuggestionOutcome | null } | null>(null);
   const nextHere = next?.key === loadKey ? next : null;
   // The day and people on screen when a search answers: one asked for
-  // another day or other people must not move the event.
+  // another day or other people must not move the event. Taken over at
+  // commit, so a render React throws away doesn't count as on screen.
   const loadKeyRef = useRef(loadKey);
-  loadKeyRef.current = loadKey;
+  useLayoutEffect(() => { loadKeyRef.current = loadKey; });
   const findNext = async () => {
     if (!client) return;
     const key = loadKey;
