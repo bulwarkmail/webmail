@@ -24,10 +24,11 @@
 // another window its messages would go to that window instead.
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { cancelForPlugin, head, overlay, resolveDialog, subscribe, type DialogRequest } from '@/lib/plugin-sandbox/host-dialog';
 import { placePopover, POPOVER_MARGIN, trackTriggers, type AnchorRect, type PopoverSide } from '@/lib/plugin-sandbox/dialog-anchor';
 import type { DialogButtonSpec } from '@/lib/plugin-sandbox/ui-kit/dialog-buttons';
+import { pluginName as localizedPluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { usePluginStore } from '@/stores/plugin-store';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { toast } from '@/stores/toast-store';
@@ -118,7 +119,9 @@ const TURN_OFF = 'turn-off';
  */
 function PluginDialogWindow({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
-  const pluginName = usePluginStore((s) => s.plugins.find((p) => p.id === current.pluginId)?.name);
+  const locale = useLocale();
+  const plugin = usePluginStore((s) => s.plugins.find((p) => p.id === current.pluginId));
+  const pluginName = plugin && localizedPluginName(plugin, locale);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const [refused, setRefused] = useState(false);
   const name = pluginName ?? current.pluginId;
@@ -203,7 +206,9 @@ export function readDialogButtons(value: unknown): DialogButtonSpec[] {
 function PluginDialogView({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
   const titleId = useId();
-  const pluginName = usePluginStore((s) => s.plugins.find((p) => p.id === current?.pluginId)?.name);
+  const locale = useLocale();
+  const plugin = usePluginStore((s) => s.plugins.find((p) => p.id === current?.pluginId));
+  const pluginName = plugin && localizedPluginName(plugin, locale);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const resolveThis = (result: unknown) => resolveDialog(current.id, result);
 

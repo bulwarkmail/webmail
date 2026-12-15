@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 // Escape in a plugin dialog closes that dialog and nothing else. An event
 // popover or the event form behind it listens for Escape on the window.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('../plugin-iframe-slot', () => ({ PluginIframeSlot: () => <div data-testid="custom-frame" /> }));
 
 import { PluginDialogHost } from '../plugin-dialog-host';

@@ -6,7 +6,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 // its fields hears of Escape through a message from the frame. The real slot
 // and bridge here: only the frame's document is missing.
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('@/lib/plugin-sandbox/host-api', () => ({ dispatchApiCall: vi.fn(async () => 'ok') }));
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({ dark: false }) }));
 

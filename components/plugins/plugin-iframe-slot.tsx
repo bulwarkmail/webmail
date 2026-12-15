@@ -26,10 +26,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
+import { pluginName as localizedPluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
 import type { FloatingDropdownOption, FloatingDropdownRect } from '@/lib/plugin-sandbox/protocol';
@@ -303,6 +304,7 @@ const FRAME_CHECK_MS = 250;
 
 export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
+  const locale = useLocale();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<SandboxInstance | null>(null);
   const onShownChangeRef = useRef(onShownChange);
@@ -590,6 +592,9 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       {...(READER_BANNER_SLOTS.has(slot) ? { [LIST_AVOID_ATTRIBUTE]: '' } : {})}
     />
   );
+  const activePlugin = getActivePlugin(pluginId)?.plugin;
+  const dropdownPluginName = activePlugin ? localizedPluginName(activePlugin, locale) : pluginId;
+
   return (
     <>
       {slot === 'app-top-banner' ? (
@@ -605,7 +610,7 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       {floatingDropdown && (
         <FloatingDropdownPortal
           dropdown={floatingDropdown}
-          pluginName={getActivePlugin(pluginId)?.plugin.name || pluginId}
+          pluginName={dropdownPluginName}
           wrapperEl={wrapperRef.current}
           onSelect={(option) => {
             instanceRef.current?.sendFloatingDropdownEvent({
@@ -661,7 +666,9 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const menu = useContextMenu<null>();
   const open = menu.contextMenu.isOpen;
-  const name = installed?.name || getActivePlugin(pluginId)?.plugin.name || pluginId;
+  const locale = useLocale();
+  const source = installed ?? getActivePlugin(pluginId)?.plugin;
+  const name = (source && localizedPluginName(source, locale)) || pluginId;
   const forced = installed?.forceEnabled === true || forcedByPolicy;
   const chipClass = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground';
 

@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
     params ? `${key}(${Object.values(params).join(',')})` : key,
+  useLocale: () => 'en',
 }));
 
 const kit = await import('../plugin-sandbox/ui-kit');

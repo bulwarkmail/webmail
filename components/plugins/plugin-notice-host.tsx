@@ -10,10 +10,11 @@
 // opens (api.ui.openDialog) stands above the stack.
 
 import { type RefObject, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { dismissNotice, notices, subscribeNotices, type NoticeRequest } from '@/lib/plugin-sandbox/notices';
 import { MAX_NOTICE_HEIGHT } from '@/lib/plugin-sandbox/slot-layout';
 import { useToastStore } from '@/stores/toast-store';
+import { pluginName as localizedPluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { usePluginStore } from '@/stores/plugin-store';
 import type { SlotName } from '@/lib/plugin-types';
 import { PluginIframeSlot } from './plugin-iframe-slot';
@@ -126,6 +127,7 @@ export function PluginNoticeHost(): null {
   // Notice id → the id of the toast that shows it.
   const toastIds = useRef(new Map<string, string>());
   const t = useTranslations('plugins.dialog');
+  const locale = useLocale();
 
   useEffect(() => {
     const store = useToastStore.getState();
@@ -140,7 +142,7 @@ export function PluginNoticeHost(): null {
     for (const notice of list) {
       if (ids.has(notice.id)) continue;
       const plugin = usePluginStore.getState().plugins.find((p) => p.id === notice.pluginId);
-      const pluginName = plugin?.name || notice.pluginId;
+      const pluginName = (plugin && localizedPluginName(plugin, locale)) || notice.pluginId;
       const toastId = store.addToast({
         type: 'info',
         title: notice.title || pluginName,
@@ -159,7 +161,7 @@ export function PluginNoticeHost(): null {
       });
       ids.set(notice.id, toastId);
     }
-  }, [list, t]);
+  }, [list, t, locale]);
 
   useEffect(() => {
     const ids = toastIds.current;
