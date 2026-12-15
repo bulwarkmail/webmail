@@ -196,6 +196,57 @@ describe('a message in Trash or Junk and in another folder too', () => {
     await useEmailStore.getState().deleteEmail(client, 'gone', true, undefined, { clientAccountId: 'me', accountId: undefined, email: message('gone', 'trash') });
     expect(destroyed()).toEqual(['gone']);
   });
+
+  // "All Trash" selects a folder id that names no folder: the Trash on screen
+  // is each message's own. The message lost the Inbox and stayed in Trash.
+  const unified = (role: 'trash' | 'junk', emails: Email[]) => {
+    useEmailStore.setState({
+      isUnifiedView: true, unifiedRole: role, selectedMailbox: `__unified_${role}__`, accountMailboxes: { 'me|c': FOLDERS },
+      emails, selectedEmailKeys: new Set(emails.map(emailKeyFor)), searchQuery: '', searchMailboxId: '',
+    } as never);
+  };
+  const stamped = (e: Email) => ({ ...e, sourceClientAccountId: 'me', sourceAccountId: 'c' } as Email);
+
+  it('deleted in the unified Trash: leaves its own Trash and keeps the Inbox', async () => {
+    unified('trash', [stamped(both())]);
+    await useEmailStore.getState().batchDelete(client);
+    expect(destroyed()).toEqual([]);
+    expect(trashed()).toEqual([]);
+    expect(takenOut()).toEqual(['both']);
+  });
+
+  it('deleted alone in the unified Trash: leaves its own Trash and keeps the Inbox', async () => {
+    const row = stamped(both());
+    unified('trash', [row]);
+    useEmailStore.setState({ selectedEmailKeys: new Set() });
+    await useEmailStore.getState().deleteEmail(client, 'both', false, emailKeyFor(row));
+    expect(destroyed()).toEqual([]);
+    expect(trashed()).toEqual([]);
+    expect(takenOut()).toEqual(['both']);
+  });
+
+  it('deleted in the unified Junk with "Permanently delete spam": leaves its own Junk', async () => {
+    useSettingsStore.setState({ permanentlyDeleteJunk: true } as never);
+    unified('junk', [stamped({ ...message('spam', 'junk'), mailboxIds: { junk: true, inbox: true } } as Email)]);
+    await useEmailStore.getState().batchDelete(client);
+    expect(destroyed()).toEqual([]);
+    expect(sets.some((s) => (s.update?.spam as Record<string, unknown> | undefined)?.['mailboxIds/junk'] === null)).toBe(true);
+  });
+
+  // Read in a tab opened from a search while another folder is browsed: the
+  // first of its folders in the account's list used to decide.
+  it.each([['Inbox first', ['inbox', 'trash']], ['Trash first', ['trash', 'inbox']]])(
+    'read outside the list while a folder it is not in is browsed: moved to Trash (%s)', async (_name, order) => {
+      const ordered = [...order.map((id) => FOLDERS.find((f) => f.id === id)!), ...FOLDERS.filter((f) => !order.includes(f.id))];
+      useEmailStore.setState({ mailboxes: ordered } as never);
+      view('work', []);
+      useEmailStore.setState({ selectedEmailKeys: new Set() });
+      await useEmailStore.getState().deleteEmail(client, 'both', true, undefined, { clientAccountId: 'me', accountId: undefined, email: both() });
+      expect(destroyed()).toEqual([]);
+      expect(takenOut()).toEqual([]);
+      expect(trashed()).toEqual(['both']);
+    },
+  );
 });
 
 // The question is asked by where each message is then; the delete runs

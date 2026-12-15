@@ -12,7 +12,7 @@ import { emailKeyFor } from "@/lib/thread-utils";
 import { ruleKeys } from "@/stores/email/row-where";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
-import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
+import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, currentLeaveView, deleteDestroys, deleteDestroysIn, findTrashMailbox, folderToLeave, folderToLeaveOnDelete, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, resolveActionClient, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
@@ -145,18 +145,32 @@ async function moveSelectionToTrash(
 
 export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'deleteEmail' | 'batchDelete'> {
   /**
-   * Takes messages out of the Trash or Junk on screen, which they share with
-   * another folder (folderToLeaveOnDelete): they leave the list and stay in
-   * that other folder. `named`: the caller named them, so other ticks stay.
+   * Takes messages out of the Trash or Junk on screen, each out of its own
+   * (folderToLeaveOnDelete: in a view of every account's Trash, each its own
+   * account's), which they share with another folder: they leave the list
+   * and stay in that other folder. Sent per account and folder. `named`: the
+   * caller named them, so other ticks stay.
    */
-  async function takeOutOfFolder(client: IJMAPClient, rows: Email[], folder: Mailbox, named: boolean): Promise<boolean> {
+  async function takeOutOfFolder(client: IJMAPClient, leaving: Array<{ row: Email; folder: Mailbox }>, named: boolean): Promise<boolean> {
     // The answer is about this login: after an account switch it touches nothing.
     const setHere = setForThisLogin(set);
+    const rows = leaving.map(l => l.row);
     const ids = [...new Set(rows.map(e => e.id))];
     if (emailHooks.onBeforeEmailDelete.size > 0
       && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: ids, permanent: false }))) return false;
+    const groups = new Map<string, { client: IJMAPClient; accountId: string | undefined; folder: Mailbox; ids: string[] }>();
+    for (const { row, folder } of leaving) {
+      const context = resolveEmailActionContext(row, client);
+      const owner = folder.isShared ? folder.accountId : context.accountId;
+      const key = `${context.client.getAccountId?.() ?? ''}|${owner ?? ''}|${folder.id}`;
+      const group = groups.get(key) ?? { client: context.client, accountId: owner, folder, ids: [] };
+      group.ids.push(row.id);
+      groups.set(key, group);
+    }
     try {
-      await resolveActionClient(client).removeEmailsFromMailbox(ids, jmapIdOf(folder), folder.isShared ? folder.accountId : undefined);
+      for (const group of groups.values()) {
+        await resolveActionClient(group.client).removeEmailsFromMailbox(group.ids, jmapIdOf(group.folder), group.accountId);
+      }
     } catch (error) {
       setHere({ error: error instanceof Error ? error.message : 'Failed to delete emails', isLoading: false });
       return false;
@@ -315,12 +329,11 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         }
 
         // In the Trash or Junk on screen and in another folder too: out of
-        // the folder on screen only (folderToLeaveOnDelete). Read outside the
-        // list, the folder on screen is the browsed one when the message is
-        // in it, else its own.
+        // the folder on screen only (folderToLeave). Read outside the list,
+        // among its account's folders.
         const leave = permanent ? undefined : listed
-          ? folderToLeaveOnDelete(target.row!, client, resolveActionMailboxes().find(m => m.id === get().selectedMailbox))
-          : asked ? folderToLeave(email, mailboxes.find(m => m.id === get().selectedMailbox && inAccountFolder(email as Email, m)) ?? target.currentMailbox, () => false) : undefined;
+          ? folderToLeaveOnDelete(target.row!, client)
+          : folderToLeave(email, mailboxes, currentLeaveView(), () => false);
         if (leave) {
           await effectiveClient.removeEmailsFromMailbox([emailId], jmapIdOf(leave), accountId);
           setHere((state) => withoutRows(state, target.isTarget));
@@ -374,14 +387,18 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const selection = keys ?? selectedEmailKeys;
       if (selection.size === 0) return true;
       const { rows, unknown } = resolveSelectionRows(selection);
-      const shown = resolveActionMailboxes().find(m => m.id === get().selectedMailbox);
       // A message the question said goes to the Trash isn't destroyed, even
       // when it reached the Trash meanwhile (moved there on another device).
       const destroyKeys = new Set(rows.filter(e => deleteDestroys(e, client) && (!mayDestroy || mayDestroy.has(emailKeyFor(e)))).map(emailKeyFor));
-      const leaving = rows.filter(e => !destroyKeys.has(emailKeyFor(e)) && folderToLeaveOnDelete(e, client, shown));
-      const leaveKeys = new Set(leaving.map(emailKeyFor));
+      const view = currentLeaveView();
+      const leaving = rows.flatMap((row) => {
+        if (destroyKeys.has(emailKeyFor(row))) return [];
+        const folder = folderToLeaveOnDelete(row, client, view);
+        return folder ? [{ row, folder }] : [];
+      });
+      const leaveKeys = new Set(leaving.map(l => emailKeyFor(l.row)));
       if (destroyKeys.size > 0 && !(await permanentlyDeleteSelection(client, destroyKeys))) return false;
-      if (leaving.length > 0 && shown && !(await takeOutOfFolder(client, leaving, shown, !!keys))) return false;
+      if (leaving.length > 0 && !(await takeOutOfFolder(client, leaving, !!keys))) return false;
       const trashKeys = new Set([...selection].filter(key => !destroyKeys.has(key) && !leaveKeys.has(key)));
       if (trashKeys.size === 0) return true;
       return moveRowsToTrash(client, trashKeys, unknown, !!keys);

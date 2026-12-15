@@ -125,24 +125,52 @@ export function deleteDestroys(email: Email, client: IJMAPClient): boolean {
   return destroysOnDelete(folderIdsOf(email), found.folders, settings);
 }
 
-/**
- * A message Delete takes out of the Trash or Junk shown rather than
- * destroying it: it is in that folder and in another one too. The user
- * deleted what they see there; the copy in the other folder isn't theirs to
- * lose unasked, and moving it "to the Trash" would leave it in the Trash they
- * are looking at. Undefined when the message isn't such a one.
- */
-export function folderToLeaveOnDelete(email: Email, client: IJMAPClient, shown: Mailbox | undefined): Mailbox | undefined {
-  return folderToLeave(email, shown, () => deleteDestroys(email, client));
+/** The view a delete runs in, as folderToLeave reads it. */
+export interface LeaveView {
+  /** The folder the list (or the browsed list behind a tab) shows. */
+  selectedMailbox: string | null | undefined;
+  /** In a view of every account's Trash or Junk: that role. */
+  unifiedRole: string | null | undefined;
 }
 
-/** folderToLeaveOnDelete, with whether the delete destroys the message (`destroys`) worked out by the caller. */
-export function folderToLeave(email: Pick<Email, 'id' | 'mailboxIds'>, shown: Mailbox | undefined, destroys: () => boolean): Mailbox | undefined {
+/** The view on screen now (LeaveView). */
+export function currentLeaveView(): LeaveView {
+  const state = emailState();
+  return { selectedMailbox: state.selectedMailbox, unifiedRole: state.isUnifiedView ? state.unifiedRole : null };
+}
+
+/**
+ * The folder a delete takes the message out of, rather than destroying it or
+ * moving it to the Trash: the Trash on screen (or the Junk, with "Permanently
+ * delete spam" on) when the message is in it and in another folder too. The
+ * user deleted what they see there; the copy in the other folder isn't
+ * theirs to lose unasked, and moving it "to the Trash" would leave it in the
+ * Trash they are looking at. Undefined otherwise: destroyed or moved.
+ *
+ * The folder on screen is one of the message's own folders: in a view of
+ * every account's Trash or Junk, its own account's folder with that role;
+ * otherwise the folder the list shows, among `folders`, when the message is
+ * in it. When the folder shown isn't one of the message's (a tab opened from
+ * a search), the delete is one from its other folder: a Trash move, whatever
+ * the order of its folders. `folders`: where to look the folder up (the
+ * list's folders, or the message's account's).
+ */
+export function folderToLeave(email: Pick<Email, 'id' | 'mailboxIds'>, folders: readonly Mailbox[], view: LeaveView, destroys: () => boolean): Mailbox | undefined {
   const settings = useSettingsStore.getState();
-  if (!shown || settings.deleteAction === 'permanent') return undefined;
+  if (settings.deleteAction === 'permanent') return undefined;
+  const shown = view.unifiedRole
+    ? folders.find((m) => m.role === view.unifiedRole && inAccountFolder(email as Email, m))
+    : folders.find((m) => m.id === view.selectedMailbox && inAccountFolder(email as Email, m));
+  if (!shown) return undefined;
   if (!(shown.role === 'trash' || (shown.role === 'junk' && settings.permanentlyDeleteJunk))) return undefined;
-  if (!inAccountFolder(email as Email, shown) || folderIdsOf(email).length < 2) return undefined;
+  if (folderIdsOf(email).length < 2) return undefined;
   return destroys() ? undefined : shown;
+}
+
+/** folderToLeave for a listed message in the view on screen: its own account's folders in a view of every account, else the list's. */
+export function folderToLeaveOnDelete(email: Email, client: IJMAPClient, view: LeaveView = currentLeaveView()): Mailbox | undefined {
+  const folders = view.unifiedRole ? (destroyingFoldersOf(email, client)?.mailboxes ?? []) : resolveActionMailboxes();
+  return folderToLeave(email, folders, view, () => deleteDestroys(email, client));
 }
 
 // Deleting in this folder destroys the mail rather than moving it to the
