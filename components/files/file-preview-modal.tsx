@@ -20,7 +20,8 @@ import { noMediaSavingProps, restrictMediaControls } from "@/lib/device-frame";
 import { useDevicePolicy, useStrictestDevices } from "@/hooks/use-device-policy";
 import { Watermark, useWatermarkText } from "@/components/device/watermark";
 import { stripBidiControls } from "@/lib/bidi";
-import { emailIframeCsp, sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
+import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
+import { attachmentFrameDocument } from "@/lib/attachment-frame-document";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCloseOnBack } from "@/hooks/use-close-on-back";
@@ -41,7 +42,7 @@ import { printLabels } from "@/components/email/conversation-print";
  * stopped its remote images and meta refreshes.
  */
 export function htmlAttachmentDocument(html: string, blockRemote: boolean, linksOff?: LinksOffText): string {
-  return htmlAttachmentFrameDocument(htmlAttachmentBody(html, blockRemote, linksOff), blockRemote);
+  return attachmentFrameDocument(htmlAttachmentBody(html, blockRemote, linksOff), blockRemote);
 }
 
 /** The sanitised body of htmlAttachmentDocument: what the preview shows and Print prints. */
@@ -49,10 +50,6 @@ function htmlAttachmentBody(html: string, blockRemote: boolean, linksOff?: Links
   const clean = sanitizeEmailBodyForIframe(html, blockRemote).html;
   // An attachment of a message reported as phishing: its links are off too.
   return linksOff ? turnOffLinks(clean, linksOff) : clean;
-}
-
-function htmlAttachmentFrameDocument(body: string, blockRemote: boolean): string {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${emailIframeCsp(blockRemote)}"><meta name="referrer" content="no-referrer"></head><body>${body}</body></html>`;
 }
 
 // pdf.js-based inline viewer for mobile (no native inline PDF viewer). Loaded
@@ -532,7 +529,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && fileType === "html" && htmlBody !== null && (
           <iframe
-            srcDoc={htmlAttachmentFrameDocument(restrictMediaControls(htmlBody, downloadsOff), blockRemote)}
+            srcDoc={attachmentFrameDocument(restrictMediaControls(htmlBody, downloadsOff), blockRemote)}
             sandbox=""
             className="w-full max-w-5xl h-full rounded-lg bg-white"
             title={name}
