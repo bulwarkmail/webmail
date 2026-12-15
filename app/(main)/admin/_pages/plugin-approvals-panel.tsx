@@ -92,14 +92,18 @@ export function PluginApprovalsPanel() {
   }
 
   async function viewSource(entry: ApprovalEntry) {
-    setSource({ entry });
+    const opened: SourceView = { entry };
+    setSource(opened);
+    // Into the dialog it was asked for only: closed meanwhile, or opened on
+    // another plugin, it stays as it is.
+    const fill = (view: SourceView) => setSource((now) => (now === opened ? view : now));
     try {
       const res = await apiFetch(`/api/admin/plugin-approvals/source?pluginId=${encodeURIComponent(entry.pluginId)}&bundleHash=${encodeURIComponent(entry.bundleHash)}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-      setSource({ entry, code: data.code, warnings: data.warnings });
+      fill({ entry, code: data.code, warnings: data.warnings });
     } catch (e) {
-      setSource({ entry, error: (e as Error).message });
+      fill({ entry, error: (e as Error).message });
     }
   }
 
