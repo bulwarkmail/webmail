@@ -74,10 +74,14 @@ describe('the lock screen', () => {
 
   it('comes back usable, with nothing to say, when the app locked again while it opened', async () => {
     (await createVault('correct-pin')).fill(0);
-    unlockWithPin.mockRejectedValue(Object.assign(new Error('x'), { name: 'UnlockStoppedError' }));
+    // The answer comes late, as on a busy CI runner (#2152).
+    unlockWithPin.mockImplementation(() => new Promise((_, reject) => {
+      setTimeout(() => reject(Object.assign(new Error('x'), { name: 'UnlockStoppedError' })), 300);
+    }));
     render(<LockScreen phase="locked" />);
     typeAndSubmit('correct-pin');
-    await waitFor(() => expect(screen.getByTestId('app-lock-unlock')).toHaveTextContent('unlock'));
+    // The exact label: "unlocking" contains "unlock" too.
+    await waitFor(() => expect(screen.getByTestId('app-lock-unlock')).toHaveTextContent(/^unlock$/));
     expect(screen.getByTestId('app-lock-pin')).toBeEnabled();
     expect(screen.getByTestId('app-lock-message')).toBeEmptyDOMElement();
     // Typing the PIN again works.
