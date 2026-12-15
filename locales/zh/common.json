@@ -581,6 +581,8 @@
       "delete_conversation_message": "会话中的邮件将移到废纸篓。",
       "archive_title": "{count, plural, other {要归档 # 封邮件吗？}}",
       "archive_message": "{count, plural, other {邮件将移到归档。}}",
+      "archive_conversation_title": "归档此会话？",
+      "archive_conversation_message": "会话中的邮件将移到归档。",
       "delete": "删除",
       "archive": "归档"
     },

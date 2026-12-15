@@ -581,6 +581,8 @@
       "delete_conversation_message": "對話串中的郵件將移到垃圾桶。",
       "archive_title": "{count, plural, other {要封存 # 封郵件嗎？}}",
       "archive_message": "{count, plural, other {郵件將移到封存。}}",
+      "archive_conversation_title": "封存此對話串？",
+      "archive_conversation_message": "對話串中的郵件將移到封存。",
       "delete": "刪除",
       "archive": "封存"
     },

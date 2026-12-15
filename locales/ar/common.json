@@ -581,6 +581,8 @@
       "delete_conversation_message": "ستُنقل رسائلها إلى سلة المهملات.",
       "archive_title": "{count, plural, one {أرشفة هذه الرسالة؟} other {أرشفة # رسائل؟}}",
       "archive_message": "{count, plural, one {ستُنقل إلى الأرشيف.} other {ستُنقل إلى الأرشيف.}}",
+      "archive_conversation_title": "أرشفة هذه المحادثة؟",
+      "archive_conversation_message": "ستُنقل رسائلها إلى الأرشيف.",
       "delete": "حذف",
       "archive": "أرشفة"
     },

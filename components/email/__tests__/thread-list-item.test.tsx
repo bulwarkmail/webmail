@@ -972,7 +972,8 @@ describe('ThreadListItem swipe on a conversation', () => {
     fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
     fireEvent.touchMove(row, { touches: [{ clientX: 160, clientY: 12 }] });
     fireEvent.touchEnd(row);
-    expect(onArchive).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+    // The newest message and the conversation's messages, which the archive covers.
+    expect(onArchive).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }), [expect.objectContaining({ id: 'b' }), expect.objectContaining({ id: 'a' })]);
   });
 
   // A tablet draws the compact desktop layout (600-1024px), or the full one in

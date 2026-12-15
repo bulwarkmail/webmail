@@ -581,6 +581,8 @@
       "delete_conversation_message": "Jej správy sa presunú do koša.",
       "archive_title": "{count, plural, one {Archivovať tento e-mail?} few {Archivovať # e-maily?} other {Archivovať # e-mailov?}}",
       "archive_message": "{count, plural, one {Presunie sa do archívu.} other {Presunú sa do archívu.}}",
+      "archive_conversation_title": "Archivovať túto konverzáciu?",
+      "archive_conversation_message": "Jej správy sa presunú do archívu.",
       "delete": "Odstrániť",
       "archive": "Archivovať"
     },

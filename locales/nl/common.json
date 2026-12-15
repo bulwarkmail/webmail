@@ -581,6 +581,8 @@
       "delete_conversation_message": "De berichten ervan gaan naar de prullenbak.",
       "archive_title": "{count, plural, one {Deze e-mail archiveren?} other {# e-mails archiveren?}}",
       "archive_message": "{count, plural, one {Hij gaat naar uw archief.} other {Ze gaan naar uw archief.}}",
+      "archive_conversation_title": "Dit gesprek archiveren?",
+      "archive_conversation_message": "De berichten ervan gaan naar uw archief.",
       "delete": "Verwijderen",
       "archive": "Archiveren"
     },

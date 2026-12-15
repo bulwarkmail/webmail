@@ -581,6 +581,8 @@
       "delete_conversation_message": "Njegova sporočila bodo premaknjena v koš.",
       "archive_title": "{count, plural, one {Arhiviram to sporočilo?} two {Arhiviram # sporočili?} few {Arhiviram # sporočila?} other {Arhiviram # sporočil?}}",
       "archive_message": "{count, plural, one {Premaknjeno bo v arhiv.} two {Premaknjeni bosta v arhiv.} few {Premaknjena bodo v arhiv.} other {Premaknjena bodo v arhiv.}}",
+      "archive_conversation_title": "Arhiviram ta pogovor?",
+      "archive_conversation_message": "Njegova sporočila bodo premaknjena v arhiv.",
       "delete": "Izbriši",
       "archive": "Arhiviraj"
     },

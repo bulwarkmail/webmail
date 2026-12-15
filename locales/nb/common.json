@@ -581,6 +581,8 @@
       "delete_conversation_message": "Meldingene i den flyttes til papirkurven.",
       "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-poster?}}",
       "archive_message": "{count, plural, one {Den flyttes til arkivet ditt.} other {De flyttes til arkivet ditt.}}",
+      "archive_conversation_title": "Arkivere denne samtalen?",
+      "archive_conversation_message": "Meldingene i den flyttes til arkivet ditt.",
       "delete": "Slett",
       "archive": "Arkiver"
     },

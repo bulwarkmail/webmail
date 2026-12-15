@@ -591,12 +591,32 @@ export function useEmailActions({
     }
   };
 
-  // Delete and Move on a conversation row (its menu, hover buttons, swipe):
-  // every message of it the list holds, as ticking the row and Delete or
-  // Move do, and as read, star and tags already did. In a folder these are
-  // the conversation's messages in that folder; in search results, the ones
-  // the search found, wherever they are. A conversation the open message is
-  // part of leaves the reader as the open message's own removal does.
+  // ---------------------------------------------------------------------
+  // The rule for conversation rows:
+  //
+  // An action on a conversation row acts on the messages the row holds: the
+  // conversation's messages the list has (in a folder, those in that
+  // folder; in search results, the ones the search found, wherever they
+  // are), as ticking the row and using the action does. That holds for
+  // every way a row is acted on: its hover buttons, a swipe, its menu, drag
+  // to a folder, and the keys on a Mountain View cursor row. It covers
+  // Delete, Move, Archive, Spam, Not spam, Pin, mark read or unread, star,
+  // tags, Remove from this folder and Copy to account.
+  //
+  // An action in the reader on the open message acts on that message,
+  // unless its name says "conversation" (Delete conversation, Move
+  // conversation to…).
+  //
+  // Reply, Reply all, Forward, Forward as attachment, Edit, Print, Save as,
+  // View source, Find from sender and Rules are about one message, and take
+  // the row's newest.
+  //
+  // Spam leaves out the user's own copies (in Sent or Drafts): a reply they
+  // sent is not spam, and reporting it would teach the filter their own mail.
+  // ---------------------------------------------------------------------
+  //
+  // A conversation the open message is part of leaves the reader as the
+  // open message's own removal does.
   // Undo's reopening is set up once the action goes ahead (`leave`), not
   // before a question the user may answer No to.
   const leavingConversation = (members: Email[]) => {
@@ -621,6 +641,90 @@ export function useEmailActions({
     if (disableThreading || !conversation || conversation.length < 2) return handleMoveToMailbox(emailId, mailboxId, emailKey);
     const { leave, reopen } = leavingConversation(conversation);
     await moveConversationTo(conversation, mailboxId, leave, reopen);
+  };
+  const handleArchiveRow = async (email: Email, conversation?: Email[]) => {
+    if (disableThreading || !conversation || conversation.length < 2) return handleArchive(email);
+    if (!client) return;
+    // In Archive, Archive's place brings the conversation back to the Inbox,
+    // as it does for one message (mail-p3-4).
+    const archiveInbox = isUnifiedView ? undefined : archiveInboxTarget(viewMailboxes, selectedMailbox);
+    const { leave, reopen } = leavingConversation(conversation);
+    if (archiveInbox) {
+      await moveConversationTo(conversation, archiveInbox.id, leave, reopen);
+      return;
+    }
+    if (!isArchiveActionEnabled()) return;
+    if (!(await confirmConversationRemoval('archive', confirmDialog, tRemove))) return;
+    await actOnRowsAsSelection(conversation, async () => {
+      const restore = restoreBatchesForSelection(client);
+      leave();
+      let done = false;
+      await runBatchEmailAction(async () => (done = await useEmailStore.getState().batchArchive(client)), {
+        success: batchToastTitle(t, 'archive', 1, disableThreading),
+        undo: undoMoveAction(client, restore, undo, undefined, reopen),
+        error: t('notifications.error_archiving'),
+        describeError: (error) => error instanceof ArchiveMailboxNotFoundError
+          ? t('email_viewer.archive_mailbox_not_found')
+          : undefined,
+      });
+      return done;
+    });
+  };
+  // The user's own copies: in Sent or Drafts of their own account.
+  const isOwnCopy = (email: Email): boolean => {
+    if (!client) return false;
+    try {
+      const folders = resolveEmailActionContext(email, client).mailboxes;
+      return folders.some((folder) => (folder.role === 'sent' || folder.role === 'drafts') && inAccountFolder(email, folder));
+    } catch {
+      return false;
+    }
+  };
+  const runSpamRow = async (members: Email[], spam: boolean) => {
+    if (!client) return;
+    const restore = restoreBatchesFor(members, client);
+    const { leave, reopen } = leavingConversation(members);
+    leave();
+    const ids = members.map((member) => member.id);
+    try {
+      const store = useEmailStore.getState();
+      const done = spam ? await store.batchMarkAsSpam(client, ids) : await store.batchUndoSpam(client, ids);
+      if (!done) return;
+      toastWithUndo(
+        spam
+          ? t('email_viewer.spam.toast_batch', { count: ids.length })
+          : t('email_viewer.spam.toast_not_spam_batch', { count: ids.length }),
+        undoMoveAction(client, restore, undo, undefined, reopen),
+      );
+    } catch (error) {
+      console.error("Failed to toggle spam:", error);
+      toast.error(t(spam ? 'email_viewer.spam.error' : 'email_viewer.spam.error_not_spam'));
+    }
+  };
+  const handleSpamRow = async (email: Email, conversation?: Email[]) => {
+    const members = disableThreading || !conversation ? [email] : conversation.filter((member) => !isOwnCopy(member));
+    if (members.length < 2) return handleMarkAsSpam(members[0] ?? email);
+    await runSpamRow(members, true);
+  };
+  const handleUndoSpamRow = async (email: Email, conversation?: Email[]) => {
+    if (disableThreading || !conversation || conversation.length < 2) return handleUndoSpam(email);
+    await runSpamRow(conversation, false);
+  };
+  // Pin on a conversation row: the row shows pinned while any of its
+  // messages is, so the pin comes off every pinned one; otherwise the newest
+  // is pinned, which pins the row.
+  const handleTogglePinnedRow = async (email: Email, conversation?: Email[]) => {
+    const pinned = disableThreading ? [] : (conversation ?? []).filter((member) => member.keywords?.['$pinned'] === true);
+    if (!client || pinned.length < 2) return handleTogglePinned(pinned[0] ?? email);
+    try {
+      for (const member of pinned) {
+        await patchEmailKeywords(client, member.id, { $pinned: false }, emailKeyFor(member));
+      }
+      if (!isUnifiedView && !useEmailStore.getState().selectedKeyword) void refreshCurrentMailbox(client);
+    } catch (error) {
+      console.error("Failed to toggle pin:", error);
+      toast.error(t('notifications.error_updating'));
+    }
   };
 
   const handleToggleStar = async () => {
@@ -776,7 +880,7 @@ export function useEmailActions({
   return {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
     reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage, handleMoveConversation,
-    handleDeleteRow, handleMoveRow, handleArchive,
+    handleDeleteRow, handleMoveRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleTogglePinnedRow, handleArchive,
     removeFromFolder, openEmailCanLeaveFolder, handleMoveToMailbox, handleToggleStar, handleMarkAsSpam, handleUndoSpam,
     handleTogglePinned, handleSetTag,
   };

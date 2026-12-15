@@ -581,6 +581,8 @@
       "delete_conversation_message": "Mesajele ei vor fi mutate în coșul de gunoi.",
       "archive_title": "{count, plural, one {Arhivezi acest e-mail?} few {Arhivezi # e-mailuri?} other {Arhivezi # de e-mailuri?}}",
       "archive_message": "{count, plural, one {Va fi mutat în arhiva ta.} other {Vor fi mutate în arhiva ta.}}",
+      "archive_conversation_title": "Arhivezi această conversație?",
+      "archive_conversation_message": "Mesajele ei vor fi mutate în arhiva ta.",
       "delete": "Șterge",
       "archive": "Arhivează"
     },

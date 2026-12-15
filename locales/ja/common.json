@@ -581,6 +581,8 @@
       "delete_conversation_message": "会話内のメッセージはゴミ箱に移動します。",
       "archive_title": "{count, plural, other {#件のメールをアーカイブしますか？}}",
       "archive_message": "{count, plural, other {アーカイブに移動します。}}",
+      "archive_conversation_title": "この会話をアーカイブしますか？",
+      "archive_conversation_message": "会話内のメッセージはアーカイブに移動します。",
       "delete": "削除",
       "archive": "アーカイブ"
     },

@@ -581,6 +581,8 @@
       "delete_conversation_message": "Its messages move to the trash.",
       "archive_title": "{count, plural, one {Archive this email?} other {Archive # emails?}}",
       "archive_message": "{count, plural, one {It moves to your archive.} other {They move to your archive.}}",
+      "archive_conversation_title": "Archive this conversation?",
+      "archive_conversation_message": "Its messages move to your archive.",
       "delete": "Delete",
       "archive": "Archive"
     },

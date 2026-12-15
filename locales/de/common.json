@@ -581,6 +581,8 @@
       "delete_conversation_message": "Ihre Nachrichten werden in den Papierkorb verschoben.",
       "archive_title": "{count, plural, one {Diese E-Mail archivieren?} other {# E-Mails archivieren?}}",
       "archive_message": "{count, plural, one {Sie wird in Ihr Archiv verschoben.} other {Sie werden in Ihr Archiv verschoben.}}",
+      "archive_conversation_title": "Diese Unterhaltung archivieren?",
+      "archive_conversation_message": "Ihre Nachrichten werden in Ihr Archiv verschoben.",
       "delete": "Löschen",
       "archive": "Archivieren"
     },

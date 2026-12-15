@@ -581,6 +581,8 @@
       "delete_conversation_message": "Dess meddelanden flyttas till papperskorgen.",
       "archive_title": "{count, plural, one {Arkivera det här e-postmeddelandet?} other {Arkivera # e-postmeddelanden?}}",
       "archive_message": "{count, plural, one {Det flyttas till arkivet.} other {De flyttas till arkivet.}}",
+      "archive_conversation_title": "Arkivera den här konversationen?",
+      "archive_conversation_message": "Dess meddelanden flyttas till arkivet.",
       "delete": "Ta bort",
       "archive": "Arkivera"
     },

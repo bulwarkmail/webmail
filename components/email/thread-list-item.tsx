@@ -504,10 +504,10 @@ interface ThreadListItemProps {
   /** A conversation row passes all of its messages: the change covers them all (#1683). */
   onMarkAsRead?: (email: Email, read: boolean, conversation?: Email[]) => void;
   onDelete?: (email: Email, conversation?: Email[]) => void;
-  onArchive?: (email: Email) => void;
+  onArchive?: (email: Email, conversation?: Email[]) => void;
   onSetTag?: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => void;
-  onMarkAsSpam?: (email: Email) => void;
-  onUndoSpam?: (email: Email) => void;
+  onMarkAsSpam?: (email: Email, conversation?: Email[]) => void;
+  onUndoSpam?: (email: Email, conversation?: Email[]) => void;
   onOpenAttachment?: (email: Email, attachment: Attachment) => void;
   loadAttachments?: LoadListAttachments;
   /** The folder the row is listed in (see useRowFolder); a row on its own reads the store. */
@@ -1266,11 +1266,11 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       rightAction: threadSwipeRightAction,
       leftAction: threadSwipeLeftAction,
       run: {
-        archive: onArchive && (() => onArchive(latestEmail)),
+        archive: onArchive && (() => onArchive(latestEmail, thread.emails)),
         delete: onDelete && (() => onDelete(latestEmail, thread.emails)),
         markRead: onMarkAsRead && (() => onMarkAsRead(latestEmail, hasUnread, thread.emails)),
         star: onToggleStar && (() => onToggleStar(latestEmail, thread.emails)),
-        spam: onMarkAsSpam && (() => onMarkAsSpam(latestEmail)),
+        spam: onMarkAsSpam && (() => onMarkAsSpam(latestEmail, thread.emails)),
       },
       longPress: threadLongPressHandlers,
     });
@@ -1830,11 +1830,11 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
               onToggleStar={onToggleStar ? () => onToggleStar(latestEmail, thread.emails) : undefined}
               onMarkAsRead={onMarkAsRead ? (read) => onMarkAsRead(latestEmail, read, thread.emails) : undefined}
               onDelete={onDelete ? () => onDelete(latestEmail, thread.emails) : undefined}
-              onArchive={onArchive ? () => onArchive(latestEmail) : undefined}
+              onArchive={onArchive ? () => onArchive(latestEmail, thread.emails) : undefined}
               tagIds={tagIds}
               onSetTag={onSetTag ? (color) => onSetTag(latestEmail.id, color, emailKeyFor(latestEmail), thread.emails) : undefined}
-              onMarkAsSpam={onMarkAsSpam ? () => onMarkAsSpam(latestEmail) : undefined}
-              onUndoSpam={onUndoSpam ? () => onUndoSpam(latestEmail) : undefined}
+              onMarkAsSpam={onMarkAsSpam ? () => onMarkAsSpam(latestEmail, thread.emails) : undefined}
+              onUndoSpam={onUndoSpam ? () => onUndoSpam(latestEmail, thread.emails) : undefined}
               isInJunk={currentMailboxRole === 'junk'}
               spamApplicable={spamApplicableIn(currentMailboxRole)}
               mailboxRole={currentMailboxRole ?? null}

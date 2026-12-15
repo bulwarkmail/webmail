@@ -1087,6 +1087,8 @@
       "delete_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ถังขยะ",
       "archive_title": "{count, plural, other {เก็บอีเมล # ฉบับถาวรหรือไม่}}",
       "archive_message": "{count, plural, other {อีเมลจะถูกย้ายไปที่ที่เก็บถาวร}}",
+      "archive_conversation_title": "เก็บถาวรการสนทนานี้ไหม",
+      "archive_conversation_message": "อีเมลในการสนทนาจะถูกย้ายไปที่ที่เก็บถาวร",
       "delete": "ลบ",
       "archive": "เก็บถาวร"
     },

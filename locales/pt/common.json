@@ -581,6 +581,8 @@
       "delete_conversation_message": "As mensagens dela vão para a lixeira.",
       "archive_title": "{count, plural, one {Arquivar este e-mail?} other {Arquivar # e-mails?}}",
       "archive_message": "{count, plural, one {Ele vai para a pasta Arquivo.} other {Eles vão para a pasta Arquivo.}}",
+      "archive_conversation_title": "Arquivar esta conversa?",
+      "archive_conversation_message": "As mensagens dela vão para a pasta Arquivo.",
       "delete": "Excluir",
       "archive": "Arquivar"
     },

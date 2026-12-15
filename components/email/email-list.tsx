@@ -134,17 +134,17 @@ interface EmailListProps {
   onMarkAsRead?: (email: Email, read: boolean, conversation?: Email[]) => void;
   /** `conversation`: every message of a conversation row; a starred row unstars them all (#1985). */
   onToggleStar?: (email: Email, conversation?: Email[]) => void;
-  onTogglePinned?: (email: Email) => void;
+  onTogglePinned?: (email: Email, conversation?: Email[]) => void;
   onDelete?: (email: Email, conversation?: Email[]) => void;
-  onArchive?: (email: Email) => void;
+  onArchive?: (email: Email, conversation?: Email[]) => void;
   /**
    * `emailKey` (emailKeyFor of the row) tells namesakes in other accounts apart.
    * `conversation`: every message of a conversation row, which the change covers.
    */
   onSetTag?: (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => void;
   onMoveToMailbox?: (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => void;
-  onMarkAsSpam?: (email: Email) => void;
-  onUndoSpam?: (email: Email) => void;
+  onMarkAsSpam?: (email: Email, conversation?: Email[]) => void;
+  onUndoSpam?: (email: Email, conversation?: Email[]) => void;
   onOpenAttachment?: (email: Email, attachment: Attachment) => void;
   loadAttachments?: LoadListAttachments;
   onEditDraft?: (email: Email) => void;
@@ -1772,15 +1772,15 @@ export function EmailList({
           onMarkAsRead={(read) => onMarkAsRead?.(contextMenuEmail!, read, contextMenuConversation?.emails)}
           starred={contextMenuConversation ? contextMenuConversation.hasStarred : undefined}
           onToggleStar={() => onToggleStar?.(contextMenuEmail!, contextMenuConversation?.emails)}
-          onTogglePinned={onTogglePinned ? () => onTogglePinned(contextMenuEmail!) : undefined}
+          onTogglePinned={onTogglePinned ? () => onTogglePinned(contextMenuEmail!, contextMenuConversation?.emails) : undefined}
           onDelete={() => onDelete?.(contextMenuEmail!, contextMenuConversation?.emails)}
-          onArchive={() => onArchive?.(contextMenuEmail!)}
+          onArchive={() => onArchive?.(contextMenuEmail!, contextMenuConversation?.emails)}
           tagIds={contextMenuConversation ? getThreadTagIds(contextMenuConversation.emails) : undefined}
           onSetTag={(color) => onSetTag?.(contextMenuEmail!.id, color, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
           onMoveToMailbox={(mailboxId) => onMoveToMailbox?.(contextMenuEmail!.id, mailboxId, emailKeyFor(contextMenuEmail!), contextMenuConversation?.emails)}
-          onRemoveFromFolder={() => void removeFromFolder([contextMenuEmail!])}
-          onMarkAsSpam={() => onMarkAsSpam?.(contextMenuEmail!)}
-          onUndoSpam={() => onUndoSpam?.(contextMenuEmail!)}
+          onRemoveFromFolder={() => void removeFromFolder(contextMenuConversation?.emails ?? [contextMenuEmail!])}
+          onMarkAsSpam={() => onMarkAsSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
+          onUndoSpam={() => onUndoSpam?.(contextMenuEmail!, contextMenuConversation?.emails)}
           onEditDraft={() => onEditDraft?.(contextMenuEmail!)}
           onEditAsNew={onEditAsNew ? () => onEditAsNew(contextMenuEmail!) : undefined}
           onCancelScheduledForEdit={onCancelScheduledForEdit ? () => onCancelScheduledForEdit(contextMenuEmail!) : undefined}
@@ -1791,7 +1791,7 @@ export function EmailList({
           onCopyToAccount={async (accountId, mailboxId) => {
             const emails = selectedEmailKeys.has(emailKeyFor(contextMenuEmail!)) && selectedEmailKeys.size > 1
               ? resolveSelectedEmails(useEmailStore.getState())
-              : [contextMenuEmail!];
+              : contextMenuConversation?.emails ?? [contextMenuEmail!];
             await copyToAccount(emails, accountId, mailboxId);
           }}
           onOpenInWindow={openInWindow && contextMenuEmail ? () => openInWindow(contextMenuEmail) : undefined}

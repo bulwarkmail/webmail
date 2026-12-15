@@ -753,6 +753,12 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
       toastUpdateFailure: (error) => toastUpdateFailure(error),
       deleteSelectedRows: () => deleteSelectedRows(),
       handleManualRefresh: () => handleManualRefresh(),
+      handleDeleteRow: (email, conversation) => handleDeleteRow(email, conversation),
+      handleArchiveRow: (email, conversation) => handleArchiveRow(email, conversation),
+      handleSpamRow: (email, conversation) => handleSpamRow(email, conversation),
+      handleUndoSpamRow: (email, conversation) => handleUndoSpamRow(email, conversation),
+      handleMoveRow: (emailId, mailboxId, emailKey, conversation) => handleMoveRow(emailId, mailboxId, emailKey, conversation),
+      toggleStarWithUndo: (email, conversation) => toggleStarWithUndo(email, conversation),
     },
   });
 
@@ -1517,7 +1523,8 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
   const {
     toastUpdateFailure, markReadWithUndo, toggleStarWithUndo, deleteSelectedRows, returnsToList, leaveIfOpen,
     reopenAfterUndo, reopenEmailRef, handleDelete, handleDeleteConversation, handleDeleteConversationMessage,
-    handleMoveConversation, handleDeleteRow, handleMoveRow, handleArchive, removeFromFolder, openEmailCanLeaveFolder,
+    handleMoveConversation, handleDeleteRow, handleMoveRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow,
+    handleTogglePinnedRow, handleArchive, removeFromFolder, openEmailCanLeaveFolder,
     handleMoveToMailbox, handleToggleStar,
     handleMarkAsSpam, handleUndoSpam, handleTogglePinned, handleSetTag,
   } = useEmailActions({
@@ -2154,12 +2161,13 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             <div {...messageListPanelProps} className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {renderMailList({
               activeAccountId, activeEmails, activeHasMore, activeIsLoading, archiveActionEnabled,
-              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive,
+              cancelScheduledForEdit, client, cursorOnly, emptyPaneBesideList, handleArchive: handleArchiveRow,
               handleBatchForwardAsAttachment, handleCancelScheduledSend, handleClearSearch, handleCompose,
               handleDelete: handleDeleteRow, handleEditAsNew, handleEditDraft, handleEmailPrefetch, handleEmailSelect,
-              handleForward, handleForwardAsAttachment, handleMarkAsSpam, handleMoveToMailbox: handleMoveRow,
+              handleForward, handleForwardAsAttachment, handleMarkAsSpam: handleSpamRow, handleMoveToMailbox: handleMoveRow,
               handleOpenConversation, handleOpenListAttachment, handleReply, handleReplyAll,
-              handleSelectContactSuggestion, handleSetTag, handleTogglePinned, handleUndoSpam,
+              handleSelectContactSuggestion, handleSetTag, handleTogglePinned: handleTogglePinnedRow,
+              handleUndoSpam: handleUndoSpamRow,
               initialMailLoadDone, isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments,
               loadMoreScheduledEmails, markReadWithUndo, mvShell, openEmailInWindow, paneConversationView,
               proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, revealComposer, searchFilters,

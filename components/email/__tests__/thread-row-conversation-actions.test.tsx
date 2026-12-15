@@ -1,41 +1,120 @@
-import { render, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import type { Email } from '@/lib/jmap/types';
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useEmailStore } from '@/stores/email-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { useAccountStore } from '@/stores/account-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import type { Email, Mailbox } from '@/lib/jmap/types';
 
-// A conversation row's Delete stands for every message of it the list holds,
-// as its read, star and tag buttons do: the page acts on all of them.
+// The rule (components/mail/use-email-actions.ts): an action on a
+// conversation row acts on the messages the row holds. Every way into a
+// conversation row of three messages (hover buttons, swipe, menu) hands
+// the list's handler the newest message and all three. Archive and Spam
+// handed over the newest alone; the page then acted on one message.
 
+vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: {}, isDragging: false }) }));
-vi.mock('@/stores/auth-store', () => {
-  const state = { identities: [], username: null, client: null, activeAccountId: null };
-  const hook = (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state);
-  hook.getState = () => state;
-  hook.subscribe = () => () => {};
-  return { useAuthStore: hook };
+vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
+// The swipe's actions, as the conversation row hands them to the gesture.
+const swipe = vi.hoisted(() => ({ run: {} as Record<string, (() => void) | undefined> }));
+vi.mock('@/components/email/list-row-parts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/components/email/list-row-parts')>();
+  return {
+    ...real,
+    useRowSwipe: (options: Parameters<typeof real.useRowSwipe>[0]) => {
+      swipe.run = options.run;
+      return real.useRowSwipe(options);
+    },
+  };
 });
 
-const { ThreadListItem } = await import('../thread-list-item');
-const { groupEmailsByThread } = await import('@/lib/thread-utils');
+const { EmailList } = await import('../email-list');
 
-const mail = (id: string, at: string, folder: string) => ({
-  id, threadId: 't1', mailboxIds: { [folder]: true }, keywords: { $seen: true }, size: 1,
-  receivedAt: at, subject: 'Plans', from: [{ name: `Sender ${id}`, email: `${id}@example.com` }],
-}) as unknown as Email;
+const initial = useEmailStore.getState();
+const initialAccounts = useAccountStore.getState();
+const folder = (id: string, role: string) => ({ id, name: id, role, accountId: 'c',
+  totalEmails: 3, unreadEmails: 0, totalThreads: 1, unreadThreads: 0,
+  myRights: { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetKeywords: true } } as Mailbox);
+const folders = [folder('inbox', 'inbox'), folder('archive', 'archive'), folder('junk', 'junk')];
 
-describe('Delete on a conversation row', () => {
-  it('hands over the conversation with its newest message', () => {
-    const older = mail('m1', '2026-01-15T09:00:00Z', 'inbox');
-    const newer = mail('m2', '2026-01-15T10:00:00Z', 'sent');
-    const [thread] = groupEmailsByThread([older, newer]);
-    const onDelete = vi.fn();
-    const { container, getByTestId } = render(
-      <ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} onDelete={onDelete} />,
-    );
-    fireEvent.pointerOver(container.querySelector('[data-thread-keys]')!);
-    fireEvent.click(getByTestId('hover-action-delete'));
-    expect(onDelete).toHaveBeenCalledTimes(1);
-    const [email, conversation] = onDelete.mock.calls[0];
-    expect(email.id).toBe('m2');
-    expect((conversation as Email[]).map((e) => e.id).sort()).toEqual(['m1', 'm2']);
+const mail = (id: string, hour: number, where = 'inbox'): Email => ({
+  id, threadId: 't1', blobId: `b-${id}`, mailboxIds: { [where]: true }, keywords: { $seen: false, $flagged: true, $pinned: true },
+  subject: 'Planning', receivedAt: `2026-10-01T0${hour}:00:00Z`, from: [{ email: 'someone@example.invalid' }], size: 1, hasAttachment: false,
+} as Email);
+const row = (where = 'inbox') => [mail('m3', 9, where), mail('m2', 8, where), mail('m1', 7, where)];
+
+beforeEach(() => {
+  useAuthStore.setState({ activeAccountId: 'test', client: { getAccountId: () => 'c', getSieveAccountId: () => null, getCapabilities: () => ({}) }, getClientForAccount: () => undefined } as never);
+  usePolicyStore.setState({ demoFeatureOverrides: { archiveActionEnabled: true } } as never);
+  useSettingsStore.setState({
+    interfaceLayout: 'default', disableThreading: false, hoverActions: ['delete', 'star', 'markRead', 'archive', 'spam'],
+    swipeRightAction: 'archive', swipeLeftAction: 'delete',
+    emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }], nestedTags: false,
+  } as never);
+  useEmailStore.setState(initial, true);
+  useAccountStore.setState(initialAccounts, true);
+  swipe.run = {};
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600);
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(300);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const height = this.hasAttribute('data-index') ? 60 : 300;
+    return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
+  });
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+type Handlers = Record<string, ReturnType<typeof vi.fn>>;
+function setup(where = 'inbox') {
+  const emails = row(where);
+  useEmailStore.setState({ emails, mailboxes: folders, selectedMailbox: where, totalEmails: 3 });
+  const handlers: Handlers = {
+    onDelete: vi.fn(), onArchive: vi.fn(), onMarkAsSpam: vi.fn(), onUndoSpam: vi.fn(), onMarkAsRead: vi.fn(),
+    onToggleStar: vi.fn(), onTogglePinned: vi.fn(), onSetTag: vi.fn(), onMoveToMailbox: vi.fn(),
+  };
+  const { container } = render(<EmailList emails={emails} {...handlers} />);
+  const conversation = container.querySelector('[data-thread-keys]') as HTMLElement;
+  return { handlers, conversation };
+}
+
+/** The messages a handler was handed, whatever its argument order. */
+function handedOver(handler: ReturnType<typeof vi.fn>): string[] {
+  expect(handler).toHaveBeenCalledTimes(1);
+  const list = handler.mock.calls[0].find((arg: unknown) => Array.isArray(arg)) as Email[] | undefined;
+  return (list ?? []).map((e) => e.id).sort();
+}
+const ALL = ['m1', 'm2', 'm3'];
+
+// Entry point, action, handler, what to do.
+const TABLE: Array<[string, string, string, (ctx: { conversation: HTMLElement }) => void, string?]> = [
+  ['hover', 'delete', 'onDelete', ({ conversation }) => { fireEvent.pointerOver(conversation); fireEvent.click(screen.getByTestId('hover-action-delete')); }],
+  ['hover', 'archive', 'onArchive', ({ conversation }) => { fireEvent.pointerOver(conversation); fireEvent.click(screen.getByTestId('hover-action-archive')); }],
+  ['hover', 'spam', 'onMarkAsSpam', ({ conversation }) => { fireEvent.pointerOver(conversation); fireEvent.click(screen.getByTestId('hover-action-spam')); }],
+  ['hover', 'not spam', 'onUndoSpam', ({ conversation }) => { fireEvent.pointerOver(conversation); fireEvent.click(screen.getByTestId('hover-action-spam')); }, 'junk'],
+  ['hover', 'mark read', 'onMarkAsRead', ({ conversation }) => { fireEvent.pointerOver(conversation); fireEvent.click(screen.getByTestId('hover-action-markRead')); }],
+  ['hover', 'star', 'onToggleStar', ({ conversation }) => { fireEvent.pointerOver(conversation); fireEvent.click(screen.getByTestId('hover-action-star')); }],
+  ['swipe', 'archive', 'onArchive', () => swipe.run.archive?.()],
+  ['swipe', 'delete', 'onDelete', () => swipe.run.delete?.()],
+  ['swipe', 'spam', 'onMarkAsSpam', () => swipe.run.spam?.()],
+  ['swipe', 'mark read', 'onMarkAsRead', () => swipe.run.markRead?.()],
+  ['swipe', 'star', 'onToggleStar', () => swipe.run.star?.()],
+  ['menu', 'delete', 'onDelete', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByTestId('ctx-delete')); }],
+  ['menu', 'archive', 'onArchive', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByRole('menuitem', { name: /^archive/ })); }],
+  ['menu', 'spam', 'onMarkAsSpam', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByTestId('ctx-spam')); }],
+  ['menu', 'not spam', 'onUndoSpam', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByTestId('ctx-not-spam')); }, 'junk'],
+  ['menu', 'mark read', 'onMarkAsRead', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByTestId('ctx-mark-read')); }],
+  ['menu', 'star', 'onToggleStar', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByTestId('ctx-unstar')); }],
+  ['menu', 'pin', 'onTogglePinned', ({ conversation }) => { fireEvent.contextMenu(conversation); fireEvent.click(screen.getByTestId('ctx-more')); fireEvent.click(screen.getByRole('menuitem', { name: /^unpin/ })); }],
+];
+
+describe('a conversation row of three messages', () => {
+  it.each(TABLE)('%s %s hands over the messages the row holds', (_entry, _action, handler, act, where) => {
+    const { handlers, conversation } = setup(where);
+    act({ conversation });
+    expect(handedOver(handlers[handler])).toEqual(ALL);
   });
 });

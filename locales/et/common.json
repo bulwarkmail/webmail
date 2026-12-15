@@ -581,6 +581,8 @@
       "delete_conversation_message": "Selle sõnumid viiakse prügikasti.",
       "archive_title": "{count, plural, one {Kas arhiveerida see kiri?} other {Kas arhiveerida # kirja?}}",
       "archive_message": "{count, plural, one {See viiakse sinu arhiivi.} other {Need viiakse sinu arhiivi.}}",
+      "archive_conversation_title": "Kas arhiveerida see vestlus?",
+      "archive_conversation_message": "Selle sõnumid viiakse sinu arhiivi.",
       "delete": "Kustuta",
       "archive": "Arhiveeri"
     },

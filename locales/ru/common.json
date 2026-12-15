@@ -581,6 +581,8 @@
       "delete_conversation_message": "Её письма будут перемещены в корзину.",
       "archive_title": "{count, plural, one {Архивировать это письмо?} few {Архивировать # письма?} many {Архивировать # писем?} other {Архивировать # письма?}}",
       "archive_message": "{count, plural, one {Оно будет перемещено в архив.} other {Они будут перемещены в архив.}}",
+      "archive_conversation_title": "Архивировать эту переписку?",
+      "archive_conversation_message": "Её письма будут перемещены в архив.",
       "delete": "Удалить",
       "archive": "Архивировать"
     },

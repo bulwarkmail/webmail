@@ -581,6 +581,8 @@
       "delete_conversation_message": "I suoi messaggi verranno spostati nel cestino.",
       "archive_title": "{count, plural, one {Archiviare questa email?} other {Archiviare # email?}}",
       "archive_message": "{count, plural, one {Verrà spostata nel tuo archivio.} other {Verranno spostate nel tuo archivio.}}",
+      "archive_conversation_title": "Archiviare questa conversazione?",
+      "archive_conversation_message": "I suoi messaggi verranno spostati nel tuo archivio.",
       "delete": "Elimina",
       "archive": "Archivia"
     },

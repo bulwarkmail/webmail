@@ -30,7 +30,7 @@ export interface MailListProps {
   client: IJMAPClient | null;
   cursorOnly: boolean;
   emptyPaneBesideList: boolean;
-  handleArchive: (emailToArchive?: Email | null) => Promise<void>;
+  handleArchive: (email: Email, conversation?: Email[]) => Promise<void>;
   handleBatchForwardAsAttachment: () => Promise<void>;
   handleCancelScheduledSend: (email: Email) => Promise<void>;
   handleClearSearch: () => Promise<void>;
@@ -42,7 +42,7 @@ export interface MailListProps {
   handleEmailSelect: (email: { id: string; } & Partial<Pick<Email, "sourceClientAccountId" | "sourceAccountId">>, opts?: { cursor?: boolean | undefined; } | undefined) => Promise<OpenEmailOutcome>;
   handleForward: (email?: Email | null) => Promise<void>;
   handleForwardAsAttachment: (email?: Email | null) => Promise<void>;
-  handleMarkAsSpam: (emailToMark?: Email | null) => Promise<void>;
+  handleMarkAsSpam: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, conversation?: Email[]) => Promise<void>;
   handleOpenConversation: (thread: ThreadGroup) => Promise<void>;
   handleOpenListAttachment: (email: Email, attachment: Attachment) => Promise<void>;
@@ -50,8 +50,8 @@ export interface MailListProps {
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleSelectContactSuggestion: (contact: ContactSuggestion, field: ContactSearchField) => Promise<void>;
   handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined) => Promise<void>;
-  handleTogglePinned: (emailToPin: Email) => Promise<void>;
-  handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
+  handleTogglePinned: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleUndoSpam: (email: Email, conversation?: Email[]) => Promise<void>;
   initialMailLoadDone: boolean;
   isEmbedded: boolean;
   isLoadingScheduled: boolean;
@@ -216,24 +216,24 @@ export function renderMailList({
         onToggleStar={async (email, conversation) => {
           await toggleStarWithUndo(email, conversation).catch(toastUpdateFailure);
         }}
-        onTogglePinned={async (email) => {
-          await handleTogglePinned(email);
+        onTogglePinned={async (email, conversation) => {
+          await handleTogglePinned(email, conversation);
         }}
         onDelete={async (email, conversation) => {
           await handleDelete(email, conversation);
         }}
-        onArchive={archiveActionEnabled ? async (email) => {
-          await handleArchive(email);
+        onArchive={archiveActionEnabled ? async (email, conversation) => {
+          await handleArchive(email, conversation);
         } : undefined}
-        onSetTag={(emailId, color, emailKey) => {
-          handleSetTag(emailId, color, emailKey);
+        onSetTag={(emailId, color, emailKey, conversation) => {
+          handleSetTag(emailId, color, emailKey, conversation);
         }}
         onMoveToMailbox={handleMoveToMailbox}
-        onMarkAsSpam={async (email) => {
-          await handleMarkAsSpam(email);
+        onMarkAsSpam={async (email, conversation) => {
+          await handleMarkAsSpam(email, conversation);
         }}
-        onUndoSpam={async (email) => {
-          await handleUndoSpam(email);
+        onUndoSpam={async (email, conversation) => {
+          await handleUndoSpam(email, conversation);
         }}
         onOpenAttachment={handleOpenListAttachment}
         loadAttachments={loadListAttachments}

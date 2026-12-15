@@ -581,6 +581,8 @@
       "delete_conversation_message": "Τα μηνύματά της θα μετακινηθούν στον Κάδο.",
       "archive_title": "{count, plural, one {Αρχειοθέτηση αυτού του μηνύματος;} other {Αρχειοθέτηση # μηνυμάτων;}}",
       "archive_message": "{count, plural, one {Θα μετακινηθεί στο αρχείο σας.} other {Θα μετακινηθούν στο αρχείο σας.}}",
+      "archive_conversation_title": "Αρχειοθέτηση αυτής της συνομιλίας;",
+      "archive_conversation_message": "Τα μηνύματά της θα μετακινηθούν στο αρχείο σας.",
       "delete": "Διαγραφή",
       "archive": "Αρχειοθέτηση"
     },

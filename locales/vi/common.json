@@ -581,6 +581,8 @@
       "delete_conversation_message": "Các thư trong đó sẽ được chuyển vào Thùng rác.",
       "archive_title": "{count, plural, one {Lưu trữ email này?} other {Lưu trữ # email?}}",
       "archive_message": "{count, plural, one {Thư sẽ được chuyển vào mục Lưu trữ.} other {Các thư sẽ được chuyển vào mục Lưu trữ.}}",
+      "archive_conversation_title": "Lưu trữ cuộc trò chuyện này?",
+      "archive_conversation_message": "Các thư trong đó sẽ được chuyển vào mục Lưu trữ.",
       "delete": "Xóa",
       "archive": "Lưu trữ"
     },

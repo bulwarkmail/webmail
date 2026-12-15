@@ -581,6 +581,8 @@
       "delete_conversation_message": "İletileri çöp kutusuna taşınır.",
       "archive_title": "{count, plural, one {Bu e-posta arşivlensin mi?} other {# e-posta arşivlensin mi?}}",
       "archive_message": "{count, plural, other {Arşivinize taşınır.}}",
+      "archive_conversation_title": "Bu sohbet arşivlensin mi?",
+      "archive_conversation_message": "İletileri arşivinize taşınır.",
       "delete": "Sil",
       "archive": "Arşivle"
     },

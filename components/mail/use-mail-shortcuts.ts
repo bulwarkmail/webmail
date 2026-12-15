@@ -14,7 +14,7 @@ import type { ConfirmFn } from "@/lib/mail-removal-confirm";
 import { confirmMailRemoval } from "@/lib/mail-removal-confirm";
 import { findNextUnreadIndex } from "@/lib/next-unread-email";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
-import { threadKeyFor } from "@/lib/thread-utils";
+import { conversationInList, threadKeyFor } from "@/lib/thread-utils";
 import { getMailboxPath } from "@/lib/mailbox-tree";
 import { canExport } from "@/lib/device-policy";
 import { guardOfflineMailChanges } from "@/lib/offline-key-guard";
@@ -65,6 +65,13 @@ interface LaterHandlers {
   toastUpdateFailure: (error: unknown) => void;
   deleteSelectedRows: () => Promise<boolean>;
   handleManualRefresh: () => Promise<void>;
+  /** A conversation row's actions (see the rule in use-email-actions). */
+  handleDeleteRow: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleArchiveRow: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
+  handleMoveRow: (emailId: string, mailboxId: string, emailKey?: string, conversation?: Email[]) => Promise<void>;
+  toggleStarWithUndo: (email: Email, conversation?: Email[]) => Promise<void>;
 }
 
 interface MailShortcutsOptions {
@@ -143,7 +150,14 @@ export function useMailShortcuts({
     handleCancelScheduledSend, handleMarkAsSpam, handleUndoSpam, goToStarred,
     handleMailboxSelect, handleSelectContactSuggestion, handleSearch, markReadWithUndo,
     toastUpdateFailure, deleteSelectedRows, handleManualRefresh,
+    handleDeleteRow, handleArchiveRow, handleSpamRow, handleUndoSpamRow, handleMoveRow, toggleStarWithUndo,
   } = later;
+  // A Mountain View cursor on a row that isn't open is that row: its keys
+  // act on the messages the row holds, as its buttons do. An open message
+  // is the reader's, and its keys act on that message.
+  const cursorRow = mvShell && cursorOnly && selectedEmail && !disableThreading && !isScheduledView
+    ? conversationInList(selectedEmail, activeEmails)
+    : null;
 
   // The shortcuts are memoised on a few values; Reply reads state that comes
   // later, such as the reply draft found for the open message (#2022). They
@@ -210,7 +224,8 @@ export function useMailShortcuts({
     },
     onToggleStar: () => {
       if (isScheduledView) return;
-      if (selectedEmail) handleToggleStar();
+      if (selectedEmail && cursorRow) void toggleStarWithUndo(selectedEmail, cursorRow).catch(toastUpdateFailure);
+      else if (selectedEmail) handleToggleStar();
     },
     onArchive: archiveActionEnabled ? async () => {
       if (isScheduledView) return;
@@ -228,6 +243,8 @@ export function useMailShortcuts({
             ? t('email_viewer.archive_mailbox_not_found')
             : undefined,
         });
+      } else if (selectedEmail && cursorRow) {
+        await handleArchiveRow(selectedEmail, cursorRow);
       } else if (selectedEmail) {
         handleArchive();
       }
@@ -240,6 +257,8 @@ export function useMailShortcuts({
       }
       if (shortcutsTargetSelection && client) {
         await deleteSelectedRows();
+      } else if (selectedEmail && cursorRow) {
+        await handleDeleteRow(selectedEmail, cursorRow);
       } else if (selectedEmail) {
         handleDelete();
       }
@@ -254,7 +273,7 @@ export function useMailShortcuts({
           labels: undo,
         });
       } else if (selectedEmail) {
-        await markReadWithUndo(selectedRowEmails, false).catch(toastUpdateFailure);
+        await markReadWithUndo(cursorRow ?? selectedRowEmails, false).catch(toastUpdateFailure);
       }
     },
     onMarkAsRead: async () => {
@@ -267,7 +286,7 @@ export function useMailShortcuts({
           labels: undo,
         });
       } else if (selectedEmail) {
-        await markReadWithUndo(selectedRowEmails, true).catch(toastUpdateFailure);
+        await markReadWithUndo(cursorRow ?? selectedRowEmails, true).catch(toastUpdateFailure);
       }
     },
     onToggleSpam: async () => {
@@ -296,6 +315,9 @@ export function useMailShortcuts({
           console.error("Failed to batch toggle spam:", error);
           toast.error(t(isInJunk ? 'email_viewer.spam.error_not_spam' : 'email_viewer.spam.error'));
         }
+      } else if (selectedEmail && cursorRow) {
+        if (isInJunk) await handleUndoSpamRow(selectedEmail, cursorRow);
+        else await handleSpamRow(selectedEmail, cursorRow);
       } else if (selectedEmail) {
         if (isInJunk) {
           handleUndoSpam();
@@ -575,6 +597,9 @@ export function useMailShortcuts({
         const state = useEmailStore.getState();
         const picked = resolveSelectedEmails({ emails: state.emails, threadEmailsCache: state.threadEmailsCache, selectedEmailKeys });
         if (picked.length > 0) useMoveDialogStore.getState().open({ emails: picked, onMove: (mailboxId) => void moveSelectionTo(mailboxId) });
+      } else if (selectedEmail && cursorRow && cursorRow.length > 1) {
+        const row = cursorRow;
+        useMoveDialogStore.getState().open({ emails: row, onMove: (mailboxId) => void handleMoveRow(selectedEmail.id, mailboxId, undefined, row) });
       } else if (selectedEmail) {
         openMoveDialogFor(selectedEmail);
       }

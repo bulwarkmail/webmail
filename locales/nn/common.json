@@ -581,6 +581,8 @@
       "delete_conversation_message": "Meldingane i samtalen vert flytta til papirkorga.",
       "archive_title": "{count, plural, one {Arkivere denne e-posten?} other {Arkivere # e-postar?}}",
       "archive_message": "{count, plural, one {Han vert flytta til arkivet ditt.} other {Dei vert flytta til arkivet ditt.}}",
+      "archive_conversation_title": "Arkivere denne samtalen?",
+      "archive_conversation_message": "Meldingane i samtalen vert flytta til arkivet ditt.",
       "delete": "Slett",
       "archive": "Arkiver"
     },

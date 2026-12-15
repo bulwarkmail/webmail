@@ -525,6 +525,8 @@
       "delete_conversation_message": "ההודעות שלה יועברו לאשפה.",
       "archive_title": "{count, plural, one {להעביר את ההודעה הזו לארכיון?} other {להעביר # הודעות לארכיון?}}",
       "archive_message": "{count, plural, one {היא תועבר לארכיון שלך.} other {הן יועברו לארכיון שלך.}}",
+      "archive_conversation_title": "להעביר את השיחה הזו לארכיון?",
+      "archive_conversation_message": "ההודעות שלה יועברו לארכיון שלך.",
       "delete": "מחק",
       "archive": "העבר לארכיון"
     },

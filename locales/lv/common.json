@@ -581,6 +581,8 @@
       "delete_conversation_message": "Tās vēstules tiks pārvietotas uz atkritni.",
       "archive_title": "{count, plural, zero {Arhivēt # vēstules?} one {Arhivēt šo vēstuli?} other {Arhivēt # vēstules?}}",
       "archive_message": "{count, plural, zero {Tās tiks pārvietotas uz jūsu arhīvu.} one {Tā tiks pārvietota uz jūsu arhīvu.} other {Tās tiks pārvietotas uz jūsu arhīvu.}}",
+      "archive_conversation_title": "Arhivēt šo saraksti?",
+      "archive_conversation_message": "Tās vēstules tiks pārvietotas uz jūsu arhīvu.",
       "delete": "Dzēst",
       "archive": "Arhivēt"
     },

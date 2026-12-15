@@ -581,6 +581,8 @@
       "delete_conversation_message": "Els seus missatges es mouran a la paperera.",
       "archive_title": "{count, plural, one {Vols arxivar aquest correu?} other {Vols arxivar # correus?}}",
       "archive_message": "{count, plural, one {Es mourà al teu arxiu.} other {Es mouran al teu arxiu.}}",
+      "archive_conversation_title": "Vols arxivar aquesta conversa?",
+      "archive_conversation_message": "Els seus missatges es mouran al teu arxiu.",
       "delete": "Suprimeix",
       "archive": "Arxiva"
     },

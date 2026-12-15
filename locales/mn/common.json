@@ -581,6 +581,8 @@
       "delete_conversation_message": "Түүний мессежүүд хогийн сав руу шилжинэ.",
       "archive_title": "{count, plural, one {Энэ имэйлийг архивлах уу?} other {# имэйлийг архивлах уу?}}",
       "archive_message": "{count, plural, other {Таны архив руу шилжинэ.}}",
+      "archive_conversation_title": "Энэ харилцан яриаг архивлах уу?",
+      "archive_conversation_message": "Түүний мессежүүд таны архив руу шилжинэ.",
       "delete": "Устгах",
       "archive": "Архивлах"
     },

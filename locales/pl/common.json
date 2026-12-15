@@ -581,6 +581,8 @@
       "delete_conversation_message": "Jej wiadomości zostaną przeniesione do kosza.",
       "archive_title": "{count, plural, one {Zarchiwizować tę wiadomość?} few {Zarchiwizować # wiadomości?} many {Zarchiwizować # wiadomości?} other {Zarchiwizować # wiadomości?}}",
       "archive_message": "{count, plural, one {Zostanie przeniesiona do archiwum.} other {Zostaną przeniesione do archiwum.}}",
+      "archive_conversation_title": "Zarchiwizować tę rozmowę?",
+      "archive_conversation_message": "Jej wiadomości zostaną przeniesione do archiwum.",
       "delete": "Usuń",
       "archive": "Archiwizuj"
     },

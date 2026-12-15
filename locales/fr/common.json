@@ -581,6 +581,8 @@
       "delete_conversation_message": "Ses messages seront déplacés dans la corbeille.",
       "archive_title": "{count, plural, one {Archiver cet e-mail ?} other {Archiver # e-mails ?}}",
       "archive_message": "{count, plural, one {Il sera déplacé dans vos archives.} other {Ils seront déplacés dans vos archives.}}",
+      "archive_conversation_title": "Archiver cette conversation ?",
+      "archive_conversation_message": "Ses messages seront déplacés dans vos archives.",
       "delete": "Supprimer",
       "archive": "Archiver"
     },

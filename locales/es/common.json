@@ -581,6 +581,8 @@
       "delete_conversation_message": "Sus mensajes se moverán a la papelera.",
       "archive_title": "{count, plural, one {¿Archivar este correo?} other {¿Archivar # correos?}}",
       "archive_message": "{count, plural, one {Se moverá a tu archivo.} other {Se moverán a tu archivo.}}",
+      "archive_conversation_title": "¿Archivar esta conversación?",
+      "archive_conversation_message": "Sus mensajes se moverán a tu archivo.",
       "delete": "Eliminar",
       "archive": "Archivar"
     },
