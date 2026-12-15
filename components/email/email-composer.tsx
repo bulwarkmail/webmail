@@ -1,7 +1,7 @@
 "use client";
 
 import { hasSignature, withSignatureContent } from "@/lib/compose/signature-content";
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
 import { useLocale, useTranslations } from "next-intl";
@@ -1609,7 +1609,7 @@ export function EmailComposer({
 
     const processEnrichment = async (
       recipients: Recipient[],
-      setRecipients: (items: Recipient[]) => void
+      setRecipients: Dispatch<SetStateAction<Recipient[]>>
     ) => {
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
@@ -1619,7 +1619,10 @@ export function EmailComposer({
           ...chip,
           extra: { ...chip.extra, enriched: true },
         }));
-        setRecipients(fullyEnriched);
+        // Only onto the list it was asked for: a chip added or removed while
+        // plugins answered starts its own round, and this answer would bring
+        // a removed chip back or drop the added one.
+        setRecipients((now) => (now === recipients ? fullyEnriched : now));
     };
 
 

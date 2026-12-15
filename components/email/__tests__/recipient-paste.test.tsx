@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { fireEvent } from '@testing-library/dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
@@ -128,6 +128,9 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { info: () => {}, error: () => {}, success: () => {} },
 }));
 
+// How plugins answer onRecipientChipsChange: at once, unless a test holds the answers back.
+const chipEnrichment = vi.hoisted(() => ({ transform: async (chips: unknown) => chips }));
+
 vi.mock('@/lib/plugin-hooks', () => ({
   identityHooks: {
     onSignatureRender: { size: 0, transform: async (value: unknown) => value },
@@ -144,7 +147,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
     getRecipientSuggestions: { call: async () => [] },
     onSend: { call: async () => [] },
     beforeSend: { call: async () => [] },
-    onRecipientChipsChange: { transform: async (chips: unknown) => chips },
+    onRecipientChipsChange: { transform: (chips: unknown) => chipEnrichment.transform(chips) },
   },
   contactHooks: {
     search: { call: async () => [] },
@@ -317,5 +320,25 @@ describe('RecipientChipInput paste', () => {
 
     expect(screen.getByText('x@a.com')).toBeInTheDocument();
     expect(screen.getByText('y@b.com')).toBeInTheDocument();
+  });
+});
+
+describe('recipient chips that plugins decorate', () => {
+  it('keeps a chip removed while the plugins answered for the list that still had it', async () => {
+    const answers: Array<() => void> = [];
+    chipEnrichment.transform = (chips: unknown) => new Promise((resolve) => { answers.push(() => resolve(chips)); });
+    try {
+      render(<EmailComposer initialData={{ ...EMPTY_DATA, to: 'a@x.com, b@y.com' }} />);
+      expect(answers).toHaveLength(1);
+      fireEvent.click(within(screen.getByTestId('recipient-chips-to')).getAllByRole('button', { name: 'recipient_remove_named' })[1]);
+      expect(screen.queryByText('b@y.com')).not.toBeInTheDocument();
+      expect(answers).toHaveLength(2);
+      // The round for the list without b answers first, the one with it last.
+      await act(async () => { answers[1](); answers[0](); await Promise.resolve(); });
+      expect(screen.getByText('a@x.com')).toBeInTheDocument();
+      expect(screen.queryByText('b@y.com')).not.toBeInTheDocument();
+    } finally {
+      chipEnrichment.transform = async (chips: unknown) => chips;
+    }
   });
 });
