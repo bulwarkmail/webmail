@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Δεν μπορείτε να το ανακτήσετε.",
     "delete_forever_batch_message": "{count, plural, one {Δεν μπορείτε να το ανακτήσετε.} other {Δεν μπορείτε να τα ανακτήσετε.}}",
     "delete_conversation_forever_title": "Οριστική διαγραφή αυτής της συνομιλίας;",
-    "delete_conversation_forever_message": "Δεν μπορείτε να ανακτήσετε τα μηνύματά της.",
+    "delete_conversation_forever_message": "{count, plural, one {Δεν μπορείτε να ανακτήσετε το μήνυμά της.} other {Δεν μπορείτε να ανακτήσετε τα # μηνύματά της.}}",
     "delete_mixed_message": "{forever, plural, one {# μήνυμα θα διαγραφεί οριστικά} other {# μηνύματα θα διαγραφούν οριστικά}}, {trash, plural, one {# θα μετακινηθεί στον Κάδο} other {# θα μετακινηθούν στον Κάδο}}."
   },
   "external_mail": {

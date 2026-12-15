@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Det går inte att få tillbaka det.",
     "delete_forever_batch_message": "{count, plural, one {Det går inte att få tillbaka det.} other {Det går inte att få tillbaka dem.}}",
     "delete_conversation_forever_title": "Ta bort den här konversationen permanent?",
-    "delete_conversation_forever_message": "Det går inte att få tillbaka dess meddelanden.",
+    "delete_conversation_forever_message": "{count, plural, one {Det går inte att få tillbaka dess meddelande.} other {Det går inte att få tillbaka dess # meddelanden.}}",
     "delete_mixed_message": "{forever, plural, one {# meddelande tas bort permanent} other {# meddelanden tas bort permanent}}, {trash, plural, other {# flyttas till papperskorgen}}."
   },
   "external_mail": {

@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Geri alamazsınız.",
     "delete_forever_batch_message": "{count, plural, one {Geri alamazsınız.} other {Geri alamazsınız.}}",
     "delete_conversation_forever_title": "Bu sohbet kalıcı olarak silinsin mi?",
-    "delete_conversation_forever_message": "İletilerini geri alamazsınız.",
+    "delete_conversation_forever_message": "{count, plural, other {# iletisini geri alamazsınız.}}",
     "delete_mixed_message": "{forever, plural, other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# ileti çöp kutusuna taşınacak}}."
   },
   "external_mail": {

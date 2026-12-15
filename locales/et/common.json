@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Seda ei saa tagasi.",
     "delete_forever_batch_message": "{count, plural, one {Seda ei saa tagasi.} other {Neid ei saa tagasi.}}",
     "delete_conversation_forever_title": "Kas kustutada see vestlus jäädavalt?",
-    "delete_conversation_forever_message": "Selle sõnumeid ei saa tagasi.",
+    "delete_conversation_forever_message": "{count, plural, one {Selle sõnumit ei saa tagasi.} other {Selle # sõnumit ei saa tagasi.}}",
     "delete_mixed_message": "{forever, plural, one {# sõnum kustutatakse jäädavalt} other {# sõnumit kustutatakse jäädavalt}}, {trash, plural, other {# viiakse prügikasti}}."
   },
   "external_mail": {

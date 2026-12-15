@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Повернути його не вийде.",
     "delete_forever_batch_message": "{count, plural, one {Повернути його не вийде.} other {Повернути їх не вийде.}}",
     "delete_conversation_forever_title": "Видалити цю розмову назавжди?",
-    "delete_conversation_forever_message": "Повернути її повідомлення не вийде.",
+    "delete_conversation_forever_message": "{count, plural, one {Повернути її # повідомлення не вийде.} few {Повернути її # повідомлення не вийде.} many {Повернути її # повідомлень не вийде.} other {Повернути її # повідомлення не вийде.}}",
     "delete_mixed_message": "{forever, plural, one {# повідомлення буде видалено назавжди} few {# повідомлення буде видалено назавжди} many {# повідомлень буде видалено назавжди} other {# повідомлення буде видалено назавжди}}, {trash, plural, one {# буде переміщено в кошик} few {# буде переміщено в кошик} many {# буде переміщено в кошик} other {# буде переміщено в кошик}}."
   },
   "external_mail": {

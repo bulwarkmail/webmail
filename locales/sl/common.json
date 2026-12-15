@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Ne boste ga mogli dobiti nazaj.",
     "delete_forever_batch_message": "{count, plural, one {Ne boste ga mogli dobiti nazaj.} two {Ne boste ju mogli dobiti nazaj.} few {Ne boste jih mogli dobiti nazaj.} other {Ne boste jih mogli dobiti nazaj.}}",
     "delete_conversation_forever_title": "Izbrišem ta pogovor za vedno?",
-    "delete_conversation_forever_message": "Njegovih sporočil ne boste mogli dobiti nazaj.",
+    "delete_conversation_forever_message": "{count, plural, one {Njegovega sporočila ne boste mogli dobiti nazaj.} two {Njegovih # sporočil ne boste mogli dobiti nazaj.} few {Njegovih # sporočil ne boste mogli dobiti nazaj.} other {Njegovih # sporočil ne boste mogli dobiti nazaj.}}",
     "delete_mixed_message": "{forever, plural, one {# sporočilo bo za vedno izbrisano} two {# sporočili bosta za vedno izbrisani} few {# sporočila bodo za vedno izbrisana} other {# sporočil bo za vedno izbrisanih}}, {trash, plural, one {# bo premaknjeno v koš} two {# bosta premaknjeni v koš} few {# bodo premaknjena v koš} other {# bo premaknjenih v koš}}."
   },
   "external_mail": {

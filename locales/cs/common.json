@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Nepůjde ji obnovit.",
     "delete_forever_batch_message": "{count, plural, one {Nepůjde ji obnovit.} other {Nepůjde je obnovit.}}",
     "delete_conversation_forever_title": "Smazat tuto konverzaci natrvalo?",
-    "delete_conversation_forever_message": "Její zprávy nepůjde obnovit.",
+    "delete_conversation_forever_message": "{count, plural, one {Její zprávu nepůjde obnovit.} few {Její # zprávy nepůjde obnovit.} other {Jejích # zpráv nepůjde obnovit.}}",
     "delete_mixed_message": "{forever, plural, one {# zpráva bude smazána natrvalo} few {# zprávy budou smazány natrvalo} other {# zpráv bude smazáno natrvalo}}, {trash, plural, one {# se přesune do koše} few {# se přesunou do koše} other {# se přesune do koše}}."
   },
   "external_mail": {

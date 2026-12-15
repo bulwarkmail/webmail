@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Nie da się jej odzyskać.",
     "delete_forever_batch_message": "{count, plural, one {Nie da się jej odzyskać.} other {Nie da się ich odzyskać.}}",
     "delete_conversation_forever_title": "Usunąć tę rozmowę na zawsze?",
-    "delete_conversation_forever_message": "Nie da się odzyskać jej wiadomości.",
+    "delete_conversation_forever_message": "{count, plural, one {Nie da się odzyskać jej wiadomości.} few {Nie da się odzyskać jej # wiadomości.} many {Nie da się odzyskać jej # wiadomości.} other {Nie da się odzyskać jej # wiadomości.}}",
     "delete_mixed_message": "{forever, plural, one {# wiadomość zostanie usunięta na zawsze} few {# wiadomości zostaną usunięte na zawsze} many {# wiadomości zostanie usuniętych na zawsze} other {# wiadomości zostanie usuniętych na zawsze}}, {trash, plural, one {# trafi do kosza} few {# trafią do kosza} many {# trafi do kosza} other {# trafi do kosza}}."
   },
   "external_mail": {

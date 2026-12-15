@@ -2509,7 +2509,7 @@
     "delete_forever_message": "คุณจะกู้คืนไม่ได้",
     "delete_forever_batch_message": "{count, plural, one {คุณจะกู้คืนไม่ได้} other {คุณจะกู้คืนไม่ได้}}",
     "delete_conversation_forever_title": "ลบการสนทนานี้ถาวรไหม",
-    "delete_conversation_forever_message": "คุณจะกู้คืนอีเมลในการสนทนานี้ไม่ได้",
+    "delete_conversation_forever_message": "{count, plural, other {คุณจะกู้คืนอีเมล # ฉบับในการสนทนานี้ไม่ได้}}",
     "delete_mixed_message": "{forever, plural, other {อีเมล # ฉบับจะถูกลบถาวร}} {trash, plural, other {และ # ฉบับจะถูกย้ายไปที่ถังขยะ}}"
   },
   "external_mail": {

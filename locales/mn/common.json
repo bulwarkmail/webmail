@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Үүнийг буцааж авах боломжгүй.",
     "delete_forever_batch_message": "{count, plural, one {Үүнийг буцааж авах боломжгүй.} other {Тэдгээрийг буцааж авах боломжгүй.}}",
     "delete_conversation_forever_title": "Энэ харилцан яриаг бүрмөсөн устгах уу?",
-    "delete_conversation_forever_message": "Түүний мессежүүдийг буцааж авах боломжгүй.",
+    "delete_conversation_forever_message": "{count, plural, other {Түүний # мессежийг буцааж авах боломжгүй.}}",
     "delete_mixed_message": "{forever, plural, other {# мессеж бүрмөсөн устгагдана}}, {trash, plural, other {# нь хогийн сав руу шилжинэ}}."
   },
   "external_mail": {

@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Je kunt het niet terughalen.",
     "delete_forever_batch_message": "{count, plural, one {Je kunt het niet terughalen.} other {Je kunt ze niet terughalen.}}",
     "delete_conversation_forever_title": "Dit gesprek definitief verwijderen?",
-    "delete_conversation_forever_message": "Je kunt de berichten ervan niet terughalen.",
+    "delete_conversation_forever_message": "{count, plural, one {Je kunt het bericht ervan niet terughalen.} other {Je kunt de # berichten ervan niet terughalen.}}",
     "delete_mixed_message": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, other {# gaan naar de prullenbak}}."
   },
   "external_mail": {

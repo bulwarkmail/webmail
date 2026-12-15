@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Вернуть его будет нельзя.",
     "delete_forever_batch_message": "{count, plural, one {Вернуть его будет нельзя.} other {Вернуть их будет нельзя.}}",
     "delete_conversation_forever_title": "Удалить эту переписку навсегда?",
-    "delete_conversation_forever_message": "Вернуть её письма будет нельзя.",
+    "delete_conversation_forever_message": "{count, plural, one {Вернуть её # письмо будет нельзя.} few {Вернуть её # письма будет нельзя.} many {Вернуть её # писем будет нельзя.} other {Вернуть её # письма будет нельзя.}}",
     "delete_mixed_message": "{forever, plural, one {# письмо будет удалено навсегда} few {# письма будут удалены навсегда} many {# писем будут удалены навсегда} other {# письма будут удалены навсегда}}, {trash, plural, one {# будет перемещено в корзину} few {# будут перемещены в корзину} many {# будут перемещены в корзину} other {# будут перемещены в корзину}}."
   },
   "external_mail": {

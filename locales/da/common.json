@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Du kan ikke få den tilbage.",
     "delete_forever_batch_message": "{count, plural, one {Du kan ikke få den tilbage.} other {Du kan ikke få dem tilbage.}}",
     "delete_conversation_forever_title": "Slet denne samtale permanent?",
-    "delete_conversation_forever_message": "Du kan ikke få dens beskeder tilbage.",
+    "delete_conversation_forever_message": "{count, plural, one {Du kan ikke få dens besked tilbage.} other {Du kan ikke få dens # beskeder tilbage.}}",
     "delete_mixed_message": "{forever, plural, one {# besked slettes permanent} other {# beskeder slettes permanent}}, {trash, plural, other {# flyttes til papirkurven}}."
   },
   "external_mail": {

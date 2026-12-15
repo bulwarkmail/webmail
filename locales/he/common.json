@@ -1119,7 +1119,7 @@
     "delete_forever_message": "לא תהיה דרך לשחזר אותה.",
     "delete_forever_batch_message": "{count, plural, one {לא תהיה דרך לשחזר אותה.} other {לא תהיה דרך לשחזר אותן.}}",
     "delete_conversation_forever_title": "למחוק את השיחה הזו לצמיתות?",
-    "delete_conversation_forever_message": "לא תהיה דרך לשחזר את ההודעות שלה.",
+    "delete_conversation_forever_message": "{count, plural, one {לא תהיה דרך לשחזר את ההודעה שלה.} other {לא תהיה דרך לשחזר את # ההודעות שלה.}}",
     "delete_mixed_message": "{forever, plural, one {הודעה אחת תימחק לצמיתות} other {# הודעות יימחקו לצמיתות}}, {trash, plural, one {ואחת תועבר לאשפה} other {ו־# יועברו לאשפה}}."
   },
   "external_mail": {

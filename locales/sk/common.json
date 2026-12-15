@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Nebude ju možné obnoviť.",
     "delete_forever_batch_message": "{count, plural, one {Nebude ju možné obnoviť.} other {Nebude ich možné obnoviť.}}",
     "delete_conversation_forever_title": "Odstrániť túto konverzáciu natrvalo?",
-    "delete_conversation_forever_message": "Jej správy nebude možné obnoviť.",
+    "delete_conversation_forever_message": "{count, plural, one {Jej správu nebude možné obnoviť.} few {Jej # správy nebude možné obnoviť.} other {Jej # správ nebude možné obnoviť.}}",
     "delete_mixed_message": "{forever, plural, one {# správa sa odstráni natrvalo} few {# správy sa odstránia natrvalo} other {# správ sa odstráni natrvalo}}, {trash, plural, one {# sa presunie do koša} few {# sa presunú do koša} other {# sa presunie do koša}}."
   },
   "external_mail": {

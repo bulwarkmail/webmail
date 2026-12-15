@@ -1175,7 +1175,7 @@
     "delete_forever_message": "删除后无法恢复。",
     "delete_forever_batch_message": "{count, plural, one {删除后无法恢复。} other {删除后无法恢复。}}",
     "delete_conversation_forever_title": "永久删除此会话？",
-    "delete_conversation_forever_message": "会话中的邮件删除后无法恢复。",
+    "delete_conversation_forever_message": "{count, plural, other {会话中的 # 封邮件删除后无法恢复。}}",
     "delete_mixed_message": "{forever, plural, other {# 封邮件将被永久删除}}，{trash, plural, other {# 封将移到废纸篓}}。"
   },
   "external_mail": {

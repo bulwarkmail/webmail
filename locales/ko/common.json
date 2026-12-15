@@ -1175,7 +1175,7 @@
     "delete_forever_message": "되돌릴 수 없습니다.",
     "delete_forever_batch_message": "{count, plural, one {되돌릴 수 없습니다.} other {되돌릴 수 없습니다.}}",
     "delete_conversation_forever_title": "이 대화를 영구 삭제할까요?",
-    "delete_conversation_forever_message": "대화의 메시지를 되돌릴 수 없습니다.",
+    "delete_conversation_forever_message": "{count, plural, other {대화의 메시지 #개를 되돌릴 수 없습니다.}}",
     "delete_mixed_message": "{forever, plural, other {메시지 #개는 영구 삭제되고}} {trash, plural, other {#개는 휴지통으로 이동해요}}."
   },
   "external_mail": {

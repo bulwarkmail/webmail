@@ -1175,7 +1175,7 @@
     "delete_forever_message": "刪除後無法復原。",
     "delete_forever_batch_message": "{count, plural, one {刪除後無法復原。} other {刪除後無法復原。}}",
     "delete_conversation_forever_title": "永久刪除此對話串？",
-    "delete_conversation_forever_message": "對話串中的郵件刪除後無法復原。",
+    "delete_conversation_forever_message": "{count, plural, other {對話串中的 # 封郵件刪除後無法復原。}}",
     "delete_mixed_message": "{forever, plural, other {# 封郵件將被永久刪除}}，{trash, plural, other {# 封將移到垃圾桶}}。"
   },
   "external_mail": {

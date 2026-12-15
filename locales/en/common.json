@@ -1175,7 +1175,7 @@
     "delete_forever_message": "You can't get it back.",
     "delete_forever_batch_message": "{count, plural, one {You can't get it back.} other {You can't get them back.}}",
     "delete_conversation_forever_title": "Delete this conversation forever?",
-    "delete_conversation_forever_message": "You can't get its messages back.",
+    "delete_conversation_forever_message": "{count, plural, one {You can't get its message back.} other {You can't get its # messages back.}}",
     "delete_mixed_message": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {trash, plural, other {# moved to Trash}}."
   },
   "external_mail": {

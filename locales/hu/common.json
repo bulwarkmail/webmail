@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Nem tudod visszahozni.",
     "delete_forever_batch_message": "{count, plural, one {Nem tudod visszahozni.} other {Nem tudod visszahozni őket.}}",
     "delete_conversation_forever_title": "Véglegesen törlöd ezt a beszélgetést?",
-    "delete_conversation_forever_message": "Az üzeneteit nem tudod visszahozni.",
+    "delete_conversation_forever_message": "{count, plural, other {A # üzenetét nem tudod visszahozni.}}",
     "delete_mixed_message": "{forever, plural, other {# üzenet véglegesen törlődik}}, {trash, plural, other {# a kukába kerül}}."
   },
   "external_mail": {

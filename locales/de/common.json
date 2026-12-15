@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Sie können sie nicht zurückholen.",
     "delete_forever_batch_message": "{count, plural, one {Sie können sie nicht zurückholen.} other {Sie können sie nicht zurückholen.}}",
     "delete_conversation_forever_title": "Diese Unterhaltung endgültig löschen?",
-    "delete_conversation_forever_message": "Sie können ihre Nachrichten nicht zurückholen.",
+    "delete_conversation_forever_message": "{count, plural, one {Ihre Nachricht lässt sich nicht zurückholen.} other {Ihre # Nachrichten lassen sich nicht zurückholen.}}",
     "delete_mixed_message": "{forever, plural, one {# Nachricht wird endgültig gelöscht} other {# Nachrichten werden endgültig gelöscht}}, {trash, plural, one {# wird in den Papierkorb verschoben} other {# werden in den Papierkorb verschoben}}."
   },
   "external_mail": {

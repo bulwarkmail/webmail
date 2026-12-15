@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Nu îl mai poți recupera.",
     "delete_forever_batch_message": "{count, plural, one {Nu îl mai poți recupera.} other {Nu le mai poți recupera.}}",
     "delete_conversation_forever_title": "Ștergi definitiv această conversație?",
-    "delete_conversation_forever_message": "Nu îi mai poți recupera mesajele.",
+    "delete_conversation_forever_message": "{count, plural, one {Nu îi mai poți recupera mesajul.} few {Nu îi mai poți recupera cele # mesaje.} other {Nu îi mai poți recupera cele # de mesaje.}}",
     "delete_mixed_message": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {trash, plural, one {# va fi mutat în coșul de gunoi} other {# vor fi mutate în coșul de gunoi}}."
   },
   "external_mail": {

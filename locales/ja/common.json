@@ -1175,7 +1175,7 @@
     "delete_forever_message": "元に戻すことはできません。",
     "delete_forever_batch_message": "{count, plural, one {元に戻すことはできません。} other {元に戻すことはできません。}}",
     "delete_conversation_forever_title": "この会話を完全に削除しますか？",
-    "delete_conversation_forever_message": "会話内のメッセージは元に戻すことはできません。",
+    "delete_conversation_forever_message": "{count, plural, other {会話内の # 件のメッセージは元に戻すことはできません。}}",
     "delete_mixed_message": "{forever, plural, other {# 件のメッセージは完全に削除され}}、{trash, plural, other {# 件はゴミ箱に移動します}}。"
   },
   "external_mail": {

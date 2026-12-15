@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Du kan ikkje få ho tilbake.",
     "delete_forever_batch_message": "{count, plural, one {Du kan ikkje få ho tilbake.} other {Du kan ikkje få dei tilbake.}}",
     "delete_conversation_forever_title": "Slette denne samtalen for alltid?",
-    "delete_conversation_forever_message": "Du kan ikkje få meldingane i samtalen tilbake.",
+    "delete_conversation_forever_message": "{count, plural, one {Du kan ikkje få meldinga i samtalen tilbake.} other {Du kan ikkje få dei # meldingane i samtalen tilbake.}}",
     "delete_mixed_message": "{forever, plural, one {# melding vert sletta for alltid} other {# meldingar vert sletta for alltid}}, {trash, plural, other {# vert flytta til papirkorga}}."
   },
   "external_mail": {

@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Non potrai recuperarlo.",
     "delete_forever_batch_message": "{count, plural, one {Non potrai recuperarlo.} other {Non potrai recuperarli.}}",
     "delete_conversation_forever_title": "Eliminare definitivamente questa conversazione?",
-    "delete_conversation_forever_message": "Non potrai recuperarne i messaggi.",
+    "delete_conversation_forever_message": "{count, plural, one {Non potrai recuperarne il messaggio.} other {Non potrai recuperarne i # messaggi.}}",
     "delete_mixed_message": "{forever, plural, one {# messaggio verrà eliminato definitivamente} other {# messaggi verranno eliminati definitivamente}}, {trash, plural, one {# verrà spostato nel cestino} other {# verranno spostati nel cestino}}."
   },
   "external_mail": {

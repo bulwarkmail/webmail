@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Bạn sẽ không lấy lại được.",
     "delete_forever_batch_message": "{count, plural, one {Bạn sẽ không lấy lại được.} other {Bạn sẽ không lấy lại được.}}",
     "delete_conversation_forever_title": "Xóa vĩnh viễn cuộc trò chuyện này?",
-    "delete_conversation_forever_message": "Bạn sẽ không lấy lại được các thư trong đó.",
+    "delete_conversation_forever_message": "{count, plural, other {Bạn sẽ không lấy lại được # thư trong đó.}}",
     "delete_mixed_message": "{forever, plural, other {# thư sẽ bị xóa vĩnh viễn}}, {trash, plural, other {# thư sẽ được chuyển vào Thùng rác}}."
   },
   "external_mail": {

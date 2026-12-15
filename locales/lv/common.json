@@ -1175,7 +1175,7 @@
     "delete_forever_message": "To vairs nevarēs atgūt.",
     "delete_forever_batch_message": "{count, plural, one {To vairs nevarēs atgūt.} other {Tos vairs nevarēs atgūt.}}",
     "delete_conversation_forever_title": "Neatgriezeniski dzēst šo saraksti?",
-    "delete_conversation_forever_message": "Tās vēstules vairs nevarēs atgūt.",
+    "delete_conversation_forever_message": "{count, plural, zero {Tās # vēstules vairs nevarēs atgūt.} one {Tās # vēstuli vairs nevarēs atgūt.} other {Tās # vēstules vairs nevarēs atgūt.}}",
     "delete_mixed_message": "{forever, plural, zero {# vēstules tiks neatgriezeniski dzēstas} one {# vēstule tiks neatgriezeniski dzēsta} other {# vēstules tiks neatgriezeniski dzēstas}}, {trash, plural, zero {# tiks pārvietotas uz atkritni} one {# tiks pārvietota uz atkritni} other {# tiks pārvietotas uz atkritni}}."
   },
   "external_mail": {
