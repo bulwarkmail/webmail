@@ -15,6 +15,11 @@ import { inAccountFolder, namespacedFolder, resolveActionMailboxes, resolveEmail
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 
+/** The store's error when the server refused part of a delete without saying why. */
+export const REFUSED_WITHOUT_REASON = 'The server refused some messages';
+/** The store's error when part of a delete was in an account without a Trash folder. */
+export const TRASH_MISSING = 'Some emails could not be moved: trash folder missing for one or more accounts';
+
 /** Delete to Trash in an account that has no Trash folder; nothing was deleted. */
 export class TrashMailboxNotFoundError extends Error {
   constructor() {

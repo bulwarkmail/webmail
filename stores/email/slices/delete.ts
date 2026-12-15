@@ -11,7 +11,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, knownMessages, movedCounts } from "@/stores/email/counters";
-import { TrashMailboxNotFoundError, deleteDestroys, findTrashMailbox, permanentlyDeleteSelection } from "@/stores/email/deletes";
+import { REFUSED_WITHOUT_REASON, TRASH_MISSING, TrashMailboxNotFoundError, deleteDestroys, findTrashMailbox, permanentlyDeleteSelection } from "@/stores/email/deletes";
 import type { SourceActionContext} from "@/stores/email/routing";
 import { inAccountFolder, isAggregateListView, resolveActionMailboxes, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders } from "@/stores/email/routing";
 import { singleEmailMatcher, withoutRows } from "@/stores/email/row-patches";
@@ -92,7 +92,7 @@ interface TrashMove {
   movedKeys: Map<string, string>;
   /** Groups whose login is gone or whose account has no Trash. */
   failedAccounts: number;
-  /** Why the server refused some messages (its own words), when it did. */
+  /** Why the server refused some messages, in its own words; REFUSED_WITHOUT_REASON when it gave none. */
   refusal: string | null;
 }
 
@@ -133,7 +133,8 @@ async function moveSelectionToTrash(
       await acctClient.batchMoveEmails(batch.ids, jmapIdOf(trashMailbox), jmapIdFor(batch), alsoMarkRead);
     } catch (error) {
       refused = new Set(jmapErrorFailedIds(error) ?? batch.ids);
-      result.refusal ??= (error as JmapError).jmapDescription ?? (error instanceof Error ? error.message : null);
+      // Only the server's own words, never the client's English around them.
+      result.refusal ??= (error as JmapError).jmapDescription || REFUSED_WITHOUT_REASON;
     }
     batch.messages.forEach(email => { if (!refused.has(email.id)) result.movedKeys.set(emailKeyFor(email), trashMailbox.id); });
     batch.ids.forEach(id => { if (!refused.has(id)) result.deletedIds.add(id); });
@@ -222,7 +223,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
             ...openAfter(gone),
             isLoading: false,
             // The server's reason when it refused some; otherwise an account had no Trash.
-            error: refusal ?? 'Some emails could not be moved: trash folder missing for one or more accounts',
+            error: refusal ?? TRASH_MISSING,
           });
           void emailHooks.onAfterEmailDelete.emit({ emailIds: [...deletedIds], permanent: false });
           return false;

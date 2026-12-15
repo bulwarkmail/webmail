@@ -225,7 +225,9 @@ describe('Delete and Move on a conversation row of search results', () => {
     await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === title)).toBe(true));
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m2', 'o1']);
     const shown = useToastStore.getState().toasts.find((t) => t.title === title)!;
-    expect(shown.message).toBe('You may not delete this message.');
+    // An error, with the server's words marked as its answer.
+    expect(shown.type).toBe('error');
+    expect(shown.message).toBe('notifications.server_said');
     expect(useToastStore.getState().toasts.some((t) => /trash folder missing/.test(`${t.title} ${t.message ?? ''}`))).toBe(false);
     shown.action!.onClick();
     await waitFor(() => expect(client.restoreEmails).toHaveBeenCalled());

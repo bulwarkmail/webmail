@@ -1,12 +1,14 @@
 import type { Email } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { confirmConversationRemoval, confirmMailRemoval, type ConfirmFn, type RemovalConfirmT } from "@/lib/mail-removal-confirm";
-import { runBatchEmailAction, toastWithUndo, undoMoveAction, type UndoLabels } from "@/lib/email-action-toast";
+import { runBatchEmailAction, undoMoveAction, type UndoLabels } from "@/lib/email-action-toast";
 import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { deleteDestroys } from "@/stores/email/deletes";
+import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys } from "@/stores/email/deletes";
+import { recordUndo } from "@/lib/undo-history";
+import { toast } from "@/stores/toast-store";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 
@@ -110,6 +112,30 @@ export async function deleteMessages(o: {
     undo: undoAction,
   });
   const partial = notDeleted as { count: number; reason: string } | null;
-  if (partial) toastWithUndo(t('notifications.some_not_deleted', { count: partial.count }), undoAction, partial.reason);
+  if (partial) reportRefusal(partial, undoAction, t);
   return true;
+}
+
+/** How long the server's own words may be in a toast. */
+const SERVER_TEXT_LIMIT = 150;
+
+/**
+ * Some messages stayed: an error toast with how many, why, and Undo for
+ * those that went. The server's words are marked as its answer and cut to
+ * one short line (a hostile or broken server writes what it likes); the
+ * whole text goes to the console for support.
+ */
+function reportRefusal(partial: { count: number; reason: string }, undo: ReturnType<typeof undoMoveAction>, t: Translate): void {
+  const title = t('notifications.some_not_deleted', { count: partial.count });
+  let message: string;
+  if (partial.reason === TRASH_MISSING) message = t('notifications.delete_trash_missing');
+  else if (partial.reason === REFUSED_WITHOUT_REASON) message = t('notifications.delete_refused');
+  else {
+    console.warn('The server refused to delete some messages:', partial.reason);
+    const line = partial.reason.replace(/\s+/g, ' ').trim();
+    const reason = line.length > SERVER_TEXT_LIMIT ? `${line.slice(0, SERVER_TEXT_LIMIT - 1).trimEnd()}…` : line;
+    message = t('notifications.server_said', { reason });
+  }
+  if (undo) recordUndo(title, undo.onClick, undo.keys);
+  toast.error(title, { message, action: undo ? { label: undo.label, onClick: undo.onClick } : undefined });
 }
