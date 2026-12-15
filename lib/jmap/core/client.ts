@@ -69,6 +69,9 @@ export class JmapCore extends PushConnection {
 
   protected pingSkipRemaining = 0;
 
+  // An echo still on its way: a tick skips instead of queueing another.
+  protected pinging = false;
+
   constructor(serverUrl: string, username: string, password: string, hooks: JmapCoreHooks = {}) {
     super(serverUrl, username, password, hooks);
     this.transport = {
@@ -252,8 +255,13 @@ export class JmapCore extends PushConnection {
       // just shown the server reachable; an echo would only repeat that. When
       // the stream goes quiet or drops, the echo is back on the next tick.
       if (this.pingFailureCount === 0 && this.isPushStreamLive()) return;
+      if (this.pinging) return;
+      this.pinging = true;
       try {
-        await this.ping({ background: true });
+        // Background, but with a deadline that counts its wait for a slot, as
+        // when it was a user request: a lost connection shows within 30 s of
+        // the tick either way.
+        await this.ping({ background: true, deadlineCountsWait: true });
         this.pingFailureCount = 0;
         this.connectionChangeCallback?.(true);
       } catch (error) {
@@ -274,6 +282,8 @@ export class JmapCore extends PushConnection {
         } catch (reconnectError) {
           this.hooks.log?.('error', 'Reconnection failed:', reconnectError);
         }
+      } finally {
+        this.pinging = false;
       }
     }, 30_000);
   }
@@ -286,7 +296,7 @@ export class JmapCore extends PushConnection {
   }
 
   /** `background`: the keep-alive's own echo, which nobody waits for. */
-  async ping(options?: { background?: boolean }): Promise<void> {
+  async ping(options?: { background?: boolean; deadlineCountsWait?: boolean }): Promise<void> {
     if (!this.apiUrl) {
       throw new Error('Not connected');
     }
@@ -294,7 +304,7 @@ export class JmapCore extends PushConnection {
     const now = Date.now();
     const response = await sendBatch(this.transport, [
       call("Core/echo", { ping: "pong" })
-    ], undefined, options?.background ? { background: true } : undefined);
+    ], undefined, options?.background ? { background: true, deadlineCountsWait: options.deadlineCountsWait } : undefined);
 
     if (!resultOf(answerAt(response), "Core/echo")) {
       throw new Error('Ping failed');
@@ -410,7 +420,7 @@ export class JmapCore extends PushConnection {
           body,
           ...(opts?.signal ? { signal: opts.signal } : {}),
         }, { timeoutMs, ...(opts?.transfer ? { transfer: true } : {}) }),
-      { kind, signal: opts?.signal });
+      { kind, signal: opts?.signal, deadlineCountsWait: opts?.deadlineCountsWait });
 
       const responseText = await response.text();
 

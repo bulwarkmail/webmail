@@ -175,6 +175,55 @@ describe('an upload that waited for its slot', () => {
   });
 });
 
+describe('the keep-alive echo', () => {
+  function stub(limit: number, hang: (url: string, body: string) => boolean) {
+    const echoes: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = String(init?.body ?? '');
+      if (body.includes('Core/echo')) echoes.push(url);
+      if (hang(url, body)) return new Promise<Response>(() => {});
+      if (url.endsWith('/api')) return ok();
+      if (url.includes('/download/')) return new Response('blob', { status: 200 });
+      return new Response(JSON.stringify(sessionWith({ maxConcurrentRequests: limit })), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }));
+    return echoes;
+  }
+
+  it('skips a tick while an echo is still on its way', async () => {
+    vi.useFakeTimers();
+    // Every echo hangs, and ignores its deadline.
+    const echoes = stub(4, (_url, body) => body.includes('Core/echo'));
+    const core = new JmapCore(SERVER, 'me@example.test', 'secret');
+    await core.connect();
+    await vi.advanceTimersByTimeAsync(95_000);
+    expect(echoes).toHaveLength(1);
+    core.disconnect();
+  });
+
+  it('reports a lost connection within 30 s of the tick, also while every slot it may take is held', async () => {
+    vi.useFakeTimers();
+    let holdApi = true;
+    const echoes = stub(2, (url, body) => (url.includes('/download/')) || (holdApi && url.endsWith('/api') && body.includes('Mailbox/get')));
+    const core = new JmapCore(SERVER, 'me@example.test', 'secret');
+    const changes: Array<[boolean, number]> = [];
+    const start = Date.now();
+    core.onConnectionChange((up) => changes.push([up, Date.now() - start]));
+    await core.connect();
+    // A user request and a download hold both slots of 2 and never answer.
+    void sendBatch(core.transport, [call('Mailbox/get', { accountId: 'a1' })]).catch(() => {});
+    void core.fetchBlob('b1').catch(() => {});
+    holdApi = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    const lost = changes.find(([up]) => !up);
+    expect(lost).toBeDefined();
+    // Tick at 30 s, noticed by 60 s.
+    expect(lost![1]).toBeLessThanOrEqual(60_000);
+    expect(echoes).toHaveLength(0);
+    core.disconnect();
+  });
+});
+
 const counts = (partial: Partial<SlotCounts> = {}): SlotCounts => ({ user: 0, download: 0, upload: 0, background: 0, ...partial });
 
 describe('the scheduling rules', () => {

@@ -24,6 +24,8 @@ export interface RequestOptions {
   background?: boolean;
   /** Cancels the request, also while it waits for a slot. */
   signal?: AbortSignal;
+  /** Count the wait for a slot in a background request's deadline (RequestSlots). */
+  deadlineCountsWait?: boolean;
 }
 
 /** The session's ceilings on one request (RFC 8620 section 2, core capability). */
