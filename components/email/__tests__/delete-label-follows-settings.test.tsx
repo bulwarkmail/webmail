@@ -40,6 +40,14 @@ describe('the Delete label of a selection', () => {
     expect(deleteLabel(result.current)).toBe('delete_forever');
   });
 
+  // Delete destroys only the Trash message: the label says what happens to
+  // all of them, so plain Delete.
+  it('says Delete for a selection that is only partly in Trash', () => {
+    const emails = [message('a', 'trash'), message('b', 'inbox')];
+    const { result } = renderHook(() => useSelectionActionList({ emails, currentMailboxRole: 'trash', onDelete: () => {} }));
+    expect(deleteLabel(result.current)).toBe('delete');
+  });
+
   it('follows the folder list, once the Trash is known', () => {
     useEmailStore.setState({ mailboxes: [folder('inbox', 'inbox')] } as never);
     const emails = [message('a', 'trash'), message('b', 'trash')];

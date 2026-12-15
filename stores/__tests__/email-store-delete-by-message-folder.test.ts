@@ -290,6 +290,17 @@ describe('a question open while a message reaches Trash', () => {
 describe('a delete that destroys some and moves others', () => {
   const mixed = () => [message('in-trash', 'trash'), message('in-inbox', 'inbox')];
 
+  // The destroy goes first; a plugin that stops the take-out after it
+  // leaves the destroy done and the copy in Trash and the Inbox.
+  it('destroys first, then stops when a plugin vetoes the take-out', async () => {
+    emailHooks.onBeforeEmailDelete.register('veto', ({ permanent }) => permanent);
+    view('trash', [message('only', 'trash'), { ...message('both', 'trash'), mailboxIds: { trash: true, inbox: true } } as Email]);
+    expect(await useEmailStore.getState().batchDelete(client)).toBe(false);
+    expect(destroyed()).toEqual(['only']);
+    expect(sets.filter((s) => s.update)).toEqual([]);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['both']);
+  });
+
   it('moves nothing when a plugin stops the destroy', async () => {
     emailHooks.onBeforeEmailDelete.register('veto', ({ permanent }) => !permanent);
     view('trash', mixed());
