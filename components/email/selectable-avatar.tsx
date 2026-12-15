@@ -20,8 +20,8 @@ type SelectableAvatarProps = ComponentProps<typeof Avatar> & {
 /**
  * Avatar that doubles as a selection control, Thunderbird-style: clicking the
  * avatar toggles the message/thread into the current selection instead of
- * opening it. A check overlay appears on hover (hinting it is clickable) and
- * stays visible while the row is selected.
+ * opening it. Hovering shows an empty circle, as the row's checkbox is an
+ * empty square, and the filled check stands for a selected row only.
  */
 export function SelectableAvatar({
   checked,
@@ -47,16 +47,21 @@ export function SelectableAvatar({
       )}
     >
       <Avatar {...avatarProps} />
-      <span
-        aria-hidden
-        className={cn(
-          "absolute inset-0 flex items-center justify-center rounded-full",
-          "bg-primary text-primary-foreground transition-opacity duration-150",
-          checked ? "opacity-100" : "opacity-0 group-hover/select:opacity-100",
-        )}
-      >
-        <Check className="h-4 w-4" />
-      </span>
+      {checked ? (
+        <span
+          aria-hidden
+          data-testid="avatar-check"
+          className="absolute inset-0 flex items-center justify-center rounded-full bg-primary text-primary-foreground"
+        >
+          <Check className="h-4 w-4" />
+        </span>
+      ) : (
+        <span
+          aria-hidden
+          data-testid="avatar-check-hover"
+          className="absolute inset-0 rounded-full border-2 border-muted-foreground bg-background opacity-0 transition-opacity duration-150 group-hover/select:opacity-100"
+        />
+      )}
     </button>
   );
 }

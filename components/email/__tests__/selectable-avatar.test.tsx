@@ -28,6 +28,20 @@ describe('SelectableAvatar', () => {
     expect(onRowClick).not.toHaveBeenCalled();
   });
 
+  // A hover looked like "selected": the same filled check showed on both.
+  it('shows the filled check only when selected, and an empty circle on hover', () => {
+    const { rerender } = render(
+      <SelectableAvatar name="Marta" checked={false} onToggle={() => {}} selectLabel="Select" />,
+    );
+    expect(screen.queryByTestId('avatar-check')).toBeNull();
+    const hover = screen.getByTestId('avatar-check-hover');
+    expect(hover.className.split(/\s+/)).toContain('group-hover/select:opacity-100');
+    expect(hover.querySelector('svg')).toBeNull();
+    rerender(<SelectableAvatar name="Marta" checked onToggle={() => {}} selectLabel="Select" />);
+    expect(screen.getByTestId('avatar-check').querySelector('svg')).not.toBeNull();
+    expect(screen.queryByTestId('avatar-check-hover')).toBeNull();
+  });
+
   it('reflects the checked state via aria-checked', () => {
     const { rerender } = render(
       <SelectableAvatar name="Marta" checked={false} onToggle={() => {}} selectLabel="Select" />,
