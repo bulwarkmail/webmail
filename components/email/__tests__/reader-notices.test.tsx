@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { RemoteContentNotice } from '../reader-banners';
 import { ReadReceiptBanner } from '../read-receipt-banner';
@@ -33,6 +33,19 @@ describe.each(notices)('%s', (_name, notice) => {
   it('says nothing in English that the translations do not', () => {
     const { container } = render(notice());
     expect(container.textContent).not.toMatch(/External Content|Read receipt|Requested by/);
+  });
+});
+
+describe('the read receipt once sent', () => {
+  // The Send button that had focus is replaced: focus fell back to the page.
+  it('takes focus and is read out as a status', async () => {
+    const { getByText, findByRole } = render(<ReadReceiptBanner requestedBy="boss@example.org" onSend={vi.fn().mockResolvedValue(undefined)} onIgnore={() => {}} />);
+    const send = getByText('send').closest('button')!;
+    send.focus();
+    await act(async () => { fireEvent.click(send); });
+    const status = await findByRole('status');
+    expect(status).toHaveTextContent('sent');
+    expect(document.activeElement).toBe(status);
   });
 });
 

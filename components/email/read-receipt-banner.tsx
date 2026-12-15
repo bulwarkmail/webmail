@@ -20,8 +20,14 @@ export function ReadReceiptBanner({ requestedBy, onSend, onIgnore }: ReadReceipt
   const errors = useTranslations('errors');
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'unconfirmed'>('idle');
 
+  // The Send button that had focus is gone: the confirmation takes focus
+  // and is read out, instead of focus falling back to the page.
   if (state === 'sent') {
-    return <ReaderNotice icon={CheckCircle} tone="success" label={t('label')}>{t('sent')}</ReaderNotice>;
+    return (
+      <div role="status" tabIndex={-1} ref={(el) => el?.focus()} className="outline-none">
+        <ReaderNotice icon={CheckCircle} tone="success" label={t('label')}>{t('sent')}</ReaderNotice>
+      </div>
+    );
   }
 
   return (

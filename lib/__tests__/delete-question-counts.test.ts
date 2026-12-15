@@ -11,6 +11,21 @@ import { createTranslator } from 'use-intl/core';
 const dir = join(process.cwd(), 'locales');
 const locales = readdirSync(dir);
 
+// The wording speaks to the reader as the rest of its file does, and can't
+// be read as "your messages" for the conversation's messages.
+describe('the conversation questions in de and nl', () => {
+  const read = (locale: string) => JSON.parse(readFileSync(join(dir, locale, 'common.json'), 'utf8'));
+  it('use "je" in nl, as the file does', () => {
+    expect(read('nl').email_list.confirm_remove.archive_conversation_message).not.toMatch(/\buw\b/);
+  });
+  it('say "the messages in it" in de, not "your messages"', () => {
+    const de = read('de');
+    for (const text of [de.email_list.confirm_remove.delete_conversation_message, de.email_list.confirm_remove.archive_conversation_message, de.mail_p3_actions.delete_conversation_forever_message]) {
+      expect(text).not.toMatch(/Ihre (# )?Nachricht/);
+    }
+  });
+});
+
 describe.each(locales)('%s', (locale) => {
   const messages = JSON.parse(readFileSync(join(dir, locale, 'common.json'), 'utf8'));
   const t = createTranslator({ locale, messages, namespace: 'mail_p3_actions' });

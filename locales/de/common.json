@@ -578,12 +578,12 @@
       "delete_title": "{count, plural, one {Diese E-Mail löschen?} other {# E-Mails löschen?}}",
       "delete_message": "{count, plural, one {Sie wird in den Papierkorb verschoben.} other {Sie werden in den Papierkorb verschoben.}}",
       "delete_conversation_title": "Diese Unterhaltung löschen?",
-      "delete_conversation_message": "Ihre Nachrichten werden in den Papierkorb verschoben.",
+      "delete_conversation_message": "Die Nachrichten darin werden in den Papierkorb verschoben.",
       "includes_sent": "{count, plural, one {Darunter ist eine Nachricht, die Sie gesendet haben.} other {Darunter sind # Nachrichten, die Sie gesendet haben.}}",
       "archive_title": "{count, plural, one {Diese E-Mail archivieren?} other {# E-Mails archivieren?}}",
       "archive_message": "{count, plural, one {Sie wird in Ihr Archiv verschoben.} other {Sie werden in Ihr Archiv verschoben.}}",
       "archive_conversation_title": "Diese Unterhaltung archivieren?",
-      "archive_conversation_message": "Ihre Nachrichten werden in Ihr Archiv verschoben.",
+      "archive_conversation_message": "Die Nachrichten darin werden in Ihr Archiv verschoben.",
       "delete": "Löschen",
       "archive": "Archivieren"
     },
@@ -1175,7 +1175,7 @@
     "delete_forever_message": "Sie können sie nicht zurückholen.",
     "delete_forever_batch_message": "{count, plural, one {Sie können sie nicht zurückholen.} other {Sie können sie nicht zurückholen.}}",
     "delete_conversation_forever_title": "Diese Unterhaltung endgültig löschen?",
-    "delete_conversation_forever_message": "{count, plural, one {Ihre Nachricht lässt sich nicht zurückholen.} other {Ihre # Nachrichten lassen sich nicht zurückholen.}}",
+    "delete_conversation_forever_message": "{count, plural, one {Die Nachricht darin lässt sich nicht zurückholen.} other {Die # Nachrichten darin lassen sich nicht zurückholen.}}",
     "delete_mixed_message": "{forever, plural, one {# Nachricht wird endgültig gelöscht} other {# Nachrichten werden endgültig gelöscht}}, {trash, plural, one {# wird in den Papierkorb verschoben} other {# werden in den Papierkorb verschoben}}."
   },
   "external_mail": {
