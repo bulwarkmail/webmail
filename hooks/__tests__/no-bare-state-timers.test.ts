@@ -58,8 +58,8 @@ function bareStateTimers(file: string, src: string): string[] {
     const call = src.slice(start, closing(src, start + m[0].length - 1));
     if (!SETTER.test(call) || kept(src, start)) continue;
     const allowed = Object.keys(ALLOWED).some((key) => {
-      const [path, text] = key.split(/: (.*)/s);
-      return path === file && call.includes(text);
+      const cut = key.indexOf(': ');
+      return key.slice(0, cut) === file && call.includes(key.slice(cut + 2));
     });
     if (!allowed) found.push(`${file}:${src.slice(0, start).split('\n').length}: ${call.replace(/\s+/g, ' ')}`);
   }
