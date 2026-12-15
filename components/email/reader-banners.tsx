@@ -8,6 +8,9 @@ import { CalendarClock, CalendarX, FilePen, Image, Pencil } from "@/components/i
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { cn } from "@/lib/cn";
 
+// The icon's colour. The text stays in the foreground colour (a muted
+// notice's in the muted one): yellow or green text on the white reader is
+// unreadable.
 const NOTICE_TONES = {
   muted: "text-muted-foreground",
   foreground: "text-foreground",
@@ -16,9 +19,11 @@ const NOTICE_TONES = {
   destructive: "text-destructive",
 } as const;
 export type ReaderNoticeTone = keyof typeof NOTICE_TONES;
+const NOTICE_TEXT_TONE = (tone: ReaderNoticeTone) => (tone === "muted" ? "text-muted-foreground" : "text-foreground");
 
-// The notice row's parts. The plugin kit's InfoBar copies them word for word
-// (lib/plugin-sandbox/ui-kit, kept in step by plugin-ui-kit.test.tsx).
+// The notice row's parts. The plugin kit's InfoBar and BarButton copy the
+// icon's and the action's word for word (lib/plugin-sandbox/ui-kit/notice-classes.ts,
+// kept equal by plugin-ui-kit.test.tsx).
 export const NOTICE_ROW_CLASS = "flex items-start gap-2 py-1 text-sm";
 export const NOTICE_ICON_CLASS = "w-4 h-4 mt-0.5 flex-shrink-0";
 export const NOTICE_BODY_CLASS = "flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1";
@@ -29,7 +34,7 @@ export const NOTICE_ACTION_CLASS = "inline-flex items-center gap-1.5 text-sm tex
 /**
  * One notice in the reader (blocked content, a read receipt, the sender
  * check, an invitation, a structured mail card): the icon plain, in the
- * notice's text colour, on its first line, then the text, and the actions
+ * notice's tone, on its first line, then the text, and the actions
  * after it, or under it where they don't fit. No box, no tinted chip, no
  * label above the text: `label` names the notice for screen readers.
  * `rootProps`: what the row itself does (an invitation folded away opens on
@@ -56,7 +61,7 @@ export function ReaderNotice({ icon: Icon, tone = "muted", label, children, acti
     >
       <Icon aria-hidden className={cn(NOTICE_ICON_CLASS, NOTICE_TONES[tone])} />
       <div className={NOTICE_BODY_CLASS}>
-        <div className={cn(NOTICE_TEXT_CLASS, NOTICE_TONES[tone])}>{children}</div>
+        <div className={cn(NOTICE_TEXT_CLASS, NOTICE_TEXT_TONE(tone))}>{children}</div>
         {actions && <div className={NOTICE_ACTIONS_CLASS}>{actions}</div>}
       </div>
     </Root>

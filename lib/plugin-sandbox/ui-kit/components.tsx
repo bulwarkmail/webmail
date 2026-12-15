@@ -29,6 +29,7 @@ import {
   registerFloatingDropdownListener,
 } from './floating-dropdown-bridge';
 import { kitString } from './kit-strings';
+import { KIT_NOTICE_ACTION_CLASS, KIT_NOTICE_ICON_CLASS, KIT_NOTICE_ROW_CLASS } from './notice-classes';
 
 type Children = { children?: React.ReactNode };
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'primary';
@@ -1181,28 +1182,38 @@ const INFO_TONE: Record<Tone, string> = {
 
 /**
  * The reader's info bar (external content, calendar invitation, read
- * receipt), drawn as the reader's notices are (ReaderNotice in
- * components/email/reader-banners.tsx, whose classes these copy): the icon
- * plain, in the bar's tone, on the first line, then the line, what it is
- * about under it, and the buttons after it, or under it where they don't fit.
- * `compact`: a little less space around it.
+ * receipt): the icon plain, in the bar's tone, as the reader's notices draw
+ * theirs (ReaderNotice); the text in the foreground colour. A small label,
+ * the line, then what the plugin passes as children, under them. `compact`:
+ * all of it on one line, the children after the line.
  */
 export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, compact = false }: {
   tone?: Tone; icon?: string; eyebrow?: React.ReactNode; title?: React.ReactNode; compact?: boolean;
 } & Children) {
+  const mark = icon && <span aria-hidden="true" className={cn(KIT_NOTICE_ICON_CLASS, INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>;
+  if (compact) {
+    return (
+      <div className="bk flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-1.5 border-b border-border bg-muted/30 text-sm">
+        {mark}
+        {eyebrow && <span className="text-[0.6875rem] font-semibold text-muted-foreground">{eyebrow}</span>}
+        {title && <span className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{title}</span>}
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="bk border-b border-border bg-muted/30">
-      <div className={cn('px-6', compact ? 'py-1' : 'py-1.5')}>
-        <div className="flex items-start gap-2 py-1 text-sm">
-          {icon && <span aria-hidden="true" className={cn('w-4 h-4 mt-0.5 flex-shrink-0', INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>}
-          <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            {(title || eyebrow) && (
-              <div className={cn('min-w-0 flex-1 basis-48 break-words', INFO_TONE[tone])}>
-                {title && <div className="font-medium [overflow-wrap:anywhere]">{title}</div>}
-                {eyebrow && <div className="text-xs text-muted-foreground">{eyebrow}</div>}
+      <div className="px-6 py-1.5">
+        <div className={KIT_NOTICE_ROW_CLASS}>
+          {mark}
+          <div className="flex-1 min-w-0 space-y-2">
+            {(eyebrow || title) && (
+              <div>
+                {eyebrow && <div className="text-[0.6875rem] font-semibold text-muted-foreground">{eyebrow}</div>}
+                {title && <div className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{title}</div>}
               </div>
             )}
-            {children && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{children}</div>}
+            {children}
           </div>
         </div>
       </div>
@@ -1218,10 +1229,7 @@ export function BarButton({ icon, children, onClick, active = false, busy = fals
       onClick={onClick}
       disabled={disabled || busy}
       aria-pressed={active || undefined}
-      className={cn(
-        'bk inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md transition-colors min-h-9 text-start disabled:opacity-50 focus-visible:outline-hidden',
-        active ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted',
-      )}
+      className={cn('bk', KIT_NOTICE_ACTION_CLASS, 'focus-visible:outline-hidden', active && 'bg-primary/10 text-primary font-medium')}
     >
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : icon ? <Icon name={icon} size="sm" /> : null}
       {children}
