@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Rekn ut kor mange kontoar som kan bli påverka",
+    "description": "Skriv éin konto per linje, følgd av adressene til gruppene kontoen høyrer til. Skil adressene med mellomrom eller komma. Du kan bruke opptil 5 000 linjer og 512 KiB tekst. Bulwark sjekkar berre dette utvalet i nettlesaren din. Utvalet blir sletta når du lukkar denne delen.",
+    "sample": "Konto- og gruppeadresser",
+    "estimate": "Vurder verknaden",
+    "clear": "Tøm utvalet",
+    "cancel": "Avbryt",
+    "failed": "Klarte ikkje å rekne ut verknaden. Sjekk utvalet og prøv på nytt.",
+    "limit": "Bruk høgst 5 000 linjer og 512 KiB tekst.",
+    "duplicate": "Kontoen på linje {line} står oppført fleire gonger. Samle gruppene på éi linje.",
+    "invalid": "Sjekk adressene på linje {line}. Kvar linje må innehalde ei kontoadresse og kan ha opptil 4 096 teikn.",
+    "empty": "Oppgi minst éin konto.",
+    "result": "Dei gjeldande innstillingane ville ha endra seg for {affected} av {total} kontoar i utvalet."
+  },
+  "guest_schedule": {
+    "loading": "Lastar inn…",
+    "duration": "{minutes} min. Tidspunkta blir viste i tidssona {zone}.",
+    "poll": "Røysting om møtetidspunkt",
+    "closed": "Røystinga er avslutta.",
+    "unavailable": "Røystinga er ikkje tilgjengeleg. Sjekk invitasjonen eller prøv att seinare.",
+    "deadline": "Røystefrist: {date}",
+    "saved": "Røysta er lagra. Du kan endre henne fram til røystinga er over.",
+    "failed": "Klarte ikkje å lagre røysta. Sjekk om røystinga framleis er open.",
+    "yes": "Kan delta",
+    "prefer": "Føretrekkjer dette tidspunktet",
+    "no": "Kan ikkje delta",
+    "save": "Lagre røyst",
+    "booking": "Førespurnad om avtale",
+    "inactive": "Denne førespurnaden er ikkje lenger aktiv. Bruk den opphavlege lenkja eller kontakt arrangøren.",
+    "limit": "Grensa for talet på førespurnader er nådd. Prøv att seinare.",
+    "conflict": "Tidspunktet eller førespurnaden er endra. Oppdater sida for å sjå dei nyaste alternativa.",
+    "invalid": "Sjekk e-postadressa di og tidspunktet.",
+    "paused": "Sida eller førespurnaden er ikkje tilgjengeleg. Ta vare på lenkja og be arrangøren om å oppdatere bestillingssidene sine.",
+    "withdrawn": "Førespurnaden er trekt tilbake.",
+    "offline": "Klarte ikkje å laste inn førespurnaden. Sjekk lenkja og prøv på nytt.",
+    "approved": "Godkjend av arrangøren",
+    "pending": "Ventar på godkjenning",
+    "receipt": "Lagre adressa til denne private sida for å følgje med på førespurnaden din. Alle med lenkja kan handtere ein førespurnad som ventar på godkjenning.",
+    "wait": "Vent på kalenderinvitasjonen. Svar på invitasjonen for å endre eller avlyse avtalen.",
+    "another": "Vel eit anna tidspunkt",
+    "choose": "Vel tidspunktet du vil be om",
+    "email": "E-postadresse for invitasjonen",
+    "approval": "Arrangøren må godkjenne førespurnaden før du får ein invitasjon.",
+    "change": "Endre førespurnad",
+    "request": "Be om ein avtale",
+    "empty": "Ingen andre tider er ledige.",
+    "confirm": "Stadfest tilbaketrekking",
+    "withdraw": "Trekk førespurnaden tilbake",
+    "refresh": "Oppdater"
+  },
+  "booking_pages": {
+    "title": "Bookingsider",
+    "error_times": "Sjekk tidspunkta. Kvart tidspunkt må vere unikt, etter varslingsfristen og innan eitt år.",
+    "error_changed": "Denne førespurnaden eller sida er endra. Oppdater før du held fram.",
+    "error_unavailable": "Bookingsider er ikkje tilgjengelege. Sjekk kontoen og tilkoplinga.",
+    "error_failed": "Klarte ikkje å lagre eller laste inn bookingsidene. Prøv igjen.",
+    "busy": "Kalenderen din er oppteken på dette tidspunktet. Løys konflikten før du godkjenner.",
+    "no_conflict": "Ingen konflikt funnen. Godkjenning oppdaterer gjestesida. Opprett invitasjonen separat.",
+    "availability_unknown": "Tilgjenge kunne ikkje hentast. Sjekk kalenderen sjølv før du stadfestar godkjenninga.",
+    "appointment_type": "Avtaletype",
+    "location": "Offentleg stad",
+    "time_zone": "Tidssone",
+    "duration": "Varigheit i minutt",
+    "buffer": "Buffer i minutt på kvar side (begge avtalane legg til bufferen sin)",
+    "notice": "Minste varsel i minutt",
+    "advance": "Tal på dagar fram som blir tilbodne",
+    "start": "Start {number}",
+    "add_time": "Legg til tidspunkt",
+    "remove_time": "Fjern siste tidspunkt",
+    "publish_note": "Alle med lenkja ser avtaletype, stad og tilbodne tidspunkt og kan sende inn ei ustadfesta e-postadresse. Førespurnader krev godkjenninga di. Publisering sjekkar eller reserverer ingenting i kalenderen.",
+    "back": "Tilbake",
+    "publish": "Publiser side",
+    "new": "Ny bookingside",
+    "refresh": "Oppdater",
+    "refresh_note": "Oppdater sidene minst kvar 30. dag for å halde fram med å ta imot førespurnader. Endringar i tilgangsreglane for kalenderen kan òg setje gjestelenkjer på pause til du oppdaterer.",
+    "empty": "Ingen sider enno. Publiser bestemte tidspunkt som gjester kan be om.",
+    "limit": "Slett ei side på pause for å opprette ei ny. Grensa di er ti sider.",
+    "page_paused": "{title} (på pause)",
+    "page_published": "{title} (publisert)",
+    "page_details": "{minutes} min, {zone}. Førespurnader: {count}",
+    "public_link": "Offentleg lenkje",
+    "resume": "Hald fram",
+    "pause": "Set førespurnader på pause",
+    "confirm_delete": "Stadfest sletting",
+    "delete": "Slett side",
+    "request_pending": "{email} (ventar på godkjenning)",
+    "request_approved": "{email} (godkjend)",
+    "past": "Tidlegare avtale",
+    "confirm_approval": "Stadfest godkjenning",
+    "approve": "Sjekk og godkjenn",
+    "create_invitation": "Opprett invitasjon",
+    "confirm_removal": "Stadfest fjerning",
+    "remove": "Fjern førespurnad",
+    "remove_note": "Tidspunktet kan bli ledig att. Gi gjesten beskjed og avlys ein eventuell kalenderinvitasjon separat.",
+    "loading": "Lastar inn…"
+  },
+  "meeting_polls": {
+    "title": "Møterøystingar",
+    "error_search": "Fyll inn gjester, varigheit og ein framtidig røystefrist før du søkjer.",
+    "rate_limited": "Grensa for oppslag av tilgjenge er nådd. Prøv igjen seinare.",
+    "availability_unavailable": "Tilgjenge kunne ikkje hentast.",
+    "no_times": "Fann ingen tidspunkt dei neste ti arbeidsdagane.",
+    "not_checked": "Ukjent tilgjenge for {emails}",
+    "check_again": "Sjekk tilgjenget igjen før du sender invitasjonar.",
+    "check_failed": "Klarte ikkje å sjekke tilgjenget. Skriv inn tidspunkt manuelt.",
+    "error_invalid": "Vel ulike framtidige tidspunkt innan eitt år, ein frist før første alternativ og opptil 50 ulike adresser.",
+    "error_conflict": "Sjekk statusen til røystinga og grensa på 25 røystingar. Oppdater for å sjå endringar.",
+    "error_unavailable": "Røystingar er ikkje tilgjengelege. Sjekk kontoen og tilkoplinga.",
+    "error_failed": "Røystingar er ikkje tilgjengelege. Prøv igjen.",
+    "meeting_title": "Møtetittel",
+    "guests": "E-postadressene til gjestene, skilde med komma",
+    "deadline": "Røystefrist",
+    "suggest": "Føreslå tidspunkt etter fristen",
+    "option": "Alternativ {number}",
+    "create_note": "Del røystelenkja til kvar gjest privat når røystinga er oppretta. Alle med lenkja kan endre røysta. Det blir ikkje reservert tid i kalenderen.",
+    "create": "Opprett røysting",
+    "new": "Ny røysting",
+    "limit": "Slett ei lukka eller avlyst røysting for å opprette ei ny. Grensa di er 25 røystingar.",
+    "refresh_note": "Oppdater røystingane minst kvar 30. dag for å halde røystinga open. Endringar i tilgangsreglane for kalenderen kan òg setje gjestelenkjer på pause til du oppdaterer.",
+    "empty": "Ingen røystingar enno. Spør gjester kva tidspunkt som passar.",
+    "poll_open": "{title} (open)",
+    "poll_expired": "{title} (utgått)",
+    "poll_closed": "{title} (lukka)",
+    "poll_cancelled": "{title} (avlyst)",
+    "details": "{minutes} min, {zone}. Frist {deadline}. Har røysta: {voted} av {total}",
+    "option_counts": "Tilgjengelege: {available}, føretrekt: {preferred}",
+    "create_event_for": "Opprett hending {time}",
+    "create_event": "Opprett hending",
+    "link_note": "Send kvar lenkje berre til gjesten ho høyrer til. Alle med lenkja kan røyste for gjesten.",
+    "close": "Lukk røystinga",
+    "cancel": "Avlys røystinga",
+    "delete": "Slett røystinga",
+    "confirm_close": "Stadfest lukking",
+    "confirm_cancel": "Stadfest avlysing"
+  },
   "meta_description": "Sjølvhosta nettpost for e-post, kalender, kontaktar og filer, bygd på JMAP",
   "login": {
     "title": "Nettpost",
@@ -106,13 +241,6 @@
     "reason_max": "Du vart logga ut fordi økta nådde maksimal lengd på {hours, plural, one {# time} other {# timar}}.",
     "drafts_not_saved": "Ei eller fleire opne meldingar kunne ikkje lagrast som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekund}} att"
-  },
-  "totp_reauth": {
-    "title": "Økta er utgått",
-    "description": "Tofaktorkoden din er endra. Skriv inn ein ny kode frå autentiseringsappen for å halde fram.",
-    "oauth_hint": "Be administratoren om å slå på innlogging med OAuth (den innebygde OAuth-støtta i Stalwart eller ein ekstern identitetsleverandør), så slepp du denne førespurnaden.",
-    "code_label": "Autentiseringskode",
-    "verify": "Stadfest"
   },
   "ux_p3_words": {
     "appearance_description": "Endre korleis {appName} ser ut.",
@@ -519,6 +647,7 @@
     "save_pending": "Ikkje lagra enno. Bulwark prøver igjen når tenaren svarar."
   },
   "email_viewer": {
+    "copy_link_address": "Kopier lenkjeadresse",
     "read_receipt": {
       "prompt": "Avsendaren bad om å verte varsla når du opnar denne meldinga.",
       "send": "Send lesekvittering",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Tastatursnarvegar",
     "email_source": "E-postkjelde",
     "draft_banner": "Denne meldinga er eit utkast",
+    "own_response": {
+      "replied_on": "Du svarte på denne meldinga {date}.",
+      "replied": "Du har svart på denne meldinga.",
+      "forwarded_on": "Du vidaresende denne meldinga {date}.",
+      "forwarded": "Du har vidaresendt denne meldinga."
+    },
     "edit_draft": "Rediger",
     "copy_source": "Kopier til utklippstavla",
     "source_loading": "Lastar kjelda",
@@ -1067,6 +1202,7 @@
     "pick_required": "Vel ein merkelapp",
     "required_hint": "Organisasjonen din krev ein merkelapp.",
     "required_toast": "Vel ein klassifiseringsmerkelapp før du sender.",
+    "encryption_required": "Denne etiketten krev kryptering. Slå på S/MIME eller OpenPGP i skrivevindauget.",
     "quick_reply_needs_label": "Dette svaret treng ein klassifiseringsmerkelapp. Vel ein her, og send deretter.",
     "forward_needs_label": "Ein klassifiseringsmerkelapp er påkravd. Vidaresend meldinga frå skrivevindauget.",
     "received_hint": "Sett av e-postprogrammet til avsendaren. Kven som helst kan setje ein merkelapp, så han bevisar ingenting."
@@ -1189,6 +1325,7 @@
     "drop_files": "Slepp filer for å leggje dei ved",
     "show_less": "Vis mindre",
     "send_failed": "Klarte ikkje sende e-posten",
+    "send_changed_while_sending": "Meldinga vart endra medan ho vart send. Sjekk ho og send ho på nytt.",
     "send_offline": "Du ser ut til å vere fråkopla. Meldinga ligg her enno, send ho på nytt når du er på nett igjen.",
     "archive_after_reply_queued": "Meldinga di blir send når du er på nett igjen. Originalen blir verande i innboksen.",
     "send_timeout": "Tenaren slutta å svare. Sjekk Sendt-mappa før du sender på nytt — meldinga kan ha gått ut.",
@@ -1998,6 +2135,7 @@
         "error_not_granted": "Varsel vart ikkje tillatne, så push er framleis av.",
         "error_verification_timeout": "E-posttenaren stadfesta ikkje denne eininga i tide, så push er framleis av. Prøv igjen om eit minutt.",
         "error_relay": "Push-reléet kan ikkje nåast akkurat no, så push er framleis av. Prøv igjen seinare.",
+        "error_push_service": "Denne nettlesaren kom ikkje i kontakt med push-tenesta si, så push held fram å vere av. I Brave slår du på \"Use Google services for push messaging\" under Personvern og tryggleik og startar nettlesaren på nytt. Elles må du sjekke at ein VPN, brannmur eller innhaldsblokkering ikkje blokkerer henne, eller bruke ein annan nettlesar.",
         "error_teardown": "Push er av i denne nettlesaren, men e-posttenaren eller reléet kunne ikkje nåast. Varsel kan halde fram med å kome i nokre dagar. For å stoppe dei raskare må du slå på avanserte innstillingar når du er på nett igjen og trekkje tilbake denne eininga under Registrerte einingar."
       },
       "push_all": {
@@ -3329,6 +3467,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send som",
       "default_identity": "Standardidentitet",
+      "sender_member": "Kvart medlem sin eigen identitet",
+      "sender_mailbox": "Denne postkassen ({email})",
+      "sender_static": "Ei fast adresse",
+      "sender_address": "Avsendaradresse",
       "favorite": "Favoritt",
       "cancel": "Avbryt",
       "create": "Opprett",
@@ -3343,7 +3485,8 @@
       "import": "Importer",
       "validation": {
         "empty": "Malnamn er påkravd",
-        "too_long": "Malnamnet kan ha høgst 200 teikn"
+        "too_long": "Malnamnet kan ha høgst 200 teikn",
+        "invalid_sender": "Skriv inn ei gyldig e-postadresse"
       }
     },
     "files": {
@@ -4194,6 +4337,9 @@
     "move_shared_account_down": "Flytt ned",
     "add_to_favorites": "Legg til i favorittar",
     "remove_from_favorites": "Fjern frå favorittar",
+    "rename_favorite": "Gi nytt namn til favoritt…",
+    "prompt_rename_favorite": "Namn som blir vist i Favorittar. Mappa held på sitt eige namn.",
+    "reset_favorite_name": "Gjenopprett mappenamnet",
     "mute_notifications": "Demp varsel",
     "unmute_notifications": "Slå på varsel igjen",
     "mute_account_notifications": "Demp varsel for denne kontoen",
@@ -4302,7 +4448,8 @@
       "global_search": "Søk i alt",
       "extend_selection": "Utvid utvalet nedover / oppover",
       "accessibility_panel": "Opne tilgjengealternativa",
-      "focus_notification": "Gå til det siste varselet"
+      "focus_notification": "Gå til det siste varselet",
+      "switch_account": "Byt til konto 1 til 9 i kontolista"
     },
     "threads": {
       "expand_collapse": "Utvid / fold saman tråd",
@@ -5290,6 +5437,8 @@
       "hover_preview_delay_1s": "1 sekund forseinking",
       "hover_preview_delay_2s": "2 sekund forseinking",
       "hover_preview_off": "Slått av",
+      "maps_provider": "Karttenesta for adresser",
+      "maps_provider_desc": "Opnar adressa til ei hending. Tenesta du vel, får adressa.",
       "organizer_identity": "Organiser invitasjonar som",
       "organizer_identity_desc": "Kalenderadressa som vert brukt som arrangør når du inviterer folk til hendingar.",
       "organizer_identity_failed": "Klarte ikkje endre arrangøradressa",
@@ -5385,6 +5534,11 @@
       "aria_label": "Raskt opprett hending",
       "add_title": "Legg til tittel",
       "more_options": "Fleire val"
+    },
+    "resources": {
+      "title": "Rom og ressursar",
+      "capacity": "Kapasitet",
+      "note": "Send invitasjonen. Reservasjonen blir stadfesta når ressursen godtek han."
     },
     "nav_prev": "Førre",
     "nav_next": "Neste",
@@ -6995,6 +7149,10 @@
       "error_approval_denied": "Administratoren din godkjende ikkje dette programtillegg.",
       "error_approval_pending": "Ventar på at administratoren din skal godkjenne dette programtillegg.",
       "error_auto_disabled": "Slått av fordi det stadig feila. Slå det på att for å prøve på nytt.",
+      "error_server_refused": "Tenaren avviser dette programmet, så det køyrer ikkje. Innstillingane og dataa blir tekne vare på. Administratoren din kan sjå kvifor.",
+      "error_signature_unchecked": "Signaturen til dette programmet kunne ikkje kontrollerast. Det køyrer att neste gong appen blir opna, så snart kontrollen verkar.",
+      "error_signing_key_gone": "Tenaren viser ikkje lenger nøkkelen dette programmet vart signert med, så det køyrer ikkje. Administratoren din kan fjerne det og installere det på nytt.",
+      "error_signing_key_changed": "Signeringsnøkkelen til tenaren er endra. Dette programmet startar att når administratoren din har signert det.",
       "accounts_heading": "Tilkopla kontoar",
       "account_on": "{label} på {host}",
       "account_waiting": "{label} på {host} (innlogging ikkje ferdig)",
@@ -7993,6 +8151,11 @@
     "failed": "Windows Hello låste ikkje opp appen. Skriv inn PIN-koden din.",
     "gone": "Windows Hello låser ikkje lenger opp appen på denne datamaskina. Skriv inn PIN-koden din."
   },
+  "appLockSealing": {
+    "classical_notice": "Nokre element vart låste med eldre kryptering fordi ein del av appen ikkje kunne lastast inn. Dei er opne igjen no.",
+    "pin_change_code_missing": "PIN-koden vart ikkje endra fordi ein del av appen ikkje kunne lastast inn. Sjekk tilkoplinga og prøv igjen.",
+    "vault_busy": "Eit anna vindauge brukar applåsen. Prøv igjen om litt."
+  },
   "uxs_general": {
     "time_zone_common": "Vanlege tidssoner",
     "time_zone_all": "Alle tidssoner",
@@ -8707,6 +8870,15 @@
     "help": "Superbrukarar på denne tenaren loggar inn på administrasjonspanelet utan administratorpassordet, slik som dei på hovud-JMAP-tenaren. Slå det berre på for ein tenar du driv sjølv."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegert tilgang",
+      "title": "Administratorøkter",
+      "scope": "Berre dei valde øktene i kontrollpanelet til Bulwark vert avslutta. Øktene på e-posttenaren og hos identitetsleverandøren held fram.",
+      "retry": "Oppdater for å sjå opne økter.",
+      "ended": "Logga ut",
+      "current": "Denne økta",
+      "active": "Sist aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brukarar",
@@ -8792,7 +8964,8 @@
           "push-relays": "Push-relé",
           "recipient-directory": "Mottakarkatalog",
           "sidebar-apps": "Standardappar i sidepanelet",
-          "restrictions": "Låste innstillingar"
+          "restrictions": "Låste innstillingar",
+          "simulation": "Simulering av retningslinjer"
         },
         "organisation": {
           "scopes": "Domene og grupper",
@@ -8831,6 +9004,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendrar",
+          "resources": "Rom og ressursar",
           "free-busy": "Deling av ledig/oppteken",
           "out-of-office": "Fråvær"
         },

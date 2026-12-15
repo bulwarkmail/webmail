@@ -6,7 +6,7 @@ vi.mock('@/stores/toast-store', () => ({
 }));
 
 // host-api pulls in the whole store layer; only the pure gate is used here.
-import { isPluginPostDenied } from '@/lib/plugin-sandbox/host-api';
+import { isPluginPostDenied } from '@/lib/plugin-sandbox/host-api-network';
 
 // A plugin with `http:post` may POST to the same-origin routes its manifest
 // lists, with the user's cookies. The denylist kept it off the passthrough,
@@ -25,6 +25,7 @@ describe('routes no plugin may POST to', () => {
     '/api/plugin-secrets',
     '/api/calendar-agenda',
     '/api/fetch-ical',
+    '/api/wkd-lookup',
     '/api/account-archive',
     '/api/%70lugin-proxy',
     '/api//plugin-secrets',

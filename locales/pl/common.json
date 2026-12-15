@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Oszacuj liczbę kont objętych zmianą",
+    "description": "W każdym wierszu wpisz jedno konto, a po nim adresy jego grup. Oddziel adresy spacjami lub przecinkami. Możesz wprowadzić do 5000 wierszy i 512 KiB tekstu. Bulwark sprawdza tylko tę próbkę w Twojej przeglądarce. Po zamknięciu tej sekcji próbka zostanie usunięta.",
+    "sample": "Adresy kont i grup",
+    "estimate": "Oszacuj wpływ",
+    "clear": "Wyczyść próbkę",
+    "cancel": "Anuluj",
+    "failed": "Nie udało się obliczyć wpływu. Sprawdź próbkę i spróbuj ponownie.",
+    "limit": "Wprowadź maksymalnie 5000 wierszy i 512 KiB tekstu.",
+    "duplicate": "Konto w wierszu {line} się powtarza. Umieść wszystkie jego grupy w jednym wierszu.",
+    "invalid": "Sprawdź adresy w wierszu {line}. Każdy wiersz musi zawierać adres konta i może mieć do 4096 znaków.",
+    "empty": "Wprowadź co najmniej jedno konto.",
+    "result": "Obowiązujące ustawienia zmieniłyby się dla {affected} z {total} kont w tej próbce."
+  },
+  "guest_schedule": {
+    "loading": "Wczytywanie…",
+    "duration": "Czas trwania: {minutes} min. Godziny podano w strefie czasowej {zone}.",
+    "poll": "Ankieta dotycząca terminu spotkania",
+    "closed": "Głosowanie zakończone.",
+    "unavailable": "Ankieta jest niedostępna. Sprawdź zaproszenie lub spróbuj ponownie później.",
+    "deadline": "Termin głosowania: {date}",
+    "saved": "Głos zapisany. Możesz go zmienić do końca głosowania.",
+    "failed": "Nie udało się zapisać głosu. Sprawdź, czy ankieta jest nadal otwarta.",
+    "yes": "Pasuje mi",
+    "prefer": "Preferuję ten termin",
+    "no": "Nie pasuje mi",
+    "save": "Zapisz głos",
+    "booking": "Prośba o spotkanie",
+    "inactive": "Ta prośba nie jest już aktywna. Użyj pierwotnego linku lub skontaktuj się z organizatorem.",
+    "limit": "Osiągnięto limit próśb. Spróbuj ponownie później.",
+    "conflict": "Termin lub prośba uległy zmianie. Odśwież stronę, aby zobaczyć aktualne opcje.",
+    "invalid": "Sprawdź adres e-mail i godzinę.",
+    "paused": "Strona lub prośba jest niedostępna. Zachowaj ten link i poproś organizatora o odświeżenie stron rezerwacji.",
+    "withdrawn": "Prośba wycofana.",
+    "offline": "Nie udało się wczytać prośby. Sprawdź link i spróbuj ponownie.",
+    "approved": "Zatwierdzona przez organizatora",
+    "pending": "Oczekuje na zatwierdzenie",
+    "receipt": "Zapisz adres tej prywatnej strony, aby sprawdzić stan prośby. Każdy, kto ma link, może zarządzać prośbą oczekującą na zatwierdzenie.",
+    "wait": "Poczekaj na zaproszenie z kalendarza. Aby zmienić lub odwołać spotkanie, odpowiedz na zaproszenie.",
+    "another": "Wybierz inny termin",
+    "choose": "Wybierz termin, o który chcesz poprosić",
+    "email": "Adres e-mail do wysłania zaproszenia",
+    "approval": "Organizator musi zatwierdzić prośbę przed wysłaniem zaproszenia.",
+    "change": "Zmień prośbę",
+    "request": "Poproś o spotkanie",
+    "empty": "Brak innych dostępnych terminów.",
+    "confirm": "Potwierdź wycofanie",
+    "withdraw": "Wycofaj prośbę",
+    "refresh": "Odśwież"
+  },
+  "booking_pages": {
+    "title": "Strony rezerwacji",
+    "error_times": "Sprawdź terminy. Każdy musi być unikalny, po minimalnym czasie wyprzedzenia i w ciągu roku.",
+    "error_changed": "Ta prośba lub strona się zmieniła. Odśwież przed kontynuowaniem.",
+    "error_unavailable": "Strony rezerwacji są niedostępne. Sprawdź konto i połączenie.",
+    "error_failed": "Nie udało się zapisać ani wczytać stron rezerwacji. Spróbuj ponownie.",
+    "busy": "W tym czasie masz zajęty kalendarz. Rozwiąż konflikt przed zatwierdzeniem.",
+    "no_conflict": "Nie zgłoszono konfliktu. Zatwierdzenie aktualizuje stronę gościa. Utwórz zaproszenie osobno.",
+    "availability_unknown": "Nie można sprawdzić dostępności. Przed potwierdzeniem zatwierdzenia sprawdź kalendarz samodzielnie.",
+    "appointment_type": "Rodzaj spotkania",
+    "location": "Miejsce publiczne",
+    "time_zone": "Strefa czasowa",
+    "duration": "Czas trwania w minutach",
+    "buffer": "Bufor w minutach z każdej strony (oba spotkania dodają swój bufor)",
+    "notice": "Minimalne wyprzedzenie w minutach",
+    "advance": "Ile dni naprzód oferować",
+    "start": "Początek {number}",
+    "add_time": "Dodaj termin",
+    "remove_time": "Usuń ostatni termin",
+    "publish_note": "Każdy, kto ma link, widzi rodzaj spotkania, miejsce i oferowane terminy oraz może podać niezweryfikowany adres e-mail. Prośby wymagają Twojego zatwierdzenia. Publikacja niczego nie sprawdza ani nie rezerwuje w kalendarzu.",
+    "back": "Wstecz",
+    "publish": "Opublikuj stronę",
+    "new": "Nowa strona rezerwacji",
+    "refresh": "Odśwież",
+    "refresh_note": "Odświeżaj strony co najmniej co 30 dni, aby dalej przyjmowały prośby. Zmiany reguł dostępu do kalendarza też mogą wstrzymać linki dla gości do czasu odświeżenia.",
+    "empty": "Brak stron. Opublikuj konkretne terminy, o które mogą prosić goście.",
+    "limit": "Usuń wstrzymaną stronę, aby utworzyć kolejną. Twój limit to dziesięć stron.",
+    "page_paused": "{title} (wstrzymana)",
+    "page_published": "{title} (opublikowana)",
+    "page_details": "{minutes} min, {zone}. Prośby: {count}",
+    "public_link": "Link publiczny",
+    "resume": "Wznów",
+    "pause": "Wstrzymaj prośby",
+    "confirm_delete": "Potwierdź usunięcie",
+    "delete": "Usuń stronę",
+    "request_pending": "{email} (czeka na zatwierdzenie)",
+    "request_approved": "{email} (zatwierdzona)",
+    "past": "Spotkanie minione",
+    "confirm_approval": "Potwierdź zatwierdzenie",
+    "approve": "Sprawdź i zatwierdź",
+    "create_invitation": "Utwórz zaproszenie",
+    "confirm_removal": "Potwierdź wycofanie",
+    "remove": "Wycofaj prośbę",
+    "remove_note": "Termin może znów się zwolnić. Powiadom gościa i osobno anuluj ewentualne zaproszenie w kalendarzu.",
+    "loading": "Wczytywanie…"
+  },
+  "meeting_polls": {
+    "title": "Ankiety spotkań",
+    "error_search": "Przed wyszukiwaniem podaj gości, czas trwania i przyszły termin głosowania.",
+    "rate_limited": "Osiągnięto limit sprawdzania dostępności. Spróbuj później.",
+    "availability_unavailable": "Nie można sprawdzić dostępności.",
+    "no_times": "Nie znaleziono terminów w ciągu najbliższych dziesięciu dni roboczych.",
+    "not_checked": "Nieznana dostępność: {emails}",
+    "check_again": "Przed wysłaniem zaproszeń sprawdź dostępność ponownie.",
+    "check_failed": "Nie udało się sprawdzić dostępności. Wpisz terminy ręcznie.",
+    "error_invalid": "Wybierz różne przyszłe terminy w ciągu roku, termin głosowania przed pierwszą opcją i do 50 różnych adresów.",
+    "error_conflict": "Sprawdź stan ankiety i limit 25 ankiet. Odśwież, aby zobaczyć zmiany.",
+    "error_unavailable": "Ankiety są niedostępne. Sprawdź konto i połączenie.",
+    "error_failed": "Ankiety są niedostępne. Spróbuj ponownie.",
+    "meeting_title": "Tytuł spotkania",
+    "guests": "Adresy e-mail gości oddzielone przecinkami",
+    "deadline": "Termin głosowania",
+    "suggest": "Zaproponuj terminy po zakończeniu głosowania",
+    "option": "Opcja {number}",
+    "create_note": "Po utworzeniu udostępnij każdemu gościowi jego link do głosowania prywatnie. Każdy, kto ma ten link, może zmienić głos. W kalendarzu nic nie jest rezerwowane.",
+    "create": "Utwórz ankietę",
+    "new": "Nowa ankieta",
+    "limit": "Usuń zamkniętą lub anulowaną ankietę, aby utworzyć kolejną. Twój limit to 25 ankiet.",
+    "refresh_note": "Odświeżaj ankiety co najmniej co 30 dni, aby głosowanie pozostało otwarte. Zmiany reguł dostępu do kalendarza też mogą wstrzymać linki dla gości do czasu odświeżenia.",
+    "empty": "Brak ankiet. Zapytaj gości, które terminy im pasują.",
+    "poll_open": "{title} (otwarta)",
+    "poll_expired": "{title} (wygasła)",
+    "poll_closed": "{title} (zamknięta)",
+    "poll_cancelled": "{title} (anulowana)",
+    "details": "{minutes} min, {zone}. Termin {deadline}. Głosy: {voted} z {total}",
+    "option_counts": "Pasuje: {available}, preferowane: {preferred}",
+    "create_event_for": "Utwórz wydarzenie: {time}",
+    "create_event": "Utwórz wydarzenie",
+    "link_note": "Wysyłaj każdy link tylko do jego gościa. Każdy, kto go ma, może głosować w jego imieniu.",
+    "close": "Zamknij głosowanie",
+    "cancel": "Anuluj ankietę",
+    "delete": "Usuń ankietę",
+    "confirm_close": "Potwierdź zamknięcie",
+    "confirm_cancel": "Potwierdź anulowanie"
+  },
   "meta_description": "Samodzielnie hostowana poczta internetowa z pocztą, kalendarzem, kontaktami i plikami, oparta na JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +241,6 @@
     "reason_max": "Nastąpiło wylogowanie, ponieważ sesja osiągnęła maksymalną długość: {hours, plural, one {# godzina} few {# godziny} many {# godzin} other {# godziny}}.",
     "drafts_not_saved": "Nie udało się zapisać jako szkice co najmniej jednej otwartej wiadomości.",
     "seconds_left": "{seconds, plural, one {Została # sekunda} few {Zostały # sekundy} many {Zostało # sekund} other {Zostało # sekundy}}"
-  },
-  "totp_reauth": {
-    "title": "Sesja wygasła",
-    "description": "Twój kod dwuskładnikowy się zmienił. Aby kontynuować, wpisz nowy kod z aplikacji uwierzytelniającej.",
-    "oauth_hint": "Aby ta prośba się nie powtarzała, poproś administratora o włączenie logowania przez OAuth (wbudowany OAuth w Stalwart lub zewnętrzny dostawca tożsamości).",
-    "code_label": "Kod uwierzytelniający",
-    "verify": "Zweryfikuj"
   },
   "ux_p3_words": {
     "appearance_description": "Zmień wygląd aplikacji {appName}.",
@@ -519,6 +647,7 @@
     "save_pending": "Jeszcze nie zapisano. Bulwark spróbuje ponownie, gdy serwer odpowie."
   },
   "email_viewer": {
+    "copy_link_address": "Kopiuj adres linku",
     "read_receipt": {
       "prompt": "Nadawca prosi o potwierdzenie przeczytania:",
       "send": "Wyślij potwierdzenie",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Skróty klawiszowe",
     "email_source": "Źródło wiadomości",
     "draft_banner": "Ta wiadomość jest szkicem",
+    "own_response": {
+      "replied_on": "Odpowiedziano na tę wiadomość {date}.",
+      "replied": "Odpowiedziano na tę wiadomość.",
+      "forwarded_on": "Przekazano tę wiadomość dalej {date}.",
+      "forwarded": "Przekazano tę wiadomość dalej."
+    },
     "edit_draft": "Edytuj",
     "copy_source": "Kopiuj do schowka",
     "source_loading": "Wczytywanie źródła",
@@ -1067,6 +1202,7 @@
     "pick_required": "Wybierz klasyfikację",
     "required_hint": "Twoja organizacja wymaga klasyfikacji.",
     "required_toast": "Przed wysłaniem wybierz klasyfikację.",
+    "encryption_required": "Ta etykieta wymaga szyfrowania. Włącz szyfrowanie S/MIME lub OpenPGP w edytorze wiadomości.",
     "quick_reply_needs_label": "Ta odpowiedź wymaga klasyfikacji. Wybierz ją tutaj, a potem wyślij.",
     "forward_needs_label": "Klasyfikacja jest wymagana. Przekaż wiadomość dalej z edytora wiadomości.",
     "received_hint": "Ustawiona przez program pocztowy nadawcy. Każdy może ustawić klasyfikację, więc niczego nie dowodzi."
@@ -1185,6 +1321,7 @@
     "drop_files": "Upuść pliki, aby załączyć",
     "show_less": "Pokaż mniej",
     "send_failed": "Nie udało się wysłać wiadomości",
+    "send_changed_while_sending": "Wiadomość zmieniła się podczas wysyłania. Sprawdź ją i wyślij ponownie.",
     "send_timeout": "Serwer przestał odpowiadać. Przed ponownym wysłaniem sprawdź folder Wysłane — wiadomość mogła już zostać wysłana.",
     "submission_quota": "Serwer przechowuje zbyt wiele rekordów wysłanych wiadomości dla tego konta. Bulwark usunął te, które mógł; jeśli to się powtarza, poproś administratora o podniesienie limitu wysyłek e-mail.",
     "submission_limit": "Serwer odmówił wysłania wiadomości, ponieważ osiągnięto limit: {reason}",
@@ -2023,6 +2160,7 @@
         "error_not_granted": "Nie zezwolono na powiadomienia, więc push pozostaje wyłączony.",
         "error_verification_timeout": "Serwer poczty nie potwierdził tego urządzenia na czas, więc push pozostaje wyłączony. Spróbuj ponownie za minutę.",
         "error_relay": "Przekaźnik push jest teraz niedostępny, więc push pozostaje wyłączony. Spróbuj ponownie później.",
+        "error_push_service": "Ta przeglądarka nie mogła połączyć się ze swoją usługą push, więc push pozostaje wyłączony. W Brave włącz \"Use Google services for push messaging\" w sekcji Prywatność i bezpieczeństwo, a następnie uruchom ponownie przeglądarkę. W przeciwnym razie sprawdź, czy nie blokuje jej VPN, zapora sieciowa lub bloker treści, albo użyj innej przeglądarki.",
         "error_teardown": "Push jest wyłączony w tej przeglądarce, ale serwer poczty lub przekaźnik był niedostępny. Powiadomienia mogą przychodzić jeszcze przez kilka dni. Aby zatrzymać je wcześniej, gdy znów będziesz online, włącz ustawienia zaawansowane i unieważnij to urządzenie w sekcji Zarejestrowane urządzenia."
       }
     },
@@ -3314,6 +3452,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Wyślij jako",
       "default_identity": "Domyślna tożsamość",
+      "sender_member": "Własna tożsamość każdego członka",
+      "sender_mailbox": "Ta skrzynka ({email})",
+      "sender_static": "Stały adres",
+      "sender_address": "Adres nadawcy",
       "favorite": "Ulubione",
       "cancel": "Anuluj",
       "create": "Utwórz",
@@ -3328,7 +3470,8 @@
       "import": "Importuj",
       "validation": {
         "empty": "Nazwa szablonu jest wymagana",
-        "too_long": "Nazwa szablonu musi mieć maksymalnie 200 znaków"
+        "too_long": "Nazwa szablonu musi mieć maksymalnie 200 znaków",
+        "invalid_sender": "Wprowadź prawidłowy adres e-mail"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Przenieś w dół",
     "add_to_favorites": "Dodaj do ulubionych",
     "remove_from_favorites": "Usuń z ulubionych",
+    "rename_favorite": "Zmień nazwę ulubionego…",
+    "prompt_rename_favorite": "Nazwa wyświetlana w Ulubionych. Folder zachowuje własną nazwę.",
+    "reset_favorite_name": "Przywróć nazwę folderu",
     "mute_notifications": "Wycisz powiadomienia",
     "unmute_notifications": "Włącz powiadomienia",
     "mute_account_notifications": "Wycisz powiadomienia tego konta",
@@ -4294,7 +4440,8 @@
       "global_search": "Szukaj wszędzie",
       "extend_selection": "Rozszerz zaznaczenie w dół / w górę",
       "accessibility_panel": "Otwórz opcje dostępności",
-      "focus_notification": "Przejdź do najnowszego powiadomienia"
+      "focus_notification": "Przejdź do najnowszego powiadomienia",
+      "switch_account": "Przełącz na konto od 1 do 9 z listy kont"
     },
     "threads": {
       "expand_collapse": "Rozwiń/zwiń wątek",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "Opóźnienie 1 sekundy",
       "hover_preview_delay_2s": "Opóźnienie 2 sekund",
       "hover_preview_off": "Wyłączono",
+      "maps_provider": "Usługa map dla adresów",
+      "maps_provider_desc": "Otwiera adres wydarzenia. Wybrana usługa otrzymuje adres.",
       "organizer_identity": "Organizuj zaproszenia jako",
       "organizer_identity_desc": "Adres kalendarza używany jako organizator, gdy zapraszasz osoby na wydarzenia.",
       "organizer_identity_failed": "Nie udało się zmienić adresu organizatora",
@@ -5351,6 +5500,11 @@
       "aria_label": "Szybkie tworzenie wydarzenia",
       "add_title": "Dodaj tytuł",
       "more_options": "Więcej opcji"
+    },
+    "resources": {
+      "title": "Sale i zasoby",
+      "capacity": "Pojemność",
+      "note": "Wyślij zaproszenie. Rezerwacja zostanie potwierdzona po jego przyjęciu przez zasób."
     },
     "nav_prev": "Poprzedni",
     "nav_next": "Następny",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Administrator nie zatwierdził tej wtyczki.",
       "error_approval_pending": "Czeka na zatwierdzenie przez administratora.",
       "error_auto_disabled": "Wyłączono, bo wielokrotnie zawodziło. Włącz ponownie, aby spróbować jeszcze raz.",
+      "error_server_refused": "Serwer odrzuca tę wtyczkę, więc nie działa. Jej ustawienia i dane zostają zachowane. Administrator może sprawdzić dlaczego.",
+      "error_signature_unchecked": "Nie udało się sprawdzić podpisu tej wtyczki. Zadziała znowu, gdy następnym razem otworzysz aplikację, a sprawdzanie będzie działać.",
+      "error_signing_key_gone": "Serwer nie wymienia już klucza, którym podpisano tę wtyczkę, więc nie działa. Administrator może ją usunąć i zainstalować ponownie.",
+      "error_signing_key_changed": "Klucz podpisu serwera się zmienił. Ta wtyczka uruchomi się ponownie, gdy administrator ją podpisze.",
       "accounts_heading": "Połączone konta",
       "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (logowanie niedokończone)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello nie odblokowało aplikacji. Wpisz PIN.",
     "gone": "Windows Hello nie odblokowuje już aplikacji na tym komputerze. Wpisz PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Niektóre elementy zostały zablokowane starszym szyfrowaniem, ponieważ nie udało się wczytać części aplikacji. Teraz są ponownie otwarte.",
+    "pin_change_code_missing": "Kod PIN nie został zmieniony, ponieważ nie udało się wczytać części aplikacji. Sprawdź połączenie i spróbuj ponownie.",
+    "vault_busy": "Inne okno używa teraz blokady aplikacji. Spróbuj ponownie za chwilę."
+  },
   "uxs_general": {
     "time_zone_common": "Popularne strefy czasowe",
     "time_zone_all": "Wszystkie strefy czasowe",
@@ -8699,6 +8862,15 @@
     "help": "Superużytkownicy tego serwera logują się do panelu administracyjnego bez hasła administratora, tak jak superużytkownicy głównego serwera JMAP. Włącz tylko dla serwera, którym zarządzasz samodzielnie."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Dostęp delegowany",
+      "title": "Sesje administratorów",
+      "scope": "Zakończone zostaną tylko wybrane sesje panelu Bulwark. Sesje poczty i dostawcy tożsamości pozostaną otwarte.",
+      "retry": "Odśwież listę, aby sprawdzić otwarte sesje.",
+      "ended": "Wylogowano",
+      "current": "Ta sesja",
+      "active": "Ostatnia aktywność"
+    },
     "nav": {
       "groups": {
         "organisation": "Użytkownicy",
@@ -8784,7 +8956,8 @@
           "push-relays": "Przekaźniki push",
           "recipient-directory": "Katalog odbiorców",
           "sidebar-apps": "Domyślne aplikacje paska bocznego",
-          "restrictions": "Zablokowane ustawienia"
+          "restrictions": "Zablokowane ustawienia",
+          "simulation": "Symulacja polityki"
         },
         "organisation": {
           "scopes": "Domeny i grupy",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Kalendarze firmowe",
+          "resources": "Sale i zasoby",
           "free-busy": "Udostępnianie dostępności",
           "out-of-office": "Nieobecność"
         },

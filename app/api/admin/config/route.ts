@@ -9,13 +9,14 @@ import { ADMIN_ACCOUNTS_INVALID_MESSAGE, configuredServerUrls, sanitizeAdminAcco
 import { ADMIN_GROUP_MAX_LENGTH, ADMIN_GROUPS_INVALID_MESSAGE, sanitizeAdminGroups } from '@/lib/admin/admin-groups';
 import { wayInProblem } from '@/lib/admin/sign-in-options';
 import { initAdminPassword, isAdminEnabled } from '@/lib/admin/password';
-import { logger } from '@/lib/logger';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
 import { checkExtensionDirectoryUrl } from '@/lib/admin/directory-url';
 import { parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { invalidTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { checkThemeFonts } from '@/lib/theme-fonts';
+import { readJsonBody } from '@/lib/api/json-body';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -78,8 +79,7 @@ export async function GET(request: NextRequest) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
-    logger.error('Admin config read error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin config read error', error);
   }
 }
 
@@ -92,7 +92,8 @@ export async function PATCH(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const updates = await request.json();
+    const updates = await readJsonBody(request);
+    if (updates === undefined) return invalidJsonBody();
 
     if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
       return NextResponse.json({ error: 'Request body must be an object' }, { status: 400 });
@@ -300,8 +301,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Admin config update error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin config update error', error);
   }
 }
 
@@ -314,7 +314,9 @@ export async function DELETE(request: NextRequest) {
     if ('error' in result) return result.error;
 
     const ip = getClientIP(request);
-    const { key } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { key } = json;
 
     if (!key || typeof key !== 'string') {
       return NextResponse.json({ error: 'Key is required' }, { status: 400 });
@@ -355,7 +357,6 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
-    logger.error('Admin config revert error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Admin config revert error', error);
   }
 }

@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Estimar quantas contas seriam afetadas",
+    "description": "Digite uma conta por linha, seguida dos endereços dos grupos a que ela pertence. Separe os endereços com espaços ou vírgulas. O limite é de 5.000 linhas e 512 KiB de texto. O Bulwark analisa apenas essa amostra no seu navegador. Ao fechar esta seção, a amostra é apagada.",
+    "sample": "Endereços de contas e grupos",
+    "estimate": "Estimar impacto",
+    "clear": "Limpar amostra",
+    "cancel": "Cancelar",
+    "failed": "Não foi possível calcular o impacto. Verifique a amostra e tente novamente.",
+    "limit": "Use no máximo 5.000 linhas e 512 KiB de texto.",
+    "duplicate": "Conta duplicada na linha {line}. Reúna os grupos dessa conta em uma única linha.",
+    "invalid": "Verifique os endereços na linha {line}. Cada linha deve incluir o endereço de uma conta e pode conter até 4.096 caracteres.",
+    "empty": "Digite pelo menos uma conta.",
+    "result": "As configurações efetivas mudariam para {affected} das {total} contas desta amostra."
+  },
+  "guest_schedule": {
+    "loading": "Carregando…",
+    "duration": "{minutes} min. Horários exibidos no fuso horário {zone}.",
+    "poll": "Enquete para agendar uma reunião",
+    "closed": "A votação foi encerrada.",
+    "unavailable": "Enquete indisponível. Verifique seu convite ou tente novamente mais tarde.",
+    "deadline": "Prazo para votar: {date}",
+    "saved": "Voto salvo. Você pode alterá-lo até o fim da votação.",
+    "failed": "Não foi possível salvar seu voto. Verifique se a enquete ainda está aberta.",
+    "yes": "Disponível",
+    "prefer": "Preferencial",
+    "no": "Indisponível",
+    "save": "Salvar voto",
+    "booking": "Solicitação de agendamento",
+    "inactive": "Esta solicitação não está mais ativa. Use o link original ou entre em contato com o organizador.",
+    "limit": "Limite de solicitações atingido. Tente novamente mais tarde.",
+    "conflict": "O horário ou a solicitação mudou. Atualize a página para ver as opções mais recentes.",
+    "invalid": "Verifique seu endereço de e-mail e o horário.",
+    "paused": "Página ou solicitação indisponível. Guarde este link e peça ao organizador que atualize as páginas de agendamento.",
+    "withdrawn": "Solicitação retirada.",
+    "offline": "Não foi possível carregar sua solicitação. Verifique o link e tente novamente.",
+    "approved": "Aprovada pelo organizador",
+    "pending": "Aguardando aprovação",
+    "receipt": "Salve o endereço desta página privada para acompanhar sua solicitação. Qualquer pessoa com o link pode gerenciar uma solicitação pendente.",
+    "wait": "Aguarde o convite do calendário. Para alterar ou cancelar o agendamento, responda ao convite.",
+    "another": "Escolher outro horário",
+    "choose": "Escolha o horário que deseja solicitar",
+    "email": "E-mail para receber o convite",
+    "approval": "O organizador precisa aprovar sua solicitação antes de enviar o convite.",
+    "change": "Alterar solicitação",
+    "request": "Solicitar agendamento",
+    "empty": "Não há outros horários disponíveis.",
+    "confirm": "Confirmar retirada",
+    "withdraw": "Retirar solicitação",
+    "refresh": "Atualizar"
+  },
+  "booking_pages": {
+    "title": "Páginas de reserva",
+    "error_times": "Verifique os horários. Cada um deve ser único, após o prazo de antecedência e dentro de um ano.",
+    "error_changed": "Este pedido ou página foi alterado. Atualize antes de continuar.",
+    "error_unavailable": "Páginas de reserva indisponíveis. Verifique a sua conta e a ligação.",
+    "error_failed": "Não foi possível guardar ou carregar as páginas de reserva. Tente novamente.",
+    "busy": "O seu calendário está ocupado neste horário. Resolva o conflito antes de aprovar.",
+    "no_conflict": "Nenhum conflito encontrado. Aprovar atualiza a página do convidado. Crie o convite separadamente.",
+    "availability_unknown": "Disponibilidade indisponível. Verifique o calendário manualmente antes de confirmar a aprovação.",
+    "appointment_type": "Tipo de marcação",
+    "location": "Local público",
+    "time_zone": "Fuso horário",
+    "duration": "Duração em minutos",
+    "buffer": "Intervalo em minutos de cada lado (ambas as marcações somam o seu intervalo)",
+    "notice": "Antecedência mínima em minutos",
+    "advance": "Dias de antecedência oferecidos",
+    "start": "Início {number}",
+    "add_time": "Adicionar horário",
+    "remove_time": "Remover último horário",
+    "publish_note": "Qualquer pessoa com o link vê o tipo de marcação, o local e os horários oferecidos e pode enviar um endereço de e-mail não verificado. Os pedidos precisam da sua aprovação. Publicar não verifica nem reserva nada no calendário.",
+    "back": "Voltar",
+    "publish": "Publicar página",
+    "new": "Nova página de reserva",
+    "refresh": "Atualizar",
+    "refresh_note": "Atualize as suas páginas pelo menos a cada 30 dias para continuar a aceitar pedidos. Alterações às regras de acesso ao calendário também podem pausar os links de convidados até atualizar.",
+    "empty": "Ainda não há páginas. Publique horários concretos para os convidados pedirem.",
+    "limit": "Elimine uma página pausada para criar outra. O seu limite é de dez páginas.",
+    "page_paused": "{title} (pausada)",
+    "page_published": "{title} (publicada)",
+    "page_details": "{minutes} min, {zone}. Pedidos: {count}",
+    "public_link": "Link público",
+    "resume": "Retomar",
+    "pause": "Pausar pedidos",
+    "confirm_delete": "Confirmar eliminação",
+    "delete": "Eliminar página",
+    "request_pending": "{email} (a aguardar aprovação)",
+    "request_approved": "{email} (aprovado)",
+    "past": "Marcação passada",
+    "confirm_approval": "Confirmar aprovação",
+    "approve": "Verificar e aprovar",
+    "create_invitation": "Criar convite",
+    "confirm_removal": "Confirmar remoção",
+    "remove": "Remover pedido",
+    "remove_note": "O horário pode voltar a ficar livre. Avise o convidado e cancele separadamente qualquer convite de calendário.",
+    "loading": "A carregar…"
+  },
+  "meeting_polls": {
+    "title": "Sondagens de reunião",
+    "error_search": "Indique convidados, duração e um prazo de votação futuro antes de pesquisar.",
+    "rate_limited": "Limite de consultas de disponibilidade atingido. Tente mais tarde.",
+    "availability_unavailable": "Disponibilidade indisponível.",
+    "no_times": "Nenhum horário encontrado nos próximos dez dias úteis.",
+    "not_checked": "Disponibilidade desconhecida para {emails}",
+    "check_again": "Verifique de novo a disponibilidade antes de enviar convites.",
+    "check_failed": "Não foi possível verificar a disponibilidade. Introduza os horários manualmente.",
+    "error_invalid": "Escolha horários futuros distintos dentro de um ano, um prazo antes da primeira opção e até 50 endereços diferentes.",
+    "error_conflict": "Verifique o estado da sondagem e o limite de 25 sondagens. Atualize para ver as alterações.",
+    "error_unavailable": "Sondagens indisponíveis. Verifique a sua conta e a ligação.",
+    "error_failed": "Sondagens indisponíveis. Tente novamente.",
+    "meeting_title": "Título da reunião",
+    "guests": "Endereços de e-mail dos convidados, separados por vírgulas",
+    "deadline": "Prazo de votação",
+    "suggest": "Sugerir horários após o prazo",
+    "option": "Opção {number}",
+    "create_note": "Depois de criar, partilhe em privado o link de votação de cada convidado. Quem tiver esse link pode alterar o voto. Não é reservado tempo no calendário.",
+    "create": "Criar sondagem",
+    "new": "Nova sondagem",
+    "limit": "Elimine uma sondagem fechada ou cancelada para criar outra. O seu limite é de 25 sondagens.",
+    "refresh_note": "Atualize as suas sondagens pelo menos a cada 30 dias para manter a votação aberta. Alterações às regras de acesso ao calendário também podem pausar os links de convidados até atualizar.",
+    "empty": "Ainda não há sondagens. Pergunte aos convidados que horários lhes convêm.",
+    "poll_open": "{title} (aberta)",
+    "poll_expired": "{title} (expirada)",
+    "poll_closed": "{title} (fechada)",
+    "poll_cancelled": "{title} (cancelada)",
+    "details": "{minutes} min, {zone}. Prazo {deadline}. Votaram: {voted} de {total}",
+    "option_counts": "Disponíveis: {available}, preferidos: {preferred}",
+    "create_event_for": "Criar evento a {time}",
+    "create_event": "Criar evento",
+    "link_note": "Envie cada link apenas ao respetivo convidado. Quem o tiver pode votar por ele.",
+    "close": "Fechar votação",
+    "cancel": "Cancelar sondagem",
+    "delete": "Eliminar sondagem",
+    "confirm_close": "Confirmar fecho",
+    "confirm_cancel": "Confirmar cancelamento"
+  },
   "meta_description": "Webmail auto-hospedado para e-mail, calendário, contatos e arquivos, baseado em JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +241,6 @@
     "reason_max": "Você foi desconectado porque sua sessão atingiu a duração máxima de {hours, plural, one {# hora} other {# horas}}.",
     "drafts_not_saved": "Uma ou mais mensagens abertas não puderam ser salvas como rascunhos.",
     "seconds_left": "{seconds, plural, one {Falta # segundo} other {Faltam # segundos}}"
-  },
-  "totp_reauth": {
-    "title": "Sessão expirada",
-    "description": "Seu código de verificação em duas etapas mudou. Digite um novo código do seu app autenticador para continuar.",
-    "oauth_hint": "Para não ver mais este pedido, peça ao administrador que ative o login com OAuth (o OAuth integrado do Stalwart ou um provedor de identidade externo).",
-    "code_label": "Código de autenticação",
-    "verify": "Verificar"
   },
   "ux_p3_words": {
     "appearance_description": "Altere a aparência do {appName}.",
@@ -519,6 +647,7 @@
     "save_pending": "Ainda não salvo. O Bulwark tentará de novo quando o servidor responder."
   },
   "email_viewer": {
+    "copy_link_address": "Copiar endereço do link",
     "read_receipt": {
       "prompt": "O remetente pediu para ser notificado quando você abrir esta mensagem.",
       "send": "Enviar confirmação",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Atalhos do teclado",
     "email_source": "Código-fonte do e-mail",
     "draft_banner": "Esta mensagem é um rascunho",
+    "own_response": {
+      "replied_on": "Você respondeu a esta mensagem em {date}.",
+      "replied": "Você respondeu a esta mensagem.",
+      "forwarded_on": "Você encaminhou esta mensagem em {date}.",
+      "forwarded": "Você encaminhou esta mensagem."
+    },
     "edit_draft": "Editar",
     "copy_source": "Copiar para a área de transferência",
     "source_loading": "Carregando o código-fonte",
@@ -1067,6 +1202,7 @@
     "pick_required": "Escolha uma classificação",
     "required_hint": "Sua organização exige uma classificação.",
     "required_toast": "Escolha uma classificação antes de enviar.",
+    "encryption_required": "Esta etiqueta requer encriptação. Ative a encriptação S/MIME ou OpenPGP ao escrever a mensagem.",
     "quick_reply_needs_label": "Esta resposta precisa de uma classificação. Escolha uma aqui e depois envie.",
     "forward_needs_label": "É obrigatória uma classificação. Encaminhe a mensagem pelo editor.",
     "received_hint": "Definida pelo programa de e-mail do remetente. Qualquer pessoa pode definir uma classificação, então ela não prova nada."
@@ -1183,6 +1319,7 @@
     "attachment_too_large": "\"{name}\" é maior do que o servidor permite ({max} por arquivo)",
     "attachments_total_too_large": "Os anexos excederiam o limite do servidor de {max} por mensagem",
     "send_failed": "Falha ao enviar o e-mail",
+    "send_changed_while_sending": "A mensagem mudou enquanto era enviada. Verifique-a e envie-a novamente.",
     "smime_sign_on": "Assinatura S/MIME ativada",
     "smime_sign_off": "Ativar assinatura S/MIME",
     "smime_encrypt_on": "Criptografia S/MIME ativada",
@@ -2023,6 +2160,7 @@
         "error_not_granted": "As notificações não foram permitidas, então as notificações push continuam desativadas.",
         "error_verification_timeout": "O servidor de e-mail não confirmou este dispositivo a tempo, então as notificações push continuam desativadas. Tente novamente em um minuto.",
         "error_relay": "Não é possível acessar o relay push no momento, então as notificações push continuam desativadas. Tente novamente mais tarde.",
+        "error_push_service": "Este navegador não conseguiu contactar o seu serviço de notificações push, por isso o push continua desativado. No Brave, ative \"Use Google services for push messaging\" em Privacidade e segurança e reinicie o navegador. Caso contrário, verifique se uma VPN, firewall ou bloqueador de conteúdo não o está a bloquear, ou use outro navegador.",
         "error_teardown": "As notificações push estão desativadas neste navegador, mas não foi possível acessar o servidor de e-mail ou o relay. As notificações podem continuar chegando por alguns dias. Para interrompê-las antes, ative as configurações avançadas quando estiver online novamente e revogue este dispositivo em Dispositivos registrados."
       }
     },
@@ -3314,6 +3452,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Enviar como",
       "default_identity": "Identidade padrão",
+      "sender_member": "A identidade de cada membro",
+      "sender_mailbox": "Esta caixa de correio ({email})",
+      "sender_static": "Um endereço fixo",
+      "sender_address": "Endereço do remetente",
       "favorite": "Favorito",
       "cancel": "Cancelar",
       "create": "Criar",
@@ -3328,7 +3470,8 @@
       "import": "Importar",
       "validation": {
         "empty": "O nome do modelo é obrigatório",
-        "too_long": "O nome do modelo não pode exceder 200 caracteres"
+        "too_long": "O nome do modelo não pode exceder 200 caracteres",
+        "invalid_sender": "Insira um endereço de e-mail válido"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Mover para baixo",
     "add_to_favorites": "Adicionar aos favoritos",
     "remove_from_favorites": "Remover dos favoritos",
+    "rename_favorite": "Mudar o nome do favorito…",
+    "prompt_rename_favorite": "Nome mostrado nos Favoritos. A pasta mantém o seu próprio nome.",
+    "reset_favorite_name": "Repor o nome da pasta",
     "mute_notifications": "Silenciar notificações",
     "unmute_notifications": "Reativar notificações",
     "mute_account_notifications": "Silenciar notificações desta conta",
@@ -4294,7 +4440,8 @@
       "global_search": "Pesquisar em tudo",
       "extend_selection": "Expandir a seleção para baixo / cima",
       "accessibility_panel": "Abrir as opções de acessibilidade",
-      "focus_notification": "Ir para a notificação mais recente"
+      "focus_notification": "Ir para a notificação mais recente",
+      "switch_account": "Alternar para a conta 1 a 9 da lista de contas"
     },
     "threads": {
       "expand_collapse": "Expandir/recolher conversa",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "Atraso de 1 segundo",
       "hover_preview_delay_2s": "Atraso de 2 segundos",
       "hover_preview_off": "Desativado",
+      "maps_provider": "Serviço de mapas para endereços",
+      "maps_provider_desc": "Abre o endereço de um evento. O serviço escolhido recebe o endereço.",
       "organizer_identity": "Organizar convites como",
       "organizer_identity_desc": "O endereço de calendário usado como organizador quando você convida pessoas para eventos.",
       "organizer_identity_failed": "Não foi possível alterar o endereço do organizador",
@@ -5377,6 +5526,11 @@
       "aria_label": "Criação rápida de evento",
       "add_title": "Adicionar título",
       "more_options": "Mais opções"
+    },
+    "resources": {
+      "title": "Salas e recursos",
+      "capacity": "Capacidade",
+      "note": "Envie um convite. A reserva é confirmada quando o recurso aceitar."
     },
     "nav_prev": "Anterior",
     "nav_next": "Próximo",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Seu administrador não aprovou este plugin.",
       "error_approval_pending": "Aguardando o seu administrador aprovar este plugin.",
       "error_auto_disabled": "Desativado porque falhava repetidamente. Ative-o de novo para tentar outra vez.",
+      "error_server_refused": "O servidor recusa este plugin, por isso ele não é executado. As configurações e os dados dele são mantidos. Seu administrador pode ver o motivo.",
+      "error_signature_unchecked": "Não foi possível verificar a assinatura deste plugin. Ele volta a funcionar na próxima vez que o app for aberto, assim que a verificação funcionar.",
+      "error_signing_key_gone": "O servidor não lista mais a chave com que este plugin foi assinado, por isso ele não é executado. Seu administrador pode removê-lo e instalá-lo de novo.",
+      "error_signing_key_changed": "A chave de assinatura do servidor mudou. Este plugin volta a iniciar assim que seu administrador o tiver assinado.",
       "accounts_heading": "Contas conectadas",
       "account_on": "{label} em {host}",
       "account_waiting": "{label} em {host} (login não concluído)",
@@ -7985,6 +8143,11 @@
     "failed": "O Windows Hello não desbloqueou o app. Digite seu PIN.",
     "gone": "O Windows Hello não desbloqueia mais o app neste computador. Digite seu PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Alguns itens foram bloqueados com uma criptografia mais antiga porque parte do app não pôde ser carregada. Agora estão abertos de novo.",
+    "pin_change_code_missing": "O PIN não foi alterado porque parte do app não pôde ser carregada. Verifique sua conexão e tente novamente.",
+    "vault_busy": "Outra janela está usando o bloqueio do app. Tente novamente daqui a pouco."
+  },
   "uxs_general": {
     "time_zone_common": "Fusos horários comuns",
     "time_zone_all": "Todos os fusos horários",
@@ -8699,6 +8862,15 @@
     "help": "Os superusuários deste servidor entram no painel de administração sem a senha de administrador, assim como os do servidor JMAP principal. Ative esta opção somente para um servidor que você mesmo administra."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Acesso delegado",
+      "title": "Sessões de administração",
+      "scope": "Apenas as sessões selecionadas do painel Bulwark serão encerradas. As sessões de e-mail e do provedor de identidade continuarão abertas.",
+      "retry": "Atualize a lista para verificar as sessões abertas.",
+      "ended": "Sessões encerradas",
+      "current": "Esta sessão",
+      "active": "Última atividade"
+    },
     "nav": {
       "groups": {
         "organisation": "Usuários",
@@ -8784,7 +8956,8 @@
           "push-relays": "Relays de push",
           "recipient-directory": "Diretório de destinatários",
           "sidebar-apps": "Apps padrão da barra lateral",
-          "restrictions": "Configurações bloqueadas"
+          "restrictions": "Configurações bloqueadas",
+          "simulation": "Simulação de política"
         },
         "organisation": {
           "scopes": "Domínios e grupos",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendários da empresa",
+          "resources": "Salas e recursos",
           "free-busy": "Compartilhamento de disponibilidade",
           "out-of-office": "Ausência"
         },

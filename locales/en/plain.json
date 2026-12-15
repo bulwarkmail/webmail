@@ -36,12 +36,6 @@
     "reason_max": "You were signed out because you were signed in for {hours, plural, one {# hour} other {# hours}}. That is the longest time your organisation allows.",
     "drafts_not_saved": "Some messages you were writing could not be saved as drafts."
   },
-  "totp_reauth": {
-    "title": "Enter a new code",
-    "description": "Your last code is no longer valid. Open your authenticator app and type the new code to continue.",
-    "oauth_hint": "This question comes back from time to time. Your administrator can stop it by turning on a different way to sign in (OAuth).",
-    "code_label": "Code from your authenticator app"
-  },
   "email_list": {
     "permanent_delete_confirm_message": "This message will be deleted for good. You can't get it back.",
     "permanent_delete_confirm_batch_message": "{count, plural, one {This message} other {These # messages}} will be deleted for good. You can't get {count, plural, one {it} other {them}} back.",

@@ -6,7 +6,7 @@ import { PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Suggestion, exitSuggestion, type SuggestionMount, type SuggestionOptions } from "@tiptap/suggestion";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { MentionCandidate } from "@/lib/recipient-mentions";
 import { MentionChip } from "@/components/email/mention-chip";
 

@@ -1,4 +1,11 @@
+import { endInstant, shiftInstant } from '@/lib/calendar-zoned-time';
 import { parseISO } from 'date-fns';
+import {
+  fromWallClock,
+  getBrowserTimeZone,
+  isValidTimeZone,
+  parseLocalDateTime,
+} from '@/lib/timezone-core';
 import type {
   CalendarEvent,
   CalendarEventAlert,
@@ -7,9 +14,9 @@ import type {
   Calendar,
   CalendarTask,
 } from '@/lib/jmap/types';
-import { parseDuration } from '@/lib/calendar-event-normalization';
+import { parseDurationParts, parseDurationSeconds } from '@/lib/calendar-duration';
 
-export interface PendingAlert {
+interface PendingAlert {
   eventId: string;
   alertId: string;
   fireTimeMs: number;
@@ -19,21 +26,10 @@ export interface PendingAlert {
 
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 
-const DURATION_RE = /^(-?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
-
 export function parseAlertOffset(offset: string): number | null {
-  const match = DURATION_RE.exec(offset);
-  if (!match) return null;
-
-  const negative = match[1] === '-';
-  const weeks = parseInt(match[2] || '0', 10);
-  const days = parseInt(match[3] || '0', 10);
-  const hours = parseInt(match[4] || '0', 10);
-  const minutes = parseInt(match[5] || '0', 10);
-  const seconds = parseInt(match[6] || '0', 10);
-
-  const ms = ((weeks * 7 * 24 * 60 * 60) + (days * 24 * 60 * 60) + (hours * 60 * 60) + (minutes * 60) + seconds) * 1000;
-  return negative ? -ms : ms;
+  const negative = offset.startsWith('-');
+  const seconds = parseDurationSeconds(negative ? offset.slice(1) : offset);
+  return seconds === null ? null : seconds * (negative ? -1000 : 1000);
 }
 
 export function computeFireTime(
@@ -45,28 +41,22 @@ export function computeFireTime(
     return Number.isNaN(t) ? null : t;
   }
 
-  const offsetMs = parseAlertOffset(trigger.offset);
-  if (offsetMs === null) return null;
+  const negative = trigger.offset.startsWith('-');
+  const parts = parseDurationParts(negative ? trigger.offset.slice(1) : trigger.offset);
+  if (!parts) return null;
 
-  let baseTime: number;
+  const start = event.utcStart ? new Date(event.utcStart) : parseISO(event.start);
+  let baseTime = start.getTime();
   if (trigger.relativeTo === 'end') {
-    if (event.utcEnd) {
-      baseTime = new Date(event.utcEnd).getTime();
-    } else {
-      // Compute end from start + duration
-      const startMs = parseISO(event.start).getTime();
-      if (Number.isNaN(startMs)) return null;
-      const durationMin = parseDuration(event.duration);
-      baseTime = startMs + durationMin * 60000;
-    }
-  } else {
-    baseTime = event.utcStart
-      ? new Date(event.utcStart).getTime()
-      : parseISO(event.start).getTime();
+    baseTime = event.utcEnd
+      ? new Date(event.utcEnd).getTime()
+      : endInstant(start, event.duration, event.timeZone).getTime();
   }
 
   if (Number.isNaN(baseTime)) return null;
-  return baseTime + offsetMs;
+  // Days are calendar days in the event's zone, as for its end (#2126).
+  const sign = negative ? -1 : 1;
+  return shiftInstant(new Date(baseTime), sign * parts.days, sign * parts.seconds, event.timeZone).getTime();
 }
 
 /**
@@ -300,7 +290,8 @@ export function getNextAlertFireTime(
   events: CalendarEvent[],
   tasks: CalendarTask[],
   calendars: Calendar[],
-  now: number
+  now: number,
+  floatingZone: string = getBrowserTimeZone()
 ): number | null {
   const fireTimes: number[] = [];
   for (const event of events) {
@@ -317,14 +308,14 @@ export function getNextAlertFireTime(
     if (!task.alerts || task.progress === 'completed' || task.progress === 'cancelled') continue;
     for (const alert of Object.values(task.alerts)) {
       if (alert.action !== 'display' || alert.acknowledged) continue;
-      const fireTimeMs = computeTaskFireTime(task, alert.trigger);
+      const fireTimeMs = computeTaskFireTime(task, alert.trigger, floatingZone);
       if (fireTimeMs !== null && fireTimeMs > now) fireTimes.push(fireTimeMs);
     }
   }
   return fireTimes.length > 0 ? fireTimes.reduce((a, b) => Math.min(a, b)) : null;
 }
 
-export interface PendingTaskAlert {
+interface PendingTaskAlert {
   taskId: string;
   alertId: string;
   fireTimeMs: number;
@@ -332,9 +323,38 @@ export interface PendingTaskAlert {
   calendarName: string | null;
 }
 
+/**
+ * Resolve a task date to an absolute instant.
+ * Floating dates use the supplied user time zone.
+ * Explicit UTC and offset timestamps retain their meaning.
+ */
+export function taskDateInstant(
+  value: string | null | undefined,
+  timeZone: string | null | undefined,
+  floatingZone: string = getBrowserTimeZone(),
+): number | null {
+  if (!value) return null;
+
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) {
+    const ms = Date.parse(value);
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  const wall = parseLocalDateTime(value);
+  if (!wall) return null;
+
+  // A zone the browser doesn't know (a Windows name, say) reads as floating,
+  // as the task's due date shows.
+  const zone = isValidTimeZone(timeZone) ? timeZone : isValidTimeZone(floatingZone) ? floatingZone : 'UTC';
+  const ms = fromWallClock(wall, zone).getTime();
+
+  return Number.isNaN(ms) ? null : ms;
+}
+
 export function computeTaskFireTime(
   task: CalendarTask,
-  trigger: CalendarOffsetTrigger | CalendarAbsoluteTrigger
+  trigger: CalendarOffsetTrigger | CalendarAbsoluteTrigger,
+  floatingZone: string = getBrowserTimeZone(),
 ): number | null {
   if (trigger['@type'] === 'AbsoluteTrigger') {
     const t = new Date(trigger.when).getTime();
@@ -348,8 +368,8 @@ export function computeTaskFireTime(
   // start; "end" is its due. A task without a start counts from its due (#1328).
   const base = trigger.relativeTo !== 'end' && task.start ? task.start : task.due;
   if (!base) return null;
-  const baseTime = new Date(base).getTime();
-  if (Number.isNaN(baseTime)) return null;
+  const baseTime = taskDateInstant(base, task.timeZone, floatingZone);
+  if (baseTime === null) return null;
   return baseTime + offsetMs;
 }
 
@@ -357,7 +377,8 @@ export function getPendingTaskAlerts(
   tasks: CalendarTask[],
   calendars: Calendar[],
   acknowledgedKeys: Set<string>,
-  now: number
+  now: number,
+  floatingZone: string = getBrowserTimeZone()
 ): PendingTaskAlert[] {
   const pending: PendingTaskAlert[] = [];
 
@@ -371,7 +392,7 @@ export function getPendingTaskAlerts(
       if (alert.action !== 'display') continue;
       if (alert.acknowledged) continue;
 
-      const fireTimeMs = computeTaskFireTime(task, alert.trigger);
+      const fireTimeMs = computeTaskFireTime(task, alert.trigger, floatingZone);
       if (fireTimeMs === null) continue;
       if (fireTimeMs > now) continue;
       if (fireTimeMs <= now - STALE_THRESHOLD_MS) continue;

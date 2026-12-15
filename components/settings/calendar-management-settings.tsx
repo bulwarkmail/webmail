@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCalendarStore } from '@/stores/calendar-store';
+import { useEscapeKey, useOutsidePress } from '@/hooks/use-dismiss';
 import { CALENDAR_KIND_COMPONENTS, CalendarKindPicker, type CalendarKind } from '@/components/calendar/calendar-kind-picker';
 import type { Calendar, CalendarComponentType } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
@@ -18,7 +19,9 @@ import { AlertListEditor } from '@/components/calendar/alert-list-editor';
 import { alertsToRows, rowsToAlerts, type AlertRow } from '@/lib/calendar-alerts';
 import { ShareCollectionDialog } from './share-collection-dialog';
 import type { CalendarRights } from '@/lib/jmap/types';
-import { cn, formatDateTime, redactUrlCredentials } from '@/lib/utils';
+import { cn } from '@/lib/cn';
+import { formatDateTime } from '@/lib/date-format';
+import { redactUrlCredentials } from '@/lib/redact-url';
 import { collectionDisplayName } from '@/lib/default-collection-name';
 import { ICalImportModal } from '@/components/calendar/ical-import-modal';
 import { ICalSubscriptionModal } from '@/components/calendar/ical-subscription-modal';
@@ -488,23 +491,8 @@ export function CalendarManagementSettings() {
   };
 
   // Close color picker on click outside
-  useEffect(() => {
-    if (!colorPickerId) return;
-    const handleClick = (e: MouseEvent) => {
-      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
-        setColorPickerId(null);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setColorPickerId(null);
-    };
-    document.addEventListener('mousedown', handleClick);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClick);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [colorPickerId]);
+  useOutsidePress(!!colorPickerId, [colorPickerRef], () => setColorPickerId(null));
+  useEscapeKey(!!colorPickerId, () => setColorPickerId(null));
 
   const handleCreate = async (data: { name: string; color: string; components?: CalendarComponentType[] }) => {
     if (!client) return;

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useSettingsStore } from '@/stores/settings-store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 
@@ -80,5 +81,46 @@ describe('the task menu (pim-p3-10)', () => {
     expect(dueFor(task, 'next-week')).toEqual({ due: '2026-11-09', showWithoutTime: true });
     expect(dueFor({ due: '2026-10-01T09:30:00', showWithoutTime: false }, 'tomorrow')).toEqual({ due: '2026-11-05T09:30:00', showWithoutTime: false });
     expect(dueFor({ due: '2026-10-01', showWithoutTime: true }, 'none')).toEqual({ due: null, showWithoutTime: true });
+  });
+});
+
+describe('dueFor time zones', () => {
+  const previousTimeZone = useSettingsStore.getState().timeZone;
+
+  beforeEach(() => {
+    useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
+  });
+
+  afterEach(() => {
+    useSettingsStore.setState({ timeZone: previousTimeZone });
+  });
+
+  it.each([
+    ['2027-01-15T14:00:00', new Date(2027, 6, 15), '2027-07-15T13:00:00'],
+    ['2027-07-15T13:00:00', new Date(2027, 0, 15), '2027-01-15T14:00:00'],
+  ])('preserves local due time when rescheduling %s', (due, now, expected) => {
+    const task = {
+      due,
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    };
+
+    expect(dueFor(task, 'today', now)).toEqual({
+      due: expected,
+      showWithoutTime: false,
+    });
+  });
+
+  it('preserves the displayed time across midnight', () => {
+    const task = {
+      due: '2027-07-15T23:30:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    };
+
+    expect(dueFor(task, 'today', new Date(2027, 6, 20))).toEqual({
+      due: '2027-07-19T23:30:00',
+      showWithoutTime: false,
+    });
   });
 });

@@ -12,9 +12,12 @@ import {
   iconForName, Calendar, ListCheck, Users, Filter, Folder,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
+import { useAccountStore } from "@/stores/account-store";
+import { toUnicodeEmail } from "@/lib/idn";
 import { useShallow } from "zustand/react/shallow";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useConfig } from "@/hooks/use-config";
@@ -26,7 +29,7 @@ import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { interceptLeave } from "@/lib/leave-guard";
 import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -84,6 +87,11 @@ interface MvTopBarProps {
    */
   onSelectAllInboxes?: () => void;
   allInboxesSelected?: boolean;
+  /**
+   * The list merges mail from more than one account, as the all-accounts
+   * folders do, so no single address names it and the bar keeps the brand.
+   */
+  spansAccounts?: boolean;
 }
 
 /**
@@ -104,6 +112,7 @@ export function MvTopBar({
   activeAppId,
   onSelectAllInboxes,
   allInboxesSelected = false,
+  spansAccounts = false,
 }: MvTopBarProps) {
   const t = useTranslations("sidebar");
   const tSearch = useTranslations("advanced_search");
@@ -121,6 +130,16 @@ export function MvTopBar({
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);
 
   const client = useAuthStore((s) => s.client);
+  // With more than one account the brand gives way to the active account's
+  // address: the default layout shows it above the folders, and Mountain View
+  // has no such line, so the avatar's initials were the only hint. Users know
+  // which app they are in; which account they are in is what they look for.
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const accounts = useAccountStore((s) => s.accounts);
+  const activeAccount = accounts.length > 1 && !spansAccounts
+    ? accounts.find((a) => a.id === activeAccountId)
+    : undefined;
+  const accountAddress = activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : "";
   const { supportsCalendar } = useCalendarStore(useShallow((state) => ({ supportsCalendar: state.supportsCalendar })));
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   // Tasks as their own app (#1698), as the rail has them.
@@ -152,18 +171,7 @@ export function MvTopBar({
     triggerRef: appsButtonRef,
   });
 
-  useEffect(() => {
-    if (!appsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        appsButtonRef.current?.contains(e.target as Node) ||
-        appsMenuRef.current?.contains(e.target as Node)
-      ) return;
-      setAppsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [appsOpen, appsMenuRef]);
+  useOutsidePress(appsOpen, [appsButtonRef, appsMenuRef], () => setAppsOpen(false));
 
   const apps: Array<{ id: string; icon: AppIconType; label: string; href: string }> = [
     { id: "mail", icon: Mail, label: t("mail"), href: "/" },
@@ -207,9 +215,18 @@ export function MvTopBar({
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <Link href="/" onClick={(e) => { interceptLeave(e); }} className="flex items-center gap-2 pe-4 min-w-0" aria-label={appName}>
+        <Link
+          href="/"
+          onClick={(e) => { interceptLeave(e); }}
+          className="flex items-center gap-2 pe-4 min-w-0"
+          aria-label={accountAddress ? undefined : appName}
+        >
           {logoUrl ? <img src={logoUrl} alt="" className="w-8 h-8 object-contain" /> : null}
-          <span className="text-[1.375rem] leading-none text-foreground truncate">{appName}</span>
+          {accountAddress ? (
+            <span data-testid="mv-topbar-account" className="max-w-[14rem] text-base leading-none text-foreground truncate" dir="ltr" title={accountAddress}>{accountAddress}</span>
+          ) : (
+            <span className="text-[1.375rem] leading-none text-foreground truncate">{appName}</span>
+          )}
         </Link>
       </div>
 

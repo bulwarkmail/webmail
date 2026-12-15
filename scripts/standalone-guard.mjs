@@ -3,7 +3,7 @@
 //
 // The trace follows fs reads, and the server reads its state directories
 // relative to cwd, so a build from a checkout that has been run copies the
-// admin password hash, the plugin signing key, the audit log and .env secrets
+// admin password hash, the plugin signing keys, the audit log and .env secrets
 // into the standalone tree, and from there into whatever ships it.
 // outputFileTracingExcludes doesn't stop this:
 //  - Turbopack never applies it to the middleware and instrumentation traces,
@@ -25,7 +25,7 @@ const TRACE_ALLOWED = new Set(['node_modules', '.next', 'public', 'locales', 'pa
 
 /** Never in a standalone tree, wherever it sits outside node_modules. */
 const FORBIDDEN_DIRS = new Set(['data', 'local-data', 'repos']);
-const FORBIDDEN_FILE = /^(\.env.*|plugin-signing\.key)$/i;
+const FORBIDDEN_FILE = /^(\.env.*|plugin-signing(-pq)?\.key)$/i;
 
 function toPosix(p) {
   return p.split(path.sep).join('/');

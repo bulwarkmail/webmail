@@ -18,7 +18,8 @@ import { DEFAULT_ORGANISATION_POLICY, normalizeDomainList, type OrganisationPoli
 import { toAsciiDomain, toAsciiEmail } from '@/lib/idn';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { TRUSTED_SENDERS_BOOK_NAME, isCollectedAddressesBook, isOnlyInBooks, useContactStore } from '@/stores/contact-store';
+import { TRUSTED_SENDERS_BOOK_NAME, useContactStore } from '@/stores/contact-store';
+import { isCollectedAddressesBook, isOnlyInBooks } from '@/lib/contacts/collected-addresses';
 import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import type { PolicySubject } from '@/lib/admin/policy-scopes';
 import { cachedIdentitiesForAccount } from '@/hooks/use-pro-multi-account-identities';

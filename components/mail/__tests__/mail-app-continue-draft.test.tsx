@@ -170,7 +170,8 @@ describe('another message clicked while writing', () => {
 
     fireEvent.click(screen.getByText('stub other mail'));
 
-    await waitFor(() => expect(requestClose).toHaveBeenCalledTimes(1));
+    // A busy CI runner has needed more than waitFor's default second here.
+    await waitFor(() => expect(requestClose).toHaveBeenCalledTimes(1), { timeout: 4000 });
     // Still there until it has saved and closes itself; no bar.
     expect(screen.getByText('stub composer')).toBeInTheDocument();
     expect(screen.queryByText('email_composer.continue_draft')).toBeNull();

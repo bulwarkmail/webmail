@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Novērtēt ietekmēto kontu skaitu",
+    "description": "Katrā rindā ievadiet vienu kontu un aiz tā norādiet konta grupu adreses. Atdaliet adreses ar atstarpēm vai komatiem. Var ievadīt līdz 5000 rindām un 512 KiB teksta. Bulwark jūsu pārlūkā pārbauda tikai šo izlasi. Aizverot sadaļu, izlase tiek dzēsta.",
+    "sample": "Kontu un grupu adreses",
+    "estimate": "Novērtēt ietekmi",
+    "clear": "Notīrīt izlasi",
+    "cancel": "Atcelt",
+    "failed": "Neizdevās aprēķināt ietekmi. Pārbaudiet izlasi un mēģiniet vēlreiz.",
+    "limit": "Izmantojiet ne vairāk kā 5000 rindu un 512 KiB teksta.",
+    "duplicate": "{line}. rindā norādītais konts atkārtojas. Apvienojiet tā grupas vienā rindā.",
+    "invalid": "Pārbaudiet adreses {line}. rindā. Katrā rindā jābūt konta adresei, un tajā drīkst būt līdz 4096 rakstzīmēm.",
+    "empty": "Ievadiet vismaz vienu kontu.",
+    "result": "Spēkā esošie iestatījumi mainītos {affected} no {total} izlasē iekļautajiem kontiem."
+  },
+  "guest_schedule": {
+    "loading": "Notiek ielāde…",
+    "duration": "{minutes} min. Laiki norādīti laika joslā {zone}.",
+    "poll": "Aptauja par sapulces laiku",
+    "closed": "Balsošana ir beigusies.",
+    "unavailable": "Aptauja nav pieejama. Pārbaudiet uzaicinājumu vai mēģiniet vēlāk.",
+    "deadline": "Balsošanas termiņš: {date}",
+    "saved": "Balsojums saglabāts. Varat to mainīt līdz balsošanas beigām.",
+    "failed": "Neizdevās saglabāt balsojumu. Pārbaudiet, vai aptauja vēl ir atvērta.",
+    "yes": "Der",
+    "prefer": "Vēlamais laiks",
+    "no": "Neder",
+    "save": "Saglabāt balsojumu",
+    "booking": "Tikšanās pieprasījums",
+    "inactive": "Šis pieprasījums vairs nav aktīvs. Izmantojiet sākotnējo saiti vai sazinieties ar rīkotāju.",
+    "limit": "Sasniegts pieprasījumu skaita ierobežojums. Mēģiniet vēlāk.",
+    "conflict": "Laiks vai pieprasījums ir mainīts. Atsvaidziniet lapu, lai redzētu jaunākās iespējas.",
+    "invalid": "Pārbaudiet savu e-pasta adresi un laiku.",
+    "paused": "Lapa vai pieprasījums nav pieejams. Saglabājiet šo saiti un lūdziet rīkotājam atsvaidzināt rezervēšanas lapas.",
+    "withdrawn": "Pieprasījums atsaukts.",
+    "offline": "Neizdevās ielādēt pieprasījumu. Pārbaudiet saiti un mēģiniet vēlreiz.",
+    "approved": "Rīkotājs ir apstiprinājis pieprasījumu",
+    "pending": "Gaida apstiprinājumu",
+    "receipt": "Saglabājiet šīs privātās lapas adresi, lai pārbaudītu pieprasījuma statusu. Ikviens, kam ir saite, var pārvaldīt pieprasījumu, kas gaida apstiprinājumu.",
+    "wait": "Gaidiet kalendāra uzaicinājumu. Lai mainītu vai atceltu tikšanos, atbildiet uz uzaicinājumu.",
+    "another": "Izvēlēties citu laiku",
+    "choose": "Izvēlieties laiku, kuru vēlaties pieprasīt",
+    "email": "E-pasta adrese uzaicinājumam",
+    "approval": "Pirms uzaicinājuma nosūtīšanas rīkotājam jāapstiprina jūsu pieprasījums.",
+    "change": "Mainīt pieprasījumu",
+    "request": "Pieprasīt tikšanos",
+    "empty": "Citi laiki nav pieejami.",
+    "confirm": "Apstiprināt atsaukšanu",
+    "withdraw": "Atsaukt pieprasījumu",
+    "refresh": "Atsvaidzināt"
+  },
+  "booking_pages": {
+    "title": "Rezervēšanas lapas",
+    "error_times": "Pārbaudiet laikus. Katram jābūt unikālam, pēc minimālā brīdinājuma laika un gada laikā.",
+    "error_changed": "Šis pieprasījums vai lapa ir mainījusies. Pirms turpināt, atsvaidziniet.",
+    "error_unavailable": "Rezervēšanas lapas nav pieejamas. Pārbaudiet kontu un savienojumu.",
+    "error_failed": "Neizdevās saglabāt vai ielādēt rezervēšanas lapas. Mēģiniet vēlreiz.",
+    "busy": "Jūsu kalendārs šajā laikā ir aizņemts. Pirms apstiprināšanas atrisiniet konfliktu.",
+    "no_conflict": "Konflikts nav konstatēts. Apstiprināšana atjaunina viesa lapu. Ielūgumu izveidojiet atsevišķi.",
+    "availability_unknown": "Pieejamību nevar iegūt. Pirms apstiprināšanas pārbaudiet kalendāru pats.",
+    "appointment_type": "Tikšanās veids",
+    "location": "Publiska vieta",
+    "time_zone": "Laika josla",
+    "duration": "Ilgums minūtēs",
+    "buffer": "Rezerve minūtēs katrā pusē (abas tikšanās pievieno savu rezervi)",
+    "notice": "Minimālais brīdinājuma laiks minūtēs",
+    "advance": "Cik dienas uz priekšu piedāvāt",
+    "start": "Sākums {number}",
+    "add_time": "Pievienot laiku",
+    "remove_time": "Noņemt pēdējo laiku",
+    "publish_note": "Ikviens ar saiti redz tikšanās veidu, vietu un piedāvātos laikus un var iesniegt nepārbaudītu e-pasta adresi. Pieprasījumiem nepieciešams jūsu apstiprinājums. Publicēšana neko kalendārā nepārbauda un nerezervē.",
+    "back": "Atpakaļ",
+    "publish": "Publicēt lapu",
+    "new": "Jauna rezervēšanas lapa",
+    "refresh": "Atsvaidzināt",
+    "refresh_note": "Atsvaidziniet lapas vismaz reizi 30 dienās, lai tās turpinātu pieņemt pieprasījumus. Kalendāra piekļuves noteikumu izmaiņas arī var apturēt viesu saites līdz atsvaidzināšanai.",
+    "empty": "Lapu vēl nav. Publicējiet konkrētus laikus, ko viesi var pieprasīt.",
+    "limit": "Lai izveidotu jaunu, izdzēsiet apturētu lapu. Jūsu ierobežojums ir desmit lapas.",
+    "page_paused": "{title} (apturēta)",
+    "page_published": "{title} (publicēta)",
+    "page_details": "{minutes} min, {zone}. Pieprasījumi: {count}",
+    "public_link": "Publiska saite",
+    "resume": "Atsākt",
+    "pause": "Apturēt pieprasījumus",
+    "confirm_delete": "Apstiprināt dzēšanu",
+    "delete": "Dzēst lapu",
+    "request_pending": "{email} (gaida apstiprinājumu)",
+    "request_approved": "{email} (apstiprināts)",
+    "past": "Pagājusi tikšanās",
+    "confirm_approval": "Apstiprināt piekrišanu",
+    "approve": "Pārbaudīt un apstiprināt",
+    "create_invitation": "Izveidot ielūgumu",
+    "confirm_removal": "Apstiprināt noņemšanu",
+    "remove": "Noņemt pieprasījumu",
+    "remove_note": "Laiks var atkal kļūt brīvs. Informējiet viesi un atsevišķi atceliet kalendāra ielūgumu, ja tāds ir.",
+    "loading": "Ielādē…"
+  },
+  "meeting_polls": {
+    "title": "Sapulču aptaujas",
+    "error_search": "Pirms meklēšanas ievadiet viesus, ilgumu un nākotnes balsošanas termiņu.",
+    "rate_limited": "Sasniegts pieejamības vaicājumu ierobežojums. Mēģiniet vēlāk.",
+    "availability_unavailable": "Pieejamību nevar iegūt.",
+    "no_times": "Nākamajās desmit darba dienās laiki nav atrasti.",
+    "not_checked": "Pieejamība nav zināma: {emails}",
+    "check_again": "Pirms ielūgumu sūtīšanas vēlreiz pārbaudiet pieejamību.",
+    "check_failed": "Neizdevās pārbaudīt pieejamību. Ievadiet laikus manuāli.",
+    "error_invalid": "Izvēlieties dažādus nākotnes laikus gada laikā, termiņu pirms pirmās iespējas un līdz 50 dažādām adresēm.",
+    "error_conflict": "Pārbaudiet aptaujas statusu un 25 aptauju ierobežojumu. Atsvaidziniet, lai redzētu izmaiņas.",
+    "error_unavailable": "Aptaujas nav pieejamas. Pārbaudiet kontu un savienojumu.",
+    "error_failed": "Aptaujas nav pieejamas. Mēģiniet vēlreiz.",
+    "meeting_title": "Sapulces nosaukums",
+    "guests": "Viesu e-pasta adreses, atdalītas ar komatiem",
+    "deadline": "Balsošanas termiņš",
+    "suggest": "Ieteikt laikus pēc termiņa",
+    "option": "Iespēja {number}",
+    "create_note": "Pēc izveides katram viesam privāti nosūtiet viņa balsošanas saiti. Ikviens ar šo saiti var mainīt balsi. Kalendārā laiks netiek rezervēts.",
+    "create": "Izveidot aptauju",
+    "new": "Jauna aptauja",
+    "limit": "Lai izveidotu jaunu, izdzēsiet slēgtu vai atceltu aptauju. Jūsu ierobežojums ir 25 aptaujas.",
+    "refresh_note": "Atsvaidziniet aptaujas vismaz reizi 30 dienās, lai balsošana paliktu atvērta. Kalendāra piekļuves noteikumu izmaiņas arī var apturēt viesu saites līdz atsvaidzināšanai.",
+    "empty": "Aptauju vēl nav. Pajautājiet viesiem, kuri laiki viņiem der.",
+    "poll_open": "{title} (atvērta)",
+    "poll_expired": "{title} (beigusies)",
+    "poll_closed": "{title} (slēgta)",
+    "poll_cancelled": "{title} (atcelta)",
+    "details": "{minutes} min, {zone}. Termiņš {deadline}. Nobalsojuši: {voted} no {total}",
+    "option_counts": "Der: {available}, dod priekšroku: {preferred}",
+    "create_event_for": "Izveidot notikumu {time}",
+    "create_event": "Izveidot notikumu",
+    "link_note": "Sūtiet katru saiti tikai tās viesim. Ikviens, kam tā ir, var balsot viņa vietā.",
+    "close": "Slēgt balsošanu",
+    "cancel": "Atcelt aptauju",
+    "delete": "Dzēst aptauju",
+    "confirm_close": "Apstiprināt slēgšanu",
+    "confirm_cancel": "Apstiprināt atcelšanu"
+  },
   "meta_description": "Pašmitināms tīmekļa pasts e-pastam, kalendāram, kontaktiem un failiem, balstīts uz JMAP",
   "login": {
     "title": "Tīmekļa pasts",
@@ -106,13 +241,6 @@
     "reason_max": "Jūs tikāt izrakstīts, jo sesija sasniedza maksimālo ilgumu – {hours, plural, zero {# stundas} one {# stundu} other {# stundas}}.",
     "drafts_not_saved": "Vienu vai vairākas atvērtās vēstules neizdevās saglabāt kā melnrakstus.",
     "seconds_left": "{seconds, plural, zero {Atlikušas # sekundes} one {Atlikusi # sekunde} other {Atlikušas # sekundes}}"
-  },
-  "totp_reauth": {
-    "title": "Sesija ir beigusies",
-    "description": "Jūsu divfaktoru kods ir mainījies. Lai turpinātu, ievadiet jaunu kodu no autentifikācijas lietotnes.",
-    "oauth_hint": "Lai šis pieprasījums vairs neparādītos, lūdziet administratoram ieslēgt pieteikšanos ar OAuth (Stalwart iebūvēto OAuth vai ārēju identitātes nodrošinātāju).",
-    "code_label": "Autentifikācijas kods",
-    "verify": "Apstiprināt"
   },
   "ux_p3_words": {
     "appearance_description": "Mainiet {appName} izskatu.",
@@ -519,6 +647,7 @@
     "save_pending": "Vēl nav saglabāts. Bulwark mēģinās vēlreiz, kad serveris atbildēs."
   },
   "email_viewer": {
+    "copy_link_address": "Kopēt saites adresi",
     "read_receipt": {
       "prompt": "Sūtītājs pieprasa lasīšanas apstiprinājumu:",
       "send": "Sūtīt apstiprinājumu",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Īsinājumtaustiņi",
     "email_source": "Vēstules avota kods",
     "draft_banner": "Šī vēstule ir melnraksts",
+    "own_response": {
+      "replied_on": "Jūs atbildējāt uz šo vēstuli {date}.",
+      "replied": "Jūs atbildējāt uz šo vēstuli.",
+      "forwarded_on": "Jūs pārsūtījāt šo vēstuli {date}.",
+      "forwarded": "Jūs pārsūtījāt šo vēstuli."
+    },
     "edit_draft": "Rediģēt",
     "copy_source": "Kopēt starpliktuvē",
     "source_loading": "Ielādē avotu",
@@ -1067,6 +1202,7 @@
     "pick_required": "Izvēlieties klasifikāciju",
     "required_hint": "Jūsu organizācija pieprasa klasifikāciju.",
     "required_toast": "Pirms sūtīšanas izvēlieties klasifikāciju.",
+    "encryption_required": "Šai etiķetei nepieciešama šifrēšana. Rakstot vēstuli, ieslēdziet S/MIME vai OpenPGP šifrēšanu.",
     "quick_reply_needs_label": "Šai atbildei vajadzīga klasifikācija. Izvēlieties to šeit un tad sūtiet.",
     "forward_needs_label": "Klasifikācija ir obligāta. Pārsūtiet vēstuli no redaktora.",
     "received_hint": "To iestatīja sūtītāja pasta programma. Klasifikāciju var iestatīt ikviens, tāpēc tā neko nepierāda."
@@ -1185,6 +1321,7 @@
     "drop_files": "Velciet failus šeit, lai pievienotu",
     "show_less": "Rādīt mazāk",
     "send_failed": "Neizdevās nosūtīt vēstuli",
+    "send_changed_while_sending": "Ziņojums mainījās sūtīšanas laikā. Pārbaudiet to un nosūtiet vēlreiz.",
     "send_timeout": "Serveris pārstāja atbildēt. Pirms sūtīt vēlreiz, pārbaudiet mapi Nosūtītie — ziņojums, iespējams, jau ir aizsūtīts.",
     "submission_quota": "Serverī šim kontam ir pārāk daudz nosūtīto ziņojumu ierakstu. Bulwark noņēma tos, ko varēja; ja tas atkārtojas, lūdziet administratoram palielināt e-pasta sūtījumu ierobežojumu.",
     "submission_limit": "Serveris atteicās nosūtīt ziņojumu, jo ir sasniegts ierobežojums: {reason}",
@@ -2023,6 +2160,7 @@
         "error_not_granted": "Paziņojumi netika atļauti, tāpēc push paliek izslēgts.",
         "error_verification_timeout": "Pasta serveris laikus neapstiprināja šo ierīci, tāpēc push paliek izslēgts. Mēģiniet vēlreiz pēc minūtes.",
         "error_relay": "Push releju pašlaik nevar sasniegt, tāpēc push paliek izslēgts. Mēģiniet vēlreiz vēlāk.",
+        "error_push_service": "Šī pārlūkprogramma nevarēja sasniegt savu push pakalpojumu, tāpēc push paliek izslēgts. Programmā Brave sadaļā Privātums un drošība ieslēdziet \"Use Google services for push messaging\" un restartējiet pārlūkprogrammu. Pretējā gadījumā pārbaudiet, vai to nebloķē VPN, ugunsmūris vai satura bloķētājs, vai izmantojiet citu pārlūkprogrammu.",
         "error_teardown": "Push šajā pārlūkā ir izslēgts, bet pasta serveri vai releju nevarēja sasniegt. Paziņojumi vēl dažas dienas var turpināt pienākt. Lai tos apturētu ātrāk, kad atkal būsiet tiešsaistē, ieslēdziet papildu iestatījumus un atsauciet šo ierīci sadaļā Reģistrētās ierīces."
       }
     },
@@ -3314,6 +3452,10 @@
       "recipients_placeholder": "lietotajs@example.com",
       "identity": "Sūtīt kā",
       "default_identity": "Noklusējuma identitāte",
+      "sender_member": "Katra dalībnieka paša identitāte",
+      "sender_mailbox": "Šī pastkaste ({email})",
+      "sender_static": "Fiksēta adrese",
+      "sender_address": "Sūtītāja adrese",
       "favorite": "Izlase",
       "cancel": "Atcelt",
       "create": "Izveidot",
@@ -3328,7 +3470,8 @@
       "import": "Importēt",
       "validation": {
         "empty": "Veidnes nosaukums ir obligāts",
-        "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes"
+        "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes",
+        "invalid_sender": "Ievadiet derīgu e-pasta adresi"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Pārvietot uz leju",
     "add_to_favorites": "Pievienot izlasei",
     "remove_from_favorites": "Noņemt no izlases",
+    "rename_favorite": "Pārdēvēt izlases vienumu…",
+    "prompt_rename_favorite": "Izlasē rādītais nosaukums. Mape saglabā savu nosaukumu.",
+    "reset_favorite_name": "Atjaunot mapes nosaukumu",
     "mute_notifications": "Izslēgt paziņojumus",
     "unmute_notifications": "Ieslēgt paziņojumus",
     "mute_account_notifications": "Izslēgt šī konta paziņojumus",
@@ -4294,7 +4440,8 @@
       "global_search": "Meklēt visā",
       "extend_selection": "Paplašināt atlasi uz leju / uz augšu",
       "accessibility_panel": "Atvērt pieejamības opcijas",
-      "focus_notification": "Pāriet uz jaunāko paziņojumu"
+      "focus_notification": "Pāriet uz jaunāko paziņojumu",
+      "switch_account": "Pārslēgties uz 1.–9. kontu sarakstā"
     },
     "threads": {
       "expand_collapse": "Izvērst/sairt sarunu",
@@ -5281,6 +5428,8 @@
       "hover_preview_delay_1s": "1 sekundes aizture",
       "hover_preview_delay_2s": "2 sekunžu aizture",
       "hover_preview_off": "Izslēgts",
+      "maps_provider": "Karšu pakalpojums adresēm",
+      "maps_provider_desc": "Atver notikuma adresi. Izvēlētais pakalpojums saņem adresi.",
       "organizer_identity": "Organizēt ielūgumus kā",
       "organizer_identity_desc": "Kalendāra adrese, ko izmanto kā organizatoru, uzaicinot cilvēkus uz notikumiem.",
       "organizer_identity_failed": "Neizdevās mainīt organizatora adresi",
@@ -5350,6 +5499,11 @@
       "aria_label": "Ātra pasākuma izveide",
       "add_title": "Pievienot nosaukumu",
       "more_options": "Vairāk opciju"
+    },
+    "resources": {
+      "title": "Telpas un resursi",
+      "capacity": "Ietilpība",
+      "note": "Nosūtiet uzaicinājumu. Rezervācija ir apstiprināta pēc tā pieņemšanas."
     },
     "nav_prev": "Iepriekšējais",
     "nav_next": "Nākamais",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Jūsu administrators neapstiprināja šo spraudni.",
       "error_approval_pending": "Gaida, kad jūsu administrators apstiprinās šo spraudni.",
       "error_auto_disabled": "Izslēgts, jo atkārtoti neizdevās. Ieslēdziet to vēlreiz, lai mēģinātu vēlreiz.",
+      "error_server_refused": "Serveris noraida šo spraudni, tāpēc tas nedarbojas. Tā iestatījumi un dati tiek saglabāti. Jūsu administrators var redzēt, kāpēc.",
+      "error_signature_unchecked": "Šī spraudņa parakstu neizdevās pārbaudīt. Tas atkal darbosies nākamreiz, kad atvērsiet lietotni, tiklīdz pārbaude darbosies.",
+      "error_signing_key_gone": "Serveris vairs nenorāda atslēgu, ar kuru šis spraudnis tika parakstīts, tāpēc tas nedarbojas. Jūsu administrators var to noņemt un instalēt no jauna.",
+      "error_signing_key_changed": "Servera parakstīšanas atslēga ir mainījusies. Šis spraudnis atkal startēs, tiklīdz jūsu administrators to būs parakstījis.",
       "accounts_heading": "Savienotie konti",
       "account_on": "{label} serverī {host}",
       "account_waiting": "{label} serverī {host} (pierakstīšanās nav pabeigta)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello neatbloķēja lietotni. Ievadiet PIN kodu.",
     "gone": "Windows Hello šajā datorā vairs neatbloķē lietotni. Ievadiet PIN kodu."
   },
+  "appLockSealing": {
+    "classical_notice": "Daži vienumi tika bloķēti ar vecāku šifrēšanu, jo daļu lietotnes neizdevās ielādēt. Tagad tie atkal ir atvērti.",
+    "pin_change_code_missing": "PIN netika mainīts, jo daļu lietotnes neizdevās ielādēt. Pārbaudiet savienojumu un mēģiniet vēlreiz.",
+    "vault_busy": "Lietotnes bloķēšanu pašlaik izmanto cits logs. Pēc brīža mēģiniet vēlreiz."
+  },
   "uxs_general": {
     "time_zone_common": "Bieži izmantotās laika joslas",
     "time_zone_all": "Visas laika joslas",
@@ -8699,6 +8862,15 @@
     "help": "Šī servera superlietotāji piesakās administrēšanas panelī bez administratora paroles, tāpat kā galvenā JMAP servera superlietotāji. Ieslēdziet to tikai serverim, ko uzturat paši."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Deleģēta piekļuve",
+      "title": "Administratoru sesijas",
+      "scope": "Tiks slēgtas tikai atlasītās Bulwark vadības paneļa sesijas. Pasta un identitātes nodrošinātāja sesijas paliks atvērtas.",
+      "retry": "Atsvaidziniet sarakstu, lai pārbaudītu atvērtās sesijas.",
+      "ended": "Slēgtās sesijas",
+      "current": "Šī sesija",
+      "active": "Pēdējā aktivitāte"
+    },
     "nav": {
       "groups": {
         "organisation": "Lietotāji",
@@ -8784,7 +8956,8 @@
           "push-relays": "Push releji",
           "recipient-directory": "Adresātu katalogs",
           "sidebar-apps": "Noklusējuma sānjoslas lietotnes",
-          "restrictions": "Bloķētie iestatījumi"
+          "restrictions": "Bloķētie iestatījumi",
+          "simulation": "Politikas simulācija"
         },
         "organisation": {
           "scopes": "Domēni un grupas",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Uzņēmuma kalendāri",
+          "resources": "Telpas un resursi",
           "free-busy": "Brīvs/aizņemts kopīgošana",
           "out-of-office": "Prombūtne"
         },

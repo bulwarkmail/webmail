@@ -1,0 +1,81 @@
+name: "CI: Mail CSS in Chromium"
+
+# What a mail's CSS loads after the sanitizer, judged by Chromium itself
+# (scripts/perf-guard/css-chrome.spec.ts): the shapes the unit tests' CSS
+# parser can't see. Runs when a file it bundles changes, and nightly.
+
+on:
+  push:
+    paths:
+      # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
+      # fails when the bundle takes in a file that is missing here). A
+      # DOMPurify or Playwright bump is left to the nightly run.
+      - lib/base64url.ts
+      - lib/browser-url.ts
+      - lib/device-frame.ts
+      - lib/email-data-uri-guard.ts
+      - lib/email-external-resources.ts
+      - lib/email-links.ts
+      - lib/email-policy-css.ts
+      - lib/email-sanitization.ts
+      - lib/email-text.ts
+      - lib/html-escape.ts
+      - lib/remote-content-proxy.ts
+      - lib/style-declarations.ts
+      - lib/trim-end.ts
+      - scripts/perf-guard/css-chrome.*
+      - .github/workflows/css-chrome.yml
+  pull_request:
+    paths:
+      # The files the spec bundles (lib/__tests__/css-chrome-workflow-paths.test.ts
+      # fails when the bundle takes in a file that is missing here). A
+      # DOMPurify or Playwright bump is left to the nightly run.
+      - lib/base64url.ts
+      - lib/browser-url.ts
+      - lib/device-frame.ts
+      - lib/email-data-uri-guard.ts
+      - lib/email-external-resources.ts
+      - lib/email-links.ts
+      - lib/email-policy-css.ts
+      - lib/email-sanitization.ts
+      - lib/email-text.ts
+      - lib/html-escape.ts
+      - lib/remote-content-proxy.ts
+      - lib/style-declarations.ts
+      - lib/trim-end.ts
+      - scripts/perf-guard/css-chrome.*
+      - .github/workflows/css-chrome.yml
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+# The job runs the checked-out code; a compromised step must not hold a
+# token that can write to the repository.
+permissions:
+  contents: read
+
+jobs:
+  css-chrome:
+    name: Mail CSS in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the check
+        env:
+          CI: "true"
+        run: npm run test:css-chrome

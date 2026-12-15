@@ -219,6 +219,13 @@ describe('labels in narrow places', () => {
 });
 
 describe('mail menu labels', () => {
+  it('uses the same imperative for Copy and Copy link address in Hebrew', () => {
+    const he = loadLocale('he');
+    const copy = resolveKey(he, 'email_viewer.copy');
+    const link = resolveKey(he, 'email_viewer.copy_link_address') as string;
+    expect(link.split(' ')[0]).toBe(copy);
+  });
+
   // An item that opens a dialog ends in one "…" character; one that opens a
   // submenu or acts at once has none, and no "(?)" key hint. English follows
   // the rule; translations had "...", "…" on submenus, or nothing (#67).
@@ -265,5 +272,24 @@ describe('message counts', () => {
       return [...needed].filter((form) => !have.has(form)).map((form) => `${key}: ${form}`);
     });
     expect(missing).toEqual([]);
+  });
+});
+
+describe('shared template sender', () => {
+  // The sender choice for shared templates (#2069) shipped in English in
+  // every locale.
+  const KEYS = [
+    'settings.templates.identity',
+    'settings.templates.sender_member',
+    'settings.templates.sender_mailbox',
+    'settings.templates.sender_static',
+    'settings.templates.sender_address',
+    'settings.templates.validation.invalid_sender',
+  ];
+  const en = loadLocale(referenceLocale);
+  it.each(locales.filter((l) => l !== referenceLocale))('%s translates the sender choice', (locale) => {
+    const table = loadLocale(locale);
+    const english = KEYS.filter((key) => resolveKey(table, key) === resolveKey(en, key));
+    expect(english).toEqual([]);
   });
 });

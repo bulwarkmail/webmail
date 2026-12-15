@@ -3,7 +3,7 @@
 import type { MouseEvent } from "react";
 import { Check, Minus } from "@/components/icons";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 export interface SelectBoxProps {
   checked: boolean;

@@ -7,6 +7,7 @@
  */
 
 import type { AdminPageId } from './admin-nav';
+import { MAPS_PROVIDERS } from '@/lib/event-links';
 
 export interface RestrictionKeyDef {
   key: string;
@@ -24,7 +25,7 @@ export interface RestrictionKeyDef {
    * `min` keeps users at or above a number (`restriction.min`).
    */
   modes?: ReadonlyArray<'locked' | 'hidden' | 'allowedValues' | 'min'>;
-  /** The build's default for the setting (stores/settings-store.ts), for the User policy page. */
+  /** The build's default for the setting (stores/settings-state.ts), for the User policy page. */
   defaultValue?: boolean | number | string;
 }
 
@@ -105,7 +106,7 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
     category: 'Composer',
     type: 'boolean',
     page: 'policy',
-    defaultValue: true,
+    defaultValue: false,
   },
   // Set on Organisation > Proofreading, with per-plugin keys `proofreading.<pluginId>` (lib/proofreading/gate.ts).
   { key: 'proofreading', label: 'Proofreading', description: 'Locked off, no proofreading plugin gets any text; locked on, it checks in every composer.', category: 'Composer', type: 'boolean', page: 'org-proofreading' },
@@ -121,6 +122,16 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
     type: 'boolean',
     page: 'policy',
     defaultValue: true,
+  },
+  {
+    key: 'mapsProvider',
+    label: 'Maps for event addresses',
+    description: 'The map service that opens when users tap the address of a calendar event. The service gets the address. With no third-party traffic on, addresses are plain text and users see no choice.',
+    category: 'Calendar',
+    type: 'enum',
+    allowedValues: [...MAPS_PROVIDERS],
+    page: 'policy',
+    defaultValue: 'google',
   },
   { key: 'debugMode', label: 'Debug Mode', category: 'Advanced', type: 'boolean', page: 'policy', defaultValue: false },
   {

@@ -4,7 +4,7 @@ import { ContactList } from '../contact-list';
 import { exportContacts } from '../contact-export';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAuthStore } from '@/stores/auth-store';
-import type { BlobBatch } from '@/lib/jmap/client-interface';
+import type { BlobBatch } from '@/lib/jmap/core/blobs';
 import type { ContactCard } from '@/lib/jmap/types';
 
 function makeContact(overrides: Partial<ContactCard> & { id: string }): ContactCard {
@@ -64,6 +64,22 @@ describe('ContactList', () => {
     render(<ContactList {...defaultProps} searchQuery="alice" />);
     expect(screen.getByText('Alice Smith')).toBeInTheDocument();
     expect(screen.queryByText('Bob Jones')).not.toBeInTheDocument();
+  });
+
+  it('finds a contact by department, job title or address', () => {
+    const carol = makeContact({
+      id: '4',
+      name: { components: [{ kind: 'given', value: 'Carol' }], isOrdered: true },
+      organizations: { o0: { name: 'ACME', units: [{ name: 'Purchasing' }] } },
+      titles: { t0: { name: 'Buyer' } },
+      addresses: { a0: { locality: 'Springfield' } },
+    });
+    for (const query of ['purchasing', 'buyer', 'springfield']) {
+      const { unmount } = render(<ContactList {...defaultProps} contacts={[alice, carol]} searchQuery={query} />);
+      expect(screen.getByText('Carol')).toBeInTheDocument();
+      expect(screen.queryByText('Alice Smith')).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it('shows empty state when no contacts match', () => {

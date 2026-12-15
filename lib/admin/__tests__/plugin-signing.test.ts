@@ -33,14 +33,18 @@ function privateKeyPem(type: 'ed25519' | 'rsa' = 'ed25519'): string {
 }
 
 describe('plugin signing key storage', () => {
-  it('loads an external Ed25519 PKCS#8 key without touching it or the config directory', async () => {
+  it('loads external keys without touching them or the config directory', async () => {
     const keyPath = path.join(dir, 'secrets', 'plugin-signing.pem');
+    const pqKeyPath = path.join(dir, 'secrets', 'plugin-signing-pq.key');
     const configDir = path.join(dir, 'immutable-config');
     await mkdir(path.dirname(keyPath));
     const pem = privateKeyPem();
     await writeFile(keyPath, pem, { mode: 0o400 });
+    const pqKey = `{"alg":"mldsa65-ed25519","secretKey":"${Buffer.alloc(64, 7).toString('base64')}"}`;
+    await writeFile(pqKeyPath, pqKey, { mode: 0o400 });
     const before = await stat(keyPath);
     vi.stubEnv('PLUGIN_SIGNING_KEY_FILE', keyPath);
+    vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', pqKeyPath);
     vi.stubEnv('ADMIN_CONFIG_DIR', configDir);
     vi.stubEnv('ADMIN_CONFIG_READONLY', 'true');
 
@@ -53,6 +57,7 @@ describe('plugin signing key storage', () => {
     const after = await stat(keyPath);
     expect(after.mode).toBe(before.mode);
     expect(after.mtimeMs).toBe(before.mtimeMs);
+    expect(await readFile(pqKeyPath, 'utf8')).toBe(pqKey);
     await expect(access(configDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, DragEvent } from "react";
 import { Email } from "@/lib/jmap/types";
 import { IJMAPClient } from "@/lib/jmap/client-interface";
-import { emailLinkSource, listRowSource, resolveEmailBlobContext, resolveSelectedEmails, useEmailStore } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { emailLinkSource, listRowSource, resolveEmailBlobContext } from "@/stores/email/routing";
+import { resolveSelectedEmails } from "@/stores/email/source-batches";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { EMAIL_IDS_DRAG_MIME, EMAIL_SOURCES_DRAG_MIME, type EmailDragSource } from "@/lib/email-drag-payload";
 import { useAuthStore } from "@/stores/auth-store";

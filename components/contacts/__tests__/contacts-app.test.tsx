@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -42,6 +42,7 @@ function getRegisteredGroups(): CommandGroup[] {
 import { useAuthStore } from '@/stores/auth-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
+import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
 
 export const alice: ContactCard = {
@@ -280,6 +281,32 @@ describe('ContactsApp', () => {
     await waitFor(() => expect(useContactStore.getState().contacts.find((c) => c.id === 'c-alice')?.keywords?.Friends).toBe(true));
   });
 
+  it('says a category rename failed when some contacts kept the old name', async () => {
+    const tagged = { ...alice, keywords: { Friends: true } };
+    renderContacts([tagged, { ...bob, keywords: { Friends: true } }]);
+    const realRename = useContactStore.getState().renameKeyword;
+    const renameKeyword = vi.fn(async () => ({ renamed: ['c-alice'], notRenamed: ['c-bob'] }));
+    act(() => { useContactStore.setState({ renameKeyword }); });
+    onTestFinished(() => {
+      act(() => {
+        useContactStore.setState({ renameKeyword: realRename });
+        useToastStore.setState({ toasts: [] });
+        // The error toast is kept in the notification center: the next phone header would count it.
+        useNotificationCenterStore.getState().clear();
+      });
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
+    fireEvent.click(within(drawer()).getByRole('button', { name: 'row_actions' }));
+    fireEvent.click(screen.getByText('rename_category'));
+    const field = screen.getByDisplayValue('Friends');
+    fireEvent.change(field, { target: { value: 'Pals' } });
+    fireEvent.submit(field.closest('form')!);
+
+    await waitFor(() => expect(renameKeyword).toHaveBeenCalledWith(null, 'Friends', 'Pals'));
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.title).toBe('category_rename_failed'));
+    expect(useToastStore.getState().toasts.some((toast) => toast.title === 'category_renamed')).toBe(false);
+  });
+
   it('has a create button on the phone, as Mail and Files do', () => {
     const matchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('width <') })) as typeof window.matchMedia;
@@ -423,6 +450,36 @@ describe('ContactsApp', () => {
       await waitFor(() => expect(lastToast()?.title).toBe('merge_failed'));
       expect(useContactStore.getState().contacts).toHaveLength(2);
     });
+  });
+
+  it('leaves cards only in the Trusted Senders book out of All, Uncategorized and Possible duplicates (#2108)', () => {
+    const books = [
+      { id: 'ab-main', name: 'Contacts', isDefault: true },
+      { id: 'ab-trusted', name: 'Trusted Senders' },
+    ];
+    const inMain = { ...alice, addressBookIds: { 'ab-main': true } };
+    const trustedAlice: ContactCard = {
+      id: 'c-trusted-alice', addressBookIds: { 'ab-trusted': true },
+      name: { full: 'Alice Smith' }, emails: { e0: { address: 'alice@example.com' } },
+    };
+    const trustedOnly: ContactCard = {
+      id: 'c-trusted-news', addressBookIds: { 'ab-trusted': true },
+      name: { full: 'Newsletter Sender' }, emails: { e0: { address: 'news@example.org' } },
+    };
+    // A card in the Trusted Senders book and another one is still a contact.
+    const inBoth: ContactCard = { ...bob, addressBookIds: { 'ab-main': true, 'ab-trusted': true }, keywords: { vip: true } };
+    renderContacts([inMain, trustedAlice, trustedOnly, inBoth]);
+    act(() => { useContactStore.setState({ addressBooks: books as never }); });
+
+    expect(screen.queryByText('Newsletter Sender')).toBeNull();
+    expect(screen.getAllByText('Alice Smith')).toHaveLength(1);
+    expect(screen.getByText('Bob Jones')).toBeInTheDocument();
+    expect(screen.queryByText('possible_duplicates')).toBeNull();
+
+    fireEvent.click(screen.getAllByText('no_category')[0]);
+    expect(screen.queryByText('Newsletter Sender')).toBeNull();
+    expect(screen.getAllByText('Alice Smith')).toHaveLength(1);
+    expect(screen.queryByText('Bob Jones')).toBeNull();
   });
 
   it("opens a group from the Groups on a contact's page (#1881)", () => {

@@ -594,3 +594,114 @@ describe('computeTaskFireTime (#1328)', () => {
     expect(computeTaskFireTime(task(null, null), offset('start'))).toBeNull();
   });
 });
+
+describe('computeTaskFireTime time zones', () => {
+  const trigger = {
+    '@type': 'OffsetTrigger' as const,
+    offset: 'PT0S',
+    relativeTo: 'end' as const,
+  };
+
+  it.each([
+    ['2027-01-15T14:00:00', 'Etc/UTC', '2027-01-15T14:00:00Z'],
+    ['2027-07-15T13:00:00', 'Etc/UTC', '2027-07-15T13:00:00Z'],
+    ['2027-01-15T15:00:00', 'Europe/Berlin', '2027-01-15T14:00:00Z'],
+    ['2027-07-15T15:00:00', 'Europe/Berlin', '2027-07-15T13:00:00Z'],
+    ['2027-01-15T15:00:00', null, '2027-01-15T14:00:00Z'],
+    ['2027-07-15T15:00:00', null, '2027-07-15T13:00:00Z'],
+    ['2027-07-15T15:00:00', 'W. Europe Standard Time', '2027-07-15T13:00:00Z'],
+    ['2027-07-15T13:00:00Z', null, '2027-07-15T13:00:00Z'],
+    ['2027-07-15T15:00:00+02:00', null, '2027-07-15T13:00:00Z'],
+  ])('resolves %s in %s to the correct instant', (due, timeZone, expected) => {
+    const task = {
+      due,
+      timeZone,
+      start: null,
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, trigger, 'Europe/Berlin'))
+      .toBe(Date.parse(expected));
+  });
+
+  it('applies the alert offset to the absolute due time', () => {
+    const task = {
+      due: '2027-07-15T13:00:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      ...trigger,
+      offset: '-PT15M',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-07-15T12:45:00Z'));
+  });
+
+  it('resolves start-relative alerts in the task time zone', () => {
+    const task = {
+      start: '2027-07-15T14:00:00',
+      due: '2027-07-15T15:00:00',
+      timeZone: 'Europe/Berlin',
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      ...trigger,
+      relativeTo: 'start',
+      offset: '-PT15M',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-07-15T11:45:00Z'));
+  });
+
+  it('does not convert an absolute trigger', () => {
+    const task = {
+      due: '2027-07-15T15:00:00',
+      timeZone: 'Europe/Berlin',
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      '@type': 'AbsoluteTrigger',
+      when: '2027-07-15T10:00:00Z',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-07-15T10:00:00Z'));
+  });
+});
+
+describe('task alerts across browser DST transitions', () => {
+  it('preserves UTC wall-clock fields during a browser DST gap', () => {
+    const task = {
+      due: '2027-03-28T02:30:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    } as CalendarTask;
+
+    expect(computeTaskFireTime(task, {
+      '@type': 'OffsetTrigger',
+      offset: 'PT0S',
+      relativeTo: 'end',
+    }, 'Europe/Berlin'))
+      .toBe(Date.parse('2027-03-28T02:30:00Z'));
+  });
+});
+
+// "1 day before" is a calendar day in the event's zone, as event ends are: on
+// the day after a clock change it fired an hour off. (#2126)
+describe('an alert days before an event across a clock change', () => {
+  // Berlin goes from CET to CEST at 2:00 on 29 March 2026.
+  const event = {
+    id: 'e1', start: '2026-03-29T09:00:00', utcStart: '2026-03-29T07:00:00Z', timeZone: 'Europe/Berlin', duration: 'PT1H',
+  } as unknown as CalendarEvent;
+  const before = (offset: string) => ({ '@type': 'OffsetTrigger', offset, relativeTo: 'start' }) as const;
+
+  it('fires at the same wall-clock time the day before', () => {
+    // 9:00 CET on 28 March = 08:00 UTC, 23 hours earlier, not 24.
+    expect(new Date(computeFireTime(event, before('-P1D'))!).toISOString()).toBe('2026-03-28T08:00:00.000Z');
+    expect(new Date(computeFireTime(event, before('-P1DT1H'))!).toISOString()).toBe('2026-03-28T07:00:00.000Z');
+  });
+
+  it('keeps hours and minutes as elapsed time', () => {
+    expect(new Date(computeFireTime(event, before('-PT24H'))!).toISOString()).toBe('2026-03-28T07:00:00.000Z');
+    expect(new Date(computeFireTime(event, before('-PT15M'))!).toISOString()).toBe('2026-03-29T06:45:00.000Z');
+  });
+});

@@ -1,29 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getPluginBundle, getPlugin, getPluginSignature, isBundleMismatch } from '@/lib/admin/plugin-registry';
-import { getDevPlugin, readDevBundle } from '@/lib/admin/plugin-dev';
-import { signBytes, signPrivilegedFrameBundle } from '@/lib/admin/plugin-signing';
-import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
+import { isBundleMismatch } from '@/lib/admin/plugin-registry';
+import { frameSignatures, getPluginSignature } from '@/lib/admin/plugin-bundle-signatures';
+import { signBytes, isSigningKeyMismatch } from '@/lib/admin/plugin-signing';
+import { servedBundle } from '@/lib/admin/plugin-bundle-serving';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
-import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
 import { FRAME_SIGNATURE_HEADER } from '@/lib/plugin-sandbox/protocol';
+import { ALG_ED25519 } from '@/lib/pqc/ids';
 
 async function safeSign(code: string): Promise<string | null> {
   try { return await signBytes(code); } catch { return null; }
 }
 
 /**
- * Whether the browser runs this plugin in a privileged frame at all
- * (lib/plugin-sandbox/tier.ts): the tier and the crypto:full permission. A
- * plugin it refuses there gets no frame signature either, so its code never
- * runs on the plugin origin, next to what the privileged plugins keep.
+ * The Ed25519 frame signature, for frames of older versions. Only for code
+ * whose install signature holds (frameSignatures); without it a frame on the
+ * plugin origin refuses the bundle, so a failure here is not fatal to the route.
  */
-function runsPrivileged(plugin: { tier?: string; permissions?: unknown }): boolean {
-  return plugin.tier === 'privileged' && Array.isArray(plugin.permissions) && plugin.permissions.includes('crypto:full');
-}
-
-/** Without it a frame on the plugin origin refuses the bundle, so a failure here is not fatal to the route. */
-async function safeSignForFrame(code: string): Promise<string | null> {
-  try { return await signPrivilegedFrameBundle(code); } catch { return null; }
+async function frameHeader(plugin: Parameters<typeof frameSignatures>[0], code: string, trusted: boolean): Promise<string | null> {
+  try {
+    return (await frameSignatures(plugin, code, { trusted, hybrid: false })).find((s) => s.alg === ALG_ED25519)?.signature ?? null;
+  } catch (error) {
+    if (isSigningKeyMismatch(error)) throw error;
+    return null;
+  }
 }
 
 /**
@@ -31,57 +30,33 @@ async function safeSignForFrame(code: string): Promise<string | null> {
  *
  * Serves bundles to signed-in users so the client-side plugin loader can fetch them.
  * Only serves plugins that exist in the registry and are enabled.
+ *
+ * The Ed25519 signatures travel in headers (X-Bundle-Signature and, for
+ * privileged plugins, X-Bundle-Frame-Signature). The hybrid ones are too
+ * large for a header and come from ./signature.
  */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  // Bundles are delivered to signed-in users only, like the plugin list
-  // that names them (/api/plugins).
-  if (!(await canSeeInstanceDetails(request))) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
   try {
     const { id } = await params;
+    const served = await servedBundle(request, id);
+    if (served.kind === 'refused') return served.response;
+    const { code, plugin } = served;
 
-    // Validate ID format to prevent path traversal
-    if (!/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(id)) {
-      return NextResponse.json({ error: 'Invalid plugin ID' }, { status: 400 });
-    }
-
-    const refused = devicePolicyPluginRefusal(id);
-    if (refused) return refused;
-
-    // Dev plugins are read (and optionally bundled) straight from disk and
-    // served with no caching so every refresh picks up the latest source.
-    const devEntry = await getDevPlugin(id);
-    if (devEntry) {
-      const code = await readDevBundle(devEntry);
+    if (served.kind === 'dev') {
       const signature = await safeSign(code);
       const headers: Record<string, string> = {
         'Content-Type': 'application/javascript; charset=utf-8',
         'Cache-Control': 'no-store',
-        'ETag': `"${devEntry.plugin.bundleHash}"`,
+        'ETag': `"${plugin.bundleHash}"`,
         'Content-Length': String(Buffer.byteLength(code, 'utf-8')),
       };
       if (signature) headers['X-Bundle-Signature'] = signature;
-      const frameSignature = runsPrivileged(devEntry.plugin) ? await safeSignForFrame(code) : null;
+      const frameSignature = await frameHeader(plugin, code, true);
       if (frameSignature) headers[FRAME_SIGNATURE_HEADER] = frameSignature;
       return new NextResponse(code, { headers });
-    }
-
-    const plugin = await getPlugin(id);
-    if (!plugin) {
-      return NextResponse.json({ error: 'Plugin not found' }, { status: 404 });
-    }
-
-    if (!plugin.enabled) {
-      return NextResponse.json({ error: 'Plugin is disabled' }, { status: 403 });
-    }
-
-    const code = await getPluginBundle(id, plugin.bundleHash);
-    if (!code) {
-      return NextResponse.json({ error: 'Bundle not found' }, { status: 404 });
     }
 
     // Use the registry's bundleHash as the ETag so the browser can revalidate
@@ -98,7 +73,7 @@ export async function GET(
     if (signature) headers['X-Bundle-Signature'] = signature;
     // What a frame on the plugin origin checks before it runs the bundle
     // (lib/plugin-sandbox/protocol.ts). For privileged plugins only.
-    const frameSignature = runsPrivileged(plugin) ? await safeSignForFrame(code) : null;
+    const frameSignature = await frameHeader(plugin, code, false);
     if (frameSignature) headers[FRAME_SIGNATURE_HEADER] = frameSignature;
 
     if (etag && request.headers.get('if-none-match') === etag) {
@@ -111,6 +86,13 @@ export async function GET(
     // Logged where it was found. 409 on every replica alike.
     if (isBundleMismatch(error)) {
       return NextResponse.json({ error: (error as Error).message }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+    }
+    // Before the store's outage: a key mismatch is one by name, and its own text says what to do.
+    if (isSigningKeyMismatch(error)) {
+      return NextResponse.json(
+        { error: 'This instance signs plugins with different keys than the other instances; ask the administrator to give them the same keys.' },
+        { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+      );
     }
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;

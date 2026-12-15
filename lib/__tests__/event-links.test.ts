@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   findMeetingLink,
+  isMapsProvider,
   isMeetingLabel,
   locationAction,
+  MAPS_PROVIDERS,
   mapsUrl,
   meetingProviderOf,
   primaryLocationName,
   unwrapSafeLink,
+  type MapsProvider,
 } from '../event-links';
 
 /**
@@ -120,8 +123,34 @@ describe('locationAction', () => {
 });
 
 describe('mapsUrl', () => {
+  const address = '12 rue de la Paix,\n75002 Paris';
+  const query = '12%20rue%20de%20la%20Paix%2C%2075002%20Paris';
+
   it('builds a Google Maps search, collapsing line breaks', () => {
-    expect(mapsUrl('12 rue de la Paix,\n75002 Paris')).toBe('https://www.google.com/maps/search/?api=1&query=12%20rue%20de%20la%20Paix%2C%2075002%20Paris');
+    expect(mapsUrl(address, 'google')).toBe(`https://www.google.com/maps/search/?api=1&query=${query}`);
+  });
+
+  it('builds an OpenStreetMap search', () => {
+    expect(mapsUrl(address, 'openstreetmap')).toBe(`https://www.openstreetmap.org/search?query=${query}`);
+  });
+
+  it('builds a cartes.app search', () => {
+    expect(mapsUrl(address, 'cartes')).toBe(`https://cartes.app/?q=${query}`);
+  });
+
+  it('keeps characters that would end the query inside it', () => {
+    expect(mapsUrl('Café & Co #2?', 'cartes')).toBe('https://cartes.app/?q=Caf%C3%A9%20%26%20Co%20%232%3F');
+  });
+
+  it('falls back to Google Maps for a provider it does not know', () => {
+    expect(mapsUrl(address, 'bing' as MapsProvider)).toBe(`https://www.google.com/maps/search/?api=1&query=${query}`);
+  });
+});
+
+describe('isMapsProvider', () => {
+  it('accepts the listed services only', () => {
+    for (const provider of MAPS_PROVIDERS) expect(isMapsProvider(provider)).toBe(true);
+    for (const value of ['bing', '', null, undefined, 1]) expect(isMapsProvider(value)).toBe(false);
   });
 });
 

@@ -86,7 +86,10 @@ export function hasAlignedAuthenticationPass(auth: AuthenticationResults | undef
 
 function domainOf(address: string): string | undefined {
   const domain = address.slice(address.lastIndexOf('@') + 1).trim().toLowerCase().replace(/\.$/, '');
-  return /^[^\s<>@]+\.[^\s<>@]+$/.test(domain) ? domain : undefined;
+  // A dot with something on both sides, and nothing that can't be in a
+  // domain; two checks, as one pattern splits a long name at every dot.
+  const dot = domain.indexOf('.', 1);
+  return /^[^\s<>@]+$/.test(domain) && dot > 0 && dot < domain.length - 1 ? domain : undefined;
 }
 
 /**
@@ -208,6 +211,28 @@ function receivedByAuthservHost(received: string, results: string | undefined): 
 }
 
 /**
+ * A header value with each comment, nested ones included, replaced by a
+ * space. A bracket without its partner stays, with what follows it. One pass:
+ * the line's length decides the cost, not how deep its comments nest.
+ */
+function withoutComments(value: string): string {
+  const out: string[] = [];
+  const opened: number[] = [];
+  for (const ch of value) {
+    if (ch === '(') {
+      opened.push(out.length);
+      out.push(ch);
+    } else if (ch === ')' && opened.length > 0) {
+      out.length = opened.pop() as number;
+      out.push(' ');
+    } else {
+      out.push(ch);
+    }
+  }
+  return out.join('');
+}
+
+/**
  * What a Received line says of itself, with its comments and its date left
  * out (a HELO name, a reverse DNS name or an ASN name in a comment can spell
  * anything): whether it has a `from` clause, which a server writes when it
@@ -216,11 +241,7 @@ function receivedByAuthservHost(received: string, results: string | undefined): 
  */
 function receivedClauses(value: string): { from: boolean; by?: string } {
   const end = value.lastIndexOf(';');
-  let text = end >= 0 ? value.slice(0, end) : value;
-  for (let previous = ''; previous !== text;) {
-    previous = text;
-    text = text.replace(/\([^()]*\)/g, ' ');
-  }
+  const text = withoutComments(end >= 0 ? value.slice(0, end) : value);
   const by = /(?:^|\s)by\s+([^\s;]+)/i.exec(text)?.[1];
   return {
     from: /^\s*from\s/i.test(text),
@@ -679,52 +700,6 @@ export function parseSpamScore(header: string): { score: number; status: string 
 }
 
 /**
- * Parse Received headers to extract mail routing path
- */
-interface ReceivedHeaderInfo {
-  from: string;
-  by: string;
-  timestamp?: string;
-  protocol?: string;
-  id?: string;
-}
-
-export function parseReceivedHeaders(headers: string[]): ReceivedHeaderInfo[] {
-  const path: ReceivedHeaderInfo[] = [];
-
-  for (const header of headers) {
-    const fromMatch = header.match(/from\s+([^\s]+)(?:\s+\([^)]+\))?/);
-    const byMatch = header.match(/by\s+([^\s]+)/);
-    const dateMatch = header.match(/;\s+(.+)$/);
-    const protoMatch = header.match(/with\s+(\w+)/);
-    const idMatch = header.match(/id\s+([^\s;]+)/);
-
-    if (fromMatch || byMatch) {
-      path.push({
-        from: fromMatch?.[1] || 'unknown',
-        by: byMatch?.[1] || 'unknown',
-        timestamp: dateMatch?.[1],
-        protocol: protoMatch?.[1],
-        id: idMatch?.[1]
-      });
-    }
-  }
-
-  return path;
-}
-
-/**
- * Format bytes to human readable size
- */
-export function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-}
-
-/**
  * Get security status color and icon based on result
  */
 export function getSecurityStatus(result?: string): {
@@ -784,6 +759,40 @@ export function parseSpamLLM(header: string): { verdict: string; explanation: st
     };
   }
   return null;
+}
+
+/**
+ * Parse X-Spam-AI, the AI verdict header of current Stalwart releases, into the
+ * same verdict and explanation as X-Spam-LLM. Format:
+ * "phishing; p=0.93; confidence=0.88; model=qwen3-8b; tier=1", optionally with
+ * reason="..." at the end. The verdict is the category ("Unsolicited sales");
+ * the explanation is the reason, or empty. A failed lookup
+ * ('error; tier=1; error="..."') gives no verdict.
+ */
+export function parseSpamAI(header: string): { verdict: string; explanation: string } | null {
+  const parts = header.replace(/\r?\n/g, '').split(';').map((part) => part.trim());
+  const category = (parts[0] ?? '').toLowerCase();
+  if (!/^[\w.:/@+-]+$/.test(category) || category === 'error') return null;
+  const reason = parts.find((part) => /^reason=/i.test(part));
+  const words = category.replace(/_/g, ' ');
+  return {
+    verdict: words.charAt(0).toUpperCase() + words.slice(1),
+    explanation: reason ? reason.slice(7).replace(/^"|"$/g, '').replace(/\s+/g, ' ').trim() : '',
+  };
+}
+
+const AI_VERDICTS_OK = new Set(['LEGITIMATE', 'TRANSACTIONAL', 'NEWSLETTER']);
+const AI_VERDICTS_SPAM = new Set(['SPAM', 'PHISHING', 'MALWARE', 'BULK SPAM']);
+
+/**
+ * How to colour an AI verdict: X-Spam-LLM's LEGITIMATE / SPAM / SUSPICIOUS,
+ * and the default categories of X-Spam-AI. Anything else is a warning.
+ */
+export function spamVerdictTone(verdict: string): 'ok' | 'spam' | 'warning' {
+  const key = verdict.toUpperCase();
+  if (AI_VERDICTS_OK.has(key)) return 'ok';
+  if (AI_VERDICTS_SPAM.has(key)) return 'spam';
+  return 'warning';
 }
 
 /**

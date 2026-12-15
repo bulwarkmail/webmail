@@ -128,7 +128,7 @@ describe('Delete on the open message', () => {
 
 describe('Delete on a selection', () => {
   it('destroys it, after the confirm, with "Delete permanently"', async () => {
-    const { bulkDeleteIsPermanent, shouldConfirmBulkDelete } = await import('@/stores/email-store');
+    const { bulkDeleteIsPermanent, shouldConfirmBulkDelete } = await import('@/stores/email/deletes');
     useSettingsStore.setState({ deleteAction: 'permanent', confirmBulkDelete: false } as never);
     expect(bulkDeleteIsPermanent({ role: 'inbox' })).toBe(true);
     expect(shouldConfirmBulkDelete({ role: 'inbox' })).toBe(true);

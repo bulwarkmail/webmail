@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 
 interface MoveButtonsProps {
   /** The item's place in the list and the list's length. */

@@ -3,11 +3,11 @@ import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
 import { getPluginRegistry, getThemeRegistry } from '@/lib/admin/plugin-registry';
 import { listDevPlugins } from '@/lib/admin/plugin-dev';
 import { configManager } from '@/lib/admin/config-manager';
-import { logger } from '@/lib/logger';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
 import { pluginAllowedInMode } from '@/lib/outgoing-hosts';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
+import { internalServerError } from '@/lib/api/responses';
 
 /**
  * GET /api/plugins - Public endpoint for clients to discover server-managed plugins & themes
@@ -74,7 +74,8 @@ export async function GET(request: NextRequest) {
       // missing from the list counts as removed by the admin, and the client then
       // deletes its bundle, its data and its connected accounts. Tightening a policy
       // must not destroy anything, and loosening it again brings all of it back.
-      ...(pluginRefusedByDevicePolicy(p.id) ? { refused: true } : {}),
+      // A registry entry of the wrong shape (getPluginRegistry) is refused the same way.
+      ...(pluginRefusedByDevicePolicy(p.id) || p.damaged ? { refused: true } : {}),
       // Surface so clients can enforce api.http.fetch origin allowlists.
       httpOrigins: p.httpOrigins,
       // Surface so clients can enforce api.http.post path allowlists.
@@ -111,7 +112,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;
-    logger.error('Plugin list error', { error: error instanceof Error ? error.message : 'Unknown error' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('Plugin list error', error);
   }
 }

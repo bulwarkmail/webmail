@@ -18,6 +18,7 @@ function shorten(text: string): string {
  */
 export function formatAuditActor(actor: AuditActor | null | undefined): string {
   if (!actor) return '';
+  if (actor.delegated) return actor.name ? actor.name + ' (delegated)' : 'Delegated administrator';
   if (actor.name) return actor.name;
   return actor.via === 'password' ? 'Admin password' : '';
 }
@@ -30,10 +31,26 @@ export function formatAuditActor(actor: AuditActor | null | undefined): string {
 export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'admin.login': 'Signed in',
   'admin.logout': 'Signed out',
+  'admin.sessions_revoked': 'Administrator sessions ended',
+  'admin.delegation': 'Delegated administrator access changed',
+  'policy.preview': 'Saved policy opened for comparison',
   'admin.login_failed': 'Sign-in failed',
   'admin.login_blocked': 'Sign-in blocked',
   'admin.change-password': 'Password changed',
   'admin.oauth_setup': 'OAuth set up with Stalwart',
+  'case.list': 'Case directory viewed',
+  'case.view': 'Case record viewed',
+  'admin.access_window': 'Delegated sign-in outside scheduled hours',
+  'case.change_requested': 'Case record change requested',
+  'retention.draft_requested': 'Retention preview save requested',
+  'case.change': 'Case record changed',
+  'retention.draft': 'Retention preview rules saved',
+  'retention.preview': 'Retention metadata preview',
+  'roles.review': 'Delegated access review completed',
+  'roles.report': 'Delegated access report viewed',
+  'roles.export': 'Delegated access report exported',
+  'audit.export': 'Audit log export',
+  'setup.finish': 'Setup finished',
   'config.update': 'Settings changed',
   'config.revert': 'Setting reset',
   'policy.update': 'User policy changed',
@@ -44,6 +61,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'plugin.install': 'Plugin installed',
   'plugin.update': 'Plugin updated',
   'plugin.rollback': 'Plugin rolled back',
+  'plugin.sign-as-installed': 'Plugins signed as installed',
   'plugin.delete': 'Plugin removed',
   'plugin.approval': 'Plugin approved',
   'plugin.approval.revoke': 'Plugin approval withdrawn',
@@ -51,13 +69,20 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'theme.update': 'Theme updated',
   'theme.rollback': 'Theme rolled back',
   'theme.delete': 'Theme removed',
+  'marketplace.install_theme': 'Theme installed from directory',
+  'marketplace.update_theme': 'Theme updated from directory',
+  'marketplace.install_plugin': 'Plugin installed from directory',
+  'marketplace.update_plugin': 'Plugin updated from directory',
   'license.install': 'Licence installed',
   'license.activate': 'Licence activated',
   'license.remove': 'Licence removed',
   'license.set-sync': 'Licence sync changed',
+  'license.sync-now': 'Licence sync',
+  'license.support': 'Support request',
   'telemetry.set-consent': 'Usage stats changed',
   'telemetry.set-errors-consent': 'Error counts changed',
   'telemetry.set-endpoint': 'Usage stats address changed',
+  'telemetry.send-now': 'Usage stats submission',
   'device.wipe.request': 'Device wipe requested',
   'device.wipe.confirm': 'Device wipe confirmed',
   'device.wipe.cancel': 'Device wipe cancelled',
@@ -66,7 +91,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
 
 /** The readable name of an audit action; an unknown one keeps its id. */
 export function auditActionLabel(action: string): string {
-  return AUDIT_ACTION_LABELS[action] ?? action;
+  return Object.hasOwn(AUDIT_ACTION_LABELS, action) ? AUDIT_ACTION_LABELS[action] : action;
 }
 
 const REASONS: Readonly<Record<string, string>> = {
@@ -76,9 +101,13 @@ const REASONS: Readonly<Record<string, string>> = {
 /** One line for an audit entry's detail; empty when it has none. */
 export function formatAuditDetail(detail: Record<string, unknown> | null | undefined): string {
   if (!detail || Object.keys(detail).length === 0) return '';
-  if (detail.reason) return REASONS[String(detail.reason)] ?? String(detail.reason).replace(/_/g, ' ');
+  if (detail.reason) {
+    const reason = String(detail.reason);
+    return Object.hasOwn(REASONS, reason) ? REASONS[reason] : reason.replace(/_/g, ' ');
+  }
   // A sign-in through a mail account: what let the account in.
   if (detail.method === 'stalwart') {
+    if (detail.delegated) return detail.via === 'group' ? 'Delegated group' : 'Delegated account';
     if (detail.via === 'group') return shorten(`Admin group ${show(detail.group)}`);
     return detail.via === 'account_list' ? 'Admin account' : 'Stalwart admin';
   }
@@ -91,6 +120,10 @@ export function formatAuditDetail(detail: Record<string, unknown> | null | undef
     return shorten(detail.changes.map((c: { key?: unknown }) => String(c?.key)).join(', '));
   }
   if (detail.restrictionCount !== undefined) return `${detail.restrictionCount} restriction(s)`;
+  // plugin.sign-as-installed: the plugins and versions (the entry keeps their code hashes too).
+  if (Array.isArray(detail.plugins)) {
+    return shorten(detail.plugins.map((p: { id?: unknown; version?: unknown }) => `${String(p?.id)} ${String(p?.version)}`).join(', '));
+  }
   // Anything else: its fields as "name: value", not the raw entry.
   return shorten(Object.entries(detail).map(([name, value]) => `${name}: ${show(value)}`).join(', '));
 }

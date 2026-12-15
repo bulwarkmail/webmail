@@ -27,8 +27,8 @@ import {
   type BusySpan,
   type GridSpan,
 } from "@/lib/scheduling-assistant";
-import { cn } from "@/lib/utils";
-import { loadAttendeeDirectory } from "./participant-availability";
+import { cn } from "@/lib/cn";
+import { resolveAttendees } from "./participant-availability";
 import { suggestTimes, visibleCalendarOwners, type NotCheckedReason, type SuggestionOutcome } from "./find-a-time";
 import { FreeBusyShareButton } from "./free-busy-share-button";
 
@@ -66,25 +66,11 @@ export async function loadScheduleRows(
   client: IJMAPClient,
   input: { attendees: SchedulingAttendee[]; start: Date; end: Date; visibleOwners: Set<string> },
 ): Promise<ScheduleOutcome> {
-  const directory = await loadAttendeeDirectory(client);
-  const own = client.getUsername()?.trim().toLowerCase() ?? "";
-  const ownId = directory.byEmail.get(own)?.id ?? client.getAccountId();
-  const seen = new Set<string>([own]);
-  const people: Array<{ email: string; name: string; optional: boolean; id?: string; reason?: NotCheckedReason }> = [];
-  let directoryQueriesOff = false;
-  for (const a of input.attendees) {
-    const email = a.email.trim().toLowerCase();
-    if (!email || seen.has(email)) continue;
-    seen.add(email);
-    const optional = !!a.optional;
-    const principal = directory.byEmail.get(email);
-    if (principal) people.push({ email, name: a.name, optional, id: principal.id });
-    else if (directory.complete) people.push({ email, name: a.name, optional, reason: "external" });
-    else {
-      if (directory.directoryQueriesOff) directoryQueriesOff = true;
-      people.push({ email, name: a.name, optional, reason: "not_found" });
-    }
-  }
+  const resolved = await resolveAttendees(client, input.attendees);
+  const { own, ownId, directoryQueriesOff } = resolved;
+  const people = resolved.people.map((p) => ({
+    email: p.email, name: p.attendee.name, optional: !!p.attendee.optional, id: p.id, reason: p.reason as NotCheckedReason | undefined,
+  }));
 
   const ids = [ownId, ...people.flatMap((p) => (p.id ? [p.id] : []))];
   const answers = await lookUpAvailability(client, ids, input.start, input.end);

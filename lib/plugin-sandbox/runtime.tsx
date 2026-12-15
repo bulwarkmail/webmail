@@ -27,7 +27,7 @@ import type {
   SlotInit,
   RegionalSnapshot,
 } from './protocol';
-import { BUNDLE_KEY_META, FRAME_BUNDLE_SIGNATURE_PREFIX, HOST_ORIGIN_META } from './protocol';
+import { BUNDLE_KEY_META, HOST_ORIGIN_META } from './protocol';
 import { themeSnapshotToCSS, type ThemeSnapshot } from './host-theme';
 import { backgroundReactDom, backgroundUiKit } from './ui-kit/background-kit';
 import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent } from './ui-kit/floating-dropdown-bridge';
@@ -42,6 +42,7 @@ import type {
 import { AddressBook, ContactCard } from '../jmap/types';
 import { withAssistantRuntime } from './assistant/runtime';
 import { DEFAULT_API_TIMEOUT_MS, NETWORK_API_TIMEOUT_MS } from './api-timeouts';
+import { apiErrorFromHost, apiTimeoutError } from './api-errors';
 import { EncryptionAtRestConfig, PublicKeyInput } from '@/stores/account-security-store';
 
 // ─── Module-scope state ──────────────────────────────────────
@@ -382,7 +383,7 @@ function callApi(method: string, args: unknown[], timeoutMs: number = DEFAULT_AP
         const entry = pendingApi.get(id);
         if (!entry) return;
         pendingApi.delete(id);
-        entry.reject(new Error(`API call ${method} timed out after ${Math.round(timeoutMs / 1000)}s`));
+        entry.reject(apiTimeoutError(method, timeoutMs));
       }, timeoutMs);
     }
   });
@@ -725,13 +726,19 @@ function buildCoreApi(manifest: PluginManifest) {
       /** Upload bytes to the mail server (email:blob-write); pass the blob id to a composer's onAttach. */
       uploadBlob: (content: Uint8Array, name: string, type: string) =>
         callApi('jmap.uploadBlob', [content, name, type]) as Promise<{ blobId: string; size: number; type: string; }>,
-      /** Submit a fully-formed raw RFC822 message (already signed/encrypted). */
+      /**
+       * Submit a fully-formed raw RFC822 message (already signed/encrypted).
+       * Rejects with an error named SendUnconfirmedError (code
+       * 'send_unconfirmed') when the answer was lost and the message may have
+       * gone out: don't send it again. A second send of the same Message-ID
+       * is refused that way until the server shows the first didn't arrive.
+       */
       sendRaw: (
         rawBytes: ArrayBuffer | ArrayBufferView,
         identityId: string,
         opts?: { delayedUntil?: string; envelopeRecipients?: string[] },
       ) => callApi('jmap.sendRaw', [rawBytes, identityId, opts]),
-      /** Submit without putting in sent box a fully-formed raw RFC822 message (already signed/encrypted). */
+      /** Submit without putting in sent box a fully-formed raw RFC822 message (already signed/encrypted). Unconfirmed as with sendRaw. */
       submitRaw: (
         rawBytes: ArrayBuffer | ArrayBufferView,
         identityId: string,
@@ -1405,6 +1412,13 @@ function buildCoreApi(manifest: PluginManifest) {
     // (identity:read); change one with identity:write.
     identities: {
       /**
+       * Reload the identities from the mail server, after the plugin added
+       * an address to the account, so the composer offers it right away.
+       * Resolves to the same list as api.user.getIdentities(). Needs
+       * identity:read; at most 10 calls a minute.
+       */
+      refresh: () => callApi('identities.refresh', [], NETWORK_API_TIMEOUT_MS),
+      /**
        * Change the name, reply-to addresses or signatures of one identity.
        * The address can't be changed. An HTML signature is sanitised like
        * one typed into Settings. Resolves to the identity as changed, or null
@@ -1567,12 +1581,12 @@ function evaluateBundle(code: string, api: ReturnType<typeof buildPluginApi> | n
       code,
     ) as (...args: unknown[]) => void;
   } catch (err) {
-    throw new Error(`Bundle parse error: ${(err as Error).message}`);
+    throw new Error(`Bundle parse error: ${(err as Error).message}`, { cause: err });
   }
   try {
     fn(mod, mod.exports, requireShim, React, renderer?.ReactDOM ?? backgroundReactDom, ReactJSXRuntime, console);
   } catch (err) {
-    throw new Error(`Bundle evaluation threw: ${(err as Error).message}`);
+    throw new Error(`Bundle evaluation threw: ${(err as Error).message}`, { cause: err });
   }
   const exports = (mod.exports?.default ?? mod.exports) as PluginExports;
   if (!exports || typeof exports !== 'object') {
@@ -1767,7 +1781,12 @@ async function handleInit(payload: InitPayload): Promise<void> {
   try {
     // On the plugin origin the page that frames us is the one thing this
     // origin is kept apart from, so its word is not enough for what runs here.
-    if (hostOriginOfDocument() !== null) await assertBundleSigned(payload.code, payload.codeSignature);
+    if (hostOriginOfDocument() !== null) {
+      // Loaded only in frames on the plugin origin, with the verifier behind it.
+      const { assertBundleSigned } = await import('./frame-bundle-check');
+      const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
+      await assertBundleSigned(payload.code, payload.codeSignatures, key, { id: payload.pluginId, version: payload.manifest.version });
+    }
     if (payload.mode === 'background') {
       await bootBackground(payload);
     } else {
@@ -1776,32 +1795,6 @@ async function handleInit(payload: InitPayload): Promise<void> {
   } catch (err) {
     sendToHost({ type: 'init-error', error: (err as Error).message ?? String(err) });
   }
-}
-
-function base64Bytes(value: string): Uint8Array<ArrayBuffer> {
-  const bin = atob(value);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-/**
- * Throws unless `signature` is the server's over this bundle, for a
- * privileged frame (FRAME_BUNDLE_SIGNATURE_PREFIX). The key is the one the
- * server wrote into this document, not one the host page names.
- */
-async function assertBundleSigned(code: string, signature: string | undefined): Promise<void> {
-  const key = document.querySelector(`meta[name="${BUNDLE_KEY_META}"]`)?.getAttribute('content');
-  if (!key || !signature) throw new Error('A frame on the plugin origin only runs a bundle the server signed for it, and none was given');
-  let signed: boolean;
-  try {
-    const publicKey = await crypto.subtle.importKey('raw', base64Bytes(key), { name: 'Ed25519' }, false, ['verify']);
-    const data = new TextEncoder().encode(FRAME_BUNDLE_SIGNATURE_PREFIX + code);
-    signed = await crypto.subtle.verify({ name: 'Ed25519' }, publicKey, base64Bytes(signature), data);
-  } catch {
-    throw new Error('This browser cannot check the signature of a plugin bundle (Ed25519)');
-  }
-  if (!signed) throw new Error('The plugin bundle is not the one the server signed for a privileged frame');
 }
 
 // ─── Host message handler ────────────────────────────────────
@@ -1827,7 +1820,7 @@ function handleHostMessage(ev: MessageEvent): void {
       if (!pending) return;
       pendingApi.delete(msg.id);
       if (msg.ok) pending.resolve(msg.result);
-      else pending.reject(new Error(msg.error ?? 'api error'));
+      else pending.reject(apiErrorFromHost(msg));
       break;
     }
 

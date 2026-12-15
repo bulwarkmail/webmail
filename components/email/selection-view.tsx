@@ -6,7 +6,7 @@ import { ChevronDown, CheckSquare, MoreVertical } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, MenuShortcut } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { TagPicker } from "./tag-picker";
 import type { MessageActionEntry, MessageActionKey } from "./message-actions";
 import type { TagScope } from "@/hooks/use-account-tags";

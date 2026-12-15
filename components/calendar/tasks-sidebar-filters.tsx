@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Circle, CheckCircle2, ListCheck, ClockExclamation } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { CalendarTask } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { filterTasksForList } from "@/components/calendar/task-list-view";

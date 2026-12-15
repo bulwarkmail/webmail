@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Schat hoeveel accounts worden beïnvloed",
+    "description": "Voer per regel één account in, gevolgd door de adressen van de bijbehorende groepen. Scheid de adressen met spaties of komma’s. Gebruik maximaal 5.000 regels en 512 KiB tekst. Bulwark controleert alleen deze steekproef in je browser. De steekproef wordt gewist als je dit onderdeel sluit.",
+    "sample": "Account- en groepsadressen",
+    "estimate": "Impact inschatten",
+    "clear": "Steekproef wissen",
+    "cancel": "Annuleren",
+    "failed": "De impact kon niet worden berekend. Controleer de steekproef en probeer het opnieuw.",
+    "limit": "Gebruik maximaal 5.000 regels en 512 KiB tekst.",
+    "duplicate": "Het account op regel {line} komt meermaals voor. Zet alle groepen van dit account op één regel.",
+    "invalid": "Controleer de adressen op regel {line}. Elke regel moet een accountadres bevatten en mag maximaal 4.096 tekens lang zijn.",
+    "empty": "Voer minstens één account in.",
+    "result": "De geldende instellingen zouden veranderen voor {affected} van de {total} accounts in deze steekproef."
+  },
+  "guest_schedule": {
+    "loading": "Laden…",
+    "duration": "{minutes} min. Tijden worden weergegeven in de tijdzone {zone}.",
+    "poll": "Datumprikker voor een vergadering",
+    "closed": "De stemming is gesloten.",
+    "unavailable": "De peiling is niet beschikbaar. Controleer je uitnodiging of probeer het later opnieuw.",
+    "deadline": "Stemmen kan tot {date}",
+    "saved": "Je stem is opgeslagen. Je kunt je stem wijzigen tot de stemming sluit.",
+    "failed": "Je stem kon niet worden opgeslagen. Controleer of de peiling nog open is.",
+    "yes": "Beschikbaar",
+    "prefer": "Voorkeur",
+    "no": "Niet beschikbaar",
+    "save": "Stem opslaan",
+    "booking": "Afspraakverzoek",
+    "inactive": "Dit verzoek is niet meer actief. Gebruik de oorspronkelijke link of neem contact op met de organisator.",
+    "limit": "Het maximale aantal verzoeken is bereikt. Probeer het later opnieuw.",
+    "conflict": "Het tijdstip of het verzoek is gewijzigd. Vernieuw de pagina om de huidige opties te bekijken.",
+    "invalid": "Controleer je e-mailadres en het tijdstip.",
+    "paused": "De pagina of het verzoek is niet beschikbaar. Bewaar deze link en vraag de organisator de boekingspagina’s te vernieuwen.",
+    "withdrawn": "Verzoek ingetrokken.",
+    "offline": "Je verzoek kon niet worden geladen. Controleer de link en probeer het opnieuw.",
+    "approved": "Goedgekeurd door de organisator",
+    "pending": "In afwachting van goedkeuring",
+    "receipt": "Bewaar het adres van deze privépagina om je verzoek te bekijken. Iedereen met de link kan een openstaand verzoek beheren.",
+    "wait": "Wacht op de agenda-uitnodiging. Beantwoord de uitnodiging om de afspraak te wijzigen of te annuleren.",
+    "another": "Ander tijdstip kiezen",
+    "choose": "Kies het tijdstip dat je wilt aanvragen",
+    "email": "E-mailadres voor de uitnodiging",
+    "approval": "De organisator moet je verzoek goedkeuren voordat je een uitnodiging krijgt.",
+    "change": "Verzoek wijzigen",
+    "request": "Afspraak aanvragen",
+    "empty": "Er zijn geen andere tijden beschikbaar.",
+    "confirm": "Intrekking bevestigen",
+    "withdraw": "Verzoek intrekken",
+    "refresh": "Vernieuwen"
+  },
+  "booking_pages": {
+    "title": "Boekingspagina’s",
+    "error_times": "Controleer je tijden. Elke tijd moet uniek zijn, na de minimale aankondigingstijd liggen en binnen een jaar vallen.",
+    "error_changed": "Dit verzoek of deze pagina is gewijzigd. Vernieuw voordat je verdergaat.",
+    "error_unavailable": "Boekingspagina’s niet beschikbaar. Controleer je account en verbinding.",
+    "error_failed": "Boekingspagina’s konden niet worden opgeslagen of geladen. Probeer het opnieuw.",
+    "busy": "Je agenda is op dit moment bezet. Los het conflict op voordat je goedkeurt.",
+    "no_conflict": "Geen conflict gemeld. Goedkeuren werkt de gastpagina bij. Maak de uitnodiging apart aan.",
+    "availability_unknown": "Beschikbaarheid niet op te vragen. Controleer je agenda zelf voordat je de goedkeuring bevestigt.",
+    "appointment_type": "Soort afspraak",
+    "location": "Openbare locatie",
+    "time_zone": "Tijdzone",
+    "duration": "Duur in minuten",
+    "buffer": "Buffer in minuten per kant (beide afspraken tellen hun buffer op)",
+    "notice": "Minimale aankondigingstijd in minuten",
+    "advance": "Aantal dagen vooruit",
+    "start": "Begin {number}",
+    "add_time": "Tijd toevoegen",
+    "remove_time": "Laatste tijd verwijderen",
+    "publish_note": "Iedereen met de link ziet de soort afspraak, de locatie en de aangeboden tijden en kan een niet-gecontroleerd e-mailadres opgeven. Verzoeken hebben jouw goedkeuring nodig. Publiceren controleert of reserveert niets in je agenda.",
+    "back": "Terug",
+    "publish": "Pagina publiceren",
+    "new": "Nieuwe boekingspagina",
+    "refresh": "Vernieuwen",
+    "refresh_note": "Vernieuw je pagina’s minstens elke 30 dagen om verzoeken te blijven ontvangen. Wijzigingen in de toegangsregels van de agenda kunnen gastlinks ook pauzeren tot je vernieuwt.",
+    "empty": "Nog geen pagina’s. Publiceer vaste tijden die gasten kunnen aanvragen.",
+    "limit": "Verwijder een gepauzeerde pagina om een nieuwe te maken. Je limiet is tien pagina’s.",
+    "page_paused": "{title} (gepauzeerd)",
+    "page_published": "{title} (gepubliceerd)",
+    "page_details": "{minutes} min, {zone}. Verzoeken: {count}",
+    "public_link": "Openbare link",
+    "resume": "Hervatten",
+    "pause": "Verzoeken pauzeren",
+    "confirm_delete": "Verwijderen bevestigen",
+    "delete": "Pagina verwijderen",
+    "request_pending": "{email} (wacht op goedkeuring)",
+    "request_approved": "{email} (goedgekeurd)",
+    "past": "Afspraak voorbij",
+    "confirm_approval": "Goedkeuring bevestigen",
+    "approve": "Controleren en goedkeuren",
+    "create_invitation": "Uitnodiging maken",
+    "confirm_removal": "Intrekken bevestigen",
+    "remove": "Verzoek intrekken",
+    "remove_note": "De tijd kan weer vrijkomen. Laat het de gast weten en annuleer een agenda-uitnodiging apart.",
+    "loading": "Laden…"
+  },
+  "meeting_polls": {
+    "title": "Vergaderpeilingen",
+    "error_search": "Vul gasten, duur en een toekomstige stemdeadline in voordat je zoekt.",
+    "rate_limited": "Limiet voor beschikbaarheid bereikt. Probeer het later opnieuw.",
+    "availability_unavailable": "Beschikbaarheid niet op te vragen.",
+    "no_times": "Geen tijden gevonden in de komende tien werkdagen.",
+    "not_checked": "Beschikbaarheid onbekend voor {emails}",
+    "check_again": "Controleer de beschikbaarheid opnieuw voordat je uitnodigingen verstuurt.",
+    "check_failed": "Beschikbaarheid kon niet worden gecontroleerd. Vul tijden zelf in.",
+    "error_invalid": "Kies verschillende toekomstige tijden binnen een jaar, een deadline vóór de eerste optie en maximaal 50 verschillende adressen.",
+    "error_conflict": "Controleer de status van de peiling en de limiet van 25 peilingen. Vernieuw om wijzigingen te zien.",
+    "error_unavailable": "Peilingen niet beschikbaar. Controleer je account en verbinding.",
+    "error_failed": "Peilingen niet beschikbaar. Probeer het opnieuw.",
+    "meeting_title": "Titel van de vergadering",
+    "guests": "E-mailadressen van gasten, gescheiden door komma’s",
+    "deadline": "Stemdeadline",
+    "suggest": "Tijden na de deadline voorstellen",
+    "option": "Optie {number}",
+    "create_note": "Deel na het aanmaken de stemlink van elke gast privé. Iedereen met die link kan de stem wijzigen. Er wordt geen tijd in de agenda gereserveerd.",
+    "create": "Peiling maken",
+    "new": "Nieuwe peiling",
+    "limit": "Verwijder een gesloten of geannuleerde peiling om een nieuwe te maken. Je limiet is 25 peilingen.",
+    "refresh_note": "Vernieuw je peilingen minstens elke 30 dagen om het stemmen open te houden. Wijzigingen in de toegangsregels van de agenda kunnen gastlinks ook pauzeren tot je vernieuwt.",
+    "empty": "Nog geen peilingen. Vraag gasten welke tijden hun uitkomen.",
+    "poll_open": "{title} (open)",
+    "poll_expired": "{title} (verlopen)",
+    "poll_closed": "{title} (gesloten)",
+    "poll_cancelled": "{title} (geannuleerd)",
+    "details": "{minutes} min, {zone}. Deadline {deadline}. Gestemd: {voted} van {total}",
+    "option_counts": "Beschikbaar: {available}, voorkeur: {preferred}",
+    "create_event_for": "Afspraak maken op {time}",
+    "create_event": "Afspraak maken",
+    "link_note": "Stuur elke link alleen naar de bijbehorende gast. Iedereen die de link heeft, kan voor die gast stemmen.",
+    "close": "Stemmen sluiten",
+    "cancel": "Peiling annuleren",
+    "delete": "Peiling verwijderen",
+    "confirm_close": "Sluiten bevestigen",
+    "confirm_cancel": "Annuleren bevestigen"
+  },
   "meta_description": "Zelf gehoste webmail voor e-mail, agenda, contacten en bestanden, gebouwd op JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +241,6 @@
     "reason_max": "Je bent afgemeld omdat je sessie de maximale duur van {hours, plural, one {# uur} other {# uur}} heeft bereikt.",
     "drafts_not_saved": "Een of meer geopende berichten konden niet als concept worden opgeslagen.",
     "seconds_left": "Nog {seconds, plural, one {# seconde} other {# seconden}}"
-  },
-  "totp_reauth": {
-    "title": "Sessie verlopen",
-    "description": "Je tweestapscode is veranderd. Voer een nieuwe code uit je authenticator-app in om door te gaan.",
-    "oauth_hint": "Vraag je beheerder om aanmelden via OAuth aan te zetten (de ingebouwde OAuth van Stalwart of een externe identiteitsprovider), dan krijg je deze vraag niet meer.",
-    "code_label": "Verificatiecode",
-    "verify": "Bevestigen"
   },
   "ux_p3_words": {
     "appearance_description": "Wijzig hoe {appName} eruitziet.",
@@ -519,6 +647,7 @@
     "save_pending": "Nog niet opgeslagen. Bulwark probeert het opnieuw zodra de server antwoordt."
   },
   "email_viewer": {
+    "copy_link_address": "Linkadres kopiëren",
     "read_receipt": {
       "prompt": "De afzender vraagt om een leesbevestiging:",
       "send": "Bevestiging verzenden",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Sneltoetsen",
     "email_source": "E-mailbron",
     "draft_banner": "Dit bericht is een concept",
+    "own_response": {
+      "replied_on": "Je hebt dit bericht beantwoord op {date}.",
+      "replied": "Je hebt dit bericht beantwoord.",
+      "forwarded_on": "Je hebt dit bericht doorgestuurd op {date}.",
+      "forwarded": "Je hebt dit bericht doorgestuurd."
+    },
     "edit_draft": "Bewerken",
     "copy_source": "Kopiëren naar klembord",
     "source_loading": "Bron laden",
@@ -1067,6 +1202,7 @@
     "pick_required": "Kies een classificatie",
     "required_hint": "Je organisatie vereist een classificatie.",
     "required_toast": "Kies een classificatie voordat je verzendt.",
+    "encryption_required": "Dit label vereist versleuteling. Schakel S/MIME of OpenPGP in bij het opstellen van het bericht.",
     "quick_reply_needs_label": "Dit antwoord heeft een classificatie nodig. Kies er hier een en verzend het dan.",
     "forward_needs_label": "Een classificatie is verplicht. Stuur het bericht door vanuit de opsteller.",
     "received_hint": "Ingesteld door het e-mailprogramma van de afzender. Iedereen kan een classificatie instellen, dus het bewijst niets."
@@ -1183,6 +1319,7 @@
     "attachment_too_large": "\"{name}\" is groter dan de server toestaat ({max} per bestand)",
     "attachments_total_too_large": "De bijlagen zouden de serverlimiet van {max} per bericht overschrijden",
     "send_failed": "E-mail verzenden mislukt",
+    "send_changed_while_sending": "Het bericht is gewijzigd terwijl het werd verzonden. Controleer het en verstuur het opnieuw.",
     "smime_sign_on": "S/MIME-ondertekening ingeschakeld",
     "smime_sign_off": "S/MIME-ondertekening uitgeschakeld",
     "smime_encrypt_on": "S/MIME-versleuteling ingeschakeld",
@@ -2023,6 +2160,7 @@
         "error_not_granted": "Meldingen zijn niet toegestaan, dus push blijft uit.",
         "error_verification_timeout": "De mailserver heeft dit apparaat niet op tijd bevestigd, dus push blijft uit. Probeer het over een minuut opnieuw.",
         "error_relay": "De pushrelay is nu niet bereikbaar, dus push blijft uit. Probeer het later opnieuw.",
+        "error_push_service": "Deze browser kon zijn pushdienst niet bereiken, dus push blijft uit. Zet in Brave \"Use Google services for push messaging\" aan onder Privacy en beveiliging en start de browser opnieuw. Controleer anders of een VPN, firewall of contentblokker hem niet blokkeert, of gebruik een andere browser.",
         "error_teardown": "Push staat uit in deze browser, maar de mailserver of de relay was niet bereikbaar. Er kunnen nog een paar dagen meldingen binnenkomen. Wilt u ze eerder stoppen, zet dan de geavanceerde instellingen aan zodra u weer online bent en trek dit apparaat in onder Geregistreerde apparaten."
       }
     },
@@ -3314,6 +3452,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Verzenden als",
       "default_identity": "Standaard identiteit",
+      "sender_member": "De eigen identiteit van elk lid",
+      "sender_mailbox": "Dit postvak ({email})",
+      "sender_static": "Een vast adres",
+      "sender_address": "Afzenderadres",
       "favorite": "Favoriet",
       "cancel": "Annuleren",
       "create": "Aanmaken",
@@ -3328,7 +3470,8 @@
       "import": "Importeren",
       "validation": {
         "empty": "Sjabloonnaam is verplicht",
-        "too_long": "Sjabloonnaam mag maximaal 200 tekens zijn"
+        "too_long": "Sjabloonnaam mag maximaal 200 tekens zijn",
+        "invalid_sender": "Voer een geldig e-mailadres in"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Omlaag verplaatsen",
     "add_to_favorites": "Toevoegen aan favorieten",
     "remove_from_favorites": "Verwijderen uit favorieten",
+    "rename_favorite": "Favoriet hernoemen…",
+    "prompt_rename_favorite": "Naam die in Favorieten wordt getoond. De map houdt zijn eigen naam.",
+    "reset_favorite_name": "Mapnaam herstellen",
     "mute_notifications": "Meldingen dempen",
     "unmute_notifications": "Meldingen inschakelen",
     "mute_account_notifications": "Meldingen voor dit account dempen",
@@ -4294,7 +4440,8 @@
       "global_search": "Alles doorzoeken",
       "extend_selection": "Selectie omlaag / omhoog uitbreiden",
       "accessibility_panel": "Toegankelijkheidsopties openen",
-      "focus_notification": "Naar de nieuwste melding gaan"
+      "focus_notification": "Naar de nieuwste melding gaan",
+      "switch_account": "Naar account 1 t/m 9 in de accountlijst wisselen"
     },
     "threads": {
       "expand_collapse": "Gesprek uitklappen/inklappen",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "1 seconde vertraging",
       "hover_preview_delay_2s": "2 seconden vertraging",
       "hover_preview_off": "Uitgeschakeld",
+      "maps_provider": "Kaartdienst voor adressen",
+      "maps_provider_desc": "Opent het adres van een afspraak. De gekozen dienst ontvangt het adres.",
       "organizer_identity": "Uitnodigingen organiseren als",
       "organizer_identity_desc": "Het agenda-adres dat als organisator wordt gebruikt wanneer je mensen uitnodigt voor afspraken.",
       "organizer_identity_failed": "Kon het organisatoradres niet wijzigen",
@@ -5351,6 +5500,11 @@
       "aria_label": "Snel evenement aanmaken",
       "add_title": "Titel toevoegen",
       "more_options": "Meer opties"
+    },
+    "resources": {
+      "title": "Ruimten en middelen",
+      "capacity": "Capaciteit",
+      "note": "Verstuur de uitnodiging. De reservering is bevestigd zodra het middel accepteert."
     },
     "nav_prev": "Vorige",
     "nav_next": "Volgende",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Je beheerder heeft deze plug-in niet goedgekeurd.",
       "error_approval_pending": "Wacht tot je beheerder deze plug-in goedkeurt.",
       "error_auto_disabled": "Uitgezet omdat het steeds misging. Zet het weer aan om het opnieuw te proberen.",
+      "error_server_refused": "De server weigert deze plug-in, dus hij draait niet. Zijn instellingen en gegevens blijven bewaard. Je beheerder kan zien waarom.",
+      "error_signature_unchecked": "De handtekening van deze plug-in kon niet worden gecontroleerd. Hij draait weer zodra de app de volgende keer opent en de controle werkt.",
+      "error_signing_key_gone": "De server vermeldt de sleutel waarmee deze plug-in is ondertekend niet meer, dus hij draait niet. Je beheerder kan hem verwijderen en opnieuw installeren.",
+      "error_signing_key_changed": "De ondertekeningssleutel van de server is gewijzigd. Deze plug-in start weer zodra je beheerder hem heeft ondertekend.",
       "accounts_heading": "Gekoppelde accounts",
       "account_on": "{label} op {host}",
       "account_waiting": "{label} op {host} (inloggen niet afgerond)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello heeft de app niet ontgrendeld. Voer uw pincode in.",
     "gone": "Windows Hello ontgrendelt de app op deze computer niet meer. Voer uw pincode in."
   },
+  "appLockSealing": {
+    "classical_notice": "Sommige items zijn vergrendeld met oudere versleuteling, omdat een deel van de app niet kon worden geladen. Ze zijn nu weer geopend.",
+    "pin_change_code_missing": "De pincode is niet gewijzigd, omdat een deel van de app niet kon worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "vault_busy": "Een ander venster is bezig met de app-vergrendeling. Probeer het zo opnieuw."
+  },
   "uxs_general": {
     "time_zone_common": "Veelgebruikte tijdzones",
     "time_zone_all": "Alle tijdzones",
@@ -8699,6 +8862,15 @@
     "help": "Superusers van deze server melden zich aan bij het beheerdashboard zonder het beheerderswachtwoord, net als die van de hoofd-JMAP-server. Zet dit alleen aan voor een server die je zelf beheert."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Gedelegeerde toegang",
+      "title": "Beheersessies",
+      "scope": "Alleen de geselecteerde sessies van het Bulwark-dashboard worden beëindigd. Sessies bij de mailserver en identiteitsprovider blijven open.",
+      "retry": "Vernieuw de lijst om open sessies te controleren.",
+      "ended": "Afgemeld",
+      "current": "Deze sessie",
+      "active": "Laatst actief"
+    },
     "nav": {
       "groups": {
         "organisation": "Gebruikers",
@@ -8784,7 +8956,8 @@
           "push-relays": "Push-relays",
           "recipient-directory": "Ontvangersmap",
           "sidebar-apps": "Standaardapps in de zijbalk",
-          "restrictions": "Vergrendelde instellingen"
+          "restrictions": "Vergrendelde instellingen",
+          "simulation": "Beleidssimulatie"
         },
         "organisation": {
           "scopes": "Domeinen en groepen",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Bedrijfsagenda's",
+          "resources": "Ruimten en middelen",
           "free-busy": "Vrij/bezet delen",
           "out-of-office": "Afwezigheid"
         },

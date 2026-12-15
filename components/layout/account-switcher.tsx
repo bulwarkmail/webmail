@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
 import { Check, Plus, LogOut, Inbox, Star, ChevronDown, GripVertical, X, Settings, Cloud, AlertTriangle } from "@/components/icons";
+import { useAnchoredPosition } from "@/hooks/use-anchored-position";
+import { useEscapeKey, useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -14,8 +16,8 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { HelpMenuItems } from "@/components/layout/help-links";
 import { getMaxAccounts, sortDefaultFirst, reorderNonDefaultIds, accountRowText, accountAvatarName, accountSharesAddress } from "@/lib/account-utils";
 import { inboxUnread, totalInboxUnread } from "@/lib/account-inbox-unread";
-import { isDocumentRTL } from "@/i18n/direction";
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatFileSize } from "@/lib/file-size";
 import { useRouter } from "@/i18n/navigation";
 import { onRefusedLoginsChanged, siblingWaits, waitDate } from "@/lib/devices/wipe-state";
 import { Avatar } from "@/components/ui/avatar";
@@ -105,7 +107,6 @@ export function AccountSwitcher({
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
   // The popover is portalled to <body>, so it lands at the very end of the
   // reading order. Without this the menu is unreachable for screen reader and
   // keyboard users even though it is on screen.
@@ -155,80 +156,17 @@ export function AccountSwitcher({
   const allAccountsOn = allAccountsReachable && allAccountsShown;
   const runMailCommand = useMailCommand();
 
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current) return;
-    const rect = buttonRef.current.getBoundingClientRect();
-    const rtl = isDocumentRTL();
-    if (variant === "header") {
-      // Anchored at the inline-end edge of the top bar, so the menu drops
-      // down and is pinned by its own trailing edge — anchoring by the
-      // leading edge (as "expanded" does) runs it off-screen, which is
-      // exactly what happened in RTL where that edge is the left one.
-      setPopoverStyle({
-        position: "fixed",
-        top: rect.bottom + 4,
-        maxWidth: "calc(100vw - 16px)",
-        ...(rtl
-          ? { left: Math.max(8, rect.left) }
-          : { right: Math.max(8, window.innerWidth - rect.right) }),
-      });
-    } else if (variant === "rail") {
-      setPopoverStyle(
-        rtl
-          ? {
-              position: "fixed",
-              right: window.innerWidth - rect.left + 8,
-              bottom: Math.max(8, window.innerHeight - rect.bottom),
-            }
-          : {
-              position: "fixed",
-              left: rect.right + 8,
-              bottom: Math.max(8, window.innerHeight - rect.bottom),
-            }
-      );
-    } else {
-      setPopoverStyle(
-        rtl
-          ? {
-              position: "fixed",
-              right: window.innerWidth - rect.right,
-              top: rect.bottom + 4,
-            }
-          : {
-              position: "fixed",
-              left: rect.left,
-              top: rect.bottom + 4,
-            }
-      );
-    }
-  }, [variant]);
+  // The header's menu drops down pinned by its trailing edge: anchoring by
+  // the leading edge (as "expanded" does) ran it off-screen, in RTL above all.
+  const { style: anchoredStyle } = useAnchoredPosition(
+    open,
+    buttonRef,
+    variant === "header" ? "below-end" : variant === "rail" ? "beside" : "below-start",
+  );
+  const popoverStyle = variant === "header" ? { ...anchoredStyle, maxWidth: "calc(100vw - 16px)" } : anchoredStyle;
 
-  // Position before the first paint - the portalled popover would otherwise
-  // render one frame as an unpositioned block at the end of <body>, shifting
-  // the page layout for a split second.
-  useLayoutEffect(() => {
-    if (open) updatePosition();
-  }, [open, updatePosition]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        buttonRef.current?.contains(e.target as Node) ||
-        popoverRef.current?.contains(e.target as Node)
-      ) return;
-      setOpen(false);
-    };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [open, popoverRef]);
+  useOutsidePress(open, [buttonRef, popoverRef], () => setOpen(false));
+  useEscapeKey(open, () => setOpen(false));
 
   const handleSwitch = async (accountId: string) => {
     if (accountId === activeAccountId) {

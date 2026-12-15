@@ -48,11 +48,6 @@ export function deleteObject(db: StorageAdapter, jmap: string, type: string, id:
   db.run('DELETE FROM object WHERE jmap = ? AND type = ? AND id = ?', [jmap, type, id]);
 }
 
-export function getObject<T = Record<string, unknown>>(db: StorageAdapter, jmap: string, type: string, id: string): T | null {
-  const row = db.get<{ json: string }>('SELECT json FROM object WHERE jmap = ? AND type = ? AND id = ?', [jmap, type, id]);
-  return row ? JSON.parse(row.json) as T : null;
-}
-
 export function listObjects<T = Record<string, unknown>>(db: StorageAdapter, jmap: string, type: string): T[] {
   return db.all<{ json: string }>('SELECT json FROM object WHERE jmap = ? AND type = ?', [jmap, type])
     .map((row) => JSON.parse(row.json) as T);

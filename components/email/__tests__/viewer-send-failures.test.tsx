@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
-import { NoLongerScheduledError, SubmissionQuotaError } from '@/lib/jmap/client';
+import { NoLongerScheduledError, SubmissionQuotaError } from '@/lib/jmap/email-submission';
 import { toast } from '@/stores/toast-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -279,6 +279,26 @@ describe('viewer send failures', () => {
       expect(sendReadReceipt).not.toHaveBeenCalled();
     });
 
+    it('only retries an unconfirmed receipt by hand, scoped to the message account', async () => {
+      const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
+      sendReadReceipt.mockRejectedValue(new SendUnconfirmedError());
+      const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
+      const viewer = (accountId: string) => <EmailViewer email={makeEmail({ headers: MDN_HEADERS })}
+        blobSource={{ client: useAuthStore.getState().client, accountId, clientAccountId: 'login-a' }} {...props} />;
+      const first = render(viewer('group'));
+      await waitFor(() => expect(sendReadReceipt).toHaveBeenCalledOnce());
+      first.unmount();
+      const second = render(viewer('group'));
+      await act(async () => {});
+      expect(sendReadReceipt).toHaveBeenCalledOnce();
+      fireEvent.click(await screen.findByRole('button', { name: 'send' }));
+      await waitFor(() => expect(sendReadReceipt).toHaveBeenLastCalledWith(expect.objectContaining({ automatic: false })));
+      expect(toastError).not.toHaveBeenCalled();
+      second.unmount();
+      render(viewer('other'));
+      await waitFor(() => expect(sendReadReceipt).toHaveBeenCalledTimes(3));
+    });
+
     it('tries once per opening, not once per refresh, when the quota is full on Stalwart 1.0', async () => {
       const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
       const { rerender } = render(<EmailViewer email={makeEmail({ headers: MDN_HEADERS })} {...props} />);
@@ -304,6 +324,56 @@ describe('viewer send failures', () => {
       await waitFor(() => expect(sendReadReceipt).toHaveBeenCalledTimes(2));
     });
 
+    // A receipt whose answer was lost may have gone out. That is kept on the
+    // message, so a reload, another tab or device, or a new client object for
+    // the login doesn't send a second one by itself.
+    it('marks the message when its receipt is unconfirmed, and sends none by itself after that', async () => {
+      const { SendUnconfirmedError } = await import('@/lib/jmap/email-submission');
+      sendReadReceipt.mockRejectedValue(new SendUnconfirmedError());
+      const markEmailKeyword = vi.fn().mockResolvedValue(undefined);
+      useEmailStore.setState({ markEmailKeyword } as never);
+      const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
+      const source = (client: unknown) => ({ client, clientAccountId: 'login-u', accountId: 'acc-u' }) as never;
+
+      const first = render(<EmailViewer email={makeEmail({ id: 'e-u', headers: MDN_HEADERS })} blobSource={source(useAuthStore.getState().client)} {...props} />);
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(
+        useAuthStore.getState().client, 'e-u', '$bulwark-mdn-unconfirmed', expect.objectContaining({ clientAccountId: 'login-u', accountId: 'acc-u' }),
+      ));
+      expect(markEmailKeyword).not.toHaveBeenCalledWith(expect.anything(), 'e-u', '$mdnsent', expect.anything());
+      first.unmount();
+
+      // The same login, reconnected: a new client object.
+      const reconnected = { sendReadReceipt };
+      useAuthStore.setState({ client: reconnected as never });
+      const second = render(<EmailViewer email={makeEmail({ id: 'e-u', headers: MDN_HEADERS })} blobSource={source(reconnected)} {...props} />);
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+      expect(sendReadReceipt).toHaveBeenCalledOnce();
+      second.unmount();
+    });
+
+    it('sends none by itself for a message whose receipt another tab or device left unconfirmed', async () => {
+      const marked = makeEmail({ id: 'e-m', headers: MDN_HEADERS, keywords: { $seen: true, '$bulwark-mdn-unconfirmed': true } });
+      render(<EmailViewer email={marked} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+      expect(sendReadReceipt).not.toHaveBeenCalled();
+      // Still offered by hand.
+      expect(screen.getByRole('button', { name: 'send' })).toBeInTheDocument();
+    });
+
+    // After an unconfirmed receipt, sending one by hand settles it: the
+    // unconfirmed mark goes in the write that sets $MDNSent (#2125).
+    it('takes the unconfirmed mark off when a receipt is sent by hand', async () => {
+      sendReadReceipt.mockResolvedValue(undefined);
+      const markEmailKeyword = vi.fn().mockResolvedValue(undefined);
+      useEmailStore.setState({ markEmailKeyword } as never);
+      const marked = makeEmail({ id: 'e-m', headers: MDN_HEADERS, keywords: { $seen: true, '$bulwark-mdn-unconfirmed': true } });
+      render(<EmailViewer email={marked} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
+      fireEvent.click(screen.getByRole('button', { name: 'send' }));
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(
+        expect.anything(), 'e-m', '$mdnsent', expect.anything(), ['$bulwark-mdn-unconfirmed'],
+      ));
+    });
+
     // A group's message with an id the own account uses too: $MDNSent goes
     // to the login and account the message was read in.
     it('flags the message in the login and account it was read in', async () => {
@@ -316,7 +386,7 @@ describe('viewer send failures', () => {
       render(<EmailViewer email={makeEmail({ headers: MDN_HEADERS })} blobSource={blobSource as never} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
 
       await waitFor(() => expect(markEmailKeyword).toHaveBeenCalled());
-      expect(markEmailKeyword).toHaveBeenCalledWith(client, 'e1', '$mdnsent', expect.objectContaining({ clientAccountId: 'login-a', accountId: 'ce' }));
+      expect(markEmailKeyword).toHaveBeenCalledWith(client, 'e1', '$mdnsent', expect.objectContaining({ clientAccountId: 'login-a', accountId: 'ce' }), undefined);
     });
   });
 });

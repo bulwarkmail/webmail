@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
@@ -38,5 +38,12 @@ describe('a plugin in the user\'s list', () => {
   it('still says when something is wrong', () => {
     show([plugin({ status: 'error', error: 'auto-disabled' })]);
     expect(screen.getByText('status_error')).toBeInTheDocument();
+  });
+
+  // A plugin the server refuses, or whose signature this page couldn't check: the card's own words.
+  it.each(['server-refused', 'signature-unchecked', 'signing-key-gone', 'signing-key-changed'])('says %s in the language of the app', (error) => {
+    show([plugin({ status: 'error', error, managed: true })]);
+    fireEvent.click(document.querySelector('[aria-expanded]')!);
+    expect(screen.getByText(`error_${error.replace(/-/g, '_')}`)).toBeInTheDocument();
   });
 });

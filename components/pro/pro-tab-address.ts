@@ -2,7 +2,8 @@ import { buildMailPath } from "@/lib/deep-links";
 import type { EmailDragSource } from "@/lib/email-drag-payload";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
-import { emailLinkSource, listRowSource, useEmailStore } from "@/stores/email-store";
+import { useEmailStore } from "@/stores/email-store";
+import { emailLinkSource, listRowSource } from "@/stores/email/routing";
 import type { ProEmailTabData, ProFolderTabData } from "@/stores/pro-tab-store";
 import { tabLogin, tabLoginClient } from "./pro-tab-login";
 

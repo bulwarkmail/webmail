@@ -100,6 +100,31 @@ describe('collectSentRecipients', () => {
     expect(created).toEqual([]);
   });
 
+  it('files nothing until the user turns the setting on', async () => {
+    const { client, created } = serverWith([collectedBook]);
+    useSettingsStore.getState().resetToDefaults();
+
+    await useContactStore.getState().collectSentRecipients(client, [{ name: 'Nora', email: 'nora@new.example' }]);
+
+    expect(useSettingsStore.getState().collectRecipientAddresses).toBe(false);
+    expect(client.getAddressBooks).not.toHaveBeenCalled();
+    expect(created).toEqual([]);
+  });
+
+  it('looks the book up again after it refused a card, so a deleted book is created anew', async () => {
+    const { client, created } = serverWith([collectedBook]);
+    vi.mocked(client.createContact).mockRejectedValueOnce(new Error('addressBook not found'));
+    vi.mocked(client.getAddressBooks)
+      .mockResolvedValueOnce([collectedBook])
+      .mockResolvedValueOnce([]);
+
+    await useContactStore.getState().collectSentRecipients(client, [{ name: 'Nora', email: 'nora@new.example' }]);
+    await useContactStore.getState().collectSentRecipients(client, [{ name: 'Nora', email: 'nora@new.example' }]);
+
+    expect(client.getAddressBooks).toHaveBeenCalledTimes(2);
+    expect(created).toEqual([expect.objectContaining({ addressBookIds: { 'new-book': true } })]);
+  });
+
   it('files nothing before the contacts are loaded, as a saved contact would look new', async () => {
     const { client, created } = serverWith([collectedBook]);
     useContactStore.setState({ contactsLoaded: false });

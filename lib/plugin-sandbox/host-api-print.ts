@@ -13,7 +13,8 @@
 // dialog (host-api-file-viewer.ts).
 
 import type { InstalledPlugin } from '../plugin-types';
-import { emailIframeCsp, escapeHtml, sanitizeEmailHtmlForIframe } from '../email-sanitization';
+import { emailIframeCsp, sanitizeEmailHtmlForIframe } from '../email-sanitization';
+import { escapeHtml } from '../html-escape';
 import { readObject, readString, withinRate } from './host-api-input';
 import { showPdfToPrint } from './host-api-file-viewer';
 import { canPrintAnywhere, getStrictestDevices, watermarkAddress, watermarkText } from '../device-policy';

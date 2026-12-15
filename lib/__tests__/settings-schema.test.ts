@@ -14,7 +14,8 @@ import {
   settingValueLabelKey,
   type SettingSchemaEntry,
 } from '@/lib/settings-schema';
-import { ALL_HOVER_ACTIONS, MONTH_TIMED_EVENT_STYLES, useSettingsStore } from '@/stores/settings-store';
+import { ALL_HOVER_ACTIONS, MONTH_TIMED_EVENT_STYLES } from '@/stores/settings-state';
+import { useSettingsStore } from '@/stores/settings-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useCalendarStore } from '@/stores/calendar-store';

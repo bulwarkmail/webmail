@@ -41,6 +41,8 @@ export const LITE_REMOVED_PATHS = [
   "app/(main)/[...rest]",
   "app/(main)/[locale]/[...rest]",
   "app/(main)/protocol",
+  "app/(main)/poll",
+  "app/(main)/book",
   "app/(main)/[locale]/popout",
   "e2e",
   "integration",
@@ -101,7 +103,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   // lib/plugin-sandbox/assistant/k.ts - api.admin.hasSession(), only called
   // by a loaded plugin; a 404 reads as "no admin session".
   "/api/admin/session",
-  // stores/settings-store.ts - settingsSyncEnabled is pinned off.
+  // stores/settings-sync.ts - settingsSyncEnabled is pinned off.
   "/api/settings",
   // lib/devices/client.ts - offline mode and its wipes aren't in Lite (no OfflineHost, IS_LITE guards in the auth store).
   "/api/devices",
@@ -156,6 +158,7 @@ export const LITE_API_STRING_ALLOWLIST = [
   "/api/wopi/template",
   // Calendar: ICS URL import/subscriptions + CalDAV discovery are hidden in Lite.
   "/api/fetch-ical",
+  "/api/wkd-lookup",
   "/api/caldav/discover",
   "/api/webdav",
   // Sender favicons and BIMI logos - disabled in Lite (initials fallback).
@@ -1297,6 +1300,12 @@ export function resolveStalwartBoot(pathname, mount, locales, shells, preferredL
     // one. The entry keeps the query string, which holds the code.
     if (parts.length === 2 && parts[0] === "oauth" && parts[1] === "callback" && shells.indexOf("auth/callback") !== -1) {
       return { locale: preferredLocale, shell: preferredLocale + "/auth/callback/index.html", canonical: mount + "/" + preferredLocale + "/auth/callback/" };
+    }
+    // Message links go through the open-link page, built once outside the
+    // locales (app/(main)/open-link). The address stays: its fragment holds
+    // the link's token.
+    if (parts.length === 1 && parts[0] === "open-link") {
+      return { locale: preferredLocale, shell: "open-link/index.html", canonical: null };
     }
     locale = preferredLocale;
     at = 0;

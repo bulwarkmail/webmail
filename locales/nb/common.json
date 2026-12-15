@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Anslå antall berørte kontoer",
+    "description": "Skriv én konto per linje etterfulgt av adressene til kontoens grupper. Skill adressene med mellomrom eller komma. Du kan bruke opptil 5 000 linjer og 512 KiB tekst. Bulwark sjekker bare dette utvalget i nettleseren din. Utvalget slettes når du lukker denne delen.",
+    "sample": "Konto- og gruppeadresser",
+    "estimate": "Anslå virkningen",
+    "clear": "Tøm utvalget",
+    "cancel": "Avbryt",
+    "failed": "Kunne ikke beregne virkningen. Sjekk utvalget og prøv igjen.",
+    "limit": "Bruk høyst 5 000 linjer og 512 KiB tekst.",
+    "duplicate": "Kontoen på linje {line} er oppført flere ganger. Samle gruppene på én linje.",
+    "invalid": "Sjekk adressene på linje {line}. Hver linje må inneholde en kontoadresse og kan ha opptil 4 096 tegn.",
+    "empty": "Oppgi minst én konto.",
+    "result": "De gjeldende innstillingene ville blitt endret for {affected} av {total} kontoer i utvalget."
+  },
+  "guest_schedule": {
+    "loading": "Laster inn…",
+    "duration": "{minutes} min. Tidspunktene vises i tidssonen {zone}.",
+    "poll": "Avstemning om møtetidspunkt",
+    "closed": "Avstemningen er avsluttet.",
+    "unavailable": "Avstemningen er ikke tilgjengelig. Sjekk invitasjonen eller prøv igjen senere.",
+    "deadline": "Stemmefrist: {date}",
+    "saved": "Stemmen er lagret. Du kan endre den til avstemningen avsluttes.",
+    "failed": "Kunne ikke lagre stemmen. Sjekk om avstemningen fortsatt er åpen.",
+    "yes": "Kan delta",
+    "prefer": "Foretrekker dette tidspunktet",
+    "no": "Kan ikke delta",
+    "save": "Lagre stemme",
+    "booking": "Forespørsel om avtale",
+    "inactive": "Denne forespørselen er ikke lenger aktiv. Bruk den opprinnelige lenken eller kontakt arrangøren.",
+    "limit": "Grensen for antall forespørsler er nådd. Prøv igjen senere.",
+    "conflict": "Tidspunktet eller forespørselen er endret. Oppdater siden for å se de nyeste alternativene.",
+    "invalid": "Sjekk e-postadressen din og tidspunktet.",
+    "paused": "Siden eller forespørselen er ikke tilgjengelig. Ta vare på lenken og be arrangøren om å oppdatere bestillingssidene sine.",
+    "withdrawn": "Forespørselen er trukket tilbake.",
+    "offline": "Kunne ikke laste inn forespørselen. Sjekk lenken og prøv igjen.",
+    "approved": "Godkjent av arrangøren",
+    "pending": "Venter på godkjenning",
+    "receipt": "Lagre adressen til denne private siden for å følge med på forespørselen din. Alle med lenken kan administrere en forespørsel som venter på godkjenning.",
+    "wait": "Vent på kalenderinvitasjonen. Svar på invitasjonen for å endre eller avlyse avtalen.",
+    "another": "Velg et annet tidspunkt",
+    "choose": "Velg tidspunktet du vil be om",
+    "email": "E-postadresse for invitasjonen",
+    "approval": "Arrangøren må godkjenne forespørselen før du får en invitasjon.",
+    "change": "Endre forespørsel",
+    "request": "Be om en avtale",
+    "empty": "Ingen andre tider er ledige.",
+    "confirm": "Bekreft tilbaketrekking",
+    "withdraw": "Trekk forespørselen tilbake",
+    "refresh": "Oppdater"
+  },
+  "booking_pages": {
+    "title": "Bookingsider",
+    "error_times": "Sjekk tidspunktene. Hvert tidspunkt må være unikt, etter varslingsfristen og innen ett år.",
+    "error_changed": "Denne forespørselen eller siden er endret. Oppdater før du fortsetter.",
+    "error_unavailable": "Bookingsider er ikke tilgjengelige. Sjekk kontoen og tilkoblingen.",
+    "error_failed": "Kunne ikke lagre eller laste inn bookingsidene. Prøv igjen.",
+    "busy": "Kalenderen din er opptatt på dette tidspunktet. Løs konflikten før du godkjenner.",
+    "no_conflict": "Ingen konflikt funnet. Godkjenning oppdaterer gjestesiden. Opprett invitasjonen separat.",
+    "availability_unknown": "Tilgjengelighet kunne ikke hentes. Sjekk kalenderen selv før du bekrefter godkjenningen.",
+    "appointment_type": "Avtaletype",
+    "location": "Offentlig sted",
+    "time_zone": "Tidssone",
+    "duration": "Varighet i minutter",
+    "buffer": "Buffer i minutter på hver side (begge avtalene legger til sin buffer)",
+    "notice": "Minste varsel i minutter",
+    "advance": "Antall dager frem som tilbys",
+    "start": "Start {number}",
+    "add_time": "Legg til tidspunkt",
+    "remove_time": "Fjern siste tidspunkt",
+    "publish_note": "Alle med lenken ser avtaletype, sted og tilbudte tidspunkter og kan sende inn en ubekreftet e-postadresse. Forespørsler krever din godkjenning. Publisering sjekker eller reserverer ingenting i kalenderen.",
+    "back": "Tilbake",
+    "publish": "Publiser side",
+    "new": "Ny bookingside",
+    "refresh": "Oppdater",
+    "refresh_note": "Oppdater sidene minst hver 30. dag for å fortsette å ta imot forespørsler. Endringer i tilgangsreglene for kalenderen kan også sette gjestelenker på pause til du oppdaterer.",
+    "empty": "Ingen sider ennå. Publiser bestemte tidspunkter gjester kan be om.",
+    "limit": "Slett en side på pause for å opprette en ny. Grensen din er ti sider.",
+    "page_paused": "{title} (på pause)",
+    "page_published": "{title} (publisert)",
+    "page_details": "{minutes} min, {zone}. Forespørsler: {count}",
+    "public_link": "Offentlig lenke",
+    "resume": "Gjenoppta",
+    "pause": "Sett forespørsler på pause",
+    "confirm_delete": "Bekreft sletting",
+    "delete": "Slett side",
+    "request_pending": "{email} (venter på godkjenning)",
+    "request_approved": "{email} (godkjent)",
+    "past": "Tidligere avtale",
+    "confirm_approval": "Bekreft godkjenning",
+    "approve": "Sjekk og godkjenn",
+    "create_invitation": "Opprett invitasjon",
+    "confirm_removal": "Bekreft fjerning",
+    "remove": "Fjern forespørsel",
+    "remove_note": "Tidspunktet kan bli ledig igjen. Gi gjesten beskjed og avlys en eventuell kalenderinvitasjon separat.",
+    "loading": "Laster inn…"
+  },
+  "meeting_polls": {
+    "title": "Møteavstemninger",
+    "error_search": "Fyll inn gjester, varighet og en fremtidig stemmefrist før du søker.",
+    "rate_limited": "Grensen for tilgjengelighetsoppslag er nådd. Prøv igjen senere.",
+    "availability_unavailable": "Tilgjengelighet kunne ikke hentes.",
+    "no_times": "Fant ingen tidspunkter de neste ti arbeidsdagene.",
+    "not_checked": "Ukjent tilgjengelighet for {emails}",
+    "check_again": "Sjekk tilgjengeligheten igjen før du sender invitasjoner.",
+    "check_failed": "Kunne ikke sjekke tilgjengeligheten. Skriv inn tidspunkter manuelt.",
+    "error_invalid": "Velg ulike fremtidige tidspunkter innen ett år, en frist før første alternativ og opptil 50 ulike adresser.",
+    "error_conflict": "Sjekk avstemningens status og grensen på 25 avstemninger. Oppdater for å se endringer.",
+    "error_unavailable": "Avstemninger er ikke tilgjengelige. Sjekk kontoen og tilkoblingen.",
+    "error_failed": "Avstemninger er ikke tilgjengelige. Prøv igjen.",
+    "meeting_title": "Møtetittel",
+    "guests": "Gjestenes e-postadresser, skilt med komma",
+    "deadline": "Stemmefrist",
+    "suggest": "Foreslå tidspunkter etter fristen",
+    "option": "Alternativ {number}",
+    "create_note": "Del hver gjests stemmelenke privat når avstemningen er opprettet. Alle med lenken kan endre stemmen. Det reserveres ikke tid i kalenderen.",
+    "create": "Opprett avstemning",
+    "new": "Ny avstemning",
+    "limit": "Slett en lukket eller avlyst avstemning for å opprette en ny. Grensen din er 25 avstemninger.",
+    "refresh_note": "Oppdater avstemningene minst hver 30. dag for å holde avstemningen åpen. Endringer i tilgangsreglene for kalenderen kan også sette gjestelenker på pause til du oppdaterer.",
+    "empty": "Ingen avstemninger ennå. Spør gjester hvilke tidspunkter som passer.",
+    "poll_open": "{title} (åpen)",
+    "poll_expired": "{title} (utløpt)",
+    "poll_closed": "{title} (lukket)",
+    "poll_cancelled": "{title} (avlyst)",
+    "details": "{minutes} min, {zone}. Frist {deadline}. Har stemt: {voted} av {total}",
+    "option_counts": "Tilgjengelige: {available}, foretrukket: {preferred}",
+    "create_event_for": "Opprett hendelse {time}",
+    "create_event": "Opprett hendelse",
+    "link_note": "Send hver lenke bare til gjesten den hører til. Alle med lenken kan stemme for gjesten.",
+    "close": "Lukk avstemningen",
+    "cancel": "Avlys avstemningen",
+    "delete": "Slett avstemningen",
+    "confirm_close": "Bekreft lukking",
+    "confirm_cancel": "Bekreft avlysning"
+  },
   "meta_description": "Selvhostet nettpost for e-post, kalender, kontakter og filer, bygget på JMAP",
   "login": {
     "title": "Nettpost",
@@ -106,13 +241,6 @@
     "reason_max": "Du ble logget ut fordi økten nådde maksimal lengde på {hours, plural, one {# time} other {# timer}}.",
     "drafts_not_saved": "Én eller flere åpne meldinger kunne ikke lagres som utkast.",
     "seconds_left": "{seconds, plural, one {# sekund} other {# sekunder}} igjen"
-  },
-  "totp_reauth": {
-    "title": "Økten er utløpt",
-    "description": "Tofaktorkoden din er endret. Skriv inn en ny kode fra autentiseringsappen for å fortsette.",
-    "oauth_hint": "Be administratoren om å slå på pålogging med OAuth (Stalwarts innebygde OAuth eller en ekstern identitetsleverandør), så slipper du denne forespørselen.",
-    "code_label": "Autentiseringskode",
-    "verify": "Bekreft"
   },
   "ux_p3_words": {
     "appearance_description": "Endre hvordan {appName} ser ut.",
@@ -519,6 +647,7 @@
     "save_pending": "Ikke lagret ennå. Bulwark prøver igjen når serveren svarer."
   },
   "email_viewer": {
+    "copy_link_address": "Kopier lenkeadresse",
     "read_receipt": {
       "prompt": "Avsenderen ba om å bli varslet når du åpner denne meldingen.",
       "send": "Send lesebekreftelse",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Tastatursnarveier",
     "email_source": "Meldingskilde",
     "draft_banner": "Denne meldingen er et utkast",
+    "own_response": {
+      "replied_on": "Du svarte på denne meldingen {date}.",
+      "replied": "Du har svart på denne meldingen.",
+      "forwarded_on": "Du videresendte denne meldingen {date}.",
+      "forwarded": "Du har videresendt denne meldingen."
+    },
     "edit_draft": "Rediger",
     "copy_source": "Kopier til utklippstavlen",
     "source_loading": "Laster inn kilden",
@@ -1067,6 +1202,7 @@
     "pick_required": "Velg en klassifisering",
     "required_hint": "Organisasjonen din krever en klassifisering.",
     "required_toast": "Velg en klassifisering før du sender.",
+    "encryption_required": "Denne etiketten krever kryptering. Slå på S/MIME eller OpenPGP i skrivevinduet.",
     "quick_reply_needs_label": "Dette svaret trenger en klassifisering. Velg en her, og send deretter.",
     "forward_needs_label": "En klassifisering er påkrevd. Videresend meldingen fra meldingsvinduet.",
     "received_hint": "Satt av avsenderens e-postprogram. Hvem som helst kan sette en klassifisering, så den beviser ingenting."
@@ -1188,6 +1324,7 @@
     "drop_files": "Slipp filer for å legge ved",
     "show_less": "Vis færre",
     "send_failed": "Kunne ikke sende e-post",
+    "send_changed_while_sending": "Meldingen ble endret mens den ble sendt. Sjekk den og send den på nytt.",
     "send_timeout": "Serveren sluttet å svare. Sjekk Sendt-mappen før du sender på nytt – meldingen kan ha blitt sendt.",
     "submission_quota": "Serveren har for mange registreringer av sendte meldinger for denne kontoen. Bulwark fjernet dem den kunne; hvis dette fortsetter, be administratoren din om å øke grensen for innsending av e-post.",
     "submission_limit": "Serveren nektet å sende meldingen fordi en grense er nådd: {reason}",
@@ -1990,6 +2127,7 @@
         "error_not_granted": "Varsler ble ikke tillatt, så push forblir av.",
         "error_verification_timeout": "E-postserveren bekreftet ikke denne enheten i tide, så push forblir av. Prøv igjen om et minutt.",
         "error_relay": "Push-reléet kan ikke nås akkurat nå, så push forblir av. Prøv igjen senere.",
+        "error_push_service": "Denne nettleseren kom ikke i kontakt med push-tjenesten sin, så push forblir av. I Brave slår du på \"Use Google services for push messaging\" under Personvern og sikkerhet og starter nettleseren på nytt. Ellers må du sjekke at en VPN, brannmur eller innholdsblokkering ikke blokkerer den, eller bruke en annen nettleser.",
         "error_teardown": "Push er av i denne nettleseren, men e-postserveren eller reléet kunne ikke nås. Varsler kan fortsette å komme i noen dager. For å stoppe dem tidligere, slå på avanserte innstillinger når du er på nett igjen, og tilbakekall denne enheten under Registrerte enheter."
       },
       "push_all": {
@@ -3321,6 +3459,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send som",
       "default_identity": "Standardidentitet",
+      "sender_member": "Hvert medlems egen identitet",
+      "sender_mailbox": "Denne postboksen ({email})",
+      "sender_static": "En fast adresse",
+      "sender_address": "Avsenderadresse",
       "favorite": "Favoritt",
       "cancel": "Avbryt",
       "create": "Opprett",
@@ -3335,7 +3477,8 @@
       "import": "Importer",
       "validation": {
         "empty": "Malnavn må fylles ut",
-        "too_long": "Malnavnet kan inneholde høyst 200 tegn"
+        "too_long": "Malnavnet kan inneholde høyst 200 tegn",
+        "invalid_sender": "Skriv inn en gyldig e-postadresse"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Flytt ned",
     "add_to_favorites": "Legg til i favoritter",
     "remove_from_favorites": "Fjern fra favoritter",
+    "rename_favorite": "Gi nytt navn til favoritt…",
+    "prompt_rename_favorite": "Navn som vises i Favoritter. Mappen beholder sitt eget navn.",
+    "reset_favorite_name": "Gjenopprett mappenavnet",
     "mute_notifications": "Demp varsler",
     "unmute_notifications": "Slå på varsler",
     "mute_account_notifications": "Demp varsler for denne kontoen",
@@ -4294,7 +4440,8 @@
       "global_search": "Søk i alt",
       "extend_selection": "Utvid markeringen ned / opp",
       "accessibility_panel": "Åpne alternativer for tilgjengelighet",
-      "focus_notification": "Gå til det nyeste varselet"
+      "focus_notification": "Gå til det nyeste varselet",
+      "switch_account": "Bytt til konto 1 til 9 i kontolisten"
     },
     "threads": {
       "expand_collapse": "Utvid eller fold sammen tråden",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "Forsinkelse på 1 sekund",
       "hover_preview_delay_2s": "Forsinkelse på 2 sekunder",
       "hover_preview_off": "Deaktivert",
+      "maps_provider": "Karttjeneste for adresser",
+      "maps_provider_desc": "Åpner adressen til en hendelse. Tjenesten du velger, mottar adressen.",
       "organizer_identity": "Organiser invitasjoner som",
       "organizer_identity_desc": "Kalenderadressen som brukes som arrangør når du inviterer folk til hendelser.",
       "organizer_identity_failed": "Kunne ikke endre arrangøradressen",
@@ -5377,6 +5526,11 @@
       "aria_label": "Opprett en hendelse raskt",
       "add_title": "Legg til tittel",
       "more_options": "Flere alternativer"
+    },
+    "resources": {
+      "title": "Rom og ressurser",
+      "capacity": "Kapasitet",
+      "note": "Send invitasjonen. Reservasjonen bekreftes når ressursen godtar den."
     },
     "nav_prev": "Forrige",
     "nav_next": "Neste",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Administratoren din godkjente ikke dette tillegget.",
       "error_approval_pending": "Venter på at administratoren din skal godkjenne dette tillegget.",
       "error_auto_disabled": "Slått av fordi det feilet gjentatte ganger. Slå det på igjen for å prøve på nytt.",
+      "error_server_refused": "Serveren avviser dette tillegget, så det kjører ikke. Innstillingene og dataene blir beholdt. Administratoren din kan se hvorfor.",
+      "error_signature_unchecked": "Signaturen til dette tillegget kunne ikke kontrolleres. Det kjører igjen neste gang appen åpnes, så snart kontrollen virker.",
+      "error_signing_key_gone": "Serveren viser ikke lenger nøkkelen dette tillegget ble signert med, så det kjører ikke. Administratoren din kan fjerne det og installere det på nytt.",
+      "error_signing_key_changed": "Signeringsnøkkelen til serveren er endret. Dette tillegget starter igjen når administratoren din har signert det.",
       "accounts_heading": "Tilkoblede kontoer",
       "account_on": "{label} på {host}",
       "account_waiting": "{label} på {host} (pålogging ikke fullført)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello låste ikke opp appen. Skriv inn PIN-koden.",
     "gone": "Windows Hello låser ikke lenger opp appen på denne datamaskinen. Skriv inn PIN-koden."
   },
+  "appLockSealing": {
+    "classical_notice": "Noen elementer ble låst med eldre kryptering fordi en del av appen ikke kunne lastes inn. De er åpne igjen nå.",
+    "pin_change_code_missing": "PIN-koden ble ikke endret fordi en del av appen ikke kunne lastes inn. Sjekk tilkoblingen og prøv igjen.",
+    "vault_busy": "Et annet vindu bruker applåsen. Prøv igjen om litt."
+  },
   "uxs_general": {
     "time_zone_common": "Vanlige tidssoner",
     "time_zone_all": "Alle tidssoner",
@@ -8699,6 +8862,15 @@
     "help": "Superbrukere på denne serveren logger på administrasjonspanelet uten administratorpassordet, slik som de på hoved-JMAP-serveren. Slå det bare på for en server du drifter selv."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegert tilgang",
+      "title": "Administratorøkter",
+      "scope": "Bare de valgte øktene i Bulwarks kontrollpanel avsluttes. Øktene på e-postserveren og hos identitetsleverandøren forblir åpne.",
+      "retry": "Oppdater for å se åpne økter.",
+      "ended": "Logget ut",
+      "current": "Denne økten",
+      "active": "Sist aktiv"
+    },
     "nav": {
       "groups": {
         "organisation": "Brukere",
@@ -8784,7 +8956,8 @@
           "push-relays": "Push-reléer",
           "recipient-directory": "Mottakerkatalog",
           "sidebar-apps": "Standardapper i sidepanelet",
-          "restrictions": "Låste innstillinger"
+          "restrictions": "Låste innstillinger",
+          "simulation": "Simulering av retningslinjer"
         },
         "organisation": {
           "scopes": "Domener og grupper",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firmakalendere",
+          "resources": "Rom og ressurser",
           "free-busy": "Deling av ledig/opptatt",
           "out-of-office": "Fravær"
         },

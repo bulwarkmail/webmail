@@ -1,7 +1,6 @@
 import { readFileSync } from "fs";
 import { configManager } from "./lib/admin/config-manager";
 import { initAdminPassword } from "./lib/admin/password";
-import { migrateLegacyAdminLayout, migratePolicyUnifiedMailbox } from "./lib/admin/migrate";
 import { detectSetupState } from "./lib/setup/state";
 import { ensureSetupToken } from "./lib/setup/token";
 import { ensureSessionSecret } from "./lib/auth/session-secret";
@@ -64,14 +63,28 @@ async function bootShared(): Promise<void> {
   if (bootState() !== "ready") throw new Error(`shared store boot ended in state ${bootState()}`);
 }
 
-// Initialize admin config and password bootstrap. Migration runs first so
-// existing v1 layouts are split before anything reads admin.json (with a
-// shared store: before they are imported).
-migrateLegacyAdminLayout()
-  .then(() => migratePolicyUnifiedMailbox())
+// Initialize admin config and password bootstrap.
+Promise.resolve()
   .then(() => (exportOnly ? exportAndExit() : shared ? bootShared() : loadAdmin()))
   .then(async () => {
     logger.info("Admin dashboard initialized");
+    // With the signing keys in the data dir or the shared store, installed
+    // plugin bundles without a signature (installs from 1.10.0 to 1.14.2) are
+    // signed once, at the first start of this version, and with each new
+    // hybrid (ML-DSA-65 + Ed25519) key once
+    // (lib/admin/plugin-signature-backfill.ts). With a key from a *_FILE
+    // variable, never. Nothing to do, no key made and nothing logged while no
+    // plugin is installed.
+    void import("./lib/admin/plugin-signature-backfill")
+      .then(({ signInstalledBundles }) => signInstalledBundles())
+      .then((signed) => { if (signed && signed.ed25519 + signed.hybrid > 0) logger.info("Signed installed plugin bundles once", { ...signed }); })
+      .catch((err) => {
+        const error = err instanceof Error ? err.message : String(err);
+        // Neither a busy registry nor a store outage says anything about the plugins: the pass runs again at the next start.
+        if ((err as { code?: unknown } | null)?.code === "registry-busy") logger.warn("Another instance was changing the plugins at start, twice; installed plugins are checked for signatures at the next start", { error });
+        else if ((err as Error | null)?.name === "StoreUnavailableError") logger.warn("The shared store is unavailable at start; installed plugins are checked for signatures at the next start", { error });
+        else logger.warn("Could not sign installed plugin bundles; plugins without a valid signature are refused until they are installed again", { error });
+      });
     // Errors routes catch and log, and errors Next reports (instrumentation.ts),
     // go to the error tracker when one is configured. Off otherwise.
     // https://bulwarkmail.org/docs/deployment/monitoring

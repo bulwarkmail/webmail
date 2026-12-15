@@ -34,6 +34,12 @@ describe('formatAuditDetail', () => {
       .toBe('action: created, clientId: bulwark-webmail, scopes: ["openid","email"]');
   });
 
+  it('names the plugins signed as installed, with their versions, not the hashes', () => {
+    expect(formatAuditDetail({ plugins: [{ id: 'notes', version: '1.2.0', bundleHash: 'a'.repeat(64) }, { id: 'vault', version: '2.0.0', bundleHash: 'b'.repeat(64) }] }))
+      .toBe('notes 1.2.0, vault 2.0.0');
+    expect(auditActionLabel('plugin.sign-as-installed')).toBe('Plugins signed as installed');
+  });
+
   it('is empty without a detail', () => {
     expect(formatAuditDetail({})).toBe('');
     expect(formatAuditDetail(undefined)).toBe('');

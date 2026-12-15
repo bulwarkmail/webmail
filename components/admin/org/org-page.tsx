@@ -11,7 +11,7 @@ import type { AdminPageId } from '@/lib/admin/admin-nav';
 import { useAdminPageHeader } from '@/components/admin/admin-nav-text';
 import type { RestrictionKeyDef } from '@/lib/admin/restriction-keys';
 import type { PolicyScope } from '@/lib/admin/policy-scopes';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { EVERYONE, type OrgPolicyDraft } from './use-org-policy-draft';
 
 export const chipClass = (selected: boolean) => cn(

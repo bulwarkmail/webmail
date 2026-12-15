@@ -389,6 +389,7 @@ describe('prepare / postbuild / verify against a fake checkout', () => {
       expect(plan).toContain('app/(main)/admin');
       // A static export can't list every message id; Lite doesn't offer pop-outs.
       expect(LITE_REMOVED_PATHS).toContain('app/(main)/[locale]/popout');
+      expect(LITE_REMOVED_PATHS).toEqual(expect.arrayContaining(['app/(main)/book', 'app/(main)/poll']));
       expect(plan).not.toContain('app/(main)/[locale]/mail/[[...segments]]/page.tsx');
       expect(plan).not.toContain('scripts/lite/smoke/lite.spec.ts');
     } finally {
@@ -593,6 +594,16 @@ describe('Stalwart target: entry document logic (runs in the browser)', () => {
     expect(resolveStalwartBoot('/webmail/en/nope', '/webmail', locales, shells, 'de')).toEqual({ locale: 'en', shell: 'en/index.html', canonical: '/webmail/en/' });
     // `auth` alone is not the auth/callback shell.
     expect(resolveStalwartBoot('/webmail/en/auth', '/webmail', locales, shells, 'de')?.canonical).toBe('/webmail/en/');
+  });
+
+  // A message link in the reader goes through <mount>/open-link/#<token>. The
+  // entry booted the inbox there and dropped the token, so the link never
+  // opened (#2111).
+  it('boots the open-link page, which has no locale, and keeps the address with its token', () => {
+    expect(resolveStalwartBoot('/webmail/open-link/', '/webmail', locales, shells, 'de')).toEqual({ locale: 'de', shell: 'open-link/index.html', canonical: null });
+    expect(resolveStalwartBoot('/open-link/', '', locales, shells, 'en')).toEqual({ locale: 'en', shell: 'open-link/index.html', canonical: null });
+    // Only the page itself, not a view of that name inside a locale.
+    expect(resolveStalwartBoot('/webmail/en/open-link/', '/webmail', locales, shells, 'de')?.shell).toBe('en/index.html');
   });
 
   it('opens a view named without a locale in the preferred locale', () => {

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { JMAPClient, RequestTimeoutError, isReplaySafeRequest } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { isReplaySafeRequest } from '../jmap/core/session';
+import { RequestTimeoutError } from '../jmap/core/errors';
 
 /**
  * A connection that accepts the request and then goes silent: the promise never

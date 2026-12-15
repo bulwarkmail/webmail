@@ -140,6 +140,68 @@ describe('expandRecurringEvents', () => {
         '2025-01-20T09:00:00',
       ]);
     });
+
+    // Weeks begin on firstDayOfWeek (default Monday), not on the start's weekday.
+    const everyOtherMoWe = rule({
+      '@type': 'RecurrenceRule',
+      frequency: 'weekly',
+      interval: 2,
+      byDay: [{ day: 'mo' }, { day: 'we' }],
+    });
+
+    it('puts a byDay before the start weekday in the same week (interval=2)', () => {
+      // Jan 8 is Wednesday; Jan 6 (its Monday) precedes the start; week of Jan 13 is skipped
+      const event = makeEvent({ start: '2025-01-08T09:00:00', recurrenceRules: [everyOtherMoWe] });
+      const result = expand(event, '2025-01-01T00:00:00', '2025-02-01T00:00:00');
+      expect(starts(result)).toEqual([
+        '2025-01-08T09:00:00',
+        '2025-01-20T09:00:00',
+        '2025-01-22T09:00:00',
+      ]);
+    });
+
+    it.each([
+      ['mo', ['1997-08-05T09:00:00', '1997-08-10T09:00:00', '1997-08-19T09:00:00', '1997-08-24T09:00:00']],
+      ['su', ['1997-08-05T09:00:00', '1997-08-17T09:00:00', '1997-08-19T09:00:00', '1997-08-31T09:00:00']],
+    ])('honours firstDayOfWeek=%s (RFC 5545 WKST example)', (firstDayOfWeek, expected) => {
+      const event = makeEvent({
+        start: '1997-08-05T09:00:00',
+        recurrenceRules: [rule({
+          '@type': 'RecurrenceRule',
+          frequency: 'weekly',
+          interval: 2,
+          count: 4,
+          byDay: [{ day: 'tu' }, { day: 'su' }],
+          firstDayOfWeek: firstDayOfWeek as CalendarRecurrenceRule['firstDayOfWeek'],
+        })],
+      });
+      const result = expand(event, '1997-08-01T00:00:00', '1997-10-01T00:00:00');
+      expect(starts(result)).toEqual(expected);
+    });
+
+    it('finds a byDay earlier in the week when the range ends before the start weekday', () => {
+      // Range is Monday Jan 20 only; the period's Wednesday lies past rangeEnd
+      const event = makeEvent({ start: '2025-01-08T09:00:00', recurrenceRules: [everyOtherMoWe] });
+      const result = expand(event, '2025-01-20T00:00:00', '2025-01-21T00:00:00');
+      expect(starts(result)).toEqual(['2025-01-20T09:00:00']);
+      expect(seriesOccursAt('2025-01-08T09:00:00', [everyOtherMoWe], '2025-01-20T09:00:00')).toBe(true);
+      expect(seriesOccursAt('2025-01-08T09:00:00', [everyOtherMoWe], '2025-01-13T09:00:00')).toBe(false);
+    });
+
+    it('keeps a byDay earlier in the week than the start up to until', () => {
+      // Next anchor (Wed Jan 15 09:00) is past until, but its Monday Jan 13 is not
+      const event = makeEvent({
+        start: '2025-01-08T09:00:00',
+        recurrenceRules: [rule({
+          '@type': 'RecurrenceRule',
+          frequency: 'weekly',
+          byDay: [{ day: 'mo' }, { day: 'we' }],
+          until: '2025-01-15T08:59:59',
+        })],
+      });
+      const result = expand(event, '2025-01-01T00:00:00', '2025-02-01T00:00:00');
+      expect(starts(result)).toEqual(['2025-01-08T09:00:00', '2025-01-13T09:00:00']);
+    });
   });
 
   // -----------------------------------------------------------------------
@@ -813,5 +875,27 @@ describe('seriesOccursAt', () => {
 
   it('knows all-day occurrences by their day', () => {
     expect(seriesOccursAt('2026-12-09T00:00:00', [rule({ frequency: 'weekly' })], '2026-12-23T00:00:00')).toBe(true);
+  });
+});
+
+describe('nominal days on recurring events', () => {
+  const event = makeEvent({
+    start: '2026-03-21T12:00:00',
+    duration: 'P1D',
+    timeZone: 'Europe/Berlin',
+    utcStart: '2026-03-21T11:00:00Z',
+    utcEnd: '2026-03-22T11:00:00Z',
+    recurrenceRules: [rule({ '@type': 'RecurrenceRule', frequency: 'weekly' })],
+  });
+
+  it('ends a day-long occurrence at the same local hour across the spring transition', () => {
+    const [occurrence] = expand(event, '2026-03-28T00:00:00', '2026-03-29T00:00:00');
+    expect(occurrence.utcEnd).toBe('2026-03-29T10:00:00.000Z');
+  });
+
+  it('computes end alarms in the event zone when utcEnd is absent', () => {
+    const start = makeEvent({ start: '2026-03-28T12:00:00', utcStart: '2026-03-28T11:00:00Z', duration: event.duration, timeZone: event.timeZone });
+    expect(computeFireTime(start, { '@type': 'OffsetTrigger', relativeTo: 'end', offset: 'PT0S' }))
+      .toBe(Date.parse('2026-03-29T10:00:00Z'));
   });
 });

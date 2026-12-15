@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { expectLinear } from '@/lib/__tests__/helpers/linear-time';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 
@@ -9,6 +10,7 @@ import {
   StyledTableHeader,
   StyledTableCell,
   TablePaste,
+  sanitizeTableStyle,
 } from '../table-paste';
 
 // The composer's table configuration (rich-text-editor.tsx).
@@ -192,5 +194,39 @@ describe('a draft round trip', () => {
     expect(ths[1].hasAttribute('data-cell-background')).toBe(false);
     expect(editor.getHTML()).not.toMatch(/data-cell-background/);
     editor.destroy();
+  });
+});
+
+describe('escapes in a pasted table style', () => {
+  it('are decoded in what the editor keeps: hex ones, with the one white space they take, and single characters', () => {
+    expect(sanitizeTableStyle(String.raw`color:\72 ed`)).toBe('color: red');
+    expect(sanitizeTableStyle(String.raw`color:\000072ed`)).toBe('color: red');
+    expect(sanitizeTableStyle(String.raw`color:\p\i\n\k`)).toBe('color: pink');
+    expect(sanitizeTableStyle(String.raw`\63olor:red`)).toBe('color: red');
+  });
+});
+
+describe('a font name written with an escaped space', () => {
+  it('keeps its space when a table style is filtered', () => {
+    expect(sanitizeTableStyle(String.raw`font-family:Segoe\20 UI;color:#111111`)).toContain('font-family: Segoe UI');
+    expect(sanitizeTableStyle(String.raw`font-family:Open\ Sans`)).toContain('font-family: Open Sans');
+  });
+
+  it('still drops a value that keeps a backslash', () => {
+    expect(sanitizeTableStyle(String.raw`font-family:a\"b;color:#111111`) ?? '').not.toContain('font-family');
+  });
+});
+
+describe('a value with an escaped white space outside a font name', () => {
+  // The browser reads `600px\9` as a unit `px\9`: no width. Old Internet
+  // Explorer hacks like this must not become a width the browser applies.
+  it('drops the declaration, as the browser ignores it', () => {
+    expect(sanitizeTableStyle(String.raw`width:100%;width:600px\9`)).toBe('width: 100%');
+    expect(sanitizeTableStyle(String.raw`color:red\9;background-color:#fff`)).toBe('background-color: #fff');
+    expect(sanitizeTableStyle(String.raw`padding:4px\20 ;color:#111111`)).toBe('color: #111111');
+  });
+
+  it('reads !important from the end in linear time', () => {
+    expectLinear('withoutImportant', (n) => sanitizeTableStyle(`width:${' '.repeat(n)}x${' '.repeat(n)}y`), 10_000);
   });
 });

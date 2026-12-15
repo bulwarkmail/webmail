@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Estimați numărul de conturi afectate",
+    "description": "Introduceți câte un cont pe fiecare rând, urmat de adresele grupurilor din care face parte. Separați adresele prin spații sau virgule. Puteți introduce cel mult 5.000 de rânduri și 512 KiB de text. Bulwark verifică doar acest eșantion în browser. Eșantionul se șterge când închideți secțiunea.",
+    "sample": "Adresele conturilor și ale grupurilor",
+    "estimate": "Estimează impactul",
+    "clear": "Șterge eșantionul",
+    "cancel": "Anulează",
+    "failed": "Nu s-a putut calcula impactul. Verificați eșantionul și încercați din nou.",
+    "limit": "Folosiți cel mult 5.000 de rânduri și 512 KiB de text.",
+    "duplicate": "Contul de pe rândul {line} apare de mai multe ori. Treceți toate grupurile sale pe un singur rând.",
+    "invalid": "Verificați adresele de pe rândul {line}. Fiecare rând trebuie să conțină adresa unui cont și poate avea cel mult 4.096 de caractere.",
+    "empty": "Introduceți cel puțin un cont.",
+    "result": "Setările aplicate s-ar schimba pentru {affected} din totalul de {total} conturi din acest eșantion."
+  },
+  "guest_schedule": {
+    "loading": "Se încarcă…",
+    "duration": "Durată: {minutes} min. Orele sunt afișate în fusul orar {zone}.",
+    "poll": "Sondaj pentru stabilirea orei întâlnirii",
+    "closed": "Votarea s-a încheiat.",
+    "unavailable": "Sondajul nu este disponibil. Verificați invitația sau încercați din nou mai târziu.",
+    "deadline": "Termen de votare: {date}",
+    "saved": "Votul a fost salvat. Îl puteți modifica până la încheierea votării.",
+    "failed": "Votul nu a putut fi salvat. Verificați dacă sondajul mai este deschis.",
+    "yes": "Pot participa",
+    "prefer": "Prefer această oră",
+    "no": "Nu pot participa",
+    "save": "Salvează votul",
+    "booking": "Cerere de programare",
+    "inactive": "Această cerere nu mai este activă. Folosiți linkul inițial sau contactați organizatorul.",
+    "limit": "S-a atins limita de cereri. Încercați din nou mai târziu.",
+    "conflict": "Ora sau cererea s-a schimbat. Reîncărcați pagina pentru a vedea opțiunile actuale.",
+    "invalid": "Verificați adresa de e-mail și ora.",
+    "paused": "Pagina sau cererea nu este disponibilă. Păstrați acest link și rugați organizatorul să reîncarce paginile de programări.",
+    "withdrawn": "Cererea a fost retrasă.",
+    "offline": "Nu s-a putut încărca cererea. Verificați linkul și încercați din nou.",
+    "approved": "Aprobată de organizator",
+    "pending": "În așteptarea aprobării",
+    "receipt": "Salvați adresa acestei pagini private pentru a verifica starea cererii. Oricine are linkul poate gestiona o cerere în așteptarea aprobării.",
+    "wait": "Așteptați invitația din calendar. Pentru a modifica sau anula programarea, răspundeți la invitație.",
+    "another": "Alege altă oră",
+    "choose": "Alegeți ora dorită pentru programare",
+    "email": "Adresa de e-mail pentru invitație",
+    "approval": "Organizatorul trebuie să aprobe cererea înainte de a trimite invitația.",
+    "change": "Modifică cererea",
+    "request": "Solicită o programare",
+    "empty": "Nu sunt disponibile alte ore.",
+    "confirm": "Confirmă retragerea",
+    "withdraw": "Retrage cererea",
+    "refresh": "Reîncarcă"
+  },
+  "booking_pages": {
+    "title": "Pagini de rezervare",
+    "error_times": "Verifică orele. Fiecare trebuie să fie unică, după termenul de anunțare și în decurs de un an.",
+    "error_changed": "Această solicitare sau pagină s-a schimbat. Reîmprospătează înainte de a continua.",
+    "error_unavailable": "Paginile de rezervare nu sunt disponibile. Verifică contul și conexiunea.",
+    "error_failed": "Paginile de rezervare nu au putut fi salvate sau încărcate. Încearcă din nou.",
+    "busy": "Calendarul tău este ocupat la această oră. Rezolvă conflictul înainte de aprobare.",
+    "no_conflict": "Niciun conflict raportat. Aprobarea actualizează pagina invitatului. Creează invitația separat.",
+    "availability_unknown": "Disponibilitatea nu poate fi verificată. Verifică manual calendarul înainte de a confirma aprobarea.",
+    "appointment_type": "Tip de programare",
+    "location": "Locație publică",
+    "time_zone": "Fus orar",
+    "duration": "Durată în minute",
+    "buffer": "Rezervă în minute pe fiecare parte (ambele programări își adaugă rezerva)",
+    "notice": "Anunțare minimă în minute",
+    "advance": "Câte zile în avans se oferă",
+    "start": "Început {number}",
+    "add_time": "Adaugă oră",
+    "remove_time": "Elimină ultima oră",
+    "publish_note": "Oricine are linkul vede tipul programării, locația și orele oferite și poate trimite o adresă de e-mail neverificată. Solicitările necesită aprobarea ta. Publicarea nu verifică și nu rezervă nimic în calendar.",
+    "back": "Înapoi",
+    "publish": "Publică pagina",
+    "new": "Pagină de rezervare nouă",
+    "refresh": "Reîmprospătează",
+    "refresh_note": "Reîmprospătează paginile cel puțin o dată la 30 de zile ca să primească în continuare solicitări. Modificările regulilor de acces la calendar pot și ele suspenda linkurile pentru invitați până la reîmprospătare.",
+    "empty": "Nicio pagină încă. Publică ore anume pe care invitații le pot solicita.",
+    "limit": "Șterge o pagină suspendată ca să creezi alta. Limita ta este de zece pagini.",
+    "page_paused": "{title} (suspendată)",
+    "page_published": "{title} (publicată)",
+    "page_details": "{minutes} min, {zone}. Solicitări: {count}",
+    "public_link": "Link public",
+    "resume": "Reia",
+    "pause": "Suspendă solicitările",
+    "confirm_delete": "Confirmă ștergerea",
+    "delete": "Șterge pagina",
+    "request_pending": "{email} (așteaptă aprobare)",
+    "request_approved": "{email} (aprobată)",
+    "past": "Programare trecută",
+    "confirm_approval": "Confirmă aprobarea",
+    "approve": "Verifică și aprobă",
+    "create_invitation": "Creează invitația",
+    "confirm_removal": "Confirmă eliminarea",
+    "remove": "Elimină solicitarea",
+    "remove_note": "Ora poate deveni din nou liberă. Anunță invitatul și anulează separat orice invitație din calendar.",
+    "loading": "Se încarcă…"
+  },
+  "meeting_polls": {
+    "title": "Sondaje pentru întâlniri",
+    "error_search": "Introdu invitații, durata și un termen de vot viitor înainte de căutare.",
+    "rate_limited": "Limita de verificări ale disponibilității a fost atinsă. Încearcă mai târziu.",
+    "availability_unavailable": "Disponibilitatea nu poate fi verificată.",
+    "no_times": "Nu s-au găsit ore în următoarele zece zile lucrătoare.",
+    "not_checked": "Disponibilitate necunoscută pentru {emails}",
+    "check_again": "Verifică din nou disponibilitatea înainte de a trimite invitații.",
+    "check_failed": "Disponibilitatea nu a putut fi verificată. Introdu orele manual.",
+    "error_invalid": "Alege ore viitoare distincte în decurs de un an, un termen înaintea primei opțiuni și cel mult 50 de adrese diferite.",
+    "error_conflict": "Verifică starea sondajului și limita de 25 de sondaje. Reîmprospătează pentru a vedea modificările.",
+    "error_unavailable": "Sondajele nu sunt disponibile. Verifică contul și conexiunea.",
+    "error_failed": "Sondajele nu sunt disponibile. Încearcă din nou.",
+    "meeting_title": "Titlul întâlnirii",
+    "guests": "Adresele de e-mail ale invitaților, separate prin virgule",
+    "deadline": "Termen de vot",
+    "suggest": "Sugerează ore după termen",
+    "option": "Opțiunea {number}",
+    "create_note": "După creare, trimite în privat fiecărui invitat linkul lui de vot. Oricine are acel link îi poate schimba votul. Nu se rezervă timp în calendar.",
+    "create": "Creează sondajul",
+    "new": "Sondaj nou",
+    "limit": "Șterge un sondaj închis sau anulat ca să creezi altul. Limita ta este de 25 de sondaje.",
+    "refresh_note": "Reîmprospătează sondajele cel puțin o dată la 30 de zile ca votul să rămână deschis. Modificările regulilor de acces la calendar pot și ele suspenda linkurile pentru invitați până la reîmprospătare.",
+    "empty": "Niciun sondaj încă. Întreabă invitații ce ore le convin.",
+    "poll_open": "{title} (deschis)",
+    "poll_expired": "{title} (expirat)",
+    "poll_closed": "{title} (închis)",
+    "poll_cancelled": "{title} (anulat)",
+    "details": "{minutes} min, {zone}. Termen {deadline}. Au votat: {voted} din {total}",
+    "option_counts": "Disponibili: {available}, preferat: {preferred}",
+    "create_event_for": "Creează eveniment la {time}",
+    "create_event": "Creează eveniment",
+    "link_note": "Trimite fiecare link doar invitatului său. Oricine îl are poate vota în locul lui.",
+    "close": "Închide votul",
+    "cancel": "Anulează sondajul",
+    "delete": "Șterge sondajul",
+    "confirm_close": "Confirmă închiderea",
+    "confirm_cancel": "Confirmă anularea"
+  },
   "meta_description": "Webmail auto-găzduit pentru e-mail, calendar, contacte și fișiere, construit pe JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +241,6 @@
     "reason_max": "Ați fost deconectat deoarece sesiunea a atins durata maximă de {hours, plural, one {# oră} few {# ore} other {# de ore}}.",
     "drafts_not_saved": "Unul sau mai multe mesaje deschise nu au putut fi salvate ca ciorne.",
     "seconds_left": "{seconds, plural, one {A mai rămas # secundă} few {Au mai rămas # secunde} other {Au mai rămas # de secunde}}"
-  },
-  "totp_reauth": {
-    "title": "Sesiunea a expirat",
-    "description": "Codul de autentificare în doi pași s-a schimbat. Introduceți un cod nou din aplicația de autentificare pentru a continua.",
-    "oauth_hint": "Ca această solicitare să nu mai apară, cereți administratorului să activeze conectarea prin OAuth (OAuth-ul integrat în Stalwart sau un furnizor de identitate extern).",
-    "code_label": "Cod de autentificare",
-    "verify": "Verifică"
   },
   "ux_p3_words": {
     "appearance_description": "Schimbați aspectul {appName}.",
@@ -519,6 +647,7 @@
     "save_pending": "Încă nesalvat. Bulwark va încerca din nou când serverul răspunde."
   },
   "email_viewer": {
+    "copy_link_address": "Copiază adresa linkului",
     "read_receipt": {
       "prompt": "Expeditorul a solicitat o confirmare de citire:",
       "send": "Trimite confirmare de primire",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Comenzi rapide de la tastatură",
     "email_source": "Sursa e-mailului",
     "draft_banner": "Acest mesaj este o schiță",
+    "own_response": {
+      "replied_on": "Ați răspuns la acest mesaj pe {date}.",
+      "replied": "Ați răspuns la acest mesaj.",
+      "forwarded_on": "Ați redirecționat acest mesaj pe {date}.",
+      "forwarded": "Ați redirecționat acest mesaj."
+    },
     "edit_draft": "Editare",
     "copy_source": "Copiați în clipboard",
     "source_loading": "Se încarcă sursa",
@@ -1067,6 +1202,7 @@
     "pick_required": "Alegeți o clasificare",
     "required_hint": "Organizația dvs. cere o clasificare.",
     "required_toast": "Alegeți o clasificare înainte de trimitere.",
+    "encryption_required": "Această etichetă necesită criptare. Activează criptarea S/MIME sau OpenPGP la redactarea mesajului.",
     "quick_reply_needs_label": "Acest răspuns are nevoie de o clasificare. Alegeți una aici, apoi trimiteți.",
     "forward_needs_label": "Este necesară o clasificare. Redirecționați mesajul din fereastra de redactare.",
     "received_hint": "Setată de programul de e-mail al expeditorului. Oricine poate seta o clasificare, deci nu dovedește nimic."
@@ -1188,6 +1324,7 @@
     "drop_files": "Trageți fișierele pentru a le atașa",
     "show_less": "Afișați mai puțin",
     "send_failed": "Nu s-a putut trimite e-mailul",
+    "send_changed_while_sending": "Mesajul s-a schimbat în timp ce era trimis. Verificați-l și trimiteți-l din nou.",
     "send_timeout": "Serverul a încetat să răspundă. Verificați folderul Trimise înainte de a trimite din nou — mesajul poate să fi plecat deja.",
     "submission_quota": "Serverul păstrează prea multe înregistrări de mesaje trimise pentru acest cont. Bulwark le-a eliminat pe cele pe care a putut; dacă problema persistă, cereți administratorului să mărească limita de trimiteri de e-mail.",
     "submission_limit": "Serverul a refuzat să trimită mesajul deoarece s-a atins o limită: {reason}",
@@ -1990,6 +2127,7 @@
         "error_not_granted": "Notificările nu au fost permise, deci push rămâne dezactivat.",
         "error_verification_timeout": "Serverul de e-mail nu a confirmat la timp acest dispozitiv, deci push rămâne dezactivat. Încearcă din nou peste un minut.",
         "error_relay": "Releul push nu poate fi accesat acum, deci push rămâne dezactivat. Încearcă din nou mai târziu.",
+        "error_push_service": "Acest browser nu a putut contacta serviciul său de notificări push, așa că push rămâne dezactivat. În Brave, activați \"Use Google services for push messaging\" în Confidențialitate și securitate, apoi reporniți browserul. Altfel, verificați că un VPN, un firewall sau un blocant de conținut nu îl blochează sau folosiți alt browser.",
         "error_teardown": "Push este dezactivat în acest browser, dar serverul de e-mail sau releul nu au putut fi accesate. Notificările pot continua să sosească câteva zile. Pentru a le opri mai devreme, când ești din nou online activează setările avansate și revocă acest dispozitiv la Dispozitive înregistrate."
       },
       "push_all": {
@@ -3321,6 +3459,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Trimite ca",
       "default_identity": "Identitate implicită",
+      "sender_member": "Identitatea proprie a fiecărui membru",
+      "sender_mailbox": "Această căsuță poștală ({email})",
+      "sender_static": "O adresă fixă",
+      "sender_address": "Adresa expeditorului",
       "favorite": "Favorite",
       "cancel": "Anulează",
       "create": "Creați",
@@ -3335,7 +3477,8 @@
       "import": "Import",
       "validation": {
         "empty": "Numele șablonului este obligatoriu",
-        "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere"
+        "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere",
+        "invalid_sender": "Introduceți o adresă de e-mail validă"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Mută în jos",
     "add_to_favorites": "Adaugă la favorite",
     "remove_from_favorites": "Elimină din favorite",
+    "rename_favorite": "Redenumește favoritul…",
+    "prompt_rename_favorite": "Numele afișat în Favorite. Dosarul își păstrează propriul nume.",
+    "reset_favorite_name": "Restabilește numele dosarului",
     "mute_notifications": "Dezactivează notificările",
     "unmute_notifications": "Activează notificările",
     "mute_account_notifications": "Dezactivează notificările pentru acest cont",
@@ -4294,7 +4440,8 @@
       "global_search": "Caută în tot",
       "extend_selection": "Extinde selecția în jos / în sus",
       "accessibility_panel": "Deschide opțiunile de accesibilitate",
-      "focus_notification": "Mergi la cea mai recentă notificare"
+      "focus_notification": "Mergi la cea mai recentă notificare",
+      "switch_account": "Comută la contul 1–9 din lista de conturi"
     },
     "threads": {
       "expand_collapse": "Extindeți/reduceți firul de discuție",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "Întârziere de 1 secundă",
       "hover_preview_delay_2s": "Întârziere de 2 secunde",
       "hover_preview_off": "Dezactivat",
+      "maps_provider": "Serviciu de hărți pentru adrese",
+      "maps_provider_desc": "Deschide adresa unui eveniment. Serviciul ales primește adresa.",
       "organizer_identity": "Organizează invitațiile ca",
       "organizer_identity_desc": "Adresa de calendar folosită ca organizator când inviți persoane la evenimente.",
       "organizer_identity_failed": "Nu s-a putut schimba adresa organizatorului",
@@ -5377,6 +5526,11 @@
       "aria_label": "Creare rapidă a unui eveniment",
       "add_title": "Adaugă titlu",
       "more_options": "Mai multe opțiuni"
+    },
+    "resources": {
+      "title": "Săli și resurse",
+      "capacity": "Capacitate",
+      "note": "Trimite o invitație. Rezervarea se confirmă când resursa acceptă."
     },
     "nav_prev": "Anterior",
     "nav_next": "Următorul",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Administratorul dvs. nu a aprobat acest plugin.",
       "error_approval_pending": "Se așteaptă ca administratorul să aprobe acest plugin.",
       "error_auto_disabled": "Dezactivat pentru că a eșuat în mod repetat. Activați-l din nou pentru a reîncerca.",
+      "error_server_refused": "Serverul refuză acest plugin, așa că nu rulează. Setările și datele lui sunt păstrate. Administratorul dvs. poate vedea motivul.",
+      "error_signature_unchecked": "Semnătura acestui plugin nu a putut fi verificată. Va funcționa din nou data viitoare când deschideți aplicația, imediat ce verificarea funcționează.",
+      "error_signing_key_gone": "Serverul nu mai listează cheia cu care a fost semnat acest plugin, așa că nu rulează. Administratorul dvs. îl poate elimina și instala din nou.",
+      "error_signing_key_changed": "Cheia de semnare a serverului s-a schimbat. Acest plugin pornește din nou imediat ce administratorul dvs. l-a semnat.",
       "accounts_heading": "Conturi conectate",
       "account_on": "{label} pe {host}",
       "account_waiting": "{label} pe {host} (conectare neterminată)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello nu a deblocat aplicația. Introduceți PIN-ul.",
     "gone": "Windows Hello nu mai deblochează aplicația pe acest computer. Introduceți PIN-ul."
   },
+  "appLockSealing": {
+    "classical_notice": "Unele elemente au fost blocate cu o criptare mai veche, deoarece o parte a aplicației nu s-a putut încărca. Acum sunt din nou deschise.",
+    "pin_change_code_missing": "PIN-ul nu a fost schimbat, deoarece o parte a aplicației nu s-a putut încărca. Verificați conexiunea și încercați din nou.",
+    "vault_busy": "O altă fereastră folosește blocarea aplicației. Încercați din nou peste câteva momente."
+  },
   "uxs_general": {
     "time_zone_common": "Fusuri orare uzuale",
     "time_zone_all": "Toate fusurile orare",
@@ -8699,6 +8862,15 @@
     "help": "Superutilizatorii acestui server se conectează la panoul de administrare fără parola de administrator, la fel ca cei ai serverului JMAP principal. Activați această opțiune doar pentru un server pe care îl administrați dumneavoastră."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Acces delegat",
+      "title": "Sesiuni de administrare",
+      "scope": "Se închid doar sesiunile selectate din panoul Bulwark. Sesiunile de e-mail și ale furnizorului de identitate rămân deschise.",
+      "retry": "Actualizați lista pentru a verifica sesiunile deschise.",
+      "ended": "Sesiuni închise",
+      "current": "Această sesiune",
+      "active": "Ultima activitate"
+    },
     "nav": {
       "groups": {
         "organisation": "Utilizatori",
@@ -8784,7 +8956,8 @@
           "push-relays": "Relee push",
           "recipient-directory": "Director de destinatari",
           "sidebar-apps": "Aplicații implicite în bara laterală",
-          "restrictions": "Setări blocate"
+          "restrictions": "Setări blocate",
+          "simulation": "Simularea politicii"
         },
         "organisation": {
           "scopes": "Domenii și grupuri",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Calendarele companiei",
+          "resources": "Săli și resurse",
           "free-busy": "Partajarea disponibilității",
           "out-of-office": "Absență"
         },

@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "영향을 받는 계정 수 추정",
+    "description": "한 줄에 계정 하나를 입력하고 그 뒤에 소속 그룹의 주소를 나열하세요. 주소는 공백이나 쉼표로 구분하세요. 텍스트는 최대 5,000줄, 512 KiB까지 입력할 수 있습니다. Bulwark는 브라우저에서 이 표본만 검사합니다. 이 섹션을 닫으면 표본이 지워집니다.",
+    "sample": "계정 및 그룹 주소",
+    "estimate": "영향 추정",
+    "clear": "표본 지우기",
+    "cancel": "취소",
+    "failed": "영향을 계산할 수 없습니다. 표본을 확인하고 다시 시도하세요.",
+    "limit": "텍스트는 5,000줄과 512 KiB를 넘지 않아야 합니다.",
+    "duplicate": "{line}번째 줄의 계정이 중복되었습니다. 이 계정의 그룹을 한 줄에 모아 주세요.",
+    "invalid": "{line}번째 줄의 주소를 확인하세요. 각 줄에는 계정 주소가 있어야 하며 최대 4,096자까지 입력할 수 있습니다.",
+    "empty": "계정을 하나 이상 입력하세요.",
+    "result": "표본의 계정 {total}개 중 {affected}개에서 실제 적용되는 설정이 변경됩니다."
+  },
+  "guest_schedule": {
+    "loading": "불러오는 중…",
+    "duration": "소요 시간은 {minutes}분입니다. 시간은 {zone} 시간대를 기준으로 표시됩니다.",
+    "poll": "회의 일정 투표",
+    "closed": "투표가 종료되었습니다.",
+    "unavailable": "투표를 이용할 수 없습니다. 초대장을 확인하거나 나중에 다시 시도하세요.",
+    "deadline": "투표 마감: {date}",
+    "saved": "투표를 저장했습니다. 투표가 마감될 때까지 변경할 수 있습니다.",
+    "failed": "투표를 저장할 수 없습니다. 투표가 아직 진행 중인지 확인하세요.",
+    "yes": "참석 가능",
+    "prefer": "선호",
+    "no": "참석 불가",
+    "save": "투표 저장",
+    "booking": "예약 요청",
+    "inactive": "이 요청은 더 이상 유효하지 않습니다. 원래 링크를 사용하거나 주최자에게 문의하세요.",
+    "limit": "요청 한도에 도달했습니다. 나중에 다시 시도하세요.",
+    "conflict": "시간 또는 요청이 변경되었습니다. 새로고침하여 최신 선택지를 확인하세요.",
+    "invalid": "이메일 주소와 시간을 확인하세요.",
+    "paused": "페이지 또는 요청을 이용할 수 없습니다. 이 링크를 보관하고 주최자에게 예약 페이지를 새로고침해 달라고 요청하세요.",
+    "withdrawn": "요청을 철회했습니다.",
+    "offline": "요청을 불러올 수 없습니다. 링크를 확인하고 다시 시도하세요.",
+    "approved": "주최자 승인 완료",
+    "pending": "승인 대기 중",
+    "receipt": "요청을 확인하려면 이 비공개 페이지의 주소를 저장하세요. 링크가 있는 사람은 누구나 승인 대기 중인 요청을 관리할 수 있습니다.",
+    "wait": "캘린더 초대장을 기다려 주세요. 예약을 변경하거나 취소하려면 초대장에 회신하세요.",
+    "another": "다른 시간 선택",
+    "choose": "예약을 요청할 시간을 선택하세요",
+    "email": "초대장을 받을 이메일 주소",
+    "approval": "주최자가 요청을 승인해야 초대장을 보낼 수 있습니다.",
+    "change": "요청 변경",
+    "request": "예약 요청하기",
+    "empty": "예약 가능한 다른 시간이 없습니다.",
+    "confirm": "철회 확인",
+    "withdraw": "요청 철회",
+    "refresh": "새로고침"
+  },
+  "booking_pages": {
+    "title": "예약 페이지",
+    "error_times": "시간을 확인하세요. 각 시간은 중복되지 않고, 최소 사전 알림 이후이며, 1년 이내여야 합니다.",
+    "error_changed": "이 요청 또는 페이지가 변경되었습니다. 계속하기 전에 새로 고치세요.",
+    "error_unavailable": "예약 페이지를 사용할 수 없습니다. 계정과 연결을 확인하세요.",
+    "error_failed": "예약 페이지를 저장하거나 불러올 수 없습니다. 다시 시도하세요.",
+    "busy": "이 시간에 캘린더 일정이 있습니다. 승인하기 전에 충돌을 해결하세요.",
+    "no_conflict": "충돌이 없습니다. 승인하면 게스트 페이지가 업데이트됩니다. 초대는 따로 만드세요.",
+    "availability_unknown": "가용 시간을 가져올 수 없습니다. 승인을 확정하기 전에 캘린더를 직접 확인하세요.",
+    "appointment_type": "예약 유형",
+    "location": "공개 장소",
+    "time_zone": "시간대",
+    "duration": "소요 시간(분)",
+    "buffer": "양쪽 여유 시간(분)(두 예약 모두 각자의 여유 시간을 더함)",
+    "notice": "최소 사전 알림(분)",
+    "advance": "며칠 앞까지 제공할지",
+    "start": "시작 {number}",
+    "add_time": "시간 추가",
+    "remove_time": "마지막 시간 삭제",
+    "publish_note": "링크가 있는 사람은 누구나 예약 유형, 장소, 제공된 시간을 보고 확인되지 않은 이메일 주소를 보낼 수 있습니다. 요청은 승인이 필요합니다. 게시해도 캘린더를 확인하거나 예약하지 않습니다.",
+    "back": "뒤로",
+    "publish": "페이지 게시",
+    "new": "새 예약 페이지",
+    "refresh": "새로 고침",
+    "refresh_note": "요청을 계속 받으려면 최소 30일마다 페이지를 새로 고치세요. 캘린더 접근 규칙을 바꿔도 새로 고칠 때까지 게스트 링크가 일시 중지될 수 있습니다.",
+    "empty": "아직 페이지가 없습니다. 게스트가 요청할 수 있는 구체적인 시간을 게시하세요.",
+    "limit": "새 페이지를 만들려면 일시 중지된 페이지를 삭제하세요. 한도는 10페이지입니다.",
+    "page_paused": "{title}(일시 중지됨)",
+    "page_published": "{title}(게시됨)",
+    "page_details": "{minutes}분, {zone}. 요청: {count}",
+    "public_link": "공개 링크",
+    "resume": "재개",
+    "pause": "요청 일시 중지",
+    "confirm_delete": "삭제 확인",
+    "delete": "페이지 삭제",
+    "request_pending": "{email}(승인 대기 중)",
+    "request_approved": "{email}(승인됨)",
+    "past": "지난 예약",
+    "confirm_approval": "승인 확정",
+    "approve": "확인 후 승인",
+    "create_invitation": "초대 만들기",
+    "confirm_removal": "삭제 확인",
+    "remove": "요청 삭제",
+    "remove_note": "이 시간은 다시 비게 될 수 있습니다. 게스트에게 알리고 캘린더 초대는 따로 취소하세요.",
+    "loading": "불러오는 중…"
+  },
+  "meeting_polls": {
+    "title": "회의 일정 투표",
+    "error_search": "검색하기 전에 게스트, 소요 시간, 앞으로의 투표 마감을 입력하세요.",
+    "rate_limited": "가용 시간 조회 한도에 도달했습니다. 나중에 다시 시도하세요.",
+    "availability_unavailable": "가용 시간을 가져올 수 없습니다.",
+    "no_times": "앞으로 10영업일 안에 가능한 시간이 없습니다.",
+    "not_checked": "가용 시간 알 수 없음: {emails}",
+    "check_again": "초대를 보내기 전에 가용 시간을 다시 확인하세요.",
+    "check_failed": "가용 시간을 확인할 수 없습니다. 시간을 직접 입력하세요.",
+    "error_invalid": "1년 이내의 서로 다른 미래 시간, 첫 번째 옵션 이전의 마감, 최대 50개의 서로 다른 주소를 선택하세요.",
+    "error_conflict": "투표 상태와 25개 투표 한도를 확인하세요. 변경 사항을 보려면 새로 고치세요.",
+    "error_unavailable": "투표를 사용할 수 없습니다. 계정과 연결을 확인하세요.",
+    "error_failed": "투표를 사용할 수 없습니다. 다시 시도하세요.",
+    "meeting_title": "회의 제목",
+    "guests": "게스트 이메일 주소(쉼표로 구분)",
+    "deadline": "투표 마감",
+    "suggest": "마감 이후 시간 제안",
+    "option": "옵션 {number}",
+    "create_note": "만든 후 각 게스트의 투표 링크를 개별적으로 공유하세요. 링크가 있는 사람은 누구나 투표를 바꿀 수 있습니다. 캘린더에 시간이 예약되지 않습니다.",
+    "create": "투표 만들기",
+    "new": "새 투표",
+    "limit": "새 투표를 만들려면 마감되었거나 취소된 투표를 삭제하세요. 한도는 25개입니다.",
+    "refresh_note": "투표를 계속 열어 두려면 최소 30일마다 투표를 새로 고치세요. 캘린더 접근 규칙을 바꿔도 새로 고칠 때까지 게스트 링크가 일시 중지될 수 있습니다.",
+    "empty": "아직 투표가 없습니다. 게스트에게 어떤 시간이 좋은지 물어보세요.",
+    "poll_open": "{title}(진행 중)",
+    "poll_expired": "{title}(기한 지남)",
+    "poll_closed": "{title}(마감됨)",
+    "poll_cancelled": "{title}(취소됨)",
+    "details": "{minutes}분, {zone}. 마감 {deadline}. 투표: {voted}/{total}",
+    "option_counts": "가능: {available}, 선호: {preferred}",
+    "create_event_for": "{time}에 일정 만들기",
+    "create_event": "일정 만들기",
+    "link_note": "각 링크는 해당 게스트에게만 보내세요. 링크가 있는 사람은 누구나 그 게스트로 투표할 수 있습니다.",
+    "close": "투표 마감",
+    "cancel": "투표 취소",
+    "delete": "투표 삭제",
+    "confirm_close": "마감 확인",
+    "confirm_cancel": "취소 확인"
+  },
   "meta_description": "메일, 캘린더, 연락처, 파일을 한곳에서 다루는 JMAP 기반 셀프 호스팅 웹메일",
   "login": {
     "title": "웹메일",
@@ -106,13 +241,6 @@
     "reason_max": "세션이 최대 시간인 {hours, plural, other {#시간}}에 도달해 로그아웃되었어요.",
     "drafts_not_saved": "열려 있던 메시지 중 일부를 임시보관함에 저장하지 못했어요.",
     "seconds_left": "{seconds, plural, other {#초}} 남음"
-  },
-  "totp_reauth": {
-    "title": "세션이 만료되었습니다",
-    "description": "2단계 인증 코드가 바뀌었습니다. 계속하려면 인증 앱의 새 코드를 입력하세요.",
-    "oauth_hint": "이 요청이 다시 나타나지 않게 하려면 관리자에게 OAuth 로그인(Stalwart 내장 OAuth 또는 외부 ID 공급자)을 켜 달라고 요청하세요.",
-    "code_label": "인증 코드",
-    "verify": "확인"
   },
   "ux_p3_words": {
     "appearance_description": "{appName}의 모양을 바꿔요.",
@@ -519,6 +647,7 @@
     "save_pending": "아직 저장되지 않았어요. 서버가 응답하면 Bulwark가 다시 시도해요."
   },
   "email_viewer": {
+    "copy_link_address": "링크 주소 복사",
     "read_receipt": {
       "prompt": "보낸 사람이 읽음 확인을 요청합니다:",
       "send": "확인 보내기",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "단축키",
     "email_source": "메일 원본",
     "draft_banner": "작성 중인 임시보관 메일이에요",
+    "own_response": {
+      "replied_on": "{date}에 이 메일에 답장했어요.",
+      "replied": "이 메일에 답장했어요.",
+      "forwarded_on": "{date}에 이 메일을 전달했어요.",
+      "forwarded": "이 메일을 전달했어요."
+    },
     "edit_draft": "수정",
     "copy_source": "클립보드에 복사",
     "source_loading": "원본을 불러오는 중",
@@ -1067,6 +1202,7 @@
     "pick_required": "보안 등급 선택",
     "required_hint": "조직에서 보안 등급을 지정하도록 요구해요.",
     "required_toast": "보내기 전에 보안 등급을 선택하세요.",
+    "encryption_required": "이 라벨에는 암호화가 필요합니다. 작성 창에서 S/MIME 또는 OpenPGP 암호화를 켜세요.",
     "quick_reply_needs_label": "이 답장에는 보안 등급이 필요해요. 여기서 선택한 다음 보내세요.",
     "forward_needs_label": "보안 등급이 필요해요. 메일 쓰기 창에서 메시지를 전달하세요.",
     "received_hint": "보낸 사람의 메일 프로그램이 지정한 값이에요. 누구나 보안 등급을 지정할 수 있어서 아무것도 증명하지 않아요."
@@ -1185,6 +1321,7 @@
     "drop_files": "첨부할 파일을 여기에 놓아주세요",
     "show_less": "간략히 보기",
     "send_failed": "메일 전송에 실패했어요",
+    "send_changed_while_sending": "보내는 동안 메시지가 변경되었습니다. 확인한 후 다시 보내세요.",
     "send_timeout": "서버가 응답을 멈췄습니다. 다시 보내기 전에 보낸 편지함을 확인하세요. 메시지가 이미 발송되었을 수 있습니다.",
     "submission_quota": "서버에 이 계정의 보낸 메시지 기록이 너무 많습니다. Bulwark가 삭제할 수 있는 기록은 삭제했습니다. 이 문제가 계속되면 관리자에게 메일 발송 한도를 늘려 달라고 요청하세요.",
     "submission_limit": "한도에 도달하여 서버가 메시지 전송을 거부했습니다: {reason}",
@@ -2023,6 +2160,7 @@
         "error_not_granted": "알림이 허용되지 않아 푸시가 꺼진 상태로 유지됩니다.",
         "error_verification_timeout": "메일 서버가 이 기기를 제때 확인하지 않아 푸시가 꺼진 상태로 유지됩니다. 1분 후에 다시 시도하세요.",
         "error_relay": "지금은 푸시 릴레이에 연결할 수 없어 푸시가 꺼진 상태로 유지됩니다. 나중에 다시 시도하세요.",
+        "error_push_service": "이 브라우저가 푸시 서비스에 연결하지 못해 푸시가 꺼진 상태로 유지됩니다. Brave에서는 개인정보 보호 및 보안에서 \"Use Google services for push messaging\"을(를) 켠 다음 브라우저를 다시 시작하세요. 그 밖의 경우에는 VPN, 방화벽 또는 콘텐츠 차단기가 막고 있지 않은지 확인하거나 다른 브라우저를 사용하세요.",
         "error_teardown": "이 브라우저에서 푸시가 꺼졌지만 메일 서버나 릴레이에 연결할 수 없었습니다. 며칠 동안 알림이 계속 올 수 있습니다. 더 빨리 중지하려면 다시 온라인 상태가 되었을 때 고급 설정을 켜고 등록된 기기에서 이 기기를 취소하세요."
       }
     },
@@ -3314,6 +3452,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "보내는 사람",
       "default_identity": "기본 보내는 사람",
+      "sender_member": "각 구성원의 보내는 사람",
+      "sender_mailbox": "이 메일함 ({email})",
+      "sender_static": "고정 주소",
+      "sender_address": "보내는 주소",
       "favorite": "즐겨찾기",
       "cancel": "취소",
       "create": "만들기",
@@ -3328,7 +3470,8 @@
       "import": "가져오기",
       "validation": {
         "empty": "템플릿 이름이 필요해요",
-        "too_long": "템플릿 이름은 200자 이하여야 해요"
+        "too_long": "템플릿 이름은 200자 이하여야 해요",
+        "invalid_sender": "올바른 이메일 주소를 입력해 주세요"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "아래로 이동",
     "add_to_favorites": "즐겨찾기에 추가",
     "remove_from_favorites": "즐겨찾기에서 제거",
+    "rename_favorite": "즐겨찾기 이름 바꾸기…",
+    "prompt_rename_favorite": "즐겨찾기에 표시되는 이름입니다. 폴더 이름은 그대로 유지됩니다.",
+    "reset_favorite_name": "폴더 이름으로 되돌리기",
     "mute_notifications": "알림 끄기",
     "unmute_notifications": "알림 켜기",
     "mute_account_notifications": "이 계정의 알림 끄기",
@@ -4294,7 +4440,8 @@
       "global_search": "전체 검색",
       "extend_selection": "선택 범위를 아래 / 위로 확장",
       "accessibility_panel": "접근성 옵션 열기",
-      "focus_notification": "최근 알림으로 이동"
+      "focus_notification": "최근 알림으로 이동",
+      "switch_account": "계정 목록의 1~9번째 계정으로 전환"
     },
     "threads": {
       "expand_collapse": "대화 펼치기/접기",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "1초 지연",
       "hover_preview_delay_2s": "2초 지연",
       "hover_preview_off": "사용 안 함",
+      "maps_provider": "주소용 지도 서비스",
+      "maps_provider_desc": "일정의 주소를 엽니다. 선택한 서비스가 주소를 받습니다.",
       "organizer_identity": "초대 주최자 주소",
       "organizer_identity_desc": "이벤트에 사람들을 초대할 때 주최자로 사용되는 캘린더 주소입니다.",
       "organizer_identity_failed": "주최자 주소를 변경하지 못했습니다",
@@ -5351,6 +5500,11 @@
       "aria_label": "빠른 일정 만들기",
       "add_title": "제목 추가",
       "more_options": "추가 옵션"
+    },
+    "resources": {
+      "title": "회의실 및 리소스",
+      "capacity": "수용 인원",
+      "note": "초대를 보내세요. 리소스가 수락해야 예약이 확정됩니다."
     },
     "nav_prev": "이전",
     "nav_next": "다음",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "관리자가 이 플러그인을 승인하지 않았어요.",
       "error_approval_pending": "관리자가 이 플러그인을 승인하기를 기다리고 있어요.",
       "error_auto_disabled": "계속 실패해서 꺼졌습니다. 다시 시도하려면 다시 켜세요.",
+      "error_server_refused": "서버가 이 플러그인을 거부해서 실행되지 않아요. 설정과 데이터는 유지돼요. 관리자가 이유를 확인할 수 있어요.",
+      "error_signature_unchecked": "이 플러그인의 서명을 확인하지 못했어요. 확인이 가능해지면 다음에 앱을 열 때 다시 실행돼요.",
+      "error_signing_key_gone": "이 플러그인에 서명한 키를 서버가 더 이상 표시하지 않아서 실행되지 않아요. 관리자가 제거한 뒤 다시 설치할 수 있어요.",
+      "error_signing_key_changed": "서버의 서명 키가 바뀌었어요. 관리자가 이 플러그인에 다시 서명하면 다시 시작돼요.",
       "accounts_heading": "연결된 계정",
       "account_on": "{host}의 {label}",
       "account_waiting": "{host}의 {label} (로그인 미완료)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello로 앱 잠금을 해제하지 못했습니다. PIN을 입력하세요.",
     "gone": "이 컴퓨터에서 더 이상 Windows Hello로 앱 잠금을 해제할 수 없습니다. PIN을 입력하세요."
   },
+  "appLockSealing": {
+    "classical_notice": "앱 일부를 불러오지 못해 일부 항목이 이전 암호화 방식으로 잠겼습니다. 지금은 다시 열려 있습니다.",
+    "pin_change_code_missing": "앱 일부를 불러오지 못해 PIN이 변경되지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+    "vault_busy": "다른 창에서 앱 잠금을 사용하고 있습니다. 잠시 후 다시 시도하세요."
+  },
   "uxs_general": {
     "time_zone_common": "자주 쓰는 시간대",
     "time_zone_all": "모든 시간대",
@@ -8699,6 +8862,15 @@
     "help": "이 서버의 슈퍼유저는 기본 JMAP 서버의 슈퍼유저처럼 관리자 비밀번호 없이 관리 대시보드에 로그인합니다. 직접 운영하는 서버에만 켜세요."
   },
   "admin": {
+    "sessions": {
+      "delegated": "위임된 액세스",
+      "title": "관리자 세션",
+      "scope": "선택한 Bulwark 관리 화면 세션만 종료됩니다. 메일 및 ID 공급자 세션은 유지됩니다.",
+      "retry": "새로 고침하여 열린 세션을 확인하세요.",
+      "ended": "로그아웃됨",
+      "current": "현재 세션",
+      "active": "마지막 활동"
+    },
     "nav": {
       "groups": {
         "organisation": "사용자",
@@ -8784,7 +8956,8 @@
           "push-relays": "푸시 릴레이",
           "recipient-directory": "수신자 디렉터리",
           "sidebar-apps": "기본 사이드바 앱",
-          "restrictions": "잠긴 설정"
+          "restrictions": "잠긴 설정",
+          "simulation": "정책 시뮬레이션"
         },
         "organisation": {
           "scopes": "도메인 및 그룹",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "회사 캘린더",
+          "resources": "회의실 및 리소스",
           "free-busy": "일정 가능 여부 공유",
           "out-of-office": "부재중"
         },

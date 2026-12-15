@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Estimate affected accounts",
+    "description": "Use one line per account, followed by its group addresses. Separate addresses with spaces or commas. Up to 5,000 lines and 512 KiB of text. Bulwark checks only this sample in your browser. Closing this section clears it.",
+    "sample": "Account and group addresses",
+    "estimate": "Estimate impact",
+    "clear": "Clear sample",
+    "cancel": "Cancel",
+    "failed": "Could not calculate the impact. Check the sample and try again.",
+    "limit": "Use at most 5,000 lines and 512 KiB of text.",
+    "duplicate": "Duplicate account on line {line}. Combine its groups on one line.",
+    "invalid": "Check the addresses on line {line}. Each line needs an account address and can contain up to 4,096 characters.",
+    "empty": "Enter at least one account.",
+    "result": "Effective settings would change for {affected} of {total} accounts in this sample."
+  },
+  "guest_schedule": {
+    "loading": "Loading…",
+    "duration": "{minutes} minutes. Times shown in {zone}.",
+    "poll": "Meeting poll",
+    "closed": "Voting has closed.",
+    "unavailable": "Poll unavailable. Check your invitation or try again later.",
+    "deadline": "Voting deadline {date}",
+    "saved": "Vote saved. You can change it until voting closes.",
+    "failed": "Vote could not be saved. Check whether the poll is still open.",
+    "yes": "Available",
+    "prefer": "Preferred",
+    "no": "Unavailable",
+    "save": "Save vote",
+    "booking": "Appointment request",
+    "inactive": "This request is no longer active. Use the original link or contact the organizer.",
+    "limit": "Request limit reached. Try again later.",
+    "conflict": "This time or request has changed. Refresh to see the latest options.",
+    "invalid": "Check your email address and time.",
+    "paused": "Page or request unavailable. Keep this link and ask the organizer to refresh their booking pages.",
+    "withdrawn": "Request withdrawn.",
+    "offline": "Unable to load your request. Check the link and try again.",
+    "approved": "Approved by the organizer",
+    "pending": "Awaiting approval",
+    "receipt": "Save this private page address to check your request. Anyone with the link can manage a pending request.",
+    "wait": "Wait for the calendar invitation. Reply to the invitation to change or cancel.",
+    "another": "Choose another time",
+    "choose": "Choose a time to request",
+    "email": "Email for your invitation",
+    "approval": "The organizer must approve your request before sending an invitation.",
+    "change": "Change request",
+    "request": "Request appointment",
+    "empty": "No other times are available.",
+    "confirm": "Confirm withdrawal",
+    "withdraw": "Withdraw request",
+    "refresh": "Refresh"
+  },
+  "booking_pages": {
+    "title": "Booking pages",
+    "error_times": "Check your times. Each must be unique, after the notice period and within one year.",
+    "error_changed": "This request or page has changed. Refresh before continuing.",
+    "error_unavailable": "Booking pages unavailable. Check your account and connection.",
+    "error_failed": "Could not save or load booking pages. Try again.",
+    "busy": "Your calendar is busy at this time. Resolve the conflict before approving.",
+    "no_conflict": "No conflict reported. Approving updates the guest page. Create the invitation separately.",
+    "availability_unknown": "Availability unavailable. Check your calendar manually before confirming approval.",
+    "appointment_type": "Appointment type",
+    "location": "Public location",
+    "time_zone": "Time zone",
+    "duration": "Duration in minutes",
+    "buffer": "Buffer in minutes per side (both appointments add their buffers)",
+    "notice": "Minimum notice in minutes",
+    "advance": "Days ahead to offer",
+    "start": "Start {number}",
+    "add_time": "Add time",
+    "remove_time": "Remove last time",
+    "publish_note": "Anyone with the link can see the appointment type, location and offered times and submit an unverified email address. Requests require your approval. Publishing does not check or reserve your calendar.",
+    "back": "Back",
+    "publish": "Publish page",
+    "new": "New booking page",
+    "refresh": "Refresh",
+    "refresh_note": "Refresh your pages at least every 30 days to keep accepting requests. Changes to calendar access rules can also pause guest links until you refresh.",
+    "empty": "No pages yet. Publish specific times for guests to request.",
+    "limit": "Delete a paused page to create another. Your limit is ten pages.",
+    "page_paused": "{title} (paused)",
+    "page_published": "{title} (published)",
+    "page_details": "{minutes} min, {zone}. Requests: {count}",
+    "public_link": "Public link",
+    "resume": "Resume",
+    "pause": "Pause requests",
+    "confirm_delete": "Confirm deletion",
+    "delete": "Delete page",
+    "request_pending": "{email} (awaiting approval)",
+    "request_approved": "{email} (approved)",
+    "past": "Past appointment",
+    "confirm_approval": "Confirm approval",
+    "approve": "Check and approve",
+    "create_invitation": "Create invitation",
+    "confirm_removal": "Confirm removal",
+    "remove": "Remove request",
+    "remove_note": "The time may become available again. Notify the guest and cancel any calendar invitation separately.",
+    "loading": "Loading…"
+  },
+  "meeting_polls": {
+    "title": "Meeting polls",
+    "error_search": "Enter guests, duration and a future voting deadline before searching.",
+    "rate_limited": "Availability limit reached. Try again later.",
+    "availability_unavailable": "Availability unavailable.",
+    "no_times": "No times found in the next ten working days.",
+    "not_checked": "Availability unknown for {emails}",
+    "check_again": "Check availability again before sending invitations.",
+    "check_failed": "Could not check availability. Enter times manually.",
+    "error_invalid": "Choose distinct future times within a year, a deadline before the first option and up to 50 unique addresses.",
+    "error_conflict": "Check the poll status and the limit of 25 polls. Refresh to see changes.",
+    "error_unavailable": "Polls unavailable. Check your account and connection.",
+    "error_failed": "Polls unavailable. Try again.",
+    "meeting_title": "Meeting title",
+    "guests": "Guest email addresses, separated by commas",
+    "deadline": "Voting deadline",
+    "suggest": "Suggest times after deadline",
+    "option": "Option {number}",
+    "create_note": "Share each guest’s voting link privately after creation. Anyone with that link can change their vote. No calendar time is reserved.",
+    "create": "Create poll",
+    "new": "New poll",
+    "limit": "Delete a closed or cancelled poll to create another. Your limit is 25 polls.",
+    "refresh_note": "Refresh your polls at least every 30 days to keep voting open. Changes to calendar access rules can also pause guest links until you refresh.",
+    "empty": "No polls yet. Ask guests which times work for them.",
+    "poll_open": "{title} (open)",
+    "poll_expired": "{title} (expired)",
+    "poll_closed": "{title} (closed)",
+    "poll_cancelled": "{title} (cancelled)",
+    "details": "{minutes} min, {zone}. Deadline {deadline}. Voted: {voted} of {total}",
+    "option_counts": "Available: {available}, preferred: {preferred}",
+    "create_event_for": "Create event for {time}",
+    "create_event": "Create event",
+    "link_note": "Send each link only to its guest. Anyone with it can vote for them.",
+    "close": "Close voting",
+    "cancel": "Cancel poll",
+    "delete": "Delete poll",
+    "confirm_close": "Confirm closing",
+    "confirm_cancel": "Confirm cancelling"
+  },
   "meta_description": "Self-hosted webmail for mail, calendar, contacts and files, built on JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +241,6 @@
     "reason_max": "You were signed out because your session reached its maximum length of {hours, plural, one {# hour} other {# hours}}.",
     "drafts_not_saved": "One or more open messages could not be saved as drafts.",
     "seconds_left": "{seconds, plural, one {# second} other {# seconds}} left"
-  },
-  "totp_reauth": {
-    "title": "Session expired",
-    "description": "Your two-factor code has changed. Enter a new code from your authenticator app to continue.",
-    "oauth_hint": "To stop this prompt from coming back, ask your administrator to turn on OAuth sign-in (Stalwart's built-in OAuth or an external identity provider).",
-    "code_label": "Authentication code",
-    "verify": "Verify"
   },
   "ux_p3_words": {
     "appearance_description": "Change how {appName} looks.",
@@ -519,6 +647,7 @@
     "save_pending": "Not saved yet. Bulwark tries again when the server answers."
   },
   "email_viewer": {
+    "copy_link_address": "Copy link address",
     "read_receipt": {
       "prompt": "The sender asked to be notified when you open this message.",
       "send": "Send receipt",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Keyboard shortcuts",
     "email_source": "Email source",
     "draft_banner": "This message is a draft",
+    "own_response": {
+      "replied_on": "You replied to this message on {date}.",
+      "replied": "You replied to this message.",
+      "forwarded_on": "You forwarded this message on {date}.",
+      "forwarded": "You forwarded this message."
+    },
     "edit_draft": "Edit",
     "copy_source": "Copy to clipboard",
     "source_loading": "Loading the source",
@@ -1067,6 +1202,7 @@
     "pick_required": "Pick a label",
     "required_hint": "Your organisation requires a label.",
     "required_toast": "Pick a classification label before sending.",
+    "encryption_required": "This label requires encryption. Enable S/MIME or OpenPGP encryption in the composer.",
     "quick_reply_needs_label": "This reply needs a classification label. Pick one here, then send.",
     "forward_needs_label": "A classification label is required. Forward the message from the composer.",
     "received_hint": "Set by the sender's mail program. Anyone can set a label, so it proves nothing."
@@ -1189,6 +1325,7 @@
     "drop_files": "Drop files to attach",
     "show_less": "Show less",
     "send_failed": "Failed to send email",
+    "send_changed_while_sending": "The message changed while it was being sent. Check it and send again.",
     "send_offline": "You seem to be offline. The message is still here, send it again once you are back online.",
     "archive_after_reply_queued": "Your message will be sent when you are back online. The original stays in your Inbox.",
     "send_timeout": "The server stopped responding. Check your Sent folder before sending again — the message may have gone out.",
@@ -1990,6 +2127,7 @@
         "error_not_granted": "Notifications weren't allowed, so push stays off.",
         "error_verification_timeout": "The mail server didn't confirm this device in time, so push stays off. Try again in a minute.",
         "error_relay": "The push relay can't be reached right now, so push stays off. Try again later.",
+        "error_push_service": "This browser couldn't reach its push service, so push stays off. In Brave, turn on \"Use Google services for push messaging\" under Privacy and security, then restart the browser. Otherwise, check that a VPN, firewall or content blocker isn't blocking it, or use another browser.",
         "error_teardown": "Push is off in this browser, but the mail server or the relay couldn't be reached. Notifications may keep arriving for a few days. To stop them sooner, turn on advanced settings once you're back online and revoke this device under Registered devices."
       },
       "push_all": {
@@ -3321,6 +3459,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send as",
       "default_identity": "Default identity",
+      "sender_member": "Each member's own identity",
+      "sender_mailbox": "This mailbox ({email})",
+      "sender_static": "A fixed address",
+      "sender_address": "From address",
       "favorite": "Favorite",
       "cancel": "Cancel",
       "create": "Create",
@@ -3335,7 +3477,8 @@
       "import": "Import",
       "validation": {
         "empty": "Template name is required",
-        "too_long": "Template name must be 200 characters or less"
+        "too_long": "Template name must be 200 characters or less",
+        "invalid_sender": "Enter a valid email address"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Move down",
     "add_to_favorites": "Add to Favourites",
     "remove_from_favorites": "Remove from Favourites",
+    "rename_favorite": "Rename favourite…",
+    "prompt_rename_favorite": "Name shown in Favourites. The folder keeps its own name.",
+    "reset_favorite_name": "Restore folder name",
     "mute_notifications": "Mute notifications",
     "unmute_notifications": "Unmute notifications",
     "mute_account_notifications": "Mute notifications for this account",
@@ -4294,7 +4440,8 @@
       "global_search": "Search everything",
       "extend_selection": "Extend selection down / up",
       "accessibility_panel": "Open the accessibility options",
-      "focus_notification": "Go to the latest notification"
+      "focus_notification": "Go to the latest notification",
+      "switch_account": "Switch to account 1 to 9 in the account list"
     },
     "threads": {
       "expand_collapse": "Expand/collapse thread",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "1-second delay",
       "hover_preview_delay_2s": "2-second delay",
       "hover_preview_off": "Disabled",
+      "maps_provider": "Map service for addresses",
+      "maps_provider_desc": "Opens the address of an event. The service you choose receives the address.",
       "organizer_identity": "Organize invitations as",
       "organizer_identity_desc": "The calendar address used as organizer when you invite people to events.",
       "organizer_identity_failed": "Failed to change the organizer address",
@@ -5377,6 +5526,11 @@
       "aria_label": "Quick create event",
       "add_title": "Add title",
       "more_options": "More options"
+    },
+    "resources": {
+      "title": "Rooms and resources",
+      "capacity": "Capacity",
+      "note": "Send an invitation. Wait for the resource to accept before treating it as booked."
     },
     "nav_prev": "Previous",
     "nav_next": "Next",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Your administrator did not approve this plugin.",
       "error_approval_pending": "Waiting for your administrator to approve this plugin.",
       "error_auto_disabled": "Turned off because it kept failing. Turn it on again to retry.",
+      "error_server_refused": "The server refuses this plugin, so it doesn't run. Its settings and data are kept. Your administrator can see why.",
+      "error_signature_unchecked": "Couldn't check this plugin's signature. It runs again the next time the app starts, once the check works.",
+      "error_signing_key_gone": "The server no longer lists the key this plugin was signed with, so it doesn't run. Your administrator can remove it and install it again.",
+      "error_signing_key_changed": "The server's signing key changed. This plugin starts again once your administrator has signed it.",
       "accounts_heading": "Connected accounts",
       "account_on": "{label} on {host}",
       "account_waiting": "{label} on {host} (sign-in not finished)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello didn't unlock the app. Enter your PIN.",
     "gone": "Windows Hello no longer unlocks the app on this computer. Enter your PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Some items were locked with older encryption because part of the app could not load. They are open again now.",
+    "pin_change_code_missing": "The PIN wasn't changed because part of the app couldn't load. Check your connection and try again.",
+    "vault_busy": "Another window is busy with the app lock. Try again in a moment."
+  },
   "uxs_general": {
     "time_zone_common": "Common time zones",
     "time_zone_all": "All time zones",
@@ -8699,6 +8862,15 @@
     "help": "Superusers of this server sign in to the admin dashboard without the admin password, like those of the main JMAP server. Turn this on only for a server you run yourself."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegated access",
+      "title": "Administrator sessions",
+      "scope": "Signing out ends only the selected Bulwark dashboard sessions. Mail and identity provider sessions stay open.",
+      "retry": "Refresh to check which sessions are still open.",
+      "ended": "Signed out",
+      "current": "This session",
+      "active": "Last active"
+    },
     "nav": {
       "groups": {
         "organisation": "Users",
@@ -8784,7 +8956,8 @@
           "push-relays": "Push relays",
           "recipient-directory": "Recipient directory",
           "sidebar-apps": "Default sidebar apps",
-          "restrictions": "Locked settings"
+          "restrictions": "Locked settings",
+          "simulation": "Policy simulation"
         },
         "organisation": {
           "scopes": "Domains and groups",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Company calendars",
+          "resources": "Rooms and resources",
           "free-busy": "Free/busy sharing",
           "out-of-office": "Out-of-office"
         },

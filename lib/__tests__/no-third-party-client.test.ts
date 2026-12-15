@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_RELAY_BASE_URL, resolveActiveRelayUrl, resolveDefaultRelayUrl, resolvePushRelayOptions } from '@/lib/push-relays';
 import { resyncWebPush, revokePushDevice, type PushDevice } from '@/lib/web-push';
-import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api';
+import { usePolicyStore } from '@/stores/policy-store';
+import { doGetPublicKeyFromWKD } from '@/lib/plugin-sandbox/host-api-crypto';
 import { applyLiteConfig } from '@/lib/lite-config';
 import { setNoThirdPartyTraffic, noThirdPartyTraffic, parseNoThirdPartyEnv } from '@/lib/third-party-mode';
 import { credentialAllowedInMode, isBuiltInHost, pluginAllowed, pluginDeclaresNetwork } from '@/lib/outgoing-hosts';
@@ -85,10 +86,47 @@ describe('push registrations made before the mode', () => {
       localStorage.clear();
     }
   });
+
+  it.each([
+    ['public partial policy', { loaded: true, partial: true, source: 'server' as const }],
+    ['fallback policy after failed fetch', { loaded: true, partial: false, source: 'fallback' as const }],
+  ])('are kept intact when called with an empty relay under a %s (#2128)', async (_label, policyState) => {
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: async () => undefined },
+    });
+    localStorage.setItem('bulwark.push.subscriptionId.v1.acc1', 'ps1');
+    const client = {
+      getAccountId: () => 'acc1',
+      destroyPushSubscription: vi.fn(async () => {}),
+      listPushSubscriptions: vi.fn(async () => []),
+    } as unknown as IJMAPClient;
+    const prev = usePolicyStore.getState();
+    try {
+      setNoThirdPartyTraffic(true);
+      usePolicyStore.setState(policyState);
+      expect(await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false })).toBe(false);
+      expect(client.destroyPushSubscription).not.toHaveBeenCalled();
+      expect(localStorage.getItem('bulwark.push.subscriptionId.v1.acc1')).toBe('ps1');
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Once a full server policy confirms no relay is configured, teardown proceeds.
+      usePolicyStore.setState({ loaded: true, partial: false, source: 'server' });
+      expect(await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false })).toBe(false);
+      expect(client.destroyPushSubscription).toHaveBeenCalledWith('ps1');
+      expect(localStorage.getItem('bulwark.push.subscriptionId.v1.acc1')).toBeNull();
+    } finally {
+      usePolicyStore.setState({ loaded: prev.loaded, partial: prev.partial, source: prev.source });
+      delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+      localStorage.clear();
+    }
+  });
 });
 
 describe('WKD key lookup', () => {
-  it('asks the recipient\'s domain only with the mode off', async () => {
+  it('asks the recipient\'s domain, through the server, only with the mode off', async () => {
     setNoThirdPartyTraffic(true);
     expect(await doGetPublicKeyFromWKD('joe@vendor.example')).toMatchObject({ status: 'ERROR' });
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -96,7 +134,7 @@ describe('WKD key lookup', () => {
     setNoThirdPartyTraffic(false);
     fetchSpy.mockImplementation(async () => new Response('', { status: 404 }));
     await doGetPublicKeyFromWKD('joe@vendor.example');
-    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/^https:\/\/openpgpkey\.vendor\.example\//);
+    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/\/api\/wkd-lookup$/);
   });
 });
 

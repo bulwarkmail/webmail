@@ -14,7 +14,8 @@ import {
 import { getStructuredMailTrust, structuredHtmlPart } from '@/lib/structured-mail/trust';
 import { useStructuredMailEnabled } from '@/lib/structured-mail-gate';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailBlobContext, type EmailBlobContext } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
+import { type EmailBlobContext } from '@/stores/email/types';
 import { CARD_SOURCES } from './sources';
 
 function mailDateOf(email: Pick<Email, 'sentAt' | 'receivedAt'>): Date {

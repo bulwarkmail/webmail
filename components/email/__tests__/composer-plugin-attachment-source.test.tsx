@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
+import { ATTACHMENT_DRAG_MIME } from '@/lib/attachment-drag-payload';
 
 // ─── Heavy component mocks (mirrors composer-draft-attachments.test.tsx) ─────
 
@@ -192,13 +193,13 @@ vi.mock('@/lib/plugin-hooks', () => ({
 vi.mock('@/lib/email-sanitization', () => ({
   sanitizeSignatureHtml: (v: string) => v,
   sanitizeEmailHtml: (v: string) => v,
-  parseHtmlSafely: (html: string) => new DOMParser().parseFromString(html, 'text/html'),
 }));
 
 vi.mock('@/lib/email-threading', () => ({
   computeReplyThreadingHeaders: () => ({ inReplyTo: [], references: [] }),
 }));
-vi.mock('@/lib/signature-utils', () => ({
+vi.mock('@/lib/signature-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/signature-utils')>()),
   appendPlainTextSignature: (body: string) => body,
   getPlainTextSignature: () => '',
   plainTextBodyHasSignature: () => false,
@@ -256,6 +257,29 @@ describe('composer-attachment-source plugin slot', () => {
     fireEvent.click(screen.getByTestId('fake-cloud-storage-plugin'));
 
     expect(await screen.findByText('vacation.jpg')).toBeInTheDocument();
+  });
+
+  it('adds a server-side attachment dropped from another Bulwark window', async () => {
+    render(<EmailComposer onClose={vi.fn()} />);
+
+    fireEvent.drop(screen.getByPlaceholderText(/subject/i), {
+      dataTransfer: {
+        types: [ATTACHMENT_DRAG_MIME],
+        getData: (type: string) => type === ATTACHMENT_DRAG_MIME
+          ? JSON.stringify({
+              blobId: 'dragged-blob-1',
+              name: 'dragged.pdf',
+              type: 'application/pdf',
+              size: 1234,
+              sourceAccountId: 'login-a',
+              sourceJmapAccountId: 'account-1',
+            })
+          : '',
+        files: [],
+      },
+    });
+
+    expect(await screen.findByText('dragged.pdf')).toBeInTheDocument();
   });
 
   it('includes the plugin-supplied attachment (by blobId, no local File) in the next save', async () => {

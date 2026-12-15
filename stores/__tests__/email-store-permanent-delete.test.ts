@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { JMAPClient, RequestTimeoutError } from '@/lib/jmap/client';
+import { JMAPClient } from '@/lib/jmap/client';
+import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import { clearAllStores } from '@/lib/account-state-manager';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';

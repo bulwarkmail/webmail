@@ -10,6 +10,9 @@ import { apiFetch } from '@/lib/browser-navigation';
  */
 
 export interface StalwartSignIn {
+  permissions?: string[];
+  expires?: number;
+  serverTime?: number;
   ok: boolean;
   status: number;
   /** Why the server refused, when it said. */
@@ -27,8 +30,8 @@ async function post(slot: number | null): Promise<StalwartSignIn> {
     headers: { 'Content-Type': 'application/json', ...(slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) }) },
     body: JSON.stringify({ stalwartAuth: true }),
   });
-  if (res.ok) return { ok: true, status: res.status };
   const body = await res.json().catch(() => ({}));
+  if (res.ok) return { ok: true, status: res.status, ...(body?.permissions && { permissions: body.permissions, expires: body.expires, serverTime: body.serverTime }) };
   return { ok: false, status: res.status, ...(typeof body?.error === 'string' ? { error: body.error } : {}) };
 }
 

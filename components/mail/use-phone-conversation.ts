@@ -1,0 +1,78 @@
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import type { Email, ThreadGroup } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { useEmailStore } from "@/stores/email-store";
+import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
+import { withoutTrashed } from "@/lib/thread-utils";
+import type { EmailBlobContext } from "@/stores/email/types";
+
+/**
+ * A phone's conversation view: the thread on screen, its messages, and where
+ * they are read from. Only the newest open may fill it: a slow fetch for a
+ * conversation already left must not come back over another.
+ */
+export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') => void) {
+  const [conversationThread, setConversationThread] = useState<ThreadGroup | null>(null);
+  const [conversationEmails, setConversationEmails] = useState<Email[]>([]);
+  const [conversationBlobSource, setConversationBlobSource] = useState<EmailBlobContext | undefined>();
+  const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const conversationOpenSeqRef = useRef(0);
+
+  /** Leaves the conversation; one still loading doesn't come back. */
+  const closePhoneConversation = useCallback(() => {
+    ++conversationOpenSeqRef.current;
+    setConversationBlobSource(undefined);
+    setConversationThread(null);
+    setConversationEmails([]);
+  }, []);
+
+  /** Shows `thread` with the messages it has, read from `source`. */
+  const showPhoneConversation = useCallback((thread: ThreadGroup, emails: Email[], source: EmailBlobContext) => {
+    setConversationThread(thread);
+    setConversationBlobSource(source);
+    setConversationEmails(emails);
+    setActiveView('viewer');
+  }, [setActiveView]);
+
+  // Opens a list row's conversation, read through its own login (never an
+  // unrelated one), its messages stamped as the row is.
+  const openPhoneConversation = async (thread: ThreadGroup, client: IJMAPClient | null) => {
+    if (!client) return;
+    const source = resolveEmailBlobContext(thread.latestEmail, client);
+    // Never fetch a stamped thread through an unrelated login.
+    if (!source.client) return;
+    const openSeq = ++conversationOpenSeqRef.current;
+
+    useEmailStore.getState().holdListRow(thread.threadKey);
+    showPhoneConversation(thread, [], source);
+    setIsLoadingConversation(true);
+
+    try {
+      const emails = await source.client.getThreadEmails(thread.threadId, source.accountId);
+      if (openSeq !== conversationOpenSeqRef.current) return;
+      // Preserve UI identity stamps; direct-folder messages stay unstamped.
+      const ref = thread.latestEmail;
+      const shown = withoutTrashed(emails, emails.find((e) => e.id === ref.id) ?? ref, trashIdsInView(useEmailStore.getState()));
+      setConversationEmails(shown.map(e => ({
+        ...e,
+        accountId: ref.accountId,
+        accountLabel: ref.accountLabel,
+        sourceClientAccountId: ref.sourceClientAccountId,
+        sourceAccountId: ref.sourceAccountId,
+      })));
+    } catch (error) {
+      if (openSeq !== conversationOpenSeqRef.current) return;
+      console.error('Failed to fetch thread emails:', error);
+      setConversationEmails(thread.emails);
+    } finally {
+      if (openSeq === conversationOpenSeqRef.current) setIsLoadingConversation(false);
+    }
+  };
+
+  return {
+    conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation,
+    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
+  };
+}

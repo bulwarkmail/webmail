@@ -1,4 +1,139 @@
 {
+  "policy_impact": {
+    "title": "Odhadnout počet dotčených účtů",
+    "description": "Na každý řádek zadejte jeden účet a za něj adresy jeho skupin. Adresy oddělte mezerami nebo čárkami. Můžete zadat až 5 000 řádků a 512 KiB textu. Bulwark zkontroluje v prohlížeči pouze tento vzorek. Po zavření této části se vzorek vymaže.",
+    "sample": "Adresy účtů a skupin",
+    "estimate": "Odhadnout dopad",
+    "clear": "Vymazat vzorek",
+    "cancel": "Zrušit",
+    "failed": "Dopad se nepodařilo vypočítat. Zkontrolujte vzorek a zkuste to znovu.",
+    "limit": "Zadejte nejvýše 5 000 řádků a 512 KiB textu.",
+    "duplicate": "Účet na řádku {line} se opakuje. Uveďte všechny jeho skupiny na jednom řádku.",
+    "invalid": "Zkontrolujte adresy na řádku {line}. Každý řádek musí obsahovat adresu účtu a může mít nejvýše 4 096 znaků.",
+    "empty": "Zadejte alespoň jeden účet.",
+    "result": "Platné nastavení by se změnilo u {affected} z celkového počtu {total} účtů ve vzorku."
+  },
+  "guest_schedule": {
+    "loading": "Načítání…",
+    "duration": "Délka: {minutes} min. Časy se zobrazují v časovém pásmu {zone}.",
+    "poll": "Hlasování o termínu schůzky",
+    "closed": "Hlasování skončilo.",
+    "unavailable": "Hlasování není dostupné. Zkontrolujte pozvánku nebo to zkuste později.",
+    "deadline": "Konec hlasování: {date}",
+    "saved": "Hlas byl uložen. Do konce hlasování ho můžete změnit.",
+    "failed": "Hlas se nepodařilo uložit. Zkontrolujte, zda hlasování ještě probíhá.",
+    "yes": "Vyhovuje mi",
+    "prefer": "Nejvíc mi vyhovuje",
+    "no": "Nevyhovuje mi",
+    "save": "Uložit hlas",
+    "booking": "Žádost o schůzku",
+    "inactive": "Tato žádost už není aktivní. Použijte původní odkaz nebo kontaktujte pořadatele.",
+    "limit": "Byl dosažen limit žádostí. Zkuste to později.",
+    "conflict": "Termín nebo žádost se změnily. Obnovte stránku a zobrazte si aktuální možnosti.",
+    "invalid": "Zkontrolujte svou e-mailovou adresu a čas.",
+    "paused": "Stránka nebo žádost není dostupná. Uschovejte si tento odkaz a požádejte pořadatele, aby obnovil své rezervační stránky.",
+    "withdrawn": "Žádost byla stažena.",
+    "offline": "Žádost se nepodařilo načíst. Zkontrolujte odkaz a zkuste to znovu.",
+    "approved": "Schváleno pořadatelem",
+    "pending": "Čeká na schválení",
+    "receipt": "Uložte si adresu této soukromé stránky, abyste mohli zkontrolovat svou žádost. Žádost čekající na schválení může spravovat kdokoli s odkazem.",
+    "wait": "Počkejte na pozvánku do kalendáře. Pokud chcete schůzku změnit nebo zrušit, odpovězte na pozvánku.",
+    "another": "Vybrat jiný termín",
+    "choose": "Vyberte termín, o který chcete požádat",
+    "email": "E-mail pro zaslání pozvánky",
+    "approval": "Než vám pořadatel pošle pozvánku, musí vaši žádost schválit.",
+    "change": "Změnit žádost",
+    "request": "Požádat o schůzku",
+    "empty": "Nejsou k dispozici žádné další termíny.",
+    "confirm": "Potvrdit stažení",
+    "withdraw": "Stáhnout žádost",
+    "refresh": "Obnovit"
+  },
+  "booking_pages": {
+    "title": "Rezervační stránky",
+    "error_times": "Zkontrolujte časy. Každý musí být jedinečný, po minimální lhůtě předem a do jednoho roku.",
+    "error_changed": "Tato žádost nebo stránka se změnila. Před pokračováním obnovte.",
+    "error_unavailable": "Rezervační stránky nejsou dostupné. Zkontrolujte účet a připojení.",
+    "error_failed": "Rezervační stránky se nepodařilo uložit ani načíst. Zkuste to znovu.",
+    "busy": "V tuto dobu máte v kalendáři obsazeno. Před schválením konflikt vyřešte.",
+    "no_conflict": "Žádný konflikt nebyl nahlášen. Schválení aktualizuje stránku hosta. Pozvánku vytvořte zvlášť.",
+    "availability_unknown": "Dostupnost nelze zjistit. Před potvrzením schválení zkontrolujte kalendář ručně.",
+    "appointment_type": "Typ schůzky",
+    "location": "Veřejné místo",
+    "time_zone": "Časové pásmo",
+    "duration": "Délka v minutách",
+    "buffer": "Rezerva v minutách na každé straně (obě schůzky přidávají svou rezervu)",
+    "notice": "Minimální lhůta předem v minutách",
+    "advance": "Kolik dní dopředu nabízet",
+    "start": "Začátek {number}",
+    "add_time": "Přidat čas",
+    "remove_time": "Odebrat poslední čas",
+    "publish_note": "Kdokoli s odkazem vidí typ schůzky, místo a nabízené časy a může odeslat neověřenou e-mailovou adresu. Žádosti vyžadují vaše schválení. Zveřejnění nic v kalendáři nekontroluje ani nerezervuje.",
+    "back": "Zpět",
+    "publish": "Zveřejnit stránku",
+    "new": "Nová rezervační stránka",
+    "refresh": "Obnovit",
+    "refresh_note": "Obnovujte stránky alespoň každých 30 dní, aby dál přijímaly žádosti. Změny pravidel přístupu ke kalendáři mohou odkazy pro hosty také pozastavit, dokud stránky neobnovíte.",
+    "empty": "Zatím žádné stránky. Zveřejněte konkrétní časy, o které mohou hosté požádat.",
+    "limit": "Pro vytvoření další stránky smažte pozastavenou. Váš limit je deset stránek.",
+    "page_paused": "{title} (pozastaveno)",
+    "page_published": "{title} (zveřejněno)",
+    "page_details": "{minutes} min, {zone}. Žádosti: {count}",
+    "public_link": "Veřejný odkaz",
+    "resume": "Pokračovat",
+    "pause": "Pozastavit žádosti",
+    "confirm_delete": "Potvrdit smazání",
+    "delete": "Smazat stránku",
+    "request_pending": "{email} (čeká na schválení)",
+    "request_approved": "{email} (schváleno)",
+    "past": "Proběhlá schůzka",
+    "confirm_approval": "Potvrdit schválení",
+    "approve": "Zkontrolovat a schválit",
+    "create_invitation": "Vytvořit pozvánku",
+    "confirm_removal": "Potvrdit odebrání",
+    "remove": "Odebrat žádost",
+    "remove_note": "Čas se může znovu uvolnit. Informujte hosta a případnou pozvánku v kalendáři zrušte zvlášť.",
+    "loading": "Načítání…"
+  },
+  "meeting_polls": {
+    "title": "Hlasování o schůzkách",
+    "error_search": "Před hledáním zadejte hosty, délku a budoucí termín hlasování.",
+    "rate_limited": "Byl dosažen limit dotazů na dostupnost. Zkuste to později.",
+    "availability_unavailable": "Dostupnost nelze zjistit.",
+    "no_times": "V příštích deseti pracovních dnech nebyly nalezeny žádné časy.",
+    "not_checked": "Neznámá dostupnost pro {emails}",
+    "check_again": "Před odesláním pozvánek znovu zkontrolujte dostupnost.",
+    "check_failed": "Dostupnost nelze ověřit. Zadejte časy ručně.",
+    "error_invalid": "Zvolte různé budoucí časy do jednoho roku, termín před první možností a nejvýše 50 různých adres.",
+    "error_conflict": "Zkontrolujte stav hlasování a limit 25 hlasování. Změny uvidíte po obnovení.",
+    "error_unavailable": "Hlasování nejsou dostupná. Zkontrolujte účet a připojení.",
+    "error_failed": "Hlasování nejsou dostupná. Zkuste to znovu.",
+    "meeting_title": "Název schůzky",
+    "guests": "E-mailové adresy hostů oddělené čárkami",
+    "deadline": "Termín hlasování",
+    "suggest": "Navrhnout časy po termínu",
+    "option": "Možnost {number}",
+    "create_note": "Po vytvoření sdílejte hlasovací odkaz každého hosta soukromě. Kdokoli s tímto odkazem může změnit jeho hlas. V kalendáři se nic nerezervuje.",
+    "create": "Vytvořit hlasování",
+    "new": "Nové hlasování",
+    "limit": "Pro vytvoření dalšího smažte uzavřené nebo zrušené hlasování. Váš limit je 25 hlasování.",
+    "refresh_note": "Obnovujte hlasování alespoň každých 30 dní, aby zůstalo otevřené. Změny pravidel přístupu ke kalendáři mohou odkazy pro hosty také pozastavit, dokud je neobnovíte.",
+    "empty": "Zatím žádná hlasování. Zeptejte se hostů, které časy jim vyhovují.",
+    "poll_open": "{title} (otevřeno)",
+    "poll_expired": "{title} (vypršelo)",
+    "poll_closed": "{title} (uzavřeno)",
+    "poll_cancelled": "{title} (zrušeno)",
+    "details": "{minutes} min, {zone}. Termín {deadline}. Hlasovalo: {voted} z {total}",
+    "option_counts": "Může: {available}, preferuje: {preferred}",
+    "create_event_for": "Vytvořit událost na {time}",
+    "create_event": "Vytvořit událost",
+    "link_note": "Každý odkaz pošlete jen jeho hostovi. Kdokoli ho má, může hlasovat za něj.",
+    "close": "Uzavřít hlasování",
+    "cancel": "Zrušit hlasování",
+    "delete": "Smazat hlasování",
+    "confirm_close": "Potvrdit uzavření",
+    "confirm_cancel": "Potvrdit zrušení"
+  },
   "meta_description": "Webmail pro vlastní hosting s poštou, kalendářem, kontakty a soubory, postavený na JMAP",
   "login": {
     "title": "Webmail",
@@ -106,13 +241,6 @@
     "reason_max": "Byli jste odhlášeni, protože relace dosáhla nejdelší povolené délky: {hours, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodin}}.",
     "drafts_not_saved": "Jednu nebo více otevřených zpráv se nepodařilo uložit jako koncept.",
     "seconds_left": "{seconds, plural, one {Zbývá # sekunda} few {Zbývají # sekundy} many {Zbývá # sekundy} other {Zbývá # sekund}}"
-  },
-  "totp_reauth": {
-    "title": "Relace vypršela",
-    "description": "Váš dvoufázový kód se změnil. Pro pokračování zadejte nový kód z ověřovací aplikace.",
-    "oauth_hint": "Aby se tato výzva neopakovala, požádejte správce o zapnutí přihlašování přes OAuth (vestavěné OAuth ve Stalwartu nebo externího poskytovatele identity).",
-    "code_label": "Ověřovací kód",
-    "verify": "Ověřit"
   },
   "ux_p3_words": {
     "appearance_description": "Změňte vzhled aplikace {appName}.",
@@ -519,6 +647,7 @@
     "save_pending": "Zatím neuloženo. Bulwark to zkusí znovu, až server odpoví."
   },
   "email_viewer": {
+    "copy_link_address": "Kopírovat adresu odkazu",
     "read_receipt": {
       "prompt": "Odesílatel žádá o potvrzení o přečtení:",
       "send": "Odeslat potvrzení",
@@ -566,6 +695,12 @@
     "keyboard_shortcuts": "Klávesové zkratky",
     "email_source": "Zdrojový kód zprávy",
     "draft_banner": "Tato zpráva je koncept",
+    "own_response": {
+      "replied_on": "Na tuto zprávu jste odpověděli {date}.",
+      "replied": "Na tuto zprávu jste odpověděli.",
+      "forwarded_on": "Tuto zprávu jste přeposlali {date}.",
+      "forwarded": "Tuto zprávu jste přeposlali."
+    },
     "edit_draft": "Upravit",
     "copy_source": "Kopírovat do schránky",
     "source_loading": "Načítání zdroje",
@@ -1067,6 +1202,7 @@
     "pick_required": "Vyberte klasifikaci",
     "required_hint": "Vaše organizace vyžaduje klasifikaci.",
     "required_toast": "Před odesláním vyberte klasifikaci.",
+    "encryption_required": "Tento štítek vyžaduje šifrování. Při psaní zprávy zapněte S/MIME nebo OpenPGP.",
     "quick_reply_needs_label": "Tato odpověď potřebuje klasifikaci. Vyberte ji zde a pak odešlete.",
     "forward_needs_label": "Klasifikace je povinná. Přepošlete zprávu z editoru zpráv.",
     "received_hint": "Nastavil ji poštovní program odesílatele. Klasifikaci může nastavit kdokoli, takže nic nedokazuje."
@@ -1185,6 +1321,7 @@
     "drop_files": "Přetáhněte soubory sem a připojte je",
     "show_less": "Zobrazit méně",
     "send_failed": "Odeslání zprávy selhalo",
+    "send_changed_while_sending": "Zpráva se během odesílání změnila. Zkontrolujte ji a odešlete znovu.",
     "send_timeout": "Server přestal odpovídat. Než odešlete znovu, zkontrolujte složku Odeslané – zpráva už mohla odejít.",
     "submission_quota": "Server má pro tento účet příliš mnoho záznamů o odeslaných zprávách. Bulwark odstranil ty, které mohl; pokud se to bude opakovat, požádejte správce o zvýšení limitu odesílání e-mailů.",
     "submission_limit": "Server odmítl zprávu odeslat, protože byl dosažen limit: {reason}",
@@ -2023,6 +2160,7 @@
         "error_not_granted": "Oznámení nebyla povolena, takže push zůstává vypnutý.",
         "error_verification_timeout": "Poštovní server toto zařízení včas nepotvrdil, takže push zůstává vypnutý. Zkuste to znovu za minutu.",
         "error_relay": "Push relay teď není dostupné, takže push zůstává vypnutý. Zkuste to později.",
+        "error_push_service": "Tento prohlížeč se nemohl spojit se svou službou push, takže push zůstává vypnutý. V Brave zapněte \"Use Google services for push messaging\" v části Soukromí a zabezpečení a restartujte prohlížeč. Jinak zkontrolujte, že ji neblokuje VPN, firewall nebo blokátor obsahu, nebo použijte jiný prohlížeč.",
         "error_teardown": "Push je v tomto prohlížeči vypnutý, ale poštovní server nebo relay nebyly dostupné. Oznámení mohou ještě několik dní přicházet. Chcete-li je zastavit dříve, až budete online, zapněte pokročilá nastavení a odvolejte toto zařízení v části Registrovaná zařízení."
       }
     },
@@ -3314,6 +3452,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Odeslat jako",
       "default_identity": "Výchozí identita",
+      "sender_member": "Vlastní identita každého člena",
+      "sender_mailbox": "Tato schránka ({email})",
+      "sender_static": "Pevná adresa",
+      "sender_address": "Adresa odesílatele",
       "favorite": "Oblíbené",
       "cancel": "Zrušit",
       "create": "Vytvořit",
@@ -3328,7 +3470,8 @@
       "import": "Importovat",
       "validation": {
         "empty": "Název šablony je vyžadován",
-        "too_long": "Název šablony může mít maximálně 200 znaků"
+        "too_long": "Název šablony může mít maximálně 200 znaků",
+        "invalid_sender": "Zadejte platnou e-mailovou adresu"
       }
     },
     "files": {
@@ -4186,6 +4329,9 @@
     "move_shared_account_down": "Posunout dolů",
     "add_to_favorites": "Přidat do oblíbených",
     "remove_from_favorites": "Odebrat z oblíbených",
+    "rename_favorite": "Přejmenovat oblíbenou…",
+    "prompt_rename_favorite": "Název zobrazený v Oblíbených. Složka si ponechá svůj název.",
+    "reset_favorite_name": "Obnovit název složky",
     "mute_notifications": "Ztlumit oznámení",
     "unmute_notifications": "Zapnout oznámení",
     "mute_account_notifications": "Ztlumit oznámení tohoto účtu",
@@ -4294,7 +4440,8 @@
       "global_search": "Hledat ve všem",
       "extend_selection": "Rozšířit výběr dolů / nahoru",
       "accessibility_panel": "Otevřít možnosti přístupnosti",
-      "focus_notification": "Přejít na nejnovější oznámení"
+      "focus_notification": "Přejít na nejnovější oznámení",
+      "switch_account": "Přepnout na účet 1 až 9 v seznamu účtů"
     },
     "threads": {
       "expand_collapse": "Rozbalit/sbalit vlákno",
@@ -5282,6 +5429,8 @@
       "hover_preview_delay_1s": "Zpoždění 1 sekunda",
       "hover_preview_delay_2s": "Zpoždění 2 sekundy",
       "hover_preview_off": "Vypnuto",
+      "maps_provider": "Mapová služba pro adresy",
+      "maps_provider_desc": "Otevírá adresu události. Vybraná služba adresu obdrží.",
       "organizer_identity": "Organizovat pozvánky jako",
       "organizer_identity_desc": "Adresa kalendáře použitá jako organizátor, když zvete lidi na události.",
       "organizer_identity_failed": "Nepodařilo se změnit adresu organizátora",
@@ -5351,6 +5500,11 @@
       "aria_label": "Rychlé vytvoření události",
       "add_title": "Přidat název",
       "more_options": "Další možnosti"
+    },
+    "resources": {
+      "title": "Místnosti a zdroje",
+      "capacity": "Kapacita",
+      "note": "Odešlete pozvánku. Rezervace je potvrzena až po přijetí."
     },
     "nav_prev": "Předchozí",
     "nav_next": "Další",
@@ -6987,6 +7141,10 @@
       "error_approval_denied": "Váš správce tento plugin neschválil.",
       "error_approval_pending": "Čeká se, až správce tento plugin schválí.",
       "error_auto_disabled": "Vypnuto, protože opakovaně selhávalo. Zapněte ho znovu a zkuste to znovu.",
+      "error_server_refused": "Server tento plugin odmítá, takže neběží. Jeho nastavení a data zůstávají zachována. Váš správce může zjistit proč.",
+      "error_signature_unchecked": "Podpis tohoto pluginu se nepodařilo ověřit. Znovu poběží, až příště otevřete aplikaci a ověření bude fungovat.",
+      "error_signing_key_gone": "Server už neuvádí klíč, kterým byl tento plugin podepsán, takže neběží. Váš správce ho může odebrat a nainstalovat znovu.",
+      "error_signing_key_changed": "Podpisový klíč serveru se změnil. Tento plugin se znovu spustí, jakmile ho váš správce podepíše.",
       "accounts_heading": "Připojené účty",
       "account_on": "{label} na {host}",
       "account_waiting": "{label} na {host} (přihlášení nedokončeno)",
@@ -7985,6 +8143,11 @@
     "failed": "Windows Hello aplikaci neodemklo. Zadejte PIN.",
     "gone": "Windows Hello už v tomto počítači aplikaci neodemyká. Zadejte PIN."
   },
+  "appLockSealing": {
+    "classical_notice": "Některé položky byly zamčeny starším šifrováním, protože se nepodařilo načíst část aplikace. Nyní jsou opět otevřené.",
+    "pin_change_code_missing": "PIN nebyl změněn, protože se nepodařilo načíst část aplikace. Zkontrolujte připojení a zkuste to znovu.",
+    "vault_busy": "Zámek aplikace právě používá jiné okno. Zkuste to za chvíli znovu."
+  },
   "uxs_general": {
     "time_zone_common": "Běžná časová pásma",
     "time_zone_all": "Všechna časová pásma",
@@ -8699,6 +8862,15 @@
     "help": "Superuživatelé tohoto serveru se přihlašují do administrace bez hesla správce, stejně jako ti z hlavního serveru JMAP. Zapněte to jen u serveru, který sami provozujete."
   },
   "admin": {
+    "sessions": {
+      "delegated": "Delegovaný přístup",
+      "title": "Relace správců",
+      "scope": "Ukončí se pouze vybrané relace panelu Bulwark. Relace pošty a poskytovatele identity zůstanou otevřené.",
+      "retry": "Obnovte seznam otevřených relací.",
+      "ended": "Odhlášeno",
+      "current": "Tato relace",
+      "active": "Poslední aktivita"
+    },
     "nav": {
       "groups": {
         "organisation": "Uživatelé",
@@ -8784,7 +8956,8 @@
           "push-relays": "Push relaye",
           "recipient-directory": "Adresář příjemců",
           "sidebar-apps": "Výchozí aplikace v postranním panelu",
-          "restrictions": "Zamčená nastavení"
+          "restrictions": "Zamčená nastavení",
+          "simulation": "Simulace zásad"
         },
         "organisation": {
           "scopes": "Domény a skupiny",
@@ -8823,6 +8996,7 @@
         },
         "org-calendars": {
           "company-calendars": "Firemní kalendáře",
+          "resources": "Místnosti a zdroje",
           "free-busy": "Sdílení volno/obsazeno",
           "out-of-office": "Nepřítomnost"
         },

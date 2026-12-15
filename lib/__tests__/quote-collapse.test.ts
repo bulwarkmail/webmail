@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { setupQuoteCollapse, collapsePlainTextQuotes, groupNativeReplyQuote, QUOTE_TOGGLE_ATTR, QUOTE_COLLAPSED_ATTR, QUOTE_LABEL_ATTR } from '@/lib/quote-collapse';
-import { plainTextToSafeHtml, sanitizeEmailHtml, sanitizePlainTextRenderedHtml } from '@/lib/email-sanitization';
+import { sanitizeEmailHtml, sanitizePlainTextRenderedHtml } from '@/lib/email-sanitization';
+import { plainTextToSafeHtml } from '@/lib/email-text';
 
 const labels = { show: 'Show quoted text', hide: 'Hide quoted text' };
 

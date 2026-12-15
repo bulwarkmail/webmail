@@ -29,6 +29,7 @@ import { useSettingsStore } from '../settings-store';
 import { CROSS_UNREAD, CROSS_STARRED } from '@/lib/jmap/types';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 function makeMailbox(): Mailbox {
   return {
@@ -52,10 +53,10 @@ const makeEmail = (id: string, keywords: Record<string, boolean>): Email =>
   }) as unknown as Email;
 
 function makeClient() {
-  return {
+  return makeClientDouble({
     markAsRead: vi.fn().mockResolvedValue(undefined),
     toggleStar: vi.fn().mockResolvedValue(undefined),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
 }
 
 // A single-account client whose getEmails would return an empty page for the

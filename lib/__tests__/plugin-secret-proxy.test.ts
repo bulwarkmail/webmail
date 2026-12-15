@@ -202,6 +202,15 @@ describe('proxy', () => {
     expect(res.headers.get('dav')).toBe('1, 3');
   });
 
+  it('keeps the webmail login\'s cookie slot to itself', async () => {
+    await connect('app-pw');
+
+    await call({ headers: new Headers({ depth: '1', 'x-jmap-cookie-slot': '1' }) });
+
+    expect(seen[0].headers['x-jmap-cookie-slot']).toBeUndefined();
+    expect(seen[0].headers.depth).toBe('1');
+  });
+
   it('sends a request body with its length, not chunked', async () => {
     await connect('app-pw');
     const body = new Blob(['file contents']).stream();

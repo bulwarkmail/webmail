@@ -15,7 +15,6 @@ import { invalidateFrameOriginsCache } from '@/lib/admin/csp-frame-origins';
 import { getPluginConfig, sealPluginSecrets } from '@/lib/admin/plugin-config';
 import type { InstallRecord } from '@/lib/admin/extension-history';
 import {
-  EXTENSION_ID_RE,
   EXTENSION_VERSION_RE,
   ExtensionPackageError,
   readPluginPackage,
@@ -23,8 +22,9 @@ import {
   suspiciousCode,
 } from '@/lib/extension-package';
 import { configManager } from '@/lib/admin/config-manager';
-import { checkBundleSignature } from '@/lib/admin/directory-keys';
+import { checkBundleSignature, parsePostQuantumSetting, requirePostQuantumFromConfig, rootKeysFor } from '@/lib/admin/directory-keys';
 import { configReadOnlyResponse } from '@/lib/admin/config-read-only-response';
+import { pluginSigningErrorResponse } from '@/lib/admin/plugin-signing-response';
 import { compareVersions } from '@/lib/version-compare';
 import { RELEASE_VERSION } from '@/lib/release-version';
 import {
@@ -57,9 +57,36 @@ import {
 } from '@/lib/admin/extension-grants';
 import { createHash } from 'node:crypto';
 import { devicePolicyPluginRefusal } from '@/lib/desktop/server-policy';
+import { readJsonBody } from '@/lib/api/json-body';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { invalidJsonBody } from '@/lib/api/responses';
 
 /** Query parameters the UI may pass on to the directory's list endpoint. */
 const FORWARDED = ['q', 'type', 'pluginType', 'tag', 'author', 'sort', 'order', 'page', 'perPage', 'featured'] as const;
+
+/**
+ * How the directory signs, whether "Require post-quantum signatures" refuses
+ * it, and what in the configuration can't be read, for the page's notice: a
+ * broken setting shows as soon as the page opens, not only at an install.
+ */
+async function directorySigning(directoryUrl: string) {
+  const entry = configManager.getAllWithSources().extensionDirectoryRequirePostQuantum;
+  const { setting, error } = parsePostQuantumSetting(entry?.value, entry?.source);
+  const requirePostQuantum = requirePostQuantumFromConfig(entry?.value, entry?.source);
+  const trust = await rootKeysFor(directoryUrl, configManager.get<string>('extensionDirectoryRootKeys'), requirePostQuantum);
+  if (trust.refusal) logger.warn('Marketplace: installs from the directory are refused', { reason: trust.refusal });
+  // The setting decides only for a self-hosted directory without a post-quantum root.
+  const settingApplies = !trust.official && trust.scheme !== 'hybrid';
+  return {
+    scheme: trust.scheme,
+    official: trust.official,
+    requirePostQuantum,
+    setting,
+    settingSource: entry?.source ?? 'default',
+    settingError: settingApplies ? error : null,
+    refusal: trust.refusal,
+  };
+}
 
 /**
  * GET /api/admin/marketplace - Browse the extension directory
@@ -95,6 +122,7 @@ export async function GET(request: NextRequest) {
         channel: getDirectoryChannel(),
         appVersion: APP_VERSION || null,
         directoryUrl,
+        signing: await directorySigning(directoryUrl),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -138,7 +166,9 @@ export async function POST(request: NextRequest) {
     }
 
     const ip = getClientIP(request);
-    const { slug, version, type, force, acceptPermissions, acceptGrants } = await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { slug, version, type, force, acceptPermissions, acceptGrants } = json;
 
     if (!slug || !version || !type) {
       return NextResponse.json({ error: 'Missing slug, version, or type' }, { status: 400 });
@@ -247,6 +277,7 @@ export async function POST(request: NextRequest) {
     const signature = await checkBundleSignature({
       directoryUrl,
       configuredRootKeys: configManager.get<string>('extensionDirectoryRootKeys'),
+      requirePostQuantum: requirePostQuantumFromConfig(configManager.get<string>('extensionDirectoryRequirePostQuantum')),
       slug,
       version,
       kind: type,
@@ -494,6 +525,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const readOnly = configReadOnlyResponse(error);
     if (readOnly) return readOnly;
+    const unsigned = pluginSigningErrorResponse(error);
+    if (unsigned) return unsigned;
     if (error instanceof DirectoryError) {
       return NextResponse.json({ error: error.message }, { status: 502 });
     }

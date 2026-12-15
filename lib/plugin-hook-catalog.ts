@@ -231,6 +231,7 @@ export const HOOK_CATALOG = {
   onFileFavoriteToggle: H('files', 'observer', 'files:read', '{ file, favorite }', 'when a file is starred or unstarred'),
   onFileSelectionChange: H('files', 'observer', 'files:read', '{ files: FileResourceView[] }', 'when the selected files change'),
   onFileUndo: H('files', 'observer', 'files:read', '{ action }', 'after the last file action was undone'),
+  onProvideFileSearchResults: H('files', 'transform', 'files:read', 'ExternalFileSearchResult[], { query, folder: { id, path } }', 'to add results from elsewhere to what is typed in the Files search bar (the open folder\'s names are filtered as before); drawn above the folder\'s list (title, location and snippet); an entry naming a file node (file) the drive on screen reads opens it on a click, any other click comes back as onAction with surface "file-search-results" and the entry\'s key'),
 
   // ─── Settings ──────────────────────────────────────────────
   onBeforeSettingChange: H('settings', 'intercept', 'settings:write', '{ key, value, previous }', 'before a preference is changed'),

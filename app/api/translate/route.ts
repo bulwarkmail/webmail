@@ -4,6 +4,9 @@ import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { readFileEnv } from "@/lib/read-file-env";
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-party-mode';
+import { notAuthenticated } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
+import { loggableError } from '@/lib/oauth/answer-summary';
 
 // Host-side proxy backing the "Translate" plugin (manifest apiPostPaths:
 // ["/api/translate"]). The plugin slot iframe POSTs { text, target, source,
@@ -271,16 +274,10 @@ export async function POST(request: NextRequest) {
   // api.http.post carries the session cookies, but nothing else should be
   // able to relay requests through this deployment to the backends. (#903)
   const creds = await getStalwartCredentials(request);
-  if (!creds) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  if (!creds) return notAuthenticated();
 
-  let body: TranslateBody;
-  try {
-    body = (await request.json()) as TranslateBody;
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
-  }
+  const body: TranslateBody = await readJsonBody(request);
+  if (body === undefined) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
 
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   const target = typeof body.target === 'string' && body.target.trim() ? body.target.trim() : 'en';
@@ -313,7 +310,8 @@ export async function POST(request: NextRequest) {
     if (error instanceof Error && error.name === 'AbortError') {
       return NextResponse.json({ error: 'Translation timed out' }, { status: 504 });
     }
-    const message = error instanceof Error ? error.message : 'Translation failed';
+    // A parser's message would quote the provider's answer.
+    const message = error instanceof Error ? loggableError(error) : 'Translation failed';
     return NextResponse.json({ error: message }, { status: 502 });
   } finally {
     clearTimeout(timeout);

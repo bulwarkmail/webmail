@@ -91,6 +91,14 @@ describe('the policy keeps refreshing', () => {
 });
 
 describe('dragging an attachment out', () => {
+  // DownloadURL is a Chromium entry: the browser drag is offered where it works.
+  let agent: { mockRestore: () => void } | undefined;
+  beforeEach(() => {
+    agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36',
+    );
+  });
+  afterEach(() => agent?.mockRestore());
   const blobUrl = 'blob:https://app/1';
   const source = {
     name: 'report.pdf',
@@ -302,7 +310,7 @@ describe('the summary', () => {
   describe('with a login', () => {
     const row = { id: 'e1', threadId: 't1', subject: 'Lunch?', from: [{ name: 'Alice', email: 'a@example.org' }] };
     const getEmails = vi.fn(async () => ({ emails: [row], hasMore: false, total: 1 }));
-    const fake = { getAccountId: () => 'acc', getEmails, queryCalendarEvents: vi.fn(async () => []) };
+    const fake = { getAccountId: () => 'acc', hasClientFeature: () => false, getEmails, queryCalendarEvents: vi.fn(async () => []) };
 
     beforeEach(async () => {
       getEmails.mockClear();

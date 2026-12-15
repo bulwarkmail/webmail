@@ -53,6 +53,28 @@ describe.each(['vertical', 'horizontal'] as const)('navigation rail (%s)', (orie
   });
 });
 
+describe('the next page load\'s skeleton', () => {
+  it('is told how many plugin pages the rail lists, once a session is up', async () => {
+    const { useAuthStore } = await import('@/stores/auth-store');
+    localStorage.removeItem('bulwark-boot-hints');
+    const hint = () => JSON.parse(localStorage.getItem('bulwark-boot-hints') || '{}').pluginPages;
+    render(<NavigationRail />);
+    expect(hint()).toBeUndefined();
+    // A client that supports nothing in particular.
+    const client = new Proxy({}, { get: () => () => false });
+    try {
+      act(() => useAuthStore.setState({ client: client as never }));
+      expect(hint()).toBe(0);
+      register();
+      expect(hint()).toBe(2);
+      act(() => pages.clearPluginPages('kanban'));
+      expect(hint()).toBe(0);
+    } finally {
+      act(() => useAuthStore.setState({ client: null }));
+    }
+  });
+});
+
 describe('phone tab bar with plugin pages', () => {
   it('keeps Settings out of the part that scrolls and scrolls to the open page', () => {
     const scrollIntoView = vi.fn();
@@ -83,14 +105,14 @@ describe('Mountain View app grid', () => {
 
 describe('tabBarItemWidth', () => {
   it('leaves entries alone when they all fit', async () => {
-    const { tabBarItemWidth } = await import('../navigation-rail');
+    const { tabBarItemWidth } = await import('../navigation-rail/tab-bar');
     expect(tabBarItemWidth(338, 6)).toBeNull();
     expect(tabBarItemWidth(312, 6)).toBeNull();
     expect(tabBarItemWidth(0, 6)).toBeNull();
   });
 
   it('shows whole entries and half of the next when they do not fit', async () => {
-    const { tabBarItemWidth } = await import('../navigation-rail');
+    const { tabBarItemWidth } = await import('../navigation-rail/tab-bar');
     // 320 px phone with Settings pinned: 268 px for six entries.
     const width = tabBarItemWidth(268, 6)!;
     expect(width).toBeGreaterThanOrEqual(52);

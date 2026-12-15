@@ -9,7 +9,10 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
   apiFetch: (...args: unknown[]) => fetchMock(...args),
 }));
 
-import { dispatchApiCall, PLUGIN_STORAGE_QUOTA_BYTES, safeDownloadName, doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
+import { PLUGIN_STORAGE_QUOTA_BYTES } from '../plugin-sandbox/host-api-storage';
+import { BLOCKED_DOWNLOAD_EXTENSIONS, safeDownloadName } from '../plugin-sandbox/host-api-ui';
+import { doGetPublicKeyFromWKD, getWkdHash } from '../plugin-sandbox/host-api-crypto';
 
 function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
   return {
@@ -56,6 +59,23 @@ describe('ui.downloadFile', () => {
       .rejects.toThrow(/can't be downloaded/);
   });
 
+  // What runs, installs or mounts when opened, one name per kind, on any case of the extension.
+  it.each([
+    'fix.reg', 'invoice.url', 'share.scf', 'disk.iso', 'disk.img', 'disk.vhd', 'disk.vhdx', 'panel.cpl', 'app.msix', 'app.appx',
+    'app.appinstaller', 'report.docm', 'sheet.XLSM', 'deck.pptm', 'shortcut.lnk', 'tool.jar', 'page.hta', 'console.msc',
+    'folder.library-ms', 'settings.settingcontent-ms', 'old.pif', 'module.psm1', 'run.wsh', 'launch.jnlp', 'setup.msi',
+    'connect.rdp', 'notes.one', 'notes.onepkg', 'box.wsb', 'update.cab', 'update.msu', 'dark.theme', 'dark.themepack',
+    'dark.deskthemepack', 'feed.iqy', 'data.slk', 'book.xlsb', 'macro.xlm', 'db.mdb', 'db.accdb', 'db.accde', 'db.ade',
+    'db.adp', 'addin.vsto', 'ext.vsix', 'shell.msh', 'shell.mshxml',
+  ])('refuses %s', async (filename) => {
+    await expect(dispatchApiCall(p, 'ui.downloadFile', [{ content: 'x', filename, contentType: 'application/octet-stream' }]))
+      .rejects.toThrow(/can't be downloaded/);
+  });
+
+  it('keeps everyday files', () => {
+    for (const ext of ['pdf', 'png', 'jpg', 'csv', 'txt', 'ics', 'vcf', 'json', 'zip', 'eml', 'docx', 'xlsx', 'pptx']) expect(BLOCKED_DOWNLOAD_EXTENSIONS.has(ext)).toBe(false);
+  });
+
   it('strips paths and direction tricks from the name', () => {
     expect(safeDownloadName('../../etc/passwd')).toBe('_.._etc_passwd');
     expect(safeDownloadName('invoice‮fdp.exe')).toBe('invoicefdp.exe');
@@ -85,22 +105,44 @@ describe('admin config writes', () => {
 });
 
 describe('WKD lookup', () => {
+  const HASH = 'iy9q119eutrkn8s1mk4r39qejnbu3n5q';
+  const sent = () => fetchMock.mock.calls.map(([path, init]) => ({
+    path,
+    method: (init as RequestInit).method,
+    body: JSON.parse((init as RequestInit).body as string),
+  }));
+
   it('refuses an address whose domain is not a host name', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
     expect(await doGetPublicKeyFromWKD('a@evil.example/x?')).toMatchObject({ status: 'ERROR' });
-    expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('tries the advanced, direct and fallback URLs in order', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+  it('asks the server for the advanced, direct and fallback layouts in order', async () => {
+    // The browser can't read key servers (no CORS headers), so the server
+    // fetches; the client sends the parts, never a URL.
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
     expect(await doGetPublicKeyFromWKD('Joe.Doe@example.org')).toMatchObject({ status: 'NOT_FOUND' });
-    expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
-      'https://openpgpkey.example.org/.well-known/openpgpkey/example.org/hu/iy9q119eutrkn8s1mk4r39qejnbu3n5q?l=Joe.Doe',
-      'https://example.org/.well-known/openpgpkey/hu/iy9q119eutrkn8s1mk4r39qejnbu3n5q?l=Joe.Doe',
-      'https://openpgpkey.example.org/.well-known/openpgpkey/hu/iy9q119eutrkn8s1mk4r39qejnbu3n5q?l=Joe.Doe',
-    ]);
-    fetchSpy.mockRestore();
+    expect(sent()).toEqual([0, 1, 2].map((variant) => ({
+      path: '/api/wkd-lookup',
+      method: 'POST',
+      body: { domain: 'example.org', hash: HASH, localPart: 'Joe.Doe', variant },
+    })));
+  });
+
+  it('returns the key the server relays and stops at the first valid one', async () => {
+    // Binary public-key packet (tag 6).
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([0x99, 0x01, 0x0d, 0x04, 0x00])));
+    const result = await doGetPublicKeyFromWKD('Joe.Doe@example.org');
+    expect(result).toMatchObject({ status: 'FOUND', type: 'BINARY' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves on to the next layout when the server relays something that is not a key', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('<html>not a key</html>'))
+      .mockResolvedValueOnce(new Response(new Uint8Array([0x99, 0x01, 0x0d, 0x04, 0x00])));
+    expect(await doGetPublicKeyFromWKD('Joe.Doe@example.org')).toMatchObject({ status: 'FOUND' });
+    expect(sent().map((c) => c.body.variant)).toEqual([0, 1]);
   });
 });
 

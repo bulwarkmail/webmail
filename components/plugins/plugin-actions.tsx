@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { iconForName, Puzzle } from '@/components/icons';
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { TOOLBAR_ACTIVE } from '@/components/ui/toolbar';
 import { SelectionPaneRow } from '@/components/ui/selection-pane';
 import {
@@ -21,7 +21,8 @@ import { mailAccountKind, useConfirmedGroups, type MailAccountKind } from '@/lib
 import type { Email } from '@/lib/jmap/types';
 import type { EmailListBadge } from '@/lib/plugin-types';
 import { useAuthStore } from '@/stores/auth-store';
-import { resolveEmailBlobContext, useEmailStore } from '@/stores/email-store';
+import { useEmailStore } from '@/stores/email-store';
+import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { usePolicyStore } from '@/stores/policy-store';
 import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
 

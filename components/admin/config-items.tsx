@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { AlertTriangle, RotateCcw } from '@/components/icons';
 import { SettingItem, ToggleSwitch } from '@/components/settings/settings-section';
 import type { GlossaryId } from '@/components/ui/term';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { Badge } from './badge';
 
 /**
@@ -13,8 +13,6 @@ import { Badge } from './badge';
  * Branding). Each shows where the value comes from and offers to drop an
  * admin override; the page keeps the edits and saves them as one.
  */
-
-export type ConfigSource = 'admin' | 'env' | 'default';
 
 export const inputClass =
   'h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground ' +

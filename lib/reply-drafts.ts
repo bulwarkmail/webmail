@@ -8,7 +8,7 @@ import { stripMessageIdBrackets } from '@/lib/email-threading';
  */
 
 /** The message's own Message-IDs, bare. JMAP sends a list; older code a string. */
-function messageIdsOf(email: Pick<Email, 'messageId'>): string[] {
+export function messageIdsOf(email: Pick<Email, 'messageId'>): string[] {
   const raw = email.messageId as unknown;
   const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
   return list.filter((id): id is string => typeof id === 'string').map(stripMessageIdBrackets).filter(Boolean);

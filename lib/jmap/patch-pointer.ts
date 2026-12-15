@@ -9,6 +9,11 @@
  * and the tag never lands.
  */
 
+/** The system keywords of RFC 8621 section 4.1.1 the client sets. */
+export const KEYWORD_SEEN = '$seen';
+export const KEYWORD_FLAGGED = '$flagged';
+export const KEYWORD_DRAFT = '$draft';
+
 /** One JSON Pointer reference token: `~` -> `~0`, `/` -> `~1` (RFC 6901). */
 export function pointerToken(value: string): string {
   return value.replace(/~/g, '~0').replace(/\//g, '~1');

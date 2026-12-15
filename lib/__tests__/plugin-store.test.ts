@@ -56,6 +56,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 }));
 vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
   downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args),
+  checkManagedShape: async () => ({ kind: 'unsigned' }),
 }));
 
 import { register as registerActive, deregister as deregisterActive, get as getActive } from '@/lib/plugin-sandbox/registry';
@@ -190,7 +191,7 @@ describe('usePluginStore', () => {
     it('installs a new server plugin and caches its bundle', async () => {
       await usePluginStore.getState().initializePlugins();
 
-      expect(mocks.downloadManagedBundle).toHaveBeenCalledWith('managed-plugin', 'hash-v1', { requireSignature: false });
+      expect(mocks.downloadManagedBundle).toHaveBeenCalledWith(expect.objectContaining({ id: 'managed-plugin', bundleHash: 'hash-v1' }));
       expect(pluginStorage.saveCode).toHaveBeenCalledWith('managed-plugin', 'bundle-code');
       const p = usePluginStore.getState().plugins.find(x => x.id === 'managed-plugin');
       expect(p).toMatchObject({ managed: true, enabled: true, bundleHash: 'hash-v1' });
@@ -286,7 +287,7 @@ describe('usePluginStore', () => {
 
       await usePluginStore.getState().initializePlugins();
 
-      expect(mocks.downloadManagedBundle).toHaveBeenCalledWith('managed-plugin', 'hash-v1', { requireSignature: false });
+      expect(mocks.downloadManagedBundle).toHaveBeenCalledWith(expect.objectContaining({ id: 'managed-plugin', bundleHash: 'hash-v1' }));
       expect(pluginStorage.saveCode).toHaveBeenCalledWith('managed-plugin', 'bundle-code');
       expect(usePluginStore.getState().plugins).toHaveLength(1);
     });
@@ -337,7 +338,7 @@ describe('usePluginStore', () => {
 
       await usePluginStore.getState().initializePlugins();
 
-      expect(mocks.downloadManagedBundle).toHaveBeenCalledWith('managed-plugin', 'hash-v1', { requireSignature: false });
+      expect(mocks.downloadManagedBundle).toHaveBeenCalledWith(expect.objectContaining({ id: 'managed-plugin', bundleHash: 'hash-v1' }));
       expect(usePluginStore.getState().plugins[0].bundleHash).toBe('hash-v1');
     });
 

@@ -31,6 +31,7 @@ vi.mock('@/lib/browser-navigation', () => ({
 }));
 vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
   downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args),
+  checkManagedShape: async () => ({ kind: 'unsigned' }),
 }));
 
 import { usePluginStore } from '@/stores/plugin-store';

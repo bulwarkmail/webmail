@@ -1,13 +1,21 @@
 name: "CI: Unit tests"
 
 on:
+  # Branches get their run from the pull request, so they don't run twice.
   push:
+    branches: [main]
   pull_request:
 
 # The job builds and runs the checked-out code; a compromised step must not
 # hold a token that can write to the repository.
 permissions:
   contents: read
+
+# A newer push to a pull request replaces its run. Runs on main all finish,
+# so every main commit gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   vitest:
@@ -27,7 +35,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Matches the version the standalone release build uses; the repo has
           # no .nvmrc or "engines" field to read it from.
@@ -56,7 +64,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -82,11 +90,41 @@ jobs:
           node scripts/check-run-expressions.mjs --self-test
           node scripts/check-run-expressions.mjs .
 
+      # A full check peaks at about 4.3 GB, past Node's default heap on the
+      # runner, and failed at random with "heap out of memory".
       - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: npm run typecheck
 
       - name: Lint
         run: npm run lint
+
+  # Node 22 has no ML-KEM, ML-DSA or X-Wing in WebCrypto, so the shards above
+  # run only the noble half of lib/pqc. The Docker image runs Node 26: here the
+  # native half runs against the standards' vectors and against noble, and a
+  # missing native algorithm fails the job instead of skipping its tests.
+  pqc-native:
+    name: Post-quantum crypto on Node 26
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the post-quantum tests with native WebCrypto
+        env:
+          PQC_REQUIRE_NATIVE: "1"
+        run: npx vitest run lib/pqc lib/app-lock/__tests__/vault-sealing.test.ts lib/popout/__tests__/sealed.test.ts
 
   # The build the release tarball and a manual install use, with its guard at
   # the end. Docker and the Lite images build another way (webpack, export), so
@@ -100,7 +138,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

@@ -8,6 +8,8 @@
  *
  *   <config>/plugins/history/<id>/<version>/entry.json   the registry entry
  *   <config>/plugins/history/<id>/<version>/bundle.js    the code
+ *   <config>/plugins/history/<id>/<version>/bundle.sig, bundle.sig.json
+ *                                                        its signatures (plugin-bundle-signatures.ts)
  *   <config>/themes/history/<id>/<version>/entry.json
  *   <config>/themes/history/<id>/<version>/theme.css
  *   <config>/themes/history/<id>/<version>/skin.css      when the theme had one
@@ -21,7 +23,12 @@
  * replaced is snapshotted in turn (a rollback can be rolled back), and the
  * current enabled/forced flags are kept. The snapshot's hash is checked
  * before it is restored: a history file edited on disk is refused rather
- * than installed for every user.
+ * than installed for every user. A plugin's kept signatures must hold for
+ * the kept code and entry too, since the rollback signs them again: without
+ * that, whoever can write the store could put any code, tier or permissions
+ * into a kept version and have the admin's click sign it. A version kept
+ * before signatures were kept with it can't be restored; it is installed
+ * again instead.
  *
  * The files are documents of the `plugins` and `themes` collections
  * (extension-store.ts) under `history/<id>/<version>/`: the paths above in
@@ -36,6 +43,8 @@ import { isSharedMode, type DocCollection } from '@/lib/shared-store';
 import { isStoreUnavailable } from './admin-store';
 import { pluginDocs, pluginsOptions, themeDocs, themesOptions } from './extension-store';
 import type { ServerPlugin, ServerTheme } from './plugin-registry';
+import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { checkSignatures, ed25519SignatureId, hybridSignatureId, parseEd25519Signature, parseHybridSignature } from './plugin-bundle-signatures';
 
 export type ExtensionKind = 'plugin' | 'theme';
 
@@ -76,11 +85,10 @@ function withdrawalOf(entry: (ServerPlugin | ServerTheme) & InstallRecord): With
   return entry.yanked ? { reason: typeof entry.yanked.reason === 'string' ? entry.yanked.reason : null } : undefined;
 }
 
-const SAFE_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 
 /** The extension's history folder: a document id prefix, without the trailing slash. */
 function historyRoot(id: string): string {
-  if (!SAFE_ID_RE.test(id)) throw new Error('Invalid extension id');
+  if (!EXTENSION_ID_RE.test(id)) throw new Error('Invalid extension id');
   return `history/${id}`;
 }
 
@@ -219,7 +227,7 @@ export function keptVersions(history: HistoryEntry[]): {
 
 /** The versions kept for an extension, most recently replaced first. */
 export async function listHistory(kind: ExtensionKind, id: string): Promise<HistoryEntry[]> {
-  if (!SAFE_ID_RE.test(id)) return [];
+  if (!EXTENSION_ID_RE.test(id)) return [];
   return (await readAll(kind, id)).map(({ version, savedAt, contentHash, source, entry }) => {
     const withdrawn = withdrawalOf(entry);
     return {
@@ -249,6 +257,12 @@ export async function snapshotPlugin(current: ServerPlugin, code: string): Promi
   };
   const docs = docsOf('plugin');
   await docs.put(`${dir}/bundle.js`, code);
+  // The signatures that go with this code and entry, as stored now.
+  for (const [from, to] of [[ed25519SignatureId(current.id), `${dir}/bundle.sig`], [hybridSignatureId(current.id), `${dir}/bundle.sig.json`]]) {
+    const signature = await readText('plugin', from);
+    if (signature !== null) await docs.put(to, signature);
+    else await docs.delete(to);
+  }
   await docs.put(`${dir}/entry.json`, JSON.stringify(stored, null, 2));
   await prune('plugin', current.id);
 }
@@ -280,7 +294,7 @@ export async function snapshotTheme(current: ServerTheme, css: string, skin: str
  * after forgetting.)
  */
 export async function forgetVersion(kind: ExtensionKind, id: string, version: string): Promise<void> {
-  if (!SAFE_ID_RE.test(id)) return;
+  if (!EXTENSION_ID_RE.test(id)) return;
   for (const kept of await readAll(kind, id)) {
     if (kept.version === version) await removeFolder(kind, kept.dir);
   }
@@ -288,7 +302,7 @@ export async function forgetVersion(kind: ExtensionKind, id: string, version: st
 
 /** Forget every kept version of an extension (on uninstall). */
 export async function purgeHistory(kind: ExtensionKind, id: string): Promise<void> {
-  if (!SAFE_ID_RE.test(id)) return;
+  if (!EXTENSION_ID_RE.test(id)) return;
   try {
     await removeFolder(kind, historyRoot(id));
   } catch (err) {
@@ -326,7 +340,20 @@ export async function readHistoryEntry<K extends ExtensionKind>(kind: K, id: str
   if (kind === 'plugin') {
     const code = await readText(kind, `${stored.dir}/bundle.js`);
     if (code === null || hashOf([code]) !== stored.contentHash) throw damaged();
-    const restored: RestoredPlugin = { kind: 'plugin', entry: stored.entry as ServerPlugin, code };
+    const entry = stored.entry as ServerPlugin;
+    // The kept entry must be the version this copy is kept as: a folder can't hand back another signed version.
+    if (entry.version !== stored.version) {
+      throw new HistoryError(`The kept copy of ${id} ${version} holds version ${String(entry.version).slice(0, 40)}; it was not restored. Install ${version} again instead`, 409);
+    }
+    const ed25519 = parseEd25519Signature(await readText(kind, `${stored.dir}/bundle.sig`));
+    if (!ed25519) {
+      throw new HistoryError(`The kept copy of ${id} ${version} was kept before Bulwark kept signatures with it, so it can't be checked; install ${version} again instead`, 409);
+    }
+    const check = await checkSignatures({ ...entry, id }, code, { ed25519, hybrid: parseHybridSignature(await readText(kind, `${stored.dir}/bundle.sig.json`)) });
+    if (!check.ok) {
+      throw new HistoryError(`The kept copy of ${id} ${version} is not the one that was signed (${check.reason}); it was not restored. Install ${version} again instead`, 409);
+    }
+    const restored: RestoredPlugin = { kind: 'plugin', entry, code };
     return restored as Restored<K>;
   }
   const css = await readText(kind, `${stored.dir}/theme.css`);

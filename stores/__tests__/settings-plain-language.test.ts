@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { migrateSettings, useSettingsStore } from '../settings-store';
+import { migrateSettings } from '../settings-migrations';
+import { useSettingsStore } from '../settings-store';
 import { SETTINGS_SCHEMA } from '@/lib/settings-schema';
 import { ACCESSIBILITY_DEFAULTS } from '@/lib/accessibility-settings';
 

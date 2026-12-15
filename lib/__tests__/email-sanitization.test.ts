@@ -4,28 +4,34 @@ import {
   sanitizeEmailHtml,
   sanitizeSignatureHtml,
   sanitizeSignatureHtmlForDisplay,
-  parseHtmlSafely,
-  hasRichFormatting,
-  plainTextToSafeHtml,
   sanitizePlainTextRenderedHtml,
   EMAIL_SANITIZE_CONFIG,
   EMAIL_IFRAME_SANITIZE_CONFIG,
-  isExternalResourceUrl,
+  sanitizeI18nHtml,
+  sanitizePluginBodyHtml,
+  sanitizeEmailHtmlForIframe,
+  sanitizeEmailBodyForIframe,
+} from '../email-sanitization';
+import { restrictDataUriResourcesOnNode } from '../email-data-uri-guard';
+import {
   isHttpLinkHref,
   isOpenableLinkHref,
   applyNewTabToAnchor,
-  sanitizeI18nHtml,
-  sanitizePluginBodyHtml,
-  decodeCssEscapes,
+} from '../email-links';
+import {
+  isExternalResourceUrl,
   styleHasExternalUrl,
   stripExternalCssUrls,
   stripExternalStyleSheetCss,
+  styleElementText,
   blockExternalResourcesOnNode,
-  restrictDataUriResourcesOnNode,
-  sanitizeEmailHtmlForIframe,
-  sanitizeEmailBodyForIframe,
   TRANSPARENT_BLOCKED_PIXEL,
-} from '../email-sanitization';
+  isAppOriginResourceUrl,
+} from '../email-external-resources';
+import {
+  parseHtmlSafely,
+  plainTextToSafeHtml,
+} from '../email-text';
 
 describe('email-sanitization', () => {
   describe('sanitizeEmailHtml', () => {
@@ -236,54 +242,6 @@ describe('email-sanitization', () => {
     });
   });
 
-  describe('hasRichFormatting', () => {
-    it('should detect tables', () => {
-      const html = '<table><tr><td>Data</td></tr></table>';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect images', () => {
-      const html = '<img src="pic.jpg">';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect inline styles', () => {
-      const html = '<div style="color: red;">Styled</div>';
-      expect(hasRichFormatting(html)).toBe(true);
-    });
-
-    it('should detect formatting tags', () => {
-      expect(hasRichFormatting('<b>Bold</b>')).toBe(true);
-      expect(hasRichFormatting('<strong>Strong</strong>')).toBe(true);
-      expect(hasRichFormatting('<em>Emphasized</em>')).toBe(true);
-    });
-
-    it('should detect headings', () => {
-      expect(hasRichFormatting('<h1>Title</h1>')).toBe(true);
-      expect(hasRichFormatting('<h3>Subtitle</h3>')).toBe(true);
-    });
-
-    it('should detect lists', () => {
-      expect(hasRichFormatting('<ul><li>Item</li></ul>')).toBe(true);
-      expect(hasRichFormatting('<ol><li>Item</li></ol>')).toBe(true);
-    });
-
-    it('should return false for plain text', () => {
-      const plain = '<p>Just plain text</p>';
-      expect(hasRichFormatting(plain)).toBe(false);
-    });
-
-    it('should return false for simple paragraphs', () => {
-      const simple = '<p>Line 1</p><p>Line 2</p>';
-      expect(hasRichFormatting(simple)).toBe(false);
-    });
-
-    it('should handle empty HTML', () => {
-      expect(hasRichFormatting('')).toBe(false);
-      expect(hasRichFormatting('   ')).toBe(false);
-    });
-  });
-
   describe('inline CID image handling', () => {
     it('should preserve blob: URLs for CID-replaced images (not treated as external)', () => {
       // Simulate what the component does: replace cid: with blob: object URLs
@@ -447,19 +405,6 @@ describe('email-sanitization', () => {
     });
   });
 
-  describe('decodeCssEscapes', () => {
-    it('decodes hex escapes (cssEscape bypass)', () => {
-      expect(decodeCssEscapes('\\68ttp://x')).toBe('http://x');
-      expect(decodeCssEscapes('\\000068ttps://x')).toBe('https://x');
-      // Hex escape consumes one trailing whitespace separator.
-      expect(decodeCssEscapes('\\68 ttp')).toBe('http');
-    });
-
-    it('decodes single-character escapes', () => {
-      expect(decodeCssEscapes('\\h\\t\\t\\p')).toBe('http');
-    });
-  });
-
   describe('styleHasExternalUrl / stripExternalCssUrls', () => {
     it('detects and strips plain external url()', () => {
       const style = 'background:url(https://tracker.example/p.png)';
@@ -540,8 +485,112 @@ describe('email-sanitization', () => {
 
     it('removes a remote @import (bare-string form)', () => {
       expect(stripExternalStyleSheetCss('@import "http://tracker.example/s.css";\n#x{color:red}'))
-        .toBe('\n#x{color:red}');
-      expect(stripExternalStyleSheetCss("@import '//tracker.example/s.css';")).toBe('');
+        .toBe(' \n#x{color:red}');
+      expect(stripExternalStyleSheetCss("@import '//tracker.example/s.css';")).toBe(' ');
+    });
+
+    it('cuts out an @import only where a statement starts, and elsewhere empties its address', () => {
+      // Cutting it out of another rule's prelude would join `/` and `*`
+      // into a comment opener.
+      expect(stripExternalStyleSheetCss('.z{} /@import "https://t.example/y.css";* "*/ .a{color:red} "'))
+        .toBe('.z{} /@import "";* "*/ .a{color:red} "');
+      // Cut out of another at-rule's prelude, it would hand that one the string after it.
+      expect(stripExternalStyleSheetCss('@import @import "https://t.example/y.css"; "/api/x.css";'))
+        .toBe('@import @import ""; "/api/x.css";');
+      expect(stripExternalStyleSheetCss('.a{} @import "https://t.example/y.css"; .b{}')).toBe('.a{}   .b{}');
+    });
+
+    it('never joins what stands around a replacement into a new token', () => {
+      // `none` doesn't run on into the name after the function it replaces.
+      expect(stripExternalCssUrls('background:image-set("https://t.example/a.png" 1x)x'))
+        .toBe('background:none x');
+      expect(stripExternalCssUrls('background:image-set("https://t.example/a.png" 1x)(a)'))
+        .toBe('background:none (a)');
+    });
+
+    it('writes only a `</` of a sheet as an escape, which reads as the same character', () => {
+      expect(styleElementText('a<b </style><!-- \\</x \\\\</y')).toBe('a<b \\3c /style><!-- \\3c /x \\\\\\3c /y');
+      // A `<` before an escape stays a delimiter: `\3c ` would run on into it.
+      expect(styleElementText('x:<\\75rl(a"b)')).toBe('x:<\\75rl(a"b)');
+    });
+
+    it('ends an @import statement with the block that follows it', () => {
+      expect(stripExternalStyleSheetCss('@import "https://t.example/a.css" {color:red} .a{color:blue}'))
+        .toBe('  .a{color:blue}');
+    });
+
+    it('empties the address of an @import that stands inside another statement', () => {
+      // The browser ends @layer and @charset at the first `;`, open bracket or not.
+      expect(stripExternalStyleSheetCss('@layer x(; @import "https://t.example/a.css";'))
+        .toBe('@layer x(; @import "";');
+      expect(stripExternalStyleSheetCss('@charset "x" ( ]; @import url(https://t.example/a.css);'))
+        .toBe('@charset "x" ( ]; @import url();');
+    });
+
+    it('takes out an image function whose address is put together when the style is applied', () => {
+      expect(stripExternalCssUrls('--s:"https://t.example/a.png";background-image:image-set(var(--s) 1x)'))
+        .toBe('--s:"https://t.example/a.png";background-image:none');
+      expect(stripExternalCssUrls('background-image:-webkit-image-set(env(--s))')).toBe('background-image:none');
+      expect(stripExternalStyleSheetCss('.a{background:image(attr(data-x))} .b{src:src(var(--s))}'))
+        .toBe('.a{background:none} .b{src:url()}');
+      expect(styleHasExternalUrl('background-image:image-set(var(--s) 1x)')).toBe(true);
+    });
+
+    it('takes out an image function holding anything its grammar has no place for', () => {
+      for (const inner of [
+        'if(media(all): "/api/x"; else: "/api/x")', 'if(supports(display:block): "/api/x")', 'if(style(--c:1): "/api/x")',
+        '--f()', '--f("/api/x")', 'inherit(--s)', 'foo("/api/x")', '(a)', '[a]', 'unknownword', 'light-dark("/a", "/b")',
+        // Taken as an image function or a colour, these would let their string or url() through.
+        'if("/api/x")', 'light-dark(url(/a), url(/b))',
+        'linear-gradient(var(--c), red)', 'type(--t())',
+      ]) {
+        expect(stripExternalCssUrls(`background-image:image-set(${inner} 1x)`), inner).toBe('background-image:none');
+      }
+      expect(stripExternalStyleSheetCss('@function --f() { result: "/api/x"; } .a{background-image:image-set(--f() 1x)}'))
+        .toBe('@function --f() { result: "/api/x"; } .a{background-image:none}');
+    });
+
+    it('keeps gradients, colours, calc() resolutions and type() inside an image function', () => {
+      for (const style of [
+        'background-image:image-set(linear-gradient(to right, #fff 0%, rgb(0 0 0 / 50%) 100%) 1x, "cid:a" calc(1x + 1x))',
+        'background-image:-webkit-image-set(url(cid:a) 1x, url(cid:b) 2x)',
+        'background-image:cross-fade(radial-gradient(circle at center, red, transparent) 30%, url(cid:a))',
+        'background-image:image-set("cid:a.avif" type("image/avif") 1x, "cid:a.jpg" type("image/jpeg") 1x)',
+        'background-image:image(ltr "cid:a", oklch(0.7 0.1 200))',
+        'background:-webkit-gradient(linear, left top, left bottom, from(#fff), to(#000), color-stop(0.5, red))',
+        // System colours, every predefined colour space, contrast-color() and light-dark() with colours.
+        'background-image:image-set(linear-gradient(Canvas, CanvasText, ButtonFace, AccentColor, -webkit-link) 1x)',
+        'background-image:image-set(linear-gradient(color(display-p3-linear 1 0 0), contrast-color(red), light-dark(white, black)) 1x)',
+      ]) {
+        expect(stripExternalCssUrls(style), style).toBe(style);
+        expect(styleHasExternalUrl(style), style).toBe(false);
+      }
+    });
+
+    it('keeps a url() with known modifiers and takes out one with anything else after its string', () => {
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" crossorigin(anonymous) integrity("sha384-x"))}'))
+        .toBe('.a{background:url("cid:a" crossorigin(anonymous) integrity("sha384-x"))}');
+      // referrerpolicy(unsafe-url) would hand a remote host the page's address.
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" referrerpolicy(no-referrer))}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" var(--x))}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:url("cid:a" "/api/x")}')).toBe('.a{background:url()}');
+    });
+
+    it('takes out a src() without a string, and judges one with a string as a url()', () => {
+      expect(stripExternalStyleSheetCss('.a{background:src(cid-a)}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:src("https://t.example/a.png")}')).toBe('.a{background:url()}');
+      expect(stripExternalStyleSheetCss('.a{background:src("cid:a")}')).toBe('.a{background:src("cid:a")}');
+    });
+
+    it('drops an @import whose prelude holds more than supports() and a media query', () => {
+      const kept = '@import "cid:a" supports(display:grid) screen and (min-width: 600px), print;';
+      expect(stripExternalStyleSheetCss(kept)).toBe(kept);
+      // An import into a layer could put its rules into the frame's policy layer.
+      for (const prelude of ['foo(x)', '"b"', '#x', 'url(cid:b)', '@x', 'layer(bulwark-policy)', 'layer', 'LAYER(a.b)', 'supports(a;b)']) {
+        expect(stripExternalStyleSheetCss(`@import "cid:a" ${prelude}; .a{color:red}`), prelude).toBe('  .a{color:red}');
+      }
+      // A block ends the at-rule.
+      expect(stripExternalStyleSheetCss('@import "cid:a" {} .a{color:red}')).toBe('  .a{color:red}');
     });
 
     it('neutralises a remote @import url() form', () => {
@@ -1061,5 +1110,85 @@ describe('isOpenableLinkHref (message-body click -> window.open gate, GHSA-xvjh-
   it('ignores leading control characters and whitespace when reading the scheme', () => {
     expect(isOpenableLinkHref('blob:https://mail.example/x')).toBe(false);
     expect(isOpenableLinkHref(' 	tel:123')).toBe(true);
+  });
+});
+
+// ftp: and other non-web schemes in resource attributes passed the blocking
+// walk; only the frame's CSP stopped them (review O4).
+describe('resources under a non-web scheme', () => {
+  it('count as external, inline and local ones still do not', () => {
+    for (const url of ['ftp://evil.test/f.gif', 'FTP://evil.test/f.gif', ' gopher://evil.test/x', 'ws://evil.test/x']) {
+      expect(isExternalResourceUrl(url), url).toBe(true);
+    }
+    for (const url of ['data:image/png;base64,AAAA', 'blob:http://localhost/abc', 'cid:part@x', '/relative.png', 'logo.png']) {
+      expect(isExternalResourceUrl(url), url).toBe(false);
+    }
+  });
+
+  it('are blocked by the sanitizing pass itself while remote content is off', () => {
+    const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(
+      '<img src="ftp://evil.test/f.gif"><div style="background:url(ftp://evil.test/bg.gif)">x</div><table background="ftp://evil.test/t.gif"><tr><td>y</td></tr></table>',
+      true,
+    );
+    expect(blockedExternalContent).toBe(true);
+    expect(html).not.toMatch(/\s(src|background|style)="[^"]*ftp:/i);
+  });
+});
+
+// With remote content allowed and no proxy, the frame's CSP lets http: and
+// https: through, the webmail's own origin with them, and relative URLs
+// resolve against the app's page: a mail could make requests with the
+// user's session to the app (review O2). The sanitizing pass takes every
+// such reference out, in every mode.
+describe('resources on the webmail\'s own origin', () => {
+  const origin = window.location.origin;
+  const MAIL = [
+    '<img id="rel" src="/api/session?x=1">',
+    '<img id="bare" src="logo.png">',
+    `<img id="abs" src="${origin}/api/admin">`,
+    '<img id="far" src="https://images.example/a.png">',
+    '<img id="set" srcset="/api/a 1x, https://images.example/b.png 2x">',
+    '<div id="bg" style="background:url(/api/bg); color: red">x</div>',
+    '<div id="esc" style="background:url(\\2f api\\2f esc)">x</div>',
+    '<table id="tb" background="/api/table"><tr><td>t</td></tr></table>',
+    '<video id="vid" poster="/api/poster"><source id="src" src="/api/v.mp4"></video>',
+    '<style>.a { background: url("/api/sheet") } .b { background: url(https://images.example/c.png) } @import "/api/import.css";</style>',
+  ].join('');
+
+  for (const [mode, args] of [['allowed', [false, null]], ['blocked', [true, null]], ['proxied', [false, `${origin}/api/remote-content/`]]] as const) {
+    it(`never reach the frame (${mode})`, () => {
+      const { html } = sanitizeEmailBodyForIframe(MAIL, args[0], args[1]);
+      expect(html).not.toMatch(/\/api\/(session|admin|a\b|bg|esc|table|poster|v\.mp4|sheet|import)/);
+      expect(html).not.toContain('logo.png');
+      // The escaped one too, once decoded.
+      expect(html).toMatch(/<div id="esc" style="background:\s*url\(\)/);
+      expect(html).toContain('color: red');
+    });
+  }
+
+  it('leaves remote and inline resources to the remote-content rules', () => {
+    const { html } = sanitizeEmailBodyForIframe(MAIL + '<img src="cid:part@x"><img src="blob:' + origin + '/abc">', false, null);
+    expect(html).toContain('src="https://images.example/a.png"');
+    expect(html).toContain('srcset="https://images.example/b.png 2x"');
+    expect(html).toContain('url(https://images.example/c.png)');
+    expect(html).toContain('src="cid:part@x"');
+    expect(html).toContain(`src="blob:${origin}/abc"`);
+  });
+
+  it('keeps the proxy\'s own addresses on the app origin', () => {
+    const proxy = `${origin}/api/remote-content/`;
+    const { html } = sanitizeEmailBodyForIframe('<img src="https://images.example/a.png">', false, proxy);
+    expect(html).toContain(`src="${proxy}`);
+  });
+
+  it('tells the app\'s origin from look-alikes', () => {
+    expect(isAppOriginResourceUrl('/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('x.png', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('https://mail.example/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('https://mail.example.evil/x', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('//mail.example/x', 'https://mail.example')).toBe(true);
+    expect(isAppOriginResourceUrl('#frag', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('blob:https://mail.example/a', 'https://mail.example')).toBe(false);
+    expect(isAppOriginResourceUrl('data:image/png;base64,AA', 'https://mail.example')).toBe(false);
   });
 });

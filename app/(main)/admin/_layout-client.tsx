@@ -15,6 +15,9 @@ import { ToastContainer } from '@/components/ui/toast';
 import { ADMIN_SSO_ATTEMPT_KEY } from '@/lib/admin/sso-attempt';
 import { signInAsStalwartAdmin } from '@/lib/admin/stalwart-sign-in';
 import { useToastStore } from '@/stores/toast-store';
+import dynamic from 'next/dynamic';
+
+const DelegatedConsole = dynamic(() => import('./_pages/delegated-console').then(m => m.DelegatedConsole));
 
 /** The app's toasts, which the admin reports its results in (R9). */
 function AdminToasts() {
@@ -50,6 +53,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   const nav = useAdminNavText();
   const requestLeave = useAdminUnsavedStore((s) => s.requestLeave);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [serverTime, setServerTime] = useState<number>();
+  const [expires, setExpires] = useState<number>();
+  const [permissions, setPermissions] = useState<string[]>();
   const [authError, setAuthError] = useState<string | null>(null);
   const [isStalwartAutoLogin, setIsStalwartAutoLogin] = useState(false);
   const [configReadOnly, setConfigReadOnly] = useState(false);
@@ -60,7 +66,14 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    if (pathname === '/admin/login') return;
+    if (pathname === '/admin/login') {
+      setAuthenticated(null);
+      setPermissions(undefined);
+      setExpires(undefined);
+      setServerTime(undefined);
+      setAuthError(null);
+      return;
+    }
     // One check per visit, not one per page: the pages switch without a
     // route change, and the session does not change with them.
     if (authenticated === true) return;
@@ -74,7 +87,7 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         const slots = getAccountSlotsActiveFirst();
         let jmapHeaders: Record<string, string> = {};
         let adminSlot: number | null = null;
-        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean } = {};
+        let data: { enabled?: boolean; authenticated?: boolean; stalwartAutoLogin?: boolean; passwordLogin?: boolean; sso?: boolean; permissions?: string[]; expires?: number; serverTime?: number } = {};
         for (const slot of slots.length > 0 ? slots : [null]) {
           adminSlot = slot;
           jmapHeaders = slot === null ? {} : { 'X-JMAP-Cookie-Slot': String(slot) };
@@ -97,6 +110,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
         }
 
         if (data.authenticated) {
+          setPermissions(data.permissions);
+          setExpires(data.expires);
+          setServerTime(data.serverTime);
           takeSsoAttempt();
           setAuthenticated(true);
           return;
@@ -109,6 +125,9 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
           const login = await signInAsStalwartAdmin(adminSlot);
           if (cancelled) return;
           if (login.ok) {
+            setPermissions(login.permissions);
+            setExpires(login.expires);
+            setServerTime(login.serverTime);
             takeSsoAttempt();
             setAuthenticated(true);
             return;
@@ -158,6 +177,10 @@ export function AdminLayoutClient({ children }: { children: React.ReactNode }) {
   // Don't gate the login page
   if (pathname === '/admin/login') {
     return <>{children}<AdminToasts /></>;
+  }
+
+  if (authenticated && permissions) {
+    return <><AdminToasts /><DelegatedConsole permissions={permissions} expires={expires} serverTime={serverTime} onLogout={handleLogout} /></>;
   }
 
   return (
