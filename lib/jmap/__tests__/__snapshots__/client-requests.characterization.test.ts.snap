@@ -677,6 +677,7 @@ exports[`JMAPClient requests, server mode errnodesc > copyFileNode 1`] = `
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "FileNode list failed",
       "name": "Error",
     },
@@ -4943,6 +4944,7 @@ exports[`JMAPClient requests, server mode errnodesc > listAllFileNodes 1`] = `
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "FileNode list failed",
       "name": "Error",
     },
@@ -5096,6 +5098,7 @@ exports[`JMAPClient requests, server mode errnodesc > listFileNodes 1`] = `
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "FileNode list failed",
       "name": "Error",
     },
@@ -8648,6 +8651,7 @@ exports[`JMAPClient requests, server mode error > copyFileNode 1`] = `
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "FileNode/get refused",
       "name": "Error",
     },
@@ -12914,6 +12918,7 @@ exports[`JMAPClient requests, server mode error > listAllFileNodes 1`] = `
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "FileNode/get refused",
       "name": "Error",
     },
@@ -13067,6 +13072,7 @@ exports[`JMAPClient requests, server mode error > listFileNodes 1`] = `
   ],
   "result": {
     "error": {
+      "jmapType": "serverFail",
       "message": "FileNode/get refused",
       "name": "Error",
     },

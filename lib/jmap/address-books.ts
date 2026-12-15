@@ -73,7 +73,7 @@ export class AddressBookSteps {
         try {
           // A refusal fails this account; no answer at all lists nothing for it.
           const result = await contacts.getAddressBooks(this.c.transport, accountId, {
-            onError: 'throw', message: "AddressBook/get failed", serverReason: true, ifUnanswered: null,
+            onError: 'throw', message: "AddressBook/get failed", serverReason: true, jmap: true, ifUnanswered: null,
           });
           if (result) {
             const books = ((result.list || []) as AddressBook[]).map((book) => ({

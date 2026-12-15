@@ -10,7 +10,7 @@ import { batched } from "./core/request-limits";
 import { fileNodeKind, fromDraftFileNode, toDraftFileNodeCreate } from "./filenode-kind";
 import { fileNodeDepth } from "./filenode-depth";
 import { jmapError } from "./core/errors";
-import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
+import { deniesAccountAccess } from "./partial-accounts";
 import type { ClientHost } from "./client-host";
 import { scopedId, splitScopedId } from "./scoped-ids";
 import { FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from "./core/protocol";
@@ -112,9 +112,10 @@ export class FileSteps {
     const tooMany = getResult?.[0] === "error" && getResult[1]?.type === "requestTooLarge";
     if (!getResult || (getResult[0] === "error" && !tooMany)) {
       const refusal = getResult?.[0] === "error" ? getResult[1] : null;
+      const error = jmapError(refusal?.description || "FileNode list failed", refusal);
       // A shared account that holds no files for the user is the caller's to read as empty.
-      if (!isAccountAccessDenial(refusal?.type, refusal?.description)) console.error('[Files] FileNode/get error:', getResult?.[1]);
-      throw new Error(refusal?.description || "FileNode list failed");
+      if (!deniesAccountAccess(error)) console.error('[Files] FileNode/get error:', getResult?.[1]);
+      throw error;
     }
     const firstPage = getResult[0] === "error" ? [] : ((getResult[1].list || []) as FileNode[]).map(fromDraftFileNode);
     const maxObjects = this.c.api.getMaxObjectsInGet();

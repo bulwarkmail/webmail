@@ -27,8 +27,9 @@ export class PartialAccountsError<T> extends Error {
  * have access to account ...").
  */
 export function isAccountAccessDenial(type: string | undefined, message: string | undefined): boolean {
-  return type === 'forbidden' || type === 'accountNotFound' || type === 'accountNotSupportedByMethod'
-    || /not have access/i.test(message ?? '');
+  if (type) return type === 'forbidden' || type === 'accountNotFound' || type === 'accountNotSupportedByMethod';
+  // An answer that lost its type on the way: only 0.16's wording says it.
+  return /not have access/i.test(message ?? '');
 }
 
 /** isAccountAccessDenial for a thrown error. */

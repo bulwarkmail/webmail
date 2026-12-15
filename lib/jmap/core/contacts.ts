@@ -4,6 +4,7 @@
  * into the app's shape is the caller's business.
  */
 import { answerAt, resultOf, type ErrorPolicy, type GetResult, type SetResult } from './calls';
+import { jmapError } from './errors';
 import { getObjects, setObjects } from './methods';
 import { CONTACTS_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, usingCapabilities } from './protocol';
 import type { JmapTransport } from './transport';
@@ -277,7 +278,7 @@ export async function queryContactCardIds(t: JmapTransport, accountId: string, f
     if (filter) queryArgs.filter = filter;
     const response = await t.request([["ContactCard/query", queryArgs, "q"]], contactsUsing(t));
     const answer = answerAt(response);
-    if (answer?.[0] === "error") throw new Error(answer[1]?.description || answer[1]?.type || "ContactCard/query failed");
+    if (answer?.[0] === "error") throw jmapError(answer[1]?.description || answer[1]?.type || "ContactCard/query failed", answer[1]);
     if (answer?.[0] !== "ContactCard/query") break;
 
     const ids: string[] = answer[1].ids || [];
@@ -299,7 +300,7 @@ export async function getContactCards(t: JmapTransport, accountId: string, ids: 
   for (let i = 0; i < ids.length; i += batchSize) {
     const response = await t.request([["ContactCard/get", { accountId, ids: ids.slice(i, i + batchSize) }, "g"]], contactsUsing(t));
     const answer = answerAt(response);
-    if (answer?.[0] === "error") throw new Error(answer[1]?.description || answer[1]?.type || "ContactCard/get failed");
+    if (answer?.[0] === "error") throw jmapError(answer[1]?.description || answer[1]?.type || "ContactCard/get failed", answer[1]);
     if (answer?.[0] === "ContactCard/get") cards.push(...((answer[1].list || []) as JmapContactCard[]));
   }
   return cards;

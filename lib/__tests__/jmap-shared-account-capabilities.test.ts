@@ -111,12 +111,18 @@ describe('a shared account whose shares hold no contacts or files', () => {
     vi.restoreAllMocks();
   });
 
-  // Stalwart 0.16 lists contacts and files on an account that shared only a
-  // calendar and a mail folder, then refuses the account for them.
+  // Stalwart lists contacts and files on an account that shared only a
+  // calendar and a mail folder, then refuses the account for them: 0.16 with
+  // `forbidden`, 1.0 with `accountNotSupportedByMethod`.
+  const SERVERS = [
+    ['Stalwart 0.16', { type: 'forbidden', description: 'You do not have access to account d' }],
+    ['Stalwart 1.0', { type: 'accountNotSupportedByMethod', description: 'The accountId given corresponds to a valid account, but the account does not support this method or data type.' }],
+  ] as const;
+  let refusal: { type: string; description: string } = SERVERS[0][1];
   const refusing = (accountId: string, method: string, own: unknown) => vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const [[name, args, id]] = JSON.parse((init as RequestInit).body as string).methodCalls;
     if (args.accountId === accountId) {
-      return mockFetchResponse(200, { methodResponses: [['error', { type: 'forbidden', description: `You do not have access to account ${accountId}` }, id]] });
+      return mockFetchResponse(200, { methodResponses: [['error', refusal, id]] });
     }
     if (name === method) return mockFetchResponse(200, { methodResponses: [[name, own, id]] });
     return mockFetchResponse(200, { methodResponses: [[name, { ids: [], list: [] }, id]] });
@@ -129,7 +135,8 @@ describe('a shared account whose shares hold no contacts or files', () => {
     });
   }
 
-  it('lists the own address books and contacts without an error', async () => {
+  it.each(SERVERS)('lists the own address books and contacts without an error on %s', async (_server, answer) => {
+    refusal = answer;
     const jmap = await client();
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     refusing('d', 'AddressBook/get', { list: [{ id: 'b1', name: 'Personal' }] });
@@ -139,7 +146,8 @@ describe('a shared account whose shares hold no contacts or files', () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
-  it('lists the own files without an error', async () => {
+  it.each(SERVERS)('lists the own files without an error on %s', async (_server, answer) => {
+    refusal = answer;
     const jmap = await client();
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     refusing('d', 'FileNode/query', { ids: [] });
