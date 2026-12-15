@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "user@пример.рф",
       "identity": "Отправить как",
       "default_identity": "Удостоверение по умолчанию",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Собственное удостоверение каждого участника",
+      "sender_mailbox": "Этот почтовый ящик ({email})",
+      "sender_static": "Постоянный адрес",
+      "sender_address": "Адрес отправителя",
       "favorite": "Избранное",
       "cancel": "Отмена",
       "create": "Создать",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "Название шаблона обязательно",
         "too_long": "Название шаблона не должно превышать 200 символов",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Введите корректный адрес электронной почты"
       }
     },
     "files": {

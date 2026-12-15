@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "الإرسال كـ",
       "default_identity": "الهوية الافتراضية",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "هوية كل عضو الخاصة",
+      "sender_mailbox": "صندوق البريد هذا ({email})",
+      "sender_static": "عنوان ثابت",
+      "sender_address": "عنوان المرسل",
       "favorite": "مفضّل",
       "cancel": "إلغاء",
       "create": "إنشاء",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "اسم القالب مطلوب",
         "too_long": "يجب ألا يتجاوز اسم القالب 200 حرف",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "أدخل عنوان بريد إلكتروني صالحًا"
       }
     },
     "files": {

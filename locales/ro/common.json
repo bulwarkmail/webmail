@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Trimite ca",
       "default_identity": "Identitate implicită",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Identitatea proprie a fiecărui membru",
+      "sender_mailbox": "Această căsuță poștală ({email})",
+      "sender_static": "O adresă fixă",
+      "sender_address": "Adresa expeditorului",
       "favorite": "Favorite",
       "cancel": "Anulează",
       "create": "Creați",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "Numele șablonului este obligatoriu",
         "too_long": "Numele șablonului trebuie să aibă cel mult 200 de caractere",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Introduceți o adresă de e-mail validă"
       }
     },
     "files": {

@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Enviar como",
       "default_identity": "Identidad predeterminada",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "La identidad propia de cada miembro",
+      "sender_mailbox": "Este buzón ({email})",
+      "sender_static": "Una dirección fija",
+      "sender_address": "Dirección del remitente",
       "favorite": "Favorito",
       "cancel": "Cancelar",
       "create": "Crear",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "El nombre de la plantilla es obligatorio",
         "too_long": "El nombre de la plantilla no debe superar los 200 caracteres",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Introduce una dirección de correo válida"
       }
     },
     "files": {

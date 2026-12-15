@@ -3470,10 +3470,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Skicka som",
       "default_identity": "Standardidentitet",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Varje medlems egen identitet",
+      "sender_mailbox": "Den här brevlådan ({email})",
+      "sender_static": "En fast adress",
+      "sender_address": "Avsändaradress",
       "favorite": "Favorit",
       "cancel": "Avbryt",
       "create": "Skapa",
@@ -3489,7 +3489,7 @@
       "validation": {
         "empty": "Mallnamn krävs",
         "too_long": "Mallnamnet får vara högst 200 tecken",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Ange en giltig e-postadress"
       }
     },
     "files": {

@@ -3451,10 +3451,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Küldés mint",
       "default_identity": "Alapértelmezett azonosság",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Minden tag saját azonossága",
+      "sender_mailbox": "Ez a postafiók ({email})",
+      "sender_static": "Rögzített cím",
+      "sender_address": "Feladó címe",
       "favorite": "Kedvenc",
       "cancel": "Mégse",
       "create": "Létrehozás",
@@ -3470,7 +3470,7 @@
       "validation": {
         "empty": "A sablon neve kötelező",
         "too_long": "A sablon neve legfeljebb 200 karakter lehet",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Adj meg egy érvényes e-mail-címet"
       }
     },
     "files": {

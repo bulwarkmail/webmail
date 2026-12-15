@@ -3469,10 +3469,10 @@
       "recipients_placeholder": "naslov@example.com",
       "identity": "Pošlji kot",
       "default_identity": "Privzeta identiteta",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Lastna identiteta vsakega člana",
+      "sender_mailbox": "Ta poštni predal ({email})",
+      "sender_static": "Stalni naslov",
+      "sender_address": "Naslov pošiljatelja",
       "favorite": "Priljubljeno",
       "cancel": "Prekliči",
       "create": "Ustvari",
@@ -3488,7 +3488,7 @@
       "validation": {
         "empty": "Ime predloge je obvezno",
         "too_long": "Ime predloge sme imeti največ 200 znakov",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Vnesite veljaven e-poštni naslov"
       }
     },
     "files": {

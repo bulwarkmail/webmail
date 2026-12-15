@@ -3349,10 +3349,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "שלח בשם",
       "default_identity": "זהות ברירת מחדל",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "הזהות של כל חבר",
+      "sender_mailbox": "תיבת הדואר הזו ({email})",
+      "sender_static": "כתובת קבועה",
+      "sender_address": "כתובת השולח",
       "favorite": "מועדף",
       "cancel": "לְבַטֵל",
       "create": "צור",
@@ -3368,7 +3368,7 @@
       "validation": {
         "empty": "נדרש שם תבנית",
         "too_long": "שם התבנית חייב להכיל 200 תווים או פחות",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "נא להזין כתובת אימייל חוקית"
       }
     },
     "files": {

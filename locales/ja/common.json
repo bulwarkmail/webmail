@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "送信者",
       "default_identity": "デフォルトのID",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "各メンバー自身の送信者情報",
+      "sender_mailbox": "このメールボックス ({email})",
+      "sender_static": "固定のアドレス",
+      "sender_address": "送信元アドレス",
       "favorite": "お気に入り",
       "cancel": "キャンセル",
       "create": "作成",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "テンプレート名は必須です",
         "too_long": "テンプレート名は200文字以内にしてください",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "有効なメールアドレスを入力してください"
       }
     },
     "files": {

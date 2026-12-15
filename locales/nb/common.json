@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send som",
       "default_identity": "Standardidentitet",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Hvert medlems egen identitet",
+      "sender_mailbox": "Denne postboksen ({email})",
+      "sender_static": "En fast adresse",
+      "sender_address": "Avsenderadresse",
       "favorite": "Favoritt",
       "cancel": "Avbryt",
       "create": "Opprett",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "Malnavn må fylles ut",
         "too_long": "Malnavnet kan inneholde høyst 200 tegn",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Skriv inn en gyldig e-postadresse"
       }
     },
     "files": {

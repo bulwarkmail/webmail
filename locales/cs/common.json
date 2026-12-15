@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Odeslat jako",
       "default_identity": "Výchozí identita",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Vlastní identita každého člena",
+      "sender_mailbox": "Tato schránka ({email})",
+      "sender_static": "Pevná adresa",
+      "sender_address": "Adresa odesílatele",
       "favorite": "Oblíbené",
       "cancel": "Zrušit",
       "create": "Vytvořit",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "Název šablony je vyžadován",
         "too_long": "Název šablony může mít maximálně 200 znaků",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Zadejte platnou e-mailovou adresu"
       }
     },
     "files": {

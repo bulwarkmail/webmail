@@ -3463,10 +3463,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Send som",
       "default_identity": "Standardidentitet",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Kvart medlem sin eigen identitet",
+      "sender_mailbox": "Denne postkassen ({email})",
+      "sender_static": "Ei fast adresse",
+      "sender_address": "Avsendaradresse",
       "favorite": "Favoritt",
       "cancel": "Avbryt",
       "create": "Opprett",
@@ -3482,7 +3482,7 @@
       "validation": {
         "empty": "Malnamn er påkravd",
         "too_long": "Malnamnet kan ha høgst 200 teikn",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Skriv inn ei gyldig e-postadresse"
       }
     },
     "files": {

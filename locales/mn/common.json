@@ -3453,12 +3453,12 @@
       "body": "Бие",
       "body_placeholder": "И-мэйл үндсэн контент...",
       "recipients_placeholder": "email@example.com",
-      "identity": "Send as",
+      "identity": "Илгээгч",
       "default_identity": "Өгөгдмөл таниулбар",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Гишүүн бүрийн өөрийн таниулбар",
+      "sender_mailbox": "Энэ шуудангийн хайрцаг ({email})",
+      "sender_static": "Тогтмол хаяг",
+      "sender_address": "Илгээгчийн хаяг",
       "favorite": "Дуртай",
       "cancel": "Цуцлах",
       "create": "Үүсгэх",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "Загварын нэр шаардлагатай",
         "too_long": "Загварын нэр 200 ба түүнээс бага тэмдэгт байх ёстой",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Хүчинтэй имэйл хаяг оруулна уу"
       }
     },
     "files": {

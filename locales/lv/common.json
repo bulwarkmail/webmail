@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "lietotajs@example.com",
       "identity": "Sūtīt kā",
       "default_identity": "Noklusējuma identitāte",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Katra dalībnieka paša identitāte",
+      "sender_mailbox": "Šī pastkaste ({email})",
+      "sender_static": "Fiksēta adrese",
+      "sender_address": "Sūtītāja adrese",
       "favorite": "Izlase",
       "cancel": "Atcelt",
       "create": "Izveidot",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "Veidnes nosaukums ir obligāts",
         "too_long": "Veidnes nosaukums nedrīkst pārsniegt 200 rakstzīmes",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Ievadiet derīgu e-pasta adresi"
       }
     },
     "files": {

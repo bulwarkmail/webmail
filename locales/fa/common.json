@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "ارسال به عنوان",
       "default_identity": "هویت پیش‌فرض",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "هویت خود هر عضو",
+      "sender_mailbox": "این صندوق پستی ({email})",
+      "sender_static": "یک نشانی ثابت",
+      "sender_address": "نشانی فرستنده",
       "favorite": "مورد علاقه",
       "cancel": "انصراف",
       "create": "ایجاد",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "نام قالب الزامی است",
         "too_long": "نام قالب باید ۲۰۰ کاراکتر یا کمتر باشد",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "یک نشانی ایمیل معتبر وارد کنید"
       }
     },
     "files": {

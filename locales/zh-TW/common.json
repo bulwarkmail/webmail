@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "寄件身分",
       "default_identity": "預設寄件身分",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "每位成員自己的寄件身分",
+      "sender_mailbox": "此信箱 ({email})",
+      "sender_static": "固定地址",
+      "sender_address": "寄件者地址",
       "favorite": "我的最愛",
       "cancel": "取消",
       "create": "建立",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "範本名稱為必填欄位",
         "too_long": "範本名稱不得超過 200 個字元",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "請輸入有效的電子郵件地址"
       }
     },
     "files": {

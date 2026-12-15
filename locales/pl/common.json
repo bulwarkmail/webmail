@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Wyślij jako",
       "default_identity": "Domyślna tożsamość",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Własna tożsamość każdego członka",
+      "sender_mailbox": "Ta skrzynka ({email})",
+      "sender_static": "Stały adres",
+      "sender_address": "Adres nadawcy",
       "favorite": "Ulubione",
       "cancel": "Anuluj",
       "create": "Utwórz",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "Nazwa szablonu jest wymagana",
         "too_long": "Nazwa szablonu musi mieć maksymalnie 200 znaków",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Wprowadź prawidłowy adres e-mail"
       }
     },
     "files": {

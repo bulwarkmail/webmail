@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Saada kui",
       "default_identity": "Vaikimisi identiteet",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Iga liikme enda identiteet",
+      "sender_mailbox": "See postkast ({email})",
+      "sender_static": "Kindel aadress",
+      "sender_address": "Saatja aadress",
       "favorite": "Lemmik",
       "cancel": "Tühista",
       "create": "Loo",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "Malli nimi on kohustuslik",
         "too_long": "Malli nimi tohib olla kuni 200 tähemärki",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Sisesta kehtiv e-posti aadress"
       }
     },
     "files": {

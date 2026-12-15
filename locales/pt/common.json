@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Enviar como",
       "default_identity": "Identidade padrão",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "A identidade de cada membro",
+      "sender_mailbox": "Esta caixa de correio ({email})",
+      "sender_static": "Um endereço fixo",
+      "sender_address": "Endereço do remetente",
       "favorite": "Favorito",
       "cancel": "Cancelar",
       "create": "Criar",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "O nome do modelo é obrigatório",
         "too_long": "O nome do modelo não pode exceder 200 caracteres",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Insira um endereço de e-mail válido"
       }
     },
     "files": {

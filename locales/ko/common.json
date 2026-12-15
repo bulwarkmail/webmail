@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "보내는 사람",
       "default_identity": "기본 보내는 사람",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "각 구성원의 보내는 사람",
+      "sender_mailbox": "이 메일함 ({email})",
+      "sender_static": "고정 주소",
+      "sender_address": "보내는 주소",
       "favorite": "즐겨찾기",
       "cancel": "취소",
       "create": "만들기",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "템플릿 이름이 필요해요",
         "too_long": "템플릿 이름은 200자 이하여야 해요",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "올바른 이메일 주소를 입력해 주세요"
       }
     },
     "files": {

@@ -3448,10 +3448,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Gönderen Olarak",
       "default_identity": "Varsayılan kimlik",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Her üyenin kendi kimliği",
+      "sender_mailbox": "Bu posta kutusu ({email})",
+      "sender_static": "Sabit bir adres",
+      "sender_address": "Gönderen adresi",
       "favorite": "Favori",
       "cancel": "İptal",
       "create": "Oluştur",
@@ -3467,7 +3467,7 @@
       "validation": {
         "empty": "Şablon adı gerekli",
         "too_long": "Şablon adı en fazla 200 karakter olmalıdır",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Geçerli bir e-posta adresi girin"
       }
     },
     "files": {

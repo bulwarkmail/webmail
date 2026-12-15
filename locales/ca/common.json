@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "correu@exemple.com",
       "identity": "Envia com a",
       "default_identity": "Identitat predeterminada",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "La identitat pròpia de cada membre",
+      "sender_mailbox": "Aquesta bústia ({email})",
+      "sender_static": "Una adreça fixa",
+      "sender_address": "Adreça del remitent",
       "favorite": "Preferit",
       "cancel": "Cancel·la",
       "create": "Crea",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "El nom de la plantilla és obligatori",
         "too_long": "El nom de la plantilla ha de tenir com a màxim 200 caràcters",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Introduïu una adreça electrònica vàlida"
       }
     },
     "files": {

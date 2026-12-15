@@ -6925,10 +6925,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "ส่งในนาม",
       "default_identity": "ข้อมูลประจำตัวเริ่มต้น",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "ข้อมูลประจำตัวของสมาชิกแต่ละคน",
+      "sender_mailbox": "กล่องจดหมายนี้ ({email})",
+      "sender_static": "ที่อยู่คงที่",
+      "sender_address": "ที่อยู่ผู้ส่ง",
       "favorite": "รายการโปรด",
       "cancel": "ยกเลิก",
       "create": "สร้าง",
@@ -6944,7 +6944,7 @@
       "validation": {
         "empty": "จำเป็นต้องระบุชื่อเทมเพลต",
         "too_long": "ชื่อเทมเพลตต้องมีความยาวไม่เกิน 200 อักขระ",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "กรุณาป้อนที่อยู่อีเมลที่ถูกต้อง"
       }
     },
     "files": {

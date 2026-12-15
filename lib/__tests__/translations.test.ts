@@ -274,3 +274,22 @@ describe('message counts', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('shared template sender', () => {
+  // The sender choice for shared templates (#2069) shipped in English in
+  // every locale.
+  const KEYS = [
+    'settings.templates.identity',
+    'settings.templates.sender_member',
+    'settings.templates.sender_mailbox',
+    'settings.templates.sender_static',
+    'settings.templates.sender_address',
+    'settings.templates.validation.invalid_sender',
+  ];
+  const en = loadLocale(referenceLocale);
+  it.each(locales.filter((l) => l !== referenceLocale))('%s translates the sender choice', (locale) => {
+    const table = loadLocale(locale);
+    const english = KEYS.filter((key) => resolveKey(table, key) === resolveKey(en, key));
+    expect(english).toEqual([]);
+  });
+});

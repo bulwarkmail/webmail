@@ -3455,10 +3455,10 @@
       "recipients_placeholder": "email@example.com",
       "identity": "Odoslať ako",
       "default_identity": "Predvolená identita",
-      "sender_member": "Each member's own identity",
-      "sender_mailbox": "This mailbox ({email})",
-      "sender_static": "A fixed address",
-      "sender_address": "From address",
+      "sender_member": "Vlastná identita každého člena",
+      "sender_mailbox": "Táto schránka ({email})",
+      "sender_static": "Pevná adresa",
+      "sender_address": "Adresa odosielateľa",
       "favorite": "Obľúbené",
       "cancel": "Zrušiť",
       "create": "Vytvoriť",
@@ -3474,7 +3474,7 @@
       "validation": {
         "empty": "Názov šablóny je povinný",
         "too_long": "Názov šablóny môže mať maximálne 200 znakov",
-        "invalid_sender": "Enter a valid email address"
+        "invalid_sender": "Zadajte platnú e-mailovú adresu"
       }
     },
     "files": {
