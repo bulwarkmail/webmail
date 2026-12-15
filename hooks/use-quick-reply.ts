@@ -158,10 +158,16 @@ export function useQuickReply({ email, source, identities, activeAccountId, onQu
   // it answers: through that message's login, with the plugin's pick for it.
   // Taken when the reply is sent or held, never read later from a reader
   // that has moved on.
+  // Each label is read when a notice shows it, not while the reader draws:
+  // none of them is in the first screen's catalog, and the reader draws
+  // before the rest of the catalog has arrived.
   const unsentLabels: UnsentQuickReplyLabels = {
-    savedToDrafts: t('quick_reply_saved_to_drafts'), copyInDrafts: t('quick_reply_copy_in_drafts'),
-    open: tDock('open_draft'), copy: t('copy'),
-    copied: tNotifications('copied_to_clipboard'), copyFailed: tNotifications('copy_failed'),
+    get savedToDrafts() { return t('quick_reply_saved_to_drafts'); },
+    get copyInDrafts() { return t('quick_reply_copy_in_drafts'); },
+    get open() { return tDock('open_draft'); },
+    get copy() { return t('copy'); },
+    get copied() { return tNotifications('copied_to_clipboard'); },
+    get copyFailed() { return tNotifications('copy_failed'); },
   };
   const shownRef = useRef({ email, identity, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels });
   shownRef.current = { email, identity, pluginIdentityId: quickReplyPluginIdentityId, save: onSaveQuickReplyDraft, openDraft: onOpenQuickReplyDraft, labels: unsentLabels };
