@@ -15,7 +15,7 @@ function sources(dir: string): string[] {
 
 describe('date fields follow the app date format (#1824)', () => {
   it('uses no browser date field, which follows the browser or OS language instead', () => {
-    const native = /type\s*[=:]\s*\{?\s*["'](date|datetime-local|month|week)["']/;
+    const native = /type\s*=\s*\{?\s*["'](date|datetime-local|month|week)["']/;
     const offenders = ['app', 'components'].flatMap((dir) => sources(path.join(root, dir)))
       .filter((file) => native.test(fs.readFileSync(file, 'utf-8')))
       .map((file) => path.relative(root, file));

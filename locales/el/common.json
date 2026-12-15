@@ -9124,6 +9124,7 @@
     "date": "Ημερομηνία",
     "time": "Ώρα",
     "date_of": "{field}: ημερομηνία",
-    "time_of": "{field}: ώρα"
+    "time_of": "{field}: ώρα",
+    "invalid": "Εισαγάγετε ημερομηνία όπως {example}."
   }
 }

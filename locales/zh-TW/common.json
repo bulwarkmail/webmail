@@ -9112,6 +9112,7 @@
     "date": "日期",
     "time": "時間",
     "date_of": "{field}: 日期",
-    "time_of": "{field}: 時間"
+    "time_of": "{field}: 時間",
+    "invalid": "請輸入類似 {example} 的日期。"
   }
 }

@@ -9112,6 +9112,7 @@
     "date": "Datum",
     "time": "Uhrzeit",
     "date_of": "{field}: Datum",
-    "time_of": "{field}: Uhrzeit"
+    "time_of": "{field}: Uhrzeit",
+    "invalid": "Geben Sie ein Datum wie {example} ein."
   }
 }

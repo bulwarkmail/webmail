@@ -9120,6 +9120,7 @@
     "date": "Dato",
     "time": "Klokkeslett",
     "date_of": "{field}: dato",
-    "time_of": "{field}: klokkeslett"
+    "time_of": "{field}: klokkeslett",
+    "invalid": "Skriv inn ein dato som {example}."
   }
 }

@@ -46,15 +46,40 @@ describe('DateField: dates in the app setting, whatever the browser or OS langua
     expect(value()).toBe('2027-01-02');
   });
 
-  it('marks text that is no date, and goes back to the last date on blur', () => {
+  it('keeps text that is no date on blur, marked and holding its form back', () => {
     useSettingsStore.setState({ dateLocale: 'en-GB' });
     render(<Harness initial="2026-11-05" />);
     fireEvent.change(input(), { target: { value: '31/11/2026' } });
+    fireEvent.blur(input());
+    expect(input()).toHaveValue('31/11/2026');
     expect(input()).toHaveAttribute('aria-invalid', 'true');
+    expect(input().checkValidity()).toBe(false);
     expect(value()).toBe('2026-11-05');
+    fireEvent.change(input(), { target: { value: '30/11/2026' } });
+    expect(value()).toBe('2026-11-30');
+    expect(input().checkValidity()).toBe(true);
+  });
+
+  it('goes back to the last date on blur where a date must stay', () => {
+    useSettingsStore.setState({ dateLocale: 'en-GB' });
+    render(<Harness initial="2026-11-05" clearable={false} />);
+    fireEvent.change(input(), { target: { value: '31/11/2026' } });
+    expect(input()).toHaveAttribute('aria-invalid', 'true');
     fireEvent.blur(input());
     expect(input()).toHaveValue('05/11/2026');
     expect(input()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('closes only the picker on Escape inside a dialog', async () => {
+    const { ScheduleSendDialog } = await import('@/components/email/schedule-send-dialog');
+    const onClose = vi.fn();
+    render(<ScheduleSendDialog isOpen onClose={onClose} onSchedule={vi.fn()} supported />);
+    const trigger = screen.getByRole('button', { name: 'due_pick' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(within(screen.getByRole('grid')).getAllByRole('button')[10], { key: 'Escape' });
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('removes the date when the text is emptied', () => {

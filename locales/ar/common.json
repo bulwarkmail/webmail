@@ -9112,6 +9112,7 @@
     "date": "التاريخ",
     "time": "الوقت",
     "date_of": "{field}: التاريخ",
-    "time_of": "{field}: الوقت"
+    "time_of": "{field}: الوقت",
+    "invalid": "أدخل تاريخًا مثل {example}."
   }
 }

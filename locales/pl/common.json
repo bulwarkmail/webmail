@@ -9112,6 +9112,7 @@
     "date": "Data",
     "time": "Godzina",
     "date_of": "{field}: data",
-    "time_of": "{field}: godzina"
+    "time_of": "{field}: godzina",
+    "invalid": "Wpisz datę w formacie {example}."
   }
 }

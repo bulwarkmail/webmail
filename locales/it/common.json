@@ -9112,6 +9112,7 @@
     "date": "Data",
     "time": "Ora",
     "date_of": "{field}: data",
-    "time_of": "{field}: ora"
+    "time_of": "{field}: ora",
+    "invalid": "Inserisci una data come {example}."
   }
 }

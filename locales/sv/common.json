@@ -9127,6 +9127,7 @@
     "date": "Datum",
     "time": "Tid",
     "date_of": "{field}: datum",
-    "time_of": "{field}: tid"
+    "time_of": "{field}: tid",
+    "invalid": "Ange ett datum som {example}."
   }
 }

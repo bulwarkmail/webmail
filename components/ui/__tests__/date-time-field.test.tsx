@@ -58,6 +58,18 @@ describe('DateTimeField: date and time in the app settings', () => {
     expect(onIncomplete).toHaveBeenLastCalledWith(true);
   });
 
+  it('lets a time without a date be cleared again', () => {
+    const onIncomplete = vi.fn();
+    render(<Harness initial="" onIncomplete={onIncomplete} />);
+    fireEvent.change(time(), { target: { value: '14:00' } });
+    expect(date().checkValidity()).toBe(false);
+    fireEvent.change(time(), { target: { value: '' } });
+    fireEvent.blur(time());
+    expect(time()).toHaveValue('');
+    expect(onIncomplete).toHaveBeenLastCalledWith(false);
+    expect(date().checkValidity()).toBe(true);
+  });
+
   it('follows a new value from outside', () => {
     useSettingsStore.setState({ dateLocale: 'iso', timeFormat: '24h' });
     const { rerender } = render(<DateTimeField aria-label="Send at" value="2026-11-05T16:30" />);

@@ -9112,6 +9112,7 @@
     "date": "Tarih",
     "time": "Saat",
     "date_of": "{field}: tarih",
-    "time_of": "{field}: saat"
+    "time_of": "{field}: saat",
+    "invalid": "{example} gibi bir tarih girin."
   }
 }

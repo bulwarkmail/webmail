@@ -9112,6 +9112,7 @@
     "date": "日付",
     "time": "時刻",
     "date_of": "{field}: 日付",
-    "time_of": "{field}: 時刻"
+    "time_of": "{field}: 時刻",
+    "invalid": "{example} のように日付を入力してください。"
   }
 }

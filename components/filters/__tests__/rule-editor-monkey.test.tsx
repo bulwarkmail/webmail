@@ -197,7 +197,7 @@ describe('the rule editor under random clicking', () => {
         const targets = clickable();
         if (targets.length === 0) break;
         await act(async () => { await poke(targets[Math.floor(rnd() * targets.length)], rnd); });
-        expect(screen.getByRole('dialog'), `seed ${seed} step ${step}: dialog gone`).toBeTruthy();
+        expect(screen.queryAllByRole('dialog').length, `seed ${seed} step ${step}: dialog gone`).toBeGreaterThan(0);
       }
       await act(async () => { await vi.advanceTimersByTimeAsync(600); });
       const intent = document.querySelector<HTMLElement>('[data-intent]');

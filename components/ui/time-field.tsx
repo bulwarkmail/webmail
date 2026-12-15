@@ -16,6 +16,8 @@ export interface TimeFieldProps
   onChange: (value: string) => void;
   /** Minutes the arrow keys move the time by. */
   step?: number;
+  /** Whether emptying the text hands on "". Otherwise it goes back to the last time. */
+  clearable?: boolean;
 }
 
 /**
@@ -29,7 +31,7 @@ export interface TimeFieldProps
  * "15:30" would each move an event's end with its start.
  */
 export const TimeField = React.forwardRef<HTMLInputElement, TimeFieldProps>(
-  ({ value, onChange, step = 15, onBlur, onKeyDown, placeholder, className, ...props }, ref) => {
+  ({ value, onChange, step = 15, clearable = false, onBlur, onKeyDown, placeholder, className, ...props }, ref) => {
     const timeFormat = useSettingsStore((s) => s.timeFormat);
     // What is being typed; null shows the value in the app's format.
     const [draft, setDraft] = React.useState<string | null>(null);
@@ -40,6 +42,7 @@ export const TimeField = React.forwardRef<HTMLInputElement, TimeFieldProps>(
     React.useEffect(() => {
       committed.current = value;
     }, [value]);
+    const read = (text: string) => (clearable && text.trim() === "" ? "" : parseTimeOfDay(text));
     const commit = (next: string | null) => {
       if (next === null || next === committed.current) return;
       committed.current = next;
@@ -66,7 +69,7 @@ export const TimeField = React.forwardRef<HTMLInputElement, TimeFieldProps>(
           if (isFinishedTimeOfDay(event.target.value)) commit(parseTimeOfDay(event.target.value));
         }}
         onBlur={(event) => {
-          if (draft !== null) commit(parseTimeOfDay(draft));
+          if (draft !== null) commit(read(draft));
           setDraft(null);
           onBlur?.(event);
         }}
@@ -75,7 +78,7 @@ export const TimeField = React.forwardRef<HTMLInputElement, TimeFieldProps>(
           if (event.defaultPrevented) return;
           if (event.key === "Enter") {
             // Before the editor's Ctrl+Enter save, which runs after this.
-            if (draft !== null) commit(parseTimeOfDay(draft));
+            if (draft !== null) commit(read(draft));
             setDraft(null);
           } else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && !event.altKey) {
             event.preventDefault();

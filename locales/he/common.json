@@ -9113,6 +9113,7 @@
     "date": "תאריך",
     "time": "שעה",
     "date_of": "{field}: תאריך",
-    "time_of": "{field}: שעה"
+    "time_of": "{field}: שעה",
+    "invalid": "הזינו תאריך כמו {example}."
   }
 }

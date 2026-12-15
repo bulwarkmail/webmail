@@ -9112,6 +9112,7 @@
     "date": "Datum",
     "time": "Tijd",
     "date_of": "{field}: datum",
-    "time_of": "{field}: tijd"
+    "time_of": "{field}: tijd",
+    "invalid": "Voer een datum in zoals {example}."
   }
 }

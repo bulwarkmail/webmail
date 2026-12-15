@@ -63,17 +63,20 @@ export interface DateFieldProps
   pickerLabel?: string;
   /** The element that names the field, read out with the picker button. */
   labelId?: string;
+  /** Holds the form back while something next to the field is missing, such as the date to a time. */
+  incomplete?: boolean;
 }
 
 export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function DateField(
   {
     value: controlled, defaultValue = "", onChange, clearable = true, onInvalidChange,
-    className, inputClassName, pickerLabel, labelId, name, id, placeholder, disabled,
+    className, inputClassName, pickerLabel, labelId, incomplete = false, name, id, placeholder, disabled,
     onBlur, onKeyDown, ...props
   },
   ref,
 ) {
   const t = useTranslations("ux_p3_pim_pc");
+  const tField = useTranslations("date_field");
   const { show, read, example } = useDateText();
   const [own, setOwn] = useState(defaultValue);
   const value = controlled ?? own;
@@ -81,6 +84,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const [month, setMonth] = useState<Date | null>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const open = month !== null;
   const selected = parseISO(value);
@@ -94,6 +98,12 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     if (controlled === undefined) setOwn(next);
     onChange?.(next);
   };
+
+  const blocked = invalid || incomplete;
+  const invalidMessage = tField("invalid", { example });
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(blocked ? invalidMessage : "");
+  }, [blocked, invalidMessage]);
 
   const lastInvalid = useRef(false);
   useEffect(() => {
@@ -123,7 +133,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setMonth(null);
       }}
-      onKeyDown={(event) => {
+      onKeyDownCapture={(event) => {
         if (event.key === "Escape" && open) {
           event.preventDefault();
           event.stopPropagation();
@@ -133,7 +143,11 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     >
       <input
         {...props}
-        ref={ref}
+        ref={(node) => {
+          inputRef.current = node;
+          if (typeof ref === "function") ref(node);
+          else if (ref) ref.current = node;
+        }}
         id={id}
         type="text"
         autoComplete="off"
@@ -155,12 +169,12 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
           if (iso !== null) commit(iso);
         }}
         onBlur={(event) => {
-          setDraft(null);
+          if (!(invalid && clearable)) setDraft(null);
           onBlur?.(event);
         }}
         onKeyDown={(event) => {
           onKeyDown?.(event);
-          if (event.key === "Enter") setDraft(null);
+          if (event.key === "Enter" && !(invalid && clearable)) setDraft(null);
         }}
       />
       {name !== undefined && <input type="hidden" name={name} value={value} disabled={disabled} />}

@@ -9112,6 +9112,7 @@
     "date": "Datum",
     "time": "Čas",
     "date_of": "{field}: datum",
-    "time_of": "{field}: čas"
+    "time_of": "{field}: čas",
+    "invalid": "Zadejte datum ve tvaru {example}."
   }
 }

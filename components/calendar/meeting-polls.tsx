@@ -98,7 +98,7 @@ export function MeetingPolls({ slot, onClose, schedule, client, calendars = [] }
         <label className="block">{tShared("time_zone")}<select className={field} name="zone" defaultValue={getEffectiveTimeZone()}>
           {listTimeZones().map(zone => <option key={zone}>{zone}</option>)}
         </select></label>
-        <div className="block">{t("deadline")}<DateTimeField aria-label={t("deadline")} name="deadline" required /></div>
+        <div className="block">{t("deadline")}<DateTimeField aria-label={t("deadline")} name="deadline" required onChange={() => {setSuggestions([]); setMessage("");}} /></div>
         {client?.supportsAvailability?.() && !!client.getPrincipalsAvailability && <Button type="button" variant="outline"
           onClick={e => { if (e.currentTarget.form) void findTimes(e.currentTarget.form); }}>{t("suggest")}</Button>}
         <div className="flex flex-wrap gap-2">{suggestions.map(value => <Button key={value} type="button" variant="outline"

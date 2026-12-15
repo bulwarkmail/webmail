@@ -9112,6 +9112,7 @@
     "date": "Data",
     "time": "Hora",
     "date_of": "{field}: data",
-    "time_of": "{field}: hora"
+    "time_of": "{field}: hora",
+    "invalid": "Introduïu una data com {example}."
   }
 }

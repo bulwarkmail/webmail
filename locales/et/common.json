@@ -9112,6 +9112,7 @@
     "date": "Kuupäev",
     "time": "Kellaaeg",
     "date_of": "{field}: kuupäev",
-    "time_of": "{field}: kellaaeg"
+    "time_of": "{field}: kellaaeg",
+    "invalid": "Sisestage kuupäev kujul {example}."
   }
 }

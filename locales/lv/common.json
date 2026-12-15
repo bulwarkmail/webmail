@@ -9112,6 +9112,7 @@
     "date": "Datums",
     "time": "Laiks",
     "date_of": "{field}: datums",
-    "time_of": "{field}: laiks"
+    "time_of": "{field}: laiks",
+    "invalid": "Ievadiet datumu, piemēram, {example}."
   }
 }
