@@ -159,3 +159,34 @@ describe('a policy property after an at-rule in an inline style', () => {
     expect(pic).not.toMatch(/user-drag|touch-callout/i);
   });
 });
+
+// `all` resets the policy properties too, and an inline `!important` beats
+// the policy layer (review 13, finding 1). The mail keeps its `all`; the
+// three properties are rolled back to the sheets after it, where the policy
+// layer wins.
+describe('an inline all', () => {
+  const styleOf = (style: string) => {
+    const { html } = sanitizeEmailBodyForIframe(`<img id="pic" src="cid:p@x" style='${style}'>`, false);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return doc.getElementById('pic')!.getAttribute('style') ?? '';
+  };
+  const AFTER = '\n;-webkit-user-drag:revert-layer!important;user-drag:revert-layer!important;-webkit-touch-callout:revert-layer!important';
+
+  it.each([
+    'all:unset!important', 'all:initial!important', 'all:revert!important', 'all:inherit!important',
+    'all:revert-layer!important', 'color:red;ALL : unset !important', '@x{}all:unset!important', String.raw`a\6c l:unset!important`,
+  ])('keeps it and gets the policy properties back after it: %s', (style) => {
+    expect(styleOf(style)).toBe(`${style}${AFTER}`);
+  });
+
+  it('leaves a style without all as it is', () => {
+    expect(styleOf('color:red;--all:unset')).toBe('color:red;--all:unset');
+  });
+
+  it('takes out what would swallow the declarations written after it', () => {
+    expect(styleOf('all:unset!important;--a:"x')).toBe(`all:unset!important${AFTER}`);
+    expect(styleOf('all:unset!important;--a:(x')).toBe(`all:unset!important${AFTER}`);
+    // A line break keeps a trailing backslash from escaping the `;`.
+    expect(styleOf('all:unset!important\\')).toBe(`all:unset!important\\${AFTER}`);
+  });
+});
