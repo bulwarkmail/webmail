@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
 import { batched, batchedBySize, itemsPerRequest } from '../jmap/core/request-limits';
+import { CONCURRENT_REQUEST_RETRY_DELAYS_MS } from '../jmap/core/server-quirks';
 
 // Stalwart allows 16 method calls and 500 objects per request by default. A
 // batch built from a list the user controls - tags, a multi-select, an import -
@@ -319,6 +320,8 @@ describe('JMAPClient request limits', () => {
   // a refused Mailbox/get used to be answered with a fake lone "Inbox" that
   // then replaced the real folder tree in the sidebar (#780).
   describe('maxConcurrentRequests', () => {
+    // Every back-off at its longest: each waits up to twice its base.
+    const LONGEST_REPLAY_MS = 2 * CONCURRENT_REQUEST_RETRY_DELAYS_MS.reduce((sum, ms) => sum + ms, 0) + 100;
     const inboxList = {
       methodResponses: [['Mailbox/get', { list: [{ id: 'mb-inbox', name: 'Inbox', role: 'inbox' }] }, '0']],
     };
@@ -351,11 +354,11 @@ describe('JMAPClient request limits', () => {
       vi.useFakeTimers();
       try {
         const outcome = client.getMailboxes().then(() => 'resolved', (e: Error) => e.message);
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(LONGEST_REPLAY_MS);
 
         expect(await outcome).toMatch(/Request failed: 400/);
         expect(fetchSpy.mock.calls.length).toBeGreaterThan(1);
-        expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(4);
+        expect(fetchSpy.mock.calls.length).toBeLessThanOrEqual(CONCURRENT_REQUEST_RETRY_DELAYS_MS.length + 1);
       } finally {
         vi.useRealTimers();
       }
@@ -367,7 +370,7 @@ describe('JMAPClient request limits', () => {
       vi.useFakeTimers();
       try {
         const outcome = client.getAllMailboxes().then(() => null, (e: Error) => e);
-        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(LONGEST_REPLAY_MS);
 
         expect(await outcome).toBeInstanceOf(Error);
       } finally {

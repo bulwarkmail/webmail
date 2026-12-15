@@ -83,8 +83,12 @@ describe('an access token with a known expiry', () => {
     validToken = ''; // "old" has run out on the server too
     await Promise.all(Array.from({ length: 6 }, () => client.ping()));
 
+    // No request went out with the run-out token. How many renewals that took
+    // depends on how many requests were on their way at once, which the
+    // server's parallel-request limit bounds: never more than one per request.
     expect(refusedHeaders).toEqual([]);
-    expect(refresh).toHaveBeenCalledTimes(6);
+    expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(refresh.mock.calls.length).toBeLessThanOrEqual(6);
     expect(client.getAuthHeader()).toBe('Bearer fresh');
   });
 
