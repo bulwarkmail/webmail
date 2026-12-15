@@ -111,3 +111,23 @@ describe('a login switch', () => {
     expect(toastTitles()).toEqual([]);
   }, 10_000);
 });
+
+describe('a switch to a login without saved calendars', () => {
+  it('reads its next hours as soon as its calendar is known, not a minute later', async () => {
+    const own = { queryCalendarEvents: vi.fn<IJMAPClient['queryCalendarEvents']>().mockResolvedValue([]), getAccountId: () => 'a' } as unknown as IJMAPClient;
+    const other = { queryCalendarEvents: vi.fn<IJMAPClient['queryCalendarEvents']>().mockResolvedValue([]), getAccountId: () => 'b' } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: own, activeAccountId: 'login-a' });
+    renderHook(() => useCalendarAlerts());
+    await waitFor(() => expect(own.queryCalendarEvents).toHaveBeenCalledTimes(1));
+    // The real order: signed over, the calendar store cleared, the new
+    // client, and the new login's calendar support only after that.
+    act(() => {
+      useAuthStore.setState({ client: null });
+      useCalendarStore.setState({ events: [], calendars: [], supportsCalendar: false });
+    });
+    act(() => { useAuthStore.setState({ client: other, activeAccountId: 'login-b' }); });
+    act(() => { useCalendarStore.setState({ supportsCalendar: true }); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(other.queryCalendarEvents).toHaveBeenCalledTimes(1);
+  });
+});

@@ -296,16 +296,22 @@ export function useCalendarAlerts() {
   }, [events, calendarNotificationsEnabled, isAuthenticated, checkAlerts]);
 
   // A login switch: the next hours read for the login before are its own,
-  // and its reminders must not ring for the login switched to. They go, and
-  // the new login's are read at once instead of after the throttle.
-  const prefetchedForRef = useRef(client);
+  // and its reminders must not ring for the login switched to. They go at
+  // once, and the new login's are read as soon as its calendar is known
+  // (a switch clears the calendar store, which reports support again only
+  // once the new login's calendars are in), not a minute later.
+  const resetForRef = useRef(client);
+  const readForRef = useRef(client);
   useEffect(() => {
-    if (prefetchedForRef.current === client) return;
-    prefetchedForRef.current = client;
-    proactiveEventsRef.current = [];
-    lastProactiveFetchRef.current = 0;
+    if (resetForRef.current !== client) {
+      resetForRef.current = client;
+      proactiveEventsRef.current = [];
+      lastProactiveFetchRef.current = 0;
+    }
+    if (readForRef.current === client || !client || !supportsCalendar) return;
+    readForRef.current = client;
     void proactiveFetch();
-  }, [client, proactiveFetch]);
+  }, [client, supportsCalendar, proactiveFetch]);
 
   // An event created or moved elsewhere can have a reminder due within the
   // throttle window: read the next hours again when push reports a change.
