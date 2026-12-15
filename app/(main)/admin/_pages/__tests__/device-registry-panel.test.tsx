@@ -90,4 +90,26 @@ describe('the registered devices', () => {
     render(<DeviceRegistryPanel />);
     expect(await screen.findByTestId('devices-empty')).toBeTruthy();
   });
+
+  it('shows the result of the newest search when the first load answers last', async () => {
+    let releaseFirst: () => void = () => {};
+    vi.stubGlobal('fetch', vi.fn((input: unknown) => {
+      const url = String(input);
+      if (!url.includes('q=')) {
+        // The first load: everyone, answered only after the search.
+        return new Promise<Response>((resolve) => {
+          releaseFirst = () => resolve(new Response(JSON.stringify({ devices: [device({})], total: 1 }), { status: 200 }));
+        });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ devices: [], total: 0 }), { status: 200 }));
+    }));
+    render(<DeviceRegistryPanel />);
+    fireEvent.change(screen.getByTestId('devices-search'), { target: { value: 'nobody' } });
+    fireEvent.submit(screen.getByTestId('devices-search').closest('form')!);
+    expect(await screen.findByTestId('devices-empty')).toBeTruthy();
+    releaseFirst();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByTestId('device-row')).toBeNull();
+    expect(screen.getByTestId('devices-empty')).toBeTruthy();
+  });
 });

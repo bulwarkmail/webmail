@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { DeviceView } from '@/lib/devices/types';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
+import { useLatestRequest } from '@/hooks/use-latest-request';
 
 const PAGE_SIZE = 100;
 
@@ -38,20 +39,24 @@ export function DeviceRegistryPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
 
+  // A search or page asked for while the last one is on its way wins.
+  const beginLoad = useLatestRequest();
   const load = useCallback(async () => {
+    const current = beginLoad();
     try {
       const params = new URLSearchParams({ offset: String(offset), limit: String(PAGE_SIZE) });
       if (search) params.set('q', search);
       const res = await apiFetch(`/api/admin/devices?${params}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { devices: DeviceView[]; total: number };
+      if (!current()) return;
       setDevices(data.devices);
       setTotal(data.total);
       setError(null);
     } catch (e) {
-      setError(`Could not load the devices (${(e as Error).message})`);
+      if (current()) setError(`Could not load the devices (${(e as Error).message})`);
     }
-  }, [offset, search]);
+  }, [offset, search, beginLoad]);
 
   useEffect(() => { void load(); }, [load]);
 
