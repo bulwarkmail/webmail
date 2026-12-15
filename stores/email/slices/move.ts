@@ -71,9 +71,36 @@ async function transferEmail(transfer: AccountTransfer, sourceClient: IJMAPClien
 }
 
 /**
- * Transfers the messages of one source login, all at once. JMAP has no
- * atomic cross-account move, so a crash mid-flight could leave a duplicate;
- * the delete on success keeps the source clean in the happy path.
+ * Messages transferred at a time. Each transfer is a few requests someone
+ * waits for, one after the other; sent for a whole selection at once, they
+ * queued for the server's few slots past their deadlines, and a selection of
+ * 1,000 at a limit of 4 lost its tail as not sent.
+ */
+const TRANSFERS_AT_A_TIME = 4;
+
+/** `work` for each item, `size` at a time, each settled in its item's place. */
+async function settleInPool<T, R>(items: T[], size: number, work: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = { status: 'fulfilled', value: await work(items[index]) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return results;
+}
+
+/**
+ * Transfers the messages of one source login, a few at a time
+ * (TRANSFERS_AT_A_TIME). JMAP has no atomic cross-account move, so a crash
+ * mid-flight could leave a duplicate; the delete on success keeps the source
+ * clean in the happy path.
  */
 async function transferFromSource(transfer: AccountTransfer, sourceAccountId: string, emailIds: string[], outcome: TransferOutcome): Promise<void> {
   const { destAccountId, destClient, destJmapAccountId, sourceJmapAccountId, receipts } = transfer;
@@ -84,7 +111,7 @@ async function transferFromSource(transfer: AccountTransfer, sourceAccountId: st
     }
     return;
   }
-  const results = await Promise.allSettled(emailIds.map(async (emailId) => {
+  const results = await settleInPool(emailIds, TRANSFERS_AT_A_TIME, async (emailId) => {
     const destEmailId = await transferEmail(transfer, sourceClient, emailId);
     receipts?.push({
       sourceLogin: sourceAccountId,
@@ -95,7 +122,7 @@ async function transferFromSource(transfer: AccountTransfer, sourceAccountId: st
       destEmailId,
     });
     return emailId;
-  }));
+  });
   const sourceAccount = sourceJmapAccountId ?? sourceClient.getAccountId();
   results.forEach((result, i) => {
     const emailId = emailIds[i];
