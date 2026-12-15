@@ -97,6 +97,9 @@ export function ProTabBar({
     ro.observe(strip);
     return () => ro.disconnect();
   }, [activeTabId, tabCount]);
+  useEffect(() => () => {
+    if (dragLeaveTimer.current !== null) window.clearTimeout(dragLeaveTimer.current);
+  }, []);
 
   // The strip draws no scrollbar: an ordinary mouse wheel moves along it.
   const handleStripWheel = (e: WheelEvent<HTMLDivElement>) => {

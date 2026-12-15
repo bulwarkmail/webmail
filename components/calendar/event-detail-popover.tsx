@@ -344,7 +344,9 @@ export function EventDetailPopover({
     if (!popoverRef.current) return;
     const height = popoverRef.current.offsetHeight;
     setPosition(computePosition(anchorRect, height));
-    if (!ready) requestAnimationFrame(() => setReady(true));
+    if (ready) return;
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
   }, [anchorRect, noteExpanded, ready]);
 
   // Content that grows after the popover was placed (a plugin section reports

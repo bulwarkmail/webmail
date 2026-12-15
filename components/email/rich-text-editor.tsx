@@ -261,6 +261,7 @@ function SelectionFormatBar({ editor, onLink }: { editor: Editor; onLink: () => 
     }
     const dom = editor.view.dom;
     let pressed = false;
+    let frame = 0;
     const update = () => {
       const { selection } = editor.state;
       setShown(!pressed && editor.isEditable && editor.isFocused && !selection.empty && !(selection instanceof NodeSelection));
@@ -271,7 +272,7 @@ function SelectionFormatBar({ editor, onLink }: { editor: Editor; onLink: () => 
       if (!pressed) return;
       pressed = false;
       // After ProseMirror has read the finished selection.
-      requestAnimationFrame(update);
+      frame = requestAnimationFrame(update);
     };
     const onBlur = () => setShown(false);
     const onMove = () => setTick((n) => n + 1);
@@ -290,6 +291,7 @@ function SelectionFormatBar({ editor, onLink }: { editor: Editor; onLink: () => 
       dom.ownerDocument.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
+      cancelAnimationFrame(frame);
     };
   }, [editor, mouse]);
 

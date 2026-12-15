@@ -1,7 +1,7 @@
 "use client";
 
 import { hoverOpens } from "@/lib/open-on-hover";
-import { useState, useCallback, useRef, useMemo } from "react";
+import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { canUserRsvp } from "@/lib/calendar-editability";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
@@ -140,6 +140,9 @@ export function useCalendarDetails(
       setDetailAnchorRect(null);
     }, 300);
   }, [detailPinnedRef, setDetailAnchorRect, setDetailEvent]);
+  useEffect(() => () => {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+  }, []);
 
   return {
     hoverTimerRef, closeDetail, handleSelectEvent, eventContextMenu, openEventContextMenuFrom,
