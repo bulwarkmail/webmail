@@ -1063,8 +1063,20 @@ describe('image flips', () => {
     expect(img.style.getPropertyValue('filter')).toBe('');
   });
 
-  it('reads a remote image once more, with CORS and no referrer, only when remote content is allowed', async () => {
-    const { doc } = setup(false, 'https://example.com/logo.png');
+  // A copy from the sender's server could be read only if it sent CORS
+  // headers; for every other picture the browser logged a CORS error. Only
+  // a picture on the webmail's own origin (the admin's proxy) is read again.
+  it('reads no copy of a picture from another origin, even with remote content allowed', async () => {
+    const { doc, img } = setup(false, 'https://example.com/logo.png');
+    const created = vi.spyOn(Document.prototype, 'createElement');
+    await createEmailDarkModeEngine().apply(doc, { canvas: surface, remoteContentAllowed: true });
+    expect(created.mock.calls.some(([tag]) => tag === 'img')).toBe(false);
+    expect(c(img.style.getPropertyValue('background-color'))).toEqual(c('rgb(242, 242, 242)'));
+  });
+
+  it('reads a picture through the proxy once more, with CORS and no referrer, only when remote content is allowed', async () => {
+    const proxied = `${window.location.origin}/api/remote-content/aHR0cHM6Ly9leGFtcGxlLmNvbS9sb2dvLnBuZw`;
+    const { doc } = setup(false, proxied);
     const created = vi.spyOn(Document.prototype, 'createElement');
     void createEmailDarkModeEngine().apply(doc, { canvas: surface, remoteContentAllowed: true });
     await new Promise((r) => setTimeout(r, 0));
@@ -1072,7 +1084,7 @@ describe('image flips', () => {
     expect(copies).toHaveLength(1);
     expect(copies[0].crossOrigin).toBe('anonymous');
     expect(copies[0].referrerPolicy).toBe('no-referrer');
-    expect(copies[0].src).toBe('https://example.com/logo.png');
+    expect(copies[0].src).toBe(proxied);
   });
 });
 
