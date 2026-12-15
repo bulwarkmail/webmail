@@ -41,6 +41,7 @@ import { offerToTurnOnPlugins, turnOnNote, type TurnOnOutcome } from './turn-on-
 import { pluginTypeLabel } from './plugin-type-label';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useLatestRequest } from '@/hooks/use-latest-request';
 import { scrollBehavior } from '@/lib/reduced-motion';
 import { ChangelogBadges, ChangelogEntries, ChangelogNotes, type ChangelogFlags } from '@/components/admin/changelog';
 import { versionsBetween } from '@/lib/admin/changelog-range';
@@ -160,7 +161,10 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
     setSelected(new URLSearchParams(window.location.search).get('version'));
   }, []);
 
+  // The version picked last is the one previewed, whichever answer comes first.
+  const beginPreview = useLatestRequest();
   const fetchPreview = useCallback(async (version: string | null) => {
+    const current = beginPreview();
     setLoading(true);
     setError(null);
     try {
@@ -168,16 +172,17 @@ export function MarketplaceDetailPage({ slug }: { slug: string }) {
       const res = await apiFetch(`/api/admin/marketplace/${encodeURIComponent(slug)}${query}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error || 'Failed to load preview');
+        if (current()) setError(body.error || 'Failed to load preview');
         return;
       }
-      setData(await res.json());
+      const preview = await res.json();
+      if (current()) setData(preview);
     } catch {
-      setError('Failed to connect to extension directory');
+      if (current()) setError('Failed to connect to extension directory');
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [slug]);
+  }, [slug, beginPreview]);
 
   useEffect(() => {
     if (selected === undefined) return;
