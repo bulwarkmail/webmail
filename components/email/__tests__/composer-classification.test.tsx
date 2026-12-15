@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-libra
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
-import { resetSendPipeline } from '@/lib/outgoing/send-pipeline';
+import { registerPreSendCheck, resetSendPipeline } from '@/lib/outgoing/send-pipeline';
 import { usePolicyStore } from '@/stores/policy-store';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { DEFAULT_ORGANISATION_POLICY } from '@/lib/admin/organisation-policy';
@@ -241,6 +241,29 @@ describe('composer: classification label', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
     expect(onSend.mock.calls[0][0].subject).toBe('Budget');
     expect(onSend.mock.calls[0][0].labelHeaders).toBeUndefined();
+  });
+
+  // #2130: a label picked while a check waits makes another message, and
+  // that one goes, with the label it was checked with. The check isn't asked
+  // again: the label isn't part of what it looked at.
+  it('sends the label picked while a pre-send check waited', async () => {
+    useLabels({ defaultId: 'internal' });
+    let release: () => void = () => {};
+    const check = vi.fn(async () => {
+      if (check.mock.calls.length === 1) await new Promise<void>((resolve) => { release = resolve; });
+      return true;
+    });
+    registerPreSendCheck('held', 10, check);
+    const onSend = renderComposer();
+    await send();
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByTestId('composer-classification-trigger'));
+    fireEvent.click(screen.getByTestId('composer-classification-option-confidential'));
+    await act(async () => { release(); });
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(onSend.mock.calls[0][0].subject).toBe('[Confidential] Budget');
+    expect(onSend.mock.calls[0][0].labelHeaders?.['header:X-Classification:asText']).toBe('Confidential');
   });
 
   it('hands a crypto takeover the labelled subject', async () => {

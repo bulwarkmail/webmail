@@ -660,6 +660,56 @@ describe('one message per Send', () => {
   });
 });
 
+// #2130: closed while one of the later waits ran, the delay question or the
+// save just before the message goes: nothing goes, and nothing is said.
+describe('a Send stopped during its later waits', () => {
+  afterEach(() => resetSendPipeline());
+
+  it('sends nothing and says nothing when the composer goes while the delay question is open', async () => {
+    useSettingsStore.setState({ sendDelaySeconds: 10, explicitSettings: ['sendDelaySeconds'] } as never);
+    vi.spyOn(client, 'hasDelayedSend').mockReturnValue(false);
+    const c = await openComposer(false);
+    await c.sendNow();
+    await advance(150);
+    expect(screen.getByText(en.email_composer.send_delay_unsupported_title)).toBeInTheDocument();
+    await c.hide();
+    await advance(3000);
+    expect(c.send).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts.filter(toast => toast.type === 'error')).toEqual([]);
+  });
+
+  it('sends nothing when the composer goes during the save just before sending', async () => {
+    const rects = vi.spyOn(HTMLInputElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
+    const held = deferred();
+    let checked = false;
+    vi.mocked(client.createDraft).mockImplementation(async () => {
+      if (checked) await held.promise;
+      return 'draft-1';
+    });
+    // A plugin's send check changes the subject itself: no new round, but
+    // the draft is saved once more before the message goes.
+    const stop = emailHooks.onBeforeEmailSend.register('rewrites', () => {
+      handles.filter(candidate => candidate.setSubject).at(-1)!.setSubject!('Rewritten');
+      checked = true;
+      return true;
+    });
+    try {
+      const c = await openComposer(false);
+      await c.sendNow();
+      await advance(3000);
+      expect(checked).toBe(true);
+      expect(c.send).not.toHaveBeenCalled();
+      await c.hide();
+      await act(async () => held.resolve());
+      await advance(3000);
+      expect(c.send).not.toHaveBeenCalled();
+    } finally {
+      stop.dispose();
+      rects.mockRestore();
+    }
+  });
+});
+
 // review-composer-3 finding 5: "Send anyway" answers the warnings shown for
 // the message as it was, not those an edit brings up afterwards.
 describe('Send anyway', () => {

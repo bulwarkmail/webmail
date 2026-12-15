@@ -3549,6 +3549,9 @@ export function EmailComposer({
       debug.error('Failed to send email:', err);
       // A host that closed the composer at Send opens it again with the text.
       if (handedToHost) onSendFailed?.(handedToHost);
+      // Closed before anything went, as a question was open (its dialog
+      // answers no as it goes): nothing was sent and there is nothing to say.
+      else if (attempt.cancelled) return;
       if (isLabelRequiredError(err)) {
         setLabelInvalid(true);
         toast.error(tClassification('required_toast'));
