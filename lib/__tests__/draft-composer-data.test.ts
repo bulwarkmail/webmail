@@ -21,6 +21,12 @@ describe('composerDataFromDraft', () => {
     expect(data.to).toBe('Compose Tester B <b@example.org>');
     expect(data.cc).toBe('"Doo, John" <john@example.org>, plain@example.org');
   });
+
+  // #2130: where a plain-text draft's own signature is.
+  it('reads whether the draft ends with the composer\'s signature', () => {
+    expect(open({ ...DRAFT, headers: { 'X-Bulwark-Signature': 'none' } } as unknown as Email).signatureAtEnd).toBe(false);
+    expect(open(DRAFT).signatureAtEnd).toBeUndefined();
+  });
 });
 
 // compose-p3-3: Reply all on a message with a reply draft resumes the draft

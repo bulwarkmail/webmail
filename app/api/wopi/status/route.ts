@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions, getWopiClientUrl } from '@/lib/wopi/discovery';
 import { getNewFileFormats } from '@/lib/wopi/new-file';
+import { notAuthenticated } from '@/lib/api/responses';
 
 /**
  * GET /api/wopi/status
@@ -13,9 +14,7 @@ import { getNewFileFormats } from '@/lib/wopi/new-file';
  */
 export async function GET(request: NextRequest) {
   const creds = await getStalwartCredentials(request);
-  if (!creds) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  if (!creds) return notAuthenticated();
 
   const disabled = { enabled: false, editExtensions: [], viewExtensions: [], newExtensions: [] };
   const clientUrl = await getWopiClientUrl();

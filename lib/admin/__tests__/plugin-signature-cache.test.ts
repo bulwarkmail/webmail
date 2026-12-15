@@ -42,7 +42,8 @@ afterEach(() => {
 
 describe('signatures in the bundle cache', () => {
   it('keeps only a signature that verifies for the cached bundle', async () => {
-    const { getPluginBundle, getPluginSignature } = await import('../plugin-registry');
+    const { getPluginBundle } = await import('../plugin-registry');
+    const { getPluginSignature } = await import('../plugin-bundle-signatures');
     const { pluginDocs } = await import('../extension-store');
     const { signBytes } = await import('../plugin-signing');
     const [v1, v2] = ['v1()', 'v2()'];

@@ -2,13 +2,15 @@
 
 import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight, GripHorizontal, List, Loader2, Rows3 } from "@/components/icons";
+import { ChevronDown, ChevronRight, GripHorizontal, Loader2, LayoutList } from "@/components/icons";
 import { SearchSnippetText } from "@/components/email/search-snippet-text";
 import { ResizeHandle } from "@/components/layout/resize-handle";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/date-format";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { runPluginAction } from "@/lib/plugin-sandbox/actions";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
+import { PENDING_GRACE_MS } from "@/lib/plugin-app-search-results";
 import { parseSearchSnippet } from "@/lib/search-snippet";
 import type { SearchResultEmail } from "@/lib/plugin-types";
 import type { Email } from "@/lib/jmap/types";
@@ -55,8 +57,8 @@ function isOpen(email: SearchResultEmail | undefined, open: Email | null): boole
   return (open.sourceAccountId ?? own) === (email.accountId ?? own);
 }
 
-/** ms a plugin may take before the block holds its place for the entries to come. */
-export const PENDING_GRACE_MS = 300;
+// ms a plugin may take before the block holds its place, shared with the apps' search blocks.
+export { PENDING_GRACE_MS };
 
 /**
  * Whether the block holds its place for this search: a plugin asked had not
@@ -304,7 +306,7 @@ export function PluginSearchResults({ surface, onOpenEmail }: PluginSearchResult
                       compact && "text-foreground",
                     )}
                   >
-                    {compact ? <List className="h-3.5 w-3.5" /> : <Rows3 className="h-3.5 w-3.5" />}
+                    <LayoutList className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>

@@ -1,141 +1,216 @@
-// Client-side Ed25519 verification for plugin bundles.
+// Client-side verification of plugin bundle signatures.
 //
-// On boot the loader fetches the host's public key from
-// `/api/plugin-signing-pubkey`. Each `/api/admin/plugins/[id]/bundle` response
-// includes the signature as the `X-Bundle-Signature` header. Before evaluating
-// a bundle the loader verifies the signature; mismatch refuses the load.
+// The loader fetches the host's public keys from `/api/plugin-signing-pubkey`:
+//
+//   { algorithm: 'ed25519', publicKey, keys: [ { alg: 'mldsa65-ed25519', publicKey } ] }
+//
+// Each `/api/admin/plugins/[id]/bundle` response carries the Ed25519
+// signature of the code in `X-Bundle-Signature`; the hybrid one (ML-DSA-65
+// and Ed25519, both must hold, lib/pqc/signature.ts) comes from the bundle's
+// signature route and covers a statement of the plugin's id, version, tier,
+// permissions and bundle hash (bundle-statement.ts). Before evaluating a
+// bundle the loader verifies it; a mismatch refuses the load.
+//
+// The rule: when the key document lists any key in `keys` (or `keys` is not a
+// list), only a hybrid signature counts, and its statement must name the
+// plugin, version, tier and permissions the client loads and the bundle's
+// hash. Ed25519 alone counts only from a server whose key document lists no
+// hybrid key (an older server, or a read-only config without the hybrid key).
+// Someone who can write the bundle store can't change the key document, so
+// this is no way around the hybrid key for them. An algorithm id this version
+// doesn't know is never read as Ed25519.
 //
 // User-installed plugins (uploaded via the file picker, no server hop) have
 // no signature - verification is skipped for those, since the user is
 // installing their own code. Verification kicks in for server-managed
 // bundles only (the `managed: true` flag on `InstalledPlugin`).
 //
-// WebCrypto is the primary verifier, but it is not always there:
-//   - `crypto.subtle` is undefined on insecure origins (plain http on a LAN
-//     or Tailscale host), which used to fail every managed bundle closed and
-//     left users with an empty plugin list (#636);
-//   - Ed25519 only reached WebCrypto in Chrome 137 / Firefox 130 / Safari 17.
-// In both cases the check falls back to a pure-JS implementation
-// (@noble/curves, loaded on demand) instead of being skipped, so a bundle is
-// still only ever loaded after a successful verification.
+// Verification runs in lib/pqc, loaded on demand: WebCrypto where the browser
+// has ML-DSA, @noble/post-quantum where it has none, and the Ed25519 halves
+// under one strict rule everywhere. It works without `crypto.subtle` too
+// (plain http on a LAN or Tailscale host, #636), so a bundle is still only
+// ever loaded after a successful verification.
 
 import { apiFetch } from '@/lib/browser-navigation';
+import { ALG_ED25519, ALG_MLDSA65_ED25519, SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
+import { fromBase64, utf8 } from '@/lib/pqc/bytes';
+import type { BundleSignature } from './protocol';
+import { parseStatement, sha256Hex, statementMismatch, type ExpectedPlugin } from './bundle-statement';
 
-const PUBLIC_KEY_LENGTH = 32;
-const SIGNATURE_LENGTH = 64;
+const ED25519_PUBLIC_KEY_LENGTH = 32;
 
-/** Raw 32-byte host public key, cached for the lifetime of the page. */
-let cachedPublicKey: Uint8Array | null = null;
-let publicKeyPromise: Promise<Uint8Array | null> | null = null;
-/**
- * The same key imported into WebCrypto. Resolves to `null` when the browser
- * has no `crypto.subtle` or cannot import Ed25519 keys; the JS verifier is
- * used in that case.
- */
-let nativeKeyPromise: Promise<CryptoKey | null> | null = null;
-
-function getSubtle(): SubtleCrypto | null {
-  return typeof crypto !== 'undefined' && crypto.subtle ? crypto.subtle : null;
+/** The host's keys as the key document gives them. */
+interface PluginSigningKeys {
+  /** Raw 32-byte Ed25519 key, or null. */
+  ed25519: Uint8Array | null;
+  /** The hybrid key (1984 bytes), or null. */
+  hybrid: Uint8Array | null;
+  /**
+   * The document lists keys beyond Ed25519. Then only a hybrid signature
+   * counts, also when the listed key is unusable or of an unknown algorithm.
+   */
+  hybridRequired: boolean;
 }
 
-async function fetchPublicKey(): Promise<Uint8Array | null> {
+/** The key document could not be had: the server answered with an error, or not at all. */
+class PluginSigningKeysUnavailableError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'PluginSigningKeysUnavailableError';
+  }
+}
+
+let keysPromise: Promise<PluginSigningKeys | null> | null = null;
+
+const pqcSignature = () => import('@/lib/pqc/signature');
+
+function decode(value: unknown): Uint8Array | null {
+  if (typeof value !== 'string') return null;
   try {
-    const res = await apiFetch('/api/plugin-signing-pubkey', { credentials: 'same-origin' });
-    if (!res.ok) return null;
-    const data = await res.json() as { algorithm?: string; publicKey?: string };
-    if (data.algorithm !== 'ed25519' || typeof data.publicKey !== 'string') return null;
-    const raw = base64ToBytes(data.publicKey);
-    if (raw.length !== PUBLIC_KEY_LENGTH) return null;
-    return raw;
-  } catch (err) {
-    console.warn('[plugin-signing] could not fetch public key', err);
+    return fromBase64(value);
+  } catch {
     return null;
   }
 }
 
-/** The host's raw Ed25519 public key (32 bytes), or `null` when unavailable. */
-export async function getPluginSigningKey(): Promise<Uint8Array | null> {
-  if (cachedPublicKey) return cachedPublicKey;
-  if (!publicKeyPromise) {
-    publicKeyPromise = fetchPublicKey().then((k) => { cachedPublicKey = k; return k; });
+/** Reads a key document. A document with no usable key at all counts as broken (throws). */
+async function parseKeyDocument(data: unknown): Promise<PluginSigningKeys> {
+  if (!data || typeof data !== 'object') throw new PluginSigningKeysUnavailableError('The server\'s plugin signing keys are unreadable');
+  const doc = data as { algorithm?: unknown; publicKey?: unknown; keys?: unknown };
+  let ed25519: Uint8Array | null = null;
+  if (doc.algorithm === ALG_ED25519) {
+    const raw = decode(doc.publicKey);
+    if (raw && raw.length === ED25519_PUBLIC_KEY_LENGTH) ed25519 = raw;
   }
-  return publicKeyPromise;
+  // `keys` present but not a list: broken, held to the hybrid rule like a broken key.
+  const listed: unknown[] = Array.isArray(doc.keys) ? doc.keys : doc.keys === undefined ? [] : [doc.keys];
+  let hybrid: Uint8Array | null = null;
+  for (const entry of listed) {
+    const { alg, publicKey } = (entry ?? {}) as { alg?: unknown; publicKey?: unknown };
+    if (alg !== ALG_MLDSA65_ED25519) continue;
+    const raw = decode(publicKey);
+    if (raw && (await (await pqcSignature()).isAcceptableCompositePublicKey(raw))) hybrid = raw;
+  }
+  const hybridRequired = listed.length > 0;
+  if (!ed25519 && !hybridRequired) throw new PluginSigningKeysUnavailableError('The server\'s plugin signing key is unreadable');
+  return { ed25519, hybrid, hybridRequired };
+}
+
+async function fetchKeys(): Promise<PluginSigningKeys | null> {
+  let res: Response;
+  try {
+    res = await apiFetch('/api/plugin-signing-pubkey', { credentials: 'same-origin' });
+  } catch (err) {
+    throw new PluginSigningKeysUnavailableError(`Could not get the server's plugin signing keys: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+  }
+  // A server that signs nothing has no key document.
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const body = await res.json().catch(() => null) as { error?: unknown } | null;
+    const reason = typeof body?.error === 'string' ? body.error.slice(0, 300) : `HTTP ${res.status}`;
+    throw new PluginSigningKeysUnavailableError(`The server's plugin signing keys are unavailable: ${reason}`);
+  }
+  return parseKeyDocument(await res.json().catch(() => null));
+}
+
+/**
+ * The host's keys; null when the server has no key document (it signs
+ * nothing). Throws PluginSigningKeysUnavailableError when the document can't
+ * be had; that is tried again on the next call. Cached for the page.
+ */
+export function getPluginSigningKeys(): Promise<PluginSigningKeys | null> {
+  keysPromise ??= fetchKeys().catch((err: unknown) => {
+    keysPromise = null;
+    throw err;
+  });
+  return keysPromise;
 }
 
 /** Force a refresh on next access (e.g. after key rotation). */
 export function invalidatePluginSigningKeyCache(): void {
-  cachedPublicKey = null;
-  publicKeyPromise = null;
-  nativeKeyPromise = null;
+  keysPromise = null;
 }
 
-async function importNativeKey(raw: Uint8Array): Promise<CryptoKey | null> {
-  const subtle = getSubtle();
-  if (!subtle) return null;
+/** The problems hybridSignatureFor names, for callers that tell them apart. */
+export const NO_HYBRID_SIGNATURE = 'it has no ML-DSA-65 signature';
+export const SIGNATURE_DOES_NOT_VERIFY = 'its signature does not verify';
+
+/** Hybrid signatures that verified on this page, per key, by statement and signature: a sync checks them every start. */
+const verifiedHybrid = new WeakMap<Uint8Array, Set<string>>();
+
+/**
+ * The hybrid signature among `signatures` that verifies under the server's
+ * hybrid key and whose statement names `expected` and `bundleHash`, or why
+ * there is none. Only for a server whose key document lists a hybrid key.
+ */
+async function hybridSignatureFor(
+  keys: PluginSigningKeys,
+  signatures: BundleSignature[],
+  expected: ExpectedPlugin,
+  bundleHash: string,
+): Promise<{ signature: BundleSignature } | { problem: string }> {
+  if (!keys.hybrid) return { problem: 'the server\'s ML-DSA-65 key is unreadable' };
+  const given = signatures.find((s) => s.alg === ALG_MLDSA65_ED25519);
+  const signature = decode(given?.signature);
+  const statement = parseStatement(given?.statement);
+  if (!given || !signature || !statement) return { problem: NO_HYBRID_SIGNATURE };
+  const seen = `${given.statement}\n${given.signature}`;
+  const verified = verifiedHybrid.get(keys.hybrid) ?? new Set<string>();
+  if (!verified.has(seen)) {
+    const { verifyComposite } = await pqcSignature();
+    if (!(await verifyComposite(keys.hybrid, utf8(given.statement!), signature, SIGNATURE_CONTEXTS.pluginBundle))) return { problem: SIGNATURE_DOES_NOT_VERIFY };
+    verified.add(seen);
+    verifiedHybrid.set(keys.hybrid, verified);
+  }
+  const mismatch = statementMismatch(statement, expected, bundleHash);
+  return mismatch ? { problem: mismatch } : { signature: { alg: given.alg, signature: given.signature, statement: given.statement } };
+}
+
+/**
+ * For a bundle this browser already has, by its hash: the hybrid signature
+ * that names the plugin as `expected` describes it, or why there is none.
+ * `{ unsigned: true }` when the server lists no hybrid key: then nothing
+ * signs the plugin's shape (an Ed25519 signature covers the code only).
+ * Never throws; a key document that can't be had is a problem.
+ */
+export async function shapeSignature(
+  signatures: BundleSignature[],
+  expected: ExpectedPlugin,
+  bundleHash: string,
+): Promise<{ signature: BundleSignature } | { problem: string } | { unsigned: true } | { unavailable: string }> {
   try {
-    // Browser Web Crypto supports Ed25519 via `name: 'Ed25519'` (no hash).
-    return await subtle.importKey('raw', raw.slice().buffer, { name: 'Ed25519' }, false, ['verify']);
+    const keys = await getPluginSigningKeys();
+    if (!keys || !keys.hybridRequired) return { unsigned: true };
+    return await hybridSignatureFor(keys, signatures, expected, bundleHash);
   } catch (err) {
-    console.warn('[plugin-signing] Web Crypto cannot import Ed25519 keys here; using the JavaScript verifier', err);
-    return null;
+    // The check itself failed (the key document, a code chunk gone after a deploy, the
+    // verification code): that says nothing about the plugin.
+    return { unavailable: err instanceof Error ? err.message : String(err) };
   }
 }
 
 /**
- * Verify with WebCrypto. Resolves `null` when WebCrypto could not perform the
- * check at all (no `crypto.subtle`, no Ed25519 support) - that is not a
- * verdict on the signature and the caller falls back to the JS verifier.
+ * Why `code` is not what the server signed for `expected`, by the rule at the
+ * top, or null when it is. Never throws.
  */
-async function verifyNative(publicKey: Uint8Array, signature: Uint8Array, data: Uint8Array): Promise<boolean | null> {
-  if (!getSubtle()) return null;
-  if (!nativeKeyPromise) nativeKeyPromise = importNativeKey(publicKey);
-  const key = await nativeKeyPromise;
-  const subtle = getSubtle();
-  if (!key || !subtle) return null;
+export async function signatureProblem(code: string, signatures: BundleSignature[], expected: ExpectedPlugin): Promise<string | null> {
   try {
-    return await subtle.verify({ name: 'Ed25519' }, key, signature.slice().buffer, data.slice().buffer);
+    const keys = await getPluginSigningKeys();
+    if (!keys) return 'the server has no signing key';
+    const { verifyEd25519Strict } = await pqcSignature();
+    if (keys.hybridRequired) {
+      const found = await hybridSignatureFor(keys, signatures, expected, await sha256Hex(code));
+      return 'problem' in found ? found.problem : null;
+    }
+    const signature = decode(signatures.find((s) => s.alg === ALG_ED25519)?.signature);
+    if (!keys.ed25519 || !signature) return 'it has no signature';
+    return (await verifyEd25519Strict(keys.ed25519, utf8(code), signature)) ? null : 'its signature does not verify';
   } catch (err) {
-    console.warn('[plugin-signing] Web Crypto Ed25519 verify failed to run; using the JavaScript verifier', err);
-    return null;
+    return err instanceof PluginSigningKeysUnavailableError ? err.message : 'its signature could not be checked';
   }
 }
 
-async function verifyWithJs(publicKey: Uint8Array, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
-  const { ed25519 } = await import('@noble/curves/ed25519.js');
-  return ed25519.verify(signature, data, publicKey);
-}
-
-/**
- * Verify a base64 Ed25519 signature against the bundle bytes. Returns false
- * on any failure (missing key, invalid encoding, signature mismatch, no
- * usable verifier). Never throws.
- */
-export async function verifySignature(code: string, signatureB64: string): Promise<boolean> {
-  if (!signatureB64) return false;
-  const publicKey = await getPluginSigningKey();
-  if (!publicKey) return false;
-  let signature: Uint8Array;
-  try {
-    signature = base64ToBytes(signatureB64);
-  } catch {
-    return false;
-  }
-  if (signature.length !== SIGNATURE_LENGTH) return false;
-  const data = new TextEncoder().encode(code);
-
-  const native = await verifyNative(publicKey, signature, data);
-  if (native !== null) return native;
-  try {
-    return await verifyWithJs(publicKey, signature, data);
-  } catch (err) {
-    console.error('[plugin-signing] JavaScript Ed25519 verification failed to run', err);
-    return false;
-  }
-}
-
-function base64ToBytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
+/** Whether `code` is what the server signed for `expected`. Never throws. */
+export async function verifySignature(code: string, signatures: BundleSignature[], expected: ExpectedPlugin): Promise<boolean> {
+  return (await signatureProblem(code, signatures, expected)) === null;
 }

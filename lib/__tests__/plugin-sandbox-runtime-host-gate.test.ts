@@ -11,9 +11,12 @@
  * (`window.parent`) posting from this document's own URL origin.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as nodeSign, type KeyObject } from 'node:crypto';
 import React from 'react';
 import { render, cleanup } from '@testing-library/react';
+import { generateCompositeKeyPair, signComposite } from '@/lib/pqc/signature';
+import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
+import { statementText } from '@/lib/plugin-sandbox/bundle-statement';
 
 const HOST_ORIGIN = window.location.origin;
 const ATTACKER_ORIGIN = 'https://attacker.example';
@@ -198,17 +201,18 @@ describe('plugin sandbox runtime on the plugin origin', () => {
   const sign = (text: string, key: KeyObject = server.privateKey) => nodeSign(null, Buffer.from(text), key).toString('base64');
 
   /** The key the server writes into the document. */
-  function nameKey(content: string = rawKey(server.publicKey)): void {
+  function nameKey(content: string = JSON.stringify({ alg: 'ed25519', publicKey: rawKey(server.publicKey) })): void {
     const meta = document.createElement('meta');
     meta.name = 'bulwark-bundle-key';
     meta.content = content;
     document.head.appendChild(meta);
   }
 
-  /** The init message with the signature the page carries. */
-  function signedInit(codeSignature?: string) {
+  /** The init message with the signatures the page carries (an Ed25519 one, or as given). */
+  function signedInit(codeSignature?: string | Array<{ alg: string; signature: string; statement?: string }>) {
     const msg = initMessage();
-    return { ...msg, payload: { ...msg.payload, ...(codeSignature === undefined ? {} : { codeSignature }) } };
+    const codeSignatures = typeof codeSignature === 'string' ? [{ alg: 'ed25519', signature: codeSignature }] : codeSignature;
+    return { ...msg, payload: { ...msg.payload, ...(codeSignatures === undefined ? {} : { codeSignatures }) } };
   }
 
   const initErrors = () => hostWindow.postMessage.mock.calls
@@ -274,6 +278,34 @@ describe('plugin sandbox runtime on the plugin origin', () => {
     post(hostWindow, WEBMAIL_ORIGIN, signedInit(signature()));
     await settle();
 
+    expect(marker.__sandboxBundleRan).toBeUndefined();
+    expect(initErrors()).toHaveLength(1);
+  });
+
+  it('runs a bundle with the hybrid signature when the document names the hybrid key', async () => {
+    const hybrid = await generateCompositeKeyPair();
+    nameHost(WEBMAIL_ORIGIN);
+    nameKey(JSON.stringify({ alg: 'mldsa65-ed25519', publicKey: Buffer.from(hybrid.publicKey).toString('base64') }));
+    framed = true;
+    await mountRuntime();
+
+    const statement = statementText({ id: 'x', version: '1.0.0', bundleHash: createHash('sha256').update(BUNDLE).digest('hex'), tier: 'privileged', permissions: [] });
+    const signature = Buffer.from(await signComposite(hybrid.secretKey, new TextEncoder().encode(statement), SIGNATURE_CONTEXTS.privilegedFrameBundle)).toString('base64');
+    post(hostWindow, WEBMAIL_ORIGIN, signedInit([{ alg: 'ed25519', signature: sign(PREFIX + BUNDLE) }, { alg: 'mldsa65-ed25519', statement, signature }]));
+    await settle();
+    expect(initErrors()).toEqual([]);
+    expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);
+  });
+
+  it('does not run a bundle with an Ed25519 signature alone when the document names the hybrid key', async () => {
+    const hybrid = await generateCompositeKeyPair();
+    nameHost(WEBMAIL_ORIGIN);
+    nameKey(JSON.stringify({ alg: 'mldsa65-ed25519', publicKey: Buffer.from(hybrid.publicKey).toString('base64') }));
+    framed = true;
+    await mountRuntime();
+
+    post(hostWindow, WEBMAIL_ORIGIN, signedInit(sign(PREFIX + BUNDLE)));
+    await settle();
     expect(marker.__sandboxBundleRan).toBeUndefined();
     expect(initErrors()).toHaveLength(1);
   });

@@ -8,6 +8,7 @@ import { SettingItem } from './settings-section';
 import { useAuthStore } from '@/stores/auth-store';
 import { saveIdentityChanges } from '@/stores/identity-store';
 import { toast } from '@/stores/toast-store';
+import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 
 /**
  * "Your name" on the Account page: the name on the primary sending address,
@@ -33,6 +34,7 @@ export function YourNameRow({ fallbackName }: { fallbackName?: string }) {
   const latest = useRef({ name, current, client, identity, t });
   latest.current = { name, current, client, identity, t };
   const savingName = useRef<string | null>(null);
+  const later = useTimeoutWhileMounted();
 
   const save = useCallback(async (quiet = false) => {
     const { name: typed, current: stored, client: jmap, identity: primary, t: tr } = latest.current;
@@ -45,7 +47,7 @@ export function YourNameRow({ fallbackName }: { fallbackName?: string }) {
       useAuthStore.getState().syncIdentities();
       if (quiet) return;
       setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      later(() => setSaved(false), 2000);
       toast.success(tr('saved'));
     } catch (error) {
       toast.error(tr('error'), error instanceof Error ? error.message : undefined);
@@ -53,7 +55,7 @@ export function YourNameRow({ fallbackName }: { fallbackName?: string }) {
       savingName.current = null;
       if (!quiet) setSaving(false);
     }
-  }, []);
+  }, [later]);
 
   // Leaving for another page: what's typed is saved, not dropped.
   useEffect(() => () => { void save(true); }, [save]);

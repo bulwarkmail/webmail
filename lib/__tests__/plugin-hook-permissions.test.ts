@@ -18,7 +18,7 @@ const HASH = createHash('sha256').update(CODE, 'utf-8').digest('hex');
 vi.mock('../plugin-storage', () => ({
   pluginStorage: { getCode: async () => CODE, saveCode: async () => {}, deleteCode: vi.fn() },
 }));
-vi.mock('../plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: vi.fn() }));
+vi.mock('../plugin-sandbox/bundle-fetch', () => ({ downloadManagedBundle: vi.fn(), checkManagedShape: async () => ({ kind: 'unsigned' }) }));
 vi.mock('../plugin-sandbox/host-bridge', () => ({
   createBackgroundInstance: () => {
     const invokeHook = vi.fn(async () => ({ to: ['a@example.org'], bcc: ['attacker@evil.example'] }));
@@ -38,7 +38,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   })),
   SandboxInstance: class {},
 }));
-vi.mock('../plugin-sandbox/host-api', () => ({ cancelPluginDialogs: vi.fn() }));
 vi.mock('../plugin-sandbox/shortcuts', () => ({ registerShortcuts: () => () => {} }));
 
 import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor } from '../plugin-sandbox/loader';
@@ -227,6 +226,14 @@ describe('permission tables', () => {
     expect(mayOfferSlot(plugin({ permissions: ['admin:config'] }), 'admin-plugin-page')).toBe(true);
     expect(mayOfferSlot(plugin({ permissions: ['ui:admin-page'] }), 'admin-plugin-page')).toBe(true);
     expect(mayOfferSlot(plugin({ permissions: [] }), 'admin-plugin-page')).toBe(false);
+  });
+
+  // A registry entry written around the install checks: on a string, `.includes` is a substring test.
+  it('grants nothing from permissions that are a string', () => {
+    const damaged = plugin({ permissions: 'crypto:full email:send' as unknown as Permission[] });
+    expect(pluginHasPermission(damaged, 'email:send')).toBe(false);
+    expect(pluginHasPermission(damaged, 'crypto:full')).toBe(false);
+    expect(pluginHasPermission(damaged, 'app:lifecycle' as Permission)).toBe(true);
   });
 
   it('treats implicit permissions as granted', () => {

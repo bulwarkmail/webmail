@@ -1,0 +1,821 @@
+import type { StoreApi } from 'zustand';
+import { syncedThemePick, useThemeStore } from './theme-store';
+import { useLocaleStore } from './locale-store';
+import { usePolicyStore } from './policy-store';
+import type { EmailTemplate } from '@/lib/template-types';
+import { apiFetch } from '@/lib/browser-navigation';
+import { settingsHooks } from '@/lib/plugin-hooks';
+import { generateAccountId } from '@/lib/account-utils';
+import { subscriptionOwnerFor } from '@/lib/calendar-subscription-sync';
+import {
+  emptyLocalStamps,
+  parseLocalStamps,
+  readStamps,
+  type LocalSettingStamps,
+} from '@/lib/settings-sync-stamps';
+import { onPluginSyncChange, setPluginSyncAccount } from '@/lib/plugin-sandbox/synced-prefs';
+import { nextStamp } from '@/lib/settings-metadata-sync';
+import { getDesktopBridge } from '@/lib/desktop/bridge';
+import { forgetSignedOutChoices, signedOutChoices } from '@/lib/signed-out-choices';
+import { readSettingsOwner, settleSettingsLoad, writeSettingsOwner } from './settings-owner';
+import {
+  CROSS_ACCOUNT_VIEW_KEYS,
+  DEFAULT_SETTINGS,
+  DEVICE_LOCAL_SETTING_KEYS,
+  builtInDefault,
+  hasOwn,
+  isPlainRecord,
+  type GetSettings,
+  type SetSettings,
+  type SettingsActionDeps,
+  type SettingsState,
+} from './settings-state';
+
+type SettingsStoreApi = Pick<StoreApi<SettingsState>, 'getState' | 'subscribe'> & {
+  persist: { hasHydrated: () => boolean };
+};
+type SettingsSyncActions = Pick<
+  SettingsState,
+  'enableSync' | 'flushSync' | 'disableSync' | 'loadFromServer' | 'forgetSyncedSettings' | 'applyMetadataSettings'
+>;
+
+// Settings kept on the server (/api/settings): which account they belong to,
+// when each changed, the stores that ride along, and the push.
+
+// Use console directly to avoid circular dependency with lib/debug.ts
+// (debug.ts imports useSettingsStore for debugMode check)
+const syncLog = (...args: unknown[]) => console.log('[SETTINGS_SYNC]', ...args);
+const syncWarn = (...args: unknown[]) => console.warn('[SETTINGS_SYNC]', ...args);
+const syncError = (...args: unknown[]) => console.error('[SETTINGS_SYNC]', ...args);
+
+// Settings sync state (module-level, not persisted)
+let syncEnabled = false;
+let syncUsername: string | null = null;
+let syncServerUrl: string | null = null;
+let syncTimeout: ReturnType<typeof setTimeout> | null = null;
+let pendingSync: SettingsSyncJob | null = null;
+let isLoadingFromServer = false;
+// Set by loadFromServer when this browser holds templates (or deletions) the
+// server blob lacks, or setting changes the server never got; enableSync then
+// pushes once instead of waiting for the next unrelated settings change.
+let pushAfterLoad = false;
+// Writes the user didn't make (an admin policy's defaults, a server copy
+// being applied): they get no change stamp.
+let unstampedWrites = 0;
+// Wired up in startSettingsSync; null during SSR.
+let requestSync: (() => void) | null = null;
+// Account whose settings could not be loaded while this browser still held
+// another account's. enableSync leaves sync off for it, or the next change
+// would push the other account's settings under its name (#1185).
+let blockedSyncAccountId: string | null = null;
+// The settings store, once startSettingsSync has run; null during SSR.
+let settingsStore: SettingsStoreApi | null = null;
+
+// When each setting changed here, and which changes the server hasn't taken
+// yet (lib/settings-sync-stamps). Kept next to settings-storage, so a change
+// whose push a reload, a closed window or a lost connection cut off is kept
+// on the next load instead of being overwritten by the older server copy.
+// Read fresh each time: tabs of one browser share it, like settings-storage.
+const SETTINGS_STAMPS_KEY = 'settings-sync-stamps';
+
+export function getLocalStamps(): LocalSettingStamps {
+  try {
+    if (typeof window === 'undefined') return emptyLocalStamps();
+    return parseLocalStamps(window.localStorage.getItem(SETTINGS_STAMPS_KEY));
+  } catch {
+    return emptyLocalStamps();
+  }
+}
+
+export function saveLocalStamps(local: LocalSettingStamps): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(SETTINGS_STAMPS_KEY, JSON.stringify(local));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function markLocalChange(keys: string[]): void {
+  const local = getLocalStamps();
+  const seen = readSeenSettingStamps();
+  const now = Date.now();
+  let seenChanged = false;
+  for (const key of keys) {
+    // Later than the stamp it replaces, even when that came from a device
+    // whose clock runs ahead: the change made here is the newer one.
+    const at = nextStamp(Math.max(local.stamps[key] ?? 0, seen[key] ?? 0), now);
+    local.stamps[key] = at;
+    local.dirty[key] = at;
+    if (key in seen) {
+      delete seen[key];
+      seenChanged = true;
+    }
+  }
+  saveLocalStamps(local);
+  if (seenChanged) writeSeenSettingStamps(seen);
+  metadataSyncHooks?.onLocalChange(keys);
+}
+
+// Newer stamps of the account's metadata that this browser saw but didn't
+// take (a value it can't use, a setting the admin pins): a change made here
+// is stamped after them (stores/settings-metadata-sync).
+const SETTINGS_SEEN_KEY = 'settings-sync-seen';
+
+function readSeenSettingStamps(): Record<string, number> {
+  try {
+    if (typeof window === 'undefined') return {};
+    return readStamps(JSON.parse(window.localStorage.getItem(SETTINGS_SEEN_KEY) ?? '{}'));
+  } catch {
+    return {};
+  }
+}
+
+function writeSeenSettingStamps(seen: Record<string, number>): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (Object.keys(seen).length > 0) window.localStorage.setItem(SETTINGS_SEEN_KEY, JSON.stringify(seen));
+    else window.localStorage.removeItem(SETTINGS_SEEN_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Note account stamps this browser saw but didn't take; drop the ones a taken stamp has passed. */
+export function noteSeenSettingStamps(seenNow: Record<string, number>, taken: Record<string, number>): void {
+  const seen = readSeenSettingStamps();
+  let changed = false;
+  for (const [key, at] of Object.entries(taken)) {
+    if (key in seen && seen[key] <= at) {
+      delete seen[key];
+      changed = true;
+    }
+  }
+  for (const [key, at] of Object.entries(seenNow)) {
+    if ((seen[key] ?? 0) >= at) continue;
+    seen[key] = at;
+    changed = true;
+  }
+  if (changed) writeSeenSettingStamps(seen);
+}
+
+/** Runs `write` as a write the user didn't make: it gets no change stamp. */
+export function withUnstampedWrites<T>(write: () => T): T {
+  unstampedWrites++;
+  try {
+    return write();
+  } finally {
+    unstampedWrites--;
+  }
+}
+
+/** The account the settings are pushed to, while sync is on. */
+export function syncedAccountId(): string | undefined {
+  return syncUsername && syncServerUrl ? generateAccountId(syncUsername, syncServerUrl) : undefined;
+}
+
+// --- Settings in the account's metadata ----------------------------------------
+// stores/settings-metadata-sync keeps the settings the mobile app has in the
+// account's private Inbox metadata, next to /api/settings (lib/settings-metadata-sync).
+
+interface MetadataSyncHooks {
+  /** The user changed these settings here (they have a new stamp). */
+  onLocalChange: (keys: string[]) => void;
+  /** Sync was switched on or off, or moved to another account. */
+  onTargetChange: () => void;
+}
+
+let metadataSyncHooks: MetadataSyncHooks | null = null;
+
+export function registerMetadataSyncHooks(hooks: MetadataSyncHooks | null): void {
+  metadataSyncHooks = hooks;
+}
+
+/** The account the settings sync with now: null while sync is off, or switched off by the user. */
+export function settingsSyncTarget(): { username: string; serverUrl: string } | null {
+  if (!syncEnabled || !syncUsername || !syncServerUrl) return null;
+  if (settingsStore?.getState().settingsSyncDisabled) return null;
+  return { username: syncUsername, serverUrl: syncServerUrl };
+}
+
+/** When each setting last changed, by name, as this browser knows it. */
+export function readLocalSettingStamps(): Record<string, number> {
+  return getLocalStamps().stamps;
+}
+
+/**
+ * Stamps of settings whose value here is already the account's: the stamp is
+ * taken over, nothing is marked to send.
+ */
+export function adoptSettingStamps(stamps: Record<string, number>): void {
+  if (Object.keys(stamps).length === 0) return;
+  const local = getLocalStamps();
+  for (const [key, at] of Object.entries(stamps)) {
+    local.stamps[key] = at;
+    if (key === 'theme') local.stamps.themeChosen = at;
+  }
+  saveLocalStamps(local);
+}
+
+function hasUnsyncedChanges(): boolean {
+  return Object.keys(getLocalStamps().dirty).length > 0;
+}
+
+/** The server took a push: its changes are no longer only here. */
+function acknowledgeChanges(sent: Record<string, number>): void {
+  const local = getLocalStamps();
+  let changed = false;
+  for (const [key, at] of Object.entries(sent)) {
+    if (local.dirty[key] === at) {
+      delete local.dirty[key];
+      changed = true;
+    }
+  }
+  if (changed) saveLocalStamps(local);
+}
+
+function clearLocalStamps(): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.removeItem(SETTINGS_STAMPS_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+const SYNC_DEBOUNCE_MS = 2000;
+
+/** The picked theme in a settings blob; null when the blob doesn't carry one. */
+export function readThemePick(settings: unknown): { activeThemeId: string | null; themeChoiceMade: boolean } | null {
+  if (!isPlainRecord(settings) || typeof settings.themeChoiceMade !== 'boolean') return null;
+  const id = settings.activeThemeId;
+  return {
+    activeThemeId: typeof id === 'string' && id.length > 0 && id.length <= 200 ? id : null,
+    themeChoiceMade: settings.themeChoiceMade,
+  };
+}
+
+/**
+ * A theme picked here before the account's settings kept the pick: the
+ * server copy doesn't know it yet, and a sign-out would lose it.
+ */
+function themePickAhead(settings: unknown): boolean {
+  return readThemePick(settings) === null && syncedThemePick().themeChoiceMade;
+}
+// Browsers refuse a keepalive request body over 64 KiB.
+const KEEPALIVE_MAX_BYTES = 60 * 1024;
+
+interface SettingsSyncJob {
+  username: string;
+  serverUrl: string;
+  settings: Record<string, unknown>;
+  /** The unsynced changes this push carries, to clear once the server has them. */
+  dirty: Record<string, number>;
+}
+
+// In the desktop app a closing window or quitting app waits for the pending
+// push, through the shell's lifecycle bridge; only while one is pending, so
+// a window with nothing to send closes at once.
+let stopDesktopFlush: (() => void) | null = null;
+
+function syncDesktopFlush(): void {
+  if (!pendingSync) {
+    stopDesktopFlush?.();
+    stopDesktopFlush = null;
+    return;
+  }
+  if (stopDesktopFlush) return;
+  const lifecycle = getDesktopBridge()?.lifecycle;
+  if (lifecycle) {
+    stopDesktopFlush = lifecycle.onFlushRequest(async () => {
+      await settingsStore?.getState().flushSync();
+      return {};
+    });
+  }
+}
+
+/** Takes the pending push off the debounce timer. */
+function takePendingSync(): SettingsSyncJob | null {
+  if (syncTimeout) {
+    clearTimeout(syncTimeout);
+    syncTimeout = null;
+  }
+  const job = pendingSync;
+  pendingSync = null;
+  syncDesktopFlush();
+  return job;
+}
+
+// --- Template sync bridge ---------------------------------------------------
+// Templates ride along in the synced settings blob (#825). This module does
+// not import template-store: template-store registers itself here during its
+// own module init, and this module reaches it only through the bridge.
+interface TemplateSyncBridge {
+  /**
+   * The templates of the account `accountId` (the one being synced, or the
+   * active one). `storedInAccount`: they live in the account's own server
+   * storage (JMAP metadata, Stalwart 1.0), so a sync push leaves them out
+   * and the stored blob drops them (`templatesInMetadata`).
+   */
+  getSyncedState: (opts?: { accountId?: string }) => {
+    templates: EmailTemplate[];
+    deletedTemplateIds: Record<string, string>;
+    storedInAccount?: boolean;
+  };
+  applySyncedState: (
+    templates: unknown,
+    deletedTemplateIds: unknown,
+    opts: { merge: boolean; accountId?: string }
+  ) => void;
+}
+
+let templateSyncBridge: TemplateSyncBridge | null = null;
+// Wired up in startSettingsSync; null during SSR.
+let onTemplateStoreChange: (() => void) | null = null;
+
+export function registerTemplateSyncBridge(
+  bridge: TemplateSyncBridge,
+  subscribe: (listener: () => void) => void
+): void {
+  templateSyncBridge = bridge;
+  subscribe(() => onTemplateStoreChange?.());
+}
+
+/** Order-independent fingerprint of a template list plus its tombstones. */
+function templateStateKey(templates: unknown, deletedTemplateIds: unknown): string {
+  const list = Array.isArray(templates)
+    ? templates
+        .filter((t): t is { id: string; updatedAt?: unknown } =>
+          typeof t === 'object' && t !== null && typeof (t as { id?: unknown }).id === 'string')
+        .map((t) => `${t.id}@${String(t.updatedAt)}`)
+        .sort()
+    : [];
+  const tombstones = isPlainRecord(deletedTemplateIds) ? Object.keys(deletedTemplateIds).sort() : [];
+  return JSON.stringify([list, tombstones]);
+}
+
+/**
+ * Whether the local template state differs from what a server blob carries,
+ * so the blob needs a push. False when there is nothing local to push.
+ */
+function localTemplatesAhead(serverSettings: Record<string, unknown> | null, accountId?: string): boolean {
+  const local = templateSyncBridge?.getSyncedState({ accountId });
+  if (!local) return false;
+  // Templates kept in the account leave the blob: push once to drop them.
+  if (local.storedInAccount) return !!serverSettings && Array.isArray(serverSettings.templates);
+  if (local.templates.length === 0 && Object.keys(local.deletedTemplateIds).length === 0) return false;
+  if (!serverSettings) return true;
+  return templateStateKey(local.templates, local.deletedTemplateIds) !==
+    templateStateKey(serverSettings.templates, serverSettings.deletedTemplateIds);
+}
+
+// --- Calendar subscription sync bridge ---------------------------------------
+// iCal subscriptions ride along in the synced settings blob to avoid turning
+// into writable/lost calendars on browser cache clear or new devices.
+interface CalendarSubscriptionSyncBridge {
+  getSyncedState: () => {
+    icalSubscriptions: Array<{ owner?: string }>;
+    deletedSubscriptionIds: Record<string, string>;
+  };
+  applySyncedState: (
+    subscriptions: unknown,
+    deletedSubscriptionIds: unknown,
+    opts: { merge: boolean; owner?: string }
+  ) => void;
+}
+
+let calendarSubscriptionSyncBridge: CalendarSubscriptionSyncBridge | null = null;
+let onCalendarSubscriptionStoreChange: (() => void) | null = null;
+
+export function registerCalendarSubscriptionSyncBridge(
+  bridge: CalendarSubscriptionSyncBridge,
+  subscribe: (listener: () => void) => void
+): void {
+  calendarSubscriptionSyncBridge = bridge;
+  subscribe(() => onCalendarSubscriptionStoreChange?.());
+}
+
+// --- Calendar view sync bridge -----------------------------------------------
+// The calendar's view (Settings > Calendar > Default view) lives in the
+// calendar store, which imports this one, so it rides along in the synced
+// blob as `calendarView` through this bridge, as theme and locale do (#1953).
+interface CalendarViewSyncBridge {
+  get: () => string;
+  /** Shows the synced view; a value this build doesn't know is ignored. */
+  apply: (view: unknown) => void;
+}
+
+let calendarViewSyncBridge: CalendarViewSyncBridge | null = null;
+let onCalendarViewChange: (() => void) | null = null;
+
+export function registerCalendarViewSyncBridge(bridge: CalendarViewSyncBridge): void {
+  calendarViewSyncBridge = bridge;
+}
+
+/** The stores that ride along in the blob, as far as they have registered. */
+export function syncBridges() {
+  return { templateSyncBridge, calendarSubscriptionSyncBridge, calendarViewSyncBridge };
+}
+
+/** The user picked another calendar view: it goes up with the settings. */
+export function noteCalendarViewChange(): void {
+  onCalendarViewChange?.();
+}
+
+/**
+ * Pushes one snapshot. `keepalive` lets it finish after the page is gone
+ * (when it is small enough). A push that can't reach the server leaves its
+ * changes marked unsynced: they go out when the connection is back, and the
+ * next load keeps them.
+ */
+async function syncSettingsJob(job: SettingsSyncJob, retries = 1, opts?: { keepalive?: boolean }): Promise<void> {
+  syncLog('Syncing settings to server for', job.username);
+  const body = JSON.stringify({ username: job.username, serverUrl: job.serverUrl, settings: job.settings });
+  const keepalive = opts?.keepalive === true && new TextEncoder().encode(body).length <= KEEPALIVE_MAX_BYTES;
+  let res: Response;
+  try {
+    res = await apiFetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      ...(keepalive ? { keepalive: true } : {}),
+    });
+  } catch (error) {
+    syncWarn('Settings sync could not reach the server; the changes stay marked to send:', error);
+    return;
+  }
+  if (res.status === 404) {
+    syncWarn('Settings sync endpoint returned 404, disabling sync');
+    syncEnabled = false;
+  } else if (res.status === 403) {
+    syncWarn('Settings sync rejected (identity mismatch), disabling sync');
+    syncEnabled = false;
+  } else if (res.status >= 500 && retries > 0) {
+    const body = await res.json().catch(() => ({}));
+    syncWarn('Settings sync got server error:', body.error || `status ${res.status}`, '- retrying...');
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    return syncSettingsJob(job, retries - 1);
+  } else if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    syncError('Settings sync failed:', body.error || `status ${res.status}`);
+  } else {
+    acknowledgeChanges(job.dirty);
+    syncLog('Settings synced to server successfully');
+    void settingsHooks.onSettingsSync.emit({ direction: 'pushed' });
+  }
+}
+
+export function createSettingsSyncActions(set: SetSettings, get: GetSettings, deps: SettingsActionDeps): SettingsSyncActions {
+  const { applyAdminPolicyPatch, applyVisualSettings } = deps;
+
+  /**
+   * Back to defaults for everything an account's server copy holds:
+   * settings (device-only ones kept) and templates. Never pushed, since
+   * sync may still point at the account the state came from.
+   */
+  const resetSyncedState = (opts?: { keepCrossAccountViews?: boolean; keepSavedSearches?: boolean }) => {
+    const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+    for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
+    if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
+    if (opts?.keepSavedSearches) delete defaults.savedSearches;
+    // What the visitor set on the sign-in page stays, and counts as a
+    // change made here, newer than the server copy (lib/signed-out-choices.ts).
+    const keptChoices = signedOutChoices();
+    for (const key of keptChoices) delete defaults[key];
+    // Settings left as they are keep their "chosen by the user" mark.
+    defaults.explicitSettings = get().explicitSettings.filter((key) => !hasOwn(defaults, key));
+    const wasLoading = isLoadingFromServer;
+    isLoadingFromServer = true;
+    try {
+      set(defaults as Partial<SettingsState>);
+      templateSyncBridge?.applySyncedState([], {}, { merge: false });
+      // The theme the account picked is in its settings too: the sign-in
+      // page and the next account get the operator's theme.
+      useThemeStore.getState().resetThemePick();
+      // A new account starts from this instance's defaults (#1248).
+      applyAdminPolicyPatch();
+    } finally {
+      isLoadingFromServer = wasLoading;
+    }
+    // The change times were this state's; the next one starts without any.
+    clearLocalStamps();
+    if (keptChoices.length > 0) markLocalChange(keptChoices);
+    applyVisualSettings();
+  };
+
+  return {
+    // Settings sync methods
+    enableSync: (username: string, serverUrl: string) => {
+      const accountId = generateAccountId(username, serverUrl);
+      if (blockedSyncAccountId === accountId) {
+        syncWarn('Settings sync stays off for', username, '- its settings could not be loaded');
+        return;
+      }
+      writeSettingsOwner(accountId);
+      syncUsername = username;
+      syncServerUrl = serverUrl;
+      syncEnabled = true;
+      syncLog('Settings sync enabled for', username);
+      if (pushAfterLoad) {
+        pushAfterLoad = false;
+        if (!get().settingsSyncDisabled) requestSync?.();
+      }
+      metadataSyncHooks?.onTargetChange();
+    },
+
+    flushSync: async () => {
+      const job = takePendingSync();
+      if (job) await syncSettingsJob(job);
+    },
+
+    disableSync: () => {
+      syncEnabled = false;
+      syncUsername = null;
+      syncServerUrl = null;
+      takePendingSync();
+      syncLog('Settings sync disabled');
+      metadataSyncHooks?.onTargetChange();
+    },
+
+    loadFromServer: async (username: string, serverUrl: string) => {
+      const accountId = generateAccountId(username, serverUrl);
+      const owner = readSettingsOwner();
+      const heldByOther = owner !== null && owner !== accountId;
+      // The local settings belong to another account and this one's could
+      // not be read: show defaults and keep sync off, rather than showing
+      // the other account's settings or pushing them under this name.
+      const failWithoutForeignState = () => {
+        if (heldByOther) {
+          resetSyncedState({ keepSavedSearches: true });
+          writeSettingsOwner(null);
+          blockedSyncAccountId = accountId;
+        }
+        forgetSignedOutChoices();
+        return false;
+      };
+      blockedSyncAccountId = null;
+      try {
+        syncLog('Loading settings from server for', username);
+        pushAfterLoad = false;
+        const res = await apiFetch('/api/settings', {
+          headers: {
+            'x-settings-username': username,
+            'x-settings-server': serverUrl,
+          },
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          syncLog('Settings fetch failed:', body.error || `status ${res.status}`);
+          return failWithoutForeignState();
+        }
+        const { settings } = await res.json();
+        // With several logins on this device, the views spanning them stay
+        // as the device has them (see CROSS_ACCOUNT_VIEW_KEYS).
+        const { useAccountStore } = await import('./account-store');
+        const keepCrossAccountViews = useAccountStore.getState().accounts.length > 1;
+        if (!settings) {
+          syncLog('No server settings found yet');
+          // A new account starts from defaults, not from whatever the
+          // previous account left in this browser (#1185).
+          if (heldByOther) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
+          writeSettingsOwner(accountId);
+          forgetSignedOutChoices();
+          pushAfterLoad = localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
+          return false;
+        }
+        if (settings && typeof settings === 'object') {
+          // Importing merges templates and leaves keys the blob lacks as
+          // they are, so another account's state would carry over into
+          // this one and be pushed back to its server copy.
+          if (heldByOther) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true });
+          isLoadingFromServer = true;
+          // Merge (not replace) per-account maps for the account being loaded,
+          // so multi-account logins don't clobber each other by login order.
+          get().importSettings(JSON.stringify(settings), {
+            serverAccountId: accountId,
+            keepCrossAccountViews,
+            subscriptionOwner: subscriptionOwnerFor(serverUrl, username),
+          });
+          isLoadingFromServer = false;
+          writeSettingsOwner(accountId);
+          forgetSignedOutChoices();
+          // Changes kept over the server copy go up now.
+          pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
+          syncLog('Settings loaded from server successfully');
+          void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
+          // The per-account preferred sender identity (#507) is re-applied by
+          // applyPreferredIdentity() in auth-store, invoked from the
+          // loadFromServer().finally() of every login / switch / restore path,
+          // so no extra hook is needed here.
+          return true;
+        }
+        return false;
+      } catch (error) {
+        syncError('Failed to load settings from server:', error);
+        isLoadingFromServer = false;
+        return failWithoutForeignState();
+      } finally {
+        settleSettingsLoad(accountId);
+      }
+    },
+
+    forgetSyncedSettings: () => {
+      // Never synced: the local settings are this device's own and exist
+      // nowhere else. Synced but opted out: they were never uploaded either.
+      if (readSettingsOwner() === null || get().settingsSyncDisabled) return;
+      resetSyncedState();
+      writeSettingsOwner(null);
+    },
+
+    applyMetadataSettings: (values, resets, stamps) => {
+      const names = [...Object.keys(values), ...resets];
+      if (names.length === 0) return;
+      const dropped = new Set(resets);
+      unstampedWrites++;
+      try {
+        const patch: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(values)) {
+          if (key === 'theme') useThemeStore.getState().setTheme(value as 'light' | 'dark' | 'system', { chosen: true });
+          else patch[key] = value;
+        }
+        for (const key of resets) {
+          // A mode nobody chose leaves room for the operator's default.
+          if (key === 'theme') useThemeStore.getState().setTheme('system', { chosen: false });
+          else patch[key] = builtInDefault(key);
+        }
+        const explicit = new Set(get().explicitSettings.filter((key) => !dropped.has(key)));
+        for (const key of Object.keys(patch)) if (!dropped.has(key)) explicit.add(key);
+        set({ ...patch, explicitSettings: [...explicit] } as Partial<SettingsState>);
+        applyAdminPolicyPatch();
+      } finally {
+        unstampedWrites--;
+      }
+      applyVisualSettings();
+      // The browsers that sync through /api/settings get them too, with the
+      // stamps they have in the account.
+      const local = getLocalStamps();
+      for (const key of names) {
+        const at = stamps[key];
+        if (!at) continue;
+        local.stamps[key] = at;
+        local.dirty[key] = at;
+        if (key === 'theme') {
+          local.stamps.themeChosen = at;
+          local.dirty.themeChosen = at;
+        }
+      }
+      saveLocalStamps(local);
+      void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
+      if (!get().settingsSyncDisabled) requestSync?.();
+    },
+  };
+}
+
+/**
+ * Starts stamping changes and pushing them to the server. Runs once, in the
+ * browser, after the settings store exists.
+ */
+export function startSettingsSync(store: SettingsStoreApi): void {
+  settingsStore = store;
+  // Each change the user makes gets a change time, before the push below
+  // reads them. Server loads, policy defaults and the store's own hydration
+  // aren't changes made here.
+  const STAMPED_KEYS = Object.keys(DEFAULT_SETTINGS).filter(
+    (key) => key !== 'explicitSettings' && !DEVICE_LOCAL_SETTING_KEYS.has(key),
+  ) as (keyof SettingsState)[];
+  const STAMPED_KEY_SET = new Set<string>(STAMPED_KEYS);
+  const stampsPaused =() => isLoadingFromServer || unstampedWrites > 0;
+  store.subscribe((state, prev) => {
+    if (stampsPaused() || !store.persist.hasHydrated()) return;
+    // A setting the admin pins keeps the pinned value: a reset or an import
+    // changing it for a moment is not the user's change.
+    const locked = (key: string) => usePolicyStore.getState().isSettingLocked(key);
+    const changed: string[] = STAMPED_KEYS.filter((key) => state[key] !== prev[key] && !locked(key as string));
+    // A setting put back to its default that already had the default value
+    // changes only its "chosen" mark, and that is a change all the same.
+    if (state.explicitSettings !== prev.explicitSettings) {
+      const before = new Set(prev.explicitSettings);
+      const after = new Set(state.explicitSettings);
+      for (const key of new Set([...before, ...after])) {
+        if (before.has(key) !== after.has(key) && STAMPED_KEY_SET.has(key) && !changed.includes(key) && !locked(key)) changed.push(key);
+      }
+    }
+    if (changed.length > 0) markLocalChange(changed);
+  });
+  // A mode the user didn't choose is the operator's default, not a change.
+  useThemeStore.subscribe((state, prev) => {
+    if (stampsPaused() || !state.themeChosen) return;
+    if (state.theme !== prev.theme || state.themeChosen !== prev.themeChosen) markLocalChange(['theme', 'themeChosen']);
+  });
+  // The theme the user picks. One the operator puts in place is no pick.
+  useThemeStore.subscribe((state, prev) => {
+    if (stampsPaused()) return;
+    const pick = syncedThemePick(state);
+    const before = syncedThemePick(prev);
+    if (pick.activeThemeId !== before.activeThemeId || pick.themeChoiceMade !== before.themeChoiceMade) {
+      markLocalChange(['activeThemeId', 'themeChoiceMade']);
+    }
+  });
+  useLocaleStore.subscribe((state, prev) => {
+    if (stampsPaused() || state.locale === prev.locale) return;
+    markLocalChange(['locale']);
+  });
+
+  const triggerSync = () => {
+    if (!syncEnabled || !syncUsername || !syncServerUrl || isLoadingFromServer) return;
+    pendingSync = {
+      username: syncUsername,
+      serverUrl: syncServerUrl,
+      settings: JSON.parse(store.getState().exportSettings({
+        forSync: true,
+        subscriptionOwner: subscriptionOwnerFor(syncServerUrl, syncUsername),
+      })),
+      dirty: { ...getLocalStamps().dirty },
+    };
+    syncDesktopFlush();
+    if (syncTimeout) clearTimeout(syncTimeout);
+    syncTimeout = setTimeout(async () => {
+      syncTimeout = null;
+      const job = takePendingSync();
+      if (!job) return;
+      try {
+        await syncSettingsJob(job);
+      } catch (error) {
+        syncError('Settings sync error:', error);
+      }
+    }, SYNC_DEBOUNCE_MS);
+  };
+
+  requestSync = triggerSync;
+
+  // A reload, a closed tab or a tab sent to the background (where mobile
+  // browsers may end it) sends the pending push now instead of after the
+  // debounce. What still doesn't arrive stays marked and the next load keeps it.
+  const sendPendingNow = () => {
+    const job = takePendingSync();
+    if (job) void syncSettingsJob(job, 0, { keepalive: true });
+  };
+  window.addEventListener('pagehide', sendPendingNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendPendingNow();
+  });
+  // Changes made without a connection go up when it's back.
+  window.addEventListener('online', () => {
+    if (store.getState().settingsSyncDisabled || !hasUnsyncedChanges()) return;
+    triggerSync();
+    void store.getState().flushSync();
+  });
+
+  // Auto-sync settings to server on any state change
+  let prevSyncDisabled = store.getState().settingsSyncDisabled;
+  store.subscribe(() => {
+    const currentSyncDisabled = store.getState().settingsSyncDisabled;
+    const syncToggleChanged = currentSyncDisabled !== prevSyncDisabled;
+    prevSyncDisabled = currentSyncDisabled;
+    if (syncToggleChanged) metadataSyncHooks?.onTargetChange();
+    // Skip sync if disabled, unless the toggle itself just changed
+    if (currentSyncDisabled && !syncToggleChanged) return;
+    triggerSync();
+  });
+
+  // Also sync when theme or locale changes
+  useThemeStore.subscribe(triggerSync);
+  useLocaleStore.subscribe(triggerSync);
+
+  // And when templates change (they ride along in the synced blob, #825).
+  // Unlike theme/locale this honors the user's sync opt-out toggle. The
+  // subscription itself is made by template-store when it registers the
+  // template sync bridge (see registerTemplateSyncBridge).
+  onTemplateStoreChange = () => {
+    if (store.getState().settingsSyncDisabled) return;
+    triggerSync();
+  };
+
+  // And when the user picks another calendar view (#1953). Only a pick goes
+  // up: a view a server load or an account switch puts back is no change.
+  onCalendarViewChange = () => {
+    if (stampsPaused()) return;
+    markLocalChange(['calendarView']);
+    if (store.getState().settingsSyncDisabled) return;
+    triggerSync();
+  };
+
+  // And when iCal subscriptions change (they ride along in the synced blob).
+  onCalendarSubscriptionStoreChange = () => {
+    if (store.getState().settingsSyncDisabled) return;
+    triggerSync();
+  };
+
+  // And when a plugin's on/off, settings or synced storage change (#1327).
+  setPluginSyncAccount(() => {
+    const target = settingsSyncTarget();
+    return target ? generateAccountId(target.username, target.serverUrl) : null;
+  });
+  onPluginSyncChange(() => {
+    if (store.getState().settingsSyncDisabled) return;
+    triggerSync();
+  });
+
+  // Ensure template-store and calendar-store are loaded (and bridges registered) even before
+  // any UI component imports them, so the first sync push already carries them.
+  import('./template-store').catch(() => {});
+  import('./calendar-store').catch(() => {});
+}

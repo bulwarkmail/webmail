@@ -19,7 +19,6 @@ import { AddressBookPickerDialog } from '@/components/contacts/address-book-pick
 // display name, offered A's task-only "To-do" for events, and preselected
 // A's calendar while B was on screen.
 
-vi.mock('../participant-availability', () => ({ ParticipantAvailability: () => null }));
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -147,6 +146,16 @@ describe('sidebar (pim-p2-3)', () => {
     expect(screen.getAllByTestId('calendar-account-group').map((el) => el.textContent)).toEqual(['pim-b@example.org', 'pim@example.org']);
   });
 
+  it("says whether an account's group is open (aria-expanded on its heading)", () => {
+    useCalendarStore.setState({ viewMode: 'week' } as never);
+    render(<CalendarSidebarPanel calendars={calendars} selectedCalendarIds={[]} onToggleVisibility={() => {}} multiAccountMode />);
+    const heading = () => screen.getAllByTestId('calendar-account-group')[1].closest('button')!;
+    const before = heading().getAttribute('aria-expanded');
+    expect(['true', 'false']).toContain(before);
+    fireEvent.click(heading());
+    expect(heading()).toHaveAttribute('aria-expanded', before === 'true' ? 'false' : 'true');
+  });
+
   it("gives the second account's default calendar a colour of its own", () => {
     const shown = distinctAccountDefaultColors(calendars);
     const a = shown.find((c) => c.id === aDefault.id)!;
@@ -210,7 +219,7 @@ describe('address book choosers (pim-p2-3)', () => {
 
   it('groups the contact form\'s address books by account address', () => {
     render(<ContactForm addressBooks={books} onSave={vi.fn()} onCancel={vi.fn()} />);
-    expect(groupsOf(screen.getByLabelText('section_address_book')).map((g) => g.label)).toEqual(['pim-b@example.org', 'pim@example.org']);
+    expect(groupsOf(screen.getByLabelText('save_to')).map((g) => g.label)).toEqual(['pim-b@example.org', 'pim@example.org']);
   });
 
   it('heads the Move to picker with each account address', () => {

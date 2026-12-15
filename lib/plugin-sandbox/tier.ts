@@ -34,7 +34,7 @@ export function resolvePluginTier(plugin: InstalledPlugin): TierResolution {
   }
 
   // 1. Must declare the umbrella high-risk permission.
-  if (!plugin.permissions.includes('crypto:full')) {
+  if (!Array.isArray(plugin.permissions) || !plugin.permissions.includes('crypto:full')) {
     return { tier: null, error: 'Privileged tier requires the "crypto:full" permission' };
   }
 

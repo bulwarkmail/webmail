@@ -17,7 +17,7 @@ import {
   movedEventUpdates,
   userOrganizes,
 } from '@/lib/calendar-participants';
-import { jmapError, jmapSetError } from '@/lib/jmap/jmap-error';
+import { jmapError, jmapSetError } from '@/lib/jmap/core/errors';
 
 function makeEvent(
   participants: Record<string, Partial<CalendarParticipant>> | null = null,
@@ -105,6 +105,7 @@ const acceptedAttendee: Partial<CalendarParticipant> = {
   ...attendeeParticipant,
   name: 'Carol',
   email: 'carol@example.com',
+  sendTo: { imip: 'mailto:carol@example.com' },
   participationStatus: 'accepted',
 };
 
@@ -112,6 +113,7 @@ const declinedAttendee: Partial<CalendarParticipant> = {
   ...attendeeParticipant,
   name: 'Dave',
   email: 'dave@example.com',
+  sendTo: { imip: 'mailto:dave@example.com' },
   participationStatus: 'declined',
 };
 
@@ -119,6 +121,7 @@ const tentativeAttendee: Partial<CalendarParticipant> = {
   ...attendeeParticipant,
   name: 'Eve',
   email: 'eve@example.com',
+  sendTo: { imip: 'mailto:eve@example.com' },
   participationStatus: 'tentative',
 };
 
@@ -267,6 +270,30 @@ describe('getUserParticipantId', () => {
   it('matches case-insensitively', () => {
     const event = makeEvent({ att1: attendeeParticipant });
     expect(getUserParticipantId(event, ['BOB@EXAMPLE.COM'])).toBe('att1');
+  });
+});
+
+describe('several attendees matching the user (#1793)', () => {
+  const group = { calendarAddress: 'mailto:team@example.com', participationStatus: 'needs-action', roles: { attendee: true } } as const;
+  const other = { calendarAddress: 'mailto:other@example.com', participationStatus: 'needs-action', roles: { attendee: true } } as const;
+  const me = { calendarAddress: 'mailto:me@example.com', participationStatus: 'accepted', roles: { attendee: true } } as const;
+  const emails = ['team@example.com', 'me@example.com'];
+
+  it('takes the attendee that answered over a group address listed first', () => {
+    const event = makeEvent({ org: orgParticipant, team: group, other, me });
+    expect(getUserParticipantId(event, emails)).toBe('me');
+    expect(getUserStatus(event, emails)).toBe('accepted');
+  });
+
+  it('takes the declined line too, so a declined invitation is not shown as open', () => {
+    const event = makeEvent({ team: group, me: { ...me, participationStatus: 'declined' } });
+    expect(isDeclinedByUser(event, emails)).toBe(true);
+  });
+
+  it('takes the address the user lists first when none answered', () => {
+    const event = makeEvent({ team: group, me: { ...me, participationStatus: 'needs-action' } });
+    expect(getUserParticipantId(event, ['me@example.com', 'team@example.com'])).toBe('me');
+    expect(getUserParticipantId(event, ['team@example.com', 'me@example.com'])).toBe('team');
   });
 });
 

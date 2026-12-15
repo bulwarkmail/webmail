@@ -1,0 +1,95 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import type { SendEmailResult } from '@/lib/jmap/types';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { EmailWriteSource, PendingUndoSend } from '@/stores/email/types';
+import { holdSend, sendingLogin, type HeldSendExtras } from './held-registry';
+import type { ReplyAnswer } from './composer-send-options';
+import { runArchiveAfterReply, type ArchiveAfterReply } from '@/lib/archive-after-reply';
+import { toastWithUndo, undoLabels, undoMoveAction } from '@/lib/email-action-toast';
+import { debug } from '@/lib/debug';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { toast } from '@/stores/toast-store';
+
+/**
+ * Which held send a pending Undo is: the same submission id can stand for
+ * another send under another login or JMAP owner.
+ */
+export function heldSendKey({ localAccountId, submissionAccountId, submissionId }: Pick<PendingUndoSend, 'localAccountId' | 'submissionAccountId' | 'submissionId'>) {
+  return JSON.stringify([localAccountId ?? null, submissionAccountId ?? null, submissionId]);
+}
+
+export function replyKeyword(mode: string) {
+  if (mode === 'reply' || mode === 'replyAll') return '$answered';
+  if (mode === 'forward') return '$forwarded';
+}
+
+/**
+ * What a send carries of the message it answers, for the offline outbox to
+ * flag once it delivers it: the login and account it is in, fixed now.
+ */
+export function replyAnswer(emailId: string | undefined, mode: string, source: EmailWriteSource | undefined): ReplyAnswer | undefined {
+  const keyword = replyKeyword(mode);
+  if (!emailId || !keyword) return undefined;
+  const login = source?.clientAccountId ?? useAuthStore.getState().activeAccountId ?? undefined;
+  return { emailId, keyword, ...(login ? { login } : {}), ...(source?.accountId ? { accountId: source.accountId } : {}) };
+}
+
+// Flags the message a reply or forward answered, in that message's own
+// account, so the flag lands on shared and group mail too (#281). Not for a
+// send kept in the offline outbox: it flags the message once it delivers
+// the reply (`replyAnswer`).
+export async function markOriginal(client: IJMAPClient, emailId: string, keyword: '$answered' | '$forwarded', source: EmailWriteSource | undefined, result?: SendEmailResult) {
+  if (result?.queued) return;
+  try {
+    await useEmailStore.getState().markEmailKeyword(client, emailId, keyword, source);
+  } catch (e) {
+    debug.error(`Failed to set ${keyword} keyword:`, e);
+  }
+}
+
+export function useReplySettlement() {
+  const t = useTranslations();
+  const undo = undoLabels(useTranslations('notifications'));
+  // "Archive after replying", once the reply has gone, with Undo in its toast.
+  // No "Confirm before archiving": the user asked for it with the setting,
+  // and after an Undo window the dialog would come up in the middle of
+  // whatever they do by then.
+  type ArchivePlan = ArchiveAfterReply | (() => Promise<ArchiveAfterReply | null>);
+  const archiveAfterReply = async (archive: ArchivePlan) => {
+    try {
+      const plan = typeof archive === 'function' ? await archive() : archive;
+      if (!plan) return;
+      const restore = await runArchiveAfterReply(plan, useAuthStore.getState().client);
+      if (restore) toastWithUndo(t('mail_list_extra.archived'), undoMoveAction(plan.client, restore, undo));
+    } catch (error) {
+      debug.error('Archive after replying failed:', error);
+      toast.error(t('notifications.error_archiving'), error instanceof Error ? error.message : undefined);
+    }
+  };
+  // What waits for a reply to really go (mail-p2-8): `answer` (the flag),
+  // then "Archive after replying". Before the scheduled return, so a delayed
+  // send is flagged too (#985); in its Undo window it waits with the send.
+  return async function settleReply(
+    client: IJMAPClient,
+    result: SendEmailResult,
+    answer: () => Promise<void>,
+    archivePlan: ArchivePlan | null,
+    origin?: HeldSendExtras['origin'],
+    /** What `answer` flags, so a reload during the Undo window still flags it. */
+    target?: ReplyAnswer,
+  ) {
+    // Kept in the offline outbox: the reply hasn't gone, so the original stays.
+    if (archivePlan && result.queued) toast.info(t('email_composer.archive_after_reply_queued'));
+    const settle = async () => {
+      await answer();
+      if (archivePlan && !result.queued) await archiveAfterReply(archivePlan);
+    };
+    const answerFor = target && result.emailId
+      ? { answer: target, sent: { emailId: result.emailId, login: sendingLogin(client), ...(result.emailAccountId ? { accountId: result.emailAccountId } : {}) } }
+      : undefined;
+    if (!holdSend(client, result, { answer: settle, origin, ...(answerFor ? { answerFor } : {}) })) await settle();
+  };
+}

@@ -1,0 +1,61 @@
+import { type Email } from "@/lib/jmap/types";
+import { annotateScheduledEmail } from "@/stores/email/scheduled";
+
+type OpenTarget = { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>;
+
+/**
+ * The list row a message being opened stands for. JMAP email ids are only
+ * unique per account (RFC 8621 §1.3) and Stalwart hands out overlapping id
+ * ranges, so in aggregate views one bare id can name unrelated mails in
+ * different accounts. Prefers the clicked object itself (it is the list row)
+ * and only falls back to an id lookup that also matches the source stamps,
+ * never the first bare-id hit. (#847)
+ */
+export function listEmailFor(activeEmails: Email[], email: OpenTarget): Partial<Email> | undefined {
+  return activeEmails.find(e => e === email)
+    ?? activeEmails.find(e =>
+      e.id === email.id
+      && (email.sourceClientAccountId === undefined || e.sourceClientAccountId === email.sourceClientAccountId)
+      && (email.sourceAccountId === undefined || e.sourceAccountId === email.sourceAccountId))
+    ?? (email.sourceClientAccountId ? email : undefined);
+}
+
+/**
+ * What a fetched message lacks and the reader needs: its scheduled send, from
+ * the pending submissions or the list row, and the list row's account stamps.
+ */
+export function stampOpenedEmail(
+  fullEmail: Email,
+  listEmail: Partial<Email> | undefined,
+  scheduledSubmissionByEmailId: Parameters<typeof annotateScheduledEmail>[1],
+): void {
+  const annotated = annotateScheduledEmail(fullEmail, scheduledSubmissionByEmailId);
+  if (annotated.isScheduled) {
+    fullEmail.scheduledSendAt = annotated.scheduledSendAt;
+    fullEmail.emailSubmissionId = annotated.emailSubmissionId;
+    fullEmail.scheduledIdentityId = annotated.scheduledIdentityId;
+    fullEmail.scheduledUndoStatus = annotated.scheduledUndoStatus;
+    fullEmail.scheduledAccountId = annotated.scheduledAccountId;
+    fullEmail.isScheduled = true;
+  } else if (listEmail?.isScheduled) {
+    fullEmail.scheduledSendAt = listEmail.scheduledSendAt;
+    fullEmail.emailSubmissionId = listEmail.emailSubmissionId;
+    fullEmail.scheduledIdentityId = listEmail.scheduledIdentityId;
+    fullEmail.scheduledUndoStatus = listEmail.scheduledUndoStatus;
+    fullEmail.scheduledAccountId = listEmail.scheduledAccountId;
+    fullEmail.isScheduled = true;
+    fullEmail.isSmimeScheduled = listEmail.isSmimeScheduled;
+  }
+  // Re-stamp the source reference so later actions on the open email
+  // resolve to the right account (the fetched object lacks these).
+  if (listEmail?.sourceClientAccountId) {
+    fullEmail.accountId = listEmail.accountId;
+    fullEmail.accountLabel = listEmail.accountLabel;
+    fullEmail.sourceFolder = listEmail.sourceFolder;
+  }
+  // Only stamped rows are re-stamped. A direct-folder row stays
+  // unstamped, since threadKeyFor scopes keys by these stamps.
+  fullEmail.sourceAccountId = listEmail?.sourceAccountId;
+  fullEmail.sourceClientAccountId = listEmail?.sourceClientAccountId;
+
+}

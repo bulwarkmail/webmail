@@ -3,16 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, endOfDay, format, isSameDay, startOfDay } from "date-fns";
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import {
   CalendarEvent as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  ListTodo,
   Plus,
   Search,
   Users,
-  X,
+  X, ListCheck,
 } from "@/components/icons";
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
@@ -24,7 +24,8 @@ import { useTaskStore } from "@/stores/task-store";
 import { asListedTask } from "@/lib/calendar-tasks";
 import { getTimedEventBoundsForDay } from "@/lib/calendar-utils";
 import { requestInternalMailto } from "@/lib/protocol-handlers/mailto";
-import { formatDateTime, cn } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
+import { cn } from "@/lib/cn";
 import { readableTextOn } from "@/lib/color-transform";
 import { Avatar } from "@/components/ui/avatar";
 import type { CalendarEvent } from "@/lib/jmap/types";
@@ -73,7 +74,7 @@ export function MvSidePanel({ pluginsOnly = false }: { pluginsOnly?: boolean } =
 
   const buttons: Array<{ id: MvSidePanelId; label: string; icon: typeof CalendarIcon; color: string }> = [
     ...(showCalendar ? [{ id: "calendar" as const, label: t("calendar"), icon: CalendarIcon, color: "text-[#1a73e8]" }] : []),
-    ...(showTasks ? [{ id: "tasks" as const, label: t("mv_tasks"), icon: ListTodo, color: "text-[#1a73e8]" }] : []),
+    ...(showTasks ? [{ id: "tasks" as const, label: t("mv_tasks"), icon: ListCheck, color: "text-[#1a73e8]" }] : []),
     ...(showContacts ? [{ id: "contacts" as const, label: t("contacts"), icon: Users, color: "text-[#1a73e8]" }] : []),
   ];
 
@@ -379,21 +380,24 @@ function TasksPanel({ onClose }: { onClose: () => void }) {
       )}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {pending.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted-foreground">{tCal("tasks.no_tasks")}</p>}
-        {pending.map((task) => (
-          <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="">
-            <button
-              type="button"
-              onClick={() => client && void toggleTaskComplete(client, task)}
-              className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-muted-foreground/60 hover:border-primary"
-              aria-label={tCal("tasks.mark_complete")}
-              title={tCal("tasks.mark_complete")}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
-              {task.due && <div className="text-xs text-muted-foreground">{format(new Date(task.due), "PP")}</div>}
+        {pending.map((task) => {
+          const due = taskDueDisplayDate(task);
+          return (
+            <div key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/50" data-mv-panel-task="">
+              <button
+                type="button"
+                onClick={() => client && void toggleTaskComplete(client, task)}
+                className="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-muted-foreground/60 hover:border-primary"
+                aria-label={tCal("tasks.mark_complete")}
+                title={tCal("tasks.mark_complete")}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm">{task.title || tCal("tasks.no_title")}</div>
+                {due && <div className="text-xs text-muted-foreground">{format(due, "PP")}</div>}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );

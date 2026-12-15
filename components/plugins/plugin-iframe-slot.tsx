@@ -28,6 +28,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
+import { useOutsidePress } from '@/hooks/use-dismiss';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
@@ -42,7 +43,7 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { Check, Power, Puzzle } from '@/components/icons';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 
 interface Props {
   pluginId: string;
@@ -64,6 +65,14 @@ interface Props {
   onShownChange?: (shown: boolean) => void;
   /** Told the frame's height (as the host sizes it) whenever it changes. */
   onHeightChange?: (height: number) => void;
+  /**
+   * The frame is the content of a plugin's dialog: once it has started, it
+   * takes the focus when this says so (plugin-dialog-host.tsx), so a field
+   * the plugin focuses gets the typing that follows. Until then it is no
+   * inert stop while it reports 0 px (it has to be focusable when it starts),
+   * and it draws no focus ring of its own: the plugin's field draws its own.
+   */
+  takeFocus?: () => boolean;
 }
 
 interface FloatingDropdownState {
@@ -292,7 +301,7 @@ const FOCUS_ARRIVAL_MS = 100;
 /** How often an open list checks that its frame still shows. */
 const FRAME_CHECK_MS = 250;
 
-export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange }: Props) {
+export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<SandboxInstance | null>(null);
@@ -300,6 +309,8 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
   useEffect(() => { onShownChangeRef.current = onShownChange; }, [onShownChange]);
   const onHeightChangeRef = useRef(onHeightChange);
   useEffect(() => { onHeightChangeRef.current = onHeightChange; }, [onHeightChange]);
+  const takeFocusRef = useRef(takeFocus);
+  useEffect(() => { takeFocusRef.current = takeFocus; }, [takeFocus]);
   const [height, setHeight] = useState<number>(0);
   const [width, setWidth] = useState<number | undefined>(undefined);
   const [floatingDropdown, setFloatingDropdown] = useState<FloatingDropdownState | null>(null);
@@ -384,7 +395,7 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
         plugin: active.plugin,
         slot,
         code: active.code,
-        codeSignature: active.codeSignature,
+        codeSignatures: active.codeSignatures,
         locale,
         tier: active.tier,
         extraProps: props,
@@ -460,6 +471,20 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       inst = created;
       instanceRef.current = created;
       if (propsRef.current !== props) created.updateProps(propsRef.current);
+      // A dialog's frame takes the focus once it has started (it is visible
+      // from init-done on), from here: the app's document may always move
+      // the focus into a frame, while a browser may refuse a frame that asks
+      // for it with no user action of its own in it (Chromium does), and the
+      // typing after the key that opened the dialog goes nowhere. With the
+      // focus in the frame, the plugin's own focus() of a field works.
+      if (takeFocusRef.current) {
+        const frame = hostContainer.querySelector('iframe');
+        if (frame) frame.style.outline = 'none';
+        created.initPromise.then(() => {
+          if (!live || !frame || !frame.isConnected || !takeFocusRef.current?.()) return;
+          if (frame.ownerDocument.activeElement !== frame) frame.focus({ preventScroll: true });
+        }, () => {});
+      }
       // A frame that fails to start stays blank; say so to a caller that can
       // draw something in its place.
       if (onShownChangeRef.current) {
@@ -557,7 +582,8 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       // A frame with nothing to show must not be a stop for Tab, where the
       // focus would vanish. Not visibility: hidden, because the browser stops
       // rendering an isolated frame then, and only its rendering reports a height.
-      inert={!fill && height === 0}
+      // A dialog's frame is the dialog's content, and takes the focus as it starts.
+      inert={!fill && height === 0 && !takeFocus}
       data-plugin-iframe-slot={`${pluginId}:${slot}`}
       data-plugin-iframe-fill={fill || undefined}
       // Another plugin's list never lies over a banner in the reader.
@@ -900,12 +926,8 @@ function FloatingDropdownPortal({
   }, [dropdown.highlightedIndex]);
 
   // Outside click and scroll handling
+  useOutsidePress(true, [dropdownRef], () => onDismiss('outside'), { capture: true });
   useEffect(() => {
-    const onMouseDown = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        onDismiss('outside');
-      }
-    };
     const onScroll = (e: Event) => {
       if (dropdownRef.current && dropdownRef.current.contains(e.target as Node)) {
         return; // Allow scroll inside the dropdown listbox itself
@@ -914,11 +936,9 @@ function FloatingDropdownPortal({
     };
     const onResize = () => onDismiss('resize');
 
-    document.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
     return () => {
-      document.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };

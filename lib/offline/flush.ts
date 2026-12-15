@@ -28,7 +28,7 @@
 
 import { isAppLockedNow } from '@/lib/app-lock/state';
 import type { JMAPClient } from '@/lib/jmap/client';
-import { isNetworkFailure } from '@/lib/jmap/offline-hooks';
+import { isNetworkFailure } from '@/lib/jmap/core/interceptor';
 import type { SendEmailResult } from '@/lib/jmap/types';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { useAuthStore } from '@/stores/auth-store';
@@ -42,15 +42,15 @@ import { flushPatches, isRequestRefusal, type PatchIo, type PatchOutcome, type P
 import {
   claimForSending,
   heldFile,
-  isLocalBlobId,
   readQueue,
   removeOutboxEntry,
   updateOutboxEntry,
   type OutboxEntry,
-  type OutboxError,
 } from './queue';
+import { isLocalBlobId, type OutboxError } from '@/lib/store/outbox/items';
 import { visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
+import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 
 export interface FlushDeps {
   notify: (notice: OfflineNotice) => void;
@@ -63,6 +63,20 @@ export interface FlushDeps {
   retryLater?: () => void;
   /** A draft saved on this device reached the server: lists and open pages read again. */
   onDraftSent?: () => void;
+  /** A reply or forward went: the message it answers gets its flag now, not when it was queued. */
+  onAnswered?: (answer: ReplyAnswer) => void;
+}
+
+/** The message a queued reply or forward answers (composerSendOptions' `answers`). */
+function answerOf(entry: OutboxEntry): ReplyAnswer | undefined {
+  if (entry.item.kind !== 'email') return undefined;
+  const answer = (entry.item.args[15] as { answers?: ReplyAnswer } | undefined)?.answers;
+  return answer && typeof answer.emailId === 'string' ? answer : undefined;
+}
+
+function delivered(entry: OutboxEntry, deps: FlushDeps): void {
+  const answer = answerOf(entry);
+  if (answer) deps.onAnswered?.(answer);
 }
 
 /** A message that just went may not show in a lookup yet, which would send it twice. */
@@ -322,7 +336,10 @@ async function settleUncertain(account: string, client: JMAPClient, deps: FlushD
         await dropOldDraft(client, entry);
         void client.pruneEmailSubmissions();
         // A canceled one wasn't sent: someone decided that, and it's in Drafts.
-        if (decision.why !== 'canceled') deps.notify({ kind: 'sent', subject: entry.summary.subject });
+        if (decision.why !== 'canceled') {
+          deps.notify({ kind: 'sent', subject: entry.summary.subject });
+          delivered(entry, deps);
+        }
         break;
       case 'submit':
         await updateOutboxEntry(entry, { status: 'waiting', copyId: decision.emailId });
@@ -403,6 +420,7 @@ async function flushLocked(account: string, client: JMAPClient, deps: FlushDeps,
       void client.pruneEmailSubmissions();
       if (result.scheduled) deps.onScheduled?.(entry, result);
       deps.notify({ kind: 'sent', subject: entry.summary.subject });
+      delivered(entry, deps);
     }
     if (stillOffline() || !deps.allowed()) return;
     await sendPatches(account, client, deps, null);

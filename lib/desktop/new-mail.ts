@@ -100,7 +100,7 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
   const check = async (client: IJMAPClient, accountId: string, pushed: string) => {
     const map = baselinesOf(client);
     const since = map.get(accountId);
-    if (!since || !client.getEmailChanges) {
+    if (!since || !client.hasClientFeature('emailChanges')) {
       map.set(accountId, pushed);
       return;
     }

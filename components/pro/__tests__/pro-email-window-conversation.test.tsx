@@ -48,7 +48,6 @@ vi.mock('@/stores/auth-store', () => ({
   useAuthStore: selectorStore({ client: null, activeAccountId: 'dso', getClientForAccount: () => undefined }),
 }));
 vi.mock('@/stores/email-store', () => ({
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   useEmailStore: selectorStore({
     fetchEmailContent: async () => null,
     deleteEmail: async () => {},
@@ -64,7 +63,7 @@ vi.mock('@/stores/email-store', () => ({
 vi.mock('@/stores/identity-store', () => ({
   useIdentityStore: selectorStore({ identities: [{ id: 'b', email: 'dso@example.org', name: 'Dso' }] }),
 }));
-const settings = vi.hoisted(() => ({ state: { singleKeyShortcuts: true, disableThreading: false } }));
+const settings = vi.hoisted(() => ({ state: { singleKeyShortcuts: true, disableThreading: false, showConversationInReader: true } }));
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore(settings.state) }));
 vi.mock('@/stores/pro-tab-store', () => ({
   useProTabStore: selectorStore({ openComposeTab: () => {}, closeTab: () => {}, updateTabTitle: () => {} }),
@@ -105,6 +104,7 @@ describe('a message window', () => {
     viewerProps.current = null;
     help.open = false;
     settings.state.disableThreading = false;
+    settings.state.showConversationInReader = true;
   });
 
   async function open() {
@@ -124,6 +124,14 @@ describe('a message window', () => {
 
   it('keeps one message with "Show emails as individual messages"', async () => {
     settings.state.disableThreading = true;
+    const { client } = await open();
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    expect(viewerProps.current?.mvConversation).toBeUndefined();
+    expect(client.getThread).not.toHaveBeenCalled();
+  });
+
+  it('keeps one message with "Show the whole conversation" off', async () => {
+    settings.state.showConversationInReader = false;
     const { client } = await open();
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
     expect(viewerProps.current?.mvConversation).toBeUndefined();

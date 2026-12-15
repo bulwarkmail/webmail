@@ -1,0 +1,59 @@
+name: "CI: Post-quantum check in Firefox"
+
+# A privileged plugin frame's bundle check (lib/plugin-sandbox/frame-bundle-check.ts)
+# in Firefox, which has no ML-DSA in WebCrypto, so the noble path runs, against
+# signatures from the server's signer (scripts/perf-guard/pqc-browser.spec.ts).
+# Chromium runs the whole spec in perf-guard.yml on every push. Firefox and its
+# system packages only when the code it checks changes, every night on main,
+# and on demand: gh workflow run pqc-firefox.yml
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "lib/pqc/**"
+      - "lib/plugin-sandbox/**"
+      - "lib/admin/plugin-signing.ts"
+      - "lib/admin/plugin-bundle-signatures.ts"
+      - "scripts/perf-guard/pqc-browser*"
+      - ".github/workflows/pqc-firefox.yml"
+  pull_request:
+    paths:
+      - "lib/pqc/**"
+      - "lib/plugin-sandbox/**"
+      - "lib/admin/plugin-signing.ts"
+      - "lib/admin/plugin-bundle-signatures.ts"
+      - "scripts/perf-guard/pqc-browser*"
+      - ".github/workflows/pqc-firefox.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  firefox:
+    name: Privileged frame check in Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps firefox
+
+      - name: Run privileged-frame signature check in Firefox
+        env:
+          CI: "true"
+          PQC_BROWSERS: firefox
+        run: npm run test:pqc-browser -- --project=firefox --grep "privileged frame"

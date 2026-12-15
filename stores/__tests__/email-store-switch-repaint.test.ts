@@ -6,6 +6,7 @@ import { clearAllStores, evictAll, restoreAccount, snapshotAccount } from '@/lib
 import type { SortLevel } from '@/lib/message-list-order';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 
 /**
  * Switching back to an account repainted its list several times: the restored
@@ -42,13 +43,13 @@ const inbox = {
 function makeClient() {
   const getEmails = vi.fn(async () => ({ emails: [makeEmail('b'), makeEmail('a')], hasMore: false, total: 2, state: 's2' }));
   const getEmailChanges = vi.fn(async () => ({ created: [], updated: [], destroyed: [], newState: 's2', hasMoreChanges: false }));
-  const client = {
+  const client = makeClientDouble({
     getEmails,
     getEmailChanges,
     getSomeEmails: vi.fn(async () => []),
     getAccountId: () => 'acc',
     getThreadEmails: vi.fn(async () => []),
-  } as unknown as IJMAPClient;
+  }) as unknown as IJMAPClient;
   return { client, getEmails, getEmailChanges };
 }
 

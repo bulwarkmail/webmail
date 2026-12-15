@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { AlertCircle, CheckCircle2, Clock, Cloud, CloudOff, FolderOpen, Pin, RefreshCw, type AppIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
+import { AlertCircle, CheckCircle2, Clock, Cloud, FolderOpen, Pin, RefreshCw, type AppIcon } from "@/components/icons";
+import { SelectionPaneRow } from "@/components/ui/selection-pane";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import type { FilesSyncItemStatus } from "@/lib/files-sync/types";
 import { useFilesSyncStore } from "@/stores/files-sync-store";
 import { toast } from "@/stores/toast-store";
@@ -91,7 +91,7 @@ export function KeepOnDeviceMenuItem({ nodeId, onRan, fallback }: { nodeId: stri
   if (!inDrive || !setKept) return <>{fallback}</>;
   return (
     <ContextMenuItem
-      icon={kept ? CloudOff : Pin}
+      icon={kept ? Cloud : Pin}
       label={kept ? t("free") : t("keep")}
       testId="files-sync-keep-on-device"
       onClick={() => {
@@ -109,15 +109,11 @@ export function ShowInFolderMenuItem({ nodeId, onRan }: { nodeId: string; onRan:
   return <ContextMenuItem icon={FolderOpen} label={showIn.label} testId="files-sync-show-in" onClick={() => { onRan(); showIn.run(); }} />;
 }
 
-/** The same in the details panel's buttons. */
-export function ShowInFolderButton({ nodeId }: { nodeId: string }) {
+/** The same as a row of the details pane's actions. */
+export function ShowInFolderRow({ nodeId }: { nodeId: string }) {
   const showIn = useShowInFolder(nodeId);
   if (!showIn) return null;
-  return (
-    <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={showIn.run} data-testid="files-sync-show-in">
-      <FolderOpen className="w-4 h-4" />{showIn.label}
-    </Button>
-  );
+  return <SelectionPaneRow icon={FolderOpen} label={showIn.label} onClick={showIn.run} testId="files-sync-show-in" />;
 }
 
 /** A small icon on a row, named for screen readers and on hover. */

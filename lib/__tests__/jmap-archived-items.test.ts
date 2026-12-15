@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorType } from '../jmap/core/errors';
 import { ACCOUNT, LICENSE_REFUSAL, archivedEmail as fixtureEmail, bigArchive, fakeArchiveServer } from '../recovery/__tests__/fixtures';
 
 // The client drops items whose archivedUntil has passed by the real clock, so

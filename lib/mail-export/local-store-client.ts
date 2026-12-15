@@ -103,7 +103,7 @@ export function localExportClient({ account, jmap, store, online, gate = network
       if (!isNetworkFailure(error)) throw error;
       networkMisses += 1;
       // The engine tries this again; by the last try this message counts as not kept.
-      throw new Error('network failure');
+      throw new Error('network failure', { cause: error });
     }
   };
 

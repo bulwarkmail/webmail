@@ -66,8 +66,6 @@ vi.mock('@/stores/auth-store', () => ({
 }));
 const store = vi.hoisted(() => ({ fetched: null as Record<string, unknown> | null, fetchEmailContent: vi.fn() }));
 vi.mock('@/stores/email-store', () => ({
-  // Where the viewer downloads parts from; not what this file tests.
-  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
   useEmailStore: selectorStore({
     // An own-folder message is read through the store, not by account.
     fetchEmailContent: async (client: unknown, id: string) => {
@@ -83,6 +81,11 @@ vi.mock('@/stores/email-store', () => ({
     emails: [],
     selectedEmail: null,
   }),
+}));
+vi.mock('@/stores/email/routing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // Where the viewer downloads parts from; not what this file tests.
+  resolveEmailBlobContext: (_email: unknown, client: unknown) => ({ client }),
 }));
 vi.mock('@/stores/identity-store', () => ({
   useIdentityStore: selectorStore({ identities: [{ id: 'b', email: 'team@example.org', name: 'Team' }] }),

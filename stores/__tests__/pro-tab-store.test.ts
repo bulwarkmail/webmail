@@ -586,3 +586,18 @@ describe('stored tabs with the local store on', () => {
     useOfflineStore.setState({ enabled: [] });
   });
 });
+
+describe('a stored copy from before 1.9.0 (version 3)', () => {
+  it('comes back with the split on the right and no reader tab, without throwing', async () => {
+    localStorage.setItem('pro-tabs', JSON.stringify({
+      version: 3,
+      state: { tabs: [homeTab(), emailTab('a', 'split')], activeTabId: HOME_ID, activeSplitTabId: 'a', focusedPaneId: 'main', splitOrientation: 'vertical', loadedTabIds: [] },
+    }));
+    await useProTabStore.persist.rehydrate();
+    const state = useProTabStore.getState();
+    expect(state.tabs.map((tab) => tab.id)).toEqual([HOME_ID, 'a']);
+    expect(state.activeSplitTabId).toBe('a');
+    expect(state.splitSide).toBe('right');
+    expect(state.readerTabId).toBeNull();
+  });
+});

@@ -7,23 +7,34 @@ import { useCallback, useEffect, useRef } from "react";
  * called setState from a bare timer. When the component was gone by then,
  * the call still reached React; in a test whose environment had already
  * been torn down that threw "window is not defined" and failed the run.
+ *
+ * A timer asked for after the unmount is not started either: an action that
+ * was still running when the component went asks for one in its `finally`.
  */
 export function useTimeoutWhileMounted(): (callback: () => void, ms: number) => void {
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  // Filled on the first timer: a Set made in the render would be built and
+  // dropped on every render of a component that may never ask for one.
+  const timers = useRef<Set<ReturnType<typeof setTimeout>> | null>(null);
+  const gone = useRef(false);
 
   useEffect(() => {
-    const pending = timers.current;
+    // Back to false for a remount of the same instance (StrictMode).
+    gone.current = false;
     return () => {
-      pending.forEach(clearTimeout);
-      pending.clear();
+      gone.current = true;
+      const pending = timers.current;
+      pending?.forEach(clearTimeout);
+      pending?.clear();
     };
   }, []);
 
   return useCallback((callback: () => void, ms: number) => {
+    if (gone.current) return;
+    const pending = (timers.current ??= new Set());
     const id = setTimeout(() => {
-      timers.current.delete(id);
+      pending.delete(id);
       callback();
     }, ms);
-    timers.current.add(id);
+    pending.add(id);
   }, []);
 }

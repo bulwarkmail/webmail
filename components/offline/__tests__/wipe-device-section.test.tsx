@@ -50,6 +50,11 @@ describe('the wipe in settings', () => {
     render(<WipeDeviceSection />);
     fireEvent.click(screen.getByTestId('wipe-device-button'));
     await screen.findByTestId('wipe-device-details');
+    // The question is drawn after the count comes in, outside act(): its
+    // focus trap, which answers Escape, starts in an effect a moment later.
+    // It has once it has moved the focus in.
+    const dialog = screen.getByRole('alertdialog');
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('wipe-device-details')).toBeNull());
     expect(wipe.whole).not.toHaveBeenCalled();

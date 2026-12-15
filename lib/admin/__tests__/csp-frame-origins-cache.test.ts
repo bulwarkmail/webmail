@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -23,6 +24,8 @@ let dir: string;
 beforeEach(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'bw-csp-cache-'));
   vi.stubEnv('ADMIN_CONFIG_DIR', dir);
+  vi.stubEnv('PLUGIN_SIGNING_KEY_FILE', '');
+  vi.stubEnv('PLUGIN_SIGNING_PQ_KEY_FILE', '');
   delete (globalThis as Record<symbol, unknown>)[Symbol.for('bulwark.admin.cspFrameOrigins')];
 });
 
@@ -40,19 +43,29 @@ async function moduleCopy() {
   };
 }
 
-async function writeRegistry(frameOrigins: string[]) {
+/**
+ * The files an install writes, signed with the real keys (so the CSP takes the frame
+ * origins, frameOriginsSigned), but without the change announcement savePlugin makes:
+ * here only the route's clear may tell the proxy.
+ */
+async function writeInstalled(frameOrigins: string[]) {
+  const { signForInstall, storeSignatures } = await import('../plugin-bundle-signatures');
+  const code = `module.exports = ${JSON.stringify(frameOrigins)};`;
+  const entry = { ...PLUGIN, frameOrigins, bundleHash: createHash('sha256').update(code).digest('hex') };
   await mkdir(path.join(dir, 'plugins'), { recursive: true });
-  await writeFile(path.join(dir, 'plugins', 'registry.json'), JSON.stringify({ plugins: [{ ...PLUGIN, frameOrigins }] }));
+  await writeFile(path.join(dir, 'plugins', `${PLUGIN.id}.js`), code);
+  await storeSignatures(PLUGIN.id, await signForInstall(entry, code));
+  await writeFile(path.join(dir, 'plugins', 'registry.json'), JSON.stringify({ plugins: [entry] }));
 }
 
 describe('plugin frame origins cache', () => {
   it('is cleared in the proxy copy when a route clears it', async () => {
     const proxyCopy = await moduleCopy();
     const routeCopy = await moduleCopy();
-    await writeRegistry(['https://video.example.com']);
+    await writeInstalled(['https://video.example.com']);
     expect(await proxyCopy.origins.getEnabledPluginFrameOrigins()).toEqual(['https://video.example.com']);
 
-    await writeRegistry(['https://other.example.com']);
+    await writeInstalled(['https://other.example.com']);
     routeCopy.origins.invalidateFrameOriginsCache();
     expect(await proxyCopy.origins.getEnabledPluginFrameOrigins()).toEqual(['https://other.example.com']);
   });

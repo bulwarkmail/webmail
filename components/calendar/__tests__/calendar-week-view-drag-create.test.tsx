@@ -1,5 +1,5 @@
 import { render, fireEvent, cleanup } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { CalendarWeekView } from '../calendar-week-view';
 import { CalendarDayView } from '../calendar-day-view';
 import type { CalendarEvent, Calendar } from '@/lib/jmap/types';
@@ -106,6 +106,58 @@ describe('Week view drag-to-create', () => {
   });
 });
 
+describe('Week view all-day creation', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function renderAllDayRow() {
+    const onCreateAllDay = vi.fn();
+    const onCreateRange = vi.fn();
+    const { getByTestId } = renderWeek({
+      events: [{ ...timed('Friday', '2026-09-11T00:00:00', 'P1D'), showWithoutTime: true }],
+      onCreateAllDay,
+      onCreateRange,
+    });
+    const cells = Array.from(getByTestId('all-day-grid').querySelectorAll<HTMLElement>('[role="gridcell"]'));
+    cells.forEach((cell, index) => {
+      vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(new DOMRect(index * 100, 0, 100, 28));
+    });
+    return { cells, onCreateAllDay, onCreateRange };
+  }
+
+  it.each([[0, 2], [2, 0]])('creates one three-day event when dragging from column %i to %i', (from, to) => {
+    const { cells, onCreateAllDay, onCreateRange } = renderAllDayRow();
+    const pointer = { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientY: 14 };
+    fireEvent.pointerDown(cells[from], { ...pointer, clientX: from * 100 + 50 });
+    fireEvent.pointerMove(cells[to], { ...pointer, clientX: to * 100 + 50 });
+    expect(cells.slice(0, 3).map((cell) => cell.getAttribute('aria-selected'))).toEqual(['true', 'true', 'true']);
+    fireEvent.pointerUp(cells[to], { ...pointer, clientX: to * 100 + 50 });
+    fireEvent.click(cells[to]);
+
+    expect(onCreateRange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 8, 7), new Date(2026, 8, 9));
+    expect(onCreateAllDay).not.toHaveBeenCalled();
+  });
+
+  it('creates a single day on a plain click', () => {
+    const { cells, onCreateAllDay, onCreateRange } = renderAllDayRow();
+    fireEvent.click(cells[1]);
+
+    expect(onCreateAllDay).toHaveBeenCalledExactlyOnceWith(new Date(2026, 8, 8));
+    expect(onCreateRange).not.toHaveBeenCalled();
+  });
+
+  it('extends the range with Shift+Arrow and creates it with Enter', () => {
+    const { cells, onCreateAllDay, onCreateRange } = renderAllDayRow();
+    cells[2].focus();
+    fireEvent.keyDown(cells[2], { key: 'ArrowLeft', shiftKey: true });
+    expect(cells[1]).toHaveFocus();
+    fireEvent.keyDown(cells[1], { key: 'Enter' });
+
+    expect(onCreateRange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 8, 8), new Date(2026, 8, 9));
+    expect(onCreateAllDay).not.toHaveBeenCalled();
+  });
+});
+
 describe('The new event beside the events it overlaps', () => {
   it('shares the width with them in the week view', () => {
     renderWeek({ events: [lernblock], pendingPreview: draft });
@@ -135,7 +187,7 @@ describe('The new event beside the events it overlaps', () => {
         pendingPreview={draft}
       />,
     );
-    expect(placeholderBox().style.width).toBe('50%');
-    expect(eventBox('Lernblock').style.width).toBe('50%');
+    expect(placeholderBox().style.width).toBe('calc(50% - 6px)');
+    expect(eventBox('Lernblock').style.width).toBe('calc(50% - 6px)');
   });
 });

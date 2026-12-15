@@ -4,7 +4,8 @@ import { TagBadge } from '@/components/email/tag-badge';
 import { TagPicker } from '@/components/email/tag-picker';
 import { TagScopeContext, tagScopeOf, type TagScope } from '../use-account-tags';
 import { useAuthStore } from '@/stores/auth-store';
-import { KEYWORD_PALETTE, useSettingsStore } from '@/stores/settings-store';
+import { KEYWORD_PALETTE } from '@/stores/settings-keywords';
+import { useSettingsStore } from '@/stores/settings-store';
 import { resetSharedTags, sharedTagsKey, useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
 
 // A message in a group account shows the group's shared tag names and

@@ -10,6 +10,8 @@ export interface OAuthSetupResult {
   mobileClientId?: string;
   mobileRedirectUri?: string;
   stalwartScopes?: unknown;
+  fullAccessRequested?: boolean;
+  revokeOnSignOutTurnedOff?: boolean;
   postLogoutRedirectUri?: string;
 }
 
@@ -21,15 +23,18 @@ export function oauthSetupSuccessMessage(data: OAuthSetupResult): string {
       ? ` Stalwart refused the Bulwark Mobile client (${data.mobileClientId}); the app registers its own instead, without access to account settings.`
       : '';
   const scopes: string[] = Array.isArray(data.stalwartScopes) ? data.stalwartScopes : [];
-  const limited = scopes.length > 0 && !scopes.includes(STALWART_SCOPE_FULL)
+  const limited = data.fullAccessRequested && scopes.length > 0 && !scopes.includes(STALWART_SCOPE_FULL)
     ? ' Only a Stalwart superuser can allow full access, so the client got security and settings access; the admin panel stays out of reach through SSO.'
     : '';
   const logout = data.postLogoutRedirectUri
     ? ` Signing out of SSO returns to ${data.postLogoutRedirectUri}.`
     : '';
+  const consent = data.revokeOnSignOutTurnedOff
+    ? ' Revoke tokens on sign-out is now off, so Stalwart doesn’t ask for consent again after every sign-out.'
+    : '';
   // Sessions from before hold tokens of the old client set-up (another
   // client, secret or scopes). Stalwart refuses to renew them with
   // invalid_grant, which otherwise looks like something broke (#1611).
   const signInAgain = ' Everyone who is signed in has to sign in again.';
-  return `OAuth client ${data.action} on Stalwart (${data.issuerUrl}). ${data.redirectUriCount} redirect URI(s) registered for ${data.origin}.${mobile}${limited}${logout}${signInAgain}`;
+  return `OAuth client ${data.action} on Stalwart (${data.issuerUrl}). ${data.redirectUriCount} redirect URI(s) registered for ${data.origin}.${mobile}${limited}${logout}${consent}${signInAgain}`;
 }

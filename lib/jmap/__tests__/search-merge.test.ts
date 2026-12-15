@@ -7,7 +7,8 @@ import { FAKE_SESSION, FakeJmap, JMAP_ACCOUNT } from '@/lib/store/__tests__/help
 import { openMemoryStore } from '@/lib/store/__tests__/helpers/node-adapter';
 import { JMAPClient } from '../client';
 import type { SearchEmailsResult } from '../client-interface';
-import { setOfflineHooks, type OfflineHooks } from '../offline-hooks';
+import { setOfflineHooks } from '../offline-hooks';
+import { type OfflineHooks } from '../offline-hooks';
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from '../search-merge';
 import type { Email } from '../types';
 

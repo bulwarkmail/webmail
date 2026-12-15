@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { isHandoffCodeChallenge, reserveHandoffCreate, stashHandoff } from '@/lib/auth/handoff-store';
 import { loginClientAddress } from '@/lib/auth/client-address';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
+import { internalServerError } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
+import { phoneSignInRefused, primarySignInRequired } from '@/lib/auth/extra-account';
 
 // Password sign-in hand-off to the mobile app, browser side. The login page
 // was opened by the app with a `mobile_code_challenge`; after the user signed
@@ -31,7 +33,7 @@ export async function POST(request: NextRequest) {
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
   try {
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const challenge = body?.code_challenge;
     const state = typeof body?.state === 'string' ? body.state : '';
     if (
@@ -42,6 +44,12 @@ export async function POST(request: NextRequest) {
       || !boundedString(body?.password, 4096)
     ) {
       return NextResponse.json({ error: 'invalid_request' }, { status: 400, headers: NO_STORE });
+    }
+
+    // The phone never gets a server that is only an extra account
+    // (lib/auth/extra-account.ts).
+    if (await phoneSignInRefused({ serverUrl: body.server_url })) {
+      return primarySignInRequired();
     }
 
     if (!(await reserveHandoffCreate(loginClientAddress(request)))) {
@@ -56,7 +64,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ code }, { headers: NO_STORE });
   } catch (error) {
     if (isStoreUnavailable(error)) return storeUnavailableResponse(NO_STORE);
-    logger.error('Mobile hand-off create error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500, headers: NO_STORE });
+    return internalServerError('Mobile hand-off create error', error, { headers: NO_STORE });
   }
 }

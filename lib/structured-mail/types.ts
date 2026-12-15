@@ -173,10 +173,6 @@ export interface Candidate {
   problems: string[];
 }
 
-export function isBooking(card: StructuredCard): card is Booking {
-  return card.kind !== 'shipment';
-}
-
 export function isTransport(card: StructuredCard): card is TransportBooking {
   return card.kind === 'flight' || card.kind === 'train' || card.kind === 'bus';
 }

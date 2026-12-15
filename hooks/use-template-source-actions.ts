@@ -4,7 +4,7 @@ import type { TemplateSaveResult, TemplateSource } from '@/lib/templates/templat
 import type { TemplateData } from '@/lib/templates/template-reducer';
 import { personalTemplatesFor } from '@/lib/templates/personal-templates';
 import { deleteTeamTemplate, saveTeamTemplate } from '@/lib/templates/team-templates';
-import { generateUUID } from '@/lib/utils';
+import { generateUUID } from '@/lib/uuid';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountTemplatesStore, type LocalOnlyReason } from '@/stores/account-templates-store';
 
@@ -85,7 +85,7 @@ export function useTemplateSourceActions(accountId?: string | null): TemplateSou
         }
         const existing = find(source, id);
         if (source.kind !== 'team' || !existing) return 'forbidden';
-        return team(source, fresh({ ...copyOf(existing), name: `${existing.name} ${suffix}` }), null);
+        return team(source, fresh({ ...copyOf(existing), name: `${existing.name} ${suffix}`, sender: existing.sender }), null);
       },
       toggleFavorite: async (source, id) => {
         if (source.kind !== 'personal' || !source.editable) return 'forbidden';

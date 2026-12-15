@@ -2,24 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CalendarEvent,
-  ListTodo,
-  Folder,
   Grid3x3,
-  Users,
   Keyboard,
   Mail,
   Menu,
   Puzzle,
   Settings,
   Shield,
-  SlidersHorizontal,
-  iconForName,
+  iconForName, Calendar, ListCheck, Users, Filter, Folder,
 } from "@/components/icons";
 import type { AppIcon as AppIconType } from "@/components/icons";
+import { useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
+import { useAccountStore } from "@/stores/account-store";
+import { toUnicodeEmail } from "@/lib/idn";
 import { useShallow } from "zustand/react/shallow";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useConfig } from "@/hooks/use-config";
@@ -31,12 +29,12 @@ import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { getPathPrefix, withBasePath } from "@/lib/browser-navigation";
 import { useStalwartAdmin } from "@/hooks/use-stalwart-admin";
 import { useUpdateStore, selectHasUpdate } from "@/stores/update-store";
-import { cn } from "@/lib/utils";
-import { interceptLeave, leaveWhenAllowed } from "@/lib/leave-guard";
-import { openKeyboardShortcuts, parkAppCommand, requestAppCommand } from "@/lib/app-commands";
+import { cn } from "@/lib/cn";
+import { interceptLeave } from "@/lib/leave-guard";
+import { openKeyboardShortcuts } from "@/lib/app-commands";
 import { useSettingsStore } from "@/stores/settings-store";
-import { useAccountStore } from "@/stores/account-store";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
+import { useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { SidebarAppBadge, useSidebarAppBadges } from "@/components/layout/sidebar-app-badge";
 import { SearchBox, type ContactSearchField } from "@/components/search/search-box";
@@ -89,15 +87,11 @@ interface MvTopBarProps {
    */
   onSelectAllInboxes?: () => void;
   allInboxesSelected?: boolean;
-}
-
-/** Whether the merged inbox can be built: the terms the mail sidebar's unified section uses. */
-function useAllInboxesReachable(): boolean {
-  const enableUnifiedMailbox = useSettingsStore((s) => s.enableUnifiedMailbox);
-  const unifiedCrossAccount = useSettingsStore((s) => s.unifiedCrossAccount);
-  const gate = usePolicyStore((s) => s.isFeatureEnabled("unifiedCrossAccountEnabled"));
-  const connected = useAccountStore((s) => s.accounts.filter((a) => a.isConnected).length);
-  return enableUnifiedMailbox && unifiedCrossAccount && gate && connected > 1;
+  /**
+   * The list merges mail from more than one account, as the all-accounts
+   * folders do, so no single address names it and the bar keeps the brand.
+   */
+  spansAccounts?: boolean;
 }
 
 /**
@@ -118,30 +112,34 @@ export function MvTopBar({
   activeAppId,
   onSelectAllInboxes,
   allInboxesSelected = false,
+  spansAccounts = false,
 }: MvTopBarProps) {
   const t = useTranslations("sidebar");
   const tSearch = useTranslations("advanced_search");
   const tShell = useTranslations("shell");
   const pathname = usePathname();
   const router = useRouter();
-  const allInboxesReachable = useAllInboxesReachable();
+  const allInboxesReachable = useAllAccountsReachable();
+  const runMailCommand = useMailCommand();
   // Every app gets the same cluster: shortcuts and "All inboxes" work from
   // Calendar, Contacts, Files and Settings too, not only from mail.
   const showShortcuts = onShowShortcuts ?? openKeyboardShortcuts;
-  const selectAllInboxes = onSelectAllInboxes ?? (allInboxesReachable
-    ? () => {
-        if (requestAppCommand("all-inboxes")) return;
-        leaveWhenAllowed(() => {
-          parkAppCommand("all-inboxes");
-          router.push("/");
-        });
-      }
-    : undefined);
+  const selectAllInboxes = onSelectAllInboxes ?? (allInboxesReachable ? () => runMailCommand("all-inboxes") : undefined);
   const { appName, appLogoLightUrl, appLogoDarkUrl } = useConfig();
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed);
 
   const client = useAuthStore((s) => s.client);
+  // With more than one account the brand gives way to the active account's
+  // address: the default layout shows it above the folders, and Mountain View
+  // has no such line, so the avatar's initials were the only hint. Users know
+  // which app they are in; which account they are in is what they look for.
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
+  const accounts = useAccountStore((s) => s.accounts);
+  const activeAccount = accounts.length > 1 && !spansAccounts
+    ? accounts.find((a) => a.id === activeAccountId)
+    : undefined;
+  const accountAddress = activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : "";
   const { supportsCalendar } = useCalendarStore(useShallow((state) => ({ supportsCalendar: state.supportsCalendar })));
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   // Tasks as their own app (#1698), as the rail has them.
@@ -173,26 +171,15 @@ export function MvTopBar({
     triggerRef: appsButtonRef,
   });
 
-  useEffect(() => {
-    if (!appsOpen) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (
-        appsButtonRef.current?.contains(e.target as Node) ||
-        appsMenuRef.current?.contains(e.target as Node)
-      ) return;
-      setAppsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [appsOpen, appsMenuRef]);
+  useOutsidePress(appsOpen, [appsButtonRef, appsMenuRef], () => setAppsOpen(false));
 
   const apps: Array<{ id: string; icon: AppIconType; label: string; href: string }> = [
     { id: "mail", icon: Mail, label: t("mail"), href: "/" },
     ...(supportsCalendar && calendarEnabled
-      ? [{ id: "calendar", icon: CalendarEvent, label: t("calendar"), href: "/calendar" }]
+      ? [{ id: "calendar", icon: Calendar, label: t("calendar"), href: "/calendar" }]
       : []),
     ...(supportsCalendar && calendarEnabled && tasksAppShown
-      ? [{ id: "tasks", icon: ListTodo, label: t("tasks"), href: "/tasks" }]
+      ? [{ id: "tasks", icon: ListCheck, label: t("tasks"), href: "/tasks" }]
       : []),
     ...((client?.supportsContacts() ?? false) && contactsEnabled
       ? [{ id: "contacts", icon: Users, label: t("contacts"), href: "/contacts" }]
@@ -228,9 +215,18 @@ export function MvTopBar({
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <Link href="/" onClick={(e) => { interceptLeave(e); }} className="flex items-center gap-2 pe-4 min-w-0" aria-label={appName}>
+        <Link
+          href="/"
+          onClick={(e) => { interceptLeave(e); }}
+          className="flex items-center gap-2 pe-4 min-w-0"
+          aria-label={accountAddress ? undefined : appName}
+        >
           {logoUrl ? <img src={logoUrl} alt="" className="w-8 h-8 object-contain" /> : null}
-          <span className="text-[1.375rem] leading-none text-foreground truncate">{appName}</span>
+          {accountAddress ? (
+            <span data-testid="mv-topbar-account" className="max-w-[14rem] text-base leading-none text-foreground truncate" dir="ltr" title={accountAddress}>{accountAddress}</span>
+          ) : (
+            <span className="text-[1.375rem] leading-none text-foreground truncate">{appName}</span>
+          )}
         </Link>
       </div>
 
@@ -263,7 +259,7 @@ export function MvTopBar({
             title={tSearch("toggle_filters")}
             aria-label={tSearch("toggle_filters")}
           >
-            <SlidersHorizontal className="w-5 h-5" />
+            <Filter className="w-5 h-5" />
             {!search.filtersOpen && search.activeFilterCount > 0 && (
               <span className="absolute top-1.5 end-1.5 grid place-items-center w-4 h-4 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground">
                 {search.activeFilterCount}

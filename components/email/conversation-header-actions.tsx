@@ -9,7 +9,7 @@ import { useContextMenu } from "@/hooks/use-context-menu";
 import { useCopyToAccount, useEmailExport } from "@/hooks/use-message-file-actions";
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
-import { resolveEmailBlobContext } from "@/stores/email-store";
+import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
 import { Archive, FolderInput, MoreVertical, Trash2 } from "@/components/icons";
 import { EmailContextMenu } from "./email-context-menu";
@@ -34,6 +34,8 @@ export interface ConversationActions {
   onDelete?: () => void;
   /** Every message of the conversation the list holds, in the ⋮ menu (#1885). */
   onDeleteConversation?: () => void;
+  /** Every message of the conversation the list holds, to a folder the user picks, in the ⋮ menu. */
+  onMoveConversation?: () => void;
   onMoveToMailbox?: (mailboxId: string) => void;
   onForwardAsAttachment?: () => void;
   onMarkAsRead?: (read: boolean) => void;
@@ -135,6 +137,7 @@ export function ConversationHeaderActions({ email, actions }: { email: Email; ac
           currentMailboxRole={actions.currentMailboxRole}
           onForwardAsAttachment={actions.onForwardAsAttachment}
           onDeleteConversation={actions.onDeleteConversation}
+          onMoveConversation={actions.onMoveConversation}
           onMarkAsRead={actions.onMarkAsRead}
           onToggleStar={actions.onToggleStar}
           onTogglePinned={actions.onTogglePinned}

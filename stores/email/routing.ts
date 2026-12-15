@@ -1,0 +1,539 @@
+import { currentStoreEpoch } from "@/lib/store-epoch";
+import { scopedId, splitScopedId } from "@/lib/jmap/scoped-ids";
+import { jmapIdOf } from "@/lib/unified-mailbox";
+import type { Email, Mailbox } from "@/lib/jmap/types";
+import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
+import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
+import { useAuthStore } from "@/stores/auth-store";
+import { useAccountStore } from "@/stores/account-store";
+import { singleEmailMatcher } from "@/stores/email/row-patches";
+import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
+import { emailState, emailStoreIfCreated } from "@/stores/email/store-handle";
+import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, MoveFolders, MoveUnavailableReason } from "@/stores/email/types";
+
+/**
+ * The client of `login`: its own, never another login's. The active login's
+ * is the auth store's client.
+ */
+export function loginClient(login: string): IJMAPClient | undefined {
+  const auth = useAuthStore.getState();
+  return auth.getClientForAccount(login) ?? (login === auth.activeAccountId ? auth.client ?? undefined : undefined);
+}
+
+/**
+ * The client for the view on screen: the login browsed in the Pro sidebar
+ * (viewingAccountId), else the caller's. Undefined when the browsed login has
+ * no client: its message and folder ids name other things in any other login.
+ */
+export function viewedClient(passedClient: IJMAPClient): IJMAPClient | undefined {
+  const viewingId = emailState().viewingAccountId;
+  if (!viewingId) return passedClient;
+  return loginClient(viewingId);
+}
+
+/** viewedClient, refused ("Not connected") when the browsed login has none. */
+export function resolveActionClient(passedClient: IJMAPClient): IJMAPClient {
+  const client = viewedClient(passedClient);
+  if (!client) throw new Error('Not connected');
+  return client;
+}
+
+/**
+ * The client of the login a row is stamped with. Never another login's once
+ * that one is gone: its ids name other messages there.
+ */
+export function stampedClient(clientAccountId: string): IJMAPClient {
+  const client = useAuthStore.getState().getClientForAccount(clientAccountId);
+  if (!client) throw new Error('Not connected');
+  return client;
+}
+
+/**
+ * JMAP accountId for opening an email that carries no source stamps.
+ *
+ * Normally the selected folder decides: a shared/group folder's owner, else
+ * the account's own (undefined). During an unscoped ("All folders") search
+ * the hits come from the primary account even while a shared folder is
+ * selected, so deriving the owner from that folder asks the wrong account and
+ * `getEmail` returns nothing. In that case the caller's own account is used.
+ * (#923) Since #1082 the unscoped search stamps its hits with their source
+ * account (own or shared), so this only decides for the rare unstamped row,
+ * e.g. one a plugin added to the results.
+ */
+export function resolveUnstampedEmailAccountId(opts: {
+  mailboxes: Mailbox[];
+  selectedMailbox: string | null | undefined;
+  searchActive: boolean;
+  searchMailboxId: string;
+}): string | undefined {
+  if (opts.searchActive && isAllFoldersSearchScope(opts.searchMailboxId)) return undefined;
+  const mailbox = opts.mailboxes.find(mb => mb.id === opts.selectedMailbox);
+  return mailbox?.isShared ? mailbox.accountId : undefined;
+}
+
+/**
+ * The folders of the login on screen: the browsed login's list, else the
+ * active login's. Folder ids repeat across logins, so while another login's
+ * list isn't loaded there are none, never the active login's.
+ */
+export function mailboxesInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'>): Mailbox[] {
+  if (state.viewingAccountId) {
+    const own = state.viewingAccountId === useAuthStore.getState().activeAccountId;
+    return state.accountMailboxes[state.viewingAccountId] ?? (own ? state.mailboxes : []);
+  }
+  return state.mailboxes;
+}
+
+/** The ids of the Trash folders of the login on screen (mailboxesInView). */
+export function trashIdsInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'>): Set<string> {
+  return new Set(mailboxesInView(state).filter((mb) => mb.role === 'trash').map((mb) => mb.id));
+}
+
+/**
+ * The folders a "Move to" picker offers for `emails` (an open message, a
+ * row, a selection): the folder list of the login they are in, as the
+ * sidebar lists it (for the active login its own and team folders). A
+ * message's login is its stamp, else the login browsed, else the active one.
+ * Folder ids repeat across logins, so another login's list never stands in:
+ * messages of several logins, or of a login whose list isn't loaded or that
+ * has no client, get no folders and the reason.
+ */
+export function moveFoldersFor(
+  emails: ReadonlyArray<Pick<Email, 'sourceClientAccountId'>>,
+  state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'> = emailState(),
+): MoveFolders {
+  const auth = useAuthStore.getState();
+  const loginOf = (email: Pick<Email, 'sourceClientAccountId'> | null) =>
+    email?.sourceClientAccountId ?? state.viewingAccountId ?? auth.activeAccountId ?? null;
+  const logins = new Set(emails.length > 0 ? emails.map(loginOf) : [loginOf(null)]);
+  if (logins.size > 1) return { login: null, mailboxes: [], unavailable: 'several_logins' };
+  const [login] = [...logins];
+  // No login named anywhere: the only folders there are.
+  if (!login) return { login: null, mailboxes: state.mailboxes };
+  const isActive = login === auth.activeAccountId;
+  const client = auth.getClientForAccount(login) ?? (isActive ? auth.client : null);
+  const list = isActive ? state.mailboxes : state.accountMailboxes[login];
+  if (!client || !list) return { login: null, mailboxes: [], unavailable: 'not_connected' };
+  if (isActive) return { login, mailboxes: list };
+  // Another login's folders: named by its address, as its sidebar group is.
+  const entry = useAccountStore.getState().getAccountById(login);
+  return { login, mailboxes: list, owner: entry?.email || entry?.label || login };
+}
+
+/** A move to a folder that is not among the folders of the message's login, or with that login gone. */
+export class MoveFolderUnavailableError extends Error {
+  constructor(readonly reason: MoveUnavailableReason) {
+    super(reason === 'several_logins' ? 'The messages are in several accounts' : 'The folder is not in this message\'s account');
+    this.name = 'MoveFolderUnavailableError';
+  }
+}
+
+export function resolveActionMailboxes(): Mailbox[] {
+  return mailboxesInView(emailState());
+}
+
+export function resolveEmailBlobContext(
+  email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'> | null,
+  passedClient: IJMAPClient | null,
+): EmailBlobContext {
+  // The reader's parts are also shown where no mail view has created the
+  // store. There is then no browsed login, folder or search to go by.
+  const state = emailStoreIfCreated()?.getState();
+  const auth = useAuthStore.getState();
+  const clientAccountId = email?.sourceClientAccountId ?? state?.viewingAccountId ?? undefined;
+  // A stamped login must never fall back to another account: blob ids can collide.
+  const client = clientAccountId
+    ? auth.getClientForAccount(clientAccountId) ?? null
+    : passedClient;
+  const accountId = email?.sourceAccountId ?? resolveUnstampedEmailAccountId({
+    mailboxes: state ? mailboxesInView(state) : [],
+    selectedMailbox: state?.selectedMailbox,
+    searchActive: !!state && (!!state.searchQuery || !isFilterEmpty(state.searchFilters)),
+    searchMailboxId: state?.searchMailboxId ?? '',
+  });
+  return {
+    client,
+    accountId,
+    clientAccountId: clientAccountId ?? (client === auth.client ? auth.activeAccountId ?? undefined : undefined),
+  };
+}
+
+/** Where a single-message action with an EmailActionSource goes. */
+export interface SourceActionContext {
+  /** That login's client, never another's. */
+  client: IJMAPClient;
+  /** The JMAP account for the request; undefined for the login's own. */
+  accountId: string | undefined;
+  /** The folders of that account as this login lists them; empty when they are not loaded. */
+  mailboxes: Mailbox[];
+  /** Matches the list rows that are this message, in the list as it was when the action started. */
+  isTarget: (email: Email) => boolean;
+  /**
+   * The same for a later state of the list: by the time the request comes
+   * back another folder may be listed, where a row with the id is another
+   * message. Patches apply to the list as it is then.
+   */
+  matcherFor: (state: EmailStore) => (email: Email) => boolean;
+  /** The listed row that is this message, if one is listed. */
+  row: Email | undefined;
+}
+
+/**
+ * The login and JMAP account of a list row. A stamped row says where it is
+ * from. An unstamped row is in the account of the folder it is listed in,
+ * reached through the login browsed.
+ */
+export function listRowSource(state: EmailStore): (email: Email) => { login: string | undefined; account: string | undefined } {
+  const auth = useAuthStore.getState();
+  const viewLogin = state.viewingAccountId ?? auth.activeAccountId ?? undefined;
+  const viewAccount = resolveUnstampedEmailAccountId({
+    mailboxes: mailboxesInView(state),
+    selectedMailbox: state.selectedMailbox,
+    searchActive: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
+    searchMailboxId: state.searchMailboxId,
+  }) ?? (viewLogin ? loginClient(viewLogin)?.getAccountId() : undefined);
+  return (email) => (email.sourceClientAccountId && email.sourceAccountId
+    ? { login: email.sourceClientAccountId, account: email.sourceAccountId }
+    : { login: viewLogin, account: viewAccount });
+}
+
+/** Matches the list rows that are message `emailId` of `login` and JMAP account `accountId` (listRowSource). */
+export function sourceRowMatcher(state: EmailStore, emailId: string, login: string, accountId: string | undefined): (email: Email) => boolean {
+  const sourceOf = listRowSource(state);
+  return (email) => {
+    if (!accountId || email.id !== emailId) return false;
+    const source = sourceOf(email);
+    return source.login === login && source.account === accountId;
+  };
+}
+
+/**
+ * The folders of JMAP account `accountId` as `login` lists them. A folder
+ * without an account id is one of the login's own account.
+ */
+export function accountFolders(state: EmailStore, login: string, accountId: string, ownAccountId: string): Mailbox[] {
+  const cached = state.accountMailboxes[sourceMailboxesKey(login, accountId)];
+  if (cached) return cached;
+  const list = login === useAuthStore.getState().activeAccountId ? state.mailboxes : state.accountMailboxes[login];
+  return (list ?? []).filter((mailbox) => (mailbox.accountId
+    ? mailbox.accountId === accountId
+    : !mailbox.isShared && accountId === ownAccountId));
+}
+
+/** Throws "Not connected" when the source's login has no client. */
+export function resolveSourceActionContext(source: EmailActionSource, emailId: string): SourceActionContext {
+  const state = emailState();
+  const client = loginClient(source.clientAccountId);
+  if (!client) throw new Error('Not connected');
+  const own = client.getAccountId();
+  const account = source.accountId ?? own;
+  const matcherFor = (current: EmailStore) => sourceRowMatcher(current, emailId, source.clientAccountId, account);
+  const isTarget = matcherFor(state);
+  return {
+    client,
+    accountId: account === own ? undefined : account,
+    mailboxes: accountFolders(state, source.clientAccountId, account, own),
+    isTarget,
+    matcherFor,
+    row: state.emails.find(isTarget),
+  };
+}
+
+/** The source account's folders, asked from its server when this login's list isn't loaded. */
+export async function sourceActionFolders(context: SourceActionContext): Promise<Mailbox[]> {
+  if (context.mailboxes.length > 0) return context.mailboxes;
+  return await context.client.getMailboxes(context.accountId);
+}
+
+/** Whether a message is in `mailbox`, a folder of the message's own account. */
+export function inAccountFolder(email: Pick<Email, 'mailboxIds'> | undefined, mailbox: Mailbox): boolean {
+  const ids = email?.mailboxIds;
+  if (!ids) return false;
+  return !!ids[mailbox.id] || (!!mailbox.originalId && !!ids[mailbox.originalId]);
+}
+
+/** The login and account of a row in the view on screen now (resolveEmailBlobContext). */
+export function emailWriteSource(email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>, passedClient: IJMAPClient | null): EmailWriteSource {
+  const { clientAccountId, accountId } = resolveEmailBlobContext(email, passedClient);
+  return { clientAccountId, accountId };
+}
+
+/**
+ * What a link to a row in the view on screen names besides its id, as ids
+ * repeat across accounts and logins (#1351): the login it is read through,
+ * the active one's too, and the JMAP account when it is not the login's own.
+ * The Pro shell opens no message from an address that names no login.
+ */
+export function emailLinkSource(email: Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>): { ownerAccountId: string | null; loginId: string | null } {
+  const auth = useAuthStore.getState();
+  const { client, accountId, clientAccountId } = resolveEmailBlobContext(email, auth.client);
+  return {
+    ownerAccountId: accountId && accountId !== client?.getAccountId() ? accountId : null,
+    loginId: clientAccountId ?? auth.activeAccountId ?? null,
+  };
+}
+
+/**
+ * The owner JMAP accountId of the shared/group folder currently being viewed
+ * directly (the "Shared" sidebar section, non-unified), or `undefined` for a
+ * normal own-account view. Emails in this view are undecorated (no
+ * `sourceAccountId`) and are reached through the ACTIVE client, but their
+ * mutations must carry this accountId — otherwise JMAP `Email/set` is sent to
+ * the user's own account, where it silently no-ops (Stalwart returns the ids as
+ * `updated: null` with an unchanged state, not `notUpdated`) and the change is
+ * lost on the next reload. Mirrors `fetchEmails` and the single-email path.
+ */
+export function resolveViewAccountId(): string | undefined {
+  const state = emailState();
+  const mb = resolveActionMailboxes().find(m => m.id === state.selectedMailbox);
+  return mb?.isShared ? mb.accountId : undefined;
+}
+
+/**
+ * Resolve a store-side mailbox id to the JMAP mutation target.
+ *
+ * Shared/group mailboxes use namespaced ids in the store (`accountId:id`) so
+ * ids from different accounts cannot collide. JMAP `Mailbox/set`, however,
+ * needs the owner's bare mailbox id plus the owner's accountId. The shared
+ * account is still reached through the active/viewing login client; it does
+ * not have a separately connected client of its own.
+ *
+ * If the owner also has a directly connected login on the same server, use that
+ * client's primary account. Otherwise (the usual delegated/group case), keep
+ * the active/viewing client and pass the owner's accountId explicitly.
+ */
+export function resolveMailboxMutationContext(
+  passedClient: IJMAPClient,
+  storeMailboxId: string,
+): {
+  client: IJMAPClient;
+  mailboxId: string;
+  accountId: string | undefined;
+  ownerAccountId: string | undefined;
+} {
+  const state = emailState();
+  const actionMailboxes = resolveActionMailboxes();
+  const mailbox = actionMailboxes.find((mb) => mb.id === storeMailboxId)
+    ?? state.mailboxes.find((mb) => mb.id === storeMailboxId)
+    ?? Object.values(state.accountMailboxes).flat().find((mb) => mb.id === storeMailboxId);
+
+  // No live mailbox object (a concurrent refresh dropped the shared account
+  // while a rename/create prompt was open, or a caller passed a stale id):
+  // recover the owner and the bare id from the namespaced store id itself.
+  // Without this the raw `accountId:id` would be sent as a mailbox id AND the
+  // owner would be lost, so the mutation - including the role-clearing sweep
+  // in setMailboxRole - would be applied to the active personal account.
+  const split = mailbox ? null : splitScopedId(storeMailboxId);
+  // A scoped id names a folder only with an id after the account.
+  const parsed = split?.id ? split : undefined;
+
+  const ownerAccountId = mailbox?.accountId ?? parsed?.accountId;
+  const accountTarget = resolveMailboxAccountTarget(passedClient, ownerAccountId);
+
+  return {
+    ...accountTarget,
+    mailboxId: mailbox?.originalId || parsed?.id || storeMailboxId,
+    ownerAccountId,
+  };
+}
+
+export function resolveMailboxAccountTarget(
+  passedClient: IJMAPClient,
+  ownerAccountId?: string,
+): { client: IJMAPClient; accountId: string | undefined } {
+  const client = resolveActionClient(passedClient);
+  if (!ownerAccountId || client.getAccountId() === ownerAccountId) {
+    return { client, accountId: undefined };
+  }
+
+  // A directly connected owner login can act on its own primary account. Match
+  // it on server URL as well as account id: JMAP account ids are opaque
+  // per-server values, so two logins on different servers can share one id and
+  // matching on the id alone would route the mutation to a foreign server -
+  // where that bare mailbox id may well exist and belong to someone else.
+  const serverUrl = client.getServerUrl();
+  for (const candidate of useAuthStore.getState().getAllConnectedClients().values()) {
+    if (candidate.getAccountId() === ownerAccountId && candidate.getServerUrl() === serverUrl) {
+      return { client: candidate, accountId: undefined };
+    }
+  }
+
+  // The usual delegated/group case: reach the owner through the active client.
+  return { client, accountId: ownerAccountId };
+}
+
+/**
+ * Resolves the JMAP client, mailbox list, and JMAP accountId to use for a
+ * single-email action.
+ *
+ * In aggregate views each email is decorated with its source reference:
+ * `sourceClientAccountId` (the logged-in client it is reachable through) and
+ * `sourceAccountId` (the owning JMAP account). The mutation must be routed to
+ * that client/account, or it is sent to the active account whose server doesn't
+ * know the id, so JMAP `Email/set` silently returns `notUpdated` and the change
+ * is lost on the next reload (issue #281). We always pass `sourceAccountId` as
+ * the JMAP accountId: for personal sources it equals the client's primary (a
+ * no-op, no namespacing), for shared/group sources it targets the owner. The
+ * owner's mailbox list (cached by `buildUnifiedAccountClients` under the login
+ * and that JMAP id, see sourceMailboxes) resolves role-based destinations like
+ * trash/archive.
+ *
+ * For the normal single-account / viewing-account flow this preserves the
+ * existing behavior exactly: the active/viewing client, its mailbox list, and
+ * the shared-mailbox accountId derived from the currently selected mailbox.
+ */
+export function resolveEmailActionContext(
+  email: { sourceClientAccountId?: string; sourceAccountId?: string },
+  passedClient: IJMAPClient,
+): { client: IJMAPClient; mailboxes: Mailbox[]; accountId: string | undefined } {
+  const state = emailState();
+  // In aggregate views every email is decorated with its source reference:
+  // `sourceClientAccountId` (the login client it is reachable through) and
+  // `sourceAccountId` (the owning JMAP account). These are unambiguous across
+  // personal and shared/group sources, so resolution is the same three lines for
+  // both - no id-space guessing, no capability scan. For personal sources
+  // `sourceAccountId` equals the client's primary, so passing it to JMAP is a
+  // no-op (matches the previous `accountId: undefined` behavior exactly).
+  // The stamps are honored whenever present, not only while `isUnifiedView`
+  // is set: a stamped email (e.g. the open selection) can outlive the flag, and
+  // bare ids collide across accounts, so the active client is never a safe
+  // substitute for the stamped one, also not once that login is gone. (#847)
+  if (email.sourceClientAccountId && email.sourceAccountId) {
+    return {
+      client: stampedClient(email.sourceClientAccountId),
+      mailboxes: sourceMailboxes(state, email.sourceClientAccountId, email.sourceAccountId),
+      accountId: email.sourceAccountId,
+    };
+  }
+  const mailboxes = resolveActionMailboxes();
+  const currentMailbox = mailboxes.find((mb) => mb.id === state.selectedMailbox);
+  return {
+    client: resolveActionClient(passedClient),
+    mailboxes,
+    accountId: currentMailbox?.isShared ? currentMailbox.accountId : undefined,
+  };
+}
+
+/**
+ * Resolution for a keyword write, by email id.
+ *
+ * Same routing as `resolveEmailActionContext`, but only when the email is
+ * actually known to the store. A keyword write can be triggered for a message
+ * that is NOT the current selection - a Pro tab fetches its own email and does
+ * not go through `selectedEmail` - and for those the selected mailbox says
+ * nothing about the message's owner. Guessing from it would send an own-account
+ * write to a shared account whenever a shared folder happened to be open, so an
+ * unknown email keeps the previous behaviour instead: no explicit accountId,
+ * i.e. the reaching client's own account.
+ */
+export function resolveKeywordActionContext(
+  emailId: string,
+  passedClient: IJMAPClient,
+  emailKey?: string,
+): { client: IJMAPClient; accountId: string | undefined } {
+  const state = emailState();
+  // By the row's key when given: in a merged view the bare id also matches
+  // another account's namesake, whose account would receive the write.
+  const isTarget = singleEmailMatcher(emailId, emailKey);
+  const email = state.emails.find(isTarget)
+    ?? (state.selectedEmail && isTarget(state.selectedEmail) ? state.selectedEmail : undefined);
+  if (!email) return { client: passedClient, accountId: undefined };
+  const { client, accountId } = resolveEmailActionContext(email, passedClient);
+  return { client, accountId };
+}
+
+/**
+ * The login ("user@host") a move into `mailbox` goes through: `listedBy`, the
+ * login whose folder list it was picked from. A delegated/shared folder has
+ * no separately-connected client, it's reached through that login. The
+ * owner's own login is taken instead only when it is on the same server: JMAP
+ * account ids are opaque per-server values, so a login on another server can
+ * have the folder's account id as its own (as resolveMailboxAccountTarget).
+ */
+export function resolveDestLocalAccountId(mailbox: Mailbox, listedBy: string | null): string | null {
+  if (!listedBy) return null;
+  const jmapId = mailbox.accountId;
+  const listing = loginClient(listedBy);
+  if (jmapId && listing && listing.getAccountId() !== jmapId) {
+    const serverUrl = listing.getServerUrl();
+    for (const [localId, client] of useAuthStore.getState().getAllConnectedClients()) {
+      if (client.getAccountId() === jmapId && client.getServerUrl() === serverUrl) return localId;
+    }
+  }
+  return listedBy;
+}
+
+/**
+ * Whether the current list mixes messages from several accounts, so actions
+ * must route by each email's source stamps rather than by the selected
+ * folder: the unified / cross-account views, a tag view (#1038) and an
+ * "All folders" search (#1082).
+ */
+export function isAggregateListView(): boolean {
+  const s = emailState();
+  return s.isUnifiedView || !!s.selectedKeyword || isUnscopedSearchActive(s);
+}
+
+/**
+ * Key of the folder list of one source of an aggregate list in
+ * `accountMailboxes`: the login plus the JMAP account. The list is cached
+ * under the bare JMAP id as well, but with two logins that share account ids
+ * that entry holds whichever login's list was fetched last.
+ */
+export function sourceMailboxesKey(clientAccountId: string, jmapAccountId: string): string {
+  return `${clientAccountId}|${jmapAccountId}`;
+}
+
+/**
+ * The folders a source's role-based destinations (Archive, Junk, Inbox,
+ * Deleted Items) come from: the list cached for its login and account, else
+ * that login's folder list narrowed to the account: a tag view and an "All
+ * folders" search stamp their rows too, but only the unified views fill that
+ * cache. Never the list cached under the bare account id, which holds
+ * whichever login's list was fetched last when two logins share account ids.
+ */
+export function sourceMailboxes(
+  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'>,
+  clientAccountId: string,
+  jmapAccountId: string,
+): Mailbox[] {
+  const cached = state.accountMailboxes[sourceMailboxesKey(clientAccountId, jmapAccountId)];
+  if (cached) return cached;
+  const loginMailboxes = clientAccountId === useAuthStore.getState().activeAccountId
+    ? state.mailboxes
+    : state.accountMailboxes[clientAccountId];
+  return (loginMailboxes ?? []).filter((mailbox) => mailbox.accountId === jmapAccountId);
+}
+
+/** A shared folder under its store id (`accountId:id`), the server's own as originalId and its parent namespaced alike. */
+export function namespacedFolder(m: Mailbox): Mailbox {
+  return {
+    ...m, id: scopedId(m.accountId!, jmapIdOf(m)),
+    originalId: jmapIdOf(m),
+    parentId: m.parentId && !m.parentId.startsWith(`${m.accountId}:`) ? scopedId(m.accountId!, m.parentId) : m.parentId,
+  };
+}
+
+/** The store epoch (lib/store-epoch) each client was last on screen in. */
+const onScreenEpochs = new WeakMap<IJMAPClient, number>();
+
+/**
+ * Whether a fetch through `client` belongs on screen. A fetch belongs to the
+ * login whose client it uses: the active login's client or the browsed
+ * login's is on screen. A client that was on screen before and isn't now
+ * belongs to a login switched or browsed away from, and a fetch an action of
+ * that login starts after the switch (a folder list re-read once a folder
+ * was created, the list reloaded after "Not spam") would load its folders
+ * and mail into the login on screen, where the same ids name other things.
+ * A client never seen on screen (a login reached for one action) passes.
+ */
+export function isClientOnScreen(client: IJMAPClient): boolean {
+  const auth = useAuthStore.getState();
+  const viewing = emailState().viewingAccountId;
+  if (client === auth.client || (!!viewing && loginClient(viewing) === client)) {
+    onScreenEpochs.set(client, currentStoreEpoch());
+    return true;
+  }
+  return !onScreenEpochs.has(client);
+}

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { JMAPClient, RequestTimeoutError } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { RequestTimeoutError } from '../jmap/core/errors';
 import { UploadXHR, uploadClient } from './helpers/upload-xhr';
 
 /**

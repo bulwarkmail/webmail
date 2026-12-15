@@ -3,7 +3,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Table, createColGroup } from "@tiptap/extension-table";
-import { decodeCssEscapes, styleHasExternalUrl } from "@/lib/email-sanitization";
+import { styleHasExternalUrl } from "@/lib/email-external-resources";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -328,15 +328,71 @@ function clampLengths(property: string, value: string): string | null {
   return dropped ? null : clamped;
 }
 
+/** A hex escape's character: U+FFFD for zero, a surrogate or a number past the last code point, as the browser reads them. */
+function codePointText(code: number): string {
+  return !code || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) ? '\ufffd' : String.fromCodePoint(code);
+}
+
+/** Characters that end or open something when they stand unescaped: quotes, brackets, the backslash. */
+const CSS_SYNTAX_CHARS = new Set(['"', "'", '\\', '(', ')']);
+/** White space, which separates two words when it stands unescaped: kept as the hex escape of its code. */
+const CSS_SPACE_ESCAPE: Record<string, string> = { ' ': '\\20 ', '\t': '\\9 ', '\n': '\\a ', '\r': '\\a ', '\f': '\\a ' };
+
+/**
+ * Decode CSS escape sequences so escaped tracking URLs can be recognised.
+ * `\68ttp://x` and `\000068ttp://x` both decode to `http://x` (the `cssEscape`
+ * bypass). Handles the two CSS escape forms: 1-6 hex digits (optionally
+ * followed by one whitespace) and a backslash before any other character.
+ *
+ * The result is read as CSS again, so an escaped quote, bracket, backslash
+ * or white space stays escaped (`\"`, `\22 ` and `\9` come out as `\"` and
+ * `\9 `): decoded, it would end a string, a url() or a word that the
+ * browser reads on (`width:600px\9` is no width to it).
+ *
+ * Only a pasted table's styles are decoded: the editor keeps their values
+ * decoded, and the allowlist below reads them so. A mail's own CSS is never
+ * decoded; lib/style-declarations.ts reads its escapes as the browser does.
+ */
+function decodeCssEscapes(value: string): string {
+  // The one white space a hex escape takes is CSS white space only: a
+  // no-break space after it is part of the text.
+  return value.replace(/\\([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|\\(.)/g, (_full, hex, char) => {
+    const decoded = hex ? codePointText(parseInt(hex, 16)) : (char ?? '');
+    if (CSS_SYNTAX_CHARS.has(decoded)) return `\\${decoded}`;
+    return CSS_SPACE_ESCAPE[decoded] ?? decoded;
+  });
+}
+
+const isCssSpace = (ch: string) => ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
+
+/** `value` without CSS white space at its ends (a no-break space is no white space to CSS). */
+function trimCssSpace(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isCssSpace(value[start])) start++;
+  while (end > start && isCssSpace(value[end - 1])) end--;
+  return value.slice(start, end);
+}
+
+/** A value without a trailing `!important`; read from the end, not with a pattern that rescans white space. */
+function withoutImportant(value: string): string {
+  const trimmed = trimCssSpace(value);
+  return trimmed.toLowerCase().endsWith("!important") ? trimCssSpace(trimmed.slice(0, -"!important".length)) : trimmed;
+}
+
 /** One declaration if its property is allowed and its value is safe, else null. */
 function safeDeclaration(declaration: string, allowed: Set<string>): string | null {
   const colon = declaration.indexOf(":");
   if (colon <= 0) return null;
-  const property = decodeCssEscapes(declaration.slice(0, colon)).trim().toLowerCase();
-  const raw = declaration.slice(colon + 1).trim();
+  const property = trimCssSpace(decodeCssEscapes(declaration.slice(0, colon))).toLowerCase();
+  const raw = trimCssSpace(declaration.slice(colon + 1));
   // Escapes are decoded before the checks (`\75rl(` is `url(`), and the
-  // decoded value is what is kept, so no escape survives to hide one.
-  const value = decodeCssEscapes(raw).replace(/\s*!important\s*$/i, "").trim();
+  // decoded value is what is kept, so no escape survives to hide one. White
+  // space the decoding keeps escaped stays escaped, and BREAKS_OUT drops the
+  // declaration: the browser reads `width:600px\9` as no width at all. In a
+  // font name an escaped space is the same as a plain one, so it is plain.
+  const decoded = decodeCssEscapes(raw);
+  const value = withoutImportant(property === "font-family" ? decoded.replace(/\\(?:20|9|a) /g, " ") : decoded);
   if (!allowed.has(property)) return null;
   if (!value || BREAKS_OUT.test(value) || DANGEROUS_VALUE.test(value)) return null;
   if (styleHasExternalUrl(`${property}: ${value}`)) return null;

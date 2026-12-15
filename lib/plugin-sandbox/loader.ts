@@ -11,20 +11,20 @@ import {
   keyboardHooks, appLifecycleHooks, accountSecurityHooks,
   sidebarAppHooks, avatarHooks, renderHooks, routerHooks,
   messageListTabHooks,
-  removeAllPluginHooks, pluginErrorTracker, setHookDialogGate,
+  removeAllPluginHooks,
 } from '../plugin-hooks';
+import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
-import { downloadManagedBundle, fetchFrameSignature } from './bundle-fetch';
+import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
 import { createBackgroundInstance, forEachInstance, snapshotRegionalSettings, type InitDoneInfo, type RegionalSnapshot } from './host-bridge';
 import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
 import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
-import { cancelPluginDialogs } from './host-api';
-import { hasDialogFor, whenNoDialogFor } from './host-dialog';
+import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { isFillableSlot } from './slot-layout';
@@ -45,6 +45,7 @@ import { isHookHandedOver } from './host-features';
 import { hookArgsFor, hookResultFor } from './hook-payload';
 import { rememberDeclaredHooks } from '../plugin-send-guards';
 import type { SlotName } from '../plugin-types';
+import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '../plugin-types';
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 
@@ -138,9 +139,7 @@ async function getBundleCode(plugin: InstalledPlugin): Promise<{ code: string; h
     throw new Error(`No bundle in storage for plugin "${plugin.id}". Reinstall to populate.`);
   }
 
-  const code = await downloadManagedBundle(plugin.id, plugin.bundleHash, {
-    requireSignature: plugin.tier === 'privileged',
-  });
+  const code = await downloadManagedBundle(plugin);
   const hash = await verifyBundle(code, plugin.bundleHash);
   try {
     await pluginStorage.saveCode(plugin.id, code);
@@ -284,6 +283,15 @@ function stopCancelledStart(pluginId: string, background: { destroy(): void } | 
 }
 
 async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): Promise<void> {
+  // The server's last answer refused it, or this page couldn't check its signature
+  // (plugin-store.ts stopRefusedPlugin, holdUncheckedPlugin).
+  if (plugin.managed && (plugin.refusedByServer || plugin.signatureUnchecked)) {
+    storeAccessor?.setPluginStatus(plugin.id, 'error', plugin.refusedByServer
+      ? PLUGIN_SERVER_REFUSED_ERROR
+      : plugin.signatureUnchecked === 'key-gone' ? PLUGIN_SIGNING_KEY_GONE_ERROR
+        : plugin.signatureUnchecked === 'key-changed' ? PLUGIN_SIGNING_KEY_CHANGED_ERROR : PLUGIN_SIGNATURE_UNCHECKED_ERROR);
+    return;
+  }
   // The device's OS policy. On an instance this is the only gate there is: the
   // instance's server knows nothing of this device's policy.
   if (!pluginMayRunByDesktopPolicy(plugin)) {
@@ -325,20 +333,20 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
     const { code, hash } = await getBundleCode(plugin);
     // A frame on the plugin origin checks the bundle itself before it runs it.
-    const codeSignature = tier === 'privileged' && privilegedFramePlace().kind === 'separate'
-      ? await fetchFrameSignature(plugin.id, plugin.bundleHash)
+    const codeSignatures = tier === 'privileged' && privilegedFramePlace().kind === 'separate'
+      ? await fetchFrameSignatures(plugin.id, plugin.bundleHash)
       : undefined;
     background = createBackgroundInstance({
       plugin,
       code,
-      codeSignature,
+      codeSignatures,
       locale: currentLocale,
       tier,
     });
 
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
-      registerActive({ plugin, code, codeSignature, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
+      registerActive({ plugin, code, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
     }
 
     // Wait for the background runtime to evaluate the bundle, register hooks,
@@ -415,7 +423,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     registerActive({
       plugin,
       code,
-      codeSignature,
+      codeSignatures,
       tier,
       background: bg,
       slotOffers,
@@ -538,18 +546,13 @@ export function unloadSandboxedPlugin(pluginId: string): void {
   closePluginEventStreams(pluginId);
   cancelConnectFor(pluginId);
   try { entry.background.destroy(); } catch { /* ignore */ }
-  cancelPluginDialogs(pluginId);
+  cancelForPlugin(pluginId);
   pluginErrorTracker.reset(pluginId);
   storeAccessor?.setPluginStatus(pluginId, 'disabled');
   console.info(`[plugin-sandbox] "${pluginId}" deactivated`);
 }
 
 // ─── Bulk ─────────────────────────────────────────────────────
-
-export async function activateAllSandboxed(plugins: InstalledPlugin[]): Promise<void> {
-  const enabled = plugins.filter(p => p.enabled && p.status !== 'error');
-  for (const p of enabled) await loadSandboxedPlugin(p);
-}
 
 export function deactivateAllSandboxed(): void {
   // all() returns a fresh array copy, so iterating while unload -> deregister

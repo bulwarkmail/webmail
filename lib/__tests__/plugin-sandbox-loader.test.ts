@@ -33,9 +33,6 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
   })),
   SandboxInstance: class {},
 }));
-vi.mock('../plugin-sandbox/host-api', () => ({
-  cancelPluginDialogs: vi.fn(),
-}));
 vi.mock('../plugin-sandbox/shortcuts', () => ({
   registerShortcuts: (...args: unknown[]) => mocks.registerShortcuts(...args),
 }));
@@ -102,6 +99,29 @@ function lastStatus() {
   return statuses[statuses.length - 1];
 }
 
+// Whatever starts it (the start of the page, the user turning it on), a plugin the server's
+// last answer refused doesn't run until a sync takes it back (plugin-store.ts).
+describe('loadSandboxedPlugin for a plugin the server refused', () => {
+  it('starts nothing, and says why', async () => {
+    mocks.getCode.mockResolvedValue(CODE);
+    await loadSandboxedPlugin(plugin({ refusedByServer: 'the server refuses it' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'server-refused' });
+    expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
+    expect(mocks.getCode).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing this page could not check', async () => {
+    mocks.getCode.mockResolvedValue(CODE);
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'unchecked' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signature-unchecked' });
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-gone' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-gone' });
+    await loadSandboxedPlugin(plugin({ signatureUnchecked: 'key-changed' }));
+    expect(lastStatus()).toMatchObject({ id: 'managed-plugin', status: 'error', error: 'signing-key-changed' });
+    expect(mocks.createBackgroundInstance).not.toHaveBeenCalled();
+  });
+});
+
 describe('loadSandboxedPlugin under the OS policy of the device', () => {
   it('starts nothing the policy refuses: no frame, no download', async () => {
     const { EMPTY_POLICY_LAYERS, resolvePolicies } = await import('../desktop/policy-schema');
@@ -155,9 +175,13 @@ describe('loadSandboxedPlugin when a frame is slow to boot', () => {
   const hung = () => ({ ...fakeBackground(), initPromise: new Promise(() => {}) });
 
   // The bundle check runs on real promises and crypto: wait for the frame
-  // that is due before moving the clock past its timeout.
+  // that is due before moving the clock past its timeout. A clock moved
+  // before the frame exists leaves its timeout unfired and the load hanging,
+  // so the wait is bounded by real time, not by a number of turns.
   const framesStarted = async (count: number) => {
-    for (let i = 0; i < 2000 && mocks.createBackgroundInstance.mock.calls.length < count; i++) {
+    const deadline = performance.now() + 10_000;
+    while (mocks.createBackgroundInstance.mock.calls.length < count) {
+      if (performance.now() > deadline) throw new Error(`frame ${count} did not start`);
       await new Promise((resolve) => setImmediate(resolve));
     }
     await new Promise((resolve) => setImmediate(resolve));
@@ -319,7 +343,7 @@ describe('loadSandboxedPlugin bundle sourcing', () => {
     mocks.getCode.mockResolvedValue(null);
     mocks.downloadManagedBundle.mockResolvedValue(CODE);
     await loadSandboxedPlugin(plugin());
-    expect(mocks.downloadManagedBundle).toHaveBeenCalledWith('managed-plugin', HASH, { requireSignature: false });
+    expect(mocks.downloadManagedBundle).toHaveBeenCalledWith(expect.objectContaining({ id: 'managed-plugin', bundleHash: HASH }));
     expect(mocks.saveCode).toHaveBeenCalledWith('managed-plugin', CODE);
     expect(lastStatus()).toMatchObject({ status: 'running' });
     expect(getActive('managed-plugin')?.code).toBe(CODE);
@@ -356,7 +380,7 @@ describe('loadSandboxedPlugin bundle sourcing', () => {
   it('accepts a managed bundle without a recorded hash (older records)', async () => {
     mocks.downloadManagedBundle.mockResolvedValue(CODE);
     await loadSandboxedPlugin(plugin({ bundleHash: undefined }));
-    expect(mocks.downloadManagedBundle).toHaveBeenCalledWith('managed-plugin', undefined, { requireSignature: false });
+    expect(mocks.downloadManagedBundle).toHaveBeenCalledWith(expect.objectContaining({ id: 'managed-plugin', bundleHash: undefined }));
     expect(lastStatus()).toMatchObject({ status: 'running' });
   });
 
@@ -434,7 +458,8 @@ describe('setSandboxLocale', () => {
 
 describe('failing hooks', () => {
   it('turns a plugin off on its third failure, not its second', async () => {
-    const { emailHooks, pluginErrorTracker } = await import('../plugin-hooks');
+    const { emailHooks } = await import('../plugin-hooks');
+    const { pluginErrorTracker } = await import('../plugin-hook-bus');
     const { setupSandboxAutoDisable } = await import('../plugin-sandbox/loader');
     const markAutoDisabled = vi.fn();
     setSandboxStoreAccessor({ setPluginStatus: () => {}, markAutoDisabled });

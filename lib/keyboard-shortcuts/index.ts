@@ -33,6 +33,8 @@ export const GENERAL_SHORTCUTS: readonly ShortcutEntry[] = [
   { key: "Mod + K", description: "shortcuts.global.global_search", shell: "pro" },
   { key: "Mod + K", description: "command_palette.open", shell: "standard" },
   { key: "?", description: "shortcuts.global.help" },
+  // components/layout/account-shortcuts.tsx (#2021)
+  { key: "Alt + 1 … 9", description: "shortcuts.global.switch_account" },
   { key: "Alt + Shift + A", description: "shortcuts.global.accessibility_panel" },
   // components/ui/toast.tsx (isFocusToastShortcut)
   { key: "Alt + Shift + N", description: "shortcuts.global.focus_notification" },

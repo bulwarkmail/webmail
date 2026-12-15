@@ -1,4 +1,5 @@
-import { useSettingsStore, type KeywordDefinition } from '@/stores/settings-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import type { KeywordDefinition } from '@/stores/settings-keywords';
 import { useSharedTagsStore, type SharedTagsEntry } from '@/stores/shared-tags-store';
 
 /**

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { FilterRule, SieveCapabilities, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
+import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
+import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
 import { parseScript } from '@/lib/sieve/parser';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
@@ -667,7 +668,6 @@ export async function syncVacationWithFilters(
   // audience, or outside it, where it runs for every sender.
   const includes = !!parsed?.includeVacation;
   const narrowed = includes && !!storedAudience && !parsed?.vacationAudienceIdle;
-  const waiting = includes && !!storedAudience && !!parsed?.vacationAudienceIdle;
   // Whether the script written below includes the server's vacation script,
   // and for every sender although an audience is stored.
   let include = enabled;
@@ -681,8 +681,12 @@ export async function syncVacationWithFilters(
     // only must run from the filters script: on its own it answers everyone.
     const tookOver = !!vacationScript?.isActive && !target?.isActive;
     const needsFilters = rules.length > 0 || forwarding || !!nextAudience || serverRules;
-    // The include was written for every sender while the auto-reply was off.
-    if (!changed && !(tookOver && needsFilters) && !waiting) return;
+    // An audience is stored but the include is not under its test: it was
+    // written for every sender, or dropped, while the auto-reply was off. A
+    // server that keeps the filters active beside the auto-reply (and
+    // includes the vacation script itself) would answer everyone.
+    const unnarrowed = !!storedAudience && !narrowed;
+    if (!changed && !(tookOver && needsFilters) && !unnarrowed) return;
   } else {
     // A "vacation" script left over from before Stalwart 1.2 answers while
     // it is the active one: the server switches only its own "managed" off.

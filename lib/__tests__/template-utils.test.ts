@@ -299,6 +299,22 @@ describe('exportTemplates', () => {
   });
 });
 
+describe('parseSyncedTemplates sender', () => {
+  it('keeps a valid shared sender and drops a malformed one', () => {
+    const [good] = parseSyncedTemplates([{
+      ...makeTemplate({ name: 'Team' }),
+      sender: { mode: 'mailbox', email: 'team@example.org' },
+    }])!;
+    expect(good.sender).toEqual({ mode: 'mailbox', email: 'team@example.org' });
+
+    const [bad] = parseSyncedTemplates([{
+      ...makeTemplate({ name: 'Team' }),
+      sender: { mode: 'mailbox', email: 'not an address' },
+    }])!;
+    expect(bad.sender).toBeUndefined();
+  });
+});
+
 describe('importTemplates', () => {
   it('imports valid export data', () => {
     const original = [makeTemplate({ name: 'Test' })];

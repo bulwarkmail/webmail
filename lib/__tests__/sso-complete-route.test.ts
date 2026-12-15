@@ -23,6 +23,9 @@ const cookieStore = {
   getAll: () => [...jar].map(([name, value]) => ({ name, value })),
 };
 vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
+vi.mock('@/lib/admin/config-manager', () => ({
+  configManager: { ensureLoaded: async () => {}, get: (_key: string, fallback?: unknown) => fallback },
+}));
 
 const exchangeCodeForTokens = vi.fn();
 let tokenEndpoint = 'https://idp.example.net/token';
@@ -229,6 +232,16 @@ describe('/api/auth/sso/complete for the desktop app', () => {
   const VERIFIER = 'x'.repeat(50);
   const CHALLENGE = createHash('sha256').update(VERIFIER).digest('base64url');
   const LISTENER = 'http://127.0.0.1:51234/bulwark-desktop/callback';
+
+  // An id token that is no JWT sends the route to the server's session for the
+  // account name (5 s limit). No test here may wait on a real mail.example.org:
+  // where the name resolves and nothing answers, they ran into the limit.
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('no network in this test'); }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('parks the tokens under a code, writes nothing in this browser, and only a confirmed code redeems', async () => {
     exchangeCodeForTokens.mockResolvedValue({ access_token: 'at', refresh_token: 'rt', id_token: 'idt', expires_in: 3600 });

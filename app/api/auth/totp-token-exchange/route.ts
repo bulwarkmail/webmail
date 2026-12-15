@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
-import { loggableError } from '@/lib/oauth/answer-summary';
 import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { readFileEnv } from '@/lib/read-file-env';
@@ -9,7 +8,7 @@ import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
-import { parseJmapServers, findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
+import { findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
@@ -25,6 +24,11 @@ import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
 import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
+import { withoutTrailingSlashes } from '@/lib/http-url';
+import { configuredJmapServerUrl, configuredJmapServers } from '@/lib/stalwart/upstream';
+import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
+import { readJsonBody } from '@/lib/api/json-body';
+import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 
 /**
  * Exchange a password + (optional) TOTP code for OAuth tokens.
@@ -51,12 +55,13 @@ async function attemptLogin(
   clientIp: string,
   rememberMe: boolean,
   typedServer: boolean,
+  extraHeaders: Record<string, string>,
 ): Promise<NextResponse> {
   const base = upstreamUrl.replace(/\/+$/, '');
 
   // Per-server OAuth credentials override the global ones when the requested
   // server entry has its own oauth block configured.
-  const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+  const serverList = configuredJmapServers();
   const entry = findServerById(serverList, serverId);
   const configuredClientId = entry?.oauth?.clientId
     || configManager.get<string>('oauthClientId', '')
@@ -90,6 +95,7 @@ async function attemptLogin(
     // Stalwart 1.0 knows no client by the default name.
     registerUnknownClient: !configuredClientId,
     scope: configuredClientId ? getPasswordLoginScope() : undefined,
+    extraHeaders,
   });
   // Only a rejected password spends the budget. `totp_required` means the
   // password was right and the code is still missing, which every TOTP login
@@ -137,10 +143,6 @@ async function attemptLogin(
   return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream);
 }
 
-function trimUrl(url: string): string {
-  return url.replace(/\/+$/, '');
-}
-
 export async function POST(request: NextRequest) {
   // CSRF gate (GHSA-qvr9-m8cq-7wvg): cookies written here are SameSite=Lax,
   // so a cross-site top-level POST would otherwise reach this handler.
@@ -156,8 +158,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'password_login_disabled' }, { status: 403 });
     }
 
-    const { serverUrl, username, password, totp, slot: bodySlot, server_id: bodyServerId, redirectUri: bodyRedirectUri, rememberMe } =
-      await request.json();
+    const json = await readJsonBody(request);
+    if (json == null) return invalidJsonBody();
+    const { serverUrl, username, password, totp, slot: bodySlot, server_id: bodyServerId, redirectUri: bodyRedirectUri, rememberMe } = json;
 
     if (!serverUrl || !username || !password) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
@@ -173,13 +176,13 @@ export async function POST(request: NextRequest) {
     // JMAP endpoints) do we use the user-supplied URL - and even then it must
     // resolve to a public address. Their password belongs to that server, and
     // the browser goes on to use the token there.
-    const configuredServerUrl =
-      configManager.get<string>('jmapServerUrl', '') ||
-      process.env.JMAP_SERVER_URL ||
-      process.env.NEXT_PUBLIC_JMAP_SERVER_URL ||
-      '';
+    // Unlike pinUpstreamJmapUrl (lib/stalwart/upstream.ts), which the session
+    // and context routes use: an entry picked by id wins, and a URL that
+    // matches nothing signs in at the main server while custom endpoints are
+    // off, instead of being refused.
+    const configuredServerUrl = configuredJmapServerUrl();
     const allowCustomEndpoint = configManager.get<boolean>('allowCustomJmapEndpoint', false);
-    const serverList = parseJmapServers(configManager.get<unknown>('jmapServers', []));
+    const serverList = configuredJmapServers();
 
     let upstreamUrl: string;
     const refusedByDevice = devicePolicyServerRefusal(serverUrl);
@@ -214,6 +217,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'jmap_server_not_configured' }, { status: 500 });
     }
 
+    // Only as an extra account: needs a sign-in to another server here, and
+    // the password check carries the login grant (#1687).
+    const extraAccount = await checkExtraAccountSignIn(upstreamUrl, username, { withGrant: true });
+    if (!extraAccount.ok) return extraAccount.response;
+
     // The redirect URI must be identical in the login and token-exchange steps,
     // and (when require_client_registration is on) registered for the client.
     // Prefer the browser-supplied callback URL the OAuth client already uses;
@@ -221,7 +229,7 @@ export async function POST(request: NextRequest) {
     const redirectUri =
       typeof bodyRedirectUri === 'string' && /^https?:\/\//.test(bodyRedirectUri)
         ? bodyRedirectUri
-        : trimUrl(upstreamUrl);
+        : withoutTrailingSlashes(upstreamUrl);
 
     return await attemptLogin(
       upstreamUrl,
@@ -236,12 +244,12 @@ export async function POST(request: NextRequest) {
       // Clients from before the flag remembered every sign-in.
       rememberMe !== false,
       typedServer,
+      extraAccount.headers,
     );
   } catch (error) {
     // The sign-in limit can't be counted without the shared store: refused.
     if (isStoreUnavailable(error)) return storeUnavailableResponse();
-    logger.error('TOTP login error', { error: loggableError(error) });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return internalServerError('TOTP login error', error);
   }
 }
 

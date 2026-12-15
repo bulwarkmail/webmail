@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { JMAPClient, sendMethodErrors } from '../jmap/client';
+import { JMAPClient } from '../jmap/client';
+import { sendMethodErrors } from '../jmap/email-submission';
 
 // JMAP names a failed method call "error" (RFC 8620 §3.6.2); the client used
 // to test for "<Method>/error", which never matches.

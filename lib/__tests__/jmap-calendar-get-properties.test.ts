@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { JMAPClient } from '../jmap/client';
-import { jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorType } from '../jmap/core/errors';
 import {
   OVERRIDES_WITH_UTC_ERROR,
   asksForOverridesWithUtc,
@@ -114,6 +114,21 @@ describe.each<StalwartVersion>(['0.16', '1.0'])('calendar reads on Stalwart %s',
       ['d', 'single@example.com', { cal: true }],
     ]);
     expect(server.gets()[0].args.properties).toEqual(['id', '@type', 'uid', 'calendarIds', 'due', 'progress', 'percentComplete']);
+  });
+
+  it(`lists the categories of every event, each once, without those of tasks, on Stalwart ${version}`, async () => {
+    server = installStalwartCalendarMock(fetchSpy, {
+      version,
+      objects: {
+        b: { ...SERIES, keywords: { Arbeit: true, Privat: true } },
+        d: { ...SINGLE, keywords: { Privat: true, '': true } },
+        t: { ...TASK, keywords: { Steuer: true } },
+      },
+      occurrences: OCCURRENCES,
+    });
+
+    expect(await client.getCalendarEventKeywords()).toEqual(['Arbeit', 'Privat']);
+    expect(server.gets()[0].args.properties).toEqual(['id', '@type', 'uid', 'calendarIds', 'due', 'progress', 'percentComplete', 'keywords']);
   });
 
   it(`loads tasks on Stalwart ${version}`, async () => {

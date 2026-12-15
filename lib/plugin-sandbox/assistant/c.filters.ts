@@ -18,7 +18,7 @@ import {
 import { insertRuleAtTop, mailboxSievePath } from '../../filters/quick-rules';
 import { isValidSieveHeaderName } from '../../sieve/generator';
 import { KEYWORD_PREFIX, KEYWORD_PREFIX_LEGACY } from '../../thread-utils';
-import { generateUUID } from '../../utils';
+import { generateUUID } from '../../uuid';
 import { isPlainRecord, readId, readObject, readString, sessionClient } from '../host-api-input';
 import { isSharedOut } from '../../mailbox-shared-out';
 import { issueUndoToken, undoAccount, withUndoToken } from './c.undo';
@@ -107,7 +107,8 @@ function readCondition(entry: unknown, method: string, i: number): FilterConditi
   const at = `conditions[${i}]`;
   const c = readObject(entry, method, at, ['field', 'op', 'value', 'headerName']);
   const field = c.field as FilterRuleField;
-  const ops = FILTER_FIELD_OPS[field];
+  // Own keys only: a field named "constructor" is not one.
+  const ops = typeof field === 'string' && Object.hasOwn(FILTER_FIELD_OPS, field) ? FILTER_FIELD_OPS[field] : undefined;
   if (!ops) throw new Error(`${method}: ${at}.field must be one of ${Object.keys(FILTER_FIELD_OPS).join(', ')}`);
   const op = c.op as FilterRuleOp;
   if (!ops.includes(op)) throw new Error(`${method}: ${at}.op for ${field} must be one of ${ops.join(', ')}`);
@@ -218,8 +219,8 @@ export async function doFiltersCreate(pluginId: string, input: unknown): Promise
   try {
     change = await updateAccountFilters(client, accountId, (rules) => insertRuleAtTop(rules, rule));
   } catch (err) {
-    if (err instanceof OpaqueFiltersError) throw new Error(`${method}: the filters were edited by hand; add the rule in Settings > Filters`);
-    if (err instanceof FiltersSaveVetoedError) throw new Error(`${method}: another plugin stopped the change`);
+    if (err instanceof OpaqueFiltersError) throw new Error(`${method}: the filters were edited by hand; add the rule in Settings > Filters`, { cause: err });
+    if (err instanceof FiltersSaveVetoedError) throw new Error(`${method}: another plugin stopped the change`, { cause: err });
     throw err;
   }
   if (!change) throw new Error(`${method}: nothing was written`);
@@ -235,7 +236,7 @@ export async function doFiltersUndo(pluginId: string, token: unknown): Promise<v
     try {
       await restoreAccountFilters(client, change);
     } catch (err) {
-      if (err instanceof FiltersChangedError) throw new Error(`${method}: the filters changed since; change them in Settings > Filters`);
+      if (err instanceof FiltersChangedError) throw new Error(`${method}: the filters changed since; change them in Settings > Filters`, { cause: err });
       throw err;
     }
     refreshFilterStore(client, change.accountId);

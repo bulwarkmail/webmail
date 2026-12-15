@@ -4,7 +4,7 @@
  * resolveExternalLink, where a plugin can stop it or send it elsewhere.
  */
 
-import { isOpenableLinkHref } from '@/lib/email-sanitization';
+import { isOpenableLinkHref } from '@/lib/email-links';
 import { resolveExternalLink } from '@/lib/plugin-hook-result';
 import { requestInternalMailto } from '@/lib/protocol-handlers/mailto';
 import { getDesktopBridge } from './bridge';

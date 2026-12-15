@@ -62,6 +62,16 @@ describe('folder menu on touch', () => {
     fireEvent.click(row('travel').querySelector('[data-testid="folder-row-menu"]')!);
     expect(screen.getByRole('menu')).toBeTruthy();
   });
+
+  // The login's own Scheduled has a menu (Add to Favourites, #2027), so its
+  // ⋮ stands where every other row's does and the counts line up.
+  it('gives the own Scheduled row a ⋮ like the folders around it', () => {
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" showScheduledMailbox scheduledTotal={1} />);
+    const scheduled = row('__scheduled__');
+    expect(scheduled.querySelector('[data-testid="folder-row-menu"]')).not.toBeNull();
+    expect(scheduled.querySelector('[data-testid="folder-row-menu-space"]')).toBeNull();
+    expect(row('travel').querySelector('[data-testid="folder-row-menu-space"]')).toBeNull();
+  });
 });
 
 describe('folder list from the keyboard', () => {

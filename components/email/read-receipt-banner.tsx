@@ -1,5 +1,6 @@
 'use client';
 
+import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
 import { useState } from 'react';
 import { MailCheck, Loader2, CheckCircle, X } from '@/components/icons';
 import { useTranslations } from 'next-intl';
@@ -15,7 +16,8 @@ interface ReadReceiptBannerProps {
 
 export function ReadReceiptBanner({ requestedBy, onSend, onIgnore }: ReadReceiptBannerProps) {
   const t = useTranslations('email_viewer.read_receipt');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const errors = useTranslations('errors');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'unconfirmed'>('idle');
 
   // Matches the host's "External Content" banner row: a round tinted icon chip,
   // a small muted label, a foreground message, and neutral bordered actions.
@@ -54,15 +56,15 @@ export function ReadReceiptBanner({ requestedBy, onSend, onIgnore }: ReadReceipt
               try {
                 await onSend();
                 setState('sent');
-              } catch {
-                setState('idle');
+              } catch (error) {
+                setState(error instanceof SendUnconfirmedError ? 'unconfirmed' : 'idle');
               }
             }}
             disabled={state === 'sending'}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {state === 'sending' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MailCheck className="w-3.5 h-3.5" />}
-            {t('send')}
+            {state === 'unconfirmed' ? errors('retry') : t('send')}
           </button>
           <button
             onClick={onIgnore}

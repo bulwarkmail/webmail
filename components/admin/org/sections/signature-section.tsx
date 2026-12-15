@@ -16,7 +16,7 @@ import {
 } from '@/lib/org-signature';
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { useConfig } from '@/hooks/use-config';
-import { cn } from '@/lib/utils';
+import { cn } from '@/lib/cn';
 import { InheritNote, RestrictionRow } from '../org-page';
 import type { OrgPolicyDraft } from '../use-org-policy-draft';
 import { Term } from '@/components/ui/term';

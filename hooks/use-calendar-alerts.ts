@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { resolveTimeZone } from '@/lib/timezone';
 import { useTaskStore } from '@/stores/task-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useToastStore } from '@/stores/toast-store';
@@ -92,7 +93,8 @@ export function useCalendarAlerts() {
   // The main window rings; a pop-out would ring the same alert again.
   const isAuthenticated = signedIn && !isPopoutWindow() && !fromStore && calendarAllowed;
   const { events, calendars, supportsCalendar } = useCalendarStore();
-  const { calendarNotificationsEnabled, calendarNotificationSound, enableCalendarTasks } = useSettingsStore();
+  const { calendarNotificationsEnabled, calendarNotificationSound, enableCalendarTasks, timeZone } = useSettingsStore();
+  const floatingZone = resolveTimeZone(timeZone);
   const { tasks: storeTasks } = useTaskStore();
   const { acknowledgedAlerts, acknowledgeAlert, cleanupStaleAlerts } = useCalendarNotificationStore();
   const addToast = useToastStore((s) => s.addToast);
@@ -141,7 +143,7 @@ export function useCalendarAlerts() {
       const acknowledgedKeys = new Set(Object.keys(acknowledgedAlerts));
       const allEvents = [...events, ...proactiveEventsRef.current];
       // A minute-tick alone showed reminders up to a minute late.
-      const nextFire = getNextAlertFireTime(allEvents, enableCalendarTasks ? storeTasks : [], calendars, now);
+      const nextFire = getNextAlertFireTime(allEvents, enableCalendarTasks ? storeTasks : [], calendars, now, floatingZone);
       if (nextFire !== null) {
         wakeTimerRef.current = setTimeout(() => checkAlertsRef.current(), Math.min(nextFire - now, MAX_WAKE_DELAY_MS));
       }
@@ -194,7 +196,7 @@ export function useCalendarAlerts() {
 
       // Task alerts
       if (enableCalendarTasks && storeTasks.length > 0) {
-        const pendingTaskAlerts = getPendingTaskAlerts(storeTasks, calendars, acknowledgedKeys, now);
+        const pendingTaskAlerts = getPendingTaskAlerts(storeTasks, calendars, acknowledgedKeys, now, floatingZone);
         for (const taskAlert of pendingTaskAlerts) {
           const key = buildAlertKey(taskAlert.taskId, taskAlert.alertId, taskAlert.fireTimeMs);
           if (shownKeysRef.current.has(key)) continue;
@@ -239,7 +241,7 @@ export function useCalendarAlerts() {
   }, [
     calendarNotificationsEnabled, calendarNotificationSound,
     isAuthenticated, activeAccountId, events, calendars, acknowledgedAlerts,
-    acknowledgeAlert, addToast, t, locale, enableCalendarTasks, storeTasks, tellOutsideTheWindow,
+    acknowledgeAlert, addToast, t, locale, enableCalendarTasks, storeTasks, tellOutsideTheWindow, floatingZone,
   ]);
   checkAlertsRef.current = checkAlerts;
 

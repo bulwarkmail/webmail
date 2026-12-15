@@ -1,15 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { escapeHtml } from "@/lib/html-escape";
 import { useTranslations } from "next-intl";
 import { Paperclip, Download } from "@/components/icons";
 import { saveBlobAs } from "@/lib/download-guard";
-import { emailIframeCsp, sanitizeEmailBodyForIframe, sanitizeEmailHtml } from "@/lib/email-sanitization";
+import { restrictMediaControls } from "@/lib/device-frame";
+import { sanitizeEmailBodyForIframe } from "@/lib/email-sanitization";
+import { attachmentFrameDocument } from "@/lib/attachment-frame-document";
+import { messagePrintHtml } from "@/components/email/message-print-fields";
 import { turnOffLinks, type LinksOffText } from "@/lib/phishing-links";
-import { formatDateTime } from "@/lib/utils";
+import { formatDateTime } from "@/lib/date-format";
 import { stripBidiControls } from "@/lib/bidi";
 import { isFilePreviewable } from "@/lib/file-preview";
-import { useSettingsStore, type TimeFormat } from "@/stores/settings-store";
+import { useSettingsStore } from "@/stores/settings-store";
+import type { TimeFormat } from "@/stores/settings-state";
 import type { MessagePrintFields } from "@/components/email/message-print";
 import { useRemoteContentHeldBackAnywhere } from "@/hooks/use-third-party-mode";
 import { useRemoteContentProxyBase } from "@/hooks/use-remote-content-proxy";
@@ -36,13 +41,12 @@ function formatAddress(a?: { name?: string; address?: string }): string {
   return a.address || a.name || "";
 }
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+// The attachment's account isn't known. Respect every account's restrictions
+// and keep pictures off when the originless preview can't use the proxy (#1021).
+export function usePreviewRemoteContentBlocked() {
+  const held = useRemoteContentHeldBackAnywhere();
+  const proxied = useRemoteContentProxyBase() !== null;
+  return useSettingsStore((state) => state.externalContentPolicy) !== "allow" || held || proxied;
 }
 
 // Renders a .eml attachment like an email: header (from/to/subject/date) + the
@@ -55,34 +59,29 @@ function escapeHtml(s: string): string {
 // can show - often another message: a certified-mail (PEC) envelope wraps the
 // original, and a forwarded PEC wraps that envelope - opens through
 // onOpenAttachment, with download beside it.
-export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff = false }: {
+export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff = false, printOff = false }: {
   message: ParsedEml;
   onOpenAttachment?: (attachment: EmlAttachment) => void;
   /** Attached to a message reported as phishing: links are off. */
   linksOff?: boolean;
   /** A device policy turned downloads off: attachments only preview. */
   downloadsOff?: boolean;
+  /** A device policy turned printing off. */
+  printOff?: boolean;
 }) {
   const t = useTranslations("email_viewer");
   const tPhishing = useTranslations("phishing_report");
-  // Always blocked with no third-party traffic (#903), while an
-  // organisation locks "block" in any signed-in account (the attachment's
-  // account isn't known here), and until the policy is known.
-  const remoteBlockedByOrg = useRemoteContentHeldBackAnywhere();
-  // The fully locked frame has no origin of its own, so it can't load
-  // through this server: with remote content proxied (#1021) it stays off
-  // here rather than coming from the sender.
-  const remoteProxied = useRemoteContentProxyBase() !== null;
-  const blockRemote = useSettingsStore((state) => state.externalContentPolicy) !== "allow" || remoteBlockedByOrg || remoteProxied;
+  const blockRemote = usePreviewRemoteContentBlocked();
   const tFiles = useTranslations("files");
   const timeFormat = useSettingsStore((state) => state.timeFormat);
 
   // dir="auto" on a wrapper we control lets the first strong character pick
   // the direction, matching the main viewer.
+  const clean = message.html ? restrictMediaControls(sanitizeEmailBodyForIframe(message.html, blockRemote).html, downloadsOff) : "";
   const body = message.html
     ? `<div dir="auto">${linksOff
-      ? turnOffLinks(sanitizeEmailBodyForIframe(message.html, blockRemote).html, { title: tPhishing("link_off"), note: tPhishing("link_off_note") })
-      : sanitizeEmailBodyForIframe(message.html, blockRemote).html}</div>`
+      ? turnOffLinks(clean, { title: tPhishing("link_off"), note: tPhishing("link_off_note") })
+      : clean}</div>`
     : message.text
       ? `<div dir="auto" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:8px">${escapeHtml(message.text)}</div>`
       : "";
@@ -90,9 +89,7 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
   // default under an HTML one.
   const bodyStyle = `<style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:0.9375rem;line-height:1.6;color:#1a1a1a}</style>`;
   // The strict CSP is the network backstop for whatever the DOM walk misses.
-  const bodyDoc = body
-    ? `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${emailIframeCsp(blockRemote)}"><meta name="referrer" content="no-referrer">${bodyStyle}</head><body>${body}</body></html>`
-    : "";
+  const bodyDoc = body ? attachmentFrameDocument(body, blockRemote, { noPrint: printOff, noDownloads: downloadsOff }, bodyStyle) : "";
 
   // Every part is listed: this preview can't show cid: images in the body.
   const attachments = message.attachments ?? [];
@@ -226,6 +223,7 @@ export function EmlPreview({ message, onOpenAttachment, linksOff, downloadsOff =
  * (message-print-fields.ts). Text fields are unescaped.
  */
 export function emlPrintFields(message: ParsedEml, options: {
+  blockRemote: boolean;
   /** What the preview's header calls a message without a subject. */
   fallbackSubject: string;
   unknownSender: string;
@@ -233,7 +231,7 @@ export function emlPrintFields(message: ParsedEml, options: {
   /** Attached to a message reported as phishing: its links are off. */
   linksOff?: LinksOffText;
 }): MessagePrintFields {
-  const html = message.html ? sanitizeEmailHtml(message.html) : null;
+  const html = message.html ? messagePrintHtml(sanitizeEmailBodyForIframe(message.html, options.blockRemote).html) : null;
   const plain = html === null;
   const bodyHtml = html !== null
     ? (options.linksOff ? turnOffLinks(html, options.linksOff) : html)

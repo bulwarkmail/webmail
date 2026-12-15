@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type WheelEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Mail, Calendar, ListTodo, BookUser, HardDrive, Settings, PenSquare, MailOpen, Folder, Search, X, type AppIcon } from "@/components/icons";
-import { cn } from "@/lib/utils";
+import { Mail, Calendar, Users, Settings, PenSquare, MailOpen, Folder, Search, X, type AppIcon, ListCheck } from "@/components/icons";
+import { cn } from "@/lib/cn";
 import { useRestoredTabTitles } from "@/hooks/use-restored-tab-titles";
 import { useProTabStore, type ProTab, type ProTabKind, type ProPaneId } from "@/stores/pro-tab-store";
 import { EMAIL_SOURCES_DRAG_MIME, parseEmailSourcesPayload, type EmailDragSource } from "@/lib/email-drag-payload";
@@ -38,9 +38,9 @@ interface ProTabBarProps {
 const TAB_ICONS: Record<ProTabKind, AppIcon> = {
   mail: Mail,
   calendar: Calendar,
-  tasks: ListTodo,
-  contacts: BookUser,
-  files: HardDrive,
+  tasks: ListCheck,
+  contacts: Users,
+  files: Folder,
   settings: Settings,
   compose: PenSquare,
   email: MailOpen,
@@ -97,6 +97,9 @@ export function ProTabBar({
     ro.observe(strip);
     return () => ro.disconnect();
   }, [activeTabId, tabCount]);
+  useEffect(() => () => {
+    if (dragLeaveTimer.current !== null) window.clearTimeout(dragLeaveTimer.current);
+  }, []);
 
   // The strip draws no scrollbar: an ordinary mouse wheel moves along it.
   const handleStripWheel = (e: WheelEvent<HTMLDivElement>) => {

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { filterTasksByCalendars, groupTasksByDueDay, taskDueDayKey } from '../calendar-tasks';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { useSettingsStore } from '@/stores/settings-store';
+import { filterTasksByCalendars, groupTasksByDueDay, taskDueDayKey, taskDueDisplayDate } from '../calendar-tasks';
 import type { CalendarTask } from '@/lib/jmap/types';
 
 // #1107: the month, week and day views place tasks on their due day and
@@ -117,5 +118,159 @@ describe('groupTasksByDueDay', () => {
   it('is empty for no tasks', () => {
     expect(groupTasksByDueDay(undefined).size).toBe(0);
     expect(groupTasksByDueDay([]).size).toBe(0);
+  });
+});
+
+describe('task due time zones', () => {
+  const previousTimeZone = useSettingsStore.getState().timeZone;
+
+  beforeEach(() => {
+    useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
+  });
+
+  afterEach(() => {
+    useSettingsStore.setState({ timeZone: previousTimeZone });
+  });
+
+  it.each([
+    ['2027-01-15T14:00:00', 'Etc/UTC'],
+    ['2027-07-15T13:00:00', 'Etc/UTC'],
+    ['2026-12-13T15:00:00', 'Europe/Berlin'],
+    ['2027-07-15T15:00:00', null],
+  ])('displays %s in %s at 15:00', (due, timeZone) => {
+    const display = taskDueDisplayDate(makeTask('timed', {
+      due,
+      timeZone,
+      showWithoutTime: false,
+    }));
+
+    expect(display?.getHours()).toBe(15);
+    expect(display?.getMinutes()).toBe(0);
+  });
+
+  it('places a UTC task on its local due day in summer', () => {
+    expect(taskDueDayKey(makeTask('utc-summer', {
+      due: '2027-07-15T23:30:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    }))).toBe('2027-07-16');
+  });
+
+  it('places a UTC task on its local due day in winter', () => {
+    expect(taskDueDayKey(makeTask('utc-winter', {
+      due: '2027-01-15T23:30:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    }))).toBe('2027-01-16');
+  });
+
+  it('preserves the due day of a floating task', () => {
+    expect(taskDueDayKey(makeTask('floating', {
+      due: '2027-07-15T23:30:00',
+      timeZone: null,
+      showWithoutTime: false,
+    }))).toBe('2027-07-15');
+  });
+
+  it('preserves the date of an untimed task', () => {
+    expect(taskDueDayKey(makeTask('all-day', {
+      due: '2027-07-15T00:00:00',
+      timeZone: 'Asia/Tokyo',
+      showWithoutTime: true,
+    }))).toBe('2027-07-15');
+  });
+
+  it('orders timed tasks by their actual due time', () => {
+    const map = groupTasksByDueDay([
+      makeTask('later', {
+        due: '2027-07-15T13:00:00',
+        timeZone: 'Etc/UTC',
+        showWithoutTime: false,
+      }),
+      makeTask('earlier', {
+        due: '2027-07-15T14:00:00',
+        timeZone: 'Europe/Berlin',
+        showWithoutTime: false,
+      }),
+    ]);
+
+    expect(map.get('2027-07-15')?.map(t => t.id))
+      .toEqual(['earlier', 'later']);
+  });
+});
+
+describe('explicit task display time zone', () => {
+  it.each([
+    '2027-01-15T14:00:00',
+    '2027-07-15T13:00:00',
+  ])('converts %s to the requested display zone', (due) => {
+    const task = makeTask('zoned', {
+      due,
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    });
+
+    expect(taskDueDisplayDate(task, 'Europe/Berlin')?.getHours())
+      .toBe(15);
+
+    expect(taskDueDisplayDate(task, 'America/New_York')?.getHours())
+      .toBe(9);
+  });
+
+  it('groups the same task on different days in different display zones', () => {
+    const tasks = [makeTask('zoned', {
+      due: '2027-07-15T23:30:00',
+      timeZone: 'Etc/UTC',
+      showWithoutTime: false,
+    })];
+
+    const berlin = groupTasksByDueDay(
+      tasks, undefined, 'display', 'Europe/Berlin',
+    );
+
+    const newYork = groupTasksByDueDay(
+      tasks, undefined, 'display', 'America/New_York',
+    );
+
+    expect([...berlin.keys()]).toEqual(['2027-07-16']);
+    expect([...newYork.keys()]).toEqual(['2027-07-15']);
+
+    expect(tasks[0].due).toBe('2027-07-15T23:30:00');
+    expect(tasks[0].timeZone).toBe('Etc/UTC');
+  });
+
+  it('preserves floating wall-clock times across display zones', () => {
+    const task = makeTask('floating', {
+      due: '2027-07-15T15:00:00',
+      timeZone: null,
+      showWithoutTime: false,
+    });
+
+    for (const zone of ['UTC', 'Europe/Berlin', 'America/New_York']) {
+      expect(taskDueDisplayDate(task, zone)?.getHours()).toBe(15);
+      expect(taskDueDayKey(task, zone)).toBe('2027-07-15');
+    }
+  });
+
+  it('sorts midnight as a timed task after untimed tasks', () => {
+    const tasks = [
+      makeTask('midnight', {
+        title: 'A',
+        due: '2027-07-15T00:00:00',
+        showWithoutTime: false,
+      }),
+      makeTask('untimed', {
+        title: 'Z',
+        due: '2027-07-15',
+        showWithoutTime: true,
+      }),
+    ];
+
+    const map = groupTasksByDueDay(
+      tasks, undefined, 'display', 'Europe/Berlin',
+    );
+
+    expect(map.get('2027-07-15')?.map(task => task.id))
+      .toEqual(['untimed', 'midnight']);
   });
 });

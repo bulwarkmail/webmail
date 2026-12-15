@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { JMAPClient } from '../jmap/client';
+import { JMAPClient, clientHostOf } from '../jmap/client';
+import { FileSteps } from '../jmap/files';
 import type { FileNodeListings } from '../jmap/client-interface';
-import { jmapErrorProperties, jmapErrorType } from '../jmap/jmap-error';
+import { jmapErrorProperties, jmapErrorType } from '../jmap/core/errors';
 import { fileErrorKind, isPartialCopy } from '../file-errors';
 
 type Call = [string, Record<string, unknown>, string];
@@ -50,7 +51,9 @@ function makeClient(nodes: Record<string, Array<Record<string, unknown>>>, optio
       accounts: { me: { accountCapabilities: fileCap, isPersonal: true }, grp: { accountCapabilities: sharedCap, isPersonal: false } },
     },
   });
-  vi.spyOn(client as unknown as { getFilesCapableAccountIds: () => string[] }, 'getFilesCapableAccountIds')
+  // The file module's own step, stubbed on a module over this client.
+  const files = new FileSteps(clientHostOf(client));
+  vi.spyOn(files, 'getFilesCapableAccountIds')
     .mockReturnValue(['me', 'grp']);
   const calls: Call[] = [];
   let seq = 0;
@@ -106,7 +109,7 @@ function makeClient(nodes: Record<string, Array<Record<string, unknown>>>, optio
       }
       throw new Error(`unexpected ${method}`);
     });
-  return { client, calls, parents };
+  return { client: files, calls, parents };
 }
 
 const sets = (calls: Call[]) => calls.filter(([m]) => m === 'FileNode/set').map(([, a]) => a);

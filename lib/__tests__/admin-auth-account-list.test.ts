@@ -145,7 +145,9 @@ describe('admin auth route - listed admin accounts', () => {
     const login = await callPost({ stalwartAuth: true });
     expect(login.status).toBe(200);
     expect(setAdminSessionCookie).toHaveBeenCalledTimes(1);
-    expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart', via: 'account_list' }, '127.0.0.1');
+    const admin = { via: 'account_list', name: 'alice@example.com' };
+    expect(setAdminSessionCookie.mock.calls[0][1]).toMatchObject(admin);
+    expect(auditLog).toHaveBeenCalledWith('admin.login', { method: 'stalwart', via: 'account_list' }, '127.0.0.1', admin);
   });
 
   it('password: shows the shield but refuses the password-free sign-in', async () => {
@@ -201,6 +203,14 @@ describe('admin auth route - listed admin accounts', () => {
     state.config.adminAccounts = [{ serverUrl: MAIL, account: 'alice@example.com' }];
     const { body } = await callGet();
     expect(body).toMatchObject({ stalwartAdmin: true });
+  });
+
+  it('names the session after what the mail server reports, not what the cookie claims', async () => {
+    creds.username = 'boss@example.com';
+    const login = await callPost({ stalwartAuth: true });
+    expect(login.status).toBe(200);
+    expect(setAdminSessionCookie.mock.calls[0][1]).toMatchObject({ name: 'alice@example.com' });
+    expect(auditLog.mock.calls[0][3]).toMatchObject({ name: 'alice@example.com' });
   });
 
   it('does not trust the username the cookie claims', async () => {

@@ -16,10 +16,13 @@ vi.mock('@/lib/offline/offline-mode', async (importOriginal) => ({
   disableOffline: offline.disableOffline,
   unsentCount: offline.unsentCount,
   chooseScope: offline.chooseScope,
-  requestPersistence: offline.requestPersistence,
   dismissAreaConflict: offline.dismissAreaConflict,
-  readPersistence: vi.fn(async () => 'refused'),
   refreshUsage: vi.fn(async () => {}),
+}));
+vi.mock('@/lib/offline/storage-health', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/offline/storage-health')>()),
+  requestPersistence: offline.requestPersistence,
+  readPersistence: vi.fn(async () => 'refused'),
 }));
 
 import { OfflineSettings } from '../offline-settings';

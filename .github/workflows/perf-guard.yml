@@ -6,13 +6,21 @@ name: "CI: Perf guard"
 # not drift with runner load, so a failure means the code does more work.
 
 on:
+  # Branches get their run from the pull request, so they don't run twice.
   push:
+    branches: [main]
   pull_request:
 
 # The job builds and runs the checked-out code; a compromised step must not
 # hold a token that can write to the repository.
 permissions:
   contents: read
+
+# A newer push to a pull request replaces its run. Runs on main all finish,
+# so every main commit gets a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   perf-guard:
@@ -24,7 +32,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -65,3 +73,12 @@ jobs:
         env:
           CI: "true"
         run: npm run test:boot-skeleton-guard
+
+      # lib/pqc in Chromium, which has X-Wing, ML-DSA-65 and Ed25519 natively:
+      # the standards' vectors, native against noble both ways, and the window
+      # handover between this build and the one before X-Wing. No server.
+      - name: Run post-quantum browser check
+        if: success() || failure()
+        env:
+          CI: "true"
+        run: npm run test:pqc-browser

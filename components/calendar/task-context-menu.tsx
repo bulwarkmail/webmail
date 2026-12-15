@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { addDays, format, nextMonday, parseISO } from "date-fns";
+import { addDays, format, nextMonday } from "date-fns";
 import {
   ContextMenu,
   ContextMenuCheckItem,
@@ -9,8 +9,15 @@ import {
   ContextMenuSeparator,
   ContextMenuSubMenu,
 } from "@/components/ui/context-menu";
-import { Briefcase, Calendar as CalendarIcon, CalendarDays, CalendarEvent, CalendarX, Check, Eye, FolderInput, RotateCcw, Subtask, Sun, Trash2 } from "@/components/icons";
-import { displayNow } from "@/lib/timezone";
+import { Calendar as CalendarIcon, CalendarDue, CalendarX, Check, Eye, FolderInput, RotateCcw, Subtask, Sun, Trash2, CalendarDot, CalendarWeek } from "@/components/icons";
+import {
+  displayNow,
+  getEffectiveTimeZone,
+  isValidTimeZone,
+  moveLocalDateTime,
+} from "@/lib/timezone";
+import { taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { isRecurringTask } from "@/lib/calendar-task-scope";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 
@@ -21,11 +28,25 @@ export type TaskDueChoice = "today" | "tomorrow" | "next-week" | "none";
  * The task's new `due` and `showWithoutTime` for a choice, from today in the display time
  * zone. A task with a time keeps its time on the new day.
  */
-export function dueFor(task: Pick<CalendarTask, "due" | "showWithoutTime">, choice: TaskDueChoice, now: Date = displayNow()): Pick<CalendarTask, "due" | "showWithoutTime"> {
+export function dueFor(task: Pick<CalendarTask, "due" | "showWithoutTime"> & Partial<Pick<CalendarTask, "timeZone">>, choice: TaskDueChoice, now: Date = displayNow()): Pick<CalendarTask, "due" | "showWithoutTime"> {
   if (choice === "none") return { due: null, showWithoutTime: task.showWithoutTime };
   const day = choice === "today" ? now : choice === "tomorrow" ? addDays(now, 1) : nextMonday(now);
   const date = format(day, "yyyy-MM-dd");
-  if (task.due && !task.showWithoutTime) return { due: `${date}T${format(parseISO(task.due), "HH:mm")}:00`, showWithoutTime: false };
+  if (task.due && !task.showWithoutTime) {
+    const display = taskDueDisplayDate({
+      ...task,
+      timeZone: task.timeZone ?? null,
+    });
+
+    if (display) {
+      const localDue = `${date}T${format(display, "HH:mm")}:00`;
+      const due = isValidTimeZone(task.timeZone)
+        ? moveLocalDateTime(localDue, getEffectiveTimeZone(), task.timeZone)
+        : localDue;
+
+      return { due, showWithoutTime: false };
+    }
+  }
   return { due: date, showWithoutTime: true };
 }
 
@@ -67,11 +88,11 @@ export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOp
       <ContextMenuItem icon={done ? RotateCcw : Check} label={done ? t("tasks.mark_incomplete") : t("tasks.mark_complete")} onClick={handle(onToggleComplete)} testId="task-menu-toggle" />
       {onAddSubtask && <ContextMenuItem icon={Subtask} label={t("tasks.add_subtask")} onClick={handle(onAddSubtask)} testId="task-menu-add-subtask" />}
       {onSetDue && (
-        <ContextMenuSubMenu icon={CalendarDays} label={t("tasks.due_date")} testId="task-menu-due">
-          <ContextMenuItem icon={CalendarEvent} label={t("tasks.due_today")} onClick={handle(() => onSetDue("today"))} />
+        <ContextMenuSubMenu icon={CalendarDue} label={t("tasks.due_date")} testId="task-menu-due">
+          <ContextMenuItem icon={CalendarDot} label={t("tasks.due_today")} onClick={handle(() => onSetDue("today"))} />
           <ContextMenuItem icon={Sun} label={t("tasks.due_tomorrow")} onClick={handle(() => onSetDue("tomorrow"))} />
-          <ContextMenuItem icon={Briefcase} label={tPc("due_next_week")} onClick={handle(() => onSetDue("next-week"))} />
-          {task.due && <ContextMenuItem icon={CalendarX} label={tPc("due_none")} onClick={handle(() => onSetDue("none"))} />}
+          <ContextMenuItem icon={CalendarWeek} label={tPc("due_next_week")} onClick={handle(() => onSetDue("next-week"))} />
+          {task.due && !isRecurringTask(task) && <ContextMenuItem icon={CalendarX} label={tPc("due_none")} onClick={handle(() => onSetDue("none"))} />}
           <ContextMenuSeparator />
           <ContextMenuItem icon={CalendarIcon} label={tPc("due_pick")} onClick={handle(onOpen)} />
         </ContextMenuSubMenu>

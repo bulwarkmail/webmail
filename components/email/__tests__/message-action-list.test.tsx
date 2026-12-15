@@ -404,6 +404,48 @@ describe('Delete conversation', () => {
   });
 });
 
+// The reader's ⋮ moves the whole conversation, right under Move.
+describe('Move conversation', () => {
+  const entries = (onMoveConversation?: () => void) => {
+    const { result } = renderHook(() => useMessageActionList({ email, currentMailboxRole: 'inbox', canMove: true, onMoveConversation }));
+    return result.current;
+  };
+
+  it('follows Move and runs the handler', () => {
+    const onMoveConversation = vi.fn();
+    const list = entries(onMoveConversation);
+    const keys = list.map((entry) => (entry.kind === 'separator' ? null : entry.key));
+    expect(keys.indexOf('move_conversation')).toBe(keys.indexOf('move') + 1);
+    const entry = list.find((e) => e.kind === 'item' && e.key === 'move_conversation');
+    expect(entry?.kind === 'item' && entry.label).toBe('move_conversation');
+    if (entry?.kind === 'item') entry.run();
+    expect(onMoveConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not offered without a handler', () => {
+    expect(entries().some((e) => e.kind === 'item' && e.key === 'move_conversation')).toBe(false);
+  });
+
+  it("is in the reader's ⋮ on a desktop", () => {
+    const onMoveConversation = vi.fn();
+    renderViewer({ onMoveConversation });
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    const menu = screen.getByRole('menu', { name: 'more_actions' });
+    fireEvent.click(within(menu).getByTestId('ctx-move-conversation'));
+    expect(onMoveConversation).toHaveBeenCalledTimes(1);
+  });
+
+  it("is in the phone's More panel", () => {
+    device.isMobile = true;
+    const onMoveConversation = vi.fn();
+    renderViewer({ onMoveConversation });
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    const panel = screen.getByRole('menu', { name: 'more_actions' });
+    fireEvent.click(within(panel).getByTestId('panel-move_conversation'));
+    expect(onMoveConversation).toHaveBeenCalledTimes(1);
+  });
+});
+
 // Save as template from a message: the menus ask; the host in the layout reads it.
 describe('Save as template', () => {
   const entryOf = (message: Email) => {

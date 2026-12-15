@@ -1,0 +1,339 @@
+// What a plugin shows and opens in the app: toasts and notices, dialogs,
+// buttons and entries the host draws for it, its pages and panels, links,
+// printouts, files to preview or download, and the views it may move the
+// tab to.
+
+import type { InstalledPlugin } from '../plugin-types';
+import type { ApiCallContext, ApiMethods } from './api-method';
+import { downloadAllowed, saveBlobAs } from '../download-guard';
+import '../device-policy';
+import { getPathPrefix } from '../browser-navigation';
+import { isPluginSignIn } from '../plugin-oauth';
+import { openPluginSignInInApp } from '../desktop/browser-sign-in';
+import { linkCheckActive, normaliseLinkHref, resolveExternalLink } from '../plugin-hook-result';
+import { openCheckedLink } from '../sidebar-app-links';
+import { mayOfferSlot, pluginHasPermission } from './permissions';
+import { checkActions, isActionSurface, setPluginActions } from './actions';
+import { checkDayLabels, setDayLabels } from './day-labels';
+import { registerPrintTheme, unregisterPrintTheme } from './print-themes';
+import { refreshRowBadges } from './row-badges';
+import { checkListFilters, setPluginListFilters } from './list-filters';
+import { checkPages, setPluginPageBadge, setPluginPages } from './pages';
+import { rememberPages } from './remembered-pages';
+import { dismissPluginToast, showPluginProgressToast, showPluginToast } from './host-api-toasts';
+import { awaitDialog, awaitPrompt, awaitCustomDialog, type PromptField } from './host-dialog';
+import { frameAnchor, rectAnchor, triggerAnchor, type AnchorRect } from './dialog-anchor';
+import { setSectionTitle } from './section-titles';
+import { setSidePanel } from './side-panels';
+import { closeNotice, showNotice } from './notices';
+import { requestPanel } from './panel-requests';
+import { requestPageNavigation } from './page-navigation';
+import { requestCalendarView } from './calendar-navigation';
+import { requestOpenEmail } from './open-email';
+import { doUiPrint } from './host-api-print';
+import { doUiOpenFile } from './host-api-file-viewer';
+import { doNotificationsShow } from './host-api-notify';
+
+// ─── Files the plugin made (not the user's files or attachments) ─────
+
+// File types a plugin may not hand the user: what runs, installs, mounts or
+// changes the system when opened (programs, scripts, installers, shortcuts,
+// disk images, registry files, Office files with macros), and documents a
+// browser opens as an active page.
+export const BLOCKED_DOWNLOAD_EXTENSIONS: ReadonlySet<string> = new Set([
+  // Windows programs, installers and system files
+  'exe', 'msi', 'msp', 'mst', 'msu', 'cab', 'com', 'scr', 'pif', 'cpl', 'msc', 'dll', 'sys', 'drv', 'ocx', 'gadget', 'inf', 'reg',
+  'msix', 'msixbundle', 'appx', 'appxbundle', 'appinstaller', 'application', 'appref-ms', 'xbap', 'diagcab', 'diagpkg', 'chm', 'hlp',
+  'vsto', 'vsix', 'wsb', 'rdp', 'theme', 'themepack', 'deskthemepack', 'grp', 'cnt', 'jse',
+  // Scripts
+  'bat', 'cmd', 'ps1', 'ps1xml', 'ps2', 'ps2xml', 'psc1', 'psc2', 'psd1', 'psm1', 'msh', 'msh1', 'msh2', 'mshxml', 'msh1xml', 'msh2xml',
+  'vb', 'vbs', 'vbe', 'js', 'mjs',
+  'wsf', 'wsc', 'wsh', 'ws', 'hta', 'sct', 'jar', 'jnlp', 'sh', 'bash', 'zsh', 'csh', 'ksh', 'command', 'tool', 'py', 'pyw', 'pl', 'rb',
+  // Shortcuts and shell locations
+  'lnk', 'url', 'scf', 'shb', 'shs', 'website', 'library-ms', 'searchconnector-ms', 'settingcontent-ms', 'desktop', 'webloc', 'inetloc', 'fileloc',
+  // Disk images and virtual disks, mounted on open
+  'iso', 'img', 'vhd', 'vhdx', 'udf', 'dmg', 'sparseimage', 'sparsebundle',
+  // Other systems' installers and packages
+  'app', 'pkg', 'mpkg', 'mobileconfig', 'terminal', 'workflow', 'scpt', 'deb', 'rpm', 'apk', 'appimage', 'run', 'xpi', 'crx',
+  // Office files with macros or code, Office add-ins, web queries, OneNote packages and databases
+  'docm', 'dotm', 'xlsm', 'xltm', 'xlam', 'xll', 'xlsb', 'xlm', 'slk', 'iqy', 'pptm', 'potm', 'ppam', 'ppsm', 'sldm',
+  'one', 'onepkg', 'mdb', 'mde', 'accdb', 'accde', 'accdr', 'accdt', 'ade', 'adp', 'mda', 'mdw', 'mdt',
+  // Active pages
+  'html', 'htm', 'xhtml', 'shtml', 'svg', 'svgz', 'mhtml', 'mht', 'xml', 'xsl',
+]);
+const BLOCKED_DOWNLOAD_TYPES = /^(text\/html|application\/xhtml|image\/svg|application\/(x-)?javascript|text\/javascript|application\/x-msdownload|application\/xml|text\/xml)/i;
+
+/** A file name that can't carry a path, control characters or a hidden extension. */
+export function safeDownloadName(name: unknown): string {
+  const raw = typeof name === 'string' ? name : '';
+  const cleaned = raw
+    // eslint-disable-next-line no-control-regex -- removing control characters is the point
+    .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120);
+  return cleaned || 'download';
+}
+
+async function downloadFile(args: { content: string | ArrayBuffer | Uint8Array; filename: string; contentType?: string }): Promise<void> {
+  const { content } = args;
+  const filename = safeDownloadName(args.filename);
+  const contentType = typeof args.contentType === 'string' && args.contentType ? args.contentType : 'application/octet-stream';
+  const ext = filename.includes('.') ? filename.slice(filename.lastIndexOf('.') + 1).toLowerCase() : '';
+  if (BLOCKED_DOWNLOAD_EXTENSIONS.has(ext) || BLOCKED_DOWNLOAD_TYPES.test(contentType)) {
+    throw new Error(`ui.downloadFile: ${ext ? `.${ext} files` : contentType} can't be downloaded from a plugin`);
+  }
+  if (typeof content !== 'string' && !(content instanceof ArrayBuffer) && !(content instanceof Uint8Array)) {
+    throw new Error('ui.downloadFile: content must be a string or bytes');
+  }
+  // A plugin that can read attachments or raw mail could hand them out
+  // here: refused while any signed-in account's device policy turns
+  // downloads or export off (Organisation > Devices).
+  if (!downloadAllowed('attachment') || !downloadAllowed('export')) {
+    throw new Error('ui.downloadFile: downloads are turned off by the organisation');
+  }
+  // Revoking at once can cancel the download in some browsers (saveBlobAs waits a minute).
+  saveBlobAs(new Blob([content as BlobPart], { type: contentType }), filename, { kind: 'attachment' });
+}
+
+// ─── Dialogs ──────────────────────────────────────────────────
+
+// The dialogs take text only where they expect text (anything else gets the
+// default); host-dialog.ts cuts the lengths, the number of prompt fields and
+// the width before the dialog is queued.
+
+function confirmDialog(plugin: InstalledPlugin, args: unknown[]): Promise<boolean> {
+  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; danger?: boolean };
+  return awaitDialog({
+    pluginId: plugin.id,
+    kind: 'confirm',
+    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Confirm'),
+    message: typeof opts.message === 'string' ? opts.message : '',
+    confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
+    cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
+    danger: !!opts.danger,
+  });
+}
+
+async function alertDialog(plugin: InstalledPlugin, args: unknown[]): Promise<void> {
+  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown };
+  await awaitDialog({
+    pluginId: plugin.id,
+    kind: 'alert',
+    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Notice'),
+    message: typeof opts.message === 'string' ? opts.message : '',
+    confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
+  });
+}
+
+function promptDialog(plugin: InstalledPlugin, args: unknown[]): Promise<Record<string, string> | null> {
+  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; fields?: unknown };
+  // A field needs a name; only the known parts of it are kept.
+  const fields: PromptField[] = Array.isArray(opts.fields)
+    ? opts.fields
+        .filter((f): f is Record<string, unknown> => !!f && typeof f === 'object' && typeof (f as { name?: unknown }).name === 'string')
+        .map((f) => ({
+          name: f.name as string,
+          label: typeof f.label === 'string' ? f.label : '',
+          type: f.type === 'password' ? 'password' : 'text',
+          placeholder: typeof f.placeholder === 'string' ? f.placeholder : undefined,
+          required: !!f.required,
+        }))
+    : [];
+  return awaitPrompt({
+    pluginId: plugin.id,
+    kind: 'prompt',
+    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Enter details'),
+    message: typeof opts.message === 'string' ? opts.message : '',
+    confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
+    cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
+    fields,
+  });
+}
+
+/**
+ * Where ui.openDialog's popover stands, as the host decides it: `trigger`
+ * beside the last activation, `frame` beside the calling frame (its end
+ * side), a rect below that spot of the calling frame (clamped to it);
+ * none (centred) for anything else or when there is no such place.
+ */
+function dialogAnchor(asked: unknown, frame: Element | undefined): { anchor?: AnchorRect; anchorSide?: 'end' } {
+  if (asked === 'trigger') {
+    const anchor = triggerAnchor();
+    return anchor ? { anchor } : {};
+  }
+  if (asked === 'frame') {
+    const anchor = frameAnchor(frame);
+    return anchor ? { anchor, anchorSide: 'end' } : {};
+  }
+  if (asked && typeof asked === 'object') {
+    const anchor = rectAnchor(asked, frame);
+    return anchor ? { anchor } : {};
+  }
+  return {};
+}
+
+/**
+ * Renders one of THIS plugin's own slots inside PluginDialogHost's real
+ * app-root overlay, instead of a fixed confirm/prompt form - see the
+ * 'plugin-dialog' SlotName / host-dialog.ts comments for why this exists (a
+ * small toolbar/row slot can't show a large custom UI).
+ */
+function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCallContext | undefined): Promise<unknown> {
+  const dialogOpts = (args[0] ?? {}) as { title?: unknown; slot?: string; extraProps?: Record<string, unknown>; width?: number; fill?: boolean; anchor?: unknown };
+  if (!dialogOpts.slot || typeof dialogOpts.slot !== 'string') {
+    throw new Error('ui.openDialog requires a "slot" name');
+  }
+  return awaitCustomDialog({
+    pluginId: plugin.id,
+    title: typeof dialogOpts.title === 'string' ? dialogOpts.title : (plugin.name ?? ''),
+    message: '',
+    slot: dialogOpts.slot,
+    extraProps: (dialogOpts.extraProps && typeof dialogOpts.extraProps === 'object') ? dialogOpts.extraProps : {},
+    width: typeof dialogOpts.width === 'number' ? dialogOpts.width : undefined,
+    ...(dialogOpts.fill === true ? { fill: true } : {}),
+    // `trigger`: next to what the user just clicked, when there was such
+    // a click. `frame`: beside the frame that asked (a rail button), no
+    // click needed. A rect: below that spot of the frame, clamped to it.
+    // The host measures the place; a background frame has none, so the
+    // dialog stays centred. With fill the popover takes the filled
+    // dialog's height.
+    ...dialogAnchor(dialogOpts.anchor, context?.frame === 'slot' ? context.frameElement : undefined),
+  });
+}
+
+// ─── Links ────────────────────────────────────────────────────
+
+async function openExternalUrl(plugin: InstalledPlugin, args: unknown[]): Promise<void> {
+  // Only a call made while the user is acting (a click or key in the app
+  // or a plugin's frame, `navigator.userActivation`) may open an admin
+  // app's pane: the method needs no permission, and the pane replaces the
+  // mail view and sends the app's signed-in frame to the address. Read
+  // now, before the link check's dialog can let it lapse.
+  const activated = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation?.isActive === true;
+  const url = String(args[0] ?? '');
+  // Only http(s) - the sandbox should not be able to navigate the host
+  // anywhere internal, nor open javascript:/data:/file: schemes.
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { throw new Error('ui.openExternalUrl: invalid URL'); }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`ui.openExternalUrl: ${parsed.protocol} not allowed`);
+  }
+  // The plugin's own OAuth sign-in, in the desktop app: in the system browser its
+  // callback page would park the code where this page can't read it.
+  if (isPluginSignIn(parsed, plugin.id, window.location.origin, getPathPrefix()) && await openPluginSignInInApp(parsed.toString())) return;
+  // Other plugins' link checks (onBeforeExternalLink) see it like a
+  // click in a message; the plugin's own handler isn't asked again, so a
+  // link check opens the link after its dialog.
+  const href = parsed.toString();
+  const target = linkCheckActive(plugin.id)
+    ? await resolveExternalLink({ href, target: '_blank' }, { skipPluginId: plugin.id })
+    : normaliseLinkHref(href);
+  // A link to an admin inline app (a chat's direct message) opens that
+  // app in its pane at that address, as the same link in a mail does.
+  // Else always a new tab; plugins must not be able to navigate the
+  // host window (_self/_top/_parent) to an attacker-controlled origin.
+  if (target) openCheckedLink(target, activated);
+}
+
+// ─── What the host draws for the plugin ───────────────────────
+
+function setActions(plugin: InstalledPlugin, args: unknown[]): void {
+  const surface = args[0];
+  if (typeof surface !== 'string' || !isActionSurface(surface)) throw new Error(`"${String(surface)}" is not a surface that takes actions`);
+  if (!mayOfferSlot(plugin, surface)) throw new Error(`Plugin "${plugin.id}" may not add actions to "${surface}"`);
+  const actions = checkActions(args[1]);
+  // Only a plugin that can sign or encrypt may say an entry does; a
+  // false claim would only pause proofreading, but keep the signal honest.
+  if (actions.some((a) => a.protects) && !pluginHasPermission(plugin, 'crypto:full') && !pluginHasPermission(plugin, 'email:raw-send')) {
+    throw new Error('protects needs the crypto:full or email:raw-send permission');
+  }
+  setPluginActions(plugin.id, plugin.name, surface, actions);
+}
+
+function setPanel(plugin: InstalledPlugin, args: unknown[]): unknown {
+  const slot = args[0];
+  if (typeof slot !== 'string' || !mayOfferSlot(plugin, slot)) throw new Error(`Plugin "${plugin.id}" may not open the panel "${String(slot)}"`);
+  return requestPanel(plugin.id, slot, args[1], args[2]);
+}
+
+export const UI_METHODS: ApiMethods = {
+  // Toasts need no permission: anyone can show one.
+  'toast.success': { permission: null, run: (plugin, args) => { showPluginToast(plugin, 'success', args[0]); } },
+  'toast.error': { permission: null, run: (plugin, args) => { showPluginToast(plugin, 'error', args[0]); } },
+  'toast.info': { permission: null, run: (plugin, args) => { showPluginToast(plugin, 'info', args[0]); } },
+  'toast.warning': { permission: null, run: (plugin, args) => { showPluginToast(plugin, 'warning', args[0]); } },
+  'toast.progress': { permission: null, run: (plugin, args, context) => showPluginProgressToast(plugin, args[0], context?.toastSignal) },
+  'toast.dismiss': { permission: null, run: (plugin, args, context) => { dismissPluginToast(plugin.id, args[0], context?.toastSignal); } },
+  // Any plugin can ask the host to render a modal or open a URL.
+  'ui.confirm': { permission: null, run: (plugin, args) => confirmDialog(plugin, args) },
+  'ui.alert': { permission: null, run: (plugin, args) => alertDialog(plugin, args) },
+  'ui.prompt': { permission: null, run: (plugin, args) => promptDialog(plugin, args) },
+  'ui.openDialog': { permission: null, run: (plugin, args, context) => customDialog(plugin, args, context) },
+  // One of the plugin's frames in the toasts' stack, without taking the
+  // focus; at most a few at a time.
+  'ui.showNotice': { permission: 'ui:notices', run: (plugin, args, context) => showNotice(plugin, args[0], context?.toastSignal) },
+  'ui.closeNotice': { permission: 'ui:notices', run: (plugin, args) => { closeNotice(plugin.id, args[0]); } },
+  // Re-run the onRenderEmailBody hook for the currently open message. Used
+  // by crypto plugins after they change decryption state (e.g. an S/MIME key
+  // was just unlocked) so the body re-decrypts without a full reload - which
+  // would wipe the in-memory session keys.
+  'ui.rerenderEmail': { permission: null, run: () => { window.dispatchEvent(new CustomEvent('plugin:rerender-email')); } },
+  // Re-run the onEmailsFetched hook for the currently shown message list.
+  // Used by crypto plugins after they change decryption state so the
+  // preview or other properties re-decrypt without a full reload.
+  'ui.rerenderFetchedEmails': { permission: null, run: () => { window.dispatchEvent(new CustomEvent('plugin:rerender-fetched-emails')); } },
+  'ui.openExternalUrl': { permission: null, run: (plugin, args) => openExternalUrl(plugin, args) },
+  // Print a page the plugin made (sanitised, no scripts, no network), or a
+  // PDF through the file preview; 3 a minute.
+  'ui.print': { permission: null, run: (plugin, args) => doUiPrint(plugin, args[0]) },
+  // Show a PDF or an image the plugin made in the app's file preview (no
+  // HTML or SVG, checked by its bytes); 5 a minute. The user decides whether
+  // to download or print it there.
+  'ui.openFile': { permission: null, run: (plugin, args) => doUiOpenFile(plugin, args[0]) },
+  'ui.downloadFile': {
+    permission: 'ui:download-file',
+    run: (_plugin, args) => {
+      const opts = args[0] as { content: string | ArrayBuffer | Uint8Array; filename: string; contentType?: string };
+      return downloadFile(opts ?? { content: '', filename: '' });
+    },
+  },
+  // A system notification (or a toast), naming the plugin, 5 a minute.
+  'notifications.show': { permission: 'ui:notifications', run: (plugin, args) => doNotificationsShow(plugin, args[0]) },
+  // Buttons and menu entries drawn by the host; the surface's own
+  // permission is checked per call (see the slot catalogue).
+  'ui.setActions': { permission: null, run: (plugin, args) => setActions(plugin, args) },
+  // Ask the rows again for onEmailListItemRender badges (rate limited).
+  'ui.refreshRowBadges': { permission: null, run: () => { refreshRowBadges(); } },
+  'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, plugin.name, checkListFilters(args[0])); } },
+  'ui.setDayLabels': { permission: 'ui:calendar-action', run: (plugin, args) => { setDayLabels(plugin.id, plugin.name, checkDayLabels(args[0])); } },
+  // A print style the user may pick for printouts: sanitised CSS and a
+  // plain-text letterhead, applied only to printouts and only when picked.
+  'ui.registerPrintTheme': { permission: null, run: (plugin, args) => registerPrintTheme(plugin.id, plugin.name, args[0]) },
+  'ui.unregisterPrintTheme': { permission: null, run: (plugin, args) => { unregisterPrintTheme(plugin.id, args[0]); } },
+  'ui.setPages': {
+    permission: 'ui:app-page',
+    run: (plugin, args) => {
+      const pages = checkPages(args[0]);
+      setPluginPages(plugin.id, plugin.name, pages);
+      // Drawn from the first render at the next page load (remembered-pages.ts).
+      rememberPages(plugin, pages);
+    },
+  },
+  // The count on one of the plugin's own pages.
+  'ui.setPageBadge': { permission: 'ui:app-page', run: (plugin, args) => { setPluginPageBadge(plugin.id, args[0], args[1]); } },
+  // Move the tab to one of the plugin's own pages (never anywhere else).
+  'ui.openPage': { permission: 'ui:app-page', run: (plugin, args) => requestPageNavigation(plugin.id, args[0], args[1]) },
+  // A view of the calendar; the view's own permission is checked per call
+  // (the task view: ui:tasks or tasks:read; the others: ui:calendar-action
+  // or calendar:read).
+  'ui.openCalendar': { permission: null, run: (plugin, args) => requestCalendarView(plugin, args[0]) },
+  // Opening a message shows its content, as reading it does.
+  'ui.openEmail': { permission: 'email:read', run: (plugin, args) => requestOpenEmail(plugin, args[0]) },
+  'ui.setSectionTitle': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSectionTitle(plugin.id, args[0]); } },
+  // The button and header of the plugin's side-panel slot beside the mail.
+  'ui.setSidePanel': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidePanel(plugin.id, args[0]); } },
+  // Open, close or toggle the panel the plugin's slot sits in; the panel's
+  // own permission is checked per call (see the slot catalogue).
+  'ui.setPanel': { permission: null, run: (plugin, args) => setPanel(plugin, args) },
+};

@@ -1,5 +1,6 @@
 import { generateCodeVerifier, generateCodeChallenge, generateState } from '@/lib/oauth/pkce';
 import { IS_LITE_STALWART, getLiteInjectedClientId } from '@/lib/lite';
+import { withoutTrailingSlashes } from '@/lib/http-url';
 import {
   STALWART_LOOPBACK_REDIRECT_URI,
   readStalwartLoginResponse,
@@ -150,10 +151,6 @@ const BASIC_KEY_PREFIX = 'bulwark-lite:basic:';
  * due anyway, and providers that gate refresh on `nbf` have opened by then.
  */
 const ACCESS_TOKEN_MIN_REMAINING_SECONDS = 60;
-
-function trimUrl(url: string): string {
-  return url.replace(/\/+$/, '');
-}
 
 function storage(kind: 'local' | 'session'): Storage | null {
   try {
@@ -542,7 +539,7 @@ export function saveLiteRefreshToken(
 }
 
 function storeRefreshToken(slot: number, entry: StoredRefreshToken, persistent: boolean): Promise<void> {
-  const value = { ...entry, serverUrl: trimUrl(entry.serverUrl) };
+  const value = { ...entry, serverUrl: withoutTrailingSlashes(entry.serverUrl) };
   const { refreshToken, ...fields } = value;
   return storeSealed(REFRESH_KEY_PREFIX, heldRefresh, slot, value, refreshToken, fields, persistent);
 }
@@ -722,7 +719,7 @@ async function adoptStoredAccessToken(slot: number): Promise<{ accessToken: stri
  * does not end the session.
  */
 export function saveLiteBasicSession(slot: number, entry: StoredBasicSession): void {
-  writeJson(storage('session'), `${BASIC_KEY_PREFIX}${slot}`, { ...entry, serverUrl: trimUrl(entry.serverUrl) });
+  writeJson(storage('session'), `${BASIC_KEY_PREFIX}${slot}`, { ...entry, serverUrl: withoutTrailingSlashes(entry.serverUrl) });
 }
 
 export function readLiteBasicSession(slot: number): StoredBasicSession | null {
@@ -765,7 +762,7 @@ async function revokeRefreshToken(entry: StoredRefreshToken): Promise<void> {
   // A token from an external provider is only revoked where its own
   // discovery said; Stalwart's own tokens can be looked up.
   const endpoint = entry.revocationEndpoint
-    ?? (entry.tokenEndpoint ? null : await discoverRevocationEndpoint(trimUrl(entry.serverUrl)));
+    ?? (entry.tokenEndpoint ? null : await discoverRevocationEndpoint(withoutTrailingSlashes(entry.serverUrl)));
   if (!endpoint) return;
   try {
     await fetch(endpoint, {
@@ -808,7 +805,7 @@ export async function revokeLiteSlot(slot: number, revoke = true): Promise<void>
 function isStalwartToken(entry: StoredRefreshToken): boolean {
   if (!entry.tokenEndpoint) return true;
   try {
-    return new URL(entry.tokenEndpoint).origin === new URL(trimUrl(entry.serverUrl)).origin;
+    return new URL(entry.tokenEndpoint).origin === new URL(withoutTrailingSlashes(entry.serverUrl)).origin;
   } catch {
     return false;
   }
@@ -976,7 +973,7 @@ export async function liteTokenLogin(params: {
   redirectUri: string;
   clientId?: string;
 }): Promise<LiteTokens> {
-  const base = trimUrl(params.serverUrl);
+  const base = withoutTrailingSlashes(params.serverUrl);
   const explicitClientId = params.clientId || getLiteInjectedClientId();
   const registered = explicitClientId ? undefined : registeredClients.get(base);
   let client: LiteLoginClient = registered
@@ -1131,7 +1128,7 @@ const probeCache = new Map<string, Promise<boolean | null>>();
  * and fall back on `endpoint_missing`.
  */
 export function probeLiteTokenLogin(serverUrl: string): Promise<boolean | null> {
-  const base = trimUrl(serverUrl);
+  const base = withoutTrailingSlashes(serverUrl);
   if (!/^https?:\/\//.test(base)) return Promise.resolve(false);
   // Served by Stalwart itself (an Application bundle, 0.16+): the page's own
   // origin has /api/auth. Probing would only log a 400 for the empty body.

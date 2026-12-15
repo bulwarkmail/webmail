@@ -103,4 +103,21 @@ describe('SearchFilterPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'search' }));
     expect(onDone).toHaveBeenCalledTimes(2);
   });
+
+  // Save search sat alone on a row under the panel, in another size than Search.
+  it('puts the buttons it is given on the Search row', () => {
+    render(
+      <SearchFilterPanel
+        filters={DEFAULT_SEARCH_FILTERS}
+        onChange={vi.fn()}
+        onClearAll={vi.fn()}
+        onDone={vi.fn()}
+        footerStart={<button type="button">save search</button>}
+      />,
+    );
+    const save = screen.getByRole('button', { name: 'save search' });
+    const search = screen.getByRole('button', { name: 'search' });
+    expect(save.closest('form')).not.toBeNull();
+    expect(save.parentElement!.parentElement).toBe(search.parentElement);
+  });
 });

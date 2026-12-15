@@ -59,6 +59,7 @@ vi.mock('@/hooks/use-pro-multi-account-identities', async () => {
   };
 });
 
+const { SendCancelledCleanupError } = await import('@/lib/send-failure-message');
 const { PopoutComposeApp } = await import('../popout-compose-app');
 
 const original = useAuthStore.getState();
@@ -736,6 +737,134 @@ describe('a send held for undo', () => {
     await waitFor(() => expect(screen.getByTestId('composer').textContent).toBe('Back again'));
     expect(closeSelf).not.toHaveBeenCalled();
     expect(new URLSearchParams(window.location.search).get('draft')).toBe('e1');
+  });
+
+  // The mail page flags the answered message only once the reply has gone (mail-p2-8).
+  describe('a reply sent from the window', () => {
+    let markEmailKeyword: ReturnType<typeof vi.fn>;
+    async function replyFromWindow(seconds: number, mark: () => Promise<void> = async () => {}) {
+      sendAt = new Date(Date.now() + seconds * 1000).toISOString();
+      markEmailKeyword = vi.fn(mark);
+      useEmailStore.setState({ markEmailKeyword } as never);
+      // A reload's payload: the window takes it up without the opening window.
+      rememberComposePayload('reply-1', { mode: 'reply', sourceEmailId: 'orig-1', initialData: { subject: 'Re: Hi', mode: 'reply' } as never });
+      openAt('reply-1');
+      await waitFor(() => expect(screen.getByTestId('composer').textContent).toBe('Re: Hi'), { timeout: 4000 });
+      const props = composer as unknown as Sending;
+      await act(async () => { await props.onSend(DATA); });
+      act(() => props.onClose());
+    }
+
+    it('hands the original and its keyword to the main window before the pop-out can close', async () => {
+      const main = openPopoutChannel(message => {
+        if (message.type === 'sent') main?.post({ type: 'sent-ack', requestId: message.requestId, flagged: true });
+      });
+      try {
+        await replyFromWindow(30);
+        const sent = heard.find(message => message.type === 'sent');
+        expect(sent?.notice).toMatchObject({
+          heldSubmissionId: 'sub1', releasesAt: sendAt, sourceEmailId: 'orig-1', keyword: '$answered',
+        });
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'undo_send' }));
+        await waitFor(() => expect(heard).toContainEqual(expect.objectContaining({
+          type: 'mail-changed', cancelledSubmissionId: 'sub1', accountId: 'alice',
+        })));
+      } finally {
+        main?.close();
+      }
+    });
+
+    it('ends the countdown without announcing Sent when cancellation succeeded but Drafts did not answer', async () => {
+      cancelUndoSend.mockRejectedValue(new SendCancelledCleanupError('restore', new Error('no answer')));
+      await replyFromWindow(30);
+      const later = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(sendAt) + 6000);
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'undo_send' }));
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 1200)); });
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+        expect(screen.queryByText('sent')).toBeNull();
+        expect(heard).toContainEqual(expect.objectContaining({ cancelledSubmissionId: 'sub1' }));
+      } finally {
+        later.mockRestore();
+      }
+    }, 10000);
+
+    it('closes even when the keyword write in a standalone window hangs', async () => {
+      await replyFromWindow(1.2, () => new Promise(() => {}));
+      await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 5000 });
+      expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+    }, 10000);
+
+    // review-composer-2 finding 3.
+    it('writes the flag itself when the main window that answered could not take it on', async () => {
+      const main = openPopoutChannel(message => {
+        if (message.type === 'sent') main?.post({ type: 'sent-ack', requestId: message.requestId, flagged: false });
+      });
+      try {
+        await replyFromWindow(3.5);
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+        await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(expect.anything(), 'orig-1', '$answered', undefined), { timeout: 7000 });
+      } finally {
+        main?.close();
+      }
+    }, 10000);
+
+    // #2130: a main window that answered after 500 ms took the flag on too,
+    // and both wrote it.
+    it('leaves the flag to a main window that answers late, while the send is still held', async () => {
+      const main = openPopoutChannel(message => {
+        if (message.type === 'sent') {
+          setTimeout(() => main?.post({ type: 'sent-ack', requestId: message.requestId, flagged: true }), 700);
+        }
+      });
+      try {
+        await replyFromWindow(5);
+        await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 9000 });
+        expect(markEmailKeyword).not.toHaveBeenCalled();
+      } finally {
+        main?.close();
+      }
+    }, 15_000);
+
+    // #2130: the write started only as the window was about to go, which
+    // kept it open up to two seconds longer than one without a flag to write.
+    it('writes the flag in a standalone window as soon as Undo is over', async () => {
+      await replyFromWindow(3);
+      await waitFor(() => expect(screen.getByTestId('popout-sending').textContent).toMatch(/(^|\.)sent$/), { timeout: 5000 });
+      expect(markEmailKeyword).toHaveBeenCalledTimes(1);
+      expect(closeSelf).not.toHaveBeenCalled();
+    }, 10000);
+
+    // review-composer-2 finding 8: closing stops the write.
+    it('stays open in a standalone window until the keyword write finished', async () => {
+      let finish!: () => void;
+      await replyFromWindow(1.2, () => new Promise<void>(resolve => { finish = resolve; }));
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledTimes(1), { timeout: 7000 });
+      expect(closeSelf).not.toHaveBeenCalled();
+      await act(async () => { finish(); });
+      await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 3000 });
+    }, 10000);
+
+    it('flags the original as answered only once the undo time is over', async () => {
+      await replyFromWindow(3.5);
+      expect(markEmailKeyword).not.toHaveBeenCalled();
+      await waitFor(() => expect(closeSelf).toHaveBeenCalled(), { timeout: 7000 });
+      expect(markEmailKeyword).toHaveBeenCalledWith(expect.anything(), 'orig-1', '$answered', undefined);
+    }, 15_000);
+
+    it('leaves the original unflagged when the send is undone', async () => {
+      await replyFromWindow(30);
+      fireEvent.click(screen.getByRole('button', { name: 'undo_send' }));
+      await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
+      await settle();
+      expect(markEmailKeyword).not.toHaveBeenCalled();
+    }, 15_000);
+
+    it('flags it at once for a message scheduled for later', async () => {
+      await replyFromWindow(3600);
+      await waitFor(() => expect(markEmailKeyword).toHaveBeenCalledWith(expect.anything(), 'orig-1', '$answered', undefined));
+    }, 15_000);
   });
 
   it('a message scheduled for later still goes to the main window, and the window closes', async () => {

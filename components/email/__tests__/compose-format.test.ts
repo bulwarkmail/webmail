@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   buildEmbeddedSignatureHtml,
   htmlComposeBodyToPlainText,
+  insertEmbeddedSignature,
+  insertPlainTextSignature,
+  plainComposeBodyHasSignature,
   plainComposeBodyToHtml,
   replaceEmbeddedSignature,
   replacePlainTextSignature,
@@ -87,6 +90,15 @@ describe('compose-format (#1022): HTML <-> plain text switch', () => {
       const html = plainComposeBodyToHtml('Thanks\n\n> original', identity, { separator: true });
       expect(html).toBe('<p>Thanks</p><blockquote><p>original</p></blockquote>');
       expect(containsEmbeddedSignature(html)).toBe(false);
+    });
+
+    it('keeps a line the user starts with ">" and text as their own (#2130)', () => {
+      const text = 'Stock:\n>5 items\n\n>> older\n>>>oldest\n>\n> quoted';
+      expect(plainComposeBodyToHtml(text, identity, { separator: true })).toBe(
+        '<p>Stock:<br>&gt;5 items</p>'
+        + '<blockquote><blockquote><p>older</p><blockquote><p>oldest</p></blockquote></blockquote><p>quoted</p></blockquote>',
+      );
+      expect(extractUserAuthoredText(text, { plainTextMode: true })).toBe('Stock:\n>5 items\n');
     });
 
     it('turns "> " lines back into a quote, one level per marker', () => {
@@ -198,6 +210,32 @@ describe('switching identity swaps the signature', () => {
         .toBe(`Hi\n\n${quote}`);
     });
 
+    it('uses the entire quote for a signature change and leaves an ambiguous edit alone', () => {
+      const intro = 'Hi\n\n' + header + '\n\nKeep this';
+      const signed = intro + '\n\n-- \nAlice\nAcme\n\n' + quote;
+      const options = { separator: true, quote: { header, text: quote, html: '<p>original</p>' } };
+      expect(replacePlainTextSignatureAboveQuote(signed, header, identity, other, options))
+        .toBe(intro + '\n\n-- \nTeam\n\n' + quote);
+      const edited = signed.replace('original', 'edited');
+      expect(replacePlainTextSignatureAboveQuote(edited, header, identity, other, options)).toBe(edited);
+      const html = plainComposeBodyToHtml(edited, identity, { ...options, quoteHeader: header });
+      expect(html).toContain('Keep this');
+      expect(html).toContain('edited');
+      expect(html).not.toContain('original');
+    });
+
+    it('marks no copy of the header once the quote it belonged to was deleted', () => {
+      const options = { separator: true, quoteHeader: header, quote: { header, text: quote, html: '<p>original</p>' } };
+      const text = `A\n\n${header}\n\nB\n\n-- \nAlice\nAcme`;
+      const html = plainComposeBodyToHtml(text, identity, options);
+      expect(html).not.toContain('data-reply-quote-start');
+      expect(html).toContain(header);
+      expect(html).toContain('<p>B</p>');
+      expect(html).toContain('data-signature');
+      expect(replacePlainTextSignatureAboveQuote(text, header, identity, other, options))
+        .toBe(`A\n\n${header}\n\nB\n\n-- \nTeam`);
+    });
+
     it('leaves a body alone whose quote header is gone', () => {
       expect(replacePlainTextSignatureAboveQuote('Hi\n\n> original', header, none, identity, { separator: true }))
         .toBe('Hi\n\n> original');
@@ -220,6 +258,89 @@ describe('switching identity swaps the signature', () => {
     it('leaves a body alone whose signature the user edited', () => {
       const edited = 'Hi\n\n-- \nAlice (edited)';
       expect(replacePlainTextSignature(edited, identity, other, { separator: true })).toBe(edited);
+    });
+  });
+});
+
+// Signature in the composer's bar: the signature goes where the signature
+// setting would have put it.
+describe('inserting the signature by hand', () => {
+  // As the browser writes it back out: an empty attribute as `=""`.
+  const signature = new DOMParser()
+    .parseFromString(buildEmbeddedSignatureHtml(identity, { embed: true, separator: true }), 'text/html').body.innerHTML;
+  const header = 'On Mon, Bob wrote:';
+  const quote = `${header}\n> original`;
+
+  describe('insertEmbeddedSignature', () => {
+    it('ends a message without a quote with it', () => {
+      for (const position of ['above_quote', 'below_quote'] as const) {
+        expect(insertEmbeddedSignature('<p>Hi</p>', signature, { position })).toBe(`<p>Hi</p>${signature}`);
+      }
+    });
+
+    it('goes above the quote or under it, as the signature is set', () => {
+      const body = '<p>Hi</p><blockquote>original</blockquote>';
+      expect(insertEmbeddedSignature(body, signature, { position: 'above_quote' }))
+        .toBe(`<p>Hi</p>${signature}<blockquote>original</blockquote>`);
+      expect(insertEmbeddedSignature(body, signature, { position: 'below_quote' }))
+        .toBe(`<p>Hi</p><blockquote>original</blockquote>${signature}`);
+    });
+
+    it('leaves a line to type on above it in an empty message', () => {
+      expect(insertEmbeddedSignature('', signature, { position: 'below_quote' })).toBe(`<p></p>${signature}`);
+      expect(insertEmbeddedSignature('<p></p>', signature, { position: 'below_quote' })).toBe(`<p></p>${signature}`);
+    });
+
+    it('never leaves two signatures', () => {
+      const signed = `<p>Hi</p>${signature}<blockquote>original</blockquote>`;
+      const out = insertEmbeddedSignature(signed, signature, { position: 'below_quote' });
+      expect(count(out, SIGNATURE_BLOCK_MARKER)).toBe(1);
+      expect(out).toBe(signed);
+    });
+
+    it('does nothing for an address without a signature', () => {
+      expect(insertEmbeddedSignature('<p>Hi</p>', '', { position: 'below_quote' })).toBe('<p>Hi</p>');
+    });
+  });
+
+  describe('insertPlainTextSignature', () => {
+    it('ends a new message with it', () => {
+      expect(insertPlainTextSignature('Hi\n', identity, { separator: true, position: 'below_quote' }))
+        .toBe('Hi\n\n-- \nAlice\nAcme');
+    });
+
+    it('goes above the quote header or under the quote, as the signature is set', () => {
+      expect(insertPlainTextSignature(`Hi\n\n${quote}`, identity, { separator: false, position: 'above_quote', quoteHeader: header }))
+        .toBe(`Hi\n\nAlice\nAcme\n\n${quote}`);
+      expect(insertPlainTextSignature(`Hi\n\n${quote}`, identity, { separator: false, position: 'below_quote', quoteHeader: header }))
+        .toBe(`Hi\n\n${quote}\n\nAlice\nAcme`);
+    });
+
+    it('goes to the end when the quote header is gone', () => {
+      expect(insertPlainTextSignature('Hi\n\n> original', identity, { separator: false, position: 'above_quote', quoteHeader: header }))
+        .toBe('Hi\n\n> original\n\nAlice\nAcme');
+    });
+
+    it('leaves a body alone that has the signature, above the quote too', () => {
+      const signed = `Hi\n\nAlice\nAcme\n\n${quote}`;
+      expect(plainComposeBodyHasSignature(signed, identity, header)).toBe(true);
+      expect(plainComposeBodyHasSignature(signed, identity)).toBe(false);
+      expect(plainComposeBodyHasSignature(`Hi\n\n${quote}`, identity, header)).toBe(false);
+      expect(insertPlainTextSignature(signed, identity, { separator: false, position: 'above_quote', quoteHeader: header })).toBe(signed);
+    });
+
+    it('tells the composer\'s signature from the same closing at the end of a forward (#2130)', () => {
+      const forwardedSeparator = '---------- Forwarded message ----------';
+      const forward = `FYI\n\n${forwardedSeparator}\nFrom: me@example.com\n\nNumbers\n\nAlice\nAcme`;
+      expect(plainComposeBodyHasSignature(forward, identity, '', undefined, { atEnd: false, forwardedSeparator })).toBe(false);
+      expect(plainComposeBodyHasSignature(forward, identity, '', undefined, { atEnd: true, forwardedSeparator })).toBe(true);
+      // Nothing said, as for another client's draft: judged by the text.
+      expect(plainComposeBodyHasSignature(forward, identity)).toBe(true);
+      const signedAbove = `FYI\n\nAlice\nAcme\n\n${forwardedSeparator}\nNumbers\n\nAlice\nAcme`;
+      expect(plainComposeBodyHasSignature(signedAbove, identity, '', undefined, { atEnd: false, forwardedSeparator })).toBe(true);
+      // The Signature button then adds it below the forward.
+      expect(insertPlainTextSignature(forward, identity, { separator: true, position: 'below_quote', atEnd: false, forwardedSeparator }))
+        .toBe(`${forward}\n\n-- \nAlice\nAcme`);
     });
   });
 });

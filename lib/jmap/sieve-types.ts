@@ -1,20 +1,3 @@
-export interface SieveScript {
-  id: string;
-  name: string;
-  blobId: string;
-  isActive: boolean;
-}
-
-export interface SieveCapabilities {
-  implementation: string;
-  maxSizeScript: number;
-  sieveExtensions: string[];
-  notificationMethods: string[];
-  externalLists: string[];
-  /** RFC 9661: redirects run per message; extra ones are skipped silently. */
-  maxNumberRedirects?: number | null;
-}
-
 export type FilterConditionField =
   | 'from' | 'to' | 'cc' | 'subject' | 'header' | 'size' | 'body'
   | 'attachment'

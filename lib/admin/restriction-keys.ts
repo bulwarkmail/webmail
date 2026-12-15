@@ -7,6 +7,7 @@
  */
 
 import type { AdminPageId } from './admin-nav';
+import { MAPS_PROVIDERS } from '@/lib/event-links';
 
 export interface RestrictionKeyDef {
   key: string;
@@ -24,7 +25,7 @@ export interface RestrictionKeyDef {
    * `min` keeps users at or above a number (`restriction.min`).
    */
   modes?: ReadonlyArray<'locked' | 'hidden' | 'allowedValues' | 'min'>;
-  /** The build's default for the setting (stores/settings-store.ts), for the User policy page. */
+  /** The build's default for the setting (stores/settings-state.ts), for the User policy page. */
   defaultValue?: boolean | number | string;
 }
 
@@ -98,6 +99,15 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
   { key: 'autoSelectReplyIdentity', label: 'Auto-select Reply Identity', category: 'Composer', type: 'boolean', page: 'policy', defaultValue: false },
   { key: 'replyIdentityMatch', label: 'Reply Identity Matching', category: 'Composer', type: 'enum', allowedValues: ['exact', 'domain'], page: 'policy', defaultValue: 'domain' },
   { key: 'plainTextMode', label: 'Plain Text Only', category: 'Composer', type: 'boolean', page: 'policy', defaultValue: false },
+  {
+    key: 'collectRecipientAddresses',
+    label: 'Collect addresses written to',
+    description: 'On: people users write to who are in none of their address books are kept in a "Collected Addresses" address book on the mail server and suggested when composing. Off: nothing new is collected; what the book holds stays.',
+    category: 'Composer',
+    type: 'boolean',
+    page: 'policy',
+    defaultValue: false,
+  },
   // Set on Organisation > Proofreading, with per-plugin keys `proofreading.<pluginId>` (lib/proofreading/gate.ts).
   { key: 'proofreading', label: 'Proofreading', description: 'Locked off, no proofreading plugin gets any text; locked on, it checks in every composer.', category: 'Composer', type: 'boolean', page: 'org-proofreading' },
   { key: 'writingLanguage', label: 'Writing language', category: 'Composer', type: 'enum', page: 'org-proofreading' },
@@ -112,6 +122,16 @@ export const RESTRICTION_KEYS: readonly RestrictionKeyDef[] = [
     type: 'boolean',
     page: 'policy',
     defaultValue: true,
+  },
+  {
+    key: 'mapsProvider',
+    label: 'Maps for event addresses',
+    description: 'The map service that opens when users tap the address of a calendar event. The service gets the address. With no third-party traffic on, addresses are plain text and users see no choice.',
+    category: 'Calendar',
+    type: 'enum',
+    allowedValues: [...MAPS_PROVIDERS],
+    page: 'policy',
+    defaultValue: 'google',
   },
   { key: 'debugMode', label: 'Debug Mode', category: 'Advanced', type: 'boolean', page: 'policy', defaultValue: false },
   {

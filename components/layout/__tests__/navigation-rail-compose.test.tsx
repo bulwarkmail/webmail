@@ -2,8 +2,8 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Settings > Appearance > Compose button: "Top of the navigation rail" puts
-// Compose above the apps, on every page with the desktop rail.
+// Compose heads the navigation rail, above the apps, on every page with the
+// desktop rail, and starts the phone's tab bar.
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
@@ -33,13 +33,7 @@ beforeEach(() => {
 const compose = () => screen.queryByRole('button', { name: 'compose' });
 
 describe('Compose on the navigation rail', () => {
-  it('is not there by default', () => {
-    render(<NavigationRail orientation="vertical" collapsed onCompose={vi.fn()} />);
-    expect(compose()).toBeNull();
-  });
-
   it('heads the rail and opens the composer on the mail page', () => {
-    useSettingsStore.getState().updateSetting('composePlacement', 'rail');
     const onCompose = vi.fn();
     render(<NavigationRail orientation="vertical" collapsed onCompose={onCompose} />);
     const button = compose()!;
@@ -51,18 +45,25 @@ describe('Compose on the navigation rail', () => {
   });
 
   it('goes to the mail page with a blank draft waiting from another page', () => {
-    useSettingsStore.getState().updateSetting('composePlacement', 'rail');
     render(<NavigationRail orientation="vertical" collapsed />);
     fireEvent.click(compose()!);
     expect(push).toHaveBeenCalledWith('/');
     expect(consumePendingMailto()).toMatchObject({ to: [], cc: [], bcc: [], subject: '', inApp: true });
   });
 
-  it('stays off the phone tab bar, the Pro rail and the admin rail', () => {
-    useSettingsStore.getState().updateSetting('composePlacement', 'rail');
-    const { unmount } = render(<NavigationRail orientation="horizontal" onCompose={vi.fn()} />);
+  it('starts the phone tab bar, before Mail', () => {
+    const onCompose = vi.fn();
+    render(<NavigationRail orientation="horizontal" onCompose={onCompose} />);
+    const button = compose()!;
+    expect(button.compareDocumentPosition(screen.getByRole('link', { name: 'mail' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(button);
+    expect(onCompose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays off the Pro rail and the admin rail and bar', () => {
+    const admin = render(<NavigationRail orientation="horizontal" adminActive />);
     expect(compose()).toBeNull();
-    unmount();
+    admin.unmount();
     const pro = render(<NavigationRail orientation="vertical" collapsed onNavigate={() => true} />);
     expect(compose()).toBeNull();
     pro.unmount();
@@ -71,7 +72,7 @@ describe('Compose on the navigation rail', () => {
   });
 
   it('stays off under Mountain View, which has its own Compose button', () => {
-    useSettingsStore.setState({ composePlacement: 'rail', interfaceLayout: 'mountain-view' } as never);
+    useSettingsStore.setState({ interfaceLayout: 'mountain-view' } as never);
     render(<NavigationRail orientation="vertical" collapsed onCompose={vi.fn()} />);
     expect(compose()).toBeNull();
   });

@@ -1,14 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Menu, ArrowLeft, Plus, Search, X } from "@/components/icons";
+import { Menu, ArrowLeft, Search, X, PenSquare } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useUIStore } from "@/stores/ui-store";
 import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useIsDesktop } from "@/hooks/use-media-query";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 import { PhoneHeaderMenu } from "@/components/layout/phone-header-actions";
@@ -171,7 +171,7 @@ export function MobileHeader({
             className="h-11 w-11 text-primary"
             aria-label={t('mobile.compose')}
           >
-            <Plus className="h-5 w-5" />
+            <PenSquare className="h-5 w-5" />
           </Button>
         )}
 
