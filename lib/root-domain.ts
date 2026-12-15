@@ -1,11 +1,11 @@
 /**
  * The registrable ("organizational") domain of a host name, from a list of
- * the common two-label public suffixes rather than the full Public Suffix
- * List. Shared by the sender icon proxy and the BIMI lookups, which both
- * fall back from a subdomain to the domain it belongs to.
+ * common public suffixes rather than the full Public Suffix List. Shared by
+ * the sender icon proxy, the BIMI lookups and the avatar, which all fall back
+ * from a subdomain to the domain it belongs to.
  */
 
-// Known multi-part TLDs where the registrable domain includes one extra label.
+// Known multi-label public suffixes: the registrable domain is the suffix plus one label.
 const MULTI_PART_TLDS = new Set([
   // .ac
   "com.ac", "gov.ac", "mil.ac", "net.ac", "org.ac",
@@ -359,14 +359,26 @@ const MULTI_PART_TLDS = new Set([
   "olivetti.za", "org.za", "pix.za", "school.za", "tm.za", "web.za",
   // .zm
   "ac.zm", "co.zm", "com.zm", "edu.zm", "gov.zm", "net.zm", "org.zm", "sch.zm",
+  // EU.org (private section of the Public Suffix List)
+  "eu.org",
+  "al.eu.org", "asso.eu.org", "at.eu.org", "au.eu.org", "be.eu.org", "bg.eu.org",
+  "ca.eu.org", "cd.eu.org", "ch.eu.org", "cn.eu.org", "cy.eu.org", "cz.eu.org",
+  "de.eu.org", "dk.eu.org", "edu.eu.org", "ee.eu.org", "es.eu.org", "fi.eu.org",
+  "fr.eu.org", "gr.eu.org", "hr.eu.org", "hu.eu.org", "ie.eu.org", "il.eu.org",
+  "in.eu.org", "int.eu.org", "is.eu.org", "it.eu.org", "jp.eu.org", "kr.eu.org",
+  "lt.eu.org", "lu.eu.org", "lv.eu.org", "mc.eu.org", "me.eu.org", "mk.eu.org",
+  "mt.eu.org", "my.eu.org", "net.eu.org", "ng.eu.org", "nl.eu.org", "no.eu.org",
+  "nz.eu.org", "paris.eu.org", "pl.eu.org", "pt.eu.org", "q-a.eu.org", "ro.eu.org",
+  "ru.eu.org", "se.eu.org", "si.eu.org", "sk.eu.org", "tr.eu.org", "uk.eu.org",
+  "us.eu.org",
 ]);
 
 export function getRootDomain(domain: string): string {
   const parts = domain.split(".");
   if (parts.length <= 2) return domain;
-  const lastTwo = parts.slice(-2).join(".");
-  if (MULTI_PART_TLDS.has(lastTwo)) {
-    return parts.length >= 3 ? parts.slice(-3).join(".") : domain;
+  // The longest listed suffix wins, so "a.fr.eu.org" keeps "fr.eu.org" rather than "eu.org".
+  for (let i = 1; i < parts.length - 1; i++) {
+    if (MULTI_PART_TLDS.has(parts.slice(i).join("."))) return parts.slice(i - 1).join(".");
   }
   return parts.slice(-2).join(".");
 }
