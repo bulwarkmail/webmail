@@ -16,6 +16,8 @@ import type { Email } from './types';
  */
 export interface ClientHost {
   readonly transport: JmapTransport;
+  /** `transport` for work nobody waits on: it goes after what someone waits for (RequestSlots). */
+  readonly backgroundTransport: JmapTransport;
   readonly serverUrl: string;
   readonly accountId: string;
   readonly username: string;

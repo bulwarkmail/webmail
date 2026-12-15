@@ -152,7 +152,7 @@ export class PrincipalSteps {
   async getPrincipalTypes(ids: string[]): Promise<Record<string, string> | null> {
     if (!this.c.api.supportsPrincipals() || ids.length === 0) return ids.length === 0 ? {} : null;
     try {
-      const result = await principals.getPrincipals(this.c.transport, this.c.accountId, ids, ["id", "type"], { onError: 'empty', empty: null });
+      const result = await principals.getPrincipals(this.c.backgroundTransport, this.c.accountId, ids, ["id", "type"], { onError: 'empty', empty: null });
       if (!result) return null;
       const types: Record<string, string> = {};
       for (const principal of result.list ?? []) {
@@ -172,7 +172,7 @@ export class PrincipalSteps {
   async getAccountOwners(ids: string[]): Promise<Record<string, Principal>> {
     if (!this.c.api.supportsPrincipals() || ids.length === 0) return {};
     try {
-      const result = await principals.getPrincipals(this.c.transport, this.c.accountId, ids, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
+      const result = await principals.getPrincipals(this.c.backgroundTransport, this.c.accountId, ids, principals.PRINCIPAL_PROPERTIES, { onError: 'empty', empty: null });
       const owners: Record<string, Principal> = {};
       for (const principal of result?.list ?? []) {
         if (principal.id) owners[principal.id] = principal;

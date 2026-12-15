@@ -9,7 +9,7 @@
  */
 import { call, sendBatch } from './batch';
 import { BlobTransfers } from './blobs';
-import type { JmapTransport } from './transport';
+import type { JmapTransport, RequestOptions } from './transport';
 import { answerAt, resultOf } from './calls';
 import { RateLimitError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
@@ -56,6 +56,9 @@ export class JmapCore extends PushConnection {
   /** Pass this to the typed calls after connecting, e.g. mail.getEmailObjects. */
   readonly transport: JmapTransport;
 
+  /** The same for work nobody waits on (counts, owners, quota): it goes after what someone waits for. */
+  protected readonly backgroundTransport: JmapTransport;
+
   protected lastPingTime: number = 0;
 
   protected pingInterval: ReturnType<typeof setInterval> | null = null;
@@ -74,13 +77,17 @@ export class JmapCore extends PushConnection {
       upload: (accountId, body, contentType) => {
         const template = this.session?.uploadUrl;
         if (!template) throw new Error('Upload URL not available');
-        return this.authenticatedFetch(template.replace('{accountId}', encodeURIComponent(accountId)), {
+        const url = template.replace('{accountId}', encodeURIComponent(accountId));
+        return this.inSlot((timeoutMs) => this.authenticatedFetch(url, {
           method: 'POST',
           headers: { 'Content-Type': contentType },
           body,
-        });
+        }, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'transfer' });
       },
-      download: (accountId, blobId, name, type) => this.authenticatedFetch(this.getBlobDownloadUrl(blobId, name, type, accountId), {}),
+      download: (accountId, blobId, name, type) => {
+        const url = this.getBlobDownloadUrl(blobId, name, type, accountId);
+        return this.inSlot((timeoutMs) => this.authenticatedFetch(url, {}, { timeoutMs }), JmapCore.REQUEST_TIMEOUT_MS, { kind: 'transfer' });
+      },
       accountFor: (capability) => this.primaryAccountFor(capability),
       account: (accountId) => this.accounts[accountId],
       hasCapability: (capability) => this.hasCapability(capability),
@@ -91,6 +98,10 @@ export class JmapCore extends PushConnection {
         maxSizeUpload: this.getMaxSizeUpload(),
         maxConcurrentRequests: this.getMaxConcurrentRequests(),
       }),
+    };
+    this.backgroundTransport = {
+      ...this.transport,
+      request: (methodCalls, using, options) => this.request(methodCalls, using, { ...options, background: true }),
     };
     this.blobs = this.blobTransfers();
   }
@@ -111,6 +122,7 @@ export class JmapCore extends PushConnection {
       timedFetch: (...args) => this.timedFetch(...args),
       authenticatedFetch: (...args) => this.authenticatedFetch(...args),
       parseRetryAfter: JmapCore.parseRetryAfter,
+      inTransferSlot: (send, timeoutMs, signal) => this.inSlot(send, timeoutMs, { kind: 'transfer', signal }),
     });
   }
 
@@ -320,7 +332,7 @@ export class JmapCore extends PushConnection {
    * `deviceOnly`: the other way round. What belongs to a draft saved on the
    * device stays with it, even if the server came back in between.
    */
-  protected async request(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean; skipOfflineRecord?: boolean; networkOnly?: boolean; deviceOnly?: boolean }): Promise<JmapResponse> {
+  protected async request(methodCalls: JmapMethodCall[], using?: string[], opts?: RequestOptions): Promise<JmapResponse> {
     if (!this.apiUrl) {
       throw new Error('Not connected. Call connect() first.');
     }
@@ -375,7 +387,7 @@ export class JmapCore extends PushConnection {
     return this.request(methodCalls, using, { networkOnly: true, skipOfflineRecord: true });
   }
 
-  protected async networkRequest(methodCalls: JmapMethodCall[], using?: string[], opts?: { transfer?: boolean }): Promise<JmapResponse> {
+  protected async networkRequest(methodCalls: JmapMethodCall[], using?: string[], opts?: RequestOptions): Promise<JmapResponse> {
 
     const requestBody = {
       using: using || (hasSubmissionMethod(methodCalls) ? [...SUBMISSION_USING] : ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"]),
@@ -385,15 +397,18 @@ export class JmapCore extends PushConnection {
 
     const apiUrl = this.apiUrl;
     for (let attempt = 0; ; attempt++) {
-      const response = await this.gated(methodCalls, () =>
+      // A mail import or export's own requests are bulk work, as background work is.
+      const kind = opts?.background || opts?.transfer ? 'background' : 'user';
+      const response = await this.gated(methodCalls, (timeoutMs) =>
         this.authenticatedFetch(apiUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
           body,
-        }, opts?.transfer ? { transfer: true } : undefined),
-      );
+          ...(opts?.signal ? { signal: opts.signal } : {}),
+        }, { timeoutMs, ...(opts?.transfer ? { transfer: true } : {}) }),
+      { kind, signal: opts?.signal });
 
       const responseText = await response.text();
 

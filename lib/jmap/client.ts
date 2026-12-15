@@ -186,6 +186,7 @@ export class JMAPClient extends JmapCore {
     const client = this;
     return {
       transport: this.transport,
+      backgroundTransport: this.backgroundTransport,
       get serverUrl() { return client.serverUrl; },
       get accountId() { return client.accountId; },
       get username() { return client.username; },
@@ -231,7 +232,7 @@ export class JMAPClient extends JmapCore {
   async getQuota(): Promise<StorageQuota | null> {
     if (!this.supportsQuota()) return null;
     try {
-      const quotas = await quota.getQuotas(this.transport, this.accountId, { onError: 'empty', empty: null });
+      const quotas = await quota.getQuotas(this.backgroundTransport, this.accountId, { onError: 'empty', empty: null });
       return quotas ? toStorageQuota(quotas.list || []) : null;
     } catch {
       return null;

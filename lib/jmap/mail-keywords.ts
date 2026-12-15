@@ -69,7 +69,7 @@ export class KeywordSteps {
           }, `unread_${i}`));
         }
 
-        const response = await sendBatch(this.c.transport, methodCalls);
+        const response = await sendBatch(this.c.backgroundTransport, methodCalls);
 
         for (let i = 0; i < batch.length; i++) {
           const totalResp = resultOf(answerAt(response, i * 2), "Email/query");
@@ -115,7 +115,7 @@ export class KeywordSteps {
     accountId: string,
   ): Promise<Record<string, { total: number; unread: number }> | null> {
     try {
-      const result = await invoke(this.c.transport,
+      const result = await invoke(this.c.backgroundTransport,
         call("Keyword/get", { accountId, ids: tagIds.map((id) => `$label:${id}`) }),
         { onError: 'empty', empty: undefined }, ["urn:ietf:params:jmap:core", KEYWORDS_CAPABILITY],
       );
@@ -312,7 +312,7 @@ export class KeywordSteps {
           }, `tab_${i}`);
         });
 
-        const response = await sendBatch(this.c.transport, methodCalls);
+        const response = await sendBatch(this.c.backgroundTransport, methodCalls);
         for (let i = 0; i < batch.length; i++) {
           const counted = resultOf(answerAt(response, i), "Email/query");
           if (!counted) {

@@ -445,13 +445,13 @@ export abstract class PushConnection extends SessionConnection {
     const { using, methodCalls } = this.buildStatePollingRequest();
     const responses: JmapMethodResponse[] = [];
     for (const group of batched(methodCalls, this.getMaxCallsInRequest())) {
-      const response = await this.gated(group, () =>
+      const response = await this.gated(group, (timeoutMs) =>
         this.authenticatedFetch(this.apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ using, methodCalls: group }),
-        }),
-      );
+        }, { timeoutMs }),
+      { kind: 'background' });
       if (!response.ok) continue;
       const data = await response.json();
       if (Array.isArray(data?.methodResponses)) responses.push(...data.methodResponses);

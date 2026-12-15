@@ -2,7 +2,7 @@
 import type { PushStreamBudget } from './push-budget';
 import type { JmapInterceptor } from './interceptor';
 import { DEFAULT_SERVER_QUIRKS, isLoginRefusal, type ServerQuirks } from './server-quirks';
-import { RequestSlots } from './request-slots';
+import { RequestSlots, type SlotKind } from './request-slots';
 import { AccountUnavailableError, CredentialsRefusedError, RateLimitError, RequestTimeoutError } from './errors';
 import {
   CALENDARS_CAPABILITY, CONTACTS_CAPABILITY, FILENODE_CAPABILITY, PRINCIPALS_OWNER_CAPABILITY, SIEVE_CAPABILITY,
@@ -890,10 +890,27 @@ export abstract class SessionConnection {
   }
 
   /** Runs one request to the server through the `gate` hook, if there is one. */
-  protected gated<T>(methodCalls: JmapMethodCall[], send: () => Promise<T>): Promise<T> {
+  protected gated<T>(
+    methodCalls: JmapMethodCall[],
+    send: (timeoutMs: number) => Promise<T>,
+    slot: { kind?: SlotKind; signal?: AbortSignal } = {},
+  ): Promise<T> {
     // The slot is taken inside the gate: a request the gate holds back must not block one it waits for.
-    const inSlot = () => this.requestSlots.run(send);
+    const inSlot = () => this.inSlot(send, SessionConnection.REQUEST_TIMEOUT_MS, slot);
     return this.hooks.gate ? this.hooks.gate(methodCalls, inSlot) : inSlot();
+  }
+
+  /**
+   * Runs `send` in one of the slots the server's parallel-request limit
+   * allows (RequestSlots). `timeoutMs` covers the wait for the slot too;
+   * `send` gets what is left of it.
+   */
+  protected inSlot<T>(
+    send: (timeoutMs: number) => Promise<T>,
+    timeoutMs: number,
+    slot: { kind?: SlotKind; signal?: AbortSignal } = {},
+  ): Promise<T> {
+    return this.requestSlots.run((remaining) => send(remaining ?? timeoutMs), { ...slot, timeoutMs });
   }
 
   /** `init` with the credentials mode the hooks ask for, unless it names its own. */
