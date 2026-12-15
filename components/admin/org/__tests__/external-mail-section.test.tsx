@@ -95,6 +95,24 @@ describe('External mail section', () => {
     await waitFor(() => expect(field.value).toBe('bücher.de'), { timeout: 5000 });
   });
 
+  it('keeps a list typed as soon as the field shows', async () => {
+    // The policy comes in outside act(), so the section's effects run a
+    // moment after the field shows. What is typed in that moment stays.
+    const shown = new Promise<HTMLTextAreaElement>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const field = document.querySelector<HTMLTextAreaElement>('[data-testid="org-external-domains"]');
+        if (field) { observer.disconnect(); resolve(field); }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    render(<Harness />);
+    const field = await shown;
+    fireEvent.change(field, { target: { value: 'sister.example' } });
+    fireEvent.blur(field);
+    expect(latest!.orgValue('externalMail', 'domains').value).toEqual(['sister.example']);
+    expect(field.value).toBe('sister.example');
+  });
+
   it('offers no import and no note without the plugin', async () => {
     await renderSection();
     fireEvent.click(screen.getByTestId('org-external-sender-label'));

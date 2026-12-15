@@ -68,7 +68,14 @@ export function ExternalMailSection({ draft }: { draft: OrgPolicyDraft }) {
   const joined = domains.value.map(toUnicodeDomain).join('\n');
   const [text, setText] = useState(joined);
   const [rejected, setRejected] = useState<string[]>([]);
-  useEffect(() => { setText(joined); }, [joined]);
+  // A list changed elsewhere (import, Discard, another scope) replaces the
+  // text. Adjusted while rendering: an effect does it a commit late, and
+  // then writes the old list over what was typed in between.
+  const [textOf, setTextOf] = useState(joined);
+  if (textOf !== joined) {
+    setTextOf(joined);
+    setText(joined);
+  }
   const commitDomains = (raw: string) => {
     const parsed = parseDomainList(raw) ?? { domains: [], rejected: [] };
     setRejected(parsed.rejected);
