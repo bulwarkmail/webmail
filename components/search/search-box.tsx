@@ -177,6 +177,10 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
             // Anything that reads the query from outside (the filter panel's
             // search) sees what was typed once focus moves to it.
             commitDraft();
+            // A search still in force shows its text: an emptied box the
+            // page kept the search for (only Enter, Escape or ✕ leave it)
+            // gets the text back, instead of a placeholder over its results.
+            if (!draft.trim() && value) setDraft(value);
             close();
           }}
           onKeyDown={handleKeyDown}
@@ -186,8 +190,6 @@ export function SearchBox({ value, onChange, onSubmit, onClear, onSelectContact,
             onClear();
           }}
           clearLabel={t("clear_search")}
-          // A search still in force can be left from here with the text gone.
-          alwaysShowClear={!!value}
           trailing={trailing}
           role="combobox"
           aria-expanded={showDropdown}

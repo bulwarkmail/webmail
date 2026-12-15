@@ -264,12 +264,26 @@ describe('SearchBox draft', () => {
     expect(onClear).not.toHaveBeenCalled();
   });
 
-  it('offers its clear button while a search is in force, with the text deleted by hand', () => {
+  // The page keeps a search in force when its box is emptied and left (only
+  // Enter, Escape or ✕ leave it); the box then showed only its placeholder
+  // over the old results. It shows the search's text again.
+  it('puts the text of a search in force back when focus leaves the emptied box', () => {
     const onClear = vi.fn();
-    render(<Harness initial="invoice" onClear={onClear} />);
+    const onChange = vi.fn();
+    render(<SearchBox value="invoice" onChange={onChange} onSubmit={() => {}} onClear={onClear} onSelectContact={() => {}} />);
     fireEvent.change(input(), { target: { value: '' } });
+    fireEvent.blur(input(), { relatedTarget: null });
+    expect(onChange).toHaveBeenCalledWith('');
+    expect(input().value).toBe('invoice');
     fireEvent.click(screen.getByTestId('search-clear'));
     expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the box empty when the page took the emptied text (a filter search)', () => {
+    render(<Harness initial="invoice" />);
+    fireEvent.change(input(), { target: { value: '' } });
+    fireEvent.blur(input(), { relatedTarget: null });
+    expect(input().value).toBe('');
   });
 
   it('does nothing on Enter in an empty box when no search is in force', () => {
