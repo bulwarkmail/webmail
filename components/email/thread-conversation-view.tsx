@@ -273,7 +273,7 @@ export function ThreadConversationView({
       </div>
 
       {/* Email Cards */}
-      <div className="flex-1 overflow-y-auto">
+      <div data-reader-scroll="" className="flex-1 overflow-y-auto">
         <PluginSlot name="thread-summary" className="w-full" extraProps={threadSummaryProps} />
         <NotesSummaryLine />
         {/* One row per message, split by lines as in the desktop reader. */}
