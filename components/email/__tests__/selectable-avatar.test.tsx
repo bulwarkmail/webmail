@@ -36,6 +36,8 @@ describe('SelectableAvatar', () => {
     expect(screen.queryByTestId('avatar-check')).toBeNull();
     const hover = screen.getByTestId('avatar-check-hover');
     expect(hover.className.split(/\s+/)).toContain('group-hover/select:opacity-100');
+    // And from the keyboard.
+    expect(hover.className.split(/\s+/)).toContain('group-focus-visible/select:opacity-100');
     expect(hover.querySelector('svg')).toBeNull();
     rerender(<SelectableAvatar name="Marta" checked onToggle={() => {}} selectLabel="Select" />);
     expect(screen.getByTestId('avatar-check').querySelector('svg')).not.toBeNull();
