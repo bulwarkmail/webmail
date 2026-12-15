@@ -33,6 +33,11 @@ const ROLE_TRANSLATION_KEY: Record<string, string> = {
  *   `(k) => t(`mailboxes.${k}`)`; root-scoped callers pass
  *   `(k) => t(`sidebar.mailboxes.${k}`)`.
  */
+/** A folder's name as the sidebar shows it, through a root-scoped `t` (localizeMailboxName). */
+export function shownMailboxName(folder: { role?: string | null; name: string }, t: (key: string) => string): string {
+  return localizeMailboxName(folder.role, folder.name, (k) => t(`sidebar.mailboxes.${k}`));
+}
+
 export function localizeMailboxName(
   role: string | undefined | null,
   name: string,

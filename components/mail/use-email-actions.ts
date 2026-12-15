@@ -30,6 +30,7 @@ import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/emai
 import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroys, deleteDestroysIn, folderToLeave as leftFolder, folderToLeaveOnDelete, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
 import { listRowWhere } from "@/stores/email/row-where";
+import { shownMailboxName } from "@/lib/mailbox-label";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import type { CrossAccountMoveReceipt, EmailBlobContext, EmailRestoreBatch, MoveUnavailableReason } from "@/stores/email/types";
@@ -247,7 +248,7 @@ export function useEmailActions({
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: leaving.name }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
       return;
     }
 
@@ -262,7 +263,7 @@ export function useEmailActions({
       if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete))) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
-            : leaving ? t('notifications.left_folder', { count: 1, folder: leaving.name })
+            : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(client, restore, undo, undefined, reopen),
         );
@@ -329,7 +330,7 @@ export function useEmailActions({
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: leaving.name }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
       return;
     }
     const restorePoints = permanent ? null : restoreBatchesFor([target], client, { client: context.client, accountId: context.accountId });
@@ -339,7 +340,7 @@ export function useEmailActions({
       if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
         toastWithUndo(
           permanent ? t('notifications.email_deleted')
-            : leaving ? t('notifications.left_folder', { count: 1, folder: leaving.name })
+            : leaving ? t('notifications.left_folder', { count: 1, folder: shownMailboxName(leaving, t) })
               : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(client, restorePoints, undo, undefined, restore),
         );

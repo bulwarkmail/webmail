@@ -9,6 +9,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { bulkDeleteIsPermanent, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
+import { shownMailboxName } from "@/lib/mailbox-label";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -487,7 +488,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         variant: 'destructive',
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: leaving.name }) : undefined))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: shownMailboxName(leaving, t) }) : undefined))) {
       return;
     }
     // Where it was, for Undo; a delete for good has none.

@@ -1,4 +1,5 @@
-import type { Email } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
+import { shownMailboxName } from "@/lib/mailbox-label";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { confirmConversationRemoval, confirmMailRemoval, type ConfirmFn, type RemovalConfirmT } from "@/lib/mail-removal-confirm";
 import { runBatchEmailAction, undoMoveAction, type UndoLabels } from "@/lib/email-action-toast";
@@ -21,11 +22,11 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
  * (`leave`, folderToLeaveOnDelete; `leftFolder` names that folder), or
  * moved to the Trash.
  */
-export function deletePlan(messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: string } {
+export function deletePlan(messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: Mailbox } {
   const forever: Email[] = [];
   const trash: Email[] = [];
   const leave: Email[] = [];
-  let leftFolder: string | undefined;
+  let leftFolder: Mailbox | undefined;
   for (const message of messages) {
     if (deleteDestroys(message, client)) {
       forever.push(message);
@@ -34,7 +35,7 @@ export function deletePlan(messages: Email[], client: IJMAPClient): { forever: E
     const folder = folderToLeaveOnDelete(message, client);
     if (folder) {
       leave.push(message);
-      leftFolder ??= folder.name;
+      leftFolder ??= folder;
     } else {
       trash.push(message);
     }
@@ -65,7 +66,8 @@ async function confirmDelete(o: {
       : (oneConversation ? t('remove_questions.delete_conversation_forever_message', { count: forever }) : t('remove_questions.delete_forever_batch_message', { count: forever }));
     return confirm({ title, message: [message, more].filter(Boolean).join(' '), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
   }
-  if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, more);
+  // A row whose messages all leave the Trash: said as that, not as a move to the Trash.
+  if (oneConversation) return trash === 0 && leaveLine ? confirmConversationRemoval('delete', confirm, tRemove, o.more, leaveLine) : confirmConversationRemoval('delete', confirm, tRemove, more);
   if (!useSettingsStore.getState().confirmBulkDelete) {
     const message = trash > 0 ? [tRemove('delete_message', { count: trash }), more].filter(Boolean).join(' ') : more;
     return confirmMailRemoval('delete', trash + leave, confirm, tRemove, message);
@@ -114,7 +116,10 @@ export async function deleteMessages(o: {
     return false;
   }
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
-  const { forever, trash, leave, leftFolder } = deletePlan(messages, client);
+  const plan = deletePlan(messages, client);
+  const { forever, trash, leave } = plan;
+  // The folder as the sidebar names it ("Papierkorb", not the server's "Deleted Items").
+  const leftFolder = plan.leftFolder ? shownMailboxName(plan.leftFolder, t) : undefined;
   const more = o.sentCopies ? tRemove('includes_sent', { count: o.sentCopies }) : undefined;
   const leaveLine = leave.length > 0 ? tRemove('leave_line', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
   if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), leave: leave.length, leaveLine, oneConversation, more, confirm, t, tRemove }))) return false;
