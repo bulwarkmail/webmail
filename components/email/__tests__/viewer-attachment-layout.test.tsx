@@ -175,6 +175,17 @@ describe('the reader (reading pane, pop-outs, Pro tabs)', () => {
     expect(follows(notice, strip)).toBe(true);
   });
 
+  // The sender check is one of the reader's notices: the icon plain on its
+  // first line, no tinted chip, no label above the text.
+  it("draws the sender check as the reader's other notices", async () => {
+    render(<EmailViewer email={dangerous()} mailboxes={mailboxes} selectedMailbox="inbox" />);
+    const forged = await screen.findByTestId('sender-check-warning');
+    expect(forged.hasAttribute('data-reader-notice')).toBe(true);
+    expect(forged.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(forged.querySelector('.shadow-sm, .rounded-full')).toBeNull();
+    expect(forged.innerHTML).not.toContain('0.6875rem');
+  });
+
   it('keeps them on top whatever an older build stored as their position', async () => {
     useSettingsStore.setState({ attachmentPosition: 'below-message' } as never);
     const { container } = render(<EmailViewer email={mail()} mailboxes={mailboxes} selectedMailbox="inbox" />);

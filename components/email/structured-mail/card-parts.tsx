@@ -11,6 +11,7 @@ import { isTransport, type Item, type Link, type Moment, type Place, type Reserv
 import { resolveTimeZone } from "@/lib/timezone";
 import { cn } from "@/lib/cn";
 import { useSettingsStore } from "@/stores/settings-store";
+import { ReaderNotice } from "@/components/email/reader-banners";
 
 type IconType = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 
@@ -785,33 +786,20 @@ export function CardShell({ name, icon: Icon, cancelled = false, eyebrow, title,
   const tTrust = useTranslations("sender_trust");
   const shownTitle = typeof title === "string" ? <bdi>{title}</bdi> : title;
   return (
-    <section aria-label={name} className="flex items-start gap-3 min-w-0" data-testid="structured-mail-card" data-kind={kind}>
-      <div
-        aria-hidden="true"
-        className={cn(
-          "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm",
-          cancelled ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary",
-        )}
-      >
-        <Icon aria-hidden="true" className="w-5 h-5" />
-      </div>
-      <div className="flex-1 min-w-0 space-y-2">
+    // The reader's notice row (ReaderNotice): the icon plain on the title's
+    // line, what kind of card it is and who sent it under the title, not as
+    // a label above it, the actions after the text.
+    <ReaderNotice
+      as="section"
+      label={name}
+      icon={Icon}
+      tone={cancelled ? "muted" : "foreground"}
+      testId="structured-mail-card"
+      rootProps={{ className: "min-w-0", "data-kind": kind }}
+      actions={actions ? <div className="flex flex-wrap items-center gap-1.5" data-testid="structured-mail-actions">{actions}</div> : undefined}
+    >
+      <div className="space-y-2">
         <div className="min-w-0">
-          <div className="text-[0.6875rem] font-semibold text-muted-foreground break-words">
-            {eyebrow}
-            {senderDomain && (
-              <>
-                {" · "}
-                <span
-                  className="font-normal [overflow-wrap:anywhere]"
-                  title={tTrust("card_sender_title", { domain: senderDomain })}
-                  data-testid="structured-mail-sender-domain"
-                >
-                  {tTrust("card_sender", { domain: senderDomain })}
-                </span>
-              </>
-            )}
-          </div>
           <h3 className={cn("text-sm font-semibold leading-snug break-words", cancelled ? "line-through text-muted-foreground" : "text-foreground")}>
             {titleLabel ? (
               <>
@@ -820,12 +808,26 @@ export function CardShell({ name, icon: Icon, cancelled = false, eyebrow, title,
               </>
             ) : shownTitle}
           </h3>
+          <div className="text-xs text-muted-foreground break-words">
+            {eyebrow}
+            {senderDomain && (
+              <>
+                {" · "}
+                <span
+                  className="[overflow-wrap:anywhere]"
+                  title={tTrust("card_sender_title", { domain: senderDomain })}
+                  data-testid="structured-mail-sender-domain"
+                >
+                  {tTrust("card_sender", { domain: senderDomain })}
+                </span>
+              </>
+            )}
+          </div>
         </div>
         {pills && <div className="flex flex-wrap items-center gap-1.5">{pills}</div>}
         {children && <div className="flex flex-col gap-1 text-sm text-muted-foreground">{children}</div>}
-        {actions && <div className="flex flex-wrap items-center gap-1.5 pt-0.5" data-testid="structured-mail-actions">{actions}</div>}
       </div>
-    </section>
+    </ReaderNotice>
   );
 }
 

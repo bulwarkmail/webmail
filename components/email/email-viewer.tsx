@@ -53,7 +53,7 @@ import { openEmailPrintWindow, useEmailExport, usePrintRequestStore } from "@/ho
 import { useBottomControls } from "@/hooks/use-bottom-controls";
 import { ReaderSelectionMenu, useReaderSelectionMenu, watchElementSelection } from "./reader-selection-menu";
 import { QuickReplyBox } from "./quick-reply-box";
-import { DraftBanner, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
+import { DraftBanner, ReaderNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
@@ -1831,25 +1831,15 @@ export function EmailViewer({
         {senderVerification && (
           <div className="border-b border-border bg-muted/30 isolate" data-reader-security-warnings="" data-plugin-list-avoid="">
             <div className="px-6 py-1.5">
-              <div className="flex items-start gap-3 py-1" data-testid="sender-check-warning">
-                <div className={cn(
-                  "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm",
-                  senderVerification.status === 'failed' ? "bg-destructive/15 text-destructive" : "bg-warning/15 text-warning",
-                )}>
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[0.6875rem] font-semibold text-muted-foreground">
-                    {senderVerificationLabel}
-                  </div>
-                  <div className="text-sm font-medium text-foreground break-words">
-                    {senderVerificationMessage}
-                  </div>
-                  <div className="text-sm text-muted-foreground break-words">
-                    {t('sender_check.caution')}
-                  </div>
-                </div>
-              </div>
+              <ReaderNotice
+                icon={AlertTriangle}
+                tone={senderVerification.status === 'failed' ? 'destructive' : 'warning'}
+                label={senderVerificationLabel}
+                testId="sender-check-warning"
+              >
+                <span className="block font-medium">{senderVerificationMessage}</span>
+                <span className="block">{t('sender_check.caution')}</span>
+              </ReaderNotice>
             </div>
           </div>
         )}

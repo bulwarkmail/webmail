@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { RemoteContentNotice } from '../reader-banners';
 import { ReadReceiptBanner } from '../read-receipt-banner';
 import { renderInvitationError, renderInvitationLoading } from '../invitation-banner-parts';
+import { CardShell } from '../structured-mail/card-parts';
+import { InfoBar } from '@/lib/plugin-sandbox/ui-kit';
+import { CalendarEvent } from '@/components/icons';
 
 // The reader's notices are one family: the icon plain, in the notice's text
 // colour, on its first line, then the text, then the actions. They had round
@@ -16,6 +19,7 @@ const notices: Array<[string, () => React.ReactElement]> = [
   ['the read receipt', () => <ReadReceiptBanner requestedBy="boss@example.org" onSend={vi.fn().mockResolvedValue(undefined)} onIgnore={() => {}} />],
   ['the invitation being read', () => renderInvitationLoading(t)],
   ['the unreadable invitation', () => renderInvitationError(t, 'bad line 3')],
+  ['a structured mail card', () => <CardShell name="Flight" icon={CalendarEvent} eyebrow="Flight" title="Berlin to Rome" kind="flight" senderDomain="example.com" />],
 ];
 
 describe.each(notices)('%s', (_name, notice) => {
@@ -33,6 +37,16 @@ describe.each(notices)('%s', (_name, notice) => {
   it('says nothing in English that the translations do not', () => {
     const { container } = render(notice());
     expect(container.textContent).not.toMatch(/External Content|Read receipt|Requested by/);
+  });
+});
+
+// A plugin's info bar is drawn as the reader's notices are.
+describe("a plugin's info bar", () => {
+  it('has a plain icon on its first line, no chip and no label above the line', () => {
+    const { container } = render(<InfoBar tone="warning" icon="alert-triangle" eyebrow="S/MIME" title="Signature not verified" />);
+    expect(container.querySelector('.shadow-sm, .w-10')).toBeNull();
+    expect(container.innerHTML).not.toContain('0.6875rem');
+    expect(container.querySelector('.w-4.h-4.flex-shrink-0')).not.toBeNull();
   });
 });
 

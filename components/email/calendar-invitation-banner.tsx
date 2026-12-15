@@ -39,7 +39,8 @@ import { useCollectionNames } from "@/hooks/use-collection-names";
 
 import { buildRecurrenceSummary } from '@/components/calendar/recurrence-editor';
 import { emailKeyFor } from '@/lib/thread-utils';
-import { getActorMessage, getBannerInfo, getBannerTitle, getMethodIconTone, getParticipationLabel, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
+import { getActorMessage, getBannerInfo, getBannerTitle, getParticipationLabel, getTrustMessage, getViewActionLabel } from './invitation-banner-labels';
+import { ReaderNotice } from './reader-banners';
 import { loadOwnInvitationCopy, loadSharedInvitationCopy } from './invitation-copies';
 import { renderInvitationActions, renderInvitationDetails, renderInvitationError, renderInvitationLoading } from './invitation-banner-parts';
 import { buildInvitationChangeItems, buildProposalPatch, cancellationTargets, counterTarget } from './invitation-proposal';
@@ -429,8 +430,6 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
 
   if (state === 'error') return renderInvitationError(t, parseError);
 
-  const iconTone = getMethodIconTone(method, actorSummary?.participationStatus);
-
   const hasStatusPills = Boolean(
     existingEvent
     || userIsOrganizer
@@ -483,22 +482,35 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
     || !supportsCalendar
   );
 
+  // The reader's notice row (ReaderNotice): the icon plain, the banner's
+  // title as the notice's name, the actions after the text. Folded away, the
+  // whole row opens it.
+  const collapsedRow = isCollapsed ? {
+    onClick: () => setIsCollapsed(false),
+    onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setIsCollapsed(false);
+      }
+    },
+    role: 'button',
+    tabIndex: 0,
+    'aria-expanded': false,
+  } : {};
   return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-md transition-colors",
-        isCollapsed && "cursor-pointer hover:bg-muted/50",
-      )}
-      onClick={isCollapsed ? () => setIsCollapsed(false) : undefined}
-      onKeyDown={isCollapsed ? (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          setIsCollapsed(false);
-        }
-      } : undefined}
-      role={isCollapsed ? 'button' : undefined}
-      tabIndex={isCollapsed ? 0 : undefined}
-      aria-expanded={isCollapsed ? false : undefined}
+    <ReaderNotice
+      icon={isCancellation ? CalendarX : CalendarEventIcon}
+      tone={isCancellation ? 'muted' : 'foreground'}
+      label={bannerTitle}
+      rootProps={{ className: cn('rounded-md transition-colors', isCollapsed && 'cursor-pointer hover:bg-muted/50'), ...collapsedRow }}
+      actions={renderInvitationActions({
+        allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp,
+        existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
+        handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
+        parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
+        showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
+        viewActionLabel,
+      })}
     >
       {/* When and where, for the printout of this message: its print copy has no card. */}
       {summary && (
@@ -515,34 +527,16 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
           }}
         />
       )}
-      {/* Avatar-style icon */}
-      <div className={cn(
-        "w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm",
-        iconTone,
-      )}>
-        {isCancellation ? (
-          <CalendarX className="w-5 h-5" />
-        ) : (
-          <CalendarEventIcon className="w-5 h-5" />
-        )}
-      </div>
-
-      {/* Content column */}
-      <div className="flex-1 min-w-0 space-y-2">
-        {/* Eyebrow + title + collapse */}
+      <div className="space-y-2">
+        {/* Title + collapse. Without a title the banner's own title is the line. */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="text-[0.6875rem] font-semibold text-muted-foreground">
-              {bannerTitle}
-            </div>
-            {summary?.title && (
-              <h3 className={cn(
-                "text-sm font-semibold leading-snug break-words",
-                isCancellation ? "line-through text-muted-foreground" : "text-foreground",
-              )}>
-                {summary.title}
-              </h3>
-            )}
+            <h3 className={cn(
+              "text-sm font-semibold leading-snug break-words",
+              isCancellation ? "line-through text-muted-foreground" : "text-foreground",
+            )}>
+              {summary?.title || bannerTitle}
+            </h3>
           </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -573,15 +567,7 @@ function MessageInvitationBanner({ email, onForward }: CalendarInvitationBannerP
           participationLabel, proposedChanges, replier, seriesRule, showDetails, summary, t, tForward, tSeries,
           trustAssessment, trustMessage, userIsOptional, userIsOrganizer,
         })}
-        {renderInvitationActions({
-          allowsImport, calendars, canApplyProposal, canForward, canRemoveCancelled, canRespond, currentRsvp,
-          existingEvent, handleAddReplier, handleApplyProposal, handleImport, handleRemoveCancelled, handleRsvp,
-          handleViewInCalendar, isCancellation, isProcessing, isResponseOnly, isSeries, onForward, otherLogin,
-          parsedEvent, pickerPosition, pickerTriggerRef, replier, setPickerPosition, setShowCalendarPicker,
-          showActionsRow, showCalendarPicker, shownName, supportsCalendar, t, tForward, tRouting, tSeries,
-          viewActionLabel,
-        })}
       </div>
-    </div>
+    </ReaderNotice>
   );
 }

@@ -73,9 +73,13 @@ describe('plugin UI kit components', () => {
       ['components/ui/empty-state.tsx', 'w-12 h-12 mb-4 text-muted-foreground/60'],
       ['components/files/file-views.tsx', 'border-b border-border/60'],
       ['components/files/files-header.tsx', 'px-1.5 py-1 rounded-md transition-colors truncate max-w-[16rem]'],
-      ['components/email/email-viewer.tsx', 'w-10 h-10 rounded-full'],
-      ['components/email/email-viewer.tsx', 'text-[0.6875rem] font-semibold text-muted-foreground'],
-      ['components/email/invitation-banner-parts.tsx', 'inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors min-h-[36px]'],
+      // The InfoBar and its buttons are the reader's notice row (ReaderNotice).
+      ['components/email/reader-banners.tsx', 'flex items-start gap-2 py-1 text-sm'],
+      ['components/email/reader-banners.tsx', 'w-4 h-4 mt-0.5 flex-shrink-0'],
+      ['components/email/reader-banners.tsx', 'flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1'],
+      ['components/email/reader-banners.tsx', 'min-w-0 flex-1 basis-48 break-words'],
+      ['components/email/reader-banners.tsx', 'flex flex-wrap items-center gap-x-2 gap-y-1'],
+      ['components/email/reader-banners.tsx', 'inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted px-3 py-1.5 rounded-md transition-colors min-h-9 text-start disabled:opacity-50'],
       ['components/identity/signature-editor.tsx', 'flex w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground transition-all duration-200 hover:border-muted-foreground'],
     ];
     const kitSource = source('lib/plugin-sandbox/ui-kit/components.tsx');

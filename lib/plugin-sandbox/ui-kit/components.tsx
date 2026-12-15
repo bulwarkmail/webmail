@@ -1171,49 +1171,38 @@ export function Chip({ icon, label, detail, onClick, onRemove, removeLabel, titl
 }
 
 const INFO_TONE: Record<Tone, string> = {
-  neutral: 'bg-muted text-muted-foreground',
-  info: 'bg-info/15 text-info',
-  success: 'bg-success/15 text-success',
-  warning: 'bg-warning/15 text-warning',
-  danger: 'bg-destructive/15 text-destructive',
-  primary: 'bg-primary/10 text-primary',
+  neutral: 'text-muted-foreground',
+  info: 'text-info',
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-destructive',
+  primary: 'text-primary',
 };
 
 /**
  * The reader's info bar (external content, calendar invitation, read
- * receipt): a round icon, a small caps label, the line, then buttons.
- * `compact` drops the circle for a one-line bar.
+ * receipt), drawn as the reader's notices are (ReaderNotice in
+ * components/email/reader-banners.tsx, whose classes these copy): the icon
+ * plain, in the bar's tone, on the first line, then the line, what it is
+ * about under it, and the buttons after it, or under it where they don't fit.
+ * `compact`: a little less space around it.
  */
 export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, compact = false }: {
   tone?: Tone; icon?: string; eyebrow?: React.ReactNode; title?: React.ReactNode; compact?: boolean;
 } & Children) {
-  if (compact) {
-    return (
-      <div className="bk flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-1.5 border-b border-border bg-muted/30 text-sm">
-        {icon && <span className={cn('w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0', INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>}
-        {eyebrow && <span className="text-[0.6875rem] font-semibold text-muted-foreground">{eyebrow}</span>}
-        {title && <span className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{title}</span>}
-        {children}
-      </div>
-    );
-  }
   return (
     <div className="bk border-b border-border bg-muted/30">
-      <div className="px-6 py-1.5">
-        <div className="flex items-start gap-3 py-1">
-          {icon && (
-            <div className={cn('w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm', INFO_TONE[tone])}>
-              <Icon name={icon} size="lg" />
-            </div>
-          )}
-          <div className="flex-1 min-w-0 space-y-2">
-            {(eyebrow || title) && (
-              <div>
-                {eyebrow && <div className="text-[0.6875rem] font-semibold text-muted-foreground">{eyebrow}</div>}
-                {title && <div className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{title}</div>}
+      <div className={cn('px-6', compact ? 'py-1' : 'py-1.5')}>
+        <div className="flex items-start gap-2 py-1 text-sm">
+          {icon && <span aria-hidden="true" className={cn('w-4 h-4 mt-0.5 flex-shrink-0', INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>}
+          <div className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            {(title || eyebrow) && (
+              <div className={cn('min-w-0 flex-1 basis-48 break-words', INFO_TONE[tone])}>
+                {title && <div className="font-medium [overflow-wrap:anywhere]">{title}</div>}
+                {eyebrow && <div className="text-xs text-muted-foreground">{eyebrow}</div>}
               </div>
             )}
-            {children}
+            {children && <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{children}</div>}
           </div>
         </div>
       </div>
@@ -1221,7 +1210,7 @@ export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, comp
   );
 }
 
-/** The bordered buttons of the reader's info bars ("Load images", RSVP). */
+/** The buttons of the reader's info bars ("Load images", RSVP): as the reader's notice actions. */
 export function BarButton({ icon, children, onClick, active = false, busy = false, disabled }: { icon?: string; onClick?: () => void; active?: boolean; busy?: boolean; disabled?: boolean } & Children) {
   return (
     <button
@@ -1230,8 +1219,8 @@ export function BarButton({ icon, children, onClick, active = false, busy = fals
       disabled={disabled || busy}
       aria-pressed={active || undefined}
       className={cn(
-        'bk inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border transition-colors min-h-[36px] disabled:opacity-50 focus-visible:outline-hidden',
-        active ? 'bg-primary/10 text-primary border-primary/30 font-medium' : 'text-muted-foreground hover:text-foreground border-border hover:bg-muted',
+        'bk inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md transition-colors min-h-9 text-start disabled:opacity-50 focus-visible:outline-hidden',
+        active ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted',
       )}
     >
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : icon ? <Icon name={icon} size="sm" /> : null}

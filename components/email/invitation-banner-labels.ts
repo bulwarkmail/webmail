@@ -170,26 +170,3 @@ export function getViewActionLabel(
 
   return t('view_in_calendar');
 }
-
-export function getMethodIconTone(method: InvitationMethod, actorStatus?: string | null): string {
-  switch (method) {
-    case 'cancel':
-    case 'declinecounter':
-      return 'bg-destructive/15 text-destructive';
-    case 'counter':
-      return 'bg-warning/15 text-warning';
-    case 'reply':
-      switch (actorStatus) {
-        case 'accepted': return 'bg-success/15 text-success';
-        case 'tentative': return 'bg-warning/15 text-warning';
-        case 'declined': return 'bg-destructive/15 text-destructive';
-        default: return 'bg-primary/15 text-primary';
-      }
-    case 'request':
-    case 'add':
-    case 'publish':
-      return 'bg-primary/15 text-primary';
-    default:
-      return 'bg-muted text-muted-foreground';
-  }
-}
