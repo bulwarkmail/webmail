@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Email, Identity } from "@/lib/jmap/types";
 import type { ComposerMetadata } from "@/lib/plugin-sandbox/composer-registry";
@@ -46,7 +46,6 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
   useEffect(() => {
     if (isQuickReplyFocused) quickReplyBoxRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [isQuickReplyFocused]);
-  const [isSendingQuickReply, setIsSendingQuickReply] = useState(false);
   // "Reply to Ben Carter…": who the quick reply goes to, by name.
   const quickReplyNames = email
     ? quickReplyRecipients(email, identities).map((r) => r.name || r.email).join(', ')
@@ -57,6 +56,14 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
   // The quick reply's message and account, for the plugin pick below and
   // the plugin actions' id.
   const quickReplyKey = email ? JSON.stringify([email.id, activeAccountId, email.sourceClientAccountId, email.sourceAccountId]) : '';
+  // The reader stays mounted from message to message: a quick reply on its
+  // way belongs to the message it was written under. It shows as sending
+  // there only, and when it is done it clears that message's box, not the
+  // text typed under the next one meanwhile.
+  const [sendingFor, setSendingFor] = useState<string | null>(null);
+  const isSendingQuickReply = sendingFor !== null && sendingFor === quickReplyKey;
+  const shownKeyRef = useRef(quickReplyKey);
+  useLayoutEffect(() => { shownKeyRef.current = quickReplyKey; });
   // The identity a plugin picked for this quick reply (onSelectReplyIdentity),
   // asked once the user starts on it, once per message and account.
   const [quickReplyPluginIdentity, setQuickReplyPluginIdentity] = useState<{ key: string; id: string | null } | null>(null);
@@ -121,14 +128,15 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
   }, [hasQuickReplyDraft]);
   const handleSendQuickReply = async () => {
     if (!quickReplyText.trim() || !onQuickReply || isSendingQuickReply) return;
-    setIsSendingQuickReply(true);
+    const key = quickReplyKey;
+    setSendingFor(key);
     try {
       const sent = await onQuickReply(quickReplyText, {
         composerId: quickReplyComposerId,
         ...(quickReplyPluginIdentityId ? { identityId: quickReplyPluginIdentityId } : {}),
       });
       // Back on a pre-send question keeps what the user typed.
-      if (sent !== false) {
+      if (sent !== false && shownKeyRef.current === key) {
         setQuickReplyText("");
         setIsQuickReplyFocused(false);
       }
@@ -137,7 +145,7 @@ export function useQuickReply({ email, identities, activeAccountId, onQuickReply
       // The text stays in the box, so say why it did not go out.
       toast.error(sendFailureMessage(error, tComposer));
     } finally {
-      setIsSendingQuickReply(false);
+      setSendingFor((now) => (now === key ? null : now));
     }
   };
 

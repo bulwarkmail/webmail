@@ -432,6 +432,25 @@ describe('banners of one message, when the reader moves to the next', () => {
   });
 });
 
+describe('a quick reply still on its way when the reader moves to the next message', () => {
+  it('leaves the text typed under the next message, and that message free to send', async () => {
+    let release: () => void = () => {};
+    const onQuickReply = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox', onQuickReply };
+    const { rerender } = render(<EmailViewer email={makeEmail()} {...props} />);
+    const box = screen.getByPlaceholderText('quick_reply_to');
+    fireEvent.change(box, { target: { value: 'Thanks!' } });
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(onQuickReply).toHaveBeenCalledOnce());
+    rerender(<EmailViewer email={makeEmail({ id: 'e2' })} {...props} />);
+    fireEvent.change(screen.getByPlaceholderText('quick_reply_to'), { target: { value: 'For the second one' } });
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    expect((screen.getByPlaceholderText('quick_reply_to') as HTMLTextAreaElement).value).toBe('For the second one');
+    fireEvent.keyDown(screen.getByPlaceholderText('quick_reply_to'), { key: 'Enter', ctrlKey: true });
+    await waitFor(() => expect(onQuickReply).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe('recipients in the header', () => {
   it('puts the comma after a name and makes Cc "+N" open the full list', () => {
     const { container } = render(
