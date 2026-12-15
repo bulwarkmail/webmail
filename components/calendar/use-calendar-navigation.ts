@@ -8,6 +8,7 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { displayNow } from "@/lib/timezone";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
+import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import {
   computeScrollWindow,
   fixedScrollWindowState,
@@ -61,6 +62,7 @@ export function useCalendarNavigation(
     touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
   }, [touchStartRef]);
 
+  const later = useTimeoutWhileMounted();
   const handleTouchEnd = useCallback((e: ReactTouchEvent) => {
     if (!touchStartRef.current || !isMobile) return;
     // Week and day views scroll sideways themselves, skip swipe navigation
@@ -82,11 +84,11 @@ export function useCalendarNavigation(
       }
       setSwipeKey(k => k + 1);
       // Clear direction after animation completes
-      setTimeout(() => setSwipeDirection(null), 250);
+      later(() => setSwipeDirection(null), 250);
     }
   }, [
     isMobile, normalizedViewMode, navigatePrev, navigateNext, touchStartRef, setSwipeKey,
-    setSwipeDirection,
+    setSwipeDirection, later,
   ]);
 
   const handleSelectDate = useCallback((date: Date) => {

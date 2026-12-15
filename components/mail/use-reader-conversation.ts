@@ -6,6 +6,7 @@ import { type EmailBlobContext, type EmailActionSource } from "@/stores/email/ty
 import { useEmailStore } from "@/stores/email-store";
 import { annotateScheduledEmails } from "@/stores/email/scheduled";
 import { useEffect, useRef } from "react";
+import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { settleSent, mergeEchoes, raiseThreadCount, sentEcho, addEcho } from "@/lib/held-send";
 import { threadKeyFor, emailKeyFor, withoutTrashed } from "@/lib/thread-utils";
 import { emailHooks } from "@/lib/plugin-hooks";
@@ -126,6 +127,7 @@ export function useReaderConversation({
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the open message, not on every list refresh
   }, [mvConversationThreadId, mvConversationRef?.id, mvBlobSource.client, mvBlobSource.accountId, client]);
+  const later = useTimeoutWhileMounted();
 
   // mail-p2-1: a reply that went out shows at the end of the open
   // conversation at once, then the server's reading of the thread replaces
@@ -161,7 +163,7 @@ export function useReaderConversation({
       // A message alone so far: it becomes a conversation of two.
       return { emails: [open, echo], source: resolveEmailBlobContext(open, client), threadId: replied.threadId };
     });
-    for (const delay of [2000, 9000]) setTimeout(() => { void confirmConversation(open); }, delay);
+    for (const delay of [2000, 9000]) later(() => { void confirmConversation(open); }, delay);
   };
   const dropEcho = (emailId: string | undefined) => {
     if (!emailId) return;

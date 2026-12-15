@@ -9,6 +9,7 @@ import { looksLikeEmailAddress } from "@/lib/validation";
 import { Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/avatar";
 import { useContactStore } from "@/stores/contact-store";
+import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 
 interface Participant {
   name: string;
@@ -140,13 +141,14 @@ export const ParticipantInput = forwardRef<ParticipantInputHandle, ParticipantIn
     }
   }, [showSuggestions, activeIndex, suggestions, query, addParticipant]);
 
+  const later = useTimeoutWhileMounted();
   const handleBlur = useCallback(() => {
     const trimmed = query.trim();
     if (trimmed && looksLikeEmailAddress(trimmed)) {
       addParticipant({ name: "", email: trimmed });
     }
-    setTimeout(() => setShowSuggestions(false), 200);
-  }, [query, addParticipant]);
+    later(() => setShowSuggestions(false), 200);
+  }, [query, addParticipant, later]);
 
   useImperativeHandle(ref, () => ({
     flush: () => {

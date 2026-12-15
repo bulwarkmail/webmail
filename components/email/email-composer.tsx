@@ -12,6 +12,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useDiscardChanges } from "@/components/settings/use-discard-changes";
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog";
 import { useComposingSurface } from "@/hooks/use-composing-surface";
+import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { usePersistedState, type StoredFormat } from "@/hooks/use-persisted-state";
 import { Input } from "@/components/ui/input";
 import {
@@ -3653,7 +3654,7 @@ export function EmailComposer({
 
       if (errors.to) {
         setShakeField('to');
-        setTimeout(() => setShakeField(null), 400);
+        later(() => setShakeField(null), 400);
         toInputRef.current?.focus();
       }
       return;
@@ -4084,7 +4085,7 @@ export function EmailComposer({
           void saveDraft({ announce: true }).then((id) => {
             if (!id || saveFailedRef.current) return;
             setSaveStatus('saved');
-            setTimeout(() => setSaveStatus((status) => (status === 'saved' ? 'idle' : status)), 2000);
+            later(() => setSaveStatus((status) => (status === 'saved' ? 'idle' : status)), 2000);
           });
         }
         return;
@@ -4178,6 +4179,7 @@ export function EmailComposer({
     'compose.saveDraft': !isSavingAndClosing,
     'compose.attach': !isSavingAndClosing,
   });
+  const later = useTimeoutWhileMounted();
 
   // One Send, one Discard and one Offline note per composer: in the title row,
   // or in the bar where there is no title row (a docked reply, Mountain View's window).

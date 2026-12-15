@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Check, Copy, Loader2, PlugConnected } from '@/components/icons';
 import { useAuthStore } from '@/stores/auth-store';
 import { useIdentityStore } from '@/stores/identity-store';
+import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { fetchMailClientConfig, type MailClientConfig, type MailSocketSecurity } from '@/lib/mail-client-config';
 
 /**
@@ -20,11 +21,12 @@ function CopyRow({ label, value, detail }: { label: string; value: string; detai
   const tSecurity = useTranslations('settings.security');
   const id = useId();
   const [copied, setCopied] = useState(false);
+  const later = useTimeoutWhileMounted();
 
   const copy = () => {
     void navigator.clipboard?.writeText(value).then(() => {
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      later(() => setCopied(false), 2000);
     });
   };
 

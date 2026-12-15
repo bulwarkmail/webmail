@@ -14,6 +14,7 @@ import { debug } from '@/lib/debug';
 import { announce as announceStatus } from '@/lib/announce';
 import { unnamedAttachmentName } from '@/lib/attachment-name';
 import { generateUUID } from '@/lib/uuid';
+import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 import { appendPlainTextSignature } from '@/lib/signature-utils';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -601,7 +602,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       draftSaved(savedDraftId, savedDraft.subject);
 
       // Reset status after 2 seconds
-      setTimeout(() => setSaveStatus('idle'), 2000);
+      later(() => setSaveStatus('idle'), 2000);
 
       return savedDraftId;
     } catch (error) {
@@ -611,7 +612,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
       // apart - closing the composer on a failed save is worth a warning.
       saveFailedRef.current = true;
       setSaveStatus('error');
-      setTimeout(() => setSaveStatus('idle'), 3000);
+      later(() => setSaveStatus('idle'), 3000);
       return null;
     }
   };
@@ -708,6 +709,7 @@ export function useDraftSaving(version: Version, session: ReturnType<typeof useD
     selectedIdentityId, subAddressTag, sender.fromEmail, sender.fromName,
     onDraftChange, isDirtyRef, saveCloseAttemptRef, saveTimeoutRef, saveDraftRef,
   ]);
+  const later = useTimeoutWhileMounted();
 
   return { saveDraft, flushDraftBeforeSend };
 }
