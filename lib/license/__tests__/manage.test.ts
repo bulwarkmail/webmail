@@ -14,6 +14,7 @@ vi.mock('../key', async (importOriginal) => {
   return {
     ...real,
     verifyLicense: (input: string, keys: Parameters<typeof real.verifyLicense>[1] = {}) => real.verifyLicense(input, { bwl1AcceptedUntil: cutoff.value, ...keys }),
+    bwl1Cutoff: () => cutoff.value,
   };
 });
 vi.mock('@/lib/admin/third-party-mode', () => ({ isNoThirdPartyTrafficOn: async () => mode.noThirdParty }));
@@ -175,6 +176,19 @@ describe('activateWithCode', () => {
 });
 
 describe('syncOnce', () => {
+  it('sends this version\'s cut-off with the sync and the activation', async () => {
+    cutoff.value = '2030-06-30';
+    const text = signLicense(signer, { validUntil: '2030-06-30T00:00:00.000Z' });
+    answer = (url) => ({ json: url.endsWith('/v1/activate') ? { license: text } : {} });
+    const { activateWithCode, syncOnce } = await import('../manage');
+    expect((await activateWithCode('BW-ABCD-EFGH-JKLM')).ok).toBe(true);
+    await syncOnce();
+    expect(calls.map((c) => [c.url, c.body.bwl1_accepted_until, c.body.license_keys])).toEqual([
+      ['https://license.test/v1/activate', '2030-06-30', ['2026-1']],
+      ['https://license.test/v1/sync', '2030-06-30', ['2026-1']],
+    ]);
+  });
+
   it('reports exact usage under the licence and stores the notices', async () => {
     const text = signLicense(signer);
     answer = () => ({

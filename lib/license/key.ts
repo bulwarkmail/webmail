@@ -71,9 +71,10 @@ export const BUILT_IN_KEYS: readonly TrustedKey[] = [
  * Ed25519 key `2026-1` could otherwise mint BWL1 licences with any end date for as long as
  * `2026-1` is trusted. Set it together with the `2027-1` pin, to the last day the licence server
  * hands BWL1 to webmails that read BWL2 plus the longest licence term with its grace days, and
- * not before the latest end of a hand-issued BWL1 licence. The licensing service's
- * BWL1_ACCEPTED_UNTIL must hold the same date. An installed BWL1 licence past it still identifies
- * the installation to the sync, which brings the BWL2 licence.
+ * not before the latest end of a hand-issued BWL1 licence. This version sends the date with every
+ * sync and activation, and the licence server applies it; set the licensing service's
+ * BWL1_ACCEPTED_UNTIL to the same date for its portal and mail. An installed BWL1 licence past it
+ * still identifies the installation to the sync, which brings the BWL2 licence.
  */
 const BWL1_ACCEPTED_UNTIL_SETTING: string | null = null;
 
@@ -102,6 +103,20 @@ export function checkedBwl1Cutoff(
 }
 
 export const BWL1_ACCEPTED_UNTIL: string | null = checkedBwl1Cutoff(BWL1_ACCEPTED_UNTIL_SETTING);
+
+/** The cut-off this version sends to the licence server. */
+export function bwl1Cutoff(): string | null {
+  return BWL1_ACCEPTED_UNTIL;
+}
+
+/**
+ * Whether this build's cut-off setting isn't a date. Only a production build gets this far with
+ * one (development and tests stop at load); the admin page then says so, since only a release
+ * can fix it.
+ */
+export function bwl1CutoffSettingDamaged(setting: string | null = BWL1_ACCEPTED_UNTIL_SETTING): boolean {
+  return setting !== null && !isBwl1CutoffDate(setting);
+}
 
 const KID = /^[A-Za-z0-9_-]{1,32}$/;
 const B64URL = /^[A-Za-z0-9_-]+$/;

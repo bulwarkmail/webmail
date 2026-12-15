@@ -11,12 +11,13 @@ const auth = vi.hoisted(() => ({ ok: true }));
 const mode = vi.hoisted(() => ({ noThirdParty: false }));
 const audits = vi.hoisted(() => [] as { action: string; detail: Record<string, unknown> }[]);
 // The BWL1 cut-off as a release would set it; null like the shipped constant unless a test sets it.
-const cutoff = vi.hoisted(() => ({ value: null as string | null }));
+const cutoff = vi.hoisted(() => ({ value: null as string | null, damaged: false }));
 vi.mock('@/lib/license/key', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/license/key')>();
   return {
     ...real,
     verifyLicense: (input: string, keys: Parameters<typeof real.verifyLicense>[1] = {}) => real.verifyLicense(input, { bwl1AcceptedUntil: cutoff.value, ...keys }),
+    bwl1CutoffSettingDamaged: () => cutoff.damaged,
   };
 });
 
@@ -243,6 +244,13 @@ ${v2}
     expect(body.license).toBeNull();
     expect(body.invalid).toBe(true);
     expect(body.invalidReason).toBe('signature');
+    expect(body.settingsDamaged).toBe(false);
+    cutoff.damaged = true;
+    try {
+      expect((await get()).body.settingsDamaged).toBe(true);
+    } finally {
+      cutoff.damaged = false;
+    }
     expect(body.users).toMatchObject({ seats: null, over: 0 });
     expect(text).not.toContain('BWL1');
   });

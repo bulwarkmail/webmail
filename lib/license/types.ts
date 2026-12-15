@@ -119,6 +119,8 @@ export interface LicenseAdminStatus {
   invalid: boolean;
   /** Why the stored licence doesn't verify, when it doesn't. `bwl1-retired`: the next sync replaces it. */
   invalidReason: LicenseVerifyFailure | null;
+  /** This build's BWL1 cut-off setting isn't a date, so no cut-off applies. Only a release fixes it. */
+  settingsDamaged: boolean;
   users: {
     /** Accounts that signed in within the last 90 days. */
     total: number;

@@ -1,5 +1,5 @@
 import { logger } from '@/lib/logger';
-import { BWL1_ACCEPTED_UNTIL, trustedKeyIds } from './key';
+import { bwl1Cutoff, trustedKeyIds } from './key';
 import { licenseServerUrl } from './state';
 import type { LicenseNotice, LicenseReport } from './types';
 
@@ -90,7 +90,7 @@ export function parseNotices(raw: unknown): LicenseNotice[] {
 
 /** What this version accepts, for the licence server. */
 function accepted(): { license_keys: string[]; bwl1_accepted_until: string | null } {
-  return { license_keys: trustedKeyIds(), bwl1_accepted_until: BWL1_ACCEPTED_UNTIL };
+  return { license_keys: trustedKeyIds(), bwl1_accepted_until: bwl1Cutoff() };
 }
 
 /** Swap a one-time activation code from the shop for the licence. */

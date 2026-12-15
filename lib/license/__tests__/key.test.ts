@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SIGNATURE_CONTEXTS } from '@/lib/pqc/ids';
 import { isAcceptableCompositePublicKey } from '@/lib/pqc/signature';
 import {
-  BUILT_IN_KEYS, BWL1_ACCEPTED_UNTIL, checkedBwl1Cutoff, daysLeft, isBwl1CutoffDate, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
+  BUILT_IN_KEYS, BWL1_ACCEPTED_UNTIL, bwl1CutoffSettingDamaged, checkedBwl1Cutoff, daysLeft, isBwl1CutoffDate, extractLicenseText, keysFromEnv, LICENSE_FORMATS, licenseCoversHost, licenseValidity,
   trustedKeyIds, usersOverSeats, verifyLicense, type TrustedKey,
 } from '../key';
 import {
@@ -304,6 +304,13 @@ describe('the BWL1 cut-off setting', () => {
     for (const bad of ['2027-6-30', '2027-02-30', '30.06.2027', '2027-06-30T00:00:00Z', ' 2027-06-30', '', null, 20270630]) {
       expect(isBwl1CutoffDate(bad), String(bad)).toBe(false);
     }
+  });
+
+  it('tells the admin page when this build\'s setting is damaged', () => {
+    expect(bwl1CutoffSettingDamaged()).toBe(false);
+    expect(bwl1CutoffSettingDamaged(null)).toBe(false);
+    expect(bwl1CutoffSettingDamaged('2027-06-30')).toBe(false);
+    expect(bwl1CutoffSettingDamaged('30.06.2027')).toBe(true);
   });
 
   it('fails loudly in development and tests, and counts as unset in production with an error', () => {

@@ -350,6 +350,13 @@ export function LicensePage() {
         )}
 
         <SettingsSection id="licence" title={nav.section('license', 'licence')}>
+          {data.settingsDamaged && (
+            <ConfigNote tone="warning">
+              This build of Bulwark has a broken licence setting, so it doesn't check whether old-format
+              licences have run past their cut-off date. Licences keep working. Please report this to the
+              Bulwark project: only a new release can fix it.
+            </ConfigNote>
+          )}
           {!license && (
             <>
               <ConfigNote>

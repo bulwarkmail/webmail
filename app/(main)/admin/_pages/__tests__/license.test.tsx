@@ -42,6 +42,7 @@ function status(over: Partial<LicenseAdminStatus> = {}): LicenseAdminStatus {
     license,
     invalid: false,
     invalidReason: null,
+    settingsDamaged: false,
     users: { total: 263, active7d: 180, seats: license?.seats ?? null, over: 0 },
     sync: {
       enabled: true, source: 'file', setting: 'on',
@@ -212,6 +213,13 @@ BWL2.2027-1.${'a'.repeat(12 * 1024)}.sig
     expect(note.textContent).not.toContain('next sync');
     expect(note.textContent).toContain('Download the current licence file from the licence portal and upload it');
     expect(within(note).queryByRole('button')).toBeNull();
+  });
+
+  it('says when this build\'s licence setting is damaged, and to report it', async () => {
+    current = status({ settingsDamaged: true });
+    await renderPage();
+    expect(screen.getByText(/broken licence setting/).textContent).toContain('only a new release can fix it');
+    current = status();
   });
 
   it('says when a stored licence can no longer be read, and that nothing was switched off', async () => {

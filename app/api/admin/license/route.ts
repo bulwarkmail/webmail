@@ -27,6 +27,7 @@ import {
   type LicenseStateFile,
 } from '@/lib/license';
 import { NO_LICENSE_ERROR, SYNC_OFF_ERROR } from '@/lib/license/manage';
+import { bwl1CutoffSettingDamaged } from '@/lib/license/key';
 import { MAX_LICENSE_TEXT_LENGTH, type LicenseAdminStatus } from '@/lib/license/types';
 import { readJsonBody } from '@/lib/api/json-body';
 
@@ -110,6 +111,7 @@ export async function GET(request: NextRequest) {
         : null,
       invalid: !!state.license && !installed,
       invalidReason,
+      settingsDamaged: bwl1CutoffSettingDamaged(),
       users: {
         total: counts.total,
         active7d: counts.active7d,
