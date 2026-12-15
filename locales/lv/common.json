@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {To vairs nevarēs atgūt.} other {Tos vairs nevarēs atgūt.}}",
     "delete_conversation_forever_title": "Neatgriezeniski dzēst šo saraksti?",
     "delete_conversation_forever_message": "{count, plural, zero {Tās # vēstules vairs nevarēs atgūt.} one {Tās # vēstuli vairs nevarēs atgūt.} other {Tās # vēstules vairs nevarēs atgūt.}}",
-    "delete_mixed_message": "{forever, plural, zero {# vēstules tiks neatgriezeniski dzēstas} one {# vēstule tiks neatgriezeniski dzēsta} other {# vēstules tiks neatgriezeniski dzēstas}}, {trash, plural, zero {# tiks pārvietotas uz atkritni} one {# tiks pārvietota uz atkritni} other {# tiks pārvietotas uz atkritni}}."
+    "delete_mixed_message": "{forever, plural, zero {# vēstules tiks neatgriezeniski dzēstas} one {# vēstule tiks neatgriezeniski dzēsta} other {# vēstules tiks neatgriezeniski dzēstas}}, {trash, plural, zero {# tiks pārvietotas uz atkritni} one {# tiks pārvietota uz atkritni} other {# tiks pārvietotas uz atkritni}}.",
+    "leave_line": "{count, plural, zero {# vēstules atstāj {folder} un paliek savās citās mapēs.} one {Tā atstāj {folder} un paliek savā otrā mapē.} other {# vēstules atstāj {folder} un paliek savās citās mapēs.}}"
   },
   "external_mail": {
     "sender_label": "Ārējs",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, zero {Nav ziņots kā par surogātpastu: šīs vēstules sūtījāt jūs.} one {Nav ziņots kā par surogātpastu: šo vēstuli sūtījāt jūs.} other {Nav ziņots kā par surogātpastu: šīs vēstules sūtījāt jūs.}}",
     "row_only_drafts": "{count, plural, zero {Nav mainīts: tie ir melnraksti. Atveriet Melnrakstus, lai tos mainītu.} one {Nav mainīts: tas ir melnraksts. Atveriet Melnrakstus, lai to mainītu.} other {Nav mainīts: tie ir melnraksti. Atveriet Melnrakstus, lai tos mainītu.}}",
     "archive_own_copies": "{count, plural, zero {Nav arhivēts: šīs vēstules sūtījāt jūs, tās paliek Nosūtītajās.} one {Nav arhivēts: šo vēstuli sūtījāt jūs, tā paliek Nosūtītajās.} other {Nav arhivēts: šīs vēstules sūtījāt jūs, tās paliek Nosūtītajās.}}",
+    "removed_from_folder": "{count, plural, zero {# noņemtas no {folder}. Tās paliek savās citās mapēs.} one {Noņemta no {folder}. Tā paliek savā otrā mapē.} other {# noņemtas no {folder}. Tās paliek savās citās mapēs.}}",
     "error_loading": "Neizdevās ielādēt vēstules",
     "new_email": "Jauna vēstule",
     "new_email_from": "No: {sender}",

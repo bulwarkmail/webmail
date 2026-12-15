@@ -1120,7 +1120,8 @@
     "delete_forever_batch_message": "{count, plural, one {לא תהיה דרך לשחזר אותה.} other {לא תהיה דרך לשחזר אותן.}}",
     "delete_conversation_forever_title": "למחוק את השיחה הזו לצמיתות?",
     "delete_conversation_forever_message": "{count, plural, one {לא תהיה דרך לשחזר את ההודעה שלה.} other {לא תהיה דרך לשחזר את # ההודעות שלה.}}",
-    "delete_mixed_message": "{forever, plural, one {הודעה אחת תימחק לצמיתות} other {# הודעות יימחקו לצמיתות}}, {trash, plural, one {ואחת תועבר לאשפה} other {ו־# יועברו לאשפה}}."
+    "delete_mixed_message": "{forever, plural, one {הודעה אחת תימחק לצמיתות} other {# הודעות יימחקו לצמיתות}}, {trash, plural, one {ואחת תועבר לאשפה} other {ו־# יועברו לאשפה}}.",
+    "leave_line": "{count, plural, one {היא יוצאת מ{folder} ונשארת בתיקייה האחרת שלה.} other {# הודעות יוצאות מ{folder} ונשארות בתיקיות האחרות שלהן.}}"
   },
   "external_mail": {
     "sender_label": "חיצוני",
@@ -1551,6 +1552,7 @@
     "spam_own_copies": "{count, plural, one {לא דווח כספאם: את ההודעה הזו שלחת בעצמך.} other {לא דווחו כספאם: את ההודעות האלה שלחת בעצמך.}}",
     "row_only_drafts": "{count, plural, one {לא שונה: זו טיוטה. פתח את הטיוטות כדי לשנות אותה.} other {לא שונו: אלה טיוטות. פתח את הטיוטות כדי לשנות אותן.}}",
     "archive_own_copies": "{count, plural, one {לא הועברה לארכיון: את ההודעה הזו שלחת בעצמך, היא נשארת בפריטים שנשלחו.} other {לא הועברו לארכיון: את ההודעות האלה שלחת בעצמך, הן נשארות בפריטים שנשלחו.}}",
+    "removed_from_folder": "{count, plural, one {הוסרה מ{folder}. היא נשארת בתיקייה האחרת שלה.} other {# הוסרו מ{folder}. הן נשארות בתיקיות האחרות שלהן.}}",
     "error_loading": "טעינת האימייל נכשלה",
     "new_email": "מייל חדש",
     "new_email_from": "מ-{sender}",

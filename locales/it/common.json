@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Non potrai recuperarlo.} other {Non potrai recuperarli.}}",
     "delete_conversation_forever_title": "Eliminare definitivamente questa conversazione?",
     "delete_conversation_forever_message": "{count, plural, one {Non potrai recuperarne il messaggio.} other {Non potrai recuperarne i # messaggi.}}",
-    "delete_mixed_message": "{forever, plural, one {# messaggio verrà eliminato definitivamente} other {# messaggi verranno eliminati definitivamente}}, {trash, plural, one {# verrà spostato nel cestino} other {# verranno spostati nel cestino}}."
+    "delete_mixed_message": "{forever, plural, one {# messaggio verrà eliminato definitivamente} other {# messaggi verranno eliminati definitivamente}}, {trash, plural, one {# verrà spostato nel cestino} other {# verranno spostati nel cestino}}.",
+    "leave_line": "{count, plural, one {Esce da {folder} e resta nella sua altra cartella.} other {# messaggi escono da {folder} e restano nelle loro altre cartelle.}}"
   },
   "external_mail": {
     "sender_label": "Esterno",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Non segnalato come spam: questo messaggio l'hai inviato tu.} other {Non segnalati come spam: questi messaggi li hai inviati tu.}}",
     "row_only_drafts": "{count, plural, one {Nessuna modifica: è una bozza. Apri Bozze per modificarla.} other {Nessuna modifica: sono bozze. Apri Bozze per modificarle.}}",
     "archive_own_copies": "{count, plural, one {Non archiviato: questo messaggio l'hai inviato tu e resta in Inviati.} other {Non archiviati: questi messaggi li hai inviati tu e restano in Inviati.}}",
+    "removed_from_folder": "{count, plural, one {Rimosso da {folder}. Resta nella sua altra cartella.} other {# rimossi da {folder}. Restano nelle loro altre cartelle.}}",
     "error_loading": "Impossibile caricare i messaggi",
     "new_email": "Nuovo messaggio",
     "new_email_from": "Da {sender}",

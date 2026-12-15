@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Je kunt het niet terughalen.} other {Je kunt ze niet terughalen.}}",
     "delete_conversation_forever_title": "Dit gesprek definitief verwijderen?",
     "delete_conversation_forever_message": "{count, plural, one {Je kunt het bericht ervan niet terughalen.} other {Je kunt de # berichten ervan niet terughalen.}}",
-    "delete_mixed_message": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, other {# gaan naar de prullenbak}}."
+    "delete_mixed_message": "{forever, plural, one {# bericht wordt definitief verwijderd} other {# berichten worden definitief verwijderd}}, {trash, plural, other {# gaan naar de prullenbak}}.",
+    "leave_line": "{count, plural, one {Het verlaat {folder} en blijft in de andere map.} other {# berichten verlaten {folder} en blijven in hun andere mappen.}}"
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Niet als spam gemeld: dit bericht heb je zelf verstuurd.} other {Niet als spam gemeld: deze berichten heb je zelf verstuurd.}}",
     "row_only_drafts": "{count, plural, one {Niet gewijzigd: dit is een concept. Open Concepten om het te wijzigen.} other {Niet gewijzigd: dit zijn concepten. Open Concepten om ze te wijzigen.}}",
     "archive_own_copies": "{count, plural, one {Niet gearchiveerd: dit bericht heb je zelf verstuurd, het blijft in Verzonden.} other {Niet gearchiveerd: deze berichten heb je zelf verstuurd, ze blijven in Verzonden.}}",
+    "removed_from_folder": "{count, plural, one {Uit {folder} gehaald. Het blijft in de andere map.} other {# uit {folder} gehaald. Ze blijven in hun andere mappen.}}",
     "error_loading": "Kan e-mails niet laden",
     "new_email": "Nieuwe e-mail",
     "new_email_from": "Van {sender}",

@@ -868,6 +868,7 @@
     "spam_own_copies": "{count, plural, other {ไม่ได้รายงานเป็นสแปม: คุณเป็นผู้ส่งอีเมลเหล่านี้เอง}}",
     "row_only_drafts": "{count, plural, other {ไม่ได้เปลี่ยนแปลง: นี่คือฉบับร่าง เปิดโฟลเดอร์ฉบับร่างเพื่อแก้ไข}}",
     "archive_own_copies": "{count, plural, other {ไม่ได้เก็บถาวร: คุณเป็นผู้ส่งอีเมลเหล่านี้เอง จึงยังอยู่ในโฟลเดอร์ส่งแล้ว}}",
+    "removed_from_folder": "{count, plural, other {นำ # ฉบับออกจาก {folder} แล้ว ยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}",
     "error_loading": "โหลดอีเมลไม่สำเร็จ",
     "new_email": "มีอีเมลใหม่",
     "new_email_from": "จาก {sender}",
@@ -2512,7 +2513,8 @@
     "delete_forever_batch_message": "{count, plural, one {คุณจะกู้คืนไม่ได้} other {คุณจะกู้คืนไม่ได้}}",
     "delete_conversation_forever_title": "ลบการสนทนานี้ถาวรไหม",
     "delete_conversation_forever_message": "{count, plural, other {คุณจะกู้คืนอีเมล # ฉบับในการสนทนานี้ไม่ได้}}",
-    "delete_mixed_message": "{forever, plural, other {อีเมล # ฉบับจะถูกลบถาวร}} {trash, plural, other {และ # ฉบับจะถูกย้ายไปที่ถังขยะ}}"
+    "delete_mixed_message": "{forever, plural, other {อีเมล # ฉบับจะถูกลบถาวร}} {trash, plural, other {และ # ฉบับจะถูกย้ายไปที่ถังขยะ}}",
+    "leave_line": "{count, plural, other {อีเมล # ฉบับจะออกจาก {folder} และยังอยู่ในโฟลเดอร์อื่นของตัวเอง}}"
   },
   "external_mail": {
     "sender_label": "ภายนอก",

@@ -9,7 +9,7 @@ export type ConfirmFn = (options: {
 }) => Promise<boolean>;
 
 /** `t` of the `remove_questions` namespace. */
-export type RemovalConfirmT = (key: string, values: { count: number }) => string;
+export type RemovalConfirmT = (key: string, values: { count: number; folder?: string }) => string;
 
 /**
  * Asks before messages are deleted or archived when the user turned on
@@ -48,13 +48,15 @@ export async function confirmMailRemoval(
   count: number,
   confirm: ConfirmFn,
   t: RemovalConfirmT,
+  /** What the question says happens, in place of the move to the Trash (a message leaving the Trash). */
+  message?: string,
 ): Promise<boolean> {
   const settings = useSettingsStore.getState();
   if (!(kind === 'delete' ? settings.confirmDelete : settings.confirmArchive)) return true;
   if (count <= 0) return true;
   return confirm({
     title: t(`${kind}_title`, { count }),
-    message: t(`${kind}_message`, { count }),
+    message: message ?? t(`${kind}_message`, { count }),
     confirmText: t(kind, { count }),
     variant: kind === 'delete' ? 'destructive' : 'default',
   });

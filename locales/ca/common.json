@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {No el podràs recuperar.} other {No els podràs recuperar.}}",
     "delete_conversation_forever_title": "Vols suprimir aquesta conversa per sempre?",
     "delete_conversation_forever_message": "{count, plural, one {No en podràs recuperar el missatge.} other {No en podràs recuperar els # missatges.}}",
-    "delete_mixed_message": "{forever, plural, one {# missatge se suprimirà per sempre} other {# missatges se suprimiran per sempre}}, {trash, plural, one {# es mourà a la paperera} other {# es mouran a la paperera}}."
+    "delete_mixed_message": "{forever, plural, one {# missatge se suprimirà per sempre} other {# missatges se suprimiran per sempre}}, {trash, plural, one {# es mourà a la paperera} other {# es mouran a la paperera}}.",
+    "leave_line": "{count, plural, one {Surt de {folder} i es queda a l'altra carpeta.} other {# missatges surten de {folder} i es queden a les altres carpetes.}}"
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {No s'ha marcat com a correu brossa: l'has enviat tu.} other {No s'han marcat com a correu brossa: els has enviat tu.}}",
     "row_only_drafts": "{count, plural, one {Sense canvis: és un esborrany. Obre Esborranys per canviar-lo.} other {Sense canvis: són esborranys. Obre Esborranys per canviar-los.}}",
     "archive_own_copies": "{count, plural, one {No s'ha arxivat: l'has enviat tu i es queda a Enviats.} other {No s'han arxivat: els has enviat tu i es queden a Enviats.}}",
+    "removed_from_folder": "{count, plural, one {S'ha tret de {folder}. Es queda a l'altra carpeta.} other {S'han tret # de {folder}. Es queden a les altres carpetes.}}",
     "error_loading": "No s'han pogut carregar els correus",
     "new_email": "Correu nou",
     "new_email_from": "De {sender}",

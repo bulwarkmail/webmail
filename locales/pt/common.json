@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Não será possível recuperá-la.} other {Não será possível recuperá-las.}}",
     "delete_conversation_forever_title": "Excluir esta conversa permanentemente?",
     "delete_conversation_forever_message": "{count, plural, one {Não será possível recuperar a mensagem dela.} other {Não será possível recuperar as # mensagens dela.}}",
-    "delete_mixed_message": "{forever, plural, one {# mensagem será excluída permanentemente} other {# mensagens serão excluídas permanentemente}}, {trash, plural, one {# vai para a lixeira} other {# vão para a lixeira}}."
+    "delete_mixed_message": "{forever, plural, one {# mensagem será excluída permanentemente} other {# mensagens serão excluídas permanentemente}}, {trash, plural, one {# vai para a lixeira} other {# vão para a lixeira}}.",
+    "leave_line": "{count, plural, one {Sai de {folder} e fica na outra pasta.} other {# mensagens saem de {folder} e ficam nas outras pastas.}}"
   },
   "external_mail": {
     "sender_label": "Externo",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Não denunciada como spam: foi você que enviou esta mensagem.} other {Não denunciadas como spam: foi você que enviou estas mensagens.}}",
     "row_only_drafts": "{count, plural, one {Sem alterações: é um rascunho. Abra Rascunhos para alterá-lo.} other {Sem alterações: são rascunhos. Abra Rascunhos para alterá-los.}}",
     "archive_own_copies": "{count, plural, one {Não arquivada: foi você que enviou esta mensagem, ela fica em Enviados.} other {Não arquivadas: foi você que enviou estas mensagens, elas ficam em Enviados.}}",
+    "removed_from_folder": "{count, plural, one {Removida de {folder}. Fica na outra pasta.} other {# removidas de {folder}. Ficam nas outras pastas.}}",
     "error_loading": "Falha ao carregar e-mails",
     "new_email": "Novo e-mail",
     "new_email_from": "De {sender}",

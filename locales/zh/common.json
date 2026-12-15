@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {删除后无法恢复。} other {删除后无法恢复。}}",
     "delete_conversation_forever_title": "永久删除此会话？",
     "delete_conversation_forever_message": "{count, plural, other {会话中的 # 封邮件删除后无法恢复。}}",
-    "delete_mixed_message": "{forever, plural, other {# 封邮件将被永久删除}}，{trash, plural, other {# 封将移到废纸篓}}。"
+    "delete_mixed_message": "{forever, plural, other {# 封邮件将被永久删除}}，{trash, plural, other {# 封将移到废纸篓}}。",
+    "leave_line": "{count, plural, other {# 封邮件将离开{folder}，仍保留在其他文件夹中。}}"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, other {未举报为垃圾邮件：这些是你发送的邮件。}}",
     "row_only_drafts": "{count, plural, other {未更改：这些是草稿。请打开草稿箱进行更改。}}",
     "archive_own_copies": "{count, plural, other {未归档：这些是你发送的邮件，仍保留在已发送中。}}",
+    "removed_from_folder": "{count, plural, other {已从{folder}移出 # 封。仍保留在其他文件夹中。}}",
     "error_loading": "无法加载邮件",
     "new_email": "新邮件",
     "new_email_from": "来自 {sender}",

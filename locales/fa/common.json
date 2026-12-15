@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {دیگر نمی‌توانید آن را برگردانید.} other {دیگر نمی‌توانید آن‌ها را برگردانید.}}",
     "delete_conversation_forever_title": "این گفتگو برای همیشه حذف شود؟",
     "delete_conversation_forever_message": "{count, plural, other {دیگر نمی‌توانید # پیام آن را برگردانید.}}",
-    "delete_mixed_message": "{forever, plural, other {# پیام برای همیشه حذف می‌شود}}، {trash, plural, other {# پیام به سطل زباله منتقل می‌شود}}."
+    "delete_mixed_message": "{forever, plural, other {# پیام برای همیشه حذف می‌شود}}، {trash, plural, other {# پیام به سطل زباله منتقل می‌شود}}.",
+    "leave_line": "{count, plural, other {# پیام از {folder} خارج می‌شوند و در پوشه‌های دیگرشان می‌مانند.}}"
   },
   "external_mail": {
     "sender_label": "خارجی",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, other {به‌عنوان هرزنامه گزارش نشد: این پیام‌ها را خودتان فرستاده‌اید.}}",
     "row_only_drafts": "{count, plural, other {تغییری نکرد: این‌ها پیش‌نویس هستند. برای تغییرشان پیش‌نویس‌ها را باز کنید.}}",
     "archive_own_copies": "{count, plural, other {بایگانی نشد: این پیام‌ها را خودتان فرستاده‌اید و در ارسال‌شده می‌مانند.}}",
+    "removed_from_folder": "{count, plural, other {# پیام از {folder} برداشته شد. در پوشه‌های دیگرشان می‌مانند.}}",
     "error_loading": "بارگذاری ایمیل‌ها ناموفق بود",
     "new_email": "ایمیل جدید",
     "new_email_from": "از {sender}",

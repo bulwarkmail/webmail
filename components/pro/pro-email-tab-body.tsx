@@ -8,7 +8,7 @@ import { ErrorBoundary, EmailViewerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
-import { bulkDeleteIsPermanent, deleteDestroysIn } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, deleteDestroysIn, folderToLeave } from "@/stores/email/deletes";
 import { restoreBatchesFor } from "@/stores/email/restore-points";
 import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } from "@/stores/email/types";
 import { useIdentityStore } from "@/stores/identity-store";
@@ -476,6 +476,9 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     // A copy in another folder too is taken out of the folder on screen, not destroyed.
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(email, sourceFolders);
+    // The folder it leaves instead, as the store decides it (folderToLeave).
+    const view = useEmailStore.getState();
+    const leaving = permanent ? undefined : folderToLeave(email, sourceFolders, { selectedMailbox, unifiedRole: view.isUnifiedView ? view.unifiedRole : null }, () => false);
     if (permanent) {
       const confirmed = await confirmDialog({
         title: tRemove('delete_forever_title'),
@@ -484,7 +487,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         variant: 'destructive',
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: leaving.name }) : undefined))) {
       return;
     }
     // Where it was, for Undo; a delete for good has none.

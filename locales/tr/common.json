@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Geri alamazsınız.} other {Geri alamazsınız.}}",
     "delete_conversation_forever_title": "Bu sohbet kalıcı olarak silinsin mi?",
     "delete_conversation_forever_message": "{count, plural, other {# iletisini geri alamazsınız.}}",
-    "delete_mixed_message": "{forever, plural, other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# ileti çöp kutusuna taşınacak}}."
+    "delete_mixed_message": "{forever, plural, other {# ileti kalıcı olarak silinecek}}, {trash, plural, other {# ileti çöp kutusuna taşınacak}}.",
+    "leave_line": "{count, plural, other {# ileti {folder} klasöründen çıkar ve diğer klasöründe kalır.}}"
   },
   "external_mail": {
     "sender_label": "Harici",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, other {İstenmeyen olarak bildirilmedi: bu iletileri siz gönderdiniz.}}",
     "row_only_drafts": "{count, plural, other {Değiştirilmedi: bunlar taslak. Değiştirmek için Taslaklar'ı açın.}}",
     "archive_own_copies": "{count, plural, other {Arşivlenmedi: bu iletileri siz gönderdiniz, Gönderilenler'de kalıyorlar.}}",
+    "removed_from_folder": "{count, plural, other {# ileti {folder} klasöründen çıkarıldı. Diğer klasöründe kalıyor.}}",
     "error_loading": "E-postalar yüklenemedi",
     "new_email": "Yeni e-posta",
     "new_email_from": "{sender} tarafından",

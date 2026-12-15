@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Nebude ju možné obnoviť.} other {Nebude ich možné obnoviť.}}",
     "delete_conversation_forever_title": "Odstrániť túto konverzáciu natrvalo?",
     "delete_conversation_forever_message": "{count, plural, one {Jej správu nebude možné obnoviť.} few {Jej # správy nebude možné obnoviť.} other {Jej # správ nebude možné obnoviť.}}",
-    "delete_mixed_message": "{forever, plural, one {# správa sa odstráni natrvalo} few {# správy sa odstránia natrvalo} other {# správ sa odstráni natrvalo}}, {trash, plural, one {# sa presunie do koša} few {# sa presunú do koša} other {# sa presunie do koša}}."
+    "delete_mixed_message": "{forever, plural, one {# správa sa odstráni natrvalo} few {# správy sa odstránia natrvalo} other {# správ sa odstráni natrvalo}}, {trash, plural, one {# sa presunie do koša} few {# sa presunú do koša} other {# sa presunie do koša}}.",
+    "leave_line": "{count, plural, one {Opustí {folder} a zostane vo svojom druhom priečinku.} few {# správy opustia {folder} a zostanú vo svojich ďalších priečinkoch.} other {# správ opustí {folder} a zostane vo svojich ďalších priečinkoch.}}"
   },
   "external_mail": {
     "sender_label": "Externé",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Nenahlásené ako spam: túto správu ste odoslali vy.} few {Nenahlásené ako spam: tieto správy ste odoslali vy.} other {Nenahlásené ako spam: tieto správy ste odoslali vy.}}",
     "row_only_drafts": "{count, plural, one {Bez zmeny: je to koncept. Upravte ho v Konceptoch.} few {Bez zmeny: sú to koncepty. Upravte ich v Konceptoch.} other {Bez zmeny: sú to koncepty. Upravte ich v Konceptoch.}}",
     "archive_own_copies": "{count, plural, one {Nearchivované: túto správu ste odoslali vy, zostáva v Odoslaných.} few {Nearchivované: tieto správy ste odoslali vy, zostávajú v Odoslaných.} other {Nearchivované: tieto správy ste odoslali vy, zostávajú v Odoslaných.}}",
+    "removed_from_folder": "{count, plural, one {Odstránené z {folder}. Zostáva vo svojom druhom priečinku.} few {# odstránené z {folder}. Zostávajú vo svojich ďalších priečinkoch.} other {# odstránených z {folder}. Zostávajú vo svojich ďalších priečinkoch.}}",
     "error_loading": "Načítanie e-mailov zlyhalo",
     "new_email": "Nový e-mail",
     "new_email_from": "Od {sender}",

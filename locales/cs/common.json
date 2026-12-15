@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Nepůjde ji obnovit.} other {Nepůjde je obnovit.}}",
     "delete_conversation_forever_title": "Smazat tuto konverzaci natrvalo?",
     "delete_conversation_forever_message": "{count, plural, one {Její zprávu nepůjde obnovit.} few {Její # zprávy nepůjde obnovit.} other {Jejích # zpráv nepůjde obnovit.}}",
-    "delete_mixed_message": "{forever, plural, one {# zpráva bude smazána natrvalo} few {# zprávy budou smazány natrvalo} other {# zpráv bude smazáno natrvalo}}, {trash, plural, one {# se přesune do koše} few {# se přesunou do koše} other {# se přesune do koše}}."
+    "delete_mixed_message": "{forever, plural, one {# zpráva bude smazána natrvalo} few {# zprávy budou smazány natrvalo} other {# zpráv bude smazáno natrvalo}}, {trash, plural, one {# se přesune do koše} few {# se přesunou do koše} other {# se přesune do koše}}.",
+    "leave_line": "{count, plural, one {Opustí {folder} a zůstane ve své druhé složce.} few {# zprávy opustí {folder} a zůstanou ve svých dalších složkách.} other {# zpráv opustí {folder} a zůstane ve svých dalších složkách.}}"
   },
   "external_mail": {
     "sender_label": "Externí",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Nenahlášeno jako spam: tuto zprávu jste odeslali vy.} few {Nenahlášeno jako spam: tyto zprávy jste odeslali vy.} other {Nenahlášeno jako spam: tyto zprávy jste odeslali vy.}}",
     "row_only_drafts": "{count, plural, one {Beze změny: je to koncept. Upravte ho v Konceptech.} few {Beze změny: jsou to koncepty. Upravte je v Konceptech.} other {Beze změny: jsou to koncepty. Upravte je v Konceptech.}}",
     "archive_own_copies": "{count, plural, one {Nearchivováno: tuto zprávu jste odeslali vy, zůstává v Odeslaných.} few {Nearchivováno: tyto zprávy jste odeslali vy, zůstávají v Odeslaných.} other {Nearchivováno: tyto zprávy jste odeslali vy, zůstávají v Odeslaných.}}",
+    "removed_from_folder": "{count, plural, one {Odebráno z {folder}. Zůstává ve své druhé složce.} few {# odebrány z {folder}. Zůstávají ve svých dalších složkách.} other {# odebráno z {folder}. Zůstávají ve svých dalších složkách.}}",
     "error_loading": "Načtení zprávy selhalo",
     "new_email": "Nová zpráva",
     "new_email_from": "Od {sender}",

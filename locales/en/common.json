@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {You can't get it back.} other {You can't get them back.}}",
     "delete_conversation_forever_title": "Delete this conversation forever?",
     "delete_conversation_forever_message": "{count, plural, one {You can't get its message back.} other {You can't get its # messages back.}}",
-    "delete_mixed_message": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {trash, plural, other {# moved to Trash}}."
+    "delete_mixed_message": "{forever, plural, one {# message will be deleted forever} other {# messages will be deleted forever}}, {trash, plural, other {# moved to Trash}}.",
+    "leave_line": "{count, plural, one {It leaves {folder} and stays in its other folder.} other {# messages leave {folder} and stay in their other folders.}}"
   },
   "external_mail": {
     "sender_label": "External",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Not reported as spam: you sent this message.} other {Not reported as spam: you sent these messages.}}",
     "row_only_drafts": "{count, plural, one {Not changed: this is a draft. Open Drafts to change it.} other {Not changed: these are drafts. Open Drafts to change them.}}",
     "archive_own_copies": "{count, plural, one {Not archived: you sent this message, so it stays in Sent.} other {Not archived: you sent these messages, so they stay in Sent.}}",
+    "removed_from_folder": "{count, plural, one {Removed from {folder}. It stays in its other folder.} other {# removed from {folder}. They stay in their other folders.}}",
     "error_loading": "Failed to load emails",
     "new_email": "New email",
     "new_email_from": "From {sender}",

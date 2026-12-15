@@ -27,7 +27,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { inAccountFolder, resolveEmailActionContext, resolveSourceActionContext, sourceActionFolders, moveFoldersFor, type MoveFolderUnavailableError } from "@/stores/email/routing";
 import { ArchiveMailboxNotFoundError, ensureArchiveMailbox } from "@/stores/email/archive";
-import { bulkDeleteIsPermanent, deleteDestroys, deleteDestroysIn, TrashMailboxNotFoundError } from "@/stores/email/deletes";
+import { bulkDeleteIsPermanent, currentLeaveView, deleteDestroys, deleteDestroysIn, folderToLeave as leftFolder, folderToLeaveOnDelete, TrashMailboxNotFoundError } from "@/stores/email/deletes";
 import { rowMessages, sentCopiesOutsideFolder, type RowAction } from "@/lib/conversation-row";
 import { listRowWhere } from "@/stores/email/row-where";
 import { removalFolder, canRemoveFromFolder } from "@/stores/email/moves";
@@ -235,6 +235,9 @@ export function useEmailActions({
     // Undo instead.
     const permanent = deleteDestroys(emailToDelete, client);
     const restore = permanent ? null : restoreBatchesFor([emailToDelete], client);
+    // In the Trash or Junk on screen and another folder too: it leaves that
+    // folder (folderToLeaveOnDelete), said so in the question and the toast.
+    const leaving = permanent ? undefined : folderToLeaveOnDelete(emailToDelete, client);
 
     if (permanent) {
       const confirmed = await confirmDialog({
@@ -244,7 +247,7 @@ export function useEmailActions({
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: leaving.name }) : undefined))) {
       return;
     }
 
@@ -257,7 +260,12 @@ export function useEmailActions({
     try {
       // false: a plugin stopped it and said why, so no "deleted" here.
       if (await deleteEmail(client, emailToDelete.id, permanent, emailKeyFor(emailToDelete))) {
-        toastWithUndo(permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'), undoMoveAction(client, restore, undo, undefined, reopen));
+        toastWithUndo(
+          permanent ? t('notifications.email_deleted')
+            : leaving ? t('notifications.removed_from_folder', { count: 1, folder: leaving.name })
+              : t('mail_list_extra.moved_to_trash'),
+          undoMoveAction(client, restore, undo, undefined, reopen),
+        );
       }
     } catch (error) {
       console.error("Failed to delete email:", error);
@@ -311,6 +319,8 @@ export function useEmailActions({
     // a copy in another folder is taken out of the folder on screen instead.
     const destroying = bulkDeleteIsPermanent(current);
     const permanent = destroying && deleteDestroysIn(target, folders);
+    // The folder it leaves instead, as the store decides it (folderToLeave).
+    const leaving = permanent ? undefined : leftFolder(target, folders, currentLeaveView(), () => false);
     if (permanent) {
       const confirmed = await confirmDialog({
         title: t('remove_questions.delete_forever_title'),
@@ -319,7 +329,7 @@ export function useEmailActions({
         variant: "destructive",
       });
       if (!confirmed) return;
-    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove))) {
+    } else if (!(await confirmMailRemoval('delete', 1, confirmDialog, tRemove, leaving ? tRemove('leave_line', { count: 1, folder: leaving.name }) : undefined))) {
       return;
     }
     const restorePoints = permanent ? null : restoreBatchesFor([target], client, { client: context.client, accountId: context.accountId });
@@ -328,7 +338,9 @@ export function useEmailActions({
       // false: a plugin stopped it and said why.
       if (await deleteEmail(client, target.id, destroying, emailKeyFor(target), actionSource)) {
         toastWithUndo(
-          permanent ? t('notifications.email_deleted') : t('mail_list_extra.moved_to_trash'),
+          permanent ? t('notifications.email_deleted')
+            : leaving ? t('notifications.removed_from_folder', { count: 1, folder: leaving.name })
+              : t('mail_list_extra.moved_to_trash'),
           undoMoveAction(client, restorePoints, undo, undefined, restore),
         );
         return;

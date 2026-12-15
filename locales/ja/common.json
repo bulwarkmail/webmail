@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {元に戻すことはできません。} other {元に戻すことはできません。}}",
     "delete_conversation_forever_title": "この会話を完全に削除しますか？",
     "delete_conversation_forever_message": "{count, plural, other {会話内の # 件のメッセージは元に戻すことはできません。}}",
-    "delete_mixed_message": "{forever, plural, other {# 件のメッセージは完全に削除され}}、{trash, plural, other {# 件はゴミ箱に移動します}}。"
+    "delete_mixed_message": "{forever, plural, other {# 件のメッセージは完全に削除され}}、{trash, plural, other {# 件はゴミ箱に移動します}}。",
+    "leave_line": "{count, plural, other {# 件は{folder}から外れ、もう一方のフォルダーに残ります。}}"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, other {迷惑メールとして報告しませんでした: あなたが送信したメッセージです。}}",
     "row_only_drafts": "{count, plural, other {変更していません: 下書きです。変更するには下書きフォルダーを開いてください。}}",
     "archive_own_copies": "{count, plural, other {アーカイブしていません: あなたが送信したメッセージなので、送信済みに残ります。}}",
+    "removed_from_folder": "{count, plural, other {# 件を{folder}から外しました。もう一方のフォルダーに残っています。}}",
     "error_loading": "メールの読み込みに失敗しました",
     "new_email": "新しいメール",
     "new_email_from": "{sender}から",

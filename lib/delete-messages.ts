@@ -6,7 +6,7 @@ import { batchToastTitle, selectionRowCount } from "@/lib/selection-toast";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys } from "@/stores/email/deletes";
+import { REFUSED_WITHOUT_REASON, TRASH_MISSING, deleteDestroys, folderToLeaveOnDelete } from "@/stores/email/deletes";
 import { recordUndo } from "@/lib/undo-history";
 import { toast } from "@/stores/toast-store";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
@@ -15,12 +15,31 @@ import { ruleKeys } from "@/stores/email/row-where";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-/** What deleting these messages does to each: destroyed, or moved to the Trash (deleteDestroys). */
-export function deletePlan(messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[] } {
+/**
+ * What deleting these messages does to each: destroyed (deleteDestroys),
+ * taken out of the Trash or Junk on screen while it stays in another folder
+ * (`leave`, folderToLeaveOnDelete; `leftFolder` names that folder), or
+ * moved to the Trash.
+ */
+export function deletePlan(messages: Email[], client: IJMAPClient): { forever: Email[]; trash: Email[]; leave: Email[]; leftFolder?: string } {
   const forever: Email[] = [];
   const trash: Email[] = [];
-  for (const message of messages) (deleteDestroys(message, client) ? forever : trash).push(message);
-  return { forever, trash };
+  const leave: Email[] = [];
+  let leftFolder: string | undefined;
+  for (const message of messages) {
+    if (deleteDestroys(message, client)) {
+      forever.push(message);
+      continue;
+    }
+    const folder = folderToLeaveOnDelete(message, client);
+    if (folder) {
+      leave.push(message);
+      leftFolder ??= folder.name;
+    } else {
+      trash.push(message);
+    }
+  }
+  return { forever, trash, leave, leftFolder };
 }
 
 /**
@@ -31,12 +50,14 @@ export function deletePlan(messages: Email[], client: IJMAPClient): { forever: E
  * asked about as that conversation, never with the batch question.
  */
 async function confirmDelete(o: {
-  forever: number; trash: number; oneConversation: boolean; more?: string;
+  forever: number; trash: number; leave: number; leaveLine?: string; oneConversation: boolean; more?: string;
   confirm: ConfirmFn; t: Translate; tRemove: RemovalConfirmT;
 }): Promise<boolean> {
-  const { forever, trash, oneConversation, more, confirm, t, tRemove } = o;
+  const { forever, trash, leave, leaveLine, oneConversation, confirm, t, tRemove } = o;
+  // `leaveLine`: the messages leaving the Trash or Junk on screen, said as such.
+  const more = [leaveLine, o.more].filter(Boolean).join(' ') || undefined;
   if (forever > 0) {
-    const title = trash > 0
+    const title = trash > 0 || leave > 0
       ? (oneConversation ? t('remove_questions.delete_conversation_title') : t('remove_questions.delete_confirm_title'))
       : (oneConversation ? t('remove_questions.delete_conversation_forever_title') : t('remove_questions.delete_forever_batch_title', { count: forever }));
     const message = trash > 0
@@ -45,10 +66,13 @@ async function confirmDelete(o: {
     return confirm({ title, message: [message, more].filter(Boolean).join(' '), confirmText: t('reader_actions.delete_forever'), variant: 'destructive' });
   }
   if (oneConversation) return confirmConversationRemoval('delete', confirm, tRemove, more);
-  if (!useSettingsStore.getState().confirmBulkDelete) return confirmMailRemoval('delete', trash, confirm, tRemove);
+  if (!useSettingsStore.getState().confirmBulkDelete) {
+    const message = trash > 0 ? [tRemove('delete_message', { count: trash }), more].filter(Boolean).join(' ') : more;
+    return confirmMailRemoval('delete', trash + leave, confirm, tRemove, message);
+  }
   return confirm({
     title: t('remove_questions.delete_confirm_title'),
-    message: t('remove_questions.delete_confirm_message', { count: trash }),
+    message: [t('remove_questions.delete_confirm_message', { count: trash + leave }), leaveLine].filter(Boolean).join(' '),
     confirmText: t('email_list.batch_actions.delete'),
     variant: 'destructive',
   });
@@ -90,11 +114,14 @@ export async function deleteMessages(o: {
     return false;
   }
   const messages = resolveSelectedEmails({ ...state, selectedEmailKeys: keys });
-  const { forever, trash } = deletePlan(messages, client);
+  const { forever, trash, leave, leftFolder } = deletePlan(messages, client);
   const more = o.sentCopies ? tRemove('includes_sent', { count: o.sentCopies }) : undefined;
-  if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), oneConversation, more, confirm, t, tRemove }))) return false;
+  const leaveLine = leave.length > 0 ? tRemove('leave_line', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
+  if (!(await confirmDelete({ forever: forever.length, trash: trash.length + (keys.size - messages.length), leave: leave.length, leaveLine, oneConversation, more, confirm, t, tRemove }))) return false;
   const rows = selectionRowCount(messages, keys.size, disableThreading);
-  const restore = trash.length > 0 ? restoreBatchesFor(trash, client) : null;
+  // Undo puts back what moved to the Trash and what left the Trash or Junk.
+  const restore = trash.length + leave.length > 0 ? restoreBatchesFor([...trash, ...leave], client) : null;
+  const removed = leave.length > 0 ? t('notifications.removed_from_folder', { count: leave.length, folder: leftFolder ?? '' }) : undefined;
   const undoAction = undoMoveAction(client, restore, undo, undefined, o.reopen);
   o.beforeDelete?.();
   const listedBefore = new Set(useEmailStore.getState().emails.map(emailKeyFor));
@@ -115,8 +142,11 @@ export async function deleteMessages(o: {
   }, {
     success: forever.length > 0 && trash.length > 0
       ? t('notifications.deleted_mixed', { forever: forever.length, trash: trash.length })
-      : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading),
-    successMessage: more,
+      : forever.length === 0 && trash.length === 0 && removed
+        ? removed
+        : batchToastTitle(t, forever.length > 0 ? 'delete' : 'trash', rows, disableThreading),
+    // Those that left the Trash or Junk, when others were destroyed or moved.
+    successMessage: [more, forever.length + trash.length > 0 ? removed : undefined].filter(Boolean).join(' ') || undefined,
     error: t('notifications.error_deleting'),
     undo: undoAction,
   });

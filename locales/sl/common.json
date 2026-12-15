@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Ne boste ga mogli dobiti nazaj.} two {Ne boste ju mogli dobiti nazaj.} few {Ne boste jih mogli dobiti nazaj.} other {Ne boste jih mogli dobiti nazaj.}}",
     "delete_conversation_forever_title": "Izbrišem ta pogovor za vedno?",
     "delete_conversation_forever_message": "{count, plural, one {Njegovega sporočila ne boste mogli dobiti nazaj.} two {Njegovih # sporočil ne boste mogli dobiti nazaj.} few {Njegovih # sporočil ne boste mogli dobiti nazaj.} other {Njegovih # sporočil ne boste mogli dobiti nazaj.}}",
-    "delete_mixed_message": "{forever, plural, one {# sporočilo bo za vedno izbrisano} two {# sporočili bosta za vedno izbrisani} few {# sporočila bodo za vedno izbrisana} other {# sporočil bo za vedno izbrisanih}}, {trash, plural, one {# bo premaknjeno v koš} two {# bosta premaknjeni v koš} few {# bodo premaknjena v koš} other {# bo premaknjenih v koš}}."
+    "delete_mixed_message": "{forever, plural, one {# sporočilo bo za vedno izbrisano} two {# sporočili bosta za vedno izbrisani} few {# sporočila bodo za vedno izbrisana} other {# sporočil bo za vedno izbrisanih}}, {trash, plural, one {# bo premaknjeno v koš} two {# bosta premaknjeni v koš} few {# bodo premaknjena v koš} other {# bo premaknjenih v koš}}.",
+    "leave_line": "{count, plural, one {Zapusti {folder} in ostane v drugi mapi.} two {# sporočili zapustita {folder} in ostaneta v drugih mapah.} few {# sporočila zapustijo {folder} in ostanejo v drugih mapah.} other {# sporočil zapusti {folder} in ostane v drugih mapah.}}"
   },
   "external_mail": {
     "sender_label": "Zunanje",
@@ -1621,6 +1622,7 @@
     "spam_own_copies": "{count, plural, one {Ni prijavljeno kot vsiljena pošta: to sporočilo ste poslali vi.} two {Ni prijavljeno kot vsiljena pošta: ti sporočili ste poslali vi.} few {Ni prijavljeno kot vsiljena pošta: ta sporočila ste poslali vi.} other {Ni prijavljeno kot vsiljena pošta: ta sporočila ste poslali vi.}}",
     "row_only_drafts": "{count, plural, one {Ni spremenjeno: to je osnutek. Odprite Osnutke, da ga spremenite.} two {Ni spremenjeno: to sta osnutka. Odprite Osnutke, da ju spremenite.} few {Ni spremenjeno: to so osnutki. Odprite Osnutke, da jih spremenite.} other {Ni spremenjeno: to so osnutki. Odprite Osnutke, da jih spremenite.}}",
     "archive_own_copies": "{count, plural, one {Ni arhivirano: to sporočilo ste poslali vi, ostane v Poslanih.} two {Ni arhivirano: ti sporočili ste poslali vi, ostaneta v Poslanih.} few {Ni arhivirano: ta sporočila ste poslali vi, ostanejo v Poslanih.} other {Ni arhivirano: ta sporočila ste poslali vi, ostanejo v Poslanih.}}",
+    "removed_from_folder": "{count, plural, one {Odstranjeno iz {folder}. Ostane v drugi mapi.} two {# odstranjeni iz {folder}. Ostaneta v drugih mapah.} few {# odstranjena iz {folder}. Ostanejo v drugih mapah.} other {# odstranjenih iz {folder}. Ostanejo v drugih mapah.}}",
     "error_loading": "Nalaganje sporočil ni uspelo",
     "new_email": "Novo sporočilo",
     "new_email_from": "Od {sender}",

@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Nu îl mai poți recupera.} other {Nu le mai poți recupera.}}",
     "delete_conversation_forever_title": "Ștergi definitiv această conversație?",
     "delete_conversation_forever_message": "{count, plural, one {Nu îi mai poți recupera mesajul.} few {Nu îi mai poți recupera cele # mesaje.} other {Nu îi mai poți recupera cele # de mesaje.}}",
-    "delete_mixed_message": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {trash, plural, one {# va fi mutat în coșul de gunoi} other {# vor fi mutate în coșul de gunoi}}."
+    "delete_mixed_message": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {trash, plural, one {# va fi mutat în coșul de gunoi} other {# vor fi mutate în coșul de gunoi}}.",
+    "leave_line": "{count, plural, one {Iese din {folder} și rămâne în celălalt dosar.} few {# mesaje ies din {folder} și rămân în celelalte dosare.} other {# de mesaje ies din {folder} și rămân în celelalte dosare.}}"
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Nu a fost raportat ca spam: tu ai trimis acest mesaj.} few {Nu au fost raportate ca spam: tu ai trimis aceste mesaje.} other {Nu au fost raportate ca spam: tu ai trimis aceste mesaje.}}",
     "row_only_drafts": "{count, plural, one {Nemodificat: este o ciornă. Deschide Ciorne ca s-o modifici.} few {Nemodificate: sunt ciorne. Deschide Ciorne ca să le modifici.} other {Nemodificate: sunt ciorne. Deschide Ciorne ca să le modifici.}}",
     "archive_own_copies": "{count, plural, one {Nu a fost arhivat: tu ai trimis acest mesaj, rămâne în Trimise.} few {Nu au fost arhivate: tu ai trimis aceste mesaje, rămân în Trimise.} other {Nu au fost arhivate: tu ai trimis aceste mesaje, rămân în Trimise.}}",
+    "removed_from_folder": "{count, plural, one {Scos din {folder}. Rămâne în celălalt dosar.} few {# scoase din {folder}. Rămân în celelalte dosare.} other {# scoase din {folder}. Rămân în celelalte dosare.}}",
     "error_loading": "Nu s-au putut încărca e-mailurile",
     "new_email": "E-mail nou",
     "new_email_from": "De pe {sender}",

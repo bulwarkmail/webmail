@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Nie da się jej odzyskać.} other {Nie da się ich odzyskać.}}",
     "delete_conversation_forever_title": "Usunąć tę rozmowę na zawsze?",
     "delete_conversation_forever_message": "{count, plural, one {Nie da się odzyskać jej wiadomości.} few {Nie da się odzyskać jej # wiadomości.} many {Nie da się odzyskać jej # wiadomości.} other {Nie da się odzyskać jej # wiadomości.}}",
-    "delete_mixed_message": "{forever, plural, one {# wiadomość zostanie usunięta na zawsze} few {# wiadomości zostaną usunięte na zawsze} many {# wiadomości zostanie usuniętych na zawsze} other {# wiadomości zostanie usuniętych na zawsze}}, {trash, plural, one {# trafi do kosza} few {# trafią do kosza} many {# trafi do kosza} other {# trafi do kosza}}."
+    "delete_mixed_message": "{forever, plural, one {# wiadomość zostanie usunięta na zawsze} few {# wiadomości zostaną usunięte na zawsze} many {# wiadomości zostanie usuniętych na zawsze} other {# wiadomości zostanie usuniętych na zawsze}}, {trash, plural, one {# trafi do kosza} few {# trafią do kosza} many {# trafi do kosza} other {# trafi do kosza}}.",
+    "leave_line": "{count, plural, one {Opuści {folder} i zostanie w swoim drugim folderze.} few {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} many {# wiadomości opuści {folder} i zostanie w swoich innych folderach.} other {# wiadomości opuści {folder} i zostanie w swoich innych folderach.}}"
   },
   "external_mail": {
     "sender_label": "Zewnętrzny",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Nie zgłoszono jako spam: to Ty wysłałeś tę wiadomość.} few {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.} many {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.} other {Nie zgłoszono jako spam: to Ty wysłałeś te wiadomości.}}",
     "row_only_drafts": "{count, plural, one {Bez zmian: to wersja robocza. Otwórz Wersje robocze, aby ją zmienić.} few {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.} many {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.} other {Bez zmian: to wersje robocze. Otwórz Wersje robocze, aby je zmienić.}}",
     "archive_own_copies": "{count, plural, one {Nie zarchiwizowano: to Ty wysłałeś tę wiadomość, zostaje w Wysłanych.} few {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.} many {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.} other {Nie zarchiwizowano: to Ty wysłałeś te wiadomości, zostają w Wysłanych.}}",
+    "removed_from_folder": "{count, plural, one {Usunięto z {folder}. Zostaje w swoim drugim folderze.} few {Usunięto # z {folder}. Zostają w swoich innych folderach.} many {Usunięto # z {folder}. Zostają w swoich innych folderach.} other {Usunięto # z {folder}. Zostają w swoich innych folderach.}}",
     "error_loading": "Nie udało się załadować wiadomości",
     "new_email": "Nowa wiadomość",
     "new_email_from": "Od {sender}",

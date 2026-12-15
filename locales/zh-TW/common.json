@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {刪除後無法復原。} other {刪除後無法復原。}}",
     "delete_conversation_forever_title": "永久刪除此對話串？",
     "delete_conversation_forever_message": "{count, plural, other {對話串中的 # 封郵件刪除後無法復原。}}",
-    "delete_mixed_message": "{forever, plural, other {# 封郵件將被永久刪除}}，{trash, plural, other {# 封將移到垃圾桶}}。"
+    "delete_mixed_message": "{forever, plural, other {# 封郵件將被永久刪除}}，{trash, plural, other {# 封將移到垃圾桶}}。",
+    "leave_line": "{count, plural, other {# 封郵件將離開{folder}，仍保留在其他資料夾中。}}"
   },
   "external_mail": {
     "sender_label": "外部",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, other {未回報為垃圾郵件：這些是你寄出的郵件。}}",
     "row_only_drafts": "{count, plural, other {未變更：這些是草稿。請開啟草稿匣進行變更。}}",
     "archive_own_copies": "{count, plural, other {未封存：這些是你寄出的郵件，仍保留在寄件備份中。}}",
+    "removed_from_folder": "{count, plural, other {已從{folder}移出 # 封。仍保留在其他資料夾中。}}",
     "error_loading": "無法載入郵件",
     "new_email": "新郵件",
     "new_email_from": "來自 {sender}",

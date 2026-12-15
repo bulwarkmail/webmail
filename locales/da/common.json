@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Du kan ikke få den tilbage.} other {Du kan ikke få dem tilbage.}}",
     "delete_conversation_forever_title": "Slet denne samtale permanent?",
     "delete_conversation_forever_message": "{count, plural, one {Du kan ikke få dens besked tilbage.} other {Du kan ikke få dens # beskeder tilbage.}}",
-    "delete_mixed_message": "{forever, plural, one {# besked slettes permanent} other {# beskeder slettes permanent}}, {trash, plural, other {# flyttes til papirkurven}}."
+    "delete_mixed_message": "{forever, plural, one {# besked slettes permanent} other {# beskeder slettes permanent}}, {trash, plural, other {# flyttes til papirkurven}}.",
+    "leave_line": "{count, plural, one {Den forlader {folder} og bliver i sin anden mappe.} other {# beskeder forlader {folder} og bliver i deres andre mapper.}}"
   },
   "external_mail": {
     "sender_label": "Ekstern",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Ikke meldt som spam: du har selv sendt beskeden.} other {Ikke meldt som spam: du har selv sendt beskederne.}}",
     "row_only_drafts": "{count, plural, one {Ikke ændret: det er en kladde. Åbn Kladder for at ændre den.} other {Ikke ændret: det er kladder. Åbn Kladder for at ændre dem.}}",
     "archive_own_copies": "{count, plural, one {Ikke arkiveret: du har selv sendt beskeden, så den bliver i Sendt.} other {Ikke arkiveret: du har selv sendt beskederne, så de bliver i Sendt.}}",
+    "removed_from_folder": "{count, plural, one {Fjernet fra {folder}. Den bliver i sin anden mappe.} other {# fjernet fra {folder}. De bliver i deres andre mapper.}}",
     "error_loading": "Kunne ikke indlæse e-mails",
     "new_email": "Ny e-mail",
     "new_email_from": "Fra {sender}",

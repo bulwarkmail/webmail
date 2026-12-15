@@ -7,6 +7,7 @@ import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
 import { deleteMessages } from '@/lib/delete-messages';
+import { useToastStore } from '../toast-store';
 
 // A delete destroys a message only when the message is itself in Trash (or
 // in Junk with "Permanently delete spam" on). The list being Trash decided it
@@ -284,6 +285,38 @@ describe('a question open while a message reaches Trash', () => {
       confirm: async () => true,
     });
     expect(destroyed()).toEqual(['in-trash']);
+  });
+});
+
+// Taken out of the Trash on screen, a message stays in its other folder: the
+// question and the toast said "moves to the trash" and "Moved to Trash".
+describe('what the question and the toast say about a message leaving the Trash', () => {
+  const both = (id: string) => ({ ...message(id, 'trash'), mailboxIds: { trash: true, inbox: true } } as Email);
+  const run = async (emails: Email[]) => {
+    useToastStore.setState({ toasts: [] });
+    useSettingsStore.setState({ confirmBulkDelete: true } as never);
+    view('trash', emails);
+    const asked: { title: string; message: string }[] = [];
+    const t = ((key: string, values?: Record<string, unknown>) => (values?.folder ? `${key}(${values.count},${values.folder})` : key)) as never;
+    await deleteMessages({
+      client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never, t, tRemove: ((key: string, values?: Record<string, unknown>) => (values?.folder ? `${key}(${values.count},${values.folder})` : key)) as never,
+      confirm: async (question) => { asked.push(question as never); return true; },
+    });
+    return { asked, toasts: useToastStore.getState().toasts };
+  };
+
+  it('says it leaves the Trash and stays in its other folder', async () => {
+    const { asked, toasts } = await run([both('a'), both('b')]);
+    expect(asked[0].message).toContain('leave_line(2,trash)');
+    expect(toasts.some((toast) => toast.title === 'notifications.removed_from_folder(2,trash)')).toBe(true);
+    expect(toasts.some((toast) => /to_trash|moved_to_trash/.test(toast.title))).toBe(false);
+  });
+
+  it('says both when some move to the Trash and some leave it', async () => {
+    const { asked, toasts } = await run([both('a'), message('c', 'inbox')]);
+    expect(asked[0].message).toContain('leave_line(1,trash)');
+    const shown = toasts.find((toast) => toast.message?.includes('notifications.removed_from_folder(1,trash)'));
+    expect(shown).toBeDefined();
   });
 });
 

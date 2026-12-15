@@ -1176,7 +1176,8 @@
     "delete_forever_batch_message": "{count, plural, one {Vous ne pourrez pas le récupérer.} other {Vous ne pourrez pas les récupérer.}}",
     "delete_conversation_forever_title": "Supprimer définitivement cette conversation ?",
     "delete_conversation_forever_message": "{count, plural, one {Vous ne pourrez pas récupérer son message.} other {Vous ne pourrez pas récupérer ses # messages.}}",
-    "delete_mixed_message": "{forever, plural, one {# message sera supprimé définitivement} other {# messages seront supprimés définitivement}}, {trash, plural, one {# sera déplacé dans la corbeille} other {# seront déplacés dans la corbeille}}."
+    "delete_mixed_message": "{forever, plural, one {# message sera supprimé définitivement} other {# messages seront supprimés définitivement}}, {trash, plural, one {# sera déplacé dans la corbeille} other {# seront déplacés dans la corbeille}}.",
+    "leave_line": "{count, plural, one {Il quitte {folder} et reste dans son autre dossier.} other {# messages quittent {folder} et restent dans leurs autres dossiers.}}"
   },
   "external_mail": {
     "sender_label": "Externe",
@@ -1607,6 +1608,7 @@
     "spam_own_copies": "{count, plural, one {Non signalé comme spam : vous avez envoyé ce message.} other {Non signalés comme spam : vous avez envoyé ces messages.}}",
     "row_only_drafts": "{count, plural, one {Inchangé : c'est un brouillon. Ouvrez Brouillons pour le modifier.} other {Inchangés : ce sont des brouillons. Ouvrez Brouillons pour les modifier.}}",
     "archive_own_copies": "{count, plural, one {Non archivé : vous avez envoyé ce message, il reste dans Envoyés.} other {Non archivés : vous avez envoyé ces messages, ils restent dans Envoyés.}}",
+    "removed_from_folder": "{count, plural, one {Retiré de {folder}. Il reste dans son autre dossier.} other {# retirés de {folder}. Ils restent dans leurs autres dossiers.}}",
     "error_loading": "Échec du chargement des emails",
     "new_email": "Nouvel email",
     "new_email_from": "De {sender}",
