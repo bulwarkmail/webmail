@@ -25,6 +25,7 @@ import { useTranslations } from 'next-intl';
 import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
+import { useLatestRequest } from '@/hooks/use-latest-request';
 import { ChangelogNotes } from '@/components/admin/changelog';
 import { rollbackVersion, withdrawnNote } from './marketplace';
 
@@ -142,17 +143,24 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const setMessage = useAdminFeedback();
   const iconFor = useExtensionIcons();
 
+  // Another extension opened while this one loads (the page stays mounted
+  // from one id to the next): only the newest load fills it.
+  const beginLoad = useLatestRequest();
   const load = useCallback(async () => {
+    const current = beginLoad();
     const [listRes, configRes] = await Promise.all([
       apiFetch(words.endpoint),
       kind === 'plugin' ? apiFetch(`/api/admin/plugins/${encodeURIComponent(id)}/config`) : Promise.resolve(null),
     ]);
     if (listRes.ok) {
       const entries: ExtensionEntry[] = await listRes.json();
-      setEntry(entries.find((e) => e.id === id) ?? null);
+      if (current()) setEntry(entries.find((e) => e.id === id) ?? null);
     }
-    if (configRes?.ok) setConfig(await configRes.json());
-  }, [id, kind, words.endpoint]);
+    if (configRes?.ok) {
+      const loaded = await configRes.json();
+      if (current()) setConfig(loaded);
+    }
+  }, [id, kind, words.endpoint, beginLoad]);
 
   useEffect(() => {
     let cancelled = false;
