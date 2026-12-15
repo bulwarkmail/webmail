@@ -188,6 +188,7 @@ Mé & "co"",
     "classification": undefined,
     "previousDraftAccountId": undefined,
     "priority": "normal",
+    "signatureAtEnd": true,
   },
   "references": [
     "root@example.org",
