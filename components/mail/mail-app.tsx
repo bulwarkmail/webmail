@@ -1044,9 +1044,18 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
     // Skip when handleEmailSelect already started a fetch (it sets isLoadingEmail before
     // calling selectEmail on the stub), to avoid a duplicate request.
     if (!selectedEmail.bodyValues && !isLoadingEmail) {
+      // The answer belongs to this message only: an open started while it was
+      // on its way (a click on the next message) owns the reader, and a late
+      // answer must neither bring this message back nor end that open's
+      // loading state.
+      const openSeq = emailOpenSeqRef.current;
+      const key = emailKeyFor(selectedEmail);
       setLoadingEmail(true);
-      fetchEmailContent(client, selectedEmail.id).finally(() => {
-        setLoadingEmail(false);
+      void fetchEmailContent(client, selectedEmail.id, undefined, { select: false }).then((full) => {
+        if (openSeq !== emailOpenSeqRef.current) return;
+        const shown = useEmailStore.getState().selectedEmail;
+        if (full && shown && emailKeyFor(shown) === key) finishOpenEmail(full);
+        else setLoadingEmail(false);
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
