@@ -9,6 +9,7 @@ import type { extractListHeaders } from "@/lib/email-headers";
 import { Avatar } from "@/components/ui/avatar";
 import { BrandVerifiedBadge } from "@/components/email/brand-verified-badge";
 import { cn } from "@/lib/cn";
+import { emailKeyFor } from "@/lib/thread-utils";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 import { emailListDate } from "@/lib/email-date";
 import { Star } from "@/components/icons";
@@ -136,7 +137,10 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     </>
   );
   const unsubscribe = (phone?: true) => shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
+    // Keyed by the message: the reader stays mounted from one to the next,
+    // and the banner's "unsubscribed" state belongs to this one.
     <UnsubscribeBanner
+      key={emailKeyFor(email)}
       phone={phone}
       listUnsubscribe={listHeaders.listUnsubscribe}
       senderEmail={email?.from?.[0]?.email || ''}

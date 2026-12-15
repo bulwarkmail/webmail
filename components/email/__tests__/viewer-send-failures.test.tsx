@@ -391,6 +391,47 @@ describe('viewer send failures', () => {
   });
 });
 
+describe('banners of one message, when the reader moves to the next', () => {
+  const props = { mailboxes, selectedMailbox: 'inbox', currentMailboxRole: 'inbox' };
+  afterEach(() => {
+    useSettingsStore.setState({ readReceiptResponse: 'ask' });
+    useAuthStore.setState({ client: null, identities: [] } as never);
+  });
+
+  it('asks again for the read receipt of the next message after one was sent for the message before', async () => {
+    const MDN = { 'Disposition-Notification-To': 'Alice <alice@example.com>' };
+    let release: () => void = () => {};
+    const sendReadReceipt = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    useSettingsStore.setState({ readReceiptResponse: 'ask' });
+    useAuthStore.setState({
+      client: { sendReadReceipt } as never,
+      identities: [{ id: 'identity-1', email: 'bob@example.com', name: 'Bob', mayDelete: false }] as never,
+    });
+    const { rerender } = render(<EmailViewer email={makeEmail({ headers: MDN })} {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    await waitFor(() => expect(sendReadReceipt).toHaveBeenCalledOnce());
+    rerender(<EmailViewer email={makeEmail({ id: 'e2', headers: MDN })} {...props} />);
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByText('sent')).toBeNull();
+    expect(screen.getByRole('button', { name: 'send' })).not.toBeDisabled();
+  });
+
+  it('offers to unsubscribe from the next newsletter after unsubscribing from the one before', async () => {
+    const LIST = { 'List-Unsubscribe': '<mailto:leave@lists.example.com?subject=unsubscribe>' };
+    let release: () => void = () => {};
+    const sendEmail = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }));
+    useAuthStore.setState({ client: { sendEmail } as never });
+    const { rerender } = render(<EmailViewer email={makeEmail({ headers: LIST })} {...props} />);
+    fireEvent.click(screen.getAllByText('email_viewer.unsubscribe_banner.button').at(-1)!);
+    fireEvent.click(screen.getAllByText('email_viewer.unsubscribe_banner.confirm_button').at(-1)!);
+    await waitFor(() => expect(sendEmail).toHaveBeenCalledOnce());
+    rerender(<EmailViewer email={makeEmail({ id: 'e2', headers: LIST })} {...props} />);
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryAllByText('email_viewer.unsubscribe_banner.success_mailto')).toHaveLength(0);
+    expect(screen.getAllByText('email_viewer.unsubscribe_banner.button').length).toBeGreaterThan(0);
+  });
+});
+
 describe('recipients in the header', () => {
   it('puts the comma after a name and makes Cc "+N" open the full list', () => {
     const { container } = render(

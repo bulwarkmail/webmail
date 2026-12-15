@@ -1920,7 +1920,10 @@ export function EmailViewer({
                 {/* Read-receipt (MDN) request banner — only in "ask" mode */}
                 {askForReadReceipt && shouldOfferReadReceipt && readReceiptRequestedBy && (
                   <div className="py-1">
+                    {/* The reader stays mounted from message to message: the
+                        banner's sent/sending state belongs to this one. */}
                     <ReadReceiptBanner
+                      key={emailKeyFor(email)}
                       requestedBy={readReceiptRequestedBy}
                       onSend={() => sendReadReceiptNow(false)}
                       onIgnore={ignoreReadReceipt}
