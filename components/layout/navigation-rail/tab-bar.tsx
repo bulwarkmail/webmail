@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { PenSquare, iconForName, Puzzle, Shield, Settings } from "@/components/icons";
+import { iconForName, Puzzle, Shield, Settings } from "@/components/icons";
 import { Link } from "@/i18n/navigation";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { interceptLeave } from "@/lib/leave-guard";
@@ -32,10 +32,8 @@ export interface PhoneTabBarProps {
   appBadge: (app: { id: string; name: string; }) => SidebarAppBadgeView;
   badgeShown: (item: NavItem) => boolean;
   className: string | undefined;
-  composeOnRail: boolean;
   getIsActive: (href: string, itemId: string) => boolean;
   handleNavClick: (itemId: RailItemId) => (e: React.MouseEvent<Element, MouseEvent>) => void;
-  handleRailCompose: () => void;
   hasUpdate: boolean;
   isSettingsActive: boolean;
   isStalwartAdmin: boolean;
@@ -64,8 +62,8 @@ export interface PhoneTabBarProps {
  * Settings kept at its end.
  */
 export function renderPhoneTabBar({
-  activeAppId, adminActive, appBadge, badgeShown, className, composeOnRail, getIsActive, handleNavClick,
-  handleRailCompose, hasUpdate, isSettingsActive, isStalwartAdmin, itemName, mountainView, onCloseInlineApp,
+  activeAppId, adminActive, appBadge, badgeShown, className, getIsActive, handleNavClick,
+  hasUpdate, isSettingsActive, isStalwartAdmin, itemName, mountainView, onCloseInlineApp,
   onInlineApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks, t, tabBarRef, tabBarScrollRef,
   tabBarWidth, unreadCountStyle, updateImportant, updateLabel, visibleItems, visibleSidebarApps,
 }: PhoneTabBarProps) {
@@ -88,23 +86,6 @@ export function renderPhoneTabBar({
       role="navigation"
       aria-label={t("nav_label")}
     >
-      {/* Compose first, outside the part that scrolls: the page's primary
-          action, filled like the rail's. */}
-      {composeOnRail && (
-        <button
-          type="button"
-          onClick={handleRailCompose}
-          data-rail-compose=""
-          data-tour="compose-button"
-          className="flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] shrink-0 w-16 text-primary"
-          aria-label={t("compose")}
-        >
-          <span className="flex items-center justify-center w-12 h-7 -my-1 rounded-full bg-primary text-primary-foreground">
-            <PenSquare className="w-5 h-5" />
-          </span>
-          <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{t("compose")}</span>
-        </button>
-      )}
       <div
         ref={tabBarScrollRef}
         data-mobile-navigation-scroll=""

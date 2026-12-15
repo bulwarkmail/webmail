@@ -124,10 +124,11 @@ export function NavigationRail({
   const showAccessibilityButton = useSettingsStore((s) => s.showAccessibilityButton);
   const simpleMode = useSettingsStore((s) => s.simpleMode);
   const mountainView = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
-  // Compose heads the rail, and the phone's tab bar, as the first action of
-  // every page. Not under Mountain View, whose folder column has its own, on
-  // the Pro shell's rail, whose panes have their own button, or the admin
-  // panel's.
+  // Compose heads the desktop rail as the first action of every page. Not on
+  // the phone's tab bar, which keeps its width for the apps (the mail page
+  // floats Compose over the list), under Mountain View, whose folder column
+  // has its own, on the Pro shell's rail, whose panes have their own button,
+  // or the admin panel's.
   const composeOnRail = !mountainView && !onNavigate && !adminActive;
   const handleRailCompose = useCallback(() => {
     if (onCompose) {
@@ -301,8 +302,8 @@ export function NavigationRail({
     };
 
   if (orientation === "horizontal") return renderPhoneTabBar({
-    activeAppId, adminActive, appBadge, badgeShown, className, composeOnRail, getIsActive, handleNavClick,
-    handleRailCompose, hasUpdate, isSettingsActive, isStalwartAdmin, itemName, mountainView, onCloseInlineApp,
+    activeAppId, adminActive, appBadge, badgeShown, className, getIsActive, handleNavClick,
+    hasUpdate, isSettingsActive, isStalwartAdmin, itemName, mountainView, onCloseInlineApp,
     onInlineApp, pageBadgeShown, pageName, pathname, pluginPages, prefetchLinks, t, tabBarRef, tabBarScrollRef,
     tabBarWidth, unreadCountStyle, updateImportant, updateLabel, visibleItems, visibleSidebarApps,
   });

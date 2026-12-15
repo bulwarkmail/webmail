@@ -2181,9 +2181,9 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
             </div>
 
             {/* Floating Compose Button (see floatingComposeShown). */}
-            {floatingComposeShown({ mvShell, mvMobile, composerOpen: showComposer, isEmbedded }) && (
+            {floatingComposeShown({ mvShell, phone: isMobile && !isEmbedded, composerOpen: showComposer, isEmbedded }) && (
               <FloatingComposeButton
-                kind={mvMobile ? 'mv-phone' : 'pane'}
+                kind={isMobile && !isEmbedded ? 'phone' : 'pane'}
                 onCompose={() => {
                   void handleCompose();
                 }}

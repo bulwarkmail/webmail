@@ -129,11 +129,11 @@ describe('Mail after the tour on a phone', () => {
     expect(listHidden()).toBe(false);
   });
 
-  // Compose heads the rail on a desktop and the tab bar on a phone: nothing
-  // floats over the list's rows any more.
-  it('draws no floating Compose button over the list, on a phone or a desktop', () => {
+  // Compose heads the rail on a desktop. A phone floats it over the list, so
+  // the tab bar keeps its width for the apps.
+  it('floats Compose over the list on a phone and not on a desktop', () => {
     const view = render(<MailApp />);
-    expect(document.querySelector('[data-floating-compose]')).toBeNull();
+    expect(document.querySelector('[data-floating-compose="phone"]')).not.toBeNull();
 
     device.isMobile = false;
     view.rerender(<MailApp />);

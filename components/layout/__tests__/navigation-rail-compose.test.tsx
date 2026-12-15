@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Compose heads the navigation rail, above the apps, on every page with the
-// desktop rail, and starts the phone's tab bar.
+// desktop rail. The phone's tab bar leaves it to the mail page's floating
+// button.
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
@@ -51,13 +52,10 @@ describe('Compose on the navigation rail', () => {
     expect(consumePendingMailto()).toMatchObject({ to: [], cc: [], bcc: [], subject: '', inApp: true });
   });
 
-  it('starts the phone tab bar, before Mail', () => {
-    const onCompose = vi.fn();
-    render(<NavigationRail orientation="horizontal" onCompose={onCompose} />);
-    const button = compose()!;
-    expect(button.compareDocumentPosition(screen.getByRole('link', { name: 'mail' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(button);
-    expect(onCompose).toHaveBeenCalledTimes(1);
+  it('stays off the phone tab bar, which keeps its width for the apps', () => {
+    render(<NavigationRail orientation="horizontal" onCompose={vi.fn()} />);
+    expect(compose()).toBeNull();
+    expect(screen.getByRole('link', { name: 'mail' })).toBeTruthy();
   });
 
   it('stays off the Pro rail and the admin rail and bar', () => {

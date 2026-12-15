@@ -1332,11 +1332,12 @@ export function EmailList({
     `${items.length}:${renderedRows[0]?.index ?? -1}-${renderedRows[renderedRows.length - 1]?.index ?? -1}:${expandedThreadIds.size}:${paged ? page : -1}`,
   );
 
-  // Room under the last row for a Pro pane's floating Compose button, which
-  // would otherwise sit on that row's actions. Everywhere else Compose heads
-  // the app rail or the phone's tab bar. A spacer and not padding on the
-  // list: padding is a minimum height the list can't go under.
-  const composeButtonRoom = !mountainViewList && isEmbeddedList ? <div aria-hidden="true" className="h-20" /> : null;
+  // Room under the last row for the floating Compose button of a Pro pane or
+  // a phone, which would otherwise sit on that row's actions. On a desktop
+  // Compose heads the app rail. A spacer and not padding on the list: padding
+  // is a minimum height the list can't go under.
+  const composeButtonRoom = isMobile || (!mountainViewList && isEmbeddedList)
+    ? <div aria-hidden="true" className="h-20" /> : null;
 
   return (
     <RowTranslatorsProvider>

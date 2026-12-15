@@ -202,19 +202,6 @@ export function BottomBarSkeleton({
         className,
       )}
     >
-      {/* Compose first, as on the rail; Mountain View's phone has its floating button. */}
-      {active === "admin" ? null : (
-        <span className="mv:hidden flex flex-col items-center justify-center gap-1 py-2 px-0.5 min-h-[44px] shrink-0 w-16 text-primary">
-          <span className="flex items-center justify-center w-12 h-7 -my-1 rounded-full bg-primary text-primary-foreground">
-            <PenSquare className="w-5 h-5" />
-          </span>
-          {labels?.compose ? (
-            <span className="text-[0.625rem] font-medium leading-tight truncate max-w-full">{labels.compose}</span>
-          ) : (
-            <Bar className="h-2 my-px" w="2rem" />
-          )}
-        </span>
-      )}
       {/* As the real bar: the apps and the plugins' pages share a part that may
           overflow (it takes the free width once a hint says there are plugin
           pages, app/boot-skeleton.css); Settings stays outside it. */}
