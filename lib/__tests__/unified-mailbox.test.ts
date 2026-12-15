@@ -7,7 +7,6 @@ import {
   searchUnifiedEmails,
   advancedSearchUnifiedEmails,
   fetchUnifiedMailboxCounts,
-  getUnifiedRoles,
   type UnifiedAccountClient,
 } from '@/lib/unified-mailbox';
 
@@ -198,13 +197,5 @@ describe('fetchUnifiedMailboxCounts', () => {
 
   it('returns an empty array when no accounts have mailboxes', () => {
     expect(fetchUnifiedMailboxCounts([makeAccount({ accountId: 'A' })])).toEqual([]);
-  });
-});
-
-describe('getUnifiedRoles', () => {
-  it('lists roles present in at least one account once, in canonical order', () => {
-    const acc1 = makeAccount({ accountId: 'A', mailboxes: [makeMailbox({ role: 'drafts' }), makeMailbox({ role: 'inbox' })] });
-    const acc2 = makeAccount({ accountId: 'B', mailboxes: [makeMailbox({ role: 'inbox' }), makeMailbox({ role: 'trash' })] });
-    expect(getUnifiedRoles([acc1, acc2])).toEqual(['inbox', 'drafts', 'trash']);
   });
 });

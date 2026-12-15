@@ -3,14 +3,11 @@ import {
   groupEmailsByThread,
   sortThreadGroups,
   getThreadParticipants,
-  mergeThreadEmails,
   getEmailTagId,
   getEmailTagIds,
-  getThreadTagId,
   getThreadTagIds,
   threadKeyFor,
   threadIdFromKey,
-  toggleTagKeywords,
   starToggleTargets,
 } from '../thread-utils';
 import type { Email, ThreadGroup } from '../jmap/types';
@@ -279,67 +276,6 @@ describe('getThreadParticipants', () => {
   });
 });
 
-describe('mergeThreadEmails', () => {
-  it('merges new emails without duplicating existing ones', () => {
-    const existing: ThreadGroup = {
-      threadId: 'thread-1',
-      threadKey: 'thread-1',
-      emails: [
-        makeEmail({ id: 'e1', receivedAt: '2024-01-10T00:00:00Z' }),
-        makeEmail({ id: 'e2', receivedAt: '2024-01-09T00:00:00Z' }),
-      ],
-      latestEmail: makeEmail({ id: 'e1', receivedAt: '2024-01-10T00:00:00Z' }),
-      participantNames: ['Alice'],
-      hasUnread: false,
-      hasStarred: false,
-      hasPinned: false,
-      hasAttachment: false,
-      hasAnswered: false,
-      hasForwarded: false,
-      emailCount: 2,
-    };
-    const fetched = [
-      makeEmail({ id: 'e2', receivedAt: '2024-01-09T00:00:00Z' }),
-      makeEmail({ id: 'e3', receivedAt: '2024-01-11T00:00:00Z', from: [{ name: 'Bob', email: 'bob@example.com' }] }),
-    ];
-    const merged = mergeThreadEmails(existing, fetched);
-    expect(merged.emailCount).toBe(3);
-    expect(merged.emails.map(e => e.id)).toEqual(['e3', 'e1', 'e2']);
-  });
-
-  it('updates thread metadata after merge', () => {
-    const existing: ThreadGroup = {
-      threadId: 'thread-1',
-      threadKey: 'thread-1',
-      emails: [makeEmail({ id: 'e1', keywords: { $seen: true }, hasAttachment: false })],
-      latestEmail: makeEmail({ id: 'e1' }),
-      participantNames: ['Alice'],
-      hasUnread: false,
-      hasStarred: false,
-      hasPinned: false,
-      hasAttachment: false,
-      hasAnswered: false,
-      hasForwarded: false,
-      emailCount: 1,
-    };
-    const fetched = [
-      makeEmail({
-        id: 'e2',
-        receivedAt: '2024-06-01T00:00:00Z',
-        keywords: { $flagged: true },
-        hasAttachment: true,
-        from: [{ name: 'Bob', email: 'bob@example.com' }],
-      }),
-    ];
-    const merged = mergeThreadEmails(existing, fetched);
-    expect(merged.latestEmail.id).toBe('e2');
-    expect(merged.hasUnread).toBe(true);
-    expect(merged.hasStarred).toBe(true);
-    expect(merged.hasAttachment).toBe(true);
-    expect(merged.participantNames).toContain('Bob');
-  });
-});
-
 describe('getEmailTagIds', () => {
   it('gathers every tag set on the message', () => {
     expect(getEmailTagIds({ '$label:red': true, '$label:work': true, $seen: true }))
@@ -361,41 +297,6 @@ describe('getEmailTagIds', () => {
   it('is empty for an untagged message or none at all', () => {
     expect(getEmailTagIds({ $seen: true })).toEqual([]);
     expect(getEmailTagIds(undefined)).toEqual([]);
-  });
-});
-
-// The result is written as the message's whole keyword map, where RFC 8621
-// allows only true values: a removed tag must be missing, not false.
-describe('toggleTagKeywords', () => {
-  it('adds a tag without disturbing the other keywords', () => {
-    expect(toggleTagKeywords({ $seen: true, '$label:red': true }, 'work'))
-      .toEqual({ $seen: true, '$label:red': true, '$label:work': true });
-  });
-
-  it('takes a set tag off by leaving its key out, under either prefix', () => {
-    const next = toggleTagKeywords({ $seen: true, '$label:red': true, '$color:red': true, '$label:work': true }, 'red');
-    expect(next).toEqual({ $seen: true, '$label:work': true });
-    expect(Object.values(next).every((value) => value === true)).toBe(true);
-  });
-
-  it('clears every tag, whatever the prefix, and keeps the rest', () => {
-    expect(toggleTagKeywords({ $flagged: true, '$label:red': true, '$color:blue': true }, null))
-      .toEqual({ $flagged: true });
-  });
-
-  it('drops keywords the local copy only marks false', () => {
-    // Marking a message unread or unstarred leaves these behind locally.
-    expect(toggleTagKeywords({ $seen: false, $flagged: false, '$label:red': false }, 'red'))
-      .toEqual({ '$label:red': true });
-  });
-
-  it('keeps the server-set attachment keyword Stalwart 1.0 reports', () => {
-    expect(toggleTagKeywords({ $hasattachment: true }, 'work')).toEqual({ $hasattachment: true, '$label:work': true });
-  });
-
-  it('starts from nothing when the message has no keywords', () => {
-    expect(toggleTagKeywords(undefined, 'work')).toEqual({ '$label:work': true });
-    expect(toggleTagKeywords(undefined, null)).toEqual({});
   });
 });
 
@@ -430,44 +331,6 @@ describe('getEmailTagId', () => {
 
   it('returns null for empty keywords object', () => {
     expect(getEmailTagId({})).toBeNull();
-  });
-});
-
-describe('getThreadTagId', () => {
-  it('returns first color found across thread emails', () => {
-    const emails = [
-      makeEmail({ id: 'e1', keywords: { $seen: true } }),
-      makeEmail({ id: 'e2', keywords: { '$label:blue': true } }),
-    ];
-    expect(getThreadTagId(emails)).toBe('blue');
-  });
-
-  it('returns null when no emails have color tags', () => {
-    const emails = [
-      makeEmail({ id: 'e1', keywords: { $seen: true } }),
-      makeEmail({ id: 'e2', keywords: { $flagged: true } }),
-    ];
-    expect(getThreadTagId(emails)).toBeNull();
-  });
-
-  it('returns first tag from earliest tagged email', () => {
-    const emails = [
-      makeEmail({ id: 'e1', keywords: { '$label:red': true } }),
-      makeEmail({ id: 'e2', keywords: { '$label:blue': true } }),
-    ];
-    expect(getThreadTagId(emails)).toBe('red');
-  });
-
-  it('returns legacy tag from thread emails', () => {
-    const emails = [
-      makeEmail({ id: 'e1', keywords: { $seen: true } }),
-      makeEmail({ id: 'e2', keywords: { '$color:green': true } }),
-    ];
-    expect(getThreadTagId(emails)).toBe('green');
-  });
-
-  it('returns null for empty email array', () => {
-    expect(getThreadTagId([])).toBeNull();
   });
 });
 

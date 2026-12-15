@@ -128,11 +128,6 @@ export function sharedDefinitions(stored: StoredSharedTags): KeywordDefinition[]
     .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 }
 
-/** The shared definitions in a metadata value (any shape). */
-export function parseSharedTags(value: unknown): KeywordDefinition[] {
-  return sharedDefinitions(readSharedTags(value));
-}
-
 /**
  * One change: a tag's new name and, when the member picked one, its color;
  * null deletes the tag. Other fields of the entry are kept.

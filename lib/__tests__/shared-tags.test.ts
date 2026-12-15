@@ -3,7 +3,6 @@ import {
   EMPTY_SHARED_TAGS,
   applySharedTagChanges,
   groupAccountTags,
-  parseSharedTags,
   planSharedTagsSave,
   readSharedTags,
   sharedDefinitions,
@@ -48,17 +47,17 @@ describe('sharedDefinitions', () => {
       { id: 'other', label: 'Other', color: 'gray' },
       { id: 'urgent', label: 'Urgent', color: 'red' },
     ]);
-    expect(parseSharedTags({ tags: { x: { color: 'blue' } } })).toEqual([{ id: 'x', label: 'x', color: 'blue' }]);
+    expect(sharedDefinitions(readSharedTags({ tags: { x: { color: 'blue' } } }))).toEqual([{ id: 'x', label: 'x', color: 'blue' }]);
   });
 
   it('keeps a #rrggbb color, lowercased, and shows other codes as grey', () => {
-    expect(parseSharedTags({ tags: {
+    expect(sharedDefinitions(readSharedTags({ tags: {
       a: { label: 'A', color: '#1a73e8' },
       b: { label: 'B', color: '#1A73E8' },
       c: { label: 'C', color: '#abc' },
       d: { label: 'D', color: 'red' },
       e: { label: 'E', color: 'not-a-key' },
-    } }).map((tag) => tag.color)).toEqual(['#1a73e8', '#1a73e8', 'gray', 'red', 'gray']);
+    } })).map((tag) => tag.color)).toEqual(['#1a73e8', '#1a73e8', 'gray', 'red', 'gray']);
   });
 });
 

@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   extractPlaceholders,
   substitutePlaceholders,
-  hasUnresolvedPlaceholders,
   validateTemplateName,
   getAutoFilledPlaceholders,
   getPlaceholdersFromTemplate,
@@ -111,31 +110,6 @@ describe('substitutePlaceholders', () => {
 
   it('leaves a placeholder with a default as it is without a value', () => {
     expect(substitutePlaceholders('At {{time:15:00}}', {})).toBe('At {{time:15:00}}');
-  });
-});
-
-describe('hasUnresolvedPlaceholders', () => {
-  it('returns true when placeholders exist', () => {
-    expect(hasUnresolvedPlaceholders('Hello {{name}}')).toBe(true);
-  });
-
-  it('returns false when no placeholders', () => {
-    expect(hasUnresolvedPlaceholders('Hello world')).toBe(false);
-  });
-
-  it('returns true for a placeholder with a default', () => {
-    expect(hasUnresolvedPlaceholders('Hello {{name:Ada}}')).toBe(true);
-  });
-
-  it('returns false for empty string', () => {
-    expect(hasUnresolvedPlaceholders('')).toBe(false);
-  });
-
-  it('returns consistent results on consecutive calls', () => {
-    const text = 'Hello {{name}}';
-    expect(hasUnresolvedPlaceholders(text)).toBe(true);
-    expect(hasUnresolvedPlaceholders(text)).toBe(true);
-    expect(hasUnresolvedPlaceholders(text)).toBe(true);
   });
 });
 

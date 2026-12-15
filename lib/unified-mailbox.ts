@@ -706,27 +706,6 @@ async function fanOutAccountQuery(
 }
 
 /**
- * Returns the list of unified roles that exist in at least one account's
- * mailboxes.
- */
-export function getUnifiedRoles(
-  accounts: UnifiedAccountClient[],
-): UnifiedMailboxRole[] {
-  const roles: UnifiedMailboxRole[] = [];
-
-  for (const role of ALL_UNIFIED_ROLES) {
-    for (const account of accounts) {
-      if (findMailboxByRole(account.mailboxes, role)) {
-        roles.push(role);
-        break;
-      }
-    }
-  }
-
-  return roles;
-}
-
-/**
  * Only growth is interesting. A shrink (sign-out, disconnect) is already driven
  * by the flow that caused it, so refetching there would race it. See #950.
  */

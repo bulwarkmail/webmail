@@ -50,10 +50,6 @@ export function substitutePlaceholders(
   });
 }
 
-export function hasUnresolvedPlaceholders(text: string, options: { html?: boolean } = {}): boolean {
-  return new RegExp(placeholderRegex(options.html).source).test(text);
-}
-
 export function validateTemplateName(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return 'empty';

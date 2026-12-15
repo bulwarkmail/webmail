@@ -4,7 +4,6 @@ import {
   generateSubAddress,
   extractDomain,
   suggestTagsForDomain,
-  isValidTag,
   getTagValidationError,
   isSupportedSubAddressDelimiter,
   isValidSubAddressDelimiter,
@@ -264,62 +263,6 @@ describe('suggestTagsForDomain', () => {
 
     it('should match regional domains case-insensitively', () => {
       expect(suggestTagsForDomain('AMAZON.FR')).toContain('amazon');
-    });
-  });
-});
-
-describe('isValidTag', () => {
-  describe('valid tags', () => {
-    it('should accept lowercase letters', () => {
-      expect(isValidTag('shopping')).toBe(true);
-    });
-
-    it('should accept uppercase letters', () => {
-      expect(isValidTag('Shopping')).toBe(true);
-    });
-
-    it('should accept numbers', () => {
-      expect(isValidTag('tag123')).toBe(true);
-    });
-
-    it('should accept dashes', () => {
-      expect(isValidTag('my-tag')).toBe(true);
-    });
-
-    it('should accept single character', () => {
-      expect(isValidTag('a')).toBe(true);
-    });
-
-    it('should accept max length tag', () => {
-      expect(isValidTag('a'.repeat(MAX_TAG_LENGTH))).toBe(true);
-    });
-  });
-
-  describe('invalid tags', () => {
-    it('should reject empty string', () => {
-      expect(isValidTag('')).toBe(false);
-    });
-
-    it('should reject underscores', () => {
-      expect(isValidTag('my_tag')).toBe(false);
-    });
-
-    it('should reject dots', () => {
-      expect(isValidTag('my.tag')).toBe(false);
-    });
-
-    it('should reject spaces', () => {
-      expect(isValidTag('my tag')).toBe(false);
-    });
-
-    it('should reject special characters', () => {
-      expect(isValidTag('tag!')).toBe(false);
-      expect(isValidTag('tag@')).toBe(false);
-      expect(isValidTag('tag#')).toBe(false);
-    });
-
-    it('should reject tag exceeding max length', () => {
-      expect(isValidTag('a'.repeat(MAX_TAG_LENGTH + 1))).toBe(false);
     });
   });
 });

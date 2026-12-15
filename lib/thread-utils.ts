@@ -226,58 +226,6 @@ export function getThreadParticipants(emails: Email[], maxNames: number = 4): st
   return names;
 }
 
-/**
- * Merges newly fetched thread emails into an existing thread group.
- * Used when expanding a thread to show all emails (some may not have been in the original list).
- */
-export function mergeThreadEmails(
-  existingGroup: ThreadGroup,
-  fetchedEmails: Email[]
-): ThreadGroup {
-  // Create a map of existing emails by ID
-  const emailMap = new Map<string, Email>();
-
-  for (const email of existingGroup.emails) {
-    emailMap.set(email.id, email);
-  }
-
-  // Add fetched emails that aren't already in the group
-  for (const email of fetchedEmails) {
-    if (!emailMap.has(email.id)) {
-      emailMap.set(email.id, email);
-    }
-  }
-
-  // Convert back to array and sort
-  const mergedEmails = Array.from(emailMap.values()).sort(
-    (a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()
-  );
-
-  const latestEmail = mergedEmails[0];
-  const participantNames = getThreadParticipants(mergedEmails);
-  const hasUnread = mergedEmails.some(e => !e.keywords?.$seen);
-  const hasStarred = mergedEmails.some(e => e.keywords?.$flagged);
-  const hasPinned = mergedEmails.some(e => e.keywords?.['$pinned']);
-  const hasAttachment = mergedEmails.some(e => e.hasAttachment);
-  const hasAnswered = mergedEmails.some(e => e.keywords?.$answered);
-  const hasForwarded = mergedEmails.some(e => e.keywords?.$forwarded);
-
-  return {
-    threadId: existingGroup.threadId,
-    threadKey: existingGroup.threadKey,
-    emails: mergedEmails,
-    latestEmail,
-    participantNames,
-    hasUnread,
-    hasStarred,
-    hasPinned,
-    hasAttachment,
-    hasAnswered,
-    hasForwarded,
-    emailCount: mergedEmails.length,
-  };
-}
-
 /** Active prefix for new keyword tags written to JMAP */
 export const KEYWORD_PREFIX = "$label:";
 /** Legacy prefix still recognised when reading */
@@ -304,37 +252,6 @@ export function getEmailTagIds(keywords: Record<string, boolean> | undefined): s
 }
 
 /**
- * The complete keyword map after toggling one tag, or after clearing every tag
- * (`tagId` null), for writing as a whole. Every value in such a map must be
- * true (RFC 8621 section 4.1.1), so a tag comes off by leaving its key out,
- * and so do keywords the local copy only marks false (`$seen: false` after
- * marking a message unread). Both prefixes name the same tag, so taking a tag
- * off clears whichever spellings are set.
- */
-export function toggleTagKeywords(
-  keywords: Record<string, boolean> | undefined,
-  tagId: string | null,
-): Record<string, true> {
-  const next: Record<string, true> = {};
-  for (const [key, value] of Object.entries(keywords ?? {})) {
-    if (value === true) next[key] = true;
-  }
-  if (tagId === null) {
-    for (const key of Object.keys(next)) {
-      if (key.startsWith(KEYWORD_PREFIX) || key.startsWith(KEYWORD_PREFIX_LEGACY)) delete next[key];
-    }
-    return next;
-  }
-  const activeKeys = [KEYWORD_PREFIX + tagId, KEYWORD_PREFIX_LEGACY + tagId].filter((key) => next[key]);
-  if (activeKeys.length > 0) {
-    for (const key of activeKeys) delete next[key];
-  } else {
-    next[KEYWORD_PREFIX + tagId] = true;
-  }
-  return next;
-}
-
-/**
  * Gets the first tag id set on a message, if any.
  * Reads both the current $label: prefix and the legacy $color: prefix.
  * @deprecated Use getEmailTagIds for multi-tag support.
@@ -342,17 +259,6 @@ export function toggleTagKeywords(
 export function getEmailTagId(keywords: Record<string, boolean> | undefined): string | null {
   const tags = getEmailTagIds(keywords);
   return tags.length > 0 ? tags[0] : null;
-}
-
-/**
- * The first tag id found anywhere in a thread, if any.
- */
-export function getThreadTagId(emails: Email[]): string | null {
-  for (const email of emails) {
-    const color = getEmailTagId(email.keywords);
-    if (color) return color;
-  }
-  return null;
 }
 
 /**

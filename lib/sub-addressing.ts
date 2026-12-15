@@ -8,7 +8,6 @@
 
 // Constants for tag validation
 const MAX_TAG_LENGTH = 30;
-const TAG_REGEX = /^[a-zA-Z0-9-]{1,30}$/;
 
 export const DEFAULT_SUB_ADDRESS_DELIMITER = '+';
 export const SUPPORTED_SUB_ADDRESS_DELIMITERS = ['+', '-', '.', '='] as const;
@@ -165,13 +164,6 @@ export function suggestTagsForDomain(domain: string): string[] {
 
   // Generic suggestions based on domain name
   return [mainDomain, 'newsletter', 'registration'];
-}
-
-/**
- * Validate if a tag is safe to use
- */
-export function isValidTag(tag: string): boolean {
-  return TAG_REGEX.test(tag);
 }
 
 /**
