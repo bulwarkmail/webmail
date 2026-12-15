@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { useSettingsStore } from '@/stores/settings-store';
-import { filterTasksByCalendars, groupTasksByDueDay, taskDueDayKey, taskDueDisplayDate } from '../calendar-tasks';
+import { asListedTask, filterTasksByCalendars, groupTasksByDueDay, syncOpenEditTask, taskDueDayKey, taskDueDisplayDate } from '../calendar-tasks';
+import { createRecurrenceRule } from '../recurrence-rule';
 import type { CalendarTask } from '@/lib/jmap/types';
 
 // #1107: the month, week and day views place tasks on their due day and
@@ -272,5 +273,115 @@ describe('explicit task display time zone', () => {
 
     expect(map.get('2027-07-15')?.map(task => task.id))
       .toEqual(['untimed', 'midnight']);
+  });
+});
+
+describe('syncOpenEditTask', () => {
+  it('returns the updated task when a non-recurring task is completed', () => {
+    const open = makeTask('t1', { progress: 'needs-action' });
+    const completed = { ...open, progress: 'completed' as const };
+    expect(syncOpenEditTask(open, [completed])).toBe(completed);
+  });
+
+  it('advances a recurring task opened from the list to the new next open occurrence', () => {
+    const series = makeTask('s1', {
+      start: '2026-12-16T00:00:00',
+      due: '2026-12-16T00:00:00',
+      recurrenceRules: [createRecurrenceRule('weekly')],
+    });
+    const open = asListedTask(series);
+    expect(open.due).toBe('2026-12-16');
+
+    const updatedSeries: CalendarTask = {
+      ...series,
+      recurrenceOverrides: { '2026-12-16T00:00:00': { progress: 'completed' } },
+    };
+    const synced = syncOpenEditTask(open, [updatedSeries]);
+    expect(synced?.id).toBe('s1');
+    expect(synced?.due).toBe('2026-12-23');
+    expect(synced?.recurrenceId).toBe('2026-12-23T00:00:00');
+    expect(synced?.progress).toBe('needs-action');
+  });
+
+  it('shows the completed master when the last occurrence of a bounded series is completed', () => {
+    const series = makeTask('s2', {
+      start: '2026-12-16T00:00:00',
+      due: '2026-12-16T00:00:00',
+      recurrenceRules: [{ ...createRecurrenceRule('weekly'), count: 1 }],
+    });
+    const open = asListedTask(series);
+    const doneSeries: CalendarTask = {
+      ...series,
+      progress: 'completed',
+      recurrenceOverrides: { '2026-12-16T00:00:00': { progress: 'completed' } },
+    };
+    const synced = syncOpenEditTask(open, [doneSeries]);
+    expect(synced).toBe(doneSeries);
+    expect(synced?.progress).toBe('completed');
+  });
+
+  it('updates progress of a specific grid occurrence and returns null if excluded', () => {
+    const series = makeTask('s3', {
+      start: '2026-12-16T00:00:00',
+      due: '2026-12-16T00:00:00',
+      recurrenceRules: [createRecurrenceRule('weekly')],
+    });
+    const gridOcc: CalendarTask = {
+      ...series,
+      id: 's3:2026-12-23T00:00:00',
+      seriesId: 's3',
+      recurrenceId: '2026-12-23T00:00:00',
+      due: '2026-12-23',
+    };
+    const completedSeries: CalendarTask = {
+      ...series,
+      recurrenceOverrides: { '2026-12-23T00:00:00': { progress: 'completed' } },
+    };
+    const synced = syncOpenEditTask(gridOcc, [completedSeries]);
+    expect(synced?.id).toBe('s3:2026-12-23T00:00:00');
+    expect(synced?.due).toBe('2026-12-23');
+    expect(synced?.progress).toBe('completed');
+
+    const excludedSeries: CalendarTask = {
+      ...series,
+      recurrenceOverrides: { '2026-12-23T00:00:00': { excluded: true } },
+    };
+    expect(syncOpenEditTask(gridOcc, [excludedSeries])).toBeNull();
+  });
+
+  it('returns null when the task is deleted from the store', () => {
+    const open = makeTask('gone');
+    expect(syncOpenEditTask(open, [])).toBeNull();
+  });
+
+  it('keeps the exact same reference when the store task did not change', () => {
+    const series = makeTask('same', {
+      start: '2026-12-16T00:00:00',
+      due: '2026-12-16T00:00:00',
+      recurrenceRules: [createRecurrenceRule('weekly')],
+    });
+    const open = asListedTask(series);
+    expect(syncOpenEditTask(open, [series])).toBe(open);
+  });
+
+  it('updates a grid occurrence when moved to another calendar and falls back to master if recurrence is removed', () => {
+    const series = makeTask('s4', {
+      start: '2026-12-16T00:00:00',
+      due: '2026-12-16T00:00:00',
+      calendarIds: { 'cal-a': true },
+      recurrenceRules: [createRecurrenceRule('weekly')],
+    });
+    const gridOcc: CalendarTask = {
+      ...series,
+      id: 's4:2026-12-23T00:00:00',
+      seriesId: 's4',
+      recurrenceId: '2026-12-23T00:00:00',
+      due: '2026-12-23',
+    };
+    const moved = { ...series, calendarIds: { 'cal-b': true } };
+    expect(syncOpenEditTask(gridOcc, [moved])?.calendarIds).toEqual({ 'cal-b': true });
+
+    const nonRecurring = { ...series, recurrenceRules: null };
+    expect(syncOpenEditTask(gridOcc, [nonRecurring])).toBe(nonRecurring);
   });
 });

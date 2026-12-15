@@ -210,4 +210,96 @@ describe('CalendarApp task list recurring scope handling', () => {
       start: '2026-10-30T00:00:00',
     });
   });
+
+  it('advances the open detail panel to the next open occurrence when a recurring task is completed in the list, without stealing focus', async () => {
+    render(<CalendarApp surface="tasks" />);
+    const titleBtn = (await screen.findByText('Long run')).closest('button')!;
+    fireEvent.click(titleBtn);
+    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+
+    const row = screen.getByText('Long run').closest('[data-task-id="r2n"]')!;
+    const checkbox = row.querySelector('button')!;
+    checkbox.focus();
+    expect(document.activeElement).toBe(checkbox);
+
+    act(() => {
+      useTaskStore.setState({
+        tasks: [{
+          ...recurringTask,
+          recurrenceOverrides: {
+            ...recurringTask.recurrenceOverrides,
+            '2026-11-14T00:00:00': { progress: 'completed' },
+          },
+        }],
+      });
+    });
+
+    expect(await screen.findByDisplayValue('2026-11-22')).toBeTruthy();
+    expect(document.activeElement).toBe(checkbox);
+  });
+
+  it('updates the status in the open detail panel when a non-recurring task is completed in the list', async () => {
+    const singleTask = {
+      ...recurringTask,
+      id: 'single-1',
+      uid: 'uid-single-1',
+      title: 'Buy milk',
+      start: null,
+      due: '2026-11-15',
+      recurrenceRules: null,
+      recurrenceOverrides: null,
+    } as unknown as CalendarTask;
+    useTaskStore.setState({ tasks: [singleTask] });
+
+    render(<CalendarApp surface="tasks" />);
+    fireEvent.click((await screen.findByText('Buy milk')).closest('button')!);
+    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+
+    act(() => {
+      useTaskStore.setState({
+        tasks: [{ ...singleTask, progress: 'completed' }],
+      });
+    });
+
+    await waitFor(() => {
+      const select = screen.getByLabelText('tasks.progress') as HTMLSelectElement;
+      expect(select.value).toBe('completed');
+    });
+  });
+
+  it('does not overwrite unsaved edits in the open detail panel when the task updates in the store', async () => {
+    render(<CalendarApp surface="tasks" />);
+    fireEvent.click((await screen.findByText('Long run')).closest('button')!);
+    const titleInput = await screen.findByDisplayValue('Long run');
+    fireEvent.change(titleInput, { target: { value: 'Long run (draft)' } });
+
+    act(() => {
+      useTaskStore.setState({
+        tasks: [{
+          ...recurringTask,
+          recurrenceOverrides: {
+            ...recurringTask.recurrenceOverrides,
+            '2026-11-14T00:00:00': { progress: 'completed' },
+          },
+        }],
+      });
+    });
+
+    expect(screen.getByDisplayValue('Long run (draft)')).toBeTruthy();
+    expect(screen.getByDisplayValue('2026-11-15')).toBeTruthy();
+  });
+
+  it('closes the open detail panel when the task is deleted from the store', async () => {
+    render(<CalendarApp surface="tasks" />);
+    fireEvent.click((await screen.findByText('Long run')).closest('button')!);
+    expect(await screen.findByDisplayValue('2026-11-15')).toBeTruthy();
+
+    act(() => {
+      useTaskStore.setState({ tasks: [] });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByDisplayValue('2026-11-15')).toBeNull();
+    });
+  });
 });

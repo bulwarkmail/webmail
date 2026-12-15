@@ -50,6 +50,8 @@ interface TaskModalProps {
   parentTask?: CalendarTask | null;
   /** "Add subtask…" on a task being edited: opens a new task under it. */
   onAddSubtask?: (parent: CalendarTask) => void;
+  /** Focus the title input on mount (disabled when syncing an already-open panel from the store). */
+  autoFocus?: boolean;
 }
 
 type PriorityLevel = "none" | "high" | "medium" | "low";
@@ -120,6 +122,7 @@ function useTaskFields({
   isSubscriptionCalendar,
   parentTask,
   onAddSubtask,
+  autoFocus = true,
 }: TaskModalProps) {
   const t = useTranslations("calendar");
   const tUx = useTranslations("ux_pim_calendar");
@@ -201,8 +204,9 @@ function useTaskFields({
   const isDirty = formState !== initialForm;
   const { requestClose, discardDialogProps } = useEditorDiscard(isDirty, onClose, onDirtyChange);
 
+  const autoFocusRef = useRef(autoFocus);
   useEffect(() => {
-    titleRef.current?.focus();
+    if (autoFocusRef.current) titleRef.current?.focus();
   }, []);
 
   return {
