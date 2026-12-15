@@ -61,6 +61,27 @@ describe('the read receipt once sent', () => {
     expect(status).toHaveTextContent('sent');
     expect(document.activeElement).toBe(status);
   });
+
+  // It took focus back on every redraw of the reader: typing in the quick
+  // reply, a sync moved focus to "Read receipt sent." mid-word.
+  it('leaves focus where the user put it when the reader draws it again', async () => {
+    function Reader({ tick }: { tick: number }) {
+      return (
+        <div data-tick={tick}>
+          <ReadReceiptBanner requestedBy="boss@example.org" onSend={async () => {}} onIgnore={() => {}} />
+          <textarea aria-label="reply" />
+        </div>
+      );
+    }
+    const { getByText, getByLabelText, findByRole, rerender } = render(<Reader tick={0} />);
+    await act(async () => { fireEvent.click(getByText('send').closest('button')!); });
+    await findByRole('status');
+    const reply = getByLabelText('reply');
+    reply.focus();
+    rerender(<Reader tick={1} />);
+    rerender(<Reader tick={2} />);
+    expect(document.activeElement).toBe(reply);
+  });
 });
 
 describe('the notices name themselves for screen readers', () => {
