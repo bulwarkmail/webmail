@@ -1,6 +1,7 @@
 import type { InstalledTheme } from './plugin-types';
 import { flatFieldsCSS, flatFieldsSkin } from './theme-flat-fields';
 import { onyxCSS, onyxSkin } from './theme-onyx';
+import { slateCSS, slateSkin } from './theme-slate';
 
 const quiCSS = `
 :root {
@@ -991,6 +992,18 @@ export const BUILTIN_THEMES: InstalledTheme[] = [
     description: 'Neutral black and graphite without a brand colour: unread mail is raised, read mail recedes',
     css: onyxCSS,
     skin: onyxSkin,
+    variants: ['light', 'dark'],
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-slate',
+    name: 'Slate',
+    version: '1.0.0',
+    author: 'Built-in',
+    description: 'Cool greys, rounded panes on a darker frame, senders lead each row',
+    css: slateCSS,
+    skin: slateSkin,
     variants: ['light', 'dark'],
     enabled: true,
     builtIn: true,
