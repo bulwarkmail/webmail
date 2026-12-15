@@ -85,7 +85,8 @@ export interface CalendarStore {
   setDefaultParticipantIdentity: (client: IJMAPClient, id: string) => Promise<void>;
 
   setSupported: (supported: boolean) => void;
-  fetchCalendars: (client: IJMAPClient) => Promise<void>;
+  /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for. */
+  fetchCalendars: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
   fetchEvents: (client: IJMAPClient, start: string, end: string, options?: FetchEventsOptions) => Promise<void>;
   /**
    * The logins the calendar shows while it shows several (Pro shell, or two

@@ -100,8 +100,9 @@ export class IdentitySteps {
       throw new Error(error.description || "Failed to delete identity");
     }
   }
-  async getVacationResponse(accountId?: string): Promise<VacationResponse> {
-    const result = await identities.getVacationResponse(this.c.transport, accountId || this.c.accountId, {
+  async getVacationResponse(accountId?: string, options?: { background?: boolean }): Promise<VacationResponse> {
+    const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
+    const result = await identities.getVacationResponse(transport, accountId || this.c.accountId, {
       onError: 'throw', message: "Failed to fetch vacation response: unexpected server response",
     });
     const list = result.list || [];

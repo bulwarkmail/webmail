@@ -83,7 +83,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
     // and drops its result once the stores were cleared for another account
     // (lib/store-epoch.ts): a slow answer for account A must not become
     // account B's calendar list or month view.
-    fetchCalendars: async (client) => {
+    fetchCalendars: async (client, options) => {
       const merged = get().accountClients;
       if (merged) return get().fetchAllAccountsCalendars(merged, get().accountClientsActiveId);
       const epoch = currentStoreEpoch();
@@ -95,7 +95,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
       try {
         // Throws when the primary account fails, so a failed fetch leaves the
         // list and the selection as they were.
-        const { calendars: fetched, failedAccountIds } = await client.getAllCalendarsWithFailures();
+        const { calendars: fetched, failedAccountIds } = await client.getAllCalendarsWithFailures(options);
         if (currentStoreEpoch() !== epoch || seq !== calendarsLoadSeq) return;
         // The login is only asked for when a calendar was made for tasks here.
         const knownKinds = get().taskCalendarKinds;

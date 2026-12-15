@@ -360,9 +360,10 @@ interface ContactStore {
   directoryLoaded: boolean;
   directoryStatus: DirectoryStatus;
 
-  fetchContacts: (client: IJMAPClient) => Promise<void>;
+  /** `background`: a load nobody on screen waits for (start-up off its page); it goes after what someone waits for. */
+  fetchContacts: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
   fetchDirectory: (client: IJMAPClient) => Promise<void>;
-  fetchAddressBooks: (client: IJMAPClient) => Promise<void>;
+  fetchAddressBooks: (client: IJMAPClient, options?: { background?: boolean }) => Promise<void>;
   fetchAllAccountsContacts: (accounts: ContactAccountClient[]) => Promise<void>;
   fetchAllAccountsAddressBooks: (accounts: ContactAccountClient[]) => Promise<void>;
   /**
@@ -657,7 +658,7 @@ export const useContactStore = create<ContactStore>()(
         set({ accountClients: accounts && accounts.length > 0 ? accounts : null });
       },
 
-      fetchContacts: async (client) => {
+      fetchContacts: async (client, options) => {
         // While the Pro shell lists every login, a refresh lists them all too.
         const merged = get().accountClients;
         if (merged) return get().fetchAllAccountsContacts(merged);
@@ -665,7 +666,7 @@ export const useContactStore = create<ContactStore>()(
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
         try {
-          const contacts = await client.getAllContacts();
+          const contacts = await client.getAllContacts(options);
           if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
           set({ contacts, isLoading: false, contactsLoaded: true });
         } catch (error) {
@@ -714,13 +715,13 @@ export const useContactStore = create<ContactStore>()(
         }
       },
 
-      fetchAddressBooks: async (client) => {
+      fetchAddressBooks: async (client, options) => {
         const merged = get().accountClients;
         if (merged) return get().fetchAllAccountsAddressBooks(merged);
         const epoch = currentStoreEpoch();
         const seq = ++addressBooksLoadSeq;
         try {
-          const addressBooks = await client.getAllAddressBooks();
+          const addressBooks = await client.getAllAddressBooks(options);
           if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
           set({ addressBooks });
         } catch (error) {

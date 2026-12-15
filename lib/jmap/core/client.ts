@@ -253,7 +253,7 @@ export class JmapCore extends PushConnection {
       // the stream goes quiet or drops, the echo is back on the next tick.
       if (this.pingFailureCount === 0 && this.isPushStreamLive()) return;
       try {
-        await this.ping();
+        await this.ping({ background: true });
         this.pingFailureCount = 0;
         this.connectionChangeCallback?.(true);
       } catch (error) {
@@ -285,7 +285,8 @@ export class JmapCore extends PushConnection {
     }
   }
 
-  async ping(): Promise<void> {
+  /** `background`: the keep-alive's own echo, which nobody waits for. */
+  async ping(options?: { background?: boolean }): Promise<void> {
     if (!this.apiUrl) {
       throw new Error('Not connected');
     }
@@ -293,7 +294,7 @@ export class JmapCore extends PushConnection {
     const now = Date.now();
     const response = await sendBatch(this.transport, [
       call("Core/echo", { ping: "pong" })
-    ]);
+    ], undefined, options?.background ? { background: true } : undefined);
 
     if (!resultOf(answerAt(response), "Core/echo")) {
       throw new Error('Ping failed');

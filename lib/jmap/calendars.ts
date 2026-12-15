@@ -154,7 +154,7 @@ export class CalendarSteps {
    * calendarTimeZone), so the reads that follow need no round trip of their
    * own for them.
    */
-  #requestCalendars(accountId: string): Promise<JmapResponse> {
+  #requestCalendars(accountId: string, options?: { background?: boolean }): Promise<JmapResponse> {
     const methodCalls: Call[] = [
       call("Calendar/get", { accountId, properties: CALENDAR_PROPERTIES }),
     ];
@@ -164,7 +164,7 @@ export class CalendarSteps {
     const timeZone = getUserTimeZone();
     const checksTimeZone = isPrimary && !!timeZone && timeZone !== 'UTC' && !this.timeZoneProbes.has(timeZone);
     if (checksTimeZone) methodCalls.push(this.#timeZoneProbeCall(accountId, timeZone));
-    const pending = sendBatch(this.c.transport, methodCalls, this.calendarUsing());
+    const pending = sendBatch(this.c.transport, methodCalls, this.calendarUsing(), options?.background ? { background: true } : undefined);
     if (carriesProbe) this.#rememberSyntheticIdProbe(pending);
     if (checksTimeZone) this.#rememberTimeZoneProbe(timeZone, pending);
     return pending;
@@ -324,7 +324,7 @@ export class CalendarSteps {
    * `failedAccountIds`. Read as "no calendars", a failed fetch dropped every
    * calendar from the persisted selection.
    */
-  async getAllCalendarsWithFailures(): Promise<{ calendars: Calendar[]; failedAccountIds: string[] }> {
+  async getAllCalendarsWithFailures(options?: { background?: boolean }): Promise<{ calendars: Calendar[]; failedAccountIds: string[] }> {
     const allCalendars: Calendar[] = [];
     const failedAccountIds: string[] = [];
     const primaryId = this.c.api.getCalendarsAccountId();
@@ -338,7 +338,7 @@ export class CalendarSteps {
       const account = this.c.accounts[accountId];
 
       try {
-        const calendarsPromise = this.#requestCalendars(accountId);
+        const calendarsPromise = this.#requestCalendars(accountId, options);
         davComponentsPromise ??= fetchCalendarCollectionComponents(
           getAccountSlotHeadersFor(this.c.username, this.c.serverUrl),
         ).catch(() => undefined);

@@ -58,7 +58,8 @@ export class AddressBookSteps {
    * Throws PartialAccountsError when an account couldn't answer, with what the
    * others gave, so a failure doesn't read as that account having no books.
    */
-  async getAllAddressBooks(): Promise<AddressBook[]> {
+  async getAllAddressBooks(options?: { background?: boolean }): Promise<AddressBook[]> {
+    const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
     const failed: string[] = [];
     let failure: unknown;
     const allBooks: AddressBook[] = [];
@@ -72,7 +73,7 @@ export class AddressBookSteps {
 
         try {
           // A refusal fails this account; no answer at all lists nothing for it.
-          const result = await contacts.getAddressBooks(this.c.transport, accountId, {
+          const result = await contacts.getAddressBooks(transport, accountId, {
             onError: 'throw', message: "AddressBook/get failed", serverReason: true, jmap: true, ifUnanswered: null,
           });
           if (result) {
@@ -163,10 +164,11 @@ export class AddressBookSteps {
   async #fetchPaginatedContacts(
     accountId: string,
     filter?: Record<string, unknown>,
+    transport = this.c.transport,
   ): Promise<ContactCard[]> {
-    const ids = await contacts.queryContactCardIds(this.c.transport, accountId, filter);
+    const ids = await contacts.queryContactCardIds(transport, accountId, filter);
     if (ids.length === 0) return [];
-    const cards = await contacts.getContactCards(this.c.transport, accountId, ids);
+    const cards = await contacts.getContactCards(transport, accountId, ids);
     return cards.map((card) => contactFromWire(card as unknown as ContactCard));
   }
   async getContacts(addressBookId?: string, options?: { throwOnError?: boolean }): Promise<ContactCard[]> {
@@ -184,7 +186,8 @@ export class AddressBookSteps {
    * Throws PartialAccountsError when an account couldn't answer, with what the
    * others gave, so a failure doesn't read as that account having no cards.
    */
-  async getAllContacts(): Promise<ContactCard[]> {
+  async getAllContacts(options?: { background?: boolean }): Promise<ContactCard[]> {
+    const transport = options?.background ? this.c.backgroundTransport : this.c.transport;
     const failed: string[] = [];
     let failure: unknown;
     let allContacts: ContactCard[] = [];
@@ -198,7 +201,7 @@ export class AddressBookSteps {
         const account = this.c.accounts[accountId];
 
         try {
-          const rawContacts = await this.#fetchPaginatedContacts(accountId);
+          const rawContacts = await this.#fetchPaginatedContacts(accountId, undefined, transport);
           const contacts = rawContacts.map((contact) => ({
             ...contact,
             id: isPrimary ? contact.id : scopedId(accountId, contact.id),

@@ -1,3 +1,4 @@
+import { matchSurface } from '@/lib/deep-links';
 import { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useContactStore } from '@/stores/contact-store';
@@ -60,12 +61,19 @@ export function signedInState(
   };
 }
 
+/**
+ * The stores' first loads after a sign-in. The page on screen waits for its
+ * own; the others go as background work, after what someone waits for: a
+ * click in the first seconds isn't queued behind the address book.
+ */
 export function initializeFeatureStores(client: IJMAPClient): void {
+  const surface = typeof window === 'undefined' ? null : matchSurface(window.location.pathname)?.surface ?? null;
+  const unlessOn = (...surfaces: string[]) => ({ background: !surfaces.includes(surface ?? '') });
   if (client.supportsContacts()) {
     const contactStore = useContactStore.getState();
     contactStore.setSupportsSync(true);
-    contactStore.fetchAddressBooks(client).catch((err) => debug.error('Failed to fetch address books:', err));
-    contactStore.fetchContacts(client).catch((err) => debug.error('Failed to fetch contacts:', err));
+    contactStore.fetchAddressBooks(client, unlessOn('contacts')).catch((err) => debug.error('Failed to fetch address books:', err));
+    contactStore.fetchContacts(client, unlessOn('contacts')).catch((err) => debug.error('Failed to fetch contacts:', err));
   } else {
     useContactStore.getState().setSupportsSync(false);
   }
@@ -80,7 +88,7 @@ export function initializeFeatureStores(client: IJMAPClient): void {
   const vacationStore = useVacationStore.getState();
   if (client.supportsVacationResponse()) {
     vacationStore.setSupported(true);
-    vacationStore.fetchVacationResponse(client).catch((err) => debug.error('Failed to fetch vacation response:', err));
+    vacationStore.fetchVacationResponse(client, undefined, unlessOn('settings')).catch((err) => debug.error('Failed to fetch vacation response:', err));
   } else {
     vacationStore.setSupported(false);
   }
@@ -88,7 +96,7 @@ export function initializeFeatureStores(client: IJMAPClient): void {
   if (client.supportsCalendars()) {
     const calendarStore = useCalendarStore.getState();
     calendarStore.setSupported(true);
-    calendarStore.fetchCalendars(client).catch((err) => debug.error('Failed to fetch calendars:', err));
+    calendarStore.fetchCalendars(client, unlessOn('calendar', 'tasks')).catch((err) => debug.error('Failed to fetch calendars:', err));
   }
 
   if (client.supportsSieve()) {
