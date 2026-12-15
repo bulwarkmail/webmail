@@ -876,8 +876,9 @@ export function EmailComposer({
     : prefill?.cc ? parseRecipientList(prefill.cc.join(', ')) : getInitialCc());
   const [bcc, setBcc] = useState<Recipient[]>(initialData ? parseRecipientList(initialData.bcc) : []);
   // The hint under the fields corrects a recipient at a misspelt provider domain (gmial.com).
+  // A plugin's colour or icon was for the misspelt address: plugins see the corrected one afresh.
   const fixRecipientAddress = useCallback((address: string, fixed: string) => {
-    const fix = (list: Recipient[]) => list.map((r) => (!r.group && r.email === address ? { ...r, email: fixed } : r));
+    const fix = (list: Recipient[]) => list.map((r) => (!r.group && r.email === address ? { ...r, email: fixed, extra: undefined } : r));
     setTo(fix);
     setCc(fix);
     setBcc(fix);

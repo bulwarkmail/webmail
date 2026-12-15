@@ -146,6 +146,7 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { info: () => {}, error: showError, success: () => {} },
 }));
 
+const chipTransform = vi.hoisted(() => vi.fn(async (chips: unknown) => chips));
 vi.mock('@/lib/plugin-hooks', () => ({
   identityHooks: {
     onSignatureRender: { size: 0, transform: async (value: unknown) => value },
@@ -160,7 +161,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
     onComposerOpen: { call: async () => [] },
     onRecipientChange: { call: async () => [] },
     getRecipientSuggestions: { call: async () => [] },
-    onRecipientChipsChange: { transform: async (chips: unknown) => chips },
+    onRecipientChipsChange: { transform: chipTransform },
     onDraftChange: { emit: () => {} },
     onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
     onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed' },
@@ -357,6 +358,15 @@ describe('composer: a recipient at a misspelt provider domain', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'email_composer.domain_typo_hint' })).toBeNull());
     expect(container.textContent).toContain('ann@gmail.com');
     expect(container.textContent).not.toContain('ann@gmial.com');
+  });
+
+  it("lets plugins look at the corrected address afresh, not keep what they said about the misspelt one", async () => {
+    render(<EmailComposer initialData={typo} onSend={vi.fn()} />);
+    const hint = await screen.findByRole('button', { name: 'email_composer.domain_typo_hint' });
+    await waitFor(() => expect(chipTransform).toHaveBeenCalled());
+    chipTransform.mockClear();
+    fireEvent.click(hint);
+    await waitFor(() => expect(chipTransform).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ email: 'ann@gmail.com' })])));
   });
 
   it('never holds up sending', async () => {
