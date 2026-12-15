@@ -377,8 +377,9 @@ export interface EmailStore {
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts. `source`: a message read outside the list
    * (EmailActionSource); the action then needs no listed row.
-   * `forceDelete`: the folder it is deleted from destroys (Trash); the
-   * store still destroys only a message that is in nothing else.
+   * `forceDelete`: the folder it is deleted from destroys (Trash), and the
+   * user was asked so; the store still destroys only a message that is in
+   * nothing else, and never one the question said would go to the Trash.
    */
   deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. */
@@ -519,8 +520,13 @@ export interface EmailStore {
    * a write fails. `keys`: those of the selection it names.
    */
   batchSetStarred: (client: IJMAPClient, starred: boolean, keys?: Set<string>) => Promise<boolean>;
-  /** Deletes the ticked rows, or the messages `keys` names; each is destroyed or moved to the Trash by where it is (deleteDestroys). */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>) => Promise<boolean>;
+  /**
+   * Deletes the ticked rows, or the messages `keys` names; each is destroyed
+   * or moved to the Trash by where it is (deleteDestroys). `mayDestroy`: the
+   * keys the user's question said would be destroyed; one that went to
+   * Trash while the question was open is never destroyed unasked.
+   */
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.

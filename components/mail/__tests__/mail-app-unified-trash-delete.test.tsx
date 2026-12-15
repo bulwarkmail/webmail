@@ -98,6 +98,6 @@ describe('Delete key in the unified Trash', () => {
     act(() => { done = onDelete(); });
     fireEvent.click(await screen.findByRole('button', { name: 'reader_actions.delete_forever' }));
     await act(() => done);
-    await waitFor(() => expect(useEmailStore.getState().batchDelete).toHaveBeenCalledWith(expect.anything(), undefined));
+    await waitFor(() => expect(useEmailStore.getState().batchDelete).toHaveBeenCalledWith(expect.anything(), undefined, expect.any(Set)));
   });
 });

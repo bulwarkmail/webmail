@@ -94,7 +94,9 @@ export async function deleteMessages(o: {
   const trashKeys = trash.map(emailKeyFor).filter((key) => listedBefore.has(key));
   let notDeleted: { count: number; reason: string } | null = null;
   await runBatchEmailAction(async () => {
-    const done = await useEmailStore.getState().batchDelete(client, o.keys);
+    // Decided again by where each message is now; destroyed only when the
+    // question said so (`forever`).
+    const done = await useEmailStore.getState().batchDelete(client, o.keys, new Set(forever.map(emailKeyFor)));
     const { emails: listed, error } = useEmailStore.getState();
     if (done || !error || trashKeys.length === 0) return done;
     const listedNow = new Set(listed.map(emailKeyFor));

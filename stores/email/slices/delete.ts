@@ -295,7 +295,9 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const isUnread = !email.keywords?.[KEYWORD_SEEN];
         const { deleteAction, permanentlyDeleteJunk } = useSettingsStore.getState();
         // A listed row: destroyed only when it is itself in Trash (or Junk, as
-        // the user chose), whatever the list shows (deleteDestroys). A message
+        // the user chose), whatever the list shows (deleteDestroys), and the
+        // caller's question said so (`forceDelete`): one that reached the
+        // Trash while a "moves to the Trash" question was open stays. A message
         // read outside the list: when its caller asks for a destroy
         // (`forceDelete`, in Trash), or in Junk with the setting on, and then
         // only when the message is in nothing else (deleteDestroysIn). A
@@ -304,7 +306,7 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const asked = !!forceDelete || (target.currentMailbox?.role === 'junk' && permanentlyDeleteJunk)
           || !(deleteAction === 'trash' || deleteAction === 'trash-and-read');
         const permanent = listed
-          ? deleteDestroys(target.row!, client)
+          ? !!forceDelete && deleteDestroys(target.row!, client)
           : asked && deleteDestroysIn(email, mailboxes);
         if (emailHooks.onBeforeEmailDelete.size > 0
           && !(await emailHooks.onBeforeEmailDelete.intercept({ emailIds: [emailId], permanent }))) {
@@ -364,13 +366,15 @@ export function createDeleteSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     // else moves: the user is told what happened to the destroy, and nothing
     // went to the Trash unasked. A message in the Trash or Junk on screen
     // and in another folder too is taken out of that folder (folderToLeaveOnDelete).
-    batchDelete: async (client, keys): Promise<boolean> => {
+    batchDelete: async (client, keys, mayDestroy): Promise<boolean> => {
       const { selectedEmailKeys } = get();
       const selection = keys ?? selectedEmailKeys;
       if (selection.size === 0) return true;
       const { rows, unknown } = resolveSelectionRows(selection);
       const shown = resolveActionMailboxes().find(m => m.id === get().selectedMailbox);
-      const destroyKeys = new Set(rows.filter(e => deleteDestroys(e, client)).map(emailKeyFor));
+      // A message the question said goes to the Trash isn't destroyed, even
+      // when it reached the Trash meanwhile (moved there on another device).
+      const destroyKeys = new Set(rows.filter(e => deleteDestroys(e, client) && (!mayDestroy || mayDestroy.has(emailKeyFor(e)))).map(emailKeyFor));
       const leaving = rows.filter(e => !destroyKeys.has(emailKeyFor(e)) && folderToLeaveOnDelete(e, client, shown));
       const leaveKeys = new Set(leaving.map(emailKeyFor));
       if (destroyKeys.size > 0 && !(await permanentlyDeleteSelection(client, destroyKeys))) return false;

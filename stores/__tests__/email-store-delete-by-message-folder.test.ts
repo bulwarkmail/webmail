@@ -6,6 +6,7 @@ import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { useAuthStore } from '../auth-store';
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
+import { deleteMessages } from '@/lib/delete-messages';
 
 // A delete destroys a message only when the message is itself in Trash (or
 // in Junk with "Permanently delete spam" on). The list being Trash decided it
@@ -197,6 +198,44 @@ describe('a message in Trash or Junk and in another folder too', () => {
   });
 });
 
+// The question is asked by where each message is then; the delete runs
+// after it. A message moved to Trash on another device while the question
+// ("It moves to the trash") was open was destroyed.
+describe('a question open while a message reaches Trash', () => {
+  const intoTrash = () => useEmailStore.setState((state) => ({
+    emails: state.emails.map((e) => ({ ...e, mailboxIds: { trash: true } })),
+  }));
+
+  it('the batch delete moves it as the question said, never destroys it', async () => {
+    view('inbox', [message('moved-meanwhile', 'inbox')]);
+    await deleteMessages({
+      client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never,
+      t: ((key: string) => key) as never, tRemove: ((key: string) => key) as never,
+      confirm: async () => { intoTrash(); return true; },
+    });
+    expect(destroyed()).toEqual([]);
+  });
+
+  it('the single delete moves it as the question said, never destroys it', async () => {
+    const opened = message('moved-meanwhile', 'inbox');
+    view('inbox', [opened]);
+    intoTrash();
+    // Its question said "moves to the trash" (forceDelete false).
+    await useEmailStore.getState().deleteEmail(client, 'moved-meanwhile', false, emailKeyFor(opened));
+    expect(destroyed()).toEqual([]);
+  });
+
+  it('destroys what the question said it would', async () => {
+    view('trash', [message('in-trash', 'trash')]);
+    await deleteMessages({
+      client, disableThreading: true, undo: { undo: 'undo', undone: 'undone' } as never,
+      t: ((key: string) => key) as never, tRemove: ((key: string) => key) as never,
+      confirm: async () => true,
+    });
+    expect(destroyed()).toEqual(['in-trash']);
+  });
+});
+
 describe('a delete that destroys some and moves others', () => {
   const mixed = () => [message('in-trash', 'trash'), message('in-inbox', 'inbox')];
 
@@ -269,8 +308,10 @@ describe('for any mix of folders', () => {
         const where = group ? GROUP_WHERE : OWN_WHERE;
         const count = 1 + Math.floor(next() * 3);
         const mailboxIds = Object.fromEntries(Array.from({ length: count }, () => [pick(next, where), true]));
+        // Each its own conversation: the decision is per message, never the
+        // conversation rule's (which keeps drafts out of a whole ticked row).
         return {
-          ...message(`m${round}-${i}`, 'inbox'), mailboxIds,
+          ...message(`m${round}-${i}`, 'inbox'), threadId: `t${round}-${i}`, mailboxIds,
           ...(group ? { sourceClientAccountId: 'me', sourceAccountId: 'd' } : {}),
         } as Email;
       });
