@@ -83,3 +83,33 @@ describe('composer selection menu', () => {
     expect(menu.contextMenu.isOpen).toBe(false);
   });
 });
+
+// Under "No downloads" the page refuses the browser's menu on a picture
+// (blockMediaSaving calls preventDefault). The plugins' menu is the app's
+// own: it still opens for the selection around the picture.
+describe('composer selection menu on a picture under "No downloads"', () => {
+  it('still opens, with the browser\'s menu refused', async () => {
+    const { blockMediaSaving } = await import('@/lib/device-frame');
+    const unblock = blockMediaSaving(document, () => true);
+    function Draft() {
+      menu = useComposerSelectionMenu();
+      return <div contentEditable suppressContentEditableWarning onMouseDown={menu.onMouseDown} onContextMenu={(e) => menu.onContextMenu(e, () => window.getSelection()?.toString() ?? '')}>Hello <img alt="" src="cid:a" /> world</div>;
+    }
+    try {
+      render(<Draft />);
+      const div = document.querySelector('[contenteditable]')!;
+      const img = div.querySelector('img')!;
+      const range = document.createRange();
+      range.selectNodeContents(div);
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      fireEvent.mouseDown(img, { button: 2 });
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 });
+      act(() => { img.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(true);
+      expect(menu.contextMenu.isOpen).toBe(true);
+    } finally {
+      unblock();
+    }
+  });
+});

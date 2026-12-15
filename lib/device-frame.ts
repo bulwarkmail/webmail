@@ -96,6 +96,18 @@ export function deviceAccountOf(element: Element): string | undefined {
   return undefined;
 }
 
+/** Events blockMediaSaving refused: only the browser's own menu or drag was meant. */
+const refusedEvents = new WeakSet<Event>();
+
+/**
+ * Whether `event` was cancelled only because blockMediaSaving refused the
+ * browser's menu or drag on a picture: the app's own menu may still open
+ * (preventDefault is what it needs too).
+ */
+export function refusedForMediaSaving(event: Event): boolean {
+  return refusedEvents.has(event);
+}
+
 /** Whether a picture sits inside one of the app's own drag sources (a message row, a chip). */
 function insideAppDragSource(media: Element): boolean {
   for (let node = composedParent(media); node; node = composedParent(node)) {
@@ -121,6 +133,7 @@ export function blockMediaSaving(
     const media = element?.closest(MEDIA);
     if (!media || !isOn(media)) return;
     if (options.appDragSources && event.type === 'dragstart' && insideAppDragSource(media)) return;
+    refusedEvents.add(event);
     event.preventDefault();
   };
   target.addEventListener('contextmenu', block, true);

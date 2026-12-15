@@ -15,6 +15,7 @@
 // handles it first).
 
 import { useCallback, useRef } from "react";
+import { refusedForMediaSaving } from "@/lib/device-frame";
 import { useTranslations } from "next-intl";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { PluginActions, usePluginActions } from "@/components/plugins/plugin-actions";
@@ -70,7 +71,9 @@ export function useComposerSelectionMenu() {
     beforeRef.current = { text: liveSelectionText(), at: Date.now() };
   }, []);
   const onContextMenu = useCallback((e: React.MouseEvent, read: () => string) => {
-    if (!enabled || e.defaultPrevented) return;
+    // A picture under "No downloads" has the browser's menu refused already
+    // (blockMediaSaving): the plugins' menu, which is the app's, still opens.
+    if (!enabled || (e.defaultPrevented && !refusedForMediaSaving(e.nativeEvent))) return;
     const text = read();
     if (!text.trim()) return;
     const before = beforeRef.current;
