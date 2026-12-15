@@ -31,11 +31,12 @@ function jsonResponse(body: unknown): Response {
   });
 }
 
-// How each version turns away a calendar call to an account that only shared
-// a mail folder, as seen live.
+// How a server turns away a calendar call to an account that only shared a
+// mail folder: Stalwart with accountNotSupportedByMethod (seen live), other
+// JMAP servers with forbidden.
 const DENIALS = {
-  '0.16': { type: 'forbidden', description: 'You do not have access to account ev' },
-  '1.0': { type: 'accountNotSupportedByMethod', description: 'The accountId given corresponds to a valid account, but the account does not support this method or data type.' },
+  forbidden: { type: 'forbidden', description: 'You do not have access to account ev' },
+  accountNotSupportedByMethod: { type: 'accountNotSupportedByMethod', description: 'The accountId given corresponds to a valid account, but the account does not support this method or data type.' },
 };
 
 describe('calendar fan-out to shared accounts without access', () => {
@@ -70,7 +71,7 @@ describe('calendar fan-out to shared accounts without access', () => {
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
-  it.each(Object.entries(DENIALS))('takes the answer of Stalwart %s as no access', async (_version, answer) => {
+  it.each(Object.entries(DENIALS))('takes %s as no access', async (_version, answer) => {
     denial = answer;
     const { failedAccountIds } = await client.getAllCalendarsWithFailures();
     await client.queryAllCalendarEvents({});
@@ -105,7 +106,7 @@ describe('calendar fan-out to shared accounts without access', () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
-  it.each(Object.entries(DENIALS))('lists the own tasks past a share Stalwart %s refuses, before any event query', async (_version, answer) => {
+  it.each(Object.entries(DENIALS))('lists the own tasks past a share refused with %s, before any event query', async (_version, answer) => {
     denial = answer;
     fetchSpy.mockImplementation(async (_url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body ?? '{}'));
@@ -179,13 +180,13 @@ describe('calendar fan-out when an account fails', () => {
     fetchSpy.mockRestore();
   });
 
-  it('fails the whole query when the user’s own calendars fail on Stalwart 1.0', async () => {
+  it('fails the whole query when the user’s own calendars fail', async () => {
     failing['acct-1'] = { type: 'invalidArguments', description: 'recurrenceOverrides cannot be requested together with utcStart or utcEnd' };
 
     await expect(client.queryAllCalendarEvents({})).rejects.toThrow(/recurrenceOverrides cannot be requested/);
   });
 
-  it('does not take a refusal of the user’s own account for a share without access on 0.16', async () => {
+  it('does not take a refusal of the user’s own account for a share without access', async () => {
     failing['acct-1'] = { type: 'forbidden', description: 'You do not have access to this account' };
     await expect(client.queryAllCalendarEvents({})).rejects.toThrow(/do not have access/);
 
@@ -195,7 +196,7 @@ describe('calendar fan-out when an account fails', () => {
     expect(events.map((e) => e.title)).toEqual(['Event of acct-1', 'Event of ev']);
   });
 
-  it('leaves out a shared account that fails for another reason and keeps the rest on 0.16', async () => {
+  it('leaves out a shared account that fails for another reason and keeps the rest', async () => {
     failing.ev = { type: 'serverFail', description: 'Temporary failure' };
 
     const events = await client.queryAllCalendarEvents({});

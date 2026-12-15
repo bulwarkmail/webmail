@@ -112,10 +112,9 @@ describe('a shared account whose shares hold no contacts or files', () => {
   });
 
   // Stalwart lists contacts and files on an account that shared only a
-  // calendar and a mail folder, then refuses the account for them: 0.16 with
-  // `forbidden`, 1.0 with `accountNotSupportedByMethod`.
+  // calendar and a mail folder, then refuses the account for them with
+  // `accountNotSupportedByMethod`.
   const SERVERS = [
-    ['Stalwart 0.16', { type: 'forbidden', description: 'You do not have access to account d' }],
     ['Stalwart 1.0', { type: 'accountNotSupportedByMethod', description: 'The accountId given corresponds to a valid account, but the account does not support this method or data type.' }],
   ] as const;
   let refusal: { type: string; description: string } = SERVERS[0][1];

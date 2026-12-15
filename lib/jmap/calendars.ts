@@ -347,7 +347,7 @@ export class CalendarSteps {
           // Shared accounts are probed on suspicion (see
           // getCalendarCapableAccountIds); one that grants no calendar access
           // has no calendars to lose.
-          if (!isPrimary && isAccountAccessDenial(error?.type, error?.description)) continue;
+          if (!isPrimary && isAccountAccessDenial(error?.type)) continue;
           throw new Error(error?.description || error?.type || "Calendar/get failed");
         }
 
