@@ -378,7 +378,16 @@ export function useEmailActions({
       error: t('notifications.move_failed'),
       undo: undoMoveAction(client, restore, undo, receipts, reopen),
     });
-    if (!moved) useEmailStore.setState({ selectedEmailKeys: before });
+    if (!moved) {
+      useEmailStore.setState({ selectedEmailKeys: before });
+      return;
+    }
+    // The batch move leaves the open message selected. With no conversation
+    // left to go on to, `leave` opens nothing, and the moved conversation
+    // stayed in the reader beside an empty list: close it, as moving a
+    // single message does.
+    const open = useEmailStore.getState().selectedEmail;
+    if (open && members.some((member) => emailKeyFor(member) === emailKeyFor(open))) backToList();
   };
   const handleMoveConversation = chooseMoveFolder
     ? (members: Email[], leave: () => void, reopen?: () => void) => {

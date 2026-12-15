@@ -143,6 +143,29 @@ describe('Move conversation in the reader', () => {
     expect(restored.sort()).toEqual(['m1', 'm2', 'm3']);
   });
 
+  // The batch move left the open message selected: on the folder's last
+  // conversation the reader kept it beside "This mailbox is empty".
+  it('closes the reader when it held the last conversation of the folder, and Undo opens it again', async () => {
+    setup([latest, reply, first], latest);
+    fireEvent.click(await screen.findByText('stub move conversation', {}, { timeout: 5000 }));
+    const dialog = await screen.findByTestId('move-dialog');
+    fireEvent.click(await within(dialog).findByText('Family'));
+    await waitFor(() => expect(client.batchMoveEmails).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail).toBeNull());
+    expect(useEmailStore.getState().emails).toEqual([]);
+
+    // Undo puts the messages back; the list's refresh brings the rows, then the reader opens the one that was open.
+    client.getEmail = vi.fn(async (id: string) => ({ ...[latest, reply, first].find((e) => e.id === id)!, bodyValues: {} }));
+    useEmailStore.setState({
+      refreshCurrentMailbox: vi.fn(async () => { useEmailStore.setState({ emails: [latest, reply, first] } as never); }),
+    } as never);
+    const title = 'mail_p2_list.conversations_moved_to';
+    await waitFor(() => expect(useToastStore.getState().toasts.some((t) => t.title === title)).toBe(true));
+    useToastStore.getState().toasts.find((t) => t.title === title)!.action!.onClick();
+    await waitFor(() => expect(client.restoreEmails).toHaveBeenCalled());
+    await waitFor(() => expect(useEmailStore.getState().selectedEmail?.id).toBe('m3'));
+  });
+
   it('moves nothing when the dialog is closed, and leaves the ticked rows as they were', async () => {
     useEmailStore.setState({ selectedEmailKeys: new Set(['o1']) } as never);
     setup([latest, reply, first, other], latest);
