@@ -34,3 +34,29 @@ describe('Download all', () => {
     await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
   });
 });
+
+describe('Download all on two messages at once', () => {
+  it('keeps the first message busy until its own zip is done', async () => {
+    const releases = new Map<string, () => void>();
+    const blobClient = {
+      fetchBlob: vi.fn((blobId: string) => new Promise<Blob>((resolve) => { releases.set(blobId, () => resolve(new Blob(['x']))); })),
+    };
+    const forMessage = (id: string) => ({ ...attachment, blobId: `blob-${id}` }) as EffectiveAttachment;
+    const { result, rerender } = renderHook(({ shown }) => useAttachmentActions({
+      email: shown, attachments: [forMessage(shown.id)], blobClient: blobClient as never, blobAccountId: 'acc', downloadsOff: false,
+    } as never), { initialProps: { shown: email('first') } });
+
+    act(() => { void result.current.downloadAll(); });
+    await vi.waitFor(() => expect(releases.has('blob-first')).toBe(true));
+    rerender({ shown: email('second') });
+    act(() => { void result.current.downloadAll(); });
+    await vi.waitFor(() => expect(releases.has('blob-second')).toBe(true));
+    await act(async () => { releases.get('blob-second')!(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(result.current.downloadingAll).toBe(false);
+
+    rerender({ shown: email('first') });
+    expect(result.current.downloadingAll).toBe(true);
+    await act(async () => { releases.get('blob-first')!(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(result.current.downloadingAll).toBe(false);
+  });
+});

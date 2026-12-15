@@ -68,8 +68,8 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
   // in progress belongs to the message it was started on, and the next
   // message's buttons stay free.
   const shownKey = email ? emailKeyFor(email) : '';
-  const [downloadingFor, setDownloadingFor] = useState<string | null>(null);
-  const isDownloadingAll = downloadingFor !== null && downloadingFor === shownKey;
+  const [downloadingFor, setDownloadingFor] = useState<ReadonlySet<string>>(() => new Set());
+  const isDownloadingAll = downloadingFor.has(shownKey);
 
   const resolveAttachmentName = useCallback(
     (attachment: EffectiveAttachment) => {
@@ -217,7 +217,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
     if (isDownloadingAll || attachments.length === 0) return;
     if (!downloadAllowed('attachment', email)) return;
     const key = shownKey;
-    setDownloadingFor(key);
+    setDownloadingFor((now) => new Set(now).add(key));
     try {
       const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
@@ -252,7 +252,11 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       console.error('Failed to download attachments:', error);
       toast.error(tFiles('download_error'));
     } finally {
-      setDownloadingFor((now) => (now === key ? null : now));
+      setDownloadingFor((now) => {
+        const next = new Set(now);
+        next.delete(key);
+        return next;
+      });
     }
   }, [isDownloadingAll, attachments, readAttachmentContent, email, shownKey, t, tFiles]);
 
@@ -270,7 +274,7 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
       return;
     }
     const key = shownKey;
-    setDownloadingFor(key);
+    setDownloadingFor((now) => new Set(now).add(key));
     try {
       const result = await saveFilesToFolder(
         folder,
@@ -289,7 +293,11 @@ export function useAttachmentActions({ email, attachments, blobClient, blobAccou
         toast.error(tWindows('save_failed', { folder: result.folder }));
       }
     } finally {
-      setDownloadingFor((now) => (now === key ? null : now));
+      setDownloadingFor((now) => {
+        const next = new Set(now);
+        next.delete(key);
+        return next;
+      });
     }
   }, [isDownloadingAll, attachments, readAttachmentContent, handleDownloadAllAttachments, email, shownKey, tWindows]);
 
