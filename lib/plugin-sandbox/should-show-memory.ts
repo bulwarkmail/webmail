@@ -72,4 +72,38 @@ export function rememberShouldShow(pluginId: string, hash: string | undefined, s
 /** Forget a plugin's answers (it was removed). */
 export function forgetShouldShow(pluginId: string): void {
   try { localStorage.removeItem(PREFIX + pluginId); } catch { /* ignore */ }
+  for (const key of [...byMessage.keys()]) if (key.startsWith(`${pluginId}\0`)) byMessage.delete(key);
+}
+
+// ─── Per message ─────────────────────────────────────────────
+//
+// What the plugin said for one message, for as long as the page lives (not
+// stored): opened again, the message's banners are drawn with its body from
+// the last answer, and the plugin is asked again behind it. Only the
+// message's id and yes or no are kept.
+
+/** Messages remembered per page load, the least recently used going first. */
+export const SHOULD_SHOW_MESSAGES = 1000;
+const byMessage = new Map<string, boolean>();
+
+const messageKey = (pluginId: string, hash: string, slot: string, kind: string, messageId: string) =>
+  `${pluginId}\0${hash}\0${slot}\0${kind}\0${messageId}`;
+
+/** What the plugin said for this message the last time here, if it was asked. */
+export function answerForMessage(pluginId: string, hash: string | undefined, slot: string, kind: string, messageId: string | undefined): boolean | undefined {
+  if (!hash || !messageId) return undefined;
+  return byMessage.get(messageKey(pluginId, hash, slot, kind, messageId));
+}
+
+export function rememberAnswerForMessage(pluginId: string, hash: string | undefined, slot: string, kind: string, messageId: string | undefined, shown: boolean): void {
+  if (!hash || !messageId) return;
+  const key = messageKey(pluginId, hash, slot, kind, messageId);
+  byMessage.delete(key);
+  byMessage.set(key, shown);
+  if (byMessage.size > SHOULD_SHOW_MESSAGES) byMessage.delete(byMessage.keys().next().value as string);
+}
+
+/** For tests. */
+export function forgetAnswersForMessages(): void {
+  byMessage.clear();
 }

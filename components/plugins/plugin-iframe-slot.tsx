@@ -41,7 +41,13 @@ import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
 import { keepKey, parkFrame, takeFrame } from '@/lib/plugin-sandbox/frame-keeper';
 import { afterPaint, queueBackgroundStart, queueFrameStart, waitsForPaint } from '@/lib/plugin-sandbox/frame-start-queue';
-import { likelyShown, rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
+import { answerForMessage, likelyShown, rememberAnswerForMessage, rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
+
+/** The message a slot's props are about, if any. */
+function messageIdOf(props: Record<string, unknown>): string | undefined {
+  const id = (props.email as { id?: unknown } | null | undefined)?.id;
+  return typeof id === 'string' ? id : undefined;
+}
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -465,6 +471,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         if (cancelled) return;
         answered();
         rememberShouldShow(pluginId, active.bundleHash, slot, sizeKindRef.current, s);
+        rememberAnswerForMessage(pluginId, active.bundleHash, slot, sizeKindRef.current, messageIdOf(props), s);
         setShow(s);
       })
       .catch((err: unknown) => {
@@ -476,19 +483,28 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     return () => { cancelled = true; clearTimeout(limit); };
   }, [pluginId, slot, props, deviceType, attempt, startFailed]);
 
+  // A message the plugin was asked about before on this page load: its
+  // answer then holds from the first paint (with the body, no banner that
+  // comes or goes after it), and the plugin is asked again behind it.
+  const activeNow = getActivePlugin(pluginId);
+  const knownForMessage = activeNow && !activeNow.failed && activeNow.slotOffers.some((o) => o.name === slot && o.hasShouldShow)
+    ? answerForMessage(pluginId, activeNow.bundleHash, slot, sizeKind, messageIdOf(props))
+    : undefined;
+  const decided = knownForMessage ?? show;
+
   useEffect(() => {
-    if (show === false) onShownChangeRef.current?.(false);
-  }, [show]);
+    if (decided === false) onShownChangeRef.current?.(false);
+  }, [decided]);
 
   // A slot whose plugin said yes every time lately starts its frame while
   // the plugin is asked again: its place is kept and the frame hidden until
   // the answer (should-show-memory.ts). A no then takes the place away.
   const likely = useMemo(() => {
-    if (show !== null || fill) return false;
+    if (decided !== null || fill) return false;
     const active = getActivePlugin(pluginId);
     return !!active && !active.failed && likelyShown(pluginId, active.bundleHash, slot, sizeKind);
-  }, [show, fill, pluginId, slot, sizeKind]);
-  const mountable = show === true || likely;
+  }, [decided, fill, pluginId, slot, sizeKind]);
+  const mountable = decided === true || likely;
 
   // The place the frame gets from the first paint until it has drawn: the
   // size it had the last time here, else the height the plugin declares for
@@ -733,7 +749,10 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         sentPropsRef.current = propsRef.current;
         kept.reuse(propsRef.current, callbacks).then(drawn, failed);
       };
-      if (aroundContent && !takeFocusRef.current) cancelStart = afterPaint(reuse);
+      // On a desktop the props go at once, so the frame draws with the body
+      // (it stays hidden until it has drawn). On phones and tablets, where a
+      // frame's render held the body by seconds, after the page has painted.
+      if (aroundContent && !takeFocusRef.current && deviceType !== 'desktop') cancelStart = afterPaint(reuse);
       else reuse();
       started(kept, shown);
     } else {
@@ -809,9 +828,9 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
 
   // Follow the focus while the frame is up.
   useEffect(() => {
-    if (show !== true) return;
+    if (decided !== true) return;
     return focusRef.current?.start();
-  }, [show]);
+  }, [decided]);
 
   // An open list closes when a dialog, popover or menu opens that the frame
   // is not inside, or when the frame stops showing: taken out of the page,
@@ -884,7 +903,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   const height = failure ? 0 : size?.height ?? reserve.height;
   const width = failure ? 0 : size ? size.width : reserve.width;
   // Started before the plugin said yes: nothing of it shows until it does.
-  const unconfirmed = show !== true ? { visibility: 'hidden' as const } : null;
+  const unconfirmed = decided !== true ? { visibility: 'hidden' as const } : null;
   const wrapper = (
     <div
       ref={setWrapper}
@@ -896,7 +915,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       // focus would vanish. Not visibility: hidden, because the browser stops
       // rendering an isolated frame then, and only its rendering reports a height.
       // A dialog's frame is the dialog's content, and takes the focus as it starts.
-      inert={(!fill && !drawn && !takeFocus) || !!failure || show !== true}
+      inert={(!fill && !drawn && !takeFocus) || !!failure || decided !== true}
       data-plugin-iframe-slot={`${pluginId}:${slot}`}
       data-plugin-iframe-fill={fill || undefined}
       // Another plugin's list never lies over a banner in the reader.

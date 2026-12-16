@@ -32,7 +32,8 @@ const email = {
   bodyValues: { '1': { value: 'Hallo' } }, textBody: [{ partId: '1', type: 'text/plain' }],
 } as unknown as Email;
 
-const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+// The reader asks once the body has been drawn (a frame and an idle moment later).
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
 
 describe('reader notices: what a plugin may hand over', () => {
   it('keeps plain text, caps counts and lengths, drops bad entries', () => {

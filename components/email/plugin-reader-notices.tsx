@@ -16,6 +16,7 @@ import {
   type DrawnReaderNotice,
 } from "@/lib/plugin-sandbox/reader-notices";
 import { subscribeSurfaceSignals } from "@/lib/plugin-sandbox/surface-signals";
+import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import type { PluginTone } from "@/lib/plugin-sandbox/surface-data";
 import { AlertTriangle, CheckCircle, Info, Loader2, ShieldAlert, X, iconForName } from "@/components/icons";
 import { cn } from "@/lib/cn";
@@ -69,9 +70,9 @@ function usePluginReaderNotices(email: Email): readonly DrawnReaderNotice[] {
   const bodyReady = !!email.bodyValues;
   const latest = useRef(email);
   useEffect(() => { latest.current = email; });
-  useEffect(() => {
-    askReaderNotices(key, () => emailToReadView(latest.current));
-  }, [key, version, bodyReady]);
+  // Asked once the body has been drawn: the question carries the message to
+  // every plugin that answers. What they said before is drawn with the body.
+  useEffect(() => afterPaint(() => askReaderNotices(key, () => emailToReadView(latest.current))), [key, version, bodyReady]);
   return notices;
 }
 
