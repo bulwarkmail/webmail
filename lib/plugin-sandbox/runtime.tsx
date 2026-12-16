@@ -192,6 +192,26 @@ function onStorageChange(first: unknown, second?: unknown): () => void {
   return () => { storageListeners.delete(entry); };
 }
 
+const configListeners = new Set<(config: Record<string, unknown>) => void>();
+let configWatched = false;
+
+/** api.config.onChange: tells the host once per frame that this frame listens. */
+function onConfigChange(listener: (config: Record<string, unknown>) => void): () => void {
+  if (typeof listener !== 'function') throw new Error('onConfigChange: pass a listener function');
+  configListeners.add(listener);
+  if (!configWatched) {
+    configWatched = true;
+    void callApi('plugin.watchConfig', []).catch(() => { configWatched = false; });
+  }
+  return () => { configListeners.delete(listener); };
+}
+
+function applyConfigChange(config: Record<string, unknown>): void {
+  for (const listener of configListeners) {
+    try { listener(config); } catch (err) { console.error('[plugin] config listener failed', err); }
+  }
+}
+
 // What api.host.features says: one object for the iframe's lifetime,
 // updated in place on 'host-change' like the settings.
 // noThirdPartyTraffic starts on, as the host's own mode does until it knows.
@@ -1525,12 +1545,22 @@ function buildCoreApi(manifest: PluginManifest) {
      */
     config: {
       get: () => callApi('plugin.getConfig', []) as Promise<Record<string, unknown>>,
+      /**
+       * Called with those settings (what get() returns) when the
+       * administrator changes them: when the app next refreshes the
+       * organisation policy (the user coming back to the tab, at most once a
+       * minute, and every 15 minutes), at once when the plugin changed them
+       * itself with admin.setConfig. Returns an unsubscribe function.
+       */
+      onChange: onConfigChange,
     },
     admin: {
       getConfig: (key: string) => callApi('admin.getConfig', [key]),
       getAllConfig: () => callApi('admin.getAllConfig', []),
       setConfig: (key: string, v: unknown) => callApi('admin.setConfig', [key, v]),
       deleteConfig: (key: string) => callApi('admin.deleteConfig', [key]),
+      /** The same as api.config.onChange: the settings without secrets. */
+      onConfigChange,
     },
     log: {
       debug: (...a: unknown[]) => console.debug(`[plugin:${manifest.id}]`, ...a),
@@ -1975,6 +2005,10 @@ function handleHostMessage(ev: MessageEvent): void {
 
     case 'settings-change':
       applySettings(msg.settings ?? {});
+      break;
+
+    case 'config-change':
+      if (msg.config && typeof msg.config === 'object') applyConfigChange(msg.config);
       break;
 
     case 'storage-change':

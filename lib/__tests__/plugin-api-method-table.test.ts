@@ -156,6 +156,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'oauth.createState': ['http:fetch', false, null],
   'oauth.getRedirectUri': ['http:fetch', false, null],
   'plugin.getConfig': [null, false, null],
+  'plugin.watchConfig': [null, false, null],
   'proxy.accounts': ['http:proxy', false, null],
   'proxy.cancel': ['http:proxy', false, null],
   'proxy.connect': ['http:proxy', false, null],

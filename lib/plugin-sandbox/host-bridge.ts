@@ -813,6 +813,12 @@ export class SandboxInstance {
     this.send({ type: 'settings-change', settings });
   }
 
+  /** The admin changed the plugin's settings (config-events.ts). A frame not yet started reads them at boot. */
+  sendConfigChange(config: Record<string, unknown>): void {
+    if (this.destroyed || this.pendingInit) return;
+    this.send({ type: 'config-change', config });
+  }
+
   /** One of the plugin's storage keys changed (storage-events.ts). A frame not yet started reads it at boot. */
   sendStorageChange(key: string, value: unknown, removed: boolean): void {
     if (this.destroyed || this.pendingInit) return;

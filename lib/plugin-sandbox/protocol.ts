@@ -324,6 +324,13 @@ export interface SettingsChangeMsg { type: 'settings-change'; settings: Record<s
  */
 export interface StorageChangeMsg { type: 'storage-change'; key: string; value: unknown; removed: boolean; }
 
+/**
+ * Host → sandbox: the administrator changed the plugin's settings
+ * (api.config.onChange). `config` is what plugin.getConfig returns now:
+ * the settings any user may read, never secrets.
+ */
+export interface ConfigChangeMsg { type: 'config-change'; config: Record<string, unknown>; }
+
 /** Host → sandbox: a Bulwark feature that replaces plugins was turned on or off. */
 export interface HostChangeMsg { type: 'host-change'; features: HostFeaturesView; }
 
@@ -388,6 +395,7 @@ export type HostToSandbox =
   | DevicePolicyMsg
   | SettingsChangeMsg
   | StorageChangeMsg
+  | ConfigChangeMsg
   | HostChangeMsg
   | PropsUpdateMsg
   | SlotShouldShowMsg
