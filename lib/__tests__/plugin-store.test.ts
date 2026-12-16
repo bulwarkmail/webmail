@@ -37,7 +37,8 @@ vi.mock('@/lib/plugin-loader', () => ({
   forgetSlotOffers: vi.fn(),
 }));
 
-vi.mock('@/lib/plugin-hooks', () => ({
+vi.mock('@/lib/plugin-hooks', async (orig) => ({
+  ...(await orig<typeof import('@/lib/plugin-hooks')>()),
   removeAllPluginHooks: vi.fn(),
 }));
 
@@ -149,6 +150,14 @@ describe('usePluginStore', () => {
       usePluginStore.setState({ plugins: [mockPlugin()] });
       await usePluginStore.getState().uninstallPlugin('test-plugin');
       expect(usePluginStore.getState().plugins).toHaveLength(0);
+    });
+
+    it('drops the preferences that name the plugin', async () => {
+      const { useSettingsStore } = await import('@/stores/settings-store');
+      useSettingsStore.setState({ proofreadingPlugins: { 'test-plugin': false, other: true }, proofreadingNoticeSeen: { 'test-plugin': true }, printTheme: 'test-plugin/letter' });
+      usePluginStore.setState({ plugins: [mockPlugin()] });
+      await usePluginStore.getState().uninstallPlugin('test-plugin');
+      expect(useSettingsStore.getState()).toMatchObject({ proofreadingPlugins: { other: true }, proofreadingNoticeSeen: {}, printTheme: 'standard' });
     });
 
     it('starts a plugin the user turned off once, so its onUninstall can clean up', async () => {

@@ -605,6 +605,7 @@ function removePluginData(id: string): void {
   // account keeps for it in synced settings, on every browser.
   forgetHostKeysOf(id);
   forgetSyncedPlugin(id);
+  forgetPreferencesOf(id);
   runtime?.unwatchPluginConfig?.(id);
   void pluginStorage.deleteCode(id).catch(() => {});
   void pluginStorage.deletePreview(id).catch(() => {});
@@ -644,6 +645,24 @@ function permissionsNewIn(installed: InstalledPlugin, next: InstalledPlugin): Pe
 function parseNeedsAppVersion(error: string): { required: string; current: string } | undefined {
   const m = /^Needs Bulwark (\S+) or later \(this is (\S+)\)$/.exec(error);
   return m ? { required: m[1], current: m[2] } : undefined;
+}
+
+/**
+ * The account's preferences that name the plugin: its proofreading switch and
+ * notice, and its print style when chosen (back to the standard one).
+ */
+function forgetPreferencesOf(id: string): void {
+  const settings = useSettingsStore.getState();
+  const without = (record: Record<string, boolean> | undefined) => {
+    if (!record || !(id in record)) return null;
+    const { [id]: _gone, ...rest } = record;
+    return rest;
+  };
+  const plugins = without(settings.proofreadingPlugins);
+  if (plugins) settings.updateSetting('proofreadingPlugins', plugins);
+  const seen = without(settings.proofreadingNoticeSeen);
+  if (seen) settings.updateSetting('proofreadingNoticeSeen', seen);
+  if (typeof settings.printTheme === 'string' && settings.printTheme.startsWith(`${id}/`)) settings.updateSetting('printTheme', 'standard');
 }
 
 /**
