@@ -101,7 +101,7 @@ const SLOTS = {
   'message-row-actions': S('mail-list', 'action', ['ui:message-list'], { emailId: 'email:read', accountId: 'email:read' }, 'hover buttons on a message row, and its right-click menu (the row menu on phones); the click\'s `accountId` names the message\'s account when it is not the user\'s own (a team or shared mailbox)', true),
   'message-bulk-actions': S('mail-list', 'action', ['ui:message-list'], { emailIds: 'email:read' }, 'buttons in the toolbar shown while messages are selected', true),
   'context-menu-email': S('mail-list', 'frame', ['ui:context-menu'], {}, 'the right-click menu of a message'),
-  'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar (not on phones: reader-actions reach the More panel there)', true),
+  'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar (on phones the top bar of a single message; a phone conversation has none)', true),
   'keyword-badges': S('mail-list', 'data', ['ui:message-list'], {}, 'badges on message-list rows whose message has a keyword, declared once with api.ui.setKeywordBadges (keyword, label or icon, tone, title) and drawn next to the subject like the onEmailListItemRender badges, without a call into the plugin per row; tones, not colours; up to 3 badges per row together with the hook\'s; kept for the next page load and drawn from its first render; in every list layout, phones included'),
   'search-results': S('mail-list', 'data', ['email:read'], { query: 'email:read' }, 'entries a plugin returns from onProvideSearchResults, in a block above a search\'s message list; a click opens the message an entry names, any other reaches the plugin as onAction with the entry\'s key as actionId'),
 
@@ -208,7 +208,7 @@ export const SLOT_DEVICES: { readonly [K in CatalogSlotName]: DeviceForms } = {
   'message-row-actions': D(['folded', 'entries in the row\'s menu (a long press on the row); no hover buttons'], ['mounted', 'hover buttons with a mouse; the row\'s menu on a touch screen']),
   'message-bulk-actions': D(['folded', 'in the selection bar\'s overflow menu'], ['mounted', 'in the selection bar; in its overflow menu where the bar is narrow']),
   'context-menu-email': D(['moved', 'in the More submenu of the row\'s menu (a long press on the row)'], AS_DESKTOP),
-  'toolbar-actions': D(['not-shown', 'the phone reader has no toolbar row for frames (its actions are in the bottom bar and the More panel); use reader-actions, which the More panel lists'], ['mounted', 'in the reader\'s toolbar row; it does not fold into More, so keep it to one icon']),
+  'toolbar-actions': D(['mounted', 'in the top bar of a single message, before its buttons, which it pushes into More; not in a conversation, which has no toolbar row (reader-actions reach both through More)'], ['mounted', 'in the reader\'s toolbar row; it does not fold into More, so keep it to one icon']),
   'keyword-badges': D(['mounted', 'on the rows of every list layout'], AS_DESKTOP),
   'search-results': D(['mounted', 'above the search\'s message list'], AS_DESKTOP),
 
