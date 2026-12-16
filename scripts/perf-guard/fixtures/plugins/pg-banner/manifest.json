@@ -1,0 +1,1 @@
+{ "id": "pg-banner", "name": "Guard banner", "version": "1.0.0", "author": "Perf guard", "description": "Perf guard fixture: a reader banner frame of a fixed height.", "type": "ui-extension", "permissions": ["email:read", "ui:email-banner", "ui:composer-toolbar"], "entrypoint": "index.js" }
