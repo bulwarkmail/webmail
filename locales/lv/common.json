@@ -8972,6 +8972,12 @@
     "reset_done": "Spraudņa {name} iestatījumi atiestatīti",
     "remove": "Noņemt spraudni"
   },
+  "plugin_safety": {
+    "section_title": "Kārtulas no {id}",
+    "section_description": "Pievienojis spraudnis, kas šeit nav instalēts. Tās joprojām darbojas ar jūsu pastu.",
+    "section_remove": "Noņemt",
+    "section_removed": "Kārtulas no {id} noņemtas"
+  },
   "impersonation": {
     "return_notice": "Jūs atvērāt {mailbox}, uzdodoties par lietotāju.",
     "return_button": "Atgriezties manā kontā"

@@ -8972,6 +8972,12 @@
     "reset_done": "Instellingen van {name} hersteld",
     "remove": "Plug-in verwijderen"
   },
+  "plugin_safety": {
+    "section_title": "Regels van {id}",
+    "section_description": "Toegevoegd door een plug-in die hier niet is geïnstalleerd. Ze werken nog steeds op je e-mail.",
+    "section_remove": "Verwijderen",
+    "section_removed": "Regels van {id} verwijderd"
+  },
   "impersonation": {
     "return_notice": "Je hebt {mailbox} geopend via impersonatie.",
     "return_button": "Terug naar mijn account"

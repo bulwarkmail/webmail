@@ -8972,6 +8972,12 @@
     "reset_done": "Settings of {name} reset",
     "remove": "Remove plugin"
   },
+  "plugin_safety": {
+    "section_title": "Rules from {id}",
+    "section_description": "Added by a plugin that isn't installed here. They still run on your mail.",
+    "section_remove": "Remove",
+    "section_removed": "Rules from {id} removed"
+  },
   "impersonation": {
     "return_notice": "You opened {mailbox} through impersonation.",
     "return_button": "Return to my account"

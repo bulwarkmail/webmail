@@ -8972,6 +8972,12 @@
     "reset_done": "Impostazioni di {name} ripristinate",
     "remove": "Rimuovi plugin"
   },
+  "plugin_safety": {
+    "section_title": "Regole di {id}",
+    "section_description": "Aggiunte da un plugin non installato qui. Continuano ad agire sulla tua posta.",
+    "section_remove": "Rimuovi",
+    "section_removed": "Regole di {id} rimosse"
+  },
   "impersonation": {
     "return_notice": "Hai aperto {mailbox} tramite impersonificazione.",
     "return_button": "Torna al mio account"

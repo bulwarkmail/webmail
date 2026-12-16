@@ -8980,6 +8980,12 @@
     "reset_done": "Innstillingane for {name} er tilbakestilte",
     "remove": "Fjern utviding"
   },
+  "plugin_safety": {
+    "section_title": "Reglar frå {id}",
+    "section_description": "Lagt til av eit programtillegg som ikkje er installert her. Dei gjeld framleis for e-posten din.",
+    "section_remove": "Fjern",
+    "section_removed": "Reglar frå {id} fjerna"
+  },
   "impersonation": {
     "return_notice": "Du opna {mailbox} via imitering.",
     "return_button": "Tilbake til kontoen min"

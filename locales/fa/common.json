@@ -8972,6 +8972,12 @@
     "reset_done": "تنظیمات {name} بازنشانی شد",
     "remove": "حذف افزونه"
   },
+  "plugin_safety": {
+    "section_title": "قانون‌ها از {id}",
+    "section_description": "افزونه‌ای که اینجا نصب نیست آن‌ها را افزوده است. همچنان روی نامه‌های شما اجرا می‌شوند.",
+    "section_remove": "حذف",
+    "section_removed": "قانون‌های {id} حذف شد"
+  },
   "impersonation": {
     "return_notice": "شما {mailbox} را از طریق جعل هویت باز کرده‌اید.",
     "return_button": "بازگشت به حساب من"

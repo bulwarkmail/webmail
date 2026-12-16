@@ -8972,6 +8972,12 @@
     "reset_done": "Setările pentru {name} au fost resetate",
     "remove": "Eliminați pluginul"
   },
+  "plugin_safety": {
+    "section_title": "Reguli din {id}",
+    "section_description": "Adăugate de un plugin care nu este instalat aici. Se aplică în continuare mesajelor tale.",
+    "section_remove": "Elimină",
+    "section_removed": "Reguli din {id} eliminate"
+  },
   "impersonation": {
     "return_notice": "Ați deschis {mailbox} prin impersonare.",
     "return_button": "Înapoi la contul meu"

@@ -8972,6 +8972,12 @@
     "reset_done": "Przywrócono ustawienia {name}",
     "remove": "Usuń wtyczkę"
   },
+  "plugin_safety": {
+    "section_title": "Reguły z {id}",
+    "section_description": "Dodane przez wtyczkę, której tu nie zainstalowano. Nadal działają na Twoją pocztę.",
+    "section_remove": "Usuń",
+    "section_removed": "Usunięto reguły z {id}"
+  },
   "impersonation": {
     "return_notice": "Skrzynka {mailbox} została otwarta przez podszywanie się.",
     "return_button": "Wróć do mojego konta"

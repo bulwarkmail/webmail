@@ -8972,6 +8972,12 @@
     "reset_done": "{name}-ийн тохиргоог сэргээлээ",
     "remove": "Өргөтгөлийг хасах"
   },
+  "plugin_safety": {
+    "section_title": "{id}-н дүрмүүд",
+    "section_description": "Энд суулгаагүй залгаас нэмсэн. Таны захидалд одоо ч үйлчилсээр байна.",
+    "section_remove": "Хасах",
+    "section_removed": "{id}-н дүрмүүдийг хаслаа"
+  },
   "impersonation": {
     "return_notice": "Та {mailbox}-г өөр хэрэглэгчийн нэрээр нээсэн байна.",
     "return_button": "Миний бүртгэл рүү буцах"

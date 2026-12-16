@@ -8972,6 +8972,12 @@
     "reset_done": "已重設 {name} 的設定",
     "remove": "移除外掛"
   },
+  "plugin_safety": {
+    "section_title": "來自 {id} 的規則",
+    "section_description": "由此處未安裝的外掛程式新增，仍會套用到你的郵件。",
+    "section_remove": "移除",
+    "section_removed": "已移除來自 {id} 的規則"
+  },
   "impersonation": {
     "return_notice": "你透過模擬登入開啟了 {mailbox}。",
     "return_button": "返回我的帳戶"

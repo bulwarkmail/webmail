@@ -1482,8 +1482,8 @@ export function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
 }
 
 // The list for code that shouldn't import this store (lib/plugin-sandbox/known-plugins.ts).
-setKnownPlugins(usePluginStore.getState().plugins);
-usePluginStore.subscribe((state) => setKnownPlugins(state.plugins));
+setKnownPlugins(usePluginStore.getState().plugins, false);
+usePluginStore.subscribe((state) => setKnownPlugins(state.plugins, state.initialized && state.serverPluginsSynced));
 
 // ─── Plugin sync (#1327) ──────────────────────────────────────
 // Whether an admin's plugin is on and each plugin's settings follow the

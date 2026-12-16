@@ -8972,6 +8972,12 @@
     "reset_done": "Innstillingene for {name} er tilbakestilt",
     "remove": "Fjern utvidelse"
   },
+  "plugin_safety": {
+    "section_title": "Regler fra {id}",
+    "section_description": "Lagt til av et programtillegg som ikke er installert her. De gjelder fortsatt for e-posten din.",
+    "section_remove": "Fjern",
+    "section_removed": "Regler fra {id} fjernet"
+  },
   "impersonation": {
     "return_notice": "Du åpnet {mailbox} via imitering.",
     "return_button": "Tilbake til kontoen min"

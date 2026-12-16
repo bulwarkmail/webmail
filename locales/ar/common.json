@@ -8972,6 +8972,12 @@
     "reset_done": "تمت إعادة تعيين إعدادات {name}",
     "remove": "إزالة الإضافة"
   },
+  "plugin_safety": {
+    "section_title": "قواعد من {id}",
+    "section_description": "أضافها ملحق غير مثبت هنا. لا تزال تُطبَّق على بريدك.",
+    "section_remove": "إزالة",
+    "section_removed": "أُزيلت قواعد {id}"
+  },
   "impersonation": {
     "return_notice": "لقد فتحت {mailbox} عبر انتحال الهوية.",
     "return_button": "العودة إلى حسابي"

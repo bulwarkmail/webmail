@@ -8972,6 +8972,12 @@
     "reset_done": "Настройки {name} сброшены",
     "remove": "Удалить плагин"
   },
+  "plugin_safety": {
+    "section_title": "Правила из {id}",
+    "section_description": "Добавлены плагином, который здесь не установлен. Они по-прежнему применяются к вашей почте.",
+    "section_remove": "Удалить",
+    "section_removed": "Правила из {id} удалены"
+  },
   "impersonation": {
     "return_notice": "Вы открыли {mailbox} через вход от имени пользователя.",
     "return_button": "Вернуться в мою учётную запись"

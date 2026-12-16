@@ -8972,6 +8972,12 @@
     "reset_done": "{name} の設定をリセットしました",
     "remove": "プラグインを削除"
   },
+  "plugin_safety": {
+    "section_title": "{id} のルール",
+    "section_description": "ここにインストールされていないプラグインが追加したルールです。引き続きメールに適用されます。",
+    "section_remove": "削除",
+    "section_removed": "{id} のルールを削除しました"
+  },
   "impersonation": {
     "return_notice": "なりすましで {mailbox} を開いています。",
     "return_button": "自分のアカウントに戻る"

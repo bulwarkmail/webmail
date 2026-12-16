@@ -8972,6 +8972,12 @@
     "reset_done": "已重置 {name} 的设置",
     "remove": "移除插件"
   },
+  "plugin_safety": {
+    "section_title": "来自 {id} 的规则",
+    "section_description": "由此处未安装的插件添加，仍会作用于你的邮件。",
+    "section_remove": "移除",
+    "section_removed": "已移除来自 {id} 的规则"
+  },
   "impersonation": {
     "return_notice": "你通过模拟登录打开了 {mailbox}。",
     "return_button": "返回我的账户"

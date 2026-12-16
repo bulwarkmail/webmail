@@ -8972,6 +8972,12 @@
     "reset_done": "Nastavení pluginu {name} obnovena",
     "remove": "Odebrat plugin"
   },
+  "plugin_safety": {
+    "section_title": "Pravidla z {id}",
+    "section_description": "Přidal je plugin, který tu není nainstalovaný. Na vaši poštu se stále uplatňují.",
+    "section_remove": "Odebrat",
+    "section_removed": "Pravidla z {id} odebrána"
+  },
   "impersonation": {
     "return_notice": "Schránku {mailbox} jste otevřeli přes zosobnění.",
     "return_button": "Zpět na můj účet"
