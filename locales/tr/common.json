@@ -7340,6 +7340,10 @@
         "title": "Sizin adınıza webmail sunucusunu kullanma",
         "body": "Şu sunucu uç noktalarını oturum bilgilerinizle çağırma:"
       },
+      "translate": {
+        "title": "Metni bu sunucu üzerinden çevir",
+        "body": "Çevirdiğiniz iletilerin metnini, yöneticinizin bu sunucu için kurduğu çeviri hizmetine gönderir."
+      },
       "http_fetch": {
         "title": "Başka web sitelerine bağlanma",
         "body": "Şu sitelere istek gönderme. Eklentinin okuyabildiği her şey oraya gönderilebilir:"

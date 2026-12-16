@@ -7348,6 +7348,10 @@
         "title": "Bruk webmail-tenaren for deg",
         "body": "Kall desse tenar-endepunkta med innlogginga di:"
       },
+      "translate": {
+        "title": "Omset tekst via denne tenaren",
+        "body": "Send teksten i meldingane du omset til omsetjingstenesta administratoren har sett opp for denne tenaren."
+      },
       "http_fetch": {
         "title": "Kople til andre nettstader",
         "body": "Send førespurnader til desse nettstadane. Alt som plugin-en kan lese, kan verte sendt dit:"

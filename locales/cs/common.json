@@ -7340,6 +7340,10 @@
         "title": "Používat server webmailu vaším jménem",
         "body": "Volá tyto koncové body serveru s vaším přihlášením:"
       },
+      "translate": {
+        "title": "Překládat text přes tento server",
+        "body": "Odesílat text zpráv, které překládáte, do překladové služby, kterou pro tento server nastavil správce."
+      },
       "http_fetch": {
         "title": "Připojovat se k jiným webům",
         "body": "Odesílá požadavky na tyto weby. Cokoli, co plugin může číst, tam může být odesláno:"

@@ -432,6 +432,19 @@ export interface EmailReadView extends EmailReadViewExtrasB {
    *  `email:read` sensitivity as the rest of this view. */
   text: string;
   /**
+   * The language the message says it is written in: the body part's or the
+   * message's Content-Language, else the HTML's `lang`. Absent when it says
+   * nothing (most mail).
+   */
+  language?: string;
+  /**
+   * The host's guess at the body's language from its text (a two-letter
+   * code), made in the browser without sending the text anywhere. Absent
+   * when the body isn't loaded or gives no hint. A guess: a short or mixed
+   * message can be named wrong.
+   */
+  detectedLanguage?: string;
+  /**
    * Raw parsed header map (header name → value, or values when a header
    * appears more than once), exactly as JMAP returned it. Absent until the
    * host has loaded the message's headers. Same `email:read` sensitivity as
@@ -1708,6 +1721,10 @@ export const ALL_PERMISSIONS = [
   // Look people up in the server's directory (api.user.findPeople).
   'directory:read',
   'http:post', 'http:fetch',
+  // Translate text through the translation service the administrator set up
+  // on this server (api.translate). The plugin sends the text; the server
+  // picks the provider and limits the calls per user.
+  'translate',
   'ui:observe', 'ui:toolbar', 'ui:app-top-banner', 'ui:email-banner', 'ui:email-footer', 'ui:contact-cryptokeys',
   'ui:email-details',
   'ui:download-file',

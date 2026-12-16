@@ -7340,6 +7340,10 @@
         "title": "Kasuta veebimeili serverit sinu eest",
         "body": "Kutsuda neid serveri lõpp-punkte sinu sisselogimisega:"
       },
+      "translate": {
+        "title": "Tõlgi teksti selle serveri kaudu",
+        "body": "Saada tõlgitavate kirjade tekst tõlketeenusele, mille administraator on selle serveri jaoks seadistanud."
+      },
       "http_fetch": {
         "title": "Ühendu teiste veebisaitidega",
         "body": "Saata päringuid neile saitidele. Kõik, mida pistikprogramm lugeda saab, võidakse sinna saata:"

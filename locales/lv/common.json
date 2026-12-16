@@ -7340,6 +7340,10 @@
         "title": "Izmantot webmail serveri jūsu vārdā",
         "body": "Izsaukt šos servera galapunktus ar jūsu pieteikšanās datiem:"
       },
+      "translate": {
+        "title": "Tulkot tekstu caur šo serveri",
+        "body": "Sūtīt tulkojamo ziņojumu tekstu tulkošanas pakalpojumam, ko administrators šim serverim ir iestatījis."
+      },
       "http_fetch": {
         "title": "Savienoties ar citām vietnēm",
         "body": "Sūtīt pieprasījumus uz šīm vietnēm. Uz turieni var nosūtīt visu, ko spraudnis var nolasīt:"

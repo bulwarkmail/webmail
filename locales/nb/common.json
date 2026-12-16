@@ -7340,6 +7340,10 @@
         "title": "Bruke webmailserveren for deg",
         "body": "Kalle disse serverendepunktene med påloggingen din:"
       },
+      "translate": {
+        "title": "Oversett tekst via denne serveren",
+        "body": "Send teksten i meldingene du oversetter til oversettelsestjenesten administratoren har satt opp for denne serveren."
+      },
       "http_fetch": {
         "title": "Koble til andre nettsteder",
         "body": "Sende forespørsler til disse nettstedene. Alt tillegget kan lese, kan bli sendt dit:"

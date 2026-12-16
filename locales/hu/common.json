@@ -7340,6 +7340,10 @@
         "title": "A webmail szerverének használata a nevedben",
         "body": "Meghívja ezeket a szervervégpontokat a bejelentkezéseddel:"
       },
+      "translate": {
+        "title": "Szöveg fordítása ezen a szerveren keresztül",
+        "body": "A lefordított üzenetek szövegének elküldése a fordítószolgáltatásnak, amelyet a rendszergazda beállított ehhez a szerverhez."
+      },
       "http_fetch": {
         "title": "Kapcsolódás más webhelyekhez",
         "body": "Kéréseket küld ezekre a webhelyekre. Bármi, amit a bővítmény olvashat, ide is eljuthat:"

@@ -7340,6 +7340,10 @@
         "title": "Korzystanie z serwera webmaila w Twoim imieniu",
         "body": "Wywołuje te punkty końcowe serwera z Twoimi danymi logowania:"
       },
+      "translate": {
+        "title": "Tłumaczenie tekstu przez ten serwer",
+        "body": "Wysyłanie tekstu tłumaczonych wiadomości do usługi tłumaczeń, którą administrator skonfigurował dla tego serwera."
+      },
       "http_fetch": {
         "title": "Łączenie z innymi witrynami",
         "body": "Wysyła żądania do tych witryn. Wszystko, co wtyczka może odczytać, może tam zostać wysłane:"

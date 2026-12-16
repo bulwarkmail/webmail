@@ -7340,6 +7340,10 @@
         "title": "Folosirea serverului webmail în numele dvs.",
         "body": "Apelează aceste endpointuri ale serverului cu datele dvs. de autentificare:"
       },
+      "translate": {
+        "title": "Traducere text prin acest server",
+        "body": "Trimite textul mesajelor pe care le traduci către serviciul de traducere configurat de administrator pentru acest server."
+      },
       "http_fetch": {
         "title": "Conectarea la alte site-uri",
         "body": "Trimite cereri către aceste site-uri. Orice poate citi pluginul poate fi trimis acolo:"

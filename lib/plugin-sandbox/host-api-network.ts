@@ -40,18 +40,32 @@ function isApiPostPathAllowed(path: string, allowlist: readonly string[]): boole
  * WebDAV, CalDAV), change sign-in, admin or plugin state, or belong to the
  * setup wizard. A plugin talks to its own sidecar routes instead.
  *
- * The translation route is not on the list: the Translate plugin posts to it
- * by name in its `apiPostPaths`, which the admin sees and accepts at install.
- * It returns only the translation of the text the plugin sends, goes to a
- * fixed upstream (MyMemory, or the admin's LibreTranslate) and honours the
- * no-third-party mode, so it hands the plugin no user data and no reach the
- * admin didn't accept.
+ * The translation route is on the list only while
+ * PLUGIN_TRANSLATE_ROUTE_OPEN is false (see there).
  *
  * Listed by their segment under `/api/`, not as `/api/...` strings: the Lite
  * build reads every such string in a client chunk as an endpoint the browser
  * calls and refuses the ones it has no stand-in for (scripts/lite/verify.mjs).
  */
+/**
+ * Whether a plugin may still POST to the translation route itself, with
+ * "/api/translate" in its `apiPostPaths`: the form Translate 1.x and other
+ * older plugins use. Deprecated: api.translate (the `translate` permission)
+ * does the same without the plugin naming the route or the provider. Set
+ * this to false to deny the route to plugins again; api.translate keeps
+ * working, the host calls the route itself.
+ *
+ * While open it hands the plugin no user data and no reach the admin didn't
+ * accept: the admin sees the path in apiPostPaths at install, the route
+ * returns only the translation of the text the plugin sends, goes to the
+ * provider the admin set up (TRANSLATION_PROVIDER, or the plugin's pick of
+ * MyMemory or the admin's LibreTranslate while that is unset), honours the
+ * no-third-party mode and limits the calls per user.
+ */
+export const PLUGIN_TRANSLATE_ROUTE_OPEN: boolean = true;
+
 const PLUGIN_POST_DENIED_ROUTES = new Set([
+  ...(PLUGIN_TRANSLATE_ROUTE_OPEN ? [] : ['translate']),
   'account',
   'account-archive',
   'admin',

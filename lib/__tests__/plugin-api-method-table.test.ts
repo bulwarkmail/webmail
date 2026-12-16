@@ -190,6 +190,9 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'templates.get': ['templates:read', false, null],
   'templates.list': ['templates:read', false, null],
   'templates.update': ['templates:write', false, null],
+  'translate.detect': ['translate', false, null],
+  'translate.languages': ['translate', false, null],
+  'translate.text': ['translate', false, 'translate'],
   'toast.dismiss': [null, false, null],
   'toast.error': [null, false, null],
   'toast.info': [null, false, null],
@@ -257,6 +260,8 @@ const CHECKER = { id: 'k1', label: 'Check', mode: 'on-demand', kinds: ['spelling
 /** Arguments that get each rate-limited method past its input checks. */
 const ARGS: Record<string, unknown[]> = {
   'user.findPeople': [{ text: 'abc' }],
+  'translate.text': [{ text: 'Hallo', to: 'en' }],
+  'translate.detect': [{ text: 'Hallo' }],
   'accountData.set': [undefined, 1],
   'compose.open': [{}],
   'compose.reply': ['e1', {}],

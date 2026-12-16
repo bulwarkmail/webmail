@@ -7340,6 +7340,10 @@
         "title": "Bruge webmail-serveren for dig",
         "body": "Kalde disse server-endpoints med dit login:"
       },
+      "translate": {
+        "title": "Oversæt tekst via denne server",
+        "body": "Send teksten i de beskeder, du oversætter, til den oversættelsestjeneste, som din administrator har sat op til denne server."
+      },
       "http_fetch": {
         "title": "Forbinde til andre websteder",
         "body": "Sende forespørgsler til disse websteder. Alt, hvad pluginnet kan læse, kan blive sendt dertil:"

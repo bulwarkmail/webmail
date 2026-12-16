@@ -7340,6 +7340,10 @@
         "title": "Usar o servidor do webmail por você",
         "body": "Chamar estes endpoints do servidor com o seu login:"
       },
+      "translate": {
+        "title": "Traduzir texto através deste servidor",
+        "body": "Enviar o texto das mensagens que traduz para o serviço de tradução que o administrador configurou para este servidor."
+      },
       "http_fetch": {
         "title": "Conectar-se a outros sites",
         "body": "Enviar solicitações a estes sites. Tudo o que o plugin pode ler pode ser enviado para lá:"

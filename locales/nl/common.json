@@ -7340,6 +7340,10 @@
         "title": "De webmailserver voor je gebruiken",
         "body": "Deze servereindpunten aanroepen met je aanmelding:"
       },
+      "translate": {
+        "title": "Tekst vertalen via deze server",
+        "body": "De tekst van berichten die je vertaalt naar de vertaaldienst sturen die je beheerder voor deze server heeft ingesteld."
+      },
       "http_fetch": {
         "title": "Verbinding maken met andere websites",
         "body": "Verzoeken naar deze sites sturen. Alles wat de plug-in kan lezen, kan daarheen worden gestuurd:"

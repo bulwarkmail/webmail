@@ -630,6 +630,22 @@ function buildCoreApi(manifest: PluginManifest) {
       remove: (key: string) => callApi('storage.remove', [key]),
       keys: () => callApi('storage.keys', []),
     },
+    /**
+     * Translation through the service the administrator set up on this
+     * server. Needs `translate`. text() takes `text` or `html` (cut to text
+     * first), at most 5000 characters, and rejects with an error whose `code`
+     * says why: not_configured (no service: tell the user to ask their
+     * administrator), rate_limited, too_long, empty, timeout, failed.
+     * detect() guesses a language in the browser and sends nothing.
+     */
+    translate: {
+      text: (opts: { text?: string; html?: string; to: string; from?: string }) =>
+        callApi('translate.text', [opts], 30_000) as Promise<{ text: string; from: string | null; to: string }>,
+      languages: () =>
+        callApi('translate.languages', []) as Promise<{ available: boolean; provider: string | null; languages: string[] }>,
+      detect: (opts: { text?: string; html?: string }) =>
+        callApi('translate.detect', [opts]) as Promise<{ language: string | null }>,
+    },
     user: {
       getAccounts: () => callApi('user.getAccounts', []),
       /**

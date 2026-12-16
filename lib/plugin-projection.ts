@@ -15,6 +15,8 @@ import { isServerSetKeyword } from '@/lib/jmap/server-keywords';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { attachmentExtras, cidAltTexts } from '@/lib/plugin-sandbox/assistant/b.projection';
 import { htmlToPlainText } from '@/lib/html-to-text';
+import { mailLanguage } from '@/lib/mail-language';
+import { detectLanguage } from '@/lib/language-detect';
 
 // Resolve a message's plain-text body from its JMAP body parts. Plugins that
 // translate or scan content need the real body, not just the short `preview`
@@ -48,6 +50,13 @@ export function plainTextFromEmail(email: Email): string {
  */
 export function emailToReadView(email: Email, accountId = email.sourceAccountId): EmailReadView {
   const alts = cidAltTexts(email);
+  const text = plainTextFromEmail(email);
+  // What the mail says about its language, then a local guess from its text
+  // (nothing is sent anywhere), so a translator can skip mail already in the
+  // reader's language.
+  const htmlPart = email.htmlBody?.[0];
+  const language = mailLanguage(email, htmlPart ? email.bodyValues?.[htmlPart.partId]?.value : null);
+  const detectedLanguage = email.bodyValues && text ? detectLanguage(text) : null;
   return {
     id: email.id,
     ...(accountId ? { accountId } : {}),
@@ -72,7 +81,9 @@ export function emailToReadView(email: Email, accountId = email.sourceAccountId)
         ...attachmentExtras(part, alts),
       })),
     preview: email.preview || '',
-    text: plainTextFromEmail(email),
+    text,
+    ...(language ? { language } : {}),
+    ...(detectedLanguage ? { detectedLanguage } : {}),
     headers: email.headers,
     source: generateEmailSource(email),
     // Stalwart 1.0's attachment keywords are what `hasAttachment` says.

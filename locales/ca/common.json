@@ -7340,6 +7340,10 @@
         "title": "Fer servir el servidor del webmail en nom vostre",
         "body": "Cridar aquests punts d'accés del servidor amb el vostre inici de sessió:"
       },
+      "translate": {
+        "title": "Traduir text a través d'aquest servidor",
+        "body": "Enviar el text dels missatges que tradueixis al servei de traducció que l'administrador ha configurat per a aquest servidor."
+      },
       "http_fetch": {
         "title": "Connectar-se a altres llocs web",
         "body": "Enviar peticions a aquests llocs. Qualsevol cosa que el connector pugui llegir s'hi pot enviar:"

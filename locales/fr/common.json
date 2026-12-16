@@ -7340,6 +7340,10 @@
         "title": "Utiliser le serveur du webmail pour vous",
         "body": "Appeler ces points de terminaison du serveur avec votre connexion :"
       },
+      "translate": {
+        "title": "Traduire du texte via ce serveur",
+        "body": "Envoyer le texte des messages que vous traduisez au service de traduction que votre administrateur a configuré pour ce serveur."
+      },
       "http_fetch": {
         "title": "Se connecter à d'autres sites web",
         "body": "Envoyer des requêtes à ces sites. Tout ce que le plugin peut lire peut y être envoyé :"
