@@ -7,6 +7,7 @@ import type { InstalledPlugin } from '../plugin-types';
 
 let plugins: readonly InstalledPlugin[] = [];
 let complete = false;
+let read = false;
 const listeners = new Set<() => void>();
 
 /**
@@ -16,7 +17,8 @@ const listeners = new Set<() => void>();
  * newest plugins or still hold one removed elsewhere.
  */
 export function setKnownPlugins(next: readonly InstalledPlugin[], isComplete = complete): void {
-  if (next === plugins && isComplete === complete) return;
+  if (next === plugins && isComplete === complete && read) return;
+  read = true;
   plugins = next;
   complete = isComplete;
   for (const l of listeners) {
@@ -26,6 +28,14 @@ export function setKnownPlugins(next: readonly InstalledPlugin[], isComplete = c
 
 export function knownPlugins(): readonly InstalledPlugin[] {
   return plugins;
+}
+
+/**
+ * Whether the plugin store has handed over the installed list it keeps in
+ * this browser. Before that, an empty `knownPlugins()` says nothing.
+ */
+export function knownPluginsRead(): boolean {
+  return read;
 }
 
 /** Whether `knownPlugins()` is the user's list as of this page load (see setKnownPlugins). */
