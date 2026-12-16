@@ -64,6 +64,47 @@ export function gatedLinkHref(ctx: ExternalLinkContext): string | null {
   return page.href;
 }
 
+/**
+ * Where a link the page draws itself (a plain-text body, LinkifiedText)
+ * keeps its own address while its href points at the open-link page.
+ */
+export const PAGE_LINK_ADDRESS_ATTR = 'data-link-href';
+
+/** The address a page link opens: its own, kept aside by gatePageLinks, else its href. */
+export function pageLinkAddress(link: Element): string {
+  return (link.getAttribute(PAGE_LINK_ADDRESS_ATTR) ?? link.getAttribute('href') ?? '').trim();
+}
+
+/**
+ * Links the page renders itself, in `root`, as gateMessageLink does for a
+ * message frame: while a link check listens, each web link's href becomes
+ * the open-link page, so the browser's own menu ("Open link in new tab"), a
+ * middle click and dragging meet the check too; its own address moves to
+ * PAGE_LINK_ADDRESS_ATTR for the click listeners. Without a check the links
+ * get their address back. Safe to call again on the same links.
+ */
+export function gatePageLinks(root: ParentNode | null, extra: Partial<ExternalLinkContext> = {}): void {
+  if (!root) return;
+  const gate = linkCheckActive();
+  for (const link of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    const address = pageLinkAddress(link);
+    if (!/^https?:/i.test(address)) continue;
+    if (!gate) {
+      if (link.hasAttribute(PAGE_LINK_ADDRESS_ATTR)) {
+        link.setAttribute('href', address);
+        link.removeAttribute(PAGE_LINK_ADDRESS_ATTR);
+      }
+      continue;
+    }
+    if (link.hasAttribute(PAGE_LINK_ADDRESS_ATTR)) continue;
+    const gated = gatedLinkHref({ href: address, target: '_blank', text: linkText(link), ...extra });
+    // Without a channel to ask this tab, the link stays as it is; clicks are still checked.
+    if (!gated) continue;
+    link.setAttribute(PAGE_LINK_ADDRESS_ATTR, address);
+    link.setAttribute('href', gated);
+  }
+}
+
 /** Tests: forget every token and close the channel. */
 export function resetLinkGateHolder(): void {
   held.clear();

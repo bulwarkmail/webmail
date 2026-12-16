@@ -5,6 +5,7 @@ import { Email, ThreadGroup } from "@/lib/jmap/types";
 import { emailIframeCsp, sanitizePlainTextRenderedHtml } from "@/lib/email-sanitization";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 
 import { emailListDate } from "@/lib/email-date";
 import { getRenderableHtmlBody } from "@/lib/email-body-selection";
@@ -817,6 +818,8 @@ export function ConversationEmailBody({
     () => ({ __html: sanitizePlainTextRenderedHtml(emailContent.html) }),
     [emailContent.html],
   );
+  // Its links meet the link check also from the browser's menu and a drag.
+  useGatedPageLinks(emailContent.isHtml ? null : plainBodyEl, plainBodyHtml, email.id);
 
   // A cid: part's link goes through the attachment gate, and the download policy with it.
   const openCidLink = useCallback((href: string) => {

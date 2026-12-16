@@ -159,6 +159,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -1205,6 +1206,8 @@ export function EmailViewer({
     () => ({ __html: plainBodyIsShown ? sanitizePlainTextRenderedHtml(effectiveEmailContent.html) : '' }),
     [effectiveEmailContent.html, plainBodyIsShown],
   );
+  // Its links meet the link check also from the browser's menu and a drag.
+  useGatedPageLinks(plainBodyEl, plainBodyHtml, email?.id);
   // onEmailContentRender: once per opened message, after its body is on
   // screen (the iframe has loaded an HTML body; a text body renders at once).
   const contentRenderedForRef = useRef<string | null>(null);

@@ -566,6 +566,31 @@ describe('reader-actions', () => {
   });
 });
 
+describe('links in a plain-text body', () => {
+  // A plain-text body renders in the page; its links meet the link check
+  // also through the browser's menu, a middle click and a drag.
+  afterEach(async () => {
+    const { clearAllHooks } = await import('@/lib/plugin-hooks');
+    clearAllHooks();
+  });
+
+  it('point at the open-link page in the reader and in a conversation while a check listens', async () => {
+    const { uiHooks } = await import('@/lib/plugin-hooks');
+    uiHooks.onBeforeExternalLink.register('p1', () => true);
+    const email = textMail('Agenda: https://site.example/agenda');
+    const { unmount } = viewer(email);
+    const link = document.querySelector('[data-plugin-source="email-body"] a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toMatch(/\/open-link#/);
+    expect(link.getAttribute('data-link-href')).toBe('https://site.example/agenda');
+    unmount();
+
+    const thread = { threadKey: 't1', latestEmail: email, emails: [email], emailCount: 1 } as unknown as ThreadGroup;
+    render(<ThreadConversationView thread={thread} emails={[email]} onBack={() => {}} />);
+    const inConversation = document.querySelector('[data-plugin-source="email-body"] a') as HTMLAnchorElement;
+    expect(inConversation.getAttribute('href')).toMatch(/\/open-link#/);
+  });
+});
+
 describe('attachment-actions', () => {
   const withAttachment = () => textMail('See attached', {
     hasAttachment: true,
