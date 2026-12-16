@@ -15,6 +15,7 @@
 // waits, one at a time.
 
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
+import { slotSpec } from '@/lib/plugin-slot-catalog';
 
 /** Frames starting at once. */
 export const FRAMES_AT_ONCE = 3;
@@ -117,6 +118,35 @@ export function queueFrameStart(el: Element, start: () => Promise<unknown> | voi
 /** Background work (a frame started ahead of need): only when no frame waits, one at a time. */
 export function queueBackgroundStart(start: () => Promise<unknown> | void): () => void {
   return enqueue({ el: null, start, background: true });
+}
+
+/** How long a kept frame taken back waits at most for an idle moment before it draws. */
+export const REUSE_IDLE_TIMEOUT_MS = 150;
+
+/**
+ * Run `fn` once the page has painted and is idle (at most
+ * REUSE_IDLE_TIMEOUT_MS later): a kept frame taken back for a message draws
+ * then, not while the message's body renders. Returns a cancel.
+ */
+export function afterPaint(fn: () => void): () => void {
+  let cancelled = false;
+  const run = () => { if (!cancelled) fn(); };
+  const idle = () => {
+    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(run, { timeout: REUSE_IDLE_TIMEOUT_MS });
+    else setTimeout(run, 0);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(idle, 0));
+  else setTimeout(idle, 0);
+  return () => { cancelled = true; };
+}
+
+/** Slots drawn around a message, an event, a contact or a file: their frames wait for the page around them. */
+const AROUND_CONTENT = new Set(['reader', 'composer', 'calendar', 'contacts', 'files']);
+
+/** Whether a slot's frame starts after the page around it has painted (else at once: a sidebar section, a top banner, a list header). */
+export function waitsForPaint(slot: string): boolean {
+  return AROUND_CONTENT.has(slotSpec(slot)?.area ?? '');
 }
 
 /** For tests: how many starts wait. */

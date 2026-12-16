@@ -110,10 +110,12 @@ describe('a slot frame kept between messages', () => {
     expect(keptFrameCount()).toBe(1);
 
     const second = render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{ email: { id: 'message 2' } }} />);
-    await act(async () => {});
+    // In its place at once, drawn once the page around it has painted (the body first).
+    expect(second.container.querySelector('[data-plugin-iframe-slot]')?.contains(frame.iframe)).toBe(true);
+    expect(frame.reuse).not.toHaveBeenCalled();
+    await waitFor(() => expect(frame.reuse).toHaveBeenCalledTimes(1));
     // No new frame: the kept one, in the new place, with the new message.
     expect(createSlotInstance).toHaveBeenCalledTimes(1);
-    expect(frame.reuse).toHaveBeenCalledTimes(1);
     expect(frame.props).toEqual({ email: { id: 'message 2' } });
     expect(second.container.querySelector('[data-plugin-iframe-slot]')?.contains(frame.iframe)).toBe(true);
     expect(keptFrameCount()).toBe(0);

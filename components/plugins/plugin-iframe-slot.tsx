@@ -40,7 +40,7 @@ import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
 import { keepKey, parkFrame, takeFrame } from '@/lib/plugin-sandbox/frame-keeper';
-import { queueBackgroundStart, queueFrameStart } from '@/lib/plugin-sandbox/frame-start-queue';
+import { afterPaint, queueBackgroundStart, queueFrameStart, waitsForPaint } from '@/lib/plugin-sandbox/frame-start-queue';
 import { likelyShown, rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
@@ -717,11 +717,25 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     // props of this place, at once. Else a new one.
     const kept = takeFocusRef.current ? null : takeFrame(key, hostContainer);
     let cancelStart: (() => void) | null = null;
+    const aroundContent = waitsForPaint(slot);
     if (kept) {
-      // Ready already: kept again if its place goes before it has drawn.
+      // Ready already: kept again if its place goes before it has drawn. Its
+      // place is held from now; it draws the new props once the page around
+      // it has painted (the message's body first).
       up = true;
+      let drawn!: (value: unknown) => void;
+      let failed!: (err: unknown) => void;
+      const shown = new Promise((resolve, reject) => { drawn = resolve; failed = reject; });
+      // The props go with the reuse (the latest then), not as an update before it.
       sentPropsRef.current = propsRef.current;
-      started(kept, kept.reuse(propsRef.current, callbacks));
+      const reuse = () => {
+        if (!live) return;
+        sentPropsRef.current = propsRef.current;
+        kept.reuse(propsRef.current, callbacks).then(drawn, failed);
+      };
+      if (aroundContent && !takeFocusRef.current) cancelStart = afterPaint(reuse);
+      else reuse();
+      started(kept, shown);
     } else {
       const start = () => loadHostBridge().then(({ createSlotInstance }) => {
         if (!live) return;
@@ -748,7 +762,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       // A slot that drew nothing the last time here (a banner that only
       // shows for some messages) starts last, after the others.
       const drewNothing = !fill && rememberedSlotSize(pluginId, active.bundleHash, slot, sizeKindRef.current)?.height === 0;
-      if (takeFocusRef.current || fill) void start();
+      if (takeFocusRef.current || fill || !aroundContent) void start();
       else cancelStart = drewNothing ? queueBackgroundStart(start) : queueFrameStart(hostContainer, start);
     }
     return () => {

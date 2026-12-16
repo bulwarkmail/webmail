@@ -5,7 +5,7 @@
  * or whose plugin didn't say yes lately aren't started.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { rememberSlotSize } from '@/lib/plugin-sandbox/slot-heights';
 import { rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
@@ -73,7 +73,7 @@ describe('frames started ahead of need', () => {
     expect(document.querySelector('[data-plugin-frame-lot]')?.contains(made[0].iframe)).toBe(true);
 
     const view = render(<PluginIframeSlot pluginId="banner" slot="email-banner" extraProps={{ email: { id: 'm1' } }} />);
-    await act(async () => {});
+    await waitFor(() => expect(made[0].reuse).toHaveBeenCalled());
     expect(createSlotInstance).toHaveBeenCalledTimes(1);
     expect(made[0].reuse).toHaveBeenCalledWith({ email: { id: 'm1' } }, expect.anything());
     expect(view.container.querySelector('[data-plugin-iframe-slot]')?.contains(made[0].iframe)).toBe(true);

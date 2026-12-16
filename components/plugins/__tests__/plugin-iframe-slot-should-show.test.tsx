@@ -11,7 +11,7 @@ import { rememberSlotSize } from '@/lib/plugin-sandbox/slot-heights';
 
 const plugin = (id: string): InstalledPlugin => ({
   id, name: id, version: '1.0.0', author: '', description: '', type: 'ui-extension',
-  permissions: ['ui:email-banner'], grantedPermissions: ['ui:email-banner'], entrypoint: 'index.js',
+  permissions: ['ui:email-banner', 'ui:sidebar-widget'], grantedPermissions: ['ui:email-banner', 'ui:sidebar-widget'], entrypoint: 'index.js',
   enabled: true, status: 'running', settings: {},
 });
 let hasShouldShow = true;
@@ -24,15 +24,15 @@ vi.mock('@/lib/plugin-sandbox/registry', () => ({
     bundleHash: 'hash-1',
     tier: 'untrusted',
     background: { evaluateShouldShow },
-    slotOffers: [{ name: 'email-banner', hasShouldShow, order: 100 }],
+    slotOffers: [{ name: 'email-banner', hasShouldShow, order: 100 }, { name: 'sidebar-section', hasShouldShow: false, order: 100 }],
   }),
   subscribe: () => () => {},
 }));
 
-type SlotOptions = { plugin: InstalledPlugin; onResize: (h: number) => void };
+type SlotOptions = { plugin: InstalledPlugin; slot: string; onResize: (h: number) => void };
 const started: string[] = [];
 const createSlotInstance = vi.fn((opts: SlotOptions) => {
-  started.push(opts.plugin.id);
+  started.push(opts.slot === 'email-banner' ? opts.plugin.id : `${opts.plugin.id}:${opts.slot}`);
   return { destroy: vi.fn(), updateProps: vi.fn(), setTheme: vi.fn(), initPromise: new Promise(() => {}), iframe: null };
 });
 vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
@@ -120,5 +120,18 @@ describe('a slot that drew nothing the last time', () => {
     </>);
     await waitFor(() => expect(started).toHaveLength(2), { timeout: 5000 });
     expect(started).toEqual(['drawn', 'empty']);
+  });
+});
+
+describe('when a new frame starts', () => {
+  it('starts a part on every page (a sidebar section) at once, and a message banner after the paint', async () => {
+    hasShouldShow = false;
+    render(<>
+      <PluginIframeSlot pluginId="banner" slot="email-banner" />
+      <PluginIframeSlot pluginId="rows" slot="sidebar-section" />
+    </>);
+    await act(async () => {});
+    expect(started).toEqual(['rows:sidebar-section']);
+    await waitFor(() => expect(started).toEqual(['rows:sidebar-section', 'banner']));
   });
 });
