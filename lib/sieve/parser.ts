@@ -14,6 +14,7 @@ import { isPeriodBoundary } from '@/lib/sieve/period';
 import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { extractServerRules } from '@/lib/sieve/server-rules';
+import { stripPluginSections } from '@/lib/sieve/plugin-sections';
 import {
   ATTACHMENT_ANY_TEST_RE,
   ATTACHMENT_NAME_HEADERS,
@@ -984,7 +985,8 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   if (!read) return OPAQUE;
   const { metadata, afterMetadata } = read;
   // The server rules region is the host's, kept as it is (server-rules.ts).
-  const server = extractServerRules(afterMetadata);
+  // Plugin sections are written again by their plugin on every save.
+  const server = extractServerRules(stripPluginSections(afterMetadata));
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
 
@@ -1036,7 +1038,7 @@ export function parseScript(content: string): ParseResult {
   // Extract Nextcloud-managed marker regions first so their interior is not
   // parsed as a series of loose if-blocks (which would lose the outer markers
   // and mis-label later blocks as generic "External").
-  const server = extractServerRules(content);
+  const server = extractServerRules(stripPluginSections(content));
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
   const serverPart = server.serverRules ? { serverRules: server.serverRules } : {};
