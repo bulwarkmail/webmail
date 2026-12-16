@@ -15,8 +15,8 @@ import {
   connectSyncedPrefs, forgetSyncedPlugin, stampPluginOn, stampPluginSettings, syncedPluginOn, syncedPluginSettings,
 } from '@/lib/plugin-sandbox/synced-prefs';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
-import { emailHooks, removeAllPluginHooks } from '@/lib/plugin-hooks';
-import { whenPluginsMayStart } from '@/lib/plugin-sandbox/start-gate';
+import { removeAllPluginHooks } from '@/lib/plugin-hooks';
+import { pluginStartWait } from '@/lib/plugin-sandbox/start-gate';
 import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
@@ -558,7 +558,8 @@ export const usePluginStore = create<PluginStoreState>()(
           // the sign-in (plugin-app-events) starts them.
           // Nothing of the plugins' start (the list from the server, bundles,
           // checks, frames) before the mail page has drawn its list (start-gate.ts).
-          await whenPluginsMayStart();
+          const wait = pluginStartWait();
+          if (wait) await wait;
           markPluginStart('sync');
           if (await syncServerPlugins(get, set) === 'signed-out') return;
           markPluginStart('synced');
@@ -586,8 +587,10 @@ export const usePluginStore = create<PluginStoreState>()(
           set({ initialized: true });
           // The list was drawn before the plugins started: those that change
           // fetched rows (onEmailsFetched) get the rows it shows now.
-          if (emailHooks.onEmailsFetched.size > 0 && typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('plugin:rerender-fetched-emails'));
+          if (typeof window !== 'undefined') {
+            void import('@/lib/plugin-hooks').then(({ emailHooks }) => {
+              if (emailHooks.onEmailsFetched.size > 0) window.dispatchEvent(new CustomEvent('plugin:rerender-fetched-emails'));
+            }).catch(() => {});
           }
           // The remembered pages of a plugin that did not start come down; a
           // running one has a moment more to declare its own. Those starting

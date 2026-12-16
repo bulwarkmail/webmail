@@ -51,10 +51,17 @@ function afterPaintAndIdle(fn: () => void): void {
 let gate: Promise<void> | null = null;
 
 /**
- * Resolves when the plugins may start: at once on a page without a mail
- * list, else once the mail page's content has been drawn and the page was
+ * What the plugins wait for before they start: nothing (null) on a page
+ * without a mail list or once it has been drawn, else a promise that
+ * resolves once the mail page's content has been drawn and the page was
  * idle (MAX_WAIT_MS at most).
  */
+export function pluginStartWait(): Promise<void> | null {
+  if (!expected || open || typeof window === 'undefined') return null;
+  return whenPluginsMayStart();
+}
+
+/** Resolves when the plugins may start (pluginStartWait as a promise). */
 export function whenPluginsMayStart(): Promise<void> {
   if (!expected || open || typeof window === 'undefined') return Promise.resolve();
   gate ??= new Promise<void>((resolve) => {
