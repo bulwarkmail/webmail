@@ -113,7 +113,8 @@ export function renderPhoneTabBar({
       <div
         ref={tabBarScrollRef}
         data-mobile-navigation-scroll=""
-        className="flex flex-1 items-center min-w-0"
+        // No box of its own: its entries share the bar with Settings, all equally wide.
+        className="contents"
       >
       {visibleItems.filter((item) => onBar(`app:${item.id}`)).map((item) => {
         const isActive = getIsActive(item.href, item.id);
