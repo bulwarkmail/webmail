@@ -59,8 +59,12 @@ export function startNeed(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bund
   return 'demand';
 }
 
-/** Background frames booting at once while the app starts. */
-export const STARTS_AT_ONCE = 4;
+/**
+ * Background frames booting at once while the app starts (half on a phone).
+ * Fewer made the whole start slower: much of a frame's start is waiting for
+ * its files, which the others fill.
+ */
+export const STARTS_AT_ONCE = 8;
 /** The next start goes after this even when the ones before aren't up yet. */
 export const START_STEP_MS = 1500;
 
