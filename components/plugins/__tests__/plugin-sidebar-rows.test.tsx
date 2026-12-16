@@ -130,6 +130,25 @@ describe('sidebar section rows', () => {
   });
 });
 
+describe('sidebar rows given in activate()', () => {
+  it('stay while the plugin is still starting and go once it stops', async () => {
+    const { setKnownPlugins } = await import('@/lib/plugin-sandbox/known-plugins');
+    const p = { ...plugin('agenda4'), status: 'enabled' as const };
+    setKnownPlugins([p]);
+    try {
+      // activate() runs before the host lists the plugin as running.
+      sections.setSidebarSection(p, { rows: [{ id: 'a', label: 'Standup' }] });
+      activate(plugin('other'));
+      expect(sections.sidebarSectionOf('agenda4')).toBeTruthy();
+      activate(p);
+      registry.deregister('agenda4');
+      expect(sections.sidebarSectionOf('agenda4')).toBeUndefined();
+    } finally {
+      setKnownPlugins([]);
+    }
+  });
+});
+
 describe('sidebar rows: calendar colours, group headings, tooltips', () => {
   it("draws a dot in a calendar colour, never a colour of the plugin's own", async () => {
     const { useCalendarStore } = await import('@/stores/calendar-store');

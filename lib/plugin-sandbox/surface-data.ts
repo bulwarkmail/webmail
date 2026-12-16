@@ -6,6 +6,7 @@
 // tone into its own classes and an icon name into one of its icons.
 
 import { PLUGIN_ICON_RE } from './actions';
+import { knownPlugins } from './known-plugins';
 
 /** The tones a plugin may give: the host maps each to its own colours. */
 export const PLUGIN_TONES = ['neutral', 'info', 'success', 'warning', 'danger'] as const;
@@ -101,6 +102,24 @@ export function messageAsks(): { ask(key: string, start: () => readonly Promise<
     else void Promise.allSettled(waits).then(done);
   }
   return { ask, clear: () => { running.clear(); held.clear(); } };
+}
+
+/**
+ * Whether what a plugin gave a data surface should go because the plugin
+ * stopped. A plugin gives its rows and badges in activate(), before the host
+ * lists it as running, so "not running" alone is not enough: what goes is
+ * what a plugin gave that ran and then stopped, or that is no longer on.
+ * `running` says whether it runs now; `seen` keeps the plugins seen running.
+ */
+export function pluginGone(pluginId: string, running: boolean, seen: Set<string>): boolean {
+  if (running) {
+    seen.add(pluginId);
+    return false;
+  }
+  if (seen.delete(pluginId)) return true;
+  const known = knownPlugins().find((p) => p.id === pluginId);
+  // Turned on and not failed: still starting.
+  return !known || !known.enabled || known.status === 'error' || known.status === 'disabled';
 }
 
 /** Text classes per tone, for text drawn in a tone (detail values, badges). */

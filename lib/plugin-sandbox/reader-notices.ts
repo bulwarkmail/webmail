@@ -21,7 +21,7 @@ import type { EmailReadView } from '../plugin-types';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { pluginHasPermission } from './permissions';
 import { runPluginAction } from './actions';
-import { messageAsks, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { messageAsks, pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
 
 export interface ReaderNoticeAction {
@@ -290,6 +290,7 @@ export function clearPluginReaderNotices(pluginId: string): void {
 }
 
 let watching = false;
+const seenRunning = new Set<string>();
 /**
  * A plugin that is no longer running takes its notices with it. Subscribed
  * when the first notices come in, so importing this module does not reach
@@ -301,7 +302,8 @@ function watchRunning(): void {
   subscribeActive(() => {
     const gone = new Set<string>();
     for (const perPlugin of answers.values()) for (const id of perPlugin.keys()) if (!getActive(id)) gone.add(id);
-    for (const id of apiUsers) if (!getActive(id)) gone.add(id);
+    // A plugin that gave notices in activate(), before it counts as running, keeps them.
+    for (const id of apiUsers) if (pluginGone(id, !!getActive(id), seenRunning)) gone.add(id);
     for (const id of gone) clearPluginReaderNotices(id);
     // Names and running state are read when drawn.
     if (gone.size === 0 && answers.size > 0) changed();
@@ -315,4 +317,5 @@ export function resetReaderNotices(): void {
   snapshots.clear();
   asks.clear();
   apiUsers.clear();
+  seenRunning.clear();
 }

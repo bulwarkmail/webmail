@@ -10,7 +10,7 @@
 
 import type { InstalledPlugin } from '../plugin-types';
 import { preloadIcons } from '@/components/icons/named';
-import { surfaceIcon, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { pluginGone, surfaceIcon, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
 
@@ -168,17 +168,21 @@ let watching = false;
  * for settling). Subscribed when the first badges come in, so importing this
  * module does not reach into the registry.
  */
+const seenRunning = new Set<string>();
 function watchRunning(): void {
   if (watching) return;
   watching = true;
+  for (const id of registry.keys()) pluginGone(id, !!getActive(id), seenRunning);
   subscribeActive(() => {
-    for (const id of [...registry.keys()]) if (!rememberedOnly.has(id) && !getActive(id)) clearKeywordBadges(id);
+    // Badges given in activate(), before the plugin counts as running, stay.
+    for (const id of [...registry.keys()]) if (!rememberedOnly.has(id) && pluginGone(id, !!getActive(id), seenRunning)) clearKeywordBadges(id);
   });
 }
 
 /** Test helper. */
 export function resetKeywordBadges(): void {
   registry.clear();
+  seenRunning.clear();
   rememberedOnly.clear();
   for (const t of graceTimers.values()) clearTimeout(t);
   graceTimers.clear();

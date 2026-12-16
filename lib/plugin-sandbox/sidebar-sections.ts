@@ -16,7 +16,7 @@ import { preloadIcons } from '@/components/icons/named';
 import { badgeText } from './actions';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
-import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 
 export interface SidebarSectionRow {
   id: string;
@@ -283,22 +283,26 @@ export function forgetSidebarSection(pluginId: string): void {
 }
 
 let watching = false;
+const seenRunning = new Set<string>();
 /**
- * A plugin that stops running takes its section with it. Subscribed when the
- * first live section comes in, so importing this module does not reach into
- * the registry.
+ * A plugin that stops running takes its section with it; one that gave it in
+ * activate(), before the host lists it as running, keeps it meanwhile.
+ * Subscribed when the first live section comes in, so importing this module
+ * does not reach into the registry.
  */
 function watchRunning(): void {
   if (watching) return;
   watching = true;
+  for (const id of sections.keys()) pluginGone(id, !!getActive(id), seenRunning);
   subscribeActive(() => {
-    for (const [id, section] of sections) if (!section.remembered && !getActive(id)) clearSidebarSection(id);
+    for (const [id, section] of sections) if (!section.remembered && pluginGone(id, !!getActive(id), seenRunning)) clearSidebarSection(id);
   });
 }
 
 /** Test helper. */
 export function resetSidebarSections(): void {
   sections.clear();
+  seenRunning.clear();
   for (const t of graceTimers.values()) clearTimeout(t);
   graceTimers.clear();
   changed();
