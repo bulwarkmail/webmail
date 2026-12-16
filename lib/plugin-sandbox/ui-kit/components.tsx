@@ -19,8 +19,12 @@ import { cn } from '@/lib/cn';
 import { Button as AppButton } from '@/components/ui/button';
 import { Input as AppInput } from '@/components/ui/input';
 import { getFileIconByName, getFolderIcon } from '@/components/files/file-icons';
-import { iconForName } from '@/components/icons/named';
-import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, Puzzle, RefreshCw, Search, X } from '@/components/icons';
+import { iconForName, toTablerName } from '@/components/icons/named';
+import {
+  AlertCircle, AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Download, Filter,
+  Info, Loader2, Minus, MoreHorizontal, MoreVertical, Paperclip, Plus, Printer, Puzzle, RefreshCw, Save, Search, Send, Settings, Trash2,
+  Upload, X,
+} from '@/components/icons';
 import {
   isFloatingDropdownSupported,
   openFloatingDropdown,
@@ -41,9 +45,20 @@ type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'primary';
 /** Icons that point along the line of text, drawn mirrored in a right-to-left language. */
 const DIRECTIONAL_ICON = /^(?:tabler:)?(?:arrow-(?:left|right|back|forward|narrow-left|narrow-right|back-up|forward-up)|chevron-(?:left|right)|chevrons-(?:left|right)|arrow-bar-(?:left|right)|corner-up-(?:left|right)|ArrowLeft|ArrowRight|ChevronLeft|ChevronRight)$/;
 
+// The names plugins use most for actions, drawn from the icons the kit ships.
+// iconForName knows these only from the full Tabler set, which a frame would
+// otherwise load (2.6 MB to parse) for one trash can or ⋮.
+const ACTION_ICONS: Record<string, React.ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>> = {
+  trash: Trash2, plus: Plus, minus: Minus, download: Download, upload: Upload, x: X, refresh: RefreshCw,
+  'dots-vertical': MoreVertical, dots: MoreHorizontal, 'alert-triangle': AlertTriangle, 'alert-circle': AlertCircle,
+  'info-circle': Info, search: Search, copy: Copy, settings: Settings, send: Send, filter: Filter,
+  'arrow-left': ArrowLeft, 'arrow-right': ArrowRight, 'chevron-left': ChevronLeft, 'chevron-right': ChevronRight,
+  'chevron-down': ChevronDown, 'chevron-up': ChevronUp, paperclip: Paperclip, printer: Printer, 'device-floppy': Save,
+};
+
 /** An app icon by name (the names api.ui.setActions takes). Unknown names show a puzzle piece. Arrows and chevrons flip in RTL. */
 export function Icon({ name, size = 'md', className }: { name?: string; size?: 'xs' | 'sm' | 'md' | 'lg'; className?: string }) {
-  const Glyph = (name ? iconForName(name) : null) ?? Puzzle;
+  const Glyph = (name ? ACTION_ICONS[toTablerName(name) ?? ''] ?? iconForName(name) : null) ?? Puzzle;
   const sizeClass = { xs: 'w-3 h-3', sm: 'w-3.5 h-3.5', md: 'w-4 h-4', lg: 'w-5 h-5' }[size];
   return <Glyph className={cn('bk flex-shrink-0', sizeClass, name && DIRECTIONAL_ICON.test(name) && 'rtl:-scale-x-100', className)} aria-hidden="true" />;
 }

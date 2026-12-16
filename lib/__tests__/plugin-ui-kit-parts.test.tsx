@@ -219,6 +219,15 @@ describe('Link', () => {
     expect(screen.getByText('Bad').tagName).toBe('SPAN');
   });
 
+  it('draws the common action icons at once, without loading every icon', () => {
+    // Through the full set, the first render is a blank <svg> until 2.6 MB of icons load.
+    const { container } = render(<>
+      <kit.Icon name="trash" /><kit.Icon name="Trash2" /><kit.Icon name="plus" /><kit.Icon name="dots-vertical" /><kit.Icon name="download" />
+    </>);
+    const classes = Array.from(container.querySelectorAll('svg')).map((s) => s.getAttribute('class') ?? '');
+    expect(classes.map((c) => /tabler-icon-([a-z-]+)/.exec(c)?.[1])).toEqual(['trash', 'trash', 'plus', 'dots-vertical', 'download']);
+  });
+
   it('mirrors arrows and chevrons in a right-to-left language', () => {
     const { container } = render(<><kit.Icon name="arrow-left" /><kit.Icon name="trash" /></>);
     const [arrow, trash] = Array.from(container.querySelectorAll('svg'));
