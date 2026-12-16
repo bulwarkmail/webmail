@@ -33,6 +33,7 @@ import { SchedulingTimeline } from "./scheduling-assistant";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { linkCallback } from "@/lib/plugin-sandbox/slot-callbacks";
+import { PluginEventActions } from "./plugin-event-actions";
 import { cn } from "@/lib/cn";
 import { EventAttachmentList } from "./event-attachments";
 import { RecurrenceSelect } from "@/components/calendar/recurrence-field";
@@ -269,6 +270,18 @@ function EventLocationFields({ form }: { form: EventForm }) {
   } = form.when;
   const { calendarId } = form.calendar;
   const { attendees } = form.guests;
+  const eventData = {
+    title,
+    description,
+    start: startDate + 'T' + startTime,
+    end: endDate + 'T' + endTime,
+    isAllDay: allDay,
+    location,
+    virtualLocation,
+    calendarId,
+    uid: event?.uid,
+    attendees: attendees.map((a) => a.email),
+  };
   return (
     <>
       <FormRow icon={MapPin}>
@@ -296,24 +309,15 @@ function EventLocationFields({ form }: { form: EventForm }) {
           name="calendar-event-actions"
           className="mt-2 flex flex-wrap gap-2 empty:hidden"
           extraProps={{
-            eventData: {
-              title,
-              description,
-              start: startDate + 'T' + startTime,
-              end: endDate + 'T' + endTime,
-              isAllDay: allDay,
-              location,
-              virtualLocation,
-              calendarId,
-              uid: event?.uid,
-              attendees: attendees.map((a) => a.email),
-            },
+            eventData,
             // The plugin's frame calls this with whatever it sends: only an
             // http(s) link that fits the field goes in; anything else is
             // ignored, and the plugin is answered false.
             setVirtualLocation: linkCallback(setVirtualLocation, 2000),
           }}
         />
+        {/* The same place's buttons given as data, drawn by the form. */}
+        <PluginEventActions eventData={eventData} setVirtualLocation={setVirtualLocation} setLocation={setLocation} className="mt-2" />
       </FormRow>
     </>
   );

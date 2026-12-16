@@ -7662,6 +7662,9 @@
     "banners_fewer": "Manj pasic",
     "opened_by_plugin": "Odprl vtičnik {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Opusti"
+  },
   "command_palette": {
     "title": "Paleta ukazov",
     "open": "Odpri paleto ukazov",

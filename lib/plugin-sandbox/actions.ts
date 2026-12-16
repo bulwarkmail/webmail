@@ -98,9 +98,10 @@ const KEYWORD_PATTERN_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}\*?$/i;
 // A row badge's key (components/email/plugin-row-badges.tsx keeps up to 100 characters).
 const BADGE_KEY_RE = /^[a-z0-9][a-z0-9_.:-]{0,99}$/i;
 
-/** Surfaces that take actions, from the slot catalogue. */
+/** Surfaces that take actions, from the slot catalogue (also frame slots that take them as data). */
 export function isActionSurface(surface: string): boolean {
-  return slotSpec(surface)?.kind === 'action';
+  const spec = slotSpec(surface);
+  return spec?.kind === 'action' || spec?.actions === true;
 }
 
 /** Check and copy what a plugin sent; throws with a message the plugin sees. */

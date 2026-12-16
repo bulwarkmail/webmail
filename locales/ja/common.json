@@ -7648,6 +7648,9 @@
     "banners_fewer": "バナーを折りたたむ",
     "opened_by_plugin": "プラグイン {name} が開きました"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "閉じる"
+  },
   "command_palette": {
     "title": "コマンドパレット",
     "open": "コマンドパレットを開く",

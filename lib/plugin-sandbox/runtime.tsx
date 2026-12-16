@@ -1161,6 +1161,31 @@ function buildCoreApi(manifest: PluginManifest) {
        * calls within the second come together into one refresh after it.
        */
       refreshRowBadges: () => callApi('ui.refreshRowBadges', []) as Promise<void>,
+      /**
+       * Which of the slots in exports.slots this plugin offers now, e.g. by a
+       * setting: the host takes the others down and puts them back without
+       * a reload, and keeps the choice for the next page load. Call it at
+       * start and in onSettingsChange. null offers every declared slot.
+       */
+      setOfferedSlots: (slots: string[] | null) => callApi('ui.setOfferedSlots', [slots]) as Promise<void>,
+      /**
+       * Badges on message-list rows whose message has a keyword, declared
+       * once and drawn by the host without asking the plugin per row (as
+       * onEmailListItemRender does). Replaces this plugin's earlier ones; []
+       * removes them. Kept for the next page load. Needs ui:message-list.
+       */
+      setKeywordBadges: (badges: Array<{ keyword: string; label?: string; icon?: string; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; title?: string }>) =>
+        callApi('ui.setKeywordBadges', [badges]) as Promise<void>,
+      /**
+       * This plugin's notices for one message in the reader, replacing what
+       * it showed there (also what onReaderNotices answered), e.g.
+       * "Translating…" and then the result. [] removes them. Needs
+       * ui:email-banner. See ReaderNotice for the fields.
+       */
+      setReaderNotices: (email: { id: string; accountId?: string } | string, notices: Array<{
+        id: string; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; icon?: string; title?: string; text?: string;
+        actions?: Array<{ id: string; label: string; icon?: string; primary?: boolean }>; dismissible?: boolean; busy?: boolean;
+      }>) => callApi('ui.setReaderNotices', [email, notices]) as Promise<void>,
       /** Short labels and dots on calendar days. Replaces this plugin's earlier labels. */
       setDayLabels: (labels: Array<{ date: string; text?: string; title?: string; dot?: boolean }>) =>
         callApi('ui.setDayLabels', [labels]) as Promise<void>,
@@ -1237,6 +1262,19 @@ function buildCoreApi(manifest: PluginManifest) {
        * back to the plugin's name. At most 40 characters.
        */
       setSectionTitle: (title: string | null) => callApi('ui.setSectionTitle', [title]) as Promise<void>,
+      /**
+       * This plugin's sidebar section as data, drawn by the host with the
+       * mail sidebar's own header and rows (no frame): up to 50 rows, up to
+       * 3 header icon buttons, an `empty` line. Clicks arrive in onAction
+       * with surface 'sidebar-rows', the row's or button's id and
+       * `context.place` ('row' | 'header'). Kept for the next page load and
+       * drawn at once then. null removes it. Needs ui:sidebar-widget.
+       */
+      setSidebarSection: (section: {
+        title?: string; empty?: string; order?: number;
+        rows: Array<{ id: string; label: string; icon?: string; detail?: string; badge?: number; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; title?: string }>;
+        actions?: Array<{ id: string; label: string; icon: string }>;
+      } | null) => callApi('ui.setSidebarSection', [section]) as Promise<void>,
       /**
        * The button and header of this plugin's `side-panel` slot, the panel
        * beside the mail: a title (at most 40 characters, e.g. a translated

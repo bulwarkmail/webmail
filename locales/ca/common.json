@@ -7648,6 +7648,9 @@
     "banners_fewer": "Menys bàners",
     "opened_by_plugin": "Obert pel connector {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Descarta"
+  },
   "command_palette": {
     "title": "Paleta d'ordres",
     "open": "Obre la paleta d'ordres",

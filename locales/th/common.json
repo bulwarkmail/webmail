@@ -2846,6 +2846,9 @@
     "banners_fewer": "แบนเนอร์น้อยลง",
     "opened_by_plugin": "เปิดโดยปลั๊กอิน {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "ปิด"
+  },
   "tour": {
     "step_counter": "ขั้นตอนที่ {current} จาก {total}",
     "skip": "ข้ามการแนะนำ",

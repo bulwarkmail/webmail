@@ -1,0 +1,139 @@
+"use client";
+
+import { useEffect, useRef, useSyncExternalStore, type ComponentType } from "react";
+import { useTranslations } from "next-intl";
+import type { Email } from "@/lib/jmap/types";
+import { emailToReadView } from "@/lib/plugin-projection";
+import {
+  askReaderNotices,
+  readerMessageKey,
+  readerNoticesFor,
+  readerNoticesVersion,
+  readerNoticesWanted,
+  runReaderNoticeAction,
+  subscribeReaderNotices,
+  DISMISS_ACTION_ID,
+  type DrawnReaderNotice,
+} from "@/lib/plugin-sandbox/reader-notices";
+import { subscribeSurfaceSignals } from "@/lib/plugin-sandbox/surface-signals";
+import type { PluginTone } from "@/lib/plugin-sandbox/surface-data";
+import { AlertTriangle, CheckCircle, Info, Loader2, ShieldAlert, X, iconForName } from "@/components/icons";
+import { cn } from "@/lib/cn";
+import { ReaderNotice, ReaderNoticeAction, type ReaderNoticeTone } from "./reader-banners";
+
+// Plugins' reader notices (onReaderNotices, api.ui.setReaderNotices), drawn
+// with the reader's own notice row. The reader mounts this only while some
+// plugin uses the surface (useReaderNoticesWanted), so a message open costs
+// nothing more without one.
+
+const TONE: Record<PluginTone, ReaderNoticeTone> = {
+  neutral: "muted",
+  info: "foreground",
+  success: "success",
+  warning: "warning",
+  danger: "destructive",
+};
+
+type NoticeIcon = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+
+const TONE_ICON: Record<PluginTone, NoticeIcon> = {
+  neutral: Info,
+  info: Info,
+  success: CheckCircle,
+  warning: AlertTriangle,
+  danger: ShieldAlert,
+};
+
+function BusyIcon({ className, ...rest }: { className?: string; "aria-hidden"?: boolean | "true" | "false" }) {
+  return <Loader2 {...rest} className={cn(className, "animate-spin")} />;
+}
+
+const EMPTY: readonly DrawnReaderNotice[] = [];
+
+/** Whether any plugin draws reader notices: the reader mounts PluginReaderNotices only then. */
+export function useReaderNoticesWanted(): boolean {
+  return useSyncExternalStore(subscribeSurfaceSignals, readerNoticesWanted, () => false);
+}
+
+/**
+ * The plugins' notices for one message: what they answered last for it at
+ * once, then each new answer as it comes. Asks again when the message, its
+ * body or the plugins that answer change.
+ */
+function usePluginReaderNotices(email: Email): readonly DrawnReaderNotice[] {
+  const key = readerMessageKey(email.id, email.sourceAccountId);
+  const notices = useSyncExternalStore(subscribeReaderNotices, () => readerNoticesFor(key), () => EMPTY);
+  const version = useSyncExternalStore(subscribeReaderNotices, readerNoticesVersion, () => 0);
+  // A message from the list first, its body a moment later: the plugins
+  // that read the text or the attachments are asked again then.
+  const bodyReady = !!email.bodyValues;
+  const latest = useRef(email);
+  useEffect(() => { latest.current = email; });
+  useEffect(() => {
+    askReaderNotices(key, () => emailToReadView(latest.current));
+  }, [key, version, bodyReady]);
+  return notices;
+}
+
+/**
+ * The block of plugin notices under a message's header, drawn like the
+ * reader's own notice blocks. `padding` replaces the side padding.
+ */
+export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email; padding?: string }) {
+  const t = useTranslations("plugin_data_surfaces");
+  const notices = usePluginReaderNotices(email);
+  if (notices.length === 0) return null;
+  const run = (notice: DrawnReaderNotice, actionId: string) => runReaderNoticeAction(notice, actionId, email.id, email.sourceAccountId);
+  return (
+    <div className="border-b border-border bg-muted/30 isolate" data-plugin-reader-notices="" data-plugin-list-avoid="">
+      <div className={cn(padding, "py-1.5 flex flex-col gap-3")}>
+        {notices.map((notice) => {
+          const named = notice.icon ? iconForName(notice.icon) : undefined;
+          const Icon: NoticeIcon = notice.busy ? BusyIcon : named ?? TONE_ICON[notice.tone];
+          const hasActions = notice.actions.length > 0 || notice.dismissible;
+          return (
+            <ReaderNotice
+              key={notice.key}
+              icon={Icon}
+              tone={TONE[notice.tone]}
+              label={notice.title ?? notice.pluginName}
+              rootProps={{ "data-plugin-notice": notice.key, ...(notice.busy ? { "aria-busy": true } : {}) }}
+              actions={hasActions ? (
+                <>
+                  {notice.actions.map((action) => {
+                    const ActionIcon = action.icon ? iconForName(action.icon) : undefined;
+                    return (
+                      <ReaderNoticeAction
+                        key={action.id}
+                        onClick={() => run(notice, action.id)}
+                        className={action.primary ? "text-foreground font-medium" : undefined}
+                        data-plugin-notice-action={action.id}
+                      >
+                        {ActionIcon && <ActionIcon className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />}
+                        {action.label}
+                      </ReaderNoticeAction>
+                    );
+                  })}
+                  {notice.dismissible && (
+                    <ReaderNoticeAction
+                      onClick={() => run(notice, DISMISS_ACTION_ID)}
+                      aria-label={t("dismiss")}
+                      title={t("dismiss")}
+                      className="px-2"
+                      data-plugin-notice-action={DISMISS_ACTION_ID}
+                    >
+                      <X className="w-4 h-4" aria-hidden />
+                    </ReaderNoticeAction>
+                  )}
+                </>
+              ) : undefined}
+            >
+              {notice.title && <span className="block font-medium"><bdi>{notice.title}</bdi></span>}
+              {notice.text && <span className="block whitespace-pre-line"><bdi>{notice.text}</bdi></span>}
+            </ReaderNotice>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

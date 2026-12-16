@@ -7663,6 +7663,9 @@
     "banners_fewer": "Färre banners",
     "opened_by_plugin": "Öppnad av insticksprogrammet {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Stäng"
+  },
   "command_palette": {
     "title": "Kommandopalett",
     "open": "Öppna kommandopaletten",

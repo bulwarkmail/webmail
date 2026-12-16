@@ -132,6 +132,7 @@ import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/te
 
 import { CalendarInvitationBanner } from "./calendar-invitation-banner";
 import { ReadReceiptBanner } from "./read-receipt-banner";
+import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
 import { useTour } from "@/components/tour/tour-provider";
 
 import { findCalendarAttachment } from "@/lib/calendar-invitation";
@@ -723,6 +724,8 @@ export function EmailViewer({
   const hasHeaderOffers = usePluginSlotOffers('reader-header').length > 0;
   const hasBelowSubjectOffers = usePluginSlotOffers('reader-below-subject').length > 0;
   const hasAboveQuoteOffers = usePluginSlotOffers('reader-above-quote').length > 0;
+  // Plugins' host-drawn notices: mounted only while a plugin gives some.
+  const readerNoticesWanted = useReaderNoticesWanted();
   // One projected view per message for all plugin slots on it, built only
   // when a plugin is there to see it. A fresh object on every render made
   // each slot post its props to the plugin again and re-run shouldShow.
@@ -1850,6 +1853,7 @@ export function EmailViewer({
         {phishingMarked && <PhishingMarkBanner />}
 
         <PluginSlot name="email-banner" extraProps={pluginEmailProps} />
+        {readerNoticesWanted && <PluginReaderNotices email={email} />}
 
         {/* === ATTACHMENTS: under the header and its security warnings,
             above the other notices (remote content, invitations, drafts)

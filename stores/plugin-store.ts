@@ -36,6 +36,8 @@ import { onFullSignOut } from '@/lib/sign-out-cleanup';
 import { forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
+import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
+import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
 import { errorMessage } from '@/lib/error-message';
 import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 
@@ -536,6 +538,8 @@ export const usePluginStore = create<PluginStoreState>()(
           // The remembered pages of a plugin that did not start come down; a
           // running one has a moment more to declare its own.
           settleRememberedPages(get().plugins);
+          settleRememberedSidebarSections(get().plugins);
+          settleRememberedKeywordBadges(get().plugins);
 
           // After the start, which doesn't wait for anyone to answer. A plugin runs without
           // the keystore until then, and starts again to see what it was given.
@@ -583,6 +587,9 @@ export const usePluginStore = create<PluginStoreState>()(
             // its first render, not a second later once the plugins have
             // started (lib/plugin-sandbox/remembered-pages.ts).
             showRememberedPagesOf(state.plugins);
+            // So are the rows of a section given as data (sidebar-sections.ts).
+            showRememberedSidebarSectionsOf(state.plugins);
+            showRememberedKeywordBadgesOf(state.plugins);
           }
         };
       },

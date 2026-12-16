@@ -221,6 +221,12 @@ interface SidebarRowProps {
   /** The counter setting, for a row that is not one folder (the unified
    *  "All …" rows); a folder's row reads its own from the settings. */
   countMode?: FolderCountMode;
+  /** Drawn where a folder's counts go, for a row that is not a folder (a plugin's row). */
+  trailing?: ReactNode;
+  /** The row's test id; "folder-row" unless it is something else. */
+  rowTestId?: string;
+  /** A tooltip for the whole row. */
+  title?: string;
 }
 
 export function SidebarRow({
@@ -249,6 +255,9 @@ export function SidebarRow({
   railKey,
   subfolderUnread = 0,
   countMode: countModeProp,
+  trailing,
+  rowTestId = "folder-row",
+  title: rowTitle,
 }: SidebarRowProps) {
   const t = useTranslations('sidebar');
   const tShell = useTranslations('shell');
@@ -311,7 +320,8 @@ export function SidebarRow({
       onTouchMove={hasMenu ? longPress.onTouchMove : undefined}
       onTouchEnd={hasMenu ? longPress.onTouchEnd : undefined}
       onTouchCancel={hasMenu ? longPress.onTouchCancel : undefined}
-      data-testid="folder-row"
+      data-testid={rowTestId}
+      title={rowTitle}
       data-mv-nav-row=""
       // How deep the row sits in its tree (0 at the top), for themes: the indent
       // itself is an inline padding, which a stylesheet cannot read.
@@ -464,6 +474,7 @@ export function SidebarRow({
           </>
         )}
       </button>
+      {!isCollapsed && trailing}
       {/* Beside the row's button, not in it; a click on it opens the folder through the row. */}
       {!isCollapsed && (
         <SidebarRowCounts

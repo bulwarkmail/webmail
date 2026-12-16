@@ -34,6 +34,11 @@ export interface SlotSpec {
   fields?: Record<string, Record<string, Permission | null>>;
   /** Sits in a row of buttons and sizes to its content. */
   inline?: boolean;
+  /**
+   * A frame slot that also takes buttons as data (api.ui.setActions), drawn
+   * by the host in the same place; the click's context is the slot's props.
+   */
+  actions?: true;
   /** Where it appears. */
   where: string;
 }
@@ -60,6 +65,7 @@ export const SLOT_CATALOG = {
   'sidebar-widget': S('navigation', 'frame', ['ui:sidebar-widget'], {}, 'a widget at the bottom of the mail sidebar'),
   'sidebar-section': S('navigation', 'frame', ['ui:sidebar-widget'], { mailboxId: null }, 'a collapsible section in the mail sidebar, below the folders'),
   'side-panel': S('navigation', 'frame', ['ui:sidebar-widget'], { focusRequest: null }, 'a panel beside the mail (list and reader) and beside a plugin\'s pages (`app-page`, which narrow by its width), opened from its button in the rail at the right edge (Mountain View\'s side panel; in the default layout a rail of its own, desktop only); the button\'s title and icon from api.ui.setSidePanel, else the plugin\'s name, no button with its `rail: false` (then opened by api.ui.openPanel / togglePanel only); the open panel is remembered in this browser; `slots[\'side-panel\'].fill = true` makes the frame as tall as the panel; `focusRequest` counts up when the plugin opened it with api.ui.openPanel(\'side-panel\')'),
+  'sidebar-rows': S('navigation', 'data', ['ui:sidebar-widget'], { place: null }, 'a plugin\'s sidebar section given as data (api.ui.setSidebarSection): the host draws its header like Folders and Tags with up to 3 icon buttons beside the fold toggle, and up to 50 rows like the folder rows (icon in a tone, label, a short detail or a count at the end), or the section\'s `empty` line; folded like the folders, remembered per plugin; drawn from the last page load\'s rows at once and replaced when the plugin gives its own; where the mail sidebar is (the drawer on phones, rows 44 px high on touch), not while it is folded to icons; a click reaches the plugin as onAction with the row\'s or button\'s id as actionId and `place` ("row" | "header"); a plugin that gives this has no sidebar-section frame drawn'),
   'sidebar-section-actions': S('navigation', 'frame', ['ui:sidebar-widget'], {}, 'compact controls beside a collapsible plugin sidebar-section heading', true),
   'top-bar-actions': S('navigation', 'action', ['ui:toolbar'], {}, 'buttons in the top bar, next to search', true),
   'app-page': S('navigation', 'frame', ['ui:app-page'], { pageId: null, path: null }, 'a full page of its own, with an entry in the navigation rail (api.ui.setPages); api.ui.openPage moves the tab there'),
@@ -71,6 +77,7 @@ export const SLOT_CATALOG = {
   'message-bulk-actions': S('mail-list', 'action', ['ui:message-list'], { emailIds: 'email:read' }, 'buttons in the toolbar shown while messages are selected', true),
   'context-menu-email': S('mail-list', 'frame', ['ui:context-menu'], {}, 'the right-click menu of a message'),
   'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar', true),
+  'keyword-badges': S('mail-list', 'data', ['ui:message-list'], {}, 'badges on message-list rows whose message has a keyword, declared once with api.ui.setKeywordBadges (keyword, label or icon, tone, title) and drawn next to the subject like the onEmailListItemRender badges, without a call into the plugin per row; tones, not colours; up to 3 badges per row together with the hook\'s; kept for the next page load and drawn from its first render; in every list layout, phones included'),
   'search-results': S('mail-list', 'data', ['email:read'], { query: 'email:read' }, 'entries a plugin returns from onProvideSearchResults, in a block above a search\'s message list; a click opens the message an entry names, any other reaches the plugin as onAction with the entry\'s key as actionId'),
 
   // ─── Reader ────────────────────────────────────────────────
@@ -78,11 +85,13 @@ export const SLOT_CATALOG = {
   'reader-below-subject': S('reader', 'frame', ['ui:email-banner'], { email: 'email:read' }, 'right under the subject and sender of the open message'),
   'email-banner': S('reader', 'frame', ['ui:email-banner'], { email: 'email:read', deviceType: null }, 'a banner above the message body; `deviceType` ("mobile" | "tablet" | "desktop") says whether the reader has a side panel (not on phones)'),
   'reader-above-quote': S('reader', 'frame', ['ui:email-banner'], { email: 'email:read' }, 'between the new text of a message and the quoted text below it'),
+  'reader-notices': S('reader', 'data', ['ui:email-banner'], { emailId: 'email:read', accountId: 'email:read', noticeId: null }, 'notices the host draws like its own reader notices (an icon in a tone, a title, a few lines of text, up to three actions, a close button), from the onReaderNotices hook or api.ui.setReaderNotices; under the sender check and the phishing mark and above the attachments, warnings and dangers first, then the rest in the plugins\' order; in the single reader and in every unfolded message of a conversation, phones included, where the actions wrap under the text; a click reaches the plugin as onAction with the notice\'s `noticeId` and the message\'s `emailId` (and `accountId` when it isn\'t the user\'s own), a close button with actionId "dismiss"'),
   'email-footer': S('reader', 'frame', ['ui:email-footer'], { emailId: 'email:read' }, 'below the message body'),
   'thread-summary': S('reader', 'frame', ['ui:email-banner'], { threadId: 'email:read', emailIds: 'email:read', deviceType: null }, 'above the messages of an open conversation (the phone conversation view and Mountain View; the default desktop layout opens one message at a time and has no conversation view)'),
   'reader-actions': S('reader', 'action', ['ui:toolbar'], { emailId: 'email:read', accountId: 'email:read' }, 'buttons in the open message\'s toolbar (its More menu on phones); `accountId` as on message-row-actions', true),
   'email-detail-sidebar': S('reader', 'frame', ['ui:email-details'], { email: 'email:read', selection: 'email:read', listSelection: 'email:read', focusRequest: null }, 'a side panel next to the open message; `selection` is the text selected in the message as the user changes it ({ text }); `listSelection` names the messages ticked in the list when two or more are ({ emails: [{ id, accountId }], total }, at most 50, else null); `focusRequest` counts up when the plugin opened the panel with api.ui.openPanel'),
   'email-details-section': S('reader', 'frame', ['ui:email-details'], { email: 'email:read', category: null }, 'a section in the message details'),
+  'email-details-rows': S('reader', 'data', ['ui:email-details'], {}, 'label and value rows in the message details, from the onEmailDetailRows hook, drawn like the panel\'s own rows (a value in a tone, in the monospace face, or as a link the user\'s link checks open); a group with a `category` goes under that block ("recipients_routing", "authentication_security", "identifiers_threading", "message_properties", "mailing_list"), one without at the bottom under its `title`; at most 3 groups of 20 rows per plugin; in the single reader\'s details and in every message of a phone conversation (its ⋮ menu, Show details), where the label stands over the value'),
   'attachment-actions': S('reader', 'frame', ['email:read'], { attachment: null }, 'buttons on each attachment', true),
   'reader-selection-menu': S('reader', 'action', ['ui:context-menu', 'ui:toolbar'], { emailId: 'email:read', selection: 'email:read' }, 'entries in the right-click menu on selected text in a message (without plugin entries the browser\'s own menu stays); the click\'s selection is { text }'),
   'attachment-menu': S('reader', 'action', ['email:read'], { emailId: 'email:read', accountId: 'email:read', blobId: 'email:read', name: 'email:read', type: 'email:read', size: 'email:read' }, 'entries in each attachment\'s menu (for example "Save to Nextcloud"); the click\'s `accountId` names the message\'s account when it is not the user\'s own (a team or shared mailbox), as on message-row-actions'),
@@ -103,7 +112,7 @@ export const SLOT_CATALOG = {
   'composer-selection-menu': S('composer', 'action', ['ui:composer-toolbar'], { composerId: null, selection: 'compose:read' }, 'entries in the right-click menu on selected text in the message (without plugin entries the browser\'s own menu stays); the click\'s selection is { text }'),
 
   // ─── Calendar ──────────────────────────────────────────────
-  'calendar-event-actions': S('calendar', 'frame', ['ui:calendar-action'], { eventData: 'calendar:read', setVirtualLocation: null }, 'buttons in the event form', true),
+  'calendar-event-actions': { ...S('calendar', 'frame', ['ui:calendar-action'], { eventData: 'calendar:read', setVirtualLocation: null }, 'buttons in the event form, under the meeting link field; as a frame, or as buttons the host draws from api.ui.setActions(\'calendar-event-actions\', [...]) (outlined, icon and label, wrapping onto more lines, 44 px high on touch) whose click reaches onAction with `eventData` (with calendar:read) and may answer { virtualLocation } (an http or https link, at most 2000 characters) to fill the meeting link field, or { location } (text, at most 500 characters) to fill the location; the button is busy until the answer, at most 30 s', true), actions: true },
   'calendar-event-detail': S('calendar', 'frame', ['ui:calendar-action'], { event: 'calendar:read' }, 'a section in an event\'s details'),
   'calendar-event-form': S('calendar', 'frame', ['ui:calendar-action'], { event: 'calendar:read' }, 'a section in the form for a new or edited event'),
   'calendar-day-header': S('calendar', 'data', ['ui:calendar-action'], { date: null }, 'a short label under a day\'s name in the day, week and month views; a dot in the phone month view (api.ui.setDayLabels)'),

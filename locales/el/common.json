@@ -7660,6 +7660,9 @@
     "banners_fewer": "Λιγότερα πανό",
     "opened_by_plugin": "Άνοιξε από το πρόσθετο {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Απόρριψη"
+  },
   "command_palette": {
     "title": "Παλέτα εντολών",
     "open": "Ανοίξτε την παλέτα εντολών",

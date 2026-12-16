@@ -7648,6 +7648,9 @@
     "banners_fewer": "收起横幅",
     "opened_by_plugin": "由插件 {name} 打开"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "关闭"
+  },
   "command_palette": {
     "title": "命令面板",
     "open": "打开命令面板",

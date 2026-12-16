@@ -6,6 +6,7 @@ import { DEFAULT_TIMEOUT_MS, HookBus } from './plugin-hook-bus';
 import { rowBadgeHandlersChanged } from './plugin-sandbox/row-badges';
 import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
 import { linkChecksChanged } from './link-check-changes';
+import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
 
 // ─── Hook budgets ─────────────────────────────────────────────
 
@@ -67,6 +68,12 @@ export function isExternalAttachmentResult(value: unknown): value is ExternalAtt
 export const emailHooks = {
   onEmailOpen: new HookBus(),
   onEmailClose: new HookBus(),
+  // Asked for each message the reader shows, with { email }; answers with
+  // the plugin's notices for it, drawn by the host (plugin-sandbox/reader-notices.ts).
+  onReaderNotices: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('reader-notices') }),
+  // Asked with { email } when a message's details open; answers with groups
+  // of label and value rows the panel draws (plugin-sandbox/detail-rows.ts).
+  onEmailDetailRows: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('detail-rows') }),
   onEmailContentRender: new HookBus(),
   onThreadExpand: new HookBus(),
   // Intercept hook - fires before the composer opens.
@@ -487,12 +494,18 @@ export const keyboardHooks = {
 // §7.18 App Lifecycle Hooks
 /** How long a plugin's onUninstall may take before its frames go anyway. */
 export const UNINSTALL_HOOK_BUDGET_MS = 5000;
+/** How long a plugin's onDisconnect may take before the credential goes anyway. */
+export const DISCONNECT_HOOK_BUDGET_MS = 5000;
 
 export const appLifecycleHooks = {
   onAppReady: new HookBus(),
   // Observer for one plugin only (emitTo): it is about to be uninstalled by
   // the user or removed by the administrator, while its frames still run.
   onUninstall: new HookBus<(info: { reason: 'user' | 'admin' }) => void>(UNINSTALL_HOOK_BUDGET_MS),
+  // Observer for one plugin only (emitTo): the user disconnects one of its
+  // accounts in Settings; it runs while the proxy and the credential still
+  // work, then the host deletes the credential (connect-dialog.ts).
+  onDisconnect: new HookBus<(info: { credentialId: string }) => void>(DISCONNECT_HOOK_BUDGET_MS),
   onVisibilityChange: new HookBus(),
   onBeforeUnload: new HookBus(),
   onAppError: new HookBus(),

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslations } from "next-intl";
-import { Code, MoreVertical, Printer, Trash2 } from "@/components/icons";
+import { Code, Info, MoreVertical, Printer, Trash2 } from "@/components/icons";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
@@ -29,6 +29,9 @@ interface ConversationMessageMenuProps {
   iconClassName?: string;
   /** More items for the same menu, such as plugins' reader actions, so a message has one ⋮. */
   renderExtraActions?: (closeMenu: () => void) => ReactNode;
+  /** Shows or hides the message's details (sender, checks, ids) under its header. */
+  onToggleDetails?: () => void;
+  detailsShown?: boolean;
 }
 
 /**
@@ -49,7 +52,7 @@ export function useConversationMessageSource(email: Email, blobSource?: EmailBlo
  * One conversation message's own ⋮: what applies to that message rather
  * than the whole conversation.
  */
-export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, className, iconClassName, renderExtraActions }: ConversationMessageMenuProps) {
+export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, className, iconClassName, renderExtraActions, onToggleDetails, detailsShown }: ConversationMessageMenuProps) {
   const t = useTranslations("email_viewer");
   const menu = useContextMenu<null>();
   const { source, canViewSource } = useConversationMessageSource(email, blobSource);
@@ -57,7 +60,7 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
   const [sourceTarget, setSourceTarget] = useState<{ emailId: string; blobId: string; route: EmailBlobContext } | null>(null);
   const sourceOpen = canViewSource && sourceTarget?.emailId === email.id
     && sourceTarget.blobId === email.blobId && sourceTarget.route === source;
-  if (!onPrint && !canViewSource && !onDelete && !renderExtraActions) return null;
+  if (!onPrint && !canViewSource && !onDelete && !renderExtraActions && !onToggleDetails) return null;
   return (
     <>
       <button
@@ -76,6 +79,14 @@ export function ConversationMessageMenu({ email, blobSource, onPrint, onDelete, 
         <MoreVertical className={cn("w-5 h-5", iconClassName)} />
       </button>
       <ContextMenu ref={menu.menuRef} isOpen={menu.contextMenu.isOpen} position={menu.contextMenu.position} onClose={menu.closeContextMenu}>
+        {onToggleDetails && (
+          <ContextMenuItem
+            icon={Info}
+            label={t(detailsShown ? "hide_details" : "show_details")}
+            testId="conversation-message-details"
+            onClick={() => { menu.closeContextMenu(); onToggleDetails(); }}
+          />
+        )}
         {onPrint && (
           <ContextMenuItem
             icon={Printer}

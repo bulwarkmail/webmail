@@ -8,6 +8,12 @@ export const SIDEBAR_SECTION_COLLAPSED_PREFIX = 'plugin-sidebar-section-collapse
 export const SIDE_PANEL_OPEN_KEY = 'plugin-side-panel-open';
 /** `<prefix><pluginId>`: the slots the plugin offered last time (loader.ts). */
 export const SLOT_OFFERS_PREFIX = 'plugin-slot-offers:';
+/** `<prefix><pluginId>`: the sidebar section the plugin gave last time, as data (sidebar-sections.ts). */
+export const SIDEBAR_ROWS_PREFIX = 'plugin-sidebar-rows:';
+/** `<prefix><pluginId>`: the keyword badges the plugin declared last time (keyword-badges.ts). */
+export const KEYWORD_BADGES_PREFIX = 'plugin-keyword-badges:';
+/** `<prefix><pluginId>`: the slots the plugin narrowed its offers to (slot-narrowing.ts). */
+export const SLOT_NARROWING_PREFIX = 'plugin-slot-narrowing:';
 
 export function forgetHostKeysOf(pluginId: string): void {
   try {
@@ -15,6 +21,9 @@ export function forgetHostKeysOf(pluginId: string): void {
     // Also when the plugin runtime never loaded on this page (a removal the
     // start-up sync finds): the loader's own forgetSlotOffers isn't there.
     localStorage.removeItem(SLOT_OFFERS_PREFIX + pluginId);
+    localStorage.removeItem(SIDEBAR_ROWS_PREFIX + pluginId);
+    localStorage.removeItem(KEYWORD_BADGES_PREFIX + pluginId);
+    localStorage.removeItem(SLOT_NARROWING_PREFIX + pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
   } catch {
     // Storage blocked: nothing was kept.

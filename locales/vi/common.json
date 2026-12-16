@@ -7660,6 +7660,9 @@
     "banners_fewer": "Bớt biểu ngữ",
     "opened_by_plugin": "Được mở bởi plugin {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Bỏ qua"
+  },
   "command_palette": {
     "title": "Bảng lệnh",
     "open": "Mở bảng lệnh",

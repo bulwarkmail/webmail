@@ -7648,6 +7648,9 @@
     "banners_fewer": "بنرهای کمتر",
     "opened_by_plugin": "باز شده توسط افزونه {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "بستن"
+  },
   "command_palette": {
     "title": "پالت فرمان",
     "open": "باز کردن پالت فرمان",
