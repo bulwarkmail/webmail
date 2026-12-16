@@ -1,9 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { clearSlotOffers, framePropsOf, offerSlots } from '@/components/plugins/__tests__/fake-slot-offer';
 import { setActionDispatcher } from '@/lib/plugin-sandbox/actions';
+import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
+import { resetPhoneViews } from '@/lib/plugin-sandbox/phone-views';
 
 // The plugin side panel (app-side-panel) in Contacts: a row of its own over
 // the contact and the panel, with the open contact's name and the button at
@@ -65,6 +67,7 @@ afterEach(() => {
   media.mobile = false;
   setActionDispatcher(null);
   clearSlotOffers();
+  resetPhoneViews();
   localStorage.clear();
 });
 
@@ -115,16 +118,20 @@ describe('Contacts side panel', () => {
     expect(screen.getByPlaceholderText('surname')).toHaveValue('Marie');
   });
 
-  it('puts the phone button over an open contact, where the list and its header are gone', () => {
+  it('puts the phone button over an open contact, where the list and its header are gone', async () => {
     media.mobile = true;
     const dispatch = vi.fn().mockResolvedValue(undefined);
     setActionDispatcher(dispatch);
     offerSlots('p1', ['app-side-panel']);
+    // A plugin with an onAction hook is asked first, with what the view shows.
+    (getActivePlugin('p1') as unknown as { background: Record<string, unknown> }).background.initPromise =
+      Promise.resolve({ hooks: ['onAction'], slots: [], shortcuts: [] });
     renderContacts();
     fireEvent.click(screen.getByText('Alice Smith'));
     const buttons = document.querySelectorAll<HTMLElement>('[data-app-side-panel-phone]');
     expect(buttons).toHaveLength(1);
-    fireEvent.click(buttons[0]);
+    await act(async () => { fireEvent.click(buttons[0]); });
+    await waitFor(() => expect(dispatch).toHaveBeenCalled());
     const [, surface, action, ctx] = dispatch.mock.calls[0];
     expect([surface, action]).toEqual(['app-side-panel', 'open']);
     expect((ctx as { context: { contact?: { fullName: string } } }).context.contact?.fullName).toBe('Alice Smith');
