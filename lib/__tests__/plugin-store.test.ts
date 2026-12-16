@@ -1069,8 +1069,8 @@ describe('settings sync', () => {
         plugins: [mockPlugin({
           id: 'keyed',
           settingsSchema: {
-            apiKey: { type: 'secret', label: 'API key' },
-            zone: { type: 'string', label: 'Zone' },
+            apiKey: { type: 'secret', label: 'API key', default: '' },
+            zone: { type: 'string', label: 'Zone', default: '' },
           } as InstalledPlugin['settingsSchema'],
         })],
       });
