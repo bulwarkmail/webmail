@@ -2,11 +2,10 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, Eye, EyeOff } from '@/components/icons';
+import { Eye, EyeOff } from '@/components/icons';
 import { Input } from '@/components/ui/input';
 import { InfoTip } from '@/components/ui/term';
 import { TagInput } from '@/components/ui/tag-input';
-import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
 import { cn } from '@/lib/cn';
 import {
@@ -225,11 +224,9 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
   const error = shownProblem
     ? <p id={errorId} role="alert" className="mt-1.5 text-xs text-destructive">{shownProblem}</p>
     : null;
-  const savedMark = (
-    <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-live="polite">
-      {saved && <Check className="h-4 w-4 text-success" aria-label={t('saved')} />}
-    </span>
-  );
+  // Said to screen readers; on screen the value stays as typed, like the
+  // app's own settings, so nothing moves the field.
+  const savedMark = <span className="sr-only" aria-live="polite">{saved ? t('saved') : ''}</span>;
   const placeholder = field.placeholder ? translate(field.placeholder) : undefined;
   const onEnter = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -291,7 +288,7 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
     case 'string':
       if (field.multiline) {
         return (
-          <WideRow id={id} label={label} description={description} info={info} nested={nested} saved={savedMark}>
+          <WideRow id={id} label={label} description={description} info={info} nested={nested}>
             <textarea
               ref={inputRef}
               id={id}
@@ -310,13 +307,14 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
                 shownProblem ? 'border-destructive' : 'border-input',
               )}
             />
+            {savedMark}
             {error}
           </WideRow>
         );
       }
       return (
         <SettingItem label={label} description={description} info={info} nested={nested}>
-          <div className="flex items-center gap-2">
+          <div>
             <Input
               ref={inputRef}
               id={id}
@@ -341,7 +339,7 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
     case 'secret':
       return (
         <SettingItem label={label} description={description} info={info} nested={nested}>
-          <div className="flex items-center gap-2">
+          <div>
             <div className="relative w-full sm:w-64">
               <Input
                 ref={inputRef}
@@ -357,14 +355,14 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
                 aria-invalid={shownProblem ? true : undefined}
                 aria-describedby={describedBy}
                 aria-required={field.required || undefined}
-                className={cn('w-full pe-10 font-mono pointer-coarse:h-11', shownProblem && 'border-destructive')}
+                className={cn('w-full pe-11 font-mono pointer-coarse:h-11', shownProblem && 'border-destructive')}
               />
               <button
                 type="button"
                 onClick={() => setRevealed((v) => !v)}
                 aria-label={revealed ? t('hide_secret') : t('show_secret')}
                 aria-pressed={revealed}
-                className={cn('absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground', TOUCH_HIT_AREA)}
+                className="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-md text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:w-11"
               >
                 {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -416,13 +414,12 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
  * list): label and description on top, the control under them. Spaced and
  * ruled like a SettingItem.
  */
-function WideRow({ id, label, description, info, nested, saved, children }: {
+function WideRow({ id, label, description, info, nested, children }: {
   id: string;
   label: string;
   description?: ReactNode;
   info?: ReactNode;
   nested?: boolean;
-  saved?: ReactNode;
   children: ReactNode;
 }) {
   const labelId = useId();
@@ -437,7 +434,6 @@ function WideRow({ id, label, description, info, nested, saved, children }: {
       <div className="flex items-center gap-1.5">
         <label id={labelId} htmlFor={id} className="text-sm font-medium text-foreground">{label}</label>
         {info}
-        {saved && <span className="ms-auto">{saved}</span>}
       </div>
       {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
       {children}

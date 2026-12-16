@@ -298,19 +298,23 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
 
   return (
     <div className="space-y-8" data-plugin-page={plugin.id}>
-      <SettingsSection
-        id="plugin"
-        title={name}
-        description={plugin.description ? translate(plugin.description) : undefined}
-        action={(
-          <ToggleSwitch
-            checked={plugin.enabled}
-            onChange={() => void toggle(plugin)}
-            disabled={!ready || isForced || denied}
-            ariaLabel={t('toggle_label', { name })}
-          />
-        )}
-      >
+      {/* Laid out like a SettingsSection, with the plugin's switch beside its
+          name on a phone too, as a switch sits beside its row's label. */}
+      <div data-search-label={name} data-settings-section="plugin" className="space-y-4 scroll-mt-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-medium text-foreground">{name}</h3>
+            {plugin.description && <p className="mt-1 text-sm text-muted-foreground">{translate(plugin.description)}</p>}
+          </div>
+          <div className="pt-0.5">
+            <ToggleSwitch
+              checked={plugin.enabled}
+              onChange={() => void toggle(plugin)}
+              disabled={!ready || isForced || denied}
+              ariaLabel={t('toggle_label', { name })}
+            />
+          </div>
+        </div>
         {(errorText || isForced) && (
           <div className="space-y-1">
             {errorText && <p role="status" className="text-sm text-destructive break-words">{errorText}</p>}
@@ -318,7 +322,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
           </div>
         )}
         {main && <div>{main.rows}</div>}
-      </SettingsSection>
+      </div>
 
       {groups.filter((g) => g.heading !== null).map((g) => (
         <SettingsSection key={g.key} id={`group-${g.key}`} title={g.heading!}>
