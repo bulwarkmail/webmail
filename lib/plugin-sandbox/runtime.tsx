@@ -1130,6 +1130,16 @@ function buildCoreApi(manifest: PluginManifest) {
       }>) =>
         callApi('ui.setActions', [surface, actions]) as Promise<void>,
       /**
+       * What one composer shows for one of your actions on a composer surface
+       * (composer-options-menu, composer-toolbar-actions, ...): `checked`,
+       * `pressed`, `label`, `description`, `disabled`, on top of what
+       * setActions declared, so Sign and Encrypt can be per draft. Pass
+       * `{ composerId }` alone to go back to the declared state. Dropped when
+       * the composer closes.
+       */
+      setActionState: (surface: string, actionId: string, state: { composerId: string; checked?: boolean; pressed?: boolean; label?: string; description?: string; disabled?: boolean }) =>
+        callApi('ui.setActionState', [surface, actionId, state]) as Promise<void>,
+      /**
        * Keyword filters for the message list, drawn as chips in the list
        * header of the folders they apply to. A chip the user turns on adds
        * its condition to the folder's query; replaces this plugin's earlier

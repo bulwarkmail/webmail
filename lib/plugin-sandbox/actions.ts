@@ -64,6 +64,11 @@ export interface PluginAction {
   /** A second line under the label, on menu surfaces. Up to 120 characters. */
   description?: string;
   /**
+   * Drawn but not clickable (greyed out), e.g. Encrypt while a recipient has
+   * no certificate. On the composer's surfaces; elsewhere ignored.
+   */
+  disabled?: boolean;
+  /**
    * A count on the action, e.g. how many filters it applies: on buttons a
    * bubble on the tinted button, as the search's filter button draws its
    * count; in menus after the label. 0 shows none, above 99 "99+".
@@ -160,6 +165,10 @@ export function checkActions(value: unknown): PluginAction[] {
       if (typeof a.pressed !== 'boolean') throw new Error(`actions[${i}].pressed must be true or false`);
       out.pressed = a.pressed;
     }
+    if (a.disabled !== undefined) {
+      if (typeof a.disabled !== 'boolean') throw new Error(`actions[${i}].disabled must be true or false`);
+      if (a.disabled) out.disabled = true;
+    }
     if (a.protects !== undefined) {
       if (a.protects !== 'sign' && a.protects !== 'encrypt') throw new Error(`actions[${i}].protects must be "sign" or "encrypt"`);
       out.protects = a.protects;
@@ -187,8 +196,102 @@ const registry = new Map<string, Map<string, RegisteredAction[]>>();
 const listeners = new Set<() => void>();
 const snapshots = new Map<string, RegisteredAction[]>();
 
+// What a plugin set for one composer's copy of an action (setActionState):
+// `${pluginId}\u0000${surface}\u0000${actionId}\u0000${composerId}` → state.
+const composerStates = new Map<string, ActionState>();
+const composerSnapshots = new Map<string, RegisteredAction[]>();
+
+/** The parts of an action a plugin may set per composer. */
+export interface ActionState {
+  checked?: boolean;
+  pressed?: boolean;
+  label?: string;
+  description?: string;
+  disabled?: boolean;
+}
+
+/** The surfaces whose actions take a state per composer. */
+export function isComposerActionSurface(surface: string): boolean {
+  const spec = slotSpec(surface);
+  return !!spec && spec.kind === 'action' && spec.area === 'composer';
+}
+
+/** A state from a plugin, checked; null clears it. */
+export function checkActionState(value: unknown): ActionState | null {
+  if (value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('state must be an object or null');
+  const v = value as Record<string, unknown>;
+  const out: ActionState = {};
+  for (const key of Object.keys(v)) {
+    if (!['checked', 'pressed', 'label', 'description', 'disabled'].includes(key)) throw new Error(`state has an unknown property "${key}"`);
+  }
+  for (const key of ['checked', 'pressed', 'disabled'] as const) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== 'boolean') throw new Error(`state.${key} must be true or false`);
+    out[key] = v[key] as boolean;
+  }
+  if (v.label !== undefined) {
+    if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 80) throw new Error('state.label must be a string of 1-80 characters');
+    out.label = v.label.trim();
+  }
+  if (v.description !== undefined) {
+    if (typeof v.description !== 'string' || v.description.length > 120) throw new Error('state.description must be a string of up to 120 characters');
+    out.description = v.description.trim();
+  }
+  return out;
+}
+
+function stateKey(pluginId: string, surface: string, actionId: string, composerId: string): string {
+  return `${pluginId}\u0000${surface}\u0000${actionId}\u0000${composerId}`;
+}
+
+/** Set (or with null clear) what one composer shows for one of the plugin's actions. */
+export function setActionState(pluginId: string, surface: string, actionId: string, composerId: string, state: ActionState | null): void {
+  const key = stateKey(pluginId, surface, actionId, composerId);
+  if (state === null) {
+    if (!composerStates.delete(key)) return;
+  } else {
+    composerStates.set(key, state);
+  }
+  changed();
+}
+
+/** The composer closed: what plugins set for it goes. */
+export function clearComposerActionStates(composerId: string): void {
+  let any = false;
+  for (const key of composerStates.keys()) {
+    if (key.endsWith(`\u0000${composerId}`)) {
+      composerStates.delete(key);
+      any = true;
+    }
+  }
+  if (any) changed();
+}
+
+/**
+ * The actions on a composer surface as `composerId` shows them: each with
+ * what its plugin set for that composer on top. Stable until something changes.
+ */
+export function actionsForComposer(surface: string, composerId: string | null | undefined): RegisteredAction[] {
+  const base = actionsFor(surface);
+  if (!composerId || composerStates.size === 0) return base;
+  const cacheKey = `${surface}\u0000${composerId}`;
+  const cached = composerSnapshots.get(cacheKey);
+  if (cached) return cached;
+  const out = base.map((a) => {
+    const state = composerStates.get(stateKey(a.pluginId, surface, a.id, composerId));
+    if (!state) return a;
+    const merged: RegisteredAction = { ...a, ...state };
+    if (state.description === '') delete merged.description;
+    return merged;
+  });
+  composerSnapshots.set(cacheKey, out);
+  return out;
+}
+
 function changed(): void {
   snapshots.clear();
+  composerSnapshots.clear();
   for (const l of listeners) {
     try { l(); } catch { /* ignore */ }
   }
@@ -212,7 +315,14 @@ export function setPluginActions(pluginId: string, pluginName: string, surface: 
 
 /** Drop everything a plugin declared (it was turned off or removed). */
 export function clearPluginActions(pluginId: string): void {
-  if (registry.delete(pluginId)) changed();
+  let any = registry.delete(pluginId);
+  for (const key of composerStates.keys()) {
+    if (key.startsWith(`${pluginId}\u0000`)) {
+      composerStates.delete(key);
+      any = true;
+    }
+  }
+  if (any) changed();
 }
 
 /**
@@ -284,6 +394,7 @@ export function actionApplies(action: PluginAction, ctx: ActionFilter): boolean 
 /** Test helper. */
 export function resetActions(): void {
   registry.clear();
+  composerStates.clear();
   changed();
 }
 

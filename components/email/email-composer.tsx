@@ -56,7 +56,7 @@ import { useRecipientAutocomplete } from "@/components/email/use-recipient-autoc
 import type { MessagePriority } from "@/lib/message-priority";
 import { readSelection as readEditorSelection, replaceTextareaRange } from "@/lib/plugin-sandbox/composer-edit";
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
-import { actionsFor, runAction } from "@/lib/plugin-sandbox/actions";
+import { actionsForComposer, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
@@ -2748,7 +2748,7 @@ export function EmailComposer({
   };
   const hasAttachMenuActions = usePluginActions('composer-attach-menu').length > 0;
   // Ticked plugin options count in the Options button's badge like the app's own.
-  const pluginOptionsOn = usePluginActions('composer-options-menu').filter((a) => a.checked).length;
+  const pluginOptionsOn = usePluginActions('composer-options-menu', { composerId: pluginComposerId }).filter((a) => a.checked).length;
 
   // Files from the Files app are already blobs on the server, so they are
   // attached by blobId with no download or upload (#1179). Stalwart resolves a
@@ -3044,7 +3044,7 @@ export function EmailComposer({
     signatureSeparatorEnabled, imageAltText, priority, selectedTagIds, replyThreadingHeaders,
     classification: classification.draftChoice,
     attachments, attachmentsRef, setAttachments, rehomeForeignBlobs, removeDraftVersion,
-    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: notifyDraftChange,
+    toStr, ccStr, bccStr, firstEditSeen, onDraftChange: notifyDraftChange, composerId: pluginComposerId,
   });
 
   // Groups expand here so validation and every outgoing payload see the
@@ -4119,8 +4119,8 @@ export function EmailComposer({
       // A plugin's composer button with a shortcut (composer-toolbar-actions)
       // works while the composer has focus, also while typing.
       if (!e.altKey && !hasPrimaryModifier) return;
-      const action = actionsFor('composer-toolbar-actions').find((a) => a.shortcut && matchesCombo(a.shortcut, e.nativeEvent));
-      if (!action) return;
+      const action = actionsForComposer('composer-toolbar-actions', pluginComposerIdRef.current).find((a) => a.shortcut && matchesCombo(a.shortcut, e.nativeEvent));
+      if (!action || action.disabled) return;
       e.preventDefault();
       void runAction(action, 'composer-toolbar-actions', composerActionContext());
       return;

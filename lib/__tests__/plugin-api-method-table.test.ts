@@ -218,6 +218,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'ui.rerenderEmail': [null, false, null],
   'ui.rerenderFetchedEmails': [null, false, null],
   'ui.setActions': [null, false, null],
+  'ui.setActionState': [null, false, null],
   'ui.setDayLabels': ['ui:calendar-action', false, null],
   'ui.setListFilters': ['ui:message-list', false, null],
   'ui.setPageBadge': ['ui:app-page', false, null],

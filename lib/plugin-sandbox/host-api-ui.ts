@@ -13,7 +13,8 @@ import { openPluginSignInInApp } from '../desktop/browser-sign-in';
 import { linkCheckActive, normaliseLinkHref, resolveExternalLink } from '../plugin-hook-result';
 import { openCheckedLink } from '../sidebar-app-links';
 import { mayOfferSlot, pluginHasPermission } from './permissions';
-import { checkActions, isActionSurface, setPluginActions } from './actions';
+import { checkActions, checkActionState, isActionSurface, isComposerActionSurface, setActionState as setComposerActionState, setPluginActions } from './actions';
+import { composerHandle } from './composer-registry';
 import { checkDayLabels, setDayLabels } from './day-labels';
 import { registerPrintTheme, unregisterPrintTheme } from './print-themes';
 import { refreshRowBadges } from './row-badges';
@@ -321,6 +322,27 @@ function setActions(plugin: InstalledPlugin, args: unknown[]): void {
   setPluginActions(plugin.id, plugin.name, surface, actions);
 }
 
+/**
+ * ui.setActionState(surface, actionId, { composerId, ...state }): what one
+ * composer shows for one of the plugin's actions on a composer surface
+ * (checked, pressed, label, description, disabled), on top of what
+ * setActions declared; `null` as the state part clears it. Goes when the
+ * composer closes.
+ */
+function setActionStateFor(plugin: InstalledPlugin, args: unknown[]): void {
+  const method = 'ui.setActionState';
+  const [surface, actionId, value] = args;
+  if (typeof surface !== 'string' || !isComposerActionSurface(surface)) throw new Error(`${method}: "${String(surface)}" is not a composer surface that takes actions`);
+  if (!mayOfferSlot(plugin, surface)) throw new Error(`Plugin "${plugin.id}" may not add actions to "${surface}"`);
+  if (typeof actionId !== 'string' || !actionId) throw new Error(`${method}: actionId must be a string`);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${method}: pass { composerId, ...state }`);
+  const { composerId, ...rest } = value as Record<string, unknown>;
+  if (typeof composerId !== 'string' || !composerHandle(composerId)) throw new Error(`${method}: that composer is not open`);
+  // { composerId } alone clears what the plugin set for that composer.
+  const state = Object.keys(rest).length === 0 ? null : checkActionState(rest);
+  setComposerActionState(plugin.id, surface, actionId, composerId, state);
+}
+
 function setPanel(plugin: InstalledPlugin, args: unknown[]): unknown {
   const slot = args[0];
   if (typeof slot !== 'string' || !mayOfferSlot(plugin, slot)) throw new Error(`Plugin "${plugin.id}" may not open the panel "${String(slot)}"`);
@@ -373,6 +395,7 @@ export const UI_METHODS: ApiMethods = {
   // Buttons and menu entries drawn by the host; the surface's own
   // permission is checked per call (see the slot catalogue).
   'ui.setActions': { permission: null, run: (plugin, args) => setActions(plugin, args) },
+  'ui.setActionState': { permission: null, run: (plugin, args) => setActionStateFor(plugin, args) },
   // Ask the rows again for onEmailListItemRender badges (rate limited).
   'ui.refreshRowBadges': { permission: null, run: () => { refreshRowBadges(); } },
   'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, plugin.name, checkListFilters(args[0])); } },

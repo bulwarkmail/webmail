@@ -146,6 +146,8 @@ async function tryTakeover(
     inReplyTo: threadingHeaders?.inReplyTo?.[0],
     references: threadingHeaders?.references,
     delayedUntil: effectiveDelayedUntil,
+    // Which composer's message this is (a plugin's per-draft Sign or Encrypt).
+    ...composerId(input),
     attachments: [
       ...sentAttachments
         .map(a => ({ name: a.name, type: a.type || 'application/octet-stream', size: a.size, blobId: a.blobId, cid: a.cid })),

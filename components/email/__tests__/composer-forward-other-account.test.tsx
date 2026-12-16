@@ -557,6 +557,20 @@ describe('forwarding a message held by another account', () => {
     ]);
   });
 
+  it('tells onBeforeDraftAutoSave which composer the draft comes from', async () => {
+    draftHook.enabled = true;
+    const seen: Array<{ composerId?: string }> = [];
+    draftHook.transform = draft => { seen.push(draft as { composerId?: string }); return draft; };
+    multi.allIdentities = [ACTIVE_IDENTITY];
+    const { activeClient } = mockClients();
+    render(<EmailComposer mode="forward" replyTo={{ subject: 'Files', attachments: [SCAN] }} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByDisplayValue(/Files/), { target: { value: 'Forwarded files' } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+
+    expect(seen[0]?.composerId).toEqual(expect.any(String));
+    expect(activeClient.createDraft).toHaveBeenCalled();
+  });
+
   it('preserves the source of identical-looking attachments cloned and reordered by a draft hook', async () => {
     draftHook.enabled = true;
     draftHook.transform = draft => ({

@@ -14,7 +14,7 @@ import { checkerAccess, type PolicyView } from "@/lib/proofreading/gate";
 import { draftProtection, OPTIONS_SURFACE } from "@/lib/proofreading/protection";
 import { plainSegments, richSegments } from "@/lib/proofreading/segments";
 import { allCheckers, dispatchCheck, dispatchCheckerAction, registerCheckTarget, subscribeCheckers } from "@/lib/plugin-sandbox/checkers";
-import { actionsFor, subscribeActions } from "@/lib/plugin-sandbox/actions";
+import { actionsForComposer, subscribeActions } from "@/lib/plugin-sandbox/actions";
 import { all as allActivePlugins, subscribe as subscribeActivePlugins } from "@/lib/plugin-sandbox/registry";
 import { replaceTextareaRange, type PlainOwnOptions } from "@/lib/plugin-sandbox/composer-own-text";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -132,7 +132,8 @@ export function useProofreading({ composerId, sessionKey, editor, textareaRef, p
       access: (pluginId) => checkerAccess(currentPolicyView(), useSettingsStore.getState(), pluginId),
       protection: () => {
         const running = allActivePlugins().map((e) => e.plugin);
-        return draftProtection(actionsFor(OPTIONS_SURFACE), running, startingPlugins(running));
+        // This composer's ticks: a plugin may sign or encrypt per draft (ui.setActionState).
+        return draftProtection(actionsForComposer(OPTIONS_SURFACE, composerId), running, startingPlugins(running));
       },
       composerOn: () => composerOnRef.current,
       send: (spec, request) => dispatchCheck(spec, request),

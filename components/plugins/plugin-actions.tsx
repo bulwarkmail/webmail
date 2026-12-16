@@ -11,6 +11,7 @@ import { SelectionPaneRow } from '@/components/ui/selection-pane';
 import {
   actionApplies,
   actionsFor,
+  actionsForComposer,
   badgeText,
   runAction,
   subscribeActions,
@@ -29,8 +30,10 @@ import { teamInboxHandedOver } from '@/lib/team-mailboxes/host-flag';
 const EMPTY: RegisteredAction[] = [];
 
 /** The actions plugins declared for a surface, filtered by folder role, MIME type, account and keywords. */
-export function usePluginActions(surface: string, filter: ActionFilter = {}) {
-  const all = useSyncExternalStore(subscribeActions, () => actionsFor(surface), () => EMPTY);
+export function usePluginActions(surface: string, filter: ActionFilter & { composerId?: string | null } = {}) {
+  // With a composer: each action as the plugin set it for that composer (ui.setActionState).
+  const composerId = filter.composerId;
+  const all = useSyncExternalStore(subscribeActions, () => (composerId ? actionsForComposer(surface, composerId) : actionsFor(surface)), () => EMPTY);
   // Team inbox's buttons go while Bulwark's own team mailboxes do the job;
   // the policy and the server's group answer decide, so follow both.
   useConfirmedGroups((s) => s.revision);
@@ -149,7 +152,8 @@ const PLUGIN_OVERFLOW_PRIORITY_BASE = 100;
  * draws them so they match the app; the plugin gets the click.
  */
 export function PluginActions({ surface, context, variant = 'buttons', mailboxRole, mimeType, className, compact, overflow, onRan, target, accountKind, overflowItems, only }: PluginActionsProps) {
-  const applicable = usePluginActions(surface, { mailboxRole, mimeType, ...targetFilter(target, accountKind) });
+  const composerId = typeof context?.composerId === 'string' ? context.composerId : undefined;
+  const applicable = usePluginActions(surface, { mailboxRole, mimeType, ...targetFilter(target, accountKind), composerId });
   const actions = only ? applicable.filter((a) => only.has(`${a.pluginId}:${a.id}`)) : applicable;
   const [busy, setBusy] = useState<string | null>(null);
   if (actions.length === 0) return null;
@@ -180,6 +184,7 @@ export function PluginActions({ surface, context, variant = 'buttons', mailboxRo
             label={action.label}
             title={action.pluginName}
             checked={action.pressed}
+            disabled={action.disabled}
             onClick={() => { void run(action); }}
           />
         ) : (
@@ -190,6 +195,7 @@ export function PluginActions({ surface, context, variant = 'buttons', mailboxRo
             title={action.pluginName}
             destructive={action.danger}
             badge={action.badge ? badgeText(action.badge) : undefined}
+            disabled={action.disabled}
             onClick={() => { void run(action); }}
           />
         ))}
@@ -227,7 +233,7 @@ export function PluginActions({ surface, context, variant = 'buttons', mailboxRo
           <button
             key={key}
             type="button"
-            disabled={busy === key}
+            disabled={busy === key || action.disabled}
             title={compact ? `${action.label} (${action.pluginName})` : action.pluginName}
             aria-label={action.label}
             aria-pressed={action.pressed}

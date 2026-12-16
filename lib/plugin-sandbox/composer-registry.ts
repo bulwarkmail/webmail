@@ -7,6 +7,7 @@
 // at, never one it found by itself.
 
 import { generateUUID } from '@/lib/uuid';
+import { clearComposerActionStates } from './actions';
 import type { ComposerSnapshot, ComposerAttachmentData } from '@/lib/plugin-types';
 
 export interface ComposerContent {
@@ -109,7 +110,15 @@ export function pluginWriteRunning(): boolean {
 /** Register an open composer, optionally using a preallocated capability id. */
 export function registerComposer(handle: ComposerHandle, id = generateUUID()): { id: string; unregister: () => void } {
   handles.set(id, handle);
-  return { id, unregister: () => { handles.delete(id); snapshots.delete(id); } };
+  return {
+    id,
+    unregister: () => {
+      handles.delete(id);
+      snapshots.delete(id);
+      // What plugins set for this composer's actions (ui.setActionState) goes with it.
+      clearComposerActionStates(id);
+    },
+  };
 }
 
 export function composerHandle(id: unknown): ComposerHandle | null {
