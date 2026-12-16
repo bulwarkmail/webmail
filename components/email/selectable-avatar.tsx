@@ -20,9 +20,9 @@ type SelectableAvatarProps = ComponentProps<typeof Avatar> & {
 /**
  * Avatar that doubles as a selection control, Thunderbird-style: clicking the
  * avatar toggles the message/thread into the current selection instead of
- * opening it. Hovering or focusing it from the keyboard shows an empty
- * circle, as the row's checkbox is an empty square, and the filled check
- * stands for a selected row only.
+ * opening it. Hovering or focusing it from the keyboard swaps the avatar for
+ * an empty circle the size of the list's select-all box, on the row's own
+ * background, and the filled check stands for a selected row only.
  */
 export function SelectableAvatar({
   checked,
@@ -43,11 +43,18 @@ export function SelectableAvatar({
       }}
       className={cn(
         "group/select relative shrink-0 rounded-full outline-none",
-        "",
         className,
       )}
     >
-      <Avatar {...avatarProps} />
+      <span
+        data-testid="avatar-face"
+        className={cn(
+          "block transition-opacity duration-150",
+          !checked && "group-hover/select:opacity-0 group-focus-visible/select:opacity-0",
+        )}
+      >
+        <Avatar {...avatarProps} />
+      </span>
       {checked ? (
         <span
           aria-hidden
@@ -60,8 +67,10 @@ export function SelectableAvatar({
         <span
           aria-hidden
           data-testid="avatar-check-hover"
-          className="absolute inset-0 rounded-full border-2 border-muted-foreground bg-background opacity-0 transition-opacity duration-150 group-hover/select:opacity-100 group-focus-visible/select:opacity-100"
-        />
+          className="absolute inset-0 flex items-center justify-center rounded-full bg-foreground/10 opacity-0 transition-opacity duration-150 group-hover/select:opacity-100 group-focus-visible/select:opacity-100"
+        >
+          <span className="h-[18px] w-[18px] rounded-full border-2 border-muted-foreground" />
+        </span>
       )}
     </button>
   );
