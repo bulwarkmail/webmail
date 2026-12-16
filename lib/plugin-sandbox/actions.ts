@@ -91,6 +91,13 @@ export interface PluginAction {
    * `hasBadge` or `notBadge` always wait, since the badges come from the plugin.
    */
   static?: boolean;
+  /**
+   * The plugin's main action on this surface: drawn first among the
+   * plugin buttons, and in a bar that folds its items into More (the
+   * reader toolbar), the last plugin button to give way. The app's own
+   * buttons still stay longer.
+   */
+  primary?: boolean;
 }
 
 export interface RegisteredAction extends PluginAction {
@@ -174,6 +181,10 @@ export function checkActions(value: unknown): PluginAction[] {
     if (a.static !== undefined) {
       if (typeof a.static !== 'boolean') throw new Error(`actions[${i}].static must be true or false`);
       out.static = a.static;
+    }
+    if (a.primary !== undefined) {
+      if (typeof a.primary !== 'boolean') throw new Error(`actions[${i}].primary must be true or false`);
+      out.primary = a.primary;
     }
     if (a.checked !== undefined) {
       if (typeof a.checked !== 'boolean') throw new Error(`actions[${i}].checked must be true or false`);

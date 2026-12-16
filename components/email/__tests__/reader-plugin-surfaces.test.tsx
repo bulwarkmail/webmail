@@ -530,6 +530,23 @@ describe('reader-actions', () => {
     expect(priority('Two')).toBeGreaterThan(priority('One'));
   });
 
+  // team-inbox at 1280: every plugin button gave way, Assign to me included.
+  it("keeps a plugin's main action longest, after its other buttons and the frame, before the toolbar's own", () => {
+    act(() => setPluginActions('team', 'Team inbox', 'reader-actions', [
+      { id: 'other', label: 'Mark done' },
+      { id: 'main', label: 'Assign to me', primary: true },
+    ]));
+    viewer(textMail('Hola'));
+
+    const priority = (name: string) => Number(screen.getByRole('button', { name }).dataset.overflowPriority);
+    expect(priority('Assign to me')).toBeGreaterThan(11);
+    expect(priority('Assign to me')).toBeLessThan(99);
+    expect(priority('Mark done')).toBeGreaterThan(99);
+    // Drawn first among the plugin buttons.
+    const buttons = screen.getAllByRole('button').filter((b) => b.hasAttribute('data-plugin-action-key'));
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Assign to me', 'Mark done']);
+  });
+
   it('offers the buttons with no room on the toolbar in the more menu, and only those', async () => {
     act(() => setPluginActions('p', 'Translator', 'reader-actions', [
       { id: 'fits', label: 'Fits' },
