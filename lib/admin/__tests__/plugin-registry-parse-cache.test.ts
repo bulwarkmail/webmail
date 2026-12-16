@@ -76,7 +76,7 @@ describe('the parsed plugin registry', () => {
     await pluginDocs().put('registry.json', JSON.stringify(REGISTRY));
     const first = await getPluginRegistry();
     first.plugins[0].enabled = false;
-    first.plugins.push({ ...ENTRY, id: 'added' });
+    first.plugins.push({ ...ENTRY, id: 'added' } as never);
     expect(() => (first.plugins[0].permissions as string[]).push('everything')).toThrow();
     const again = await getPluginRegistry();
     expect(again.plugins.map((p) => p.id)).toEqual(['demo', 'other']);
