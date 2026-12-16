@@ -262,8 +262,9 @@ describe('folding plugin buttons', () => {
     } finally { restore(); }
   });
 
-  it('shows no more than `max`', () => {
-    const restore = fakeLayout({ group: 400, button: 32 });
+  it('shows no more than `max`, whatever room its bar leaves', () => {
+    // A row's hover strip sizes the group to what it holds: the limit alone decides.
+    const restore = fakeLayout({ group: 20, button: 32 });
     try {
       act(() => setPluginActions('p', 'P', 'message-row-actions', FOUR));
       render(<PluginActions surface="message-row-actions" context={{}} compact max={2} />);

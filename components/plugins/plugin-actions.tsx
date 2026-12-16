@@ -188,12 +188,13 @@ const FOLDED = 'data-plugin-folded';
  * from the end, and show the group's own ⋮ (if it has one) when any are
  * hidden. Reads every width in one pass. Returns how many were hidden.
  */
-export function foldPluginButtons(group: HTMLElement, max = Infinity): number {
+export function foldPluginButtons(group: HTMLElement, max = Infinity, measure = true): number {
   const buttons = Array.from(group.querySelectorAll<HTMLElement>(':scope > [data-plugin-action-key]'));
   const more = group.querySelector<HTMLElement>(':scope > [data-plugin-fold-more]');
   for (const button of buttons) button.style.display = '';
   if (more) more.style.display = 'none';
-  const room = group.clientWidth;
+  // Without a room to measure (a count limit only) every button fits.
+  const room = measure ? group.clientWidth : Infinity;
   const gap = parseFloat(getComputedStyle(group).columnGap) || 0;
   const widths = buttons.map((button) => button.offsetWidth);
   const fits = (list: number[], space: number) => {
@@ -231,12 +232,12 @@ export function foldedPluginActionKeys(root: ParentNode | null | undefined, surf
 }
 
 /** Keeps a folding group folded to its width, as the bar around it changes. */
-function useFold(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean, shrink: boolean, max: number | undefined, layoutKey: string) {
+function useFold(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean, measure: boolean, shrink: boolean, max: number | undefined, layoutKey: string) {
   useLayoutEffect(() => {
     const group = ref.current;
     if (!enabled || !group) return;
-    foldPluginButtons(group, max);
-    if (typeof ResizeObserver === 'undefined') return;
+    foldPluginButtons(group, max, measure);
+    if (!measure || typeof ResizeObserver === 'undefined') return;
     // A spacing group's width is the bar's free space, whatever its own
     // buttons are, so hiding them can't change it and this never loops. A
     // shrinking group changes with its buttons: watch its bar instead.
@@ -244,7 +245,7 @@ function useFold(ref: React.RefObject<HTMLDivElement | null>, enabled: boolean, 
     const watched = shrink ? group.parentElement : group;
     if (watched) observer.observe(watched);
     return () => observer.disconnect();
-  }, [ref, enabled, shrink, max, layoutKey]);
+  }, [ref, enabled, measure, shrink, max, layoutKey]);
 }
 
 /**
@@ -279,7 +280,7 @@ export function PluginActions({ surface, context, keepSelection, variant = 'butt
   const folding = variant === 'buttons' && (!!fold || max !== undefined);
   // What the buttons look like, so the fold measures again when it changes.
   const layoutKey = actions.map((a) => `${a.pluginId}:${a.id}:${a.label}:${a.badge ?? ''}`).join('|') + (compact ? '|c' : '');
-  useFold(groupRef, folding && actions.length > 0, fold === 'shrink', max, layoutKey);
+  useFold(groupRef, folding && actions.length > 0, !!fold, fold === 'shrink', max, layoutKey);
   // A spacing group stays as the bar's spacer while it has no buttons.
   if (actions.length === 0) return fold === true ? <div aria-hidden="true" className={cn('min-w-0 flex-[1000_1_0%]', className)} /> : null;
 
