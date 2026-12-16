@@ -542,12 +542,16 @@ export const sidebarAppHooks = {
 // The answers are kept per address (plugin-sandbox/avatar-resolve.ts), which
 // asks again when handlers come or go.
 export const avatarHooks = {
-  onAvatarResolve: new HookBus(undefined, { onChange: () => avatarHandlersChanged(avatarHooks.onAvatarResolve.pluginIds()) }),
+  onAvatarResolve: new HookBus(undefined, { onChange: avatarResolversChanged }),
   // Transform hook (#633): handlers receive (current: { name, email } | null,
   // { email: EmailSummary }) and return the sender to show for the message
   // instead of its From, or undefined/null to pass through. Display only.
   onSenderResolve: new HookBus(undefined, { onChange: senderHandlersChanged }),
 };
+
+function avatarResolversChanged(): void {
+  avatarHandlersChanged(avatarHooks.onAvatarResolve.pluginIds());
+}
 
 // §7.23 Router Hooks
 // Observers fired by the app router. Handlers receive a RouteContext; on
