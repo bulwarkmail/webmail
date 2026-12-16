@@ -576,7 +576,12 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{label}</span>}
           </Button>
         ))}
-        <PluginSlot name="toolbar-actions" />
+        {/* A plugin's frame here (deprecated; reader-actions replaces it):
+            at most 15rem, and it gives way after the plugin buttons and
+            before any of the toolbar's own. */}
+        <div data-overflow-item data-overflow-priority="99" className="flex min-w-0 max-w-60 items-center overflow-hidden">
+          <PluginSlot name="toolbar-actions" />
+        </div>
         {/* Phones get these in the More panel. */}
         {!isMobile && email && (
           <PluginActions
