@@ -70,7 +70,8 @@ export function ColorSwatchPickerImpl({ value, onChange, rows = 'all', label }: 
   return (
     <div className="bk space-y-1.5" role="radiogroup" aria-label={label}>
       {shown.map((row, r) => (
-        <div key={r} className="flex flex-wrap gap-1.5">
+        // One line of 13 at any width: on a phone the swatches get smaller instead of wrapping.
+        <div key={r} className="grid grid-cols-[repeat(13,minmax(0,1.5rem))] gap-1.5">
           {row.map((s) => (
             <button
               key={s.key}
@@ -90,7 +91,7 @@ export function ColorSwatchPickerImpl({ value, onChange, rows = 'all', label }: 
                 move(s.key, step);
               }}
               className={cn(
-                'w-6 h-6 rounded-full transition-transform hover:scale-110 focus-visible:outline-hidden',
+                'w-full aspect-square rounded-full transition-transform hover:scale-110 focus-visible:outline-hidden',
                 KIT_HIT_AREA,
                 s.className,
                 value === s.key && 'ring-2 ring-offset-2 ring-offset-background ring-foreground',

@@ -367,7 +367,7 @@ export const ChatInput = React.forwardRef<HTMLTextAreaElement, {
           }
         }}
         className={cn(
-          'flex-1 min-w-0 px-3 py-2 text-sm leading-5 border border-border bg-background text-foreground rounded-lg',
+          'flex-1 min-w-0 min-h-10 px-3 py-2 text-sm leading-5 border border-border bg-background text-foreground rounded-lg',
           'hover:border-accent focus:border-primary focus:outline-hidden transition-all',
           'resize-none placeholder:text-muted-foreground disabled:opacity-50',
         )}
