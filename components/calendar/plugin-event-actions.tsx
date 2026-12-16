@@ -1,18 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2, iconForName } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
 import { runPluginActionForResult } from "@/lib/plugin-sandbox/action-result";
 import { isWebLink } from "@/lib/plugin-sandbox/slot-callbacks";
 import { surfaceText } from "@/lib/plugin-sandbox/surface-data";
+import { findMeetingLink } from "@/lib/event-links";
 import { cn } from "@/lib/cn";
 
-// Buttons plugins put in the event form as data (api.ui.setActions on
-// calendar-event-actions), drawn by the form itself: no frame per form. A
-// click may answer with a meeting link or a location for the form to fill,
-// checked here: a link must be a plain http(s) address, a location text.
+// Buttons plugins put in the event form and the event's details as data
+// (api.ui.setActions on calendar-event-actions and calendar-event-detail),
+// drawn by the calendar itself: no frame per form. An action may name the
+// meeting links it is for (hasMeetingLink / notMeetingLink), checked here
+// against the event as shown, so Join shows only on events with that
+// service's room, without asking the plugin. In the form a click may answer
+// with a meeting link or a location to fill, checked here: a link must be a
+// plain http(s) address, a location text.
 
 /** What a click may hand back for the form, checked; anything else is ignored. */
 export function eventActionResult(value: unknown): { virtualLocation?: string; location?: string } {
@@ -25,18 +30,33 @@ export function eventActionResult(value: unknown): { virtualLocation?: string; l
   return out;
 }
 
-export function PluginEventActions({ eventData, setVirtualLocation, setLocation, className }: {
-  eventData: Record<string, unknown>;
-  setVirtualLocation: (value: string) => void;
-  setLocation: (value: string) => void;
+/** The meeting link of an event in the form: its meeting link field, else a link in its location or description. */
+export function formMeetingLink(fields: { virtualLocation?: string; location?: string; description?: string }): string | null {
+  return findMeetingLink({
+    virtualLocations: fields.virtualLocation ? { form: { uri: fields.virtualLocation } } : null,
+    locations: fields.location ? { form: { name: fields.location } } : null,
+    description: fields.description ?? null,
+  })?.uri ?? null;
+}
+
+type EventSurface = "calendar-event-actions" | "calendar-event-detail";
+
+export function PluginEventActions({ surface = "calendar-event-actions", context, meetingLink, setVirtualLocation, setLocation, className }: {
+  surface?: EventSurface;
+  /** The click's context: `{ eventData }` in the form, `{ event }` in the details (the slot's props). */
+  context: Record<string, unknown>;
+  /** The event's meeting link as shown, for the actions' hasMeetingLink / notMeetingLink. */
+  meetingLink: string | null;
+  setVirtualLocation?: (value: string) => void;
+  setLocation?: (value: string) => void;
   className?: string;
 }) {
-  const surface = "calendar-event-actions";
-  const actions = usePluginActions(surface);
+  const filter = useMemo(() => ({ meetingLink }), [meetingLink]);
+  const actions = usePluginActions(surface, filter);
   const [busy, setBusy] = useState<string | null>(null);
   if (actions.length === 0) return null;
   return (
-    <div className={cn("flex flex-wrap gap-2", className)} data-plugin-event-actions="">
+    <div className={cn("flex flex-wrap gap-2", className)} data-plugin-event-actions={surface}>
       {actions.map((action) => {
         const key = `${action.pluginId}:${action.id}`;
         const Icon = action.icon ? iconForName(action.icon) : undefined;
@@ -53,9 +73,9 @@ export function PluginEventActions({ eventData, setVirtualLocation, setLocation,
             onClick={async () => {
               setBusy(key);
               try {
-                const result = eventActionResult(await runPluginActionForResult(action.pluginId, surface, action.id, { eventData }));
-                if (result.virtualLocation) setVirtualLocation(result.virtualLocation);
-                if (result.location) setLocation(result.location);
+                const result = eventActionResult(await runPluginActionForResult(action.pluginId, surface, action.id, context));
+                if (result.virtualLocation) setVirtualLocation?.(result.virtualLocation);
+                if (result.location) setLocation?.(result.location);
               } finally {
                 setBusy((current) => (current === key ? null : current));
               }

@@ -44,6 +44,17 @@ export interface PluginAction {
   hasBadge?: string;
   /** Show only when the row carries no badge with this key; as hasBadge. */
   notBadge?: string;
+  /**
+   * Show only for an event whose meeting link starts with this address
+   * ("https://meet.jit.si/"), or that has any meeting link ("*"). On the
+   * event surfaces (calendar-event-actions, calendar-event-detail), where the
+   * host checks it against the event as shown, without asking the plugin;
+   * hidden elsewhere. The link is the event's meeting link field, else a
+   * meeting link in its location or description, as the app shows it.
+   */
+  hasMeetingLink?: string;
+  /** Show only for an event without such a meeting link; as hasMeetingLink. */
+  notMeetingLink?: string;
   /** A danger action is drawn in red. */
   danger?: boolean;
   /**
@@ -110,6 +121,21 @@ const MIME_RE = /^[a-z0-9.+-]+\/[a-z0-9.+*-]*$/i;
 const KEYWORD_PATTERN_RE = /^[a-z0-9$][a-z0-9$_.:-]{0,127}\*?$/i;
 // A row badge's key (components/email/plugin-row-badges.tsx keeps up to 100 characters).
 const BADGE_KEY_RE = /^[a-z0-9][a-z0-9_.:-]{0,99}$/i;
+/** The longest meeting link start an action may name. */
+const MAX_MEETING_PREFIX = 200;
+
+/** "*" or the start of an http(s) address, lower case; null when it is neither. */
+function meetingLinkPattern(value: unknown): string | null {
+  if (value === '*') return '*';
+  if (typeof value !== 'string' || value.length > MAX_MEETING_PREFIX || /\s/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null;
+  } catch {
+    return null;
+  }
+  return value.toLowerCase();
+}
 
 /** Surfaces that take actions, from the slot catalogue (also frame slots that take them as data). */
 export function isActionSurface(surface: string): boolean {
@@ -169,6 +195,12 @@ export function checkActions(value: unknown): PluginAction[] {
         throw new Error(`actions[${i}].${field} must be a row badge's key`);
       }
       out[field] = a[field] as string;
+    }
+    for (const field of ['hasMeetingLink', 'notMeetingLink'] as const) {
+      if (a[field] === undefined) continue;
+      const pattern = meetingLinkPattern(a[field]);
+      if (!pattern) throw new Error(`actions[${i}].${field} must be "*" or the start of an http or https address (at most ${MAX_MEETING_PREFIX} characters)`);
+      out[field] = pattern;
     }
     if (a.danger !== undefined) out.danger = a.danger === true;
     if (a.static !== undefined) {
@@ -586,6 +618,14 @@ export interface ActionFilter {
   keywords?: readonly string[] | null;
   /** The keys of the row's plugin badges; none where the surface draws no row. */
   badges?: readonly string[] | null;
+  /** The event's meeting link (null: it has none); undefined where the surface is not about an event. */
+  meetingLink?: string | null;
+}
+
+/** Whether a meeting link matches an action's pattern ("*" or the start of the address). */
+export function meetingLinkMatches(link: string | null, pattern: string): boolean {
+  if (!link) return false;
+  return pattern === '*' || link.trim().toLowerCase().startsWith(pattern);
 }
 
 /** Whether `keywords` holds `pattern` (exact, or a prefix ending in `*`), case-insensitively. */
@@ -611,6 +651,11 @@ export function actionApplies(action: PluginAction, ctx: ActionFilter): boolean 
     if (!ctx.badges) return false;
     if (action.hasBadge && !ctx.badges.includes(action.hasBadge)) return false;
     if (action.notBadge && ctx.badges.includes(action.notBadge)) return false;
+  }
+  if (action.hasMeetingLink || action.notMeetingLink) {
+    if (ctx.meetingLink === undefined) return false;
+    if (action.hasMeetingLink && !meetingLinkMatches(ctx.meetingLink, action.hasMeetingLink)) return false;
+    if (action.notMeetingLink && meetingLinkMatches(ctx.meetingLink, action.notMeetingLink)) return false;
   }
   if (action.mimeTypes && ctx.mimeType !== undefined) {
     const type = (ctx.mimeType ?? '').toLowerCase();

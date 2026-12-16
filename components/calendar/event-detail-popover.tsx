@@ -32,6 +32,7 @@ import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { useSettingsStore } from "@/stores/settings-store";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
+import { PluginEventActions } from "@/components/calendar/plugin-event-actions";
 import { eventToView } from "@/lib/plugin-projection";
 import { ParticipantStatusBadge } from "./rsvp-buttons";
 import { AnswerBars, useAnswerView } from "./answer-bars";
@@ -624,6 +625,8 @@ function EventDetailCard({
             </a>
           </div>
         )}
+        {/* Plugins' buttons for this event (Join a Jitsi room), given as data. */}
+        <PluginEventActions surface="calendar-event-detail" context={pluginProps} meetingLink={virtualLocation} className="ps-[1.625rem]" />
 
         <EventCategories keywords={event.keywords} />
 

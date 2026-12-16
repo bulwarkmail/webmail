@@ -33,7 +33,7 @@ import { SchedulingTimeline } from "./scheduling-assistant";
 import { CalendarSelect } from "@/components/calendar/calendar-select";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { linkCallback } from "@/lib/plugin-sandbox/slot-callbacks";
-import { PluginEventActions } from "./plugin-event-actions";
+import { PluginEventActions, formMeetingLink } from "./plugin-event-actions";
 import { cn } from "@/lib/cn";
 import { EventAttachmentList } from "./event-attachments";
 import { RecurrenceSelect } from "@/components/calendar/recurrence-field";
@@ -317,7 +317,13 @@ function EventLocationFields({ form }: { form: EventForm }) {
           }}
         />
         {/* The same place's buttons given as data, drawn by the form. */}
-        <PluginEventActions eventData={eventData} setVirtualLocation={setVirtualLocation} setLocation={setLocation} className="mt-2" />
+        <PluginEventActions
+          context={{ eventData }}
+          meetingLink={formMeetingLink({ virtualLocation, location, description })}
+          setVirtualLocation={setVirtualLocation}
+          setLocation={setLocation}
+          className="mt-2"
+        />
       </FormRow>
     </>
   );
