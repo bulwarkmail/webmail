@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Email } from "@/lib/jmap/types";
 import { emailToReadView } from "@/lib/plugin-projection";
 import {
@@ -15,7 +15,8 @@ import {
 import { readerMessageKey } from "@/lib/plugin-sandbox/reader-notices";
 import { subscribeSurfaceSignals } from "@/lib/plugin-sandbox/surface-signals";
 import { TONE_TEXT_CLASS } from "@/lib/plugin-sandbox/surface-data";
-import { linkCheckActive, normaliseLinkHref, resolveExternalLink } from "@/lib/plugin-hook-result";
+import { gateLinkClick, linkCheckActive, normaliseLinkHref, resolveExternalLink } from "@/lib/plugin-hook-result";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 import { openCheckedLink } from "@/lib/sidebar-app-links";
 import { cn } from "@/lib/cn";
 
@@ -60,8 +61,12 @@ async function openLink(href: string): Promise<void> {
 export const DETAIL_GRID_CLASS = "grid grid-cols-1 @sm:grid-cols-[minmax(4.5rem,7rem)_minmax(0,1fr)] gap-x-4 gap-y-1.5";
 
 function Rows({ group }: { group: DrawnDetailGroup }) {
+  // Every way of opening a row's link meets the link checks, as a link in the
+  // message does: a middle click and the browser's menu too.
+  const [root, setRoot] = useState<HTMLDListElement | null>(null);
+  useGatedPageLinks(root, group);
   return (
-    <dl className={DETAIL_GRID_CLASS} data-plugin-detail-group={group.key} data-plugin-surface={surface}>
+    <dl ref={setRoot} className={DETAIL_GRID_CLASS} data-plugin-detail-group={group.key} data-plugin-surface={surface}>
       {group.rows.map((row, i) => (
         <div key={i} className="contents">
           <dt className="text-muted-foreground text-xs @sm:pt-1"><bdi>{row.label}</bdi></dt>
@@ -77,6 +82,7 @@ function Rows({ group }: { group: DrawnDetailGroup }) {
                 rel="noopener noreferrer"
                 className="underline underline-offset-2 hover:text-foreground"
                 onClick={(e) => { e.preventDefault(); void openLink(row.link!); }}
+                onAuxClick={gateLinkClick}
               >
                 <bdi>{row.value}</bdi>
               </a>

@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { InfoTip } from '@/components/ui/term';
 import { TagInput } from '@/components/ui/tag-input';
 import { useTimeoutWhileMounted } from '@/hooks/use-timeout-while-mounted';
+import { useGatedPageLinks } from '@/hooks/use-gated-page-links';
+import { gateLinkClick } from '@/lib/plugin-hook-result';
 import { cn } from '@/lib/cn';
 import {
   fieldHelp, fieldProblem, groupFields, isFieldShown, listEntryProblem, parseNumber, selectOptions, tidyListEntry,
@@ -132,6 +134,30 @@ interface RowProps {
   nested?: boolean;
 }
 
+/**
+ * A field's "Learn more" link, which the plugin names: it meets the link
+ * checks on every way of opening it (a click, a middle click, the browser's
+ * menu), as a link in a message does.
+ */
+function HelpLink({ url, label }: { url: string; label: string }) {
+  const [root, setRoot] = useState<HTMLSpanElement | null>(null);
+  useGatedPageLinks(root, url);
+  return (
+    <span ref={setRoot}>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline underline-offset-2 hover:text-primary/80"
+        onClick={gateLinkClick}
+        onAuxClick={gateLinkClick}
+      >
+        {label}
+      </a>
+    </span>
+  );
+}
+
 function textOf(field: PluginField, value: unknown): string {
   if (value === undefined || value === null) return '';
   return typeof value === 'string' ? value : String(value);
@@ -207,9 +233,7 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
         {help?.url && (
           <>
             {field.description ? ' ' : null}
-            <a href={help.url} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 hover:text-primary/80">
-              {t('learn_more')}
-            </a>
+            <HelpLink url={help.url} label={t('learn_more')} />
           </>
         )}
       </>
