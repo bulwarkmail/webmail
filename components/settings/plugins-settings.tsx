@@ -214,7 +214,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{name}</span>
           {plugin.description && (
-            <span data-testid="plugin-description" className="mt-1 line-clamp-2 block text-xs text-muted-foreground">{translate(plugin.description)}</span>
+            <span data-testid="plugin-description" className="mt-1 line-clamp-2 block text-xs text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></span>
           )}
           {/* The switch says on or off; only a problem or a hold gets words of its own. */}
           {plugin.status === 'error' || errorText ? (
@@ -304,7 +304,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-medium text-foreground">{name}</h3>
-            {plugin.description && <p className="mt-1 text-sm text-muted-foreground">{translate(plugin.description)}</p>}
+            {plugin.description && <p className="mt-1 text-sm text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></p>}
           </div>
           <div className="pt-0.5">
             <ToggleSwitch
@@ -345,8 +345,8 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
 
       <details className="group/details" data-testid="plugin-details">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <ChevronDown className="h-4 w-4 -rotate-90 transition-transform group-open/details:rotate-0 rtl:rotate-90" aria-hidden="true" />
           {tPage('details')}
+          <ChevronDown className="h-4 w-4 transition-transform group-open/details:rotate-180" aria-hidden="true" />
         </summary>
         <div className="mt-2">
           <SettingItem label={tPage('version')} description={plugin.author ? tPage('made_by', { author: plugin.author }) : undefined}>

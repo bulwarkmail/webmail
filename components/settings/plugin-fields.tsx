@@ -202,7 +202,8 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
   const description = field.description || help?.url
     ? (
       <>
-        {field.description ? translate(field.description) : null}
+        {/* A text the plugin has no translation for stays in its own direction. */}
+        {field.description ? <span dir="auto">{translate(field.description)}</span> : null}
         {help?.url && (
           <>
             {field.description ? ' ' : null}
