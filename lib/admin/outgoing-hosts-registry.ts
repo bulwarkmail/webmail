@@ -127,16 +127,6 @@ export const OUTGOING_HOSTS: readonly OutgoingHost[] = [
     lite: false,
   },
   {
-    id: 'translate',
-    host: 'api.mymemory.translated.net',
-    files: ['app/api/translate/route.ts'],
-    side: 'server',
-    usedBy: 'Default provider of /api/translate when LIBRETRANSLATE_URL is not set. Plugins with the translate permission, and older Translate plugins, call it.',
-    off: 'Set LIBRETRANSLATE_URL to your own LibreTranslate, which then is the default, or TRANSLATION_PROVIDER=off to turn translation off.',
-    inMode: 'Refused with 403; LibreTranslate at LIBRETRANSLATE_URL still works.',
-    lite: false,
-  },
-  {
     id: 'maps',
     host: 'www.google.com',
     files: ['lib/event-links.ts'],
