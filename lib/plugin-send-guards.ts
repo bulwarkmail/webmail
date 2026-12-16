@@ -98,7 +98,8 @@ export function forgetDeclaredHooks(pluginId: string): void {
   try { localStorage.removeItem(HOOKS_KEY_PREFIX + pluginId); } catch { /* ignore */ }
 }
 
-function rememberedHooks(plugin: InstalledPlugin): string[] | null {
+/** The hooks the plugin registered at its last start with this bundle, or null when unknown. */
+export function rememberedHooks(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>): string[] | null {
   try {
     const raw = localStorage.getItem(HOOKS_KEY_PREFIX + plugin.id);
     if (!raw) return null;
