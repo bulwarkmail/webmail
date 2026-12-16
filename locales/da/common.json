@@ -7629,6 +7629,10 @@
     "not_available_description": "Det plugin, der tilføjede den, er slået fra eller ikke længere installeret.",
     "back_to_mail": "Tilbage til mail"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} kunne ikke vises",
+    "retry": "Prøv igen"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste fra pluginet {name}",
     "dropdown_list_labelled": "{label}, liste fra pluginet {name}",

@@ -2838,6 +2838,10 @@
     "not_available_description": "ปลั๊กอินที่เพิ่มหน้านี้ถูกปิดใช้งานหรือไม่ได้ติดตั้งแล้ว",
     "back_to_mail": "กลับไปยังอีเมล"
   },
+  "plugin_frames": {
+    "could_not_show": "ไม่สามารถแสดง {name} ได้",
+    "retry": "ลองอีกครั้ง"
+  },
   "plugin_surfaces": {
     "dropdown_list": "รายการจากปลั๊กอิน {name}",
     "dropdown_list_labelled": "{label}, รายการจากปลั๊กอิน {name}",

@@ -7629,6 +7629,10 @@
     "not_available_description": "Spraudnis, kas to pievienoja, ir izslēgts vai vairs nav instalēts.",
     "back_to_mail": "Atgriezties pie pasta"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} nevarēja parādīt",
+    "retry": "Mēģināt vēlreiz"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Saraksts no spraudņa {name}",
     "dropdown_list_labelled": "{label}, saraksts no spraudņa {name}",

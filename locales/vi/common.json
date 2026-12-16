@@ -7641,6 +7641,10 @@
     "not_available_description": "Plugin đã thêm nó đã bị tắt hoặc không còn được cài đặt.",
     "back_to_mail": "Quay lại thư"
   },
+  "plugin_frames": {
+    "could_not_show": "Không thể hiển thị {name}",
+    "retry": "Thử lại"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Danh sách từ plugin {name}",
     "dropdown_list_labelled": "{label}, danh sách từ plugin {name}",

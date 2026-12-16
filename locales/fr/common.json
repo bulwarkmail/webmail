@@ -7629,6 +7629,10 @@
     "not_available_description": "Le plugin qui l'a ajoutée est désactivé ou n'est plus installé.",
     "back_to_mail": "Retour aux emails"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} n’a pas pu être affiché",
+    "retry": "Réessayer"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste du plugin {name}",
     "dropdown_list_labelled": "{label}, liste du plugin {name}",

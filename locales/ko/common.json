@@ -7629,6 +7629,10 @@
     "not_available_description": "이 페이지를 추가한 플러그인이 꺼져 있거나 더 이상 설치되어 있지 않습니다.",
     "back_to_mail": "메일로 돌아가기"
   },
+  "plugin_frames": {
+    "could_not_show": "{name}을(를) 표시할 수 없습니다",
+    "retry": "다시 시도"
+  },
   "plugin_surfaces": {
     "dropdown_list": "플러그인 {name}의 목록",
     "dropdown_list_labelled": "{label}, 플러그인 {name}의 목록",

@@ -7629,6 +7629,10 @@
     "not_available_description": "افزونه‌ای که آن را اضافه کرده خاموش است یا دیگر نصب نیست.",
     "back_to_mail": "بازگشت به ایمیل"
   },
+  "plugin_frames": {
+    "could_not_show": "نمایش {name} ممکن نشد",
+    "retry": "تلاش دوباره"
+  },
   "plugin_surfaces": {
     "dropdown_list": "فهرست از افزونه {name}",
     "dropdown_list_labelled": "{label}، فهرست از افزونه {name}",

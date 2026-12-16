@@ -215,6 +215,9 @@ export interface SlotResizeMsg {
  */
 export interface FrameEscapeMsg { type: 'frame-escape'; }
 
+/** The plugin's slot component threw while rendering; the frame draws nothing. */
+export interface SlotErrorMsg { type: 'slot-error'; error: string; }
+
 export interface SlotShouldShowResultMsg {
   type: 'slot-should-show-result';
   id: string;
@@ -322,6 +325,7 @@ export type SandboxToHost =
   | HookResultMsg
   | SlotResizeMsg
   | FrameEscapeMsg
+  | SlotErrorMsg
   | ThemeAppliedMsg
   | SlotShouldShowResultMsg
   | FloatingDropdownOpenMsg

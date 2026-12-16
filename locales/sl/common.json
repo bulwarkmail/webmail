@@ -7643,6 +7643,10 @@
     "not_available_description": "Vtičnik, ki jo je dodal, je izklopljen ali ni več nameščen.",
     "back_to_mail": "Nazaj na pošto"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} ni bilo mogoče prikazati",
+    "retry": "Poskusi znova"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Seznam vtičnika {name}",
     "dropdown_list_labelled": "{label}, seznam vtičnika {name}",

@@ -7629,6 +7629,10 @@
     "not_available_description": "Плагін, який її додав, вимкнено або більше не встановлено.",
     "back_to_mail": "Назад до пошти"
   },
+  "plugin_frames": {
+    "could_not_show": "Не вдалося показати {name}",
+    "retry": "Повторити"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Список від плагіна {name}",
     "dropdown_list_labelled": "{label}, список від плагіна {name}",

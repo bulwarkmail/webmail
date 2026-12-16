@@ -7629,6 +7629,10 @@
     "not_available_description": "A bővítmény, amely hozzáadta, ki van kapcsolva, vagy már nincs telepítve.",
     "back_to_mail": "Vissza a levelekhez"
   },
+  "plugin_frames": {
+    "could_not_show": "A(z) {name} nem jeleníthető meg",
+    "retry": "Újra"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista a(z) {name} bővítménytől",
     "dropdown_list_labelled": "{label}, lista a(z) {name} bővítménytől",

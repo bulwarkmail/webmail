@@ -7629,6 +7629,10 @@
     "not_available_description": "Bu sayfayı ekleyen eklenti kapalı veya artık yüklü değil.",
     "back_to_mail": "Postaya Dön"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} gösterilemedi",
+    "retry": "Yeniden dene"
+  },
   "plugin_surfaces": {
     "dropdown_list": "{name} eklentisinden liste",
     "dropdown_list_labelled": "{label}, {name} eklentisinden liste",

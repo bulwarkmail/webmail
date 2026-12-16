@@ -7637,6 +7637,10 @@
     "not_available_description": "Appet som la til det er slått av eller ikkje lenger installert.",
     "back_to_mail": "Tilbake til e-post"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} kunne ikkje visast",
+    "retry": "Prøv igjen"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste frå plugin {name}",
     "dropdown_list_labelled": "{label}, liste frå plugin {name}",

@@ -7629,6 +7629,10 @@
     "not_available_description": "El complemento que la añadió está desactivado o ya no está instalado.",
     "back_to_mail": "Volver al correo"
   },
+  "plugin_frames": {
+    "could_not_show": "No se pudo mostrar {name}",
+    "retry": "Reintentar"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista del complemento {name}",
     "dropdown_list_labelled": "{label}, lista del complemento {name}",

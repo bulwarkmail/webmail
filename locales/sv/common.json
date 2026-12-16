@@ -7644,6 +7644,10 @@
     "not_available_description": "Insticksprogrammet som lade till den är avstängt eller inte längre installerat.",
     "back_to_mail": "Tillbaka till e-posten"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} kunde inte visas",
+    "retry": "Försök igen"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista från insticksprogrammet {name}",
     "dropdown_list_labelled": "{label}, lista från insticksprogrammet {name}",

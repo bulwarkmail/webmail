@@ -1773,13 +1773,27 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       ? { display: 'inline-block', width: 'max-content', maxWidth: MAX_INLINE_SLOT_WIDTH }
       : fill ? { height: '100%' } : undefined;
     return React.createElement('div', { ref: wrapRef, style },
-      React.createElement(SlotPropsContext.Provider, { value: props }, React.createElement(Component, props)));
+      React.createElement(SlotPropsContext.Provider, { value: props },
+        React.createElement(SlotErrorBoundary, null, React.createElement(Component, props))));
   };
+
+  // An error while the slot renders: the slot draws nothing, and the host
+  // draws a line in its place saying the plugin could not be shown.
+  const reportSlotError = (error: unknown) => {
+    console.error(`[plugin] slot "${payload.slot}" failed to render:`, error);
+    sendToHost({ type: 'slot-error', error: thrownText(error) });
+  };
+  class SlotErrorBoundary extends React.Component<{ children?: React.ReactNode }, { failed: boolean }> {
+    state = { failed: false };
+    static getDerivedStateFromError() { return { failed: true }; }
+    componentDidCatch(error: unknown) { reportSlotError(error); }
+    render() { return this.state.failed ? null : this.props.children; }
+  }
 
   let started = false;
   let lastHeight = -1;
   let lastWidth = -1;
-  const reactRoot = renderer.ReactDOM.createRoot(rootEl);
+  const reactRoot = renderer.ReactDOM.createRoot(rootEl, { onUncaughtError: reportSlotError });
   window.addEventListener('keydown', frameEscapeListener(() => sendToHost({ type: 'frame-escape' })));
   reactRoot.render(React.createElement(SlotShell));
 }

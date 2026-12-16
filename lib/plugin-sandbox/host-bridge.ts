@@ -228,6 +228,8 @@ export interface SlotOptions {
   onResize: (height: number, width?: number) => void;
   /** Called whenever the sandbox requests to open/update/close a floating dropdown. */
   onFloatingDropdown?: (msg: FloatingHostMsg) => void;
+  /** The plugin's slot component threw while rendering; the frame shows nothing. */
+  onSlotError?: (error: string) => void;
 }
 
 export interface InitDoneInfo {
@@ -373,6 +375,7 @@ export class SandboxInstance {
     hostContainer: HTMLElement,
     private slotResizeCb: ((height: number, width?: number) => void) | null,
     private slotFloatingDropdownCb?: ((msg: FloatingHostMsg) => void) | null,
+    private slotErrorCb?: ((error: string) => void) | null,
   ) {
     this.pluginId = plugin.id;
     this.mode = initPayload.mode;
@@ -573,6 +576,12 @@ export class SandboxInstance {
         this.resolveInit({ hooks: msg.hooks, slots: msg.slots, shortcuts: msg.shortcuts ?? [] });
         return;
 
+      case 'slot-error':
+        if (this.mode !== 'slot') return;
+        console.error(`[plugin-sandbox] "${this.pluginId}" slot "${this.slot}" failed to render: ${typeof msg.error === 'string' ? msg.error.slice(0, 500) : ''}`);
+        this.slotErrorCb?.(typeof msg.error === 'string' ? msg.error.slice(0, 500) : '');
+        return;
+
       case 'theme-applied':
         if (this.mode === 'slot') this.iframe.style.colorScheme = msg.dark === true ? 'dark' : 'light';
         return;
@@ -736,8 +745,13 @@ export class SandboxInstance {
       return this.initPromise.then(() => this.evaluateShouldShow(slot, context), () => false);
     }
     const id = uid();
-    const p = new Promise<boolean>((resolve) => {
-      this.pendingShouldShow.set(id, resolve);
+    const p = new Promise<boolean>((resolve, reject) => {
+      // A frame that never answers (busy, hung) would leave the slot waiting
+      // and its entry here for ever.
+      const timer = setTimeout(() => {
+        if (this.pendingShouldShow.delete(id)) reject(new ShouldShowTimeoutError(`"${this.pluginId}" did not answer shouldShow for "${slot}"`));
+      }, SHOULD_SHOW_ANSWER_MS);
+      this.pendingShouldShow.set(id, (show) => { clearTimeout(timer); resolve(show); });
     });
     // shouldShow only decides; it gets the data, not the host callbacks.
     // Functions can't be posted at all - sending them threw and took the
@@ -892,6 +906,11 @@ function warnDevSandboxOnce(): void {
     + 'They can reach the whole app here; test isolation against a production build.');
 }
 
+/** How long the background frame has to answer whether a slot shows, once it has started. */
+export const SHOULD_SHOW_ANSWER_MS = 5000;
+
+export class ShouldShowTimeoutError extends Error { readonly code = 'should-show-timeout'; }
+
 /** How long the host waits for a hook answer; longer than any bus budget. */
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
 /** How long a frame on the plugin origin has, after its document loaded, to say it is ready. */
@@ -954,5 +973,5 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     hostFeatures: snapshotHostFeatures(opts.plugin),
     noDownloads: getStrictestDevices().noDownloads,
   };
-  return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown);
+  return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown, opts.onSlotError);
 }

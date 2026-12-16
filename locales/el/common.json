@@ -7641,6 +7641,10 @@
     "not_available_description": "Το πρόσθετο που το πρόσθεσε είναι απενεργοποιημένο ή δεν είναι πλέον εγκατεστημένο.",
     "back_to_mail": "Επιστροφή στην αλληλογραφία"
   },
+  "plugin_frames": {
+    "could_not_show": "Δεν ήταν δυνατή η εμφάνιση του {name}",
+    "retry": "Επανάληψη"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Λίστα από το πρόσθετο {name}",
     "dropdown_list_labelled": "{label}, λίστα από το πρόσθετο {name}",

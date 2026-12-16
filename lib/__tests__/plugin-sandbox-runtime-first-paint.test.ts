@@ -70,4 +70,24 @@ describe('a slot frame\'s first paint', () => {
     expect(resize).toBeLessThan(types.indexOf('init-done'));
     expect(hostWindow.postMessage.mock.calls[resize][0]).toEqual({ type: 'slot-resize', height: 40 });
   }, 30_000);
+
+  it('tells the host when the slot component throws, and still starts', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
+    render(React.createElement(SandboxRuntime));
+    post(hostWindow, {
+      type: 'init',
+      payload: {
+        mode: 'slot', pluginId: 'x', tier: 'privileged', slot: 'email-banner', locale: 'en',
+        manifest: { id: 'x', version: '1.0.0', permissions: [], settings: {} },
+        code: `module.exports = { slots: { 'email-banner': { component: function () { throw new Error('no data'); } } } };`,
+        extraProps: {},
+        theme: { dark: false, fontFamily: 'sans-serif', vars: {} },
+      },
+    });
+
+    await waitFor(() => expect(hostWindow.postMessage).toHaveBeenCalledWith({ type: 'slot-error', error: 'no data' }, HOST_ORIGIN));
+    await waitFor(() => expect(hostWindow.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'init-done' }), HOST_ORIGIN));
+    vi.mocked(console.error).mockRestore();
+  }, 30_000);
 });

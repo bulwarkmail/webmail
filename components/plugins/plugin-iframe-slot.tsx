@@ -45,7 +45,8 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
-import { Check, Power, Puzzle } from '@/components/icons';
+import { AlertCircle, Check, Power, Puzzle } from '@/components/icons';
+import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { PluginFloatingMenu, type FloatingMenuState } from './plugin-floating-menu';
 
@@ -319,8 +320,12 @@ const FRAME_CHECK_MS = 250;
 export const EMPTY_FIRST_PAINT_MS = 1000;
 /** How long a frame's size has to stay the same before the host remembers it. */
 const REMEMBER_AFTER_MS = 400;
+/** How long a plugin has to say whether its slot shows, counted from the question (it may still be starting). */
+export const SHOULD_SHOW_LIMIT_MS = 10_000;
+/** How long a slot frame has to draw before the host says the plugin could not be shown. */
+export const FRAME_READY_LIMIT_MS = 15_000;
 
-export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey }: Props) {
+function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
   // The kind of place the frame is in: its size is remembered per kind.
   const deviceType = useUIStore(pluginDeviceType);
@@ -363,6 +368,11 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
   const inline = isInlineSlot(slot);
   // null = pending, true/false = decided
   const [show, setShow] = useState<boolean | null>(null);
+  // The slot could not be shown: its frame failed to start or to render
+  // ('error'), or it didn't start or answer within its limit ('timeout'). The
+  // host draws a line in its place; Retry starts it again (attempt).
+  const [failure, setFailure] = useState<'error' | 'timeout' | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // A caller that builds its props inline hands over a new object on every
   // render; each one used to cost a shouldShow round trip to the plugin and a
@@ -389,12 +399,29 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     if (!offer) { setShow(false); return; }
     if (!offer.hasShouldShow) { setShow(true); return; }
     let cancelled = false;
+    // A plugin that doesn't answer (still starting after the limit, or hung)
+    // gets the line saying it could not be shown; an answer that comes
+    // later still counts.
+    const limit = setTimeout(() => { if (!cancelled) setFailure('timeout'); }, SHOULD_SHOW_LIMIT_MS);
+    const answered = () => {
+      clearTimeout(limit);
+      setFailure((f) => (f === 'timeout' ? null : f));
+    };
     active.background
       .evaluateShouldShow(slot, props)
-      .then((s) => { if (!cancelled) setShow(s); })
-      .catch(() => { if (!cancelled) setShow(false); });
-    return () => { cancelled = true; };
-  }, [pluginId, slot, props]);
+      .then((s) => {
+        if (cancelled) return;
+        answered();
+        setShow(s);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        clearTimeout(limit);
+        if ((err as { code?: unknown } | null)?.code === 'should-show-timeout') setFailure('timeout');
+        else setShow(false);
+      });
+    return () => { cancelled = true; clearTimeout(limit); };
+  }, [pluginId, slot, props, attempt]);
 
   useEffect(() => {
     if (show === false) onShownChangeRef.current?.(false);
@@ -443,8 +470,12 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     let latest: RememberedSize = { height: 0 };
     let emptyTimer: ReturnType<typeof setTimeout> | null = null;
     let rememberTimer: ReturnType<typeof setTimeout> | null = null;
+    let readyTimer: ReturnType<typeof setTimeout> | null = null;
+    // A slot that failed to render keeps the size it had before.
+    let broken = false;
     const remember = () => {
       rememberTimer = null;
+      if (broken) return;
       rememberSlotSize(pluginId, active.bundleHash, slot, sizeKindRef.current, latest);
     };
     const apply = (next: RememberedSize) => {
@@ -468,6 +499,12 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
         extraProps: props,
         fill,
         hostContainer,
+        onSlotError: () => {
+          if (!live) return;
+          broken = true;
+          setFailure('error');
+          onShownChangeRef.current?.(false);
+        },
         onResize: (h, w) => {
           if (!live) return;
           // Where the focus is, before the frame takes its new size: a frame
@@ -580,17 +617,32 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
           if (frame.ownerDocument.activeElement !== frame) frame.focus({ preventScroll: true });
         }, () => {});
       }
-      // A frame that fails to start stays blank; say so to a caller that can
-      // draw something in its place.
-      if (onShownChangeRef.current) {
-        created.initPromise.then(
-          () => { if (live) onShownChangeRef.current?.(true); },
-          () => { if (live) onShownChangeRef.current?.(false); },
-        );
-      }
+      // A frame that fails to start, or doesn't within its limit, gets the
+      // line in its place; one that starts late still shows. A caller that can
+      // draw something in its place hears it too.
+      readyTimer = setTimeout(() => {
+        if (!live) return;
+        setFailure((f) => f ?? 'timeout');
+        onShownChangeRef.current?.(false);
+      }, FRAME_READY_LIMIT_MS);
+      created.initPromise.then(
+        () => {
+          if (!live) return;
+          if (readyTimer) clearTimeout(readyTimer);
+          setFailure((f) => (f === 'timeout' ? null : f));
+          onShownChangeRef.current?.(true);
+        },
+        () => {
+          if (!live) return;
+          if (readyTimer) clearTimeout(readyTimer);
+          setFailure('error');
+          onShownChangeRef.current?.(false);
+        },
+      );
     });
     return () => {
       live = false;
+      if (readyTimer) clearTimeout(readyTimer);
       if (emptyTimer) clearTimeout(emptyTimer);
       if (rememberTimer) {
         clearTimeout(rememberTimer);
@@ -607,7 +659,7 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     // We intentionally don't depend on props here - propagating prop
     // changes happens via postMessage below to avoid iframe churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, pluginId, slot, fill]);
+  }, [show, pluginId, slot, fill, attempt]);
 
   // Push prop updates without remount.
   useEffect(() => {
@@ -673,22 +725,35 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     return () => cancelAnimationFrame(frame);
   }, [resolvedTheme, activeThemeId]);
 
-  if (show !== true) return null;
-  // The frame's own size once it counts, the reserved one until then.
-  const height = size?.height ?? reserve.height;
-  const width = size ? size.width : reserve.width;
+  const failureLine = failure && (
+    <PluginSlotFailure
+      pluginId={pluginId}
+      slot={slot}
+      roomy={fill || slot === 'app-page'}
+      onRetry={() => {
+        setFailure(null);
+        setAttempt((n) => n + 1);
+      }}
+    />
+  );
+  if (show !== true) return failureLine || null;
+  // The frame's own size once it counts, the reserved one until then; none
+  // while the line says it could not be shown (a frame that starts late
+  // still takes its place).
+  const height = failure ? 0 : size?.height ?? reserve.height;
+  const width = failure ? 0 : size ? size.width : reserve.width;
   const wrapper = (
     <div
       ref={wrapperRef}
       style={inline
         ? { display: 'inline-block', verticalAlign: 'middle', height, width: width ?? 0, maxWidth: '100%', overflow: 'hidden' }
         // Never taller than the slot's limit, whatever the frame says.
-        : fill ? { flex: '1 1 0%', minHeight: minFillHeight ?? 0 } : { height, minHeight: height, maxHeight: maxSlotHeight(slot), overflow: 'hidden' }}
+        : fill && !failure ? { flex: '1 1 0%', minHeight: minFillHeight ?? 0 } : { height, minHeight: height, maxHeight: maxSlotHeight(slot), overflow: 'hidden' }}
       // A frame with nothing to show must not be a stop for Tab, where the
       // focus would vanish. Not visibility: hidden, because the browser stops
       // rendering an isolated frame then, and only its rendering reports a height.
       // A dialog's frame is the dialog's content, and takes the focus as it starts.
-      inert={!fill && (size?.height ?? 0) === 0 && !takeFocus}
+      inert={(!fill && (size?.height ?? 0) === 0 && !takeFocus) || !!failure}
       data-plugin-iframe-slot={`${pluginId}:${slot}`}
       data-plugin-iframe-fill={fill || undefined}
       // Another plugin's list never lies over a banner in the reader.
@@ -703,10 +768,10 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
         // also while the frame shows nothing. At the window's top it is the
         // row the window's controls lie over, so it makes room for them.
         <div className="flex items-start" data-plugin-top-banner={pluginId} data-window-top-row="">
-          <div className="min-w-0 flex-1">{wrapper}</div>
+          <div className="min-w-0 flex-1">{failureLine}{wrapper}</div>
           <TopBannerControl pluginId={pluginId} />
         </div>
-      ) : wrapper}
+      ) : <>{failureLine}{wrapper}</>}
       {floatingDropdown && (
         <FloatingDropdownPortal
           dropdown={floatingDropdown}
@@ -759,6 +824,98 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     setFloatingMenu(null);
     // Once the menu is gone, so the frame's next stay counts (FrameFocus).
     if (refocus) requestAnimationFrame(() => wrapperRef.current?.querySelector('iframe')?.focus({ preventScroll: true }));
+  }
+}
+
+/**
+ * A plugin's slot. When the slot can't be shown (the plugin's component
+ * throws, its frame doesn't start, the host's own part of it breaks) the host
+ * draws one quiet line in its place with a Retry; the rest of the page, the
+ * plugin's other slots and other plugins' slots go on as they are.
+ */
+export function PluginIframeSlot(props: Props) {
+  return (
+    <SlotBoundary pluginId={props.pluginId} slot={props.slot} roomy={!!props.fill || props.slot === 'app-page'}>
+      <PluginIframeSlotFrame {...props} />
+    </SlotBoundary>
+  );
+}
+
+class SlotBoundary extends React.Component<{ pluginId: string; slot: SlotName; roomy: boolean; children: React.ReactNode }, { failed: boolean; attempt: number }> {
+  state = { failed: false, attempt: 0 };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error(`[plugin-sandbox] "${this.props.pluginId}" slot "${this.props.slot}" broke in the page:`, error);
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <PluginSlotFailure
+          pluginId={this.props.pluginId}
+          slot={this.props.slot}
+          roomy={this.props.roomy}
+          onRetry={() => this.setState((s) => ({ failed: false, attempt: s.attempt + 1 }))}
+        />
+      );
+    }
+    return <React.Fragment key={this.state.attempt}>{this.props.children}</React.Fragment>;
+  }
+}
+
+/**
+ * "<Plugin> could not be shown" with a Retry, in the slot's place, in muted
+ * text. A slot in a toolbar row gets only a dimmed icon that says it in its
+ * title; a panel or a page gets the line at its top, a little larger.
+ */
+export function PluginSlotFailure({ pluginId, slot, roomy, onRetry }: { pluginId: string; slot: SlotName; roomy: boolean; onRetry: () => void }) {
+  const t = useTranslations('plugin_frames');
+  const installedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
+  const name = installedName || activeName(pluginId) || pluginId;
+  const text = t('could_not_show', { name });
+  if (isInlineSlot(slot)) {
+    return (
+      <span
+        role="img"
+        aria-label={text}
+        aria-disabled="true"
+        title={text}
+        data-plugin-slot-failure={`${pluginId}:${slot}`}
+        className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center text-muted-foreground opacity-60"
+      >
+        <AlertCircle className="h-4 w-4" aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <div
+      role="status"
+      data-plugin-slot-failure={`${pluginId}:${slot}`}
+      className={cn('flex min-w-0 items-center gap-2 text-muted-foreground', roomy ? 'px-4 py-3 text-sm' : 'px-3 py-1.5 text-xs')}
+    >
+      <AlertCircle className={cn('flex-shrink-0', roomy ? 'h-4 w-4' : 'h-3.5 w-3.5')} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate" title={text}>{text}</span>
+      <button
+        type="button"
+        onClick={onRetry}
+        className={cn(TOUCH_HIT_AREA, 'flex-shrink-0 rounded-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
+      >
+        {t('retry')}
+      </button>
+    </div>
+  );
+}
+
+/** The running plugin's name; none when the registry can't say (this line is drawn when things broke). */
+function activeName(pluginId: string): string | undefined {
+  try {
+    return getActivePlugin(pluginId)?.plugin.name;
+  } catch {
+    return undefined;
   }
 }
 

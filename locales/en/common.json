@@ -7629,6 +7629,10 @@
     "not_available_description": "The plugin that added it is turned off or no longer installed.",
     "back_to_mail": "Back to mail"
   },
+  "plugin_frames": {
+    "could_not_show": "{name} could not be shown",
+    "retry": "Retry"
+  },
   "plugin_surfaces": {
     "dropdown_list": "List from the plugin {name}",
     "dropdown_list_labelled": "{label}, list from the plugin {name}",
