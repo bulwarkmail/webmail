@@ -18,7 +18,7 @@ const MAX_KNOWN = 100;
  * GET /api/plugins/revisions - what an open browser compares to learn about an
  * admin's change without loading the whole plugin list:
  *
- *   { plugins: { [pluginId]: { config: "<revision>", updatedAt } }, gone: [pluginId] }
+ *   { plugins: { [pluginId]: { config: "<revision>", updatedAt } }, gone: [pluginId], stopped: [pluginId] }
  *
  * The ids are the ones GET /api/plugins lists. `config` is a hash of the
  * plugin's admin settings that any signed-in user may read (what
@@ -29,7 +29,10 @@ const MAX_KNOWN = 100;
  * `?known=a,b` names the administrator's plugins running in the browser;
  * `gone` lists those of them the server has no more at all (the admin removed
  * them, not merely turned them off), so the browser can run their onUninstall
- * and remove their data. It names only ids the browser sent.
+ * and remove their data. `stopped` lists those the server still has but no
+ * longer hands out (turned off, or outside hosts in the no-third-party mode):
+ * the browser stops them and keeps their data. Both name only ids the
+ * browser sent.
  *
  * The browser asks when the policy refreshes (tab back in view, at most once
  * a minute, and every 15 minutes), only while a plugin listens for config
@@ -45,12 +48,14 @@ export async function GET(request: NextRequest) {
     const installed = new Set([...registry.plugins.map((p) => p.id), ...dev.map((e) => e.plugin.id)]);
     const known = (request.nextUrl.searchParams.get('known') ?? '').split(',').filter((id) => EXTENSION_ID_RE.test(id)).slice(0, MAX_KNOWN);
     const gone = [...new Set(known)].filter((id) => !installed.has(id));
+    const listedIds = new Set(listed.map((p) => p.id));
+    const stopped = [...new Set(known)].filter((id) => installed.has(id) && !listedIds.has(id));
     const entries = await Promise.all(listed.map(async (p) => {
       const config = ordinarySettings(await getPluginConfig(p.id), p.configSchema);
       const revision = createHash('sha256').update(stableJson(config)).digest('base64url').slice(0, 16);
       return [p.id, { config: revision, ...(p.updatedAt ? { updatedAt: p.updatedAt } : {}) }] as const;
     }));
-    return NextResponse.json({ plugins: Object.fromEntries(entries), gone }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ plugins: Object.fromEntries(entries), gone, stopped }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const unavailable = storeUnavailableResponse(error);
     if (unavailable) return unavailable;

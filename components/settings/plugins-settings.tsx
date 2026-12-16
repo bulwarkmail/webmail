@@ -35,7 +35,9 @@ const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approv
 
 export function PluginsSettings() {
   const t = useTranslations('plugins.settings');
-  const { plugins, installPlugin, uninstallPlugin, enablePlugin, disablePlugin, updatePluginSettings, initializePlugins, initialized } = usePluginStore();
+  const { plugins: allPlugins, installPlugin, uninstallPlugin, enablePlugin, disablePlugin, updatePluginSettings, initializePlugins, initialized } = usePluginStore();
+  // One the administrator turned off is paused with its data kept; nothing here to act on.
+  const plugins = allPlugins.filter((p) => p.stoppedByServer !== 'admin-off');
   const { isFeatureEnabled, isPluginForceEnabled, fetchPolicy, loaded } = usePolicyStore();
   const { demoMode } = useConfig();
   const tDevicePolicyPage = useTranslations('desktop_policy');

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
 import { getThemeRegistry } from '@/lib/admin/plugin-registry';
-import { listedPlugins } from '@/lib/admin/listed-plugins';
+import { pluginListing } from '@/lib/admin/listed-plugins';
 import { configManager } from '@/lib/admin/config-manager';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
@@ -10,7 +10,8 @@ import { internalServerError } from '@/lib/api/responses';
 /**
  * GET /api/plugins - Public endpoint for clients to discover server-managed plugins & themes
  *
- * Returns all enabled plugins and themes so the client can sync them to IndexedDB.
+ * Returns all enabled plugins and themes so the client can sync them to IndexedDB,
+ * and, by id and name only, the installed plugins that are stopped now.
  * No admin auth required - this is how regular users receive plugins/themes -
  * but a session is: the list names the plugins and the hosts they may reach,
  * and the client only syncs after signing in.
@@ -24,9 +25,9 @@ export async function GET(request: NextRequest) {
     const policy = configManager.getPolicy();
     const policyForceEnabledIds = new Set(policy.forceEnabledPlugins || []);
 
-    const [listed, themeRegistry] = await Promise.all([listedPlugins(), getThemeRegistry()]);
+    const [{ listed, stopped }, themeRegistry] = await Promise.all([pluginListing(), getThemeRegistry()]);
 
-    const plugins = listed.map(p => ({
+    const plugins: Record<string, unknown>[] = listed.map(p => ({
       id: p.id,
       name: p.name,
       version: p.version,
@@ -71,6 +72,13 @@ export async function GET(request: NextRequest) {
       // strings via api.i18n.t().
       locales: p.locales,
     }));
+    // Installed but not handed out now (turned off, or reaching outside hosts
+    // while the no-third-party mode is on): listed as stopped with nothing a
+    // browser could run, so it stops the plugin and keeps its data. Turning
+    // it on again brings everything back as the user left it.
+    for (const s of stopped) {
+      plugins.push({ id: s.id, name: s.name, version: s.version, type: s.type, refused: true, stopped: s.reason });
+    }
 
     // Only serve enabled themes
     const themes = themeRegistry.themes

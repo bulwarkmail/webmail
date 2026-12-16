@@ -23,7 +23,7 @@ const watched = new Map<string, string | null>();
  * The administrator's plugins running here, and what to do with those the
  * server no longer has at all (removed, not merely turned off): plugin-store.ts.
  */
-let goneWatch: { known: () => string[]; onGone: (ids: string[]) => void } | null = null;
+let goneWatch: { known: () => string[]; onGone: (ids: string[]) => void; onStopped?: (ids: string[]) => void } | null = null;
 
 let subscribed = false;
 let checking: Promise<void> | null = null;
@@ -43,15 +43,15 @@ export async function pushConfig(pluginId: string): Promise<void> {
   forEachInstance(pluginId, (instance) => instance.sendConfigChange(config));
 }
 
-async function fetchRevisions(known: string[]): Promise<{ plugins: Record<string, { config?: string }>; gone: string[] } | null> {
+async function fetchRevisions(known: string[]): Promise<{ plugins: Record<string, { config?: string }>; gone: string[]; stopped: string[] } | null> {
   try {
     const query = known.length ? `?known=${encodeURIComponent(known.join(','))}` : '';
     const res = await apiFetch(`/api/plugins/revisions${query}`);
     if (!res.ok) return null;
-    const data = (await res.json()) as { plugins?: unknown; gone?: unknown };
+    const data = (await res.json()) as { plugins?: unknown; gone?: unknown; stopped?: unknown };
     if (!data.plugins || typeof data.plugins !== 'object') return null;
-    const gone = Array.isArray(data.gone) ? data.gone.filter((id): id is string => typeof id === 'string' && known.includes(id)) : [];
-    return { plugins: data.plugins as Record<string, { config?: string }>, gone };
+    const named = (list: unknown) => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string' && known.includes(id)) : []);
+    return { plugins: data.plugins as Record<string, { config?: string }>, gone: named(data.gone), stopped: named(data.stopped) };
   } catch {
     return null;
   }
@@ -76,6 +76,7 @@ export function checkConfigRevisions(): Promise<void> {
     }
     await Promise.all(pushes);
     if (answer.gone.length) goneWatch?.onGone(answer.gone);
+    if (answer.stopped.length) goneWatch?.onStopped?.(answer.stopped);
   })().finally(() => { checking = null; });
   return checking;
 }
@@ -102,10 +103,11 @@ export function watchPluginConfig(pluginId: string): void {
 /**
  * On each policy refresh, also ask whether the administrator removed one of
  * `known()` (the admin's plugins running here); `onGone` gets those the
- * server has no more at all. A plugin merely turned off is not gone.
+ * server has no more at all. A plugin merely turned off is not gone:
+ * `onStopped` gets those, to stop them and keep their data.
  */
-export function watchServerRemovals(known: () => string[], onGone: (ids: string[]) => void): void {
-  goneWatch = { known, onGone };
+export function watchServerRemovals(known: () => string[], onGone: (ids: string[]) => void, onStopped?: (ids: string[]) => void): void {
+  goneWatch = { known, onGone, ...(onStopped ? { onStopped } : {}) };
   subscribeToPolicyRefresh();
 }
 

@@ -25,7 +25,9 @@ vi.mock('@/lib/plugin-validator', () => ({
 
 vi.mock('@/lib/plugin-loader', () => ({
   runUninstallHook: (id: string, reason: string) => lifecycle.runUninstallHook(id, reason),
-  watchServerRemovals: (known: () => string[], onGone: (ids: string[]) => void) => { lifecycle.known = known; lifecycle.onGone = onGone; },
+  watchServerRemovals: (known: () => string[], onGone: (ids: string[]) => void, onStopped?: (ids: string[]) => void) => {
+    lifecycle.known = known; lifecycle.onGone = onGone; lifecycle.onStopped = onStopped ?? null;
+  },
   unwatchPluginConfig: vi.fn(),
   loadPlugin: vi.fn().mockResolvedValue(undefined),
   deactivatePlugin: vi.fn(),
@@ -60,6 +62,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 const lifecycle = vi.hoisted(() => ({
   runUninstallHook: vi.fn(async (_id: string, _reason: string) => {}),
   onGone: null as null | ((ids: string[]) => void),
+  onStopped: null as null | ((ids: string[]) => void),
   known: null as null | (() => string[]),
 }));
 vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
@@ -232,6 +235,16 @@ describe('usePluginStore', () => {
       expect(lifecycle.runUninstallHook).toHaveBeenCalledWith('managed-plugin', 'admin');
       expect(lifecycle.runUninstallHook).not.toHaveBeenCalledWith('never-installed', 'admin');
       expect(localStorage.getItem('plugin:managed-plugin:@acc1:k')).toBeNull();
+    });
+
+    it('stops an admin plugin the server says is turned off while open, and keeps its data', async () => {
+      await usePluginStore.getState().initializePlugins();
+      localStorage.setItem('plugin:managed-plugin:@acc1:k', '1');
+      expect(lifecycle.onStopped).toBeTypeOf('function');
+      lifecycle.onStopped!(['managed-plugin']);
+      expect(usePluginStore.getState().plugins.find((p) => p.id === 'managed-plugin')).toMatchObject({ stoppedByServer: 'admin-off', status: 'error' });
+      expect(lifecycle.runUninstallHook).not.toHaveBeenCalled();
+      expect(localStorage.getItem('plugin:managed-plugin:@acc1:k')).toBe('1');
     });
 
     it('installs a new server plugin and caches its bundle', async () => {

@@ -368,7 +368,9 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   }, [isDesktop]);
 
   const messages = useMessages() as Record<string, unknown>;
-  const installedPlugins = usePluginStore((s) => s.plugins);
+  const allPlugins = usePluginStore((s) => s.plugins);
+  // As the Plugins page lists them: without those the administrator turned off.
+  const installedPlugins = useMemo(() => allPlugins.filter((p) => p.stoppedByServer !== 'admin-off'), [allPlugins]);
   const installedThemes = useThemeStore((s) => s.installedThemes);
   // Admin-pinned apps are searchable too - users can't add them, but they're listed.
   const sidebarAppsList = useResolvedSidebarApps();

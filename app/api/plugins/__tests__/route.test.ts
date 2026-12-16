@@ -51,3 +51,28 @@ describe('GET /api/plugins', () => {
     expect(plugins.filter((p) => p.refused).map((p) => p.id)).toEqual(['damaged']);
   });
 });
+
+describe('GET /api/plugins with stopped plugins', () => {
+  it('lists a plugin the admin turned off as stopped, with nothing to run, so no browser takes it for removed', async () => {
+    const { getPluginRegistry } = await import('@/lib/admin/plugin-registry');
+    vi.mocked(getPluginRegistry).mockResolvedValueOnce({
+      plugins: [{ ...base, id: 'on' }, { ...base, id: 'off', enabled: false, permissions: ['email:read'], httpOrigins: ['https://x.example'] }],
+    } as never);
+    const res = await GET(new NextRequest('https://webmail.example/api/plugins'));
+    const { plugins } = await res.json() as { plugins: Array<Record<string, unknown>> };
+    expect(plugins.map((p) => p.id)).toEqual(['on', 'off']);
+    expect(plugins[1]).toEqual({ id: 'off', name: 'P', version: '1.0.0', type: 'hook', refused: true, stopped: 'admin-off' });
+  });
+
+  it('lists a plugin that reaches outside hosts as stopped while the no-third-party mode is on', async () => {
+    const { getPluginRegistry } = await import('@/lib/admin/plugin-registry');
+    const { isNoThirdPartyTrafficOn } = await import('@/lib/admin/third-party-mode');
+    vi.mocked(isNoThirdPartyTrafficOn).mockResolvedValueOnce(true);
+    vi.mocked(getPluginRegistry).mockResolvedValueOnce({
+      plugins: [{ ...base, id: 'local' }, { ...base, id: 'net', httpOrigins: ['https://x.example'] }],
+    } as never);
+    const res = await GET(new NextRequest('https://webmail.example/api/plugins'));
+    const { plugins } = await res.json() as { plugins: Array<Record<string, unknown>> };
+    expect(plugins.map((p) => [p.id, p.stopped])).toEqual([['local', undefined], ['net', 'outside-hosts']]);
+  });
+});

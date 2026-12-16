@@ -6,7 +6,8 @@ import { cancelConnectFor, forgetCredentials } from '@/lib/plugin-sandbox/connec
 import { create } from 'zustand';
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { InstalledPlugin, PluginStatus, PluginTier } from '@/lib/plugin-types';
-import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
+import { PLUGIN_ADMIN_OFF_ERROR, PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
+import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -180,6 +181,7 @@ function pluginRuntime(): Promise<PluginRuntime> {
     loaded.watchServerRemovals?.(
       () => usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id),
       (ids) => { void removeGoneServerPlugins(ids); },
+      stopServerPlugins,
     );
     loaded.setSandboxLocale(getEffectiveLocale());
     runtime = loaded;
@@ -520,7 +522,7 @@ export const usePluginStore = create<PluginStoreState>()(
             state.plugins = dedupeInstalledPlugins(state.plugins);
             // The status isn't kept; a plugin the server refused stays stopped until a sync says otherwise.
             state.plugins = state.plugins.map(p => (p.managed && p.refusedByServer
-              ? { ...p, status: 'error' as const, error: PLUGIN_SERVER_REFUSED_ERROR }
+              ? { ...p, status: 'error' as const, error: refusedError(p.stoppedByServer) }
               : p));
             state.initialized = false;
             // The rail lists the pages each plugin declared last time from
@@ -609,6 +611,8 @@ interface ServerPluginInfo {
   dev?: boolean;
   /** The device's OS policy refuses it. Its data stays, and it doesn't run. */
   refused?: boolean;
+  /** Installed, but the server doesn't hand it out now (comes with `refused`). */
+  stopped?: InstalledPlugin['stoppedByServer'];
   /** Allowlist of origins this plugin may target via api.http.fetch(). */
   httpOrigins?: string[];
   /** Allowlist of same-origin /api/* paths this plugin may target via api.http.post(). */
@@ -641,7 +645,8 @@ export function serverPluginEntry(raw: unknown): ServerPluginInfo | null {
     const { httpOrigins: _h, apiPostPaths: _a, frameOrigins: _f, credentials: _c, ...rest } = entry;
     return { ...rest, permissions: [], refused: true };
   }
-  return { ...entry, permissions: entry.permissions ?? [] };
+  const stopped = entry.stopped === 'admin-off' || entry.stopped === 'outside-hosts' ? entry.stopped : undefined;
+  return { ...entry, permissions: entry.permissions ?? [], stopped, ...(stopped ? { refused: true } : {}) };
 }
 
 /**
@@ -694,6 +699,7 @@ function serverMeta(sp: ServerPluginInfo, shape: ShapeCheck) {
     settingsSchema: sp.settingsSchema,
     locales: sp.locales,
     refusedByServer: undefined,
+    stoppedByServer: undefined,
     signatureUnchecked: undefined,
   };
 }
@@ -803,10 +809,12 @@ async function syncServerPlugins(
       // The server refuses it, or no signature covers what it lists now: it stops,
       // on what it was verified as before, and its data stays.
       const refusal = outcome.refused
-        ? (sp.refused ? 'the server refuses it' : null)
+        ? (sp.stopped === 'admin-off' ? 'the administrator turned it off'
+          : sp.stopped === 'outside-hosts' ? 'it reaches outside hosts while the server must not'
+            : sp.refused ? 'the server refuses it' : null)
         : outcome.shape.kind === 'refused' ? `its signature does not cover what the server lists now (${outcome.shape.reason})` : null;
       if (refusal) {
-        if (local) stopRefusedPlugin(local, refusal, set);
+        if (local) stopRefusedPlugin(local, refusal, set, sp.stopped);
         continue;
       }
       if (outcome.refused) continue;
@@ -993,13 +1001,27 @@ function stopRefusedPlugin(
   local: InstalledPlugin,
   reason: string,
   set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+  stopped?: InstalledPlugin['stoppedByServer'],
 ): void {
   deactivatePlugin(local.id);
   set(state => ({
     plugins: state.plugins.map(p => (p.id === local.id
-      ? { ...p, refusedByServer: reason, status: 'error' as const, error: PLUGIN_SERVER_REFUSED_ERROR }
+      ? { ...p, refusedByServer: reason, stoppedByServer: stopped, status: 'error' as const, error: refusedError(stopped) }
       : p)),
   }));
+}
+
+/** The card's code for a plugin the server stopped. */
+function refusedError(stopped: InstalledPlugin['stoppedByServer']): string {
+  return stopped === 'admin-off' ? PLUGIN_ADMIN_OFF_ERROR : stopped === 'outside-hosts' ? PLUGIN_REFUSED_ERROR : PLUGIN_SERVER_REFUSED_ERROR;
+}
+
+/** The administrator turned these plugins off while the app was open: they stop, their data stays. */
+function stopServerPlugins(ids: string[]): void {
+  for (const id of ids) {
+    const plugin = usePluginStore.getState().plugins.find(p => p.id === id);
+    if (plugin?.managed) stopRefusedPlugin(plugin, 'the administrator turned it off', usePluginStore.setState, 'admin-off');
+  }
 }
 
 /** The record of a server plugin this browser doesn't have yet. */

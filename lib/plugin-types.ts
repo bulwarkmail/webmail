@@ -253,6 +253,8 @@ export interface InstalledTheme {
 
 /** Error codes on a stopped admin's plugin, shown through plugins.settings.error_* (plugins-settings.tsx). */
 export const PLUGIN_SERVER_REFUSED_ERROR = 'server-refused';
+/** The administrator turned the plugin off; Settings doesn't list it (stoppedByServer). */
+export const PLUGIN_ADMIN_OFF_ERROR = 'admin-off';
 export const PLUGIN_SIGNATURE_UNCHECKED_ERROR = 'signature-unchecked';
 export const PLUGIN_SIGNING_KEY_GONE_ERROR = 'signing-key-gone';
 export const PLUGIN_SIGNING_KEY_CHANGED_ERROR = 'signing-key-changed';
@@ -316,6 +318,13 @@ export interface InstalledPlugin {
    * until a sync clears this.
    */
   refusedByServer?: string;
+  /**
+   * Set with refusedByServer when the server still has the plugin but doesn't
+   * hand it out now: the admin turned it off (`admin-off`, Settings doesn't
+   * list it), or it reaches outside hosts while the no-third-party mode is on
+   * (`outside-hosts`). Its data and connected accounts stay.
+   */
+  stoppedByServer?: 'admin-off' | 'outside-hosts';
   /**
    * This page couldn't check the signature (a key or signature document that
    * can't be had, an error in the check), and what the server lists differs

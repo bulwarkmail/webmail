@@ -57,3 +57,12 @@ describe('GET /api/plugins/revisions?known=', () => {
     expect(body.gone).toEqual(['removed']);
   });
 });
+
+describe('GET /api/plugins/revisions?known= (stopped)', () => {
+  it('names as stopped the asked ids the server still has but no longer hands out', async () => {
+    const res = await GET(new NextRequest('https://webmail.example/api/plugins/revisions?known=guard,off,removed'));
+    const body = await res.json() as { gone: string[]; stopped: string[] };
+    expect(body.stopped).toEqual(['off']);
+    expect(body.gone).toEqual(['removed']);
+  });
+});
