@@ -1,6 +1,6 @@
 # Base images by digest, so a build gets the image that was reviewed; the
 # Dependabot docker entry moves the digest when the tag gets a new image.
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 # @sentry/cli's install script looks for a binary for this platform and fails
@@ -79,7 +79,7 @@ RUN node scripts/sourcemaps.mjs collect --out /sourcemaps .next/static .next/sta
 FROM scratch AS sourcemaps
 COPY --from=bundle /sourcemaps /
 
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS runner
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runner
 
 LABEL org.opencontainers.image.title="Bulwark Webmail"
 LABEL org.opencontainers.image.description="Modern webmail client built with Next.js and the JMAP protocol"
