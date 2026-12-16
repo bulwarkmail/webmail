@@ -7508,6 +7508,7 @@
       "turn_off": "{name} eklentisini kapat",
       "plugin_menu": "{name} seçenekleri",
       "password_note": "Bu form web postasından değil, {name} eklentisinden geliyor. Yalnızca bu eklentiye güveniyorsanız parola girin.",
+      "validate_failed": "Eklenti bunu denetleyemedi. Yeniden deneyin.",
       "toast_auto_disabled": "{name} sürekli hata verdiği için kapatıldı."
     },
     "connect": {

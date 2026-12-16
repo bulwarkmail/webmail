@@ -7508,6 +7508,7 @@
       "turn_off": "Izslēgt {name}",
       "plugin_menu": "{name} opcijas",
       "password_note": "Šī veidlapa nāk no spraudņa {name}, nevis no tīmekļa pasta. Ievadiet paroli tikai tad, ja uzticaties šim spraudnim.",
+      "validate_failed": "Spraudnis to nevarēja pārbaudīt. Mēģiniet vēlreiz.",
       "toast_auto_disabled": "{name} tika izslēgts, jo atkārtoti neizdevās."
     },
     "connect": {

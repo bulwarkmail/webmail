@@ -7522,6 +7522,7 @@
       "turn_off": "Izklopi {name}",
       "plugin_menu": "Možnosti za {name}",
       "password_note": "Ta obrazec prihaja od vtičnika {name}, ne od spletne pošte. Geslo vnesite le, če temu vtičniku zaupate.",
+      "validate_failed": "Vtičnik tega ni mogel preveriti. Poskusite znova.",
       "toast_auto_disabled": "{name} je bil izklopljen, ker je vedno znova odpovedoval."
     },
     "connect": {

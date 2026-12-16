@@ -7508,6 +7508,7 @@
       "turn_off": "Vypnúť {name}",
       "plugin_menu": "Možnosti pre {name}",
       "password_note": "Tento formulár pochádza z doplnku {name}, nie z webmailu. Heslo zadajte, len ak tomuto doplnku dôverujete.",
+      "validate_failed": "Doplnok to nemohol overiť. Skúste to znova.",
       "toast_auto_disabled": "{name} bol vypnutý, pretože opakovane zlyhával."
     },
     "connect": {

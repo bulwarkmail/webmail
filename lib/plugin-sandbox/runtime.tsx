@@ -155,6 +155,18 @@ function applySettings(next: Record<string, unknown>): void {
     try { listener(settingsState); } catch (err) { console.error('[plugin] settings listener failed', err); }
   }
 }
+/** The parts ui.confirm and ui.alert take. */
+interface DialogOptions {
+  title?: string;
+  message?: string;
+  confirmLabel?: string;
+  items?: string[];
+  detail?: string;
+  link?: { label?: string; url: string };
+  checkbox?: DialogCheckbox;
+}
+interface DialogCheckbox { label: string; checked?: boolean }
+
 /** What api.storage.onChange hands a listener. */
 export interface StorageChange { key: string; value: unknown; removed: boolean }
 type StorageSelector = string | { prefix: string } | null;
@@ -966,22 +978,47 @@ function buildCoreApi(manifest: PluginManifest) {
     },
     ui: {
       /** Opens a host-rendered confirm dialog. Resolves to true on confirm, false otherwise.
-       *  No timeout - it waits for the user's choice. */
-      confirm: (opts: { title?: string; message?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) =>
-        callApi('ui.confirm', [opts], 0) as Promise<boolean>,
-      /** Opens a host-rendered alert (one button). Resolves once dismissed. No timeout. */
-      alert: (opts: { title?: string; message?: string; confirmLabel?: string }) =>
-        callApi('ui.alert', [opts], 0) as Promise<void>,
+       *  No timeout - it waits for the user's choice.
+       *  `items` lists lines under the message (recipients, files), `detail` adds a
+       *  smaller paragraph, `link` ({ label?, url }, http or https) a link that opens
+       *  like ui.openExternalUrl while the dialog stays. With `checkbox`
+       *  ({ label, checked? }) it resolves to { confirmed, checked } instead. */
+      confirm: ((opts: DialogOptions & { cancelLabel?: string; danger?: boolean }) =>
+        callApi('ui.confirm', [opts], 0)) as {
+          (opts: DialogOptions & { cancelLabel?: string; danger?: boolean; checkbox: DialogCheckbox }): Promise<{ confirmed: boolean; checked: boolean }>;
+          (opts: DialogOptions & { cancelLabel?: string; danger?: boolean }): Promise<boolean>;
+        },
+      /** Opens a host-rendered alert (one button). Resolves once dismissed. No timeout.
+       *  Takes items, detail, link and checkbox as confirm does; with a checkbox it
+       *  resolves to { checked }. */
+      alert: ((opts: DialogOptions) => callApi('ui.alert', [opts], 0)) as {
+        (opts: DialogOptions & { checkbox: DialogCheckbox }): Promise<{ checked: boolean }>;
+        (opts: DialogOptions): Promise<void>;
+      },
       /** Opens a host-rendered prompt collecting one or more (optionally masked)
        *  fields. Resolves to a name→value map on submit, or null if cancelled.
-       *  No timeout. */
+       *  No timeout. `validate(values)` runs on submit before the dialog closes:
+       *  return (or resolve to) null when the values are fine, else a message the
+       *  dialog shows under the fields, or { [fieldName]: message }; the dialog
+       *  stays open for another try (a wrong passphrase). */
       prompt: (opts: {
         title?: string;
         message?: string;
         confirmLabel?: string;
         cancelLabel?: string;
         fields?: Array<{ name: string; label: string; type?: 'text' | 'password'; placeholder?: string; required?: boolean }>;
-      }) => callApi('ui.prompt', [opts], 0) as Promise<Record<string, string> | null>,
+        validate?: (values: Record<string, string>) => string | Record<string, string> | null | undefined | Promise<string | Record<string, string> | null | undefined>;
+      }) => {
+        if (typeof opts?.validate !== 'function') {
+          return callApi('ui.prompt', [opts], 0) as Promise<Record<string, string> | null>;
+        }
+        // The host runs the validator here, in this frame, as a handler of its own.
+        const handlerName = `__prompt-validate:${uid()}`;
+        const validate = opts.validate;
+        hookHandlers[handlerName] = (values: unknown) => validate((values ?? {}) as Record<string, string>);
+        return (callApi('ui.prompt', [{ ...opts, validate: handlerName }], 0) as Promise<Record<string, string> | null>)
+          .finally(() => { delete hookHandlers[handlerName]; });
+      },
       /** Opens one of this plugin's OWN slots (see the 'plugin-dialog'
        *  SlotName) inside a real, app-root, full-size dialog - unlike every
        *  other slot, which renders wherever it's placed in the page and is

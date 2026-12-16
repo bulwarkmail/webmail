@@ -7508,6 +7508,7 @@
       "turn_off": "Wyłącz {name}",
       "plugin_menu": "Opcje dla {name}",
       "password_note": "Ten formularz pochodzi z wtyczki {name}, a nie z poczty. Wpisz hasło tylko wtedy, gdy ufasz tej wtyczce.",
+      "validate_failed": "Wtyczka nie mogła tego sprawdzić. Spróbuj ponownie.",
       "toast_auto_disabled": "{name} wyłączono, bo wielokrotnie zawodziło."
     },
     "connect": {

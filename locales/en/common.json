@@ -7508,6 +7508,7 @@
       "turn_off": "Turn off {name}",
       "plugin_menu": "Options for {name}",
       "password_note": "This form comes from the plugin {name}, not from the webmail. Only enter a password if you trust this plugin.",
+      "validate_failed": "The plugin couldn't check this. Try again.",
       "toast_auto_disabled": "{name} was turned off because it kept failing."
     },
     "connect": {

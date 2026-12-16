@@ -7508,6 +7508,7 @@
       "turn_off": "Slå av {name}",
       "plugin_menu": "Alternativer for {name}",
       "password_note": "Dette skjemaet kommer fra tillegget {name}, ikke fra webmailen. Skriv bare inn et passord hvis du stoler på dette tillegget.",
+      "validate_failed": "Programtillegget kunne ikke kontrollere dette. Prøv igjen.",
       "toast_auto_disabled": "{name} ble slått av fordi det feilet gjentatte ganger."
     },
     "connect": {

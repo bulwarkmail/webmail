@@ -7508,6 +7508,7 @@
       "turn_off": "{name} uitzetten",
       "plugin_menu": "Opties voor {name}",
       "password_note": "Dit formulier komt van de plug-in {name}, niet van de webmail. Vul alleen een wachtwoord in als je deze plug-in vertrouwt.",
+      "validate_failed": "De plug-in kon dit niet controleren. Probeer het opnieuw.",
       "toast_auto_disabled": "{name} is uitgezet omdat het steeds misging."
     },
     "connect": {

@@ -7508,6 +7508,7 @@
       "turn_off": "Dezactivează {name}",
       "plugin_menu": "Opțiuni pentru {name}",
       "password_note": "Acest formular vine de la pluginul {name}, nu de la webmail. Introduceți o parolă doar dacă aveți încredere în acest plugin.",
+      "validate_failed": "Pluginul nu a putut verifica acest lucru. Încearcă din nou.",
       "toast_auto_disabled": "{name} a fost dezactivat pentru că a eșuat în mod repetat."
     },
     "connect": {

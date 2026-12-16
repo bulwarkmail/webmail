@@ -25,7 +25,7 @@
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
-import { cancelForPlugin, head, overlay, resolveDialog, subscribe, type DialogRequest } from '@/lib/plugin-sandbox/host-dialog';
+import { cancelForPlugin, head, overlay, resolveDialog, subscribe, type DialogRequest, type PromptVerdict } from '@/lib/plugin-sandbox/host-dialog';
 import { placePopover, POPOVER_MARGIN, trackTriggers, type AnchorRect, type PopoverSide } from '@/lib/plugin-sandbox/dialog-anchor';
 import type { DialogButtonSpec } from '@/lib/plugin-sandbox/ui-kit/dialog-buttons';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -106,7 +106,9 @@ export function PluginDialogHost(): React.JSX.Element | null {
 
 /** A confirm or alert, in the desktop app: a window of its own. */
 function inWindow(request: DialogRequest): boolean {
-  return (request.kind === 'confirm' || request.kind === 'alert') && dialogWindowsAvailable();
+  // A list, a checkbox or a link are drawn in the page; the window takes text and buttons only.
+  const structured = !!(request.items?.length || request.detail || request.checkbox || request.link);
+  return (request.kind === 'confirm' || request.kind === 'alert') && !structured && dialogWindowsAvailable();
 }
 
 const TURN_OFF = 'turn-off';
@@ -241,10 +243,35 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     };
   }, [current, setDialogButtons, buttonClick]);
 
-  const canSubmit = fields.every((f) => !f.required || (values[f.name] ?? '').length > 0);
+  // A confirm's or alert's checkbox; the answer then carries its state.
+  const [checked, setChecked] = useState(false);
+  useEffect(() => { setChecked(current?.checkbox?.checked === true); }, [current]);
+  const answer = (yes: boolean) => (current?.checkbox ? { confirmed: yes, checked } : yes);
 
-  const cancel = () => resolveThis(current?.kind === 'prompt' || current?.kind === 'custom' ? null : false);
-  const submitPrompt = () => { if (canSubmit) resolveThis(values); };
+  // What the plugin's validator said about the prompt's values, and whether it is still checking.
+  const [verdict, setVerdict] = useState<PromptVerdict>(null);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => { setVerdict(null); setChecking(false); }, [current]);
+
+  const canSubmit = !checking && fields.every((f) => !f.required || (values[f.name] ?? '').length > 0);
+
+  const cancel = () => resolveThis(current?.kind === 'prompt' || current?.kind === 'custom' ? null : answer(false));
+  const submitPrompt = async () => {
+    if (!canSubmit) return;
+    const validate = current?.validate;
+    if (!validate) { resolveThis(values); return; }
+    setChecking(true);
+    setVerdict(null);
+    let result: PromptVerdict;
+    try {
+      result = await validate({ ...values });
+    } catch {
+      result = t('validate_failed');
+    }
+    setChecking(false);
+    if (result) setVerdict(result);
+    else resolveThis(values);
+  };
   const turnOff = () => {
     if (!current) return;
     const id = current.pluginId;
@@ -272,16 +299,16 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
         // host's X/Escape - an Enter press has no defined meaning for them.
         // On a button Enter is that button's: Cancel must not answer yes. And
         // a destructive confirm only says yes from its own button.
-        if ((e.target as Element | null)?.closest?.('button') || current.danger) return;
+        if ((e.target as Element | null)?.closest?.('button, input, a') || current.danger) return;
         e.preventDefault();
-        resolveThis(true);
+        resolveThis(answer(true));
       }
     }
     const doc = surfaceDoc ?? document;
     doc.addEventListener('keydown', onKey, true);
     return () => doc.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, canSubmit, values, surfaceDoc]);
+  }, [current, canSubmit, values, surfaceDoc, checked]);
 
   // Tab stays in the dialog and the focus goes back to what opened it. The
   // first field of a prompt takes the focus, a confirm's safe button (Cancel
@@ -352,6 +379,34 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       {renderMessage(current.message)}
     </p>
   ) : null;
+  // A confirm's or alert's list, second paragraph and link (ui.confirm `items`, `detail`, `link`).
+  const structured = !custom && (current.items?.length || current.detail || current.link) ? (
+    <div className="mb-4 flex flex-col gap-3 text-sm" data-plugin-dialog-structured="">
+      {current.items && current.items.length > 0 && (
+        <ul className="flex flex-col gap-1 text-foreground [overflow-wrap:anywhere]" data-plugin-dialog-items="">
+          {current.items.map((item, i) => <li key={i}>{item}</li>)}
+        </ul>
+      )}
+      {current.detail && <p className="whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">{current.detail}</p>}
+      {current.link && (
+        <button
+          type="button"
+          className="self-start text-start text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+          title={current.link.url}
+          onClick={() => current.link?.open()}
+        >
+          {current.link.label}
+        </button>
+      )}
+    </div>
+  ) : null;
+  const checkbox = current.checkbox && !custom ? (
+    <label className="flex items-center gap-2 px-6 pb-3 text-sm text-foreground" data-plugin-dialog-checkbox="">
+      <input type="checkbox" className="h-4 w-4" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+      <span className="[overflow-wrap:anywhere]">{current.checkbox.label}</span>
+    </label>
+  ) : null;
+  const fieldError = (name: string): string | null => (verdict && typeof verdict === 'object' ? verdict[name] ?? null : null);
 
   const footer = buttons.length > 0 && (
     <div className={cn('flex flex-wrap items-center justify-end gap-2 border-t border-border', anchor ? 'px-3 py-2' : 'px-6 py-4')} data-plugin-dialog-buttons="">
@@ -494,7 +549,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
                 The panel itself clips: the focus on a button would scroll the
                 title away for good. A stop for Tab, so the arrow keys can scroll it. */}
             {isPrompt ? (
-              <form onSubmit={(e) => { e.preventDefault(); submitPrompt(); }} className="flex min-h-0 flex-1 flex-col">
+              <form onSubmit={(e) => { e.preventDefault(); void submitPrompt(); }} className="flex min-h-0 flex-1 flex-col" aria-busy={checking || undefined}>
                 <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3" tabIndex={message ? 0 : undefined}>
                   {message}
                   <div className="mb-6 flex flex-col gap-4">
@@ -508,11 +563,22 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
                           value={values[f.name] ?? ''}
                           placeholder={f.placeholder}
                           aria-required={f.required || undefined}
+                          aria-invalid={fieldError(f.name) ? true : undefined}
+                          aria-describedby={fieldError(f.name) ? `${titleId}-err-${f.name}` : undefined}
                           autoComplete={f.type === 'password' ? 'off' : undefined}
-                          onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+                          onChange={(e) => {
+                            setValues((v) => ({ ...v, [f.name]: e.target.value }));
+                            if (verdict) setVerdict(null);
+                          }}
                         />
+                        {fieldError(f.name) && (
+                          <span id={`${titleId}-err-${f.name}`} role="alert" className="mt-1 block text-xs text-destructive">{fieldError(f.name)}</span>
+                        )}
                       </label>
                     ))}
+                    {typeof verdict === 'string' && (
+                      <p role="alert" className="text-sm text-destructive" data-plugin-dialog-error="">{verdict}</p>
+                    )}
                     {hasPassword && (
                       <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-foreground">{t('password_note', { name })}</p>
                     )}
@@ -520,13 +586,17 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
                 </div>
                 <div className="flex shrink-0 items-center justify-end gap-3 px-6 pb-6">
                   <Button type="button" variant="outline" onClick={cancel}>{cancelLabel}</Button>
-                  <Button type="submit" disabled={!canSubmit}>{confirmLabel}</Button>
+                  <Button type="submit" disabled={!canSubmit} aria-busy={checking || undefined} className="gap-1.5">
+                    {checking && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {confirmLabel}
+                  </Button>
                 </div>
               </form>
             ) : (
               <>
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3" tabIndex={message ? 0 : undefined}>{message}</div>
-                <div className={cn('flex shrink-0 items-center justify-end gap-3 px-6 pb-6', !current.message && 'mt-3')}>
+                <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3" tabIndex={message || structured ? 0 : undefined}>{message}{structured}</div>
+                {checkbox}
+                <div className={cn('flex shrink-0 items-center justify-end gap-3 px-6 pb-6', !current.message && !structured && 'mt-3')}>
                   {current.kind === 'confirm' && (
                     <Button ref={cancelButtonRef} type="button" variant="outline" onClick={cancel}>{cancelLabel}</Button>
                   )}
@@ -534,7 +604,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
                     ref={confirmButtonRef}
                     type="button"
                     variant={current.danger ? 'destructive' : 'default'}
-                    onClick={() => resolveThis(true)}
+                    onClick={() => resolveThis(answer(true))}
                   >
                     {confirmLabel}
                   </Button>

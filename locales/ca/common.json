@@ -7508,6 +7508,7 @@
       "turn_off": "Desactiva {name}",
       "plugin_menu": "Opcions de {name}",
       "password_note": "Aquest formulari ve del connector {name}, no del correu web. Introduïu una contrasenya només si confieu en aquest connector.",
+      "validate_failed": "El connector no ho ha pogut comprovar. Torna-ho a provar.",
       "toast_auto_disabled": "{name} s'ha desactivat perquè fallava repetidament."
     },
     "connect": {

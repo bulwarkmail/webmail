@@ -7508,6 +7508,7 @@
       "turn_off": "Desativar {name}",
       "plugin_menu": "Opções de {name}",
       "password_note": "Este formulário vem do plugin {name}, não do webmail. Só digite uma senha se você confiar neste plugin.",
+      "validate_failed": "O plugin não conseguiu verificar isto. Tente novamente.",
       "toast_auto_disabled": "{name} foi desativado porque falhava repetidamente."
     },
     "connect": {

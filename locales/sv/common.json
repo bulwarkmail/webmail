@@ -7523,6 +7523,7 @@
       "turn_off": "Stäng av {name}",
       "plugin_menu": "Alternativ för {name}",
       "password_note": "Det här formuläret kommer från insticksprogrammet {name}, inte från webbposten. Ange bara ett lösenord om du litar på det här insticksprogrammet.",
+      "validate_failed": "Tillägget kunde inte kontrollera detta. Försök igen.",
       "toast_auto_disabled": "{name} stängdes av eftersom det fortsatte att misslyckas."
     },
     "connect": {

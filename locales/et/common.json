@@ -7508,6 +7508,7 @@
       "turn_off": "Lülita {name} välja",
       "plugin_menu": "Valikud: {name}",
       "password_note": "See vorm pärineb pistikprogrammilt {name}, mitte veebimeililt. Sisesta parool ainult siis, kui usaldad seda pistikprogrammi.",
+      "validate_failed": "Pistikprogramm ei saanud seda kontrollida. Proovi uuesti.",
       "toast_auto_disabled": "{name} lülitati välja, kuna see jäi ebaõnnestuma."
     },
     "connect": {

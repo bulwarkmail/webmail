@@ -7520,6 +7520,7 @@
       "turn_off": "Tắt {name}",
       "plugin_menu": "Tùy chọn cho {name}",
       "password_note": "Biểu mẫu này do plugin {name} cung cấp, không phải webmail. Chỉ nhập mật khẩu nếu bạn tin tưởng plugin này.",
+      "validate_failed": "Plugin không kiểm tra được. Hãy thử lại.",
       "toast_auto_disabled": "Đã tắt {name} vì plugin liên tục gặp lỗi."
     },
     "connect": {

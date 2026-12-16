@@ -7508,6 +7508,7 @@
       "turn_off": "關閉 {name}",
       "plugin_menu": "{name} 選項",
       "password_note": "此表單來自外掛程式 {name}，而不是網頁郵件。只有在您信任此外掛程式時才輸入密碼。",
+      "validate_failed": "外掛無法檢查此內容。請再試一次。",
       "toast_auto_disabled": "{name} 因反覆出錯已被關閉。"
     },
     "connect": {
