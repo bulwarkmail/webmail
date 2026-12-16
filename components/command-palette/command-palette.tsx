@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType } from "react";
 import { useTranslations } from "next-intl";
 import {
   Keyboard,
@@ -48,7 +48,7 @@ const GlobalSearchPalette = lazyComponent(() => import("@/components/global-sear
 interface PaletteCommand {
   id: string;
   label: string;
-  icon: AppIcon;
+  icon: AppIcon | ComponentType<{ className?: string }>;
   /** Muted text right after the label: where a folder is. */
   detail?: string;
   /** Shown at the end of the row: the plugin that added the entry. */

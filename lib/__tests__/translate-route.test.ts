@@ -157,7 +157,8 @@ describe('translate route provider and limits', () => {
   });
 
   it('says on GET which provider it uses and its languages', async () => {
-    const { GET, resetTranslateLanguageCache } = await import('@/app/api/translate/route');
+    const { GET } = await import('@/app/api/translate/route');
+    const { resetTranslateLanguageCache } = await import('@/lib/translate-language-cache');
     resetTranslateLanguageCache();
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
     fetchSpy.mockResolvedValue(Response.json([{ code: 'de' }, { code: 'en' }]));
