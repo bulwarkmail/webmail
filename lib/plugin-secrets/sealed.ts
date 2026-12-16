@@ -49,7 +49,7 @@ export function declarationOf<T extends SettingDeclaration>(
   return schema && Object.hasOwn(schema, key) ? schema[key] : undefined;
 }
 
-const ORDINARY_KINDS = new Set(['string', 'boolean', 'number', 'select']);
+const ORDINARY_KINDS = new Set(['string', 'boolean', 'number', 'select', 'list']);
 
 /**
  * Whether a setting is declared with an ordinary kind: one whose value the

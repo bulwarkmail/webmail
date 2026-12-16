@@ -205,14 +205,52 @@ export interface PluginManifest {
   screenshots?: string[];
 }
 
+/**
+ * One choice of a `select` field: its stored value, or the value with the
+ * text shown for it. The label goes through the plugin's own translations.
+ */
+export type SettingOption = string | { value: string; label: string };
+
+/** What another field must hold for a field to show (`visibleWhen`): a value, or a list of values any of which matches. */
+export type SettingValueMatch = string | number | boolean | Array<string | number | boolean>;
+
+/**
+ * A setting a plugin declares for each user (`settingsSchema`). The admin's
+ * `configSchema` takes the same fields, plus `secret` values only the
+ * server reads. Every property after `default` is optional; texts (label,
+ * description, placeholder, unit, group, help, error, option labels) go
+ * through the plugin's own translations (manifest `locales`).
+ */
 export interface SettingFieldSchema {
-  type: 'boolean' | 'string' | 'number' | 'select';
+  type: 'boolean' | 'string' | 'number' | 'select' | 'secret' | 'list';
   label: string;
   description?: string;
   default: unknown;
-  options?: string[];
+  options?: SettingOption[];
   min?: number;
   max?: number;
+  /** `number`: the step of the arrows and of valid values (0.5, 5). */
+  step?: number;
+  /** `number`: what the number counts ("px", "days"), after the field. */
+  unit?: string;
+  /** `string`, `secret`, `number`, `list`: an example in the empty field. */
+  placeholder?: string;
+  /** `string`: several lines, in a full-width box under the label. */
+  multiline?: boolean;
+  /** `list`: what each entry is; `email` and `domain` entries are checked and tidied. */
+  items?: 'text' | 'email' | 'domain';
+  /** A heading; fields with the same group are drawn together under it. */
+  group?: string;
+  /** Shown only while each named field holds the given value (or one of the list). */
+  visibleWhen?: Record<string, SettingValueMatch>;
+  /** More about the field: text behind an info button, a link to read on. */
+  help?: string | { text?: string; url?: string };
+  /** `string`, `list`: a regular expression the value (each entry) must match in full. */
+  pattern?: string;
+  /** Says what is wrong and how to fix it when `pattern` doesn't match. */
+  error?: string;
+  /** `string`, `secret`, `list`: can't be left empty. */
+  required?: boolean;
 }
 
 // ─── Installed Items ─────────────────────────────────────────

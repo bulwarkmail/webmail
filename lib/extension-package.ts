@@ -25,6 +25,7 @@ import { sanitizeSkinCSS, sanitizeThemeCSS } from './theme-loader';
 import { compileAdvancedTheme, isAdvancedManifest } from './theme-compiler';
 import { sanitizeApiPostPaths, sanitizeFrameOrigins, sanitizeHttpOrigins } from './extension-origins';
 import { EXTENSION_ID_RE } from '@/lib/admin/extension-id';
+import { FIELD_TYPES, checkFieldExtras, checkOptions, listEntryProblem, listValue, selectValues, tidyListEntry, type PluginField } from './plugin-setting-fields';
 
 /** No real plugin or theme needs more files than this. */
 export const MAX_ZIP_ENTRIES = 200;
@@ -227,6 +228,7 @@ function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, 
     return undefined;
   }
   const out: Record<string, SettingFieldSchema> = {};
+  const keys = Object.keys(raw as Record<string, unknown>);
   for (const [key, field] of Object.entries(raw as Record<string, unknown>)) {
     const where = `settingsSchema.${key}`;
     if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)) {
@@ -239,8 +241,8 @@ function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, 
     }
     const f = field as Record<string, unknown>;
     const type = f.type;
-    if (type !== 'boolean' && type !== 'string' && type !== 'number' && type !== 'select') {
-      errors.push(`${where}.type must be boolean, string, number or select`);
+    if (!(FIELD_TYPES as readonly unknown[]).includes(type)) {
+      errors.push(`${where}.type must be boolean, string, number, select, secret or list`);
       continue;
     }
     if (typeof f.label !== 'string' || !f.label) {
@@ -251,15 +253,16 @@ function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, 
       errors.push(`${where}.description must be a string`);
       continue;
     }
-    const entry: SettingFieldSchema = { type, label: f.label, default: f.default };
+    const entry: SettingFieldSchema = { type: type as SettingFieldSchema['type'], label: f.label, default: f.default };
     if (typeof f.description === 'string') entry.description = f.description;
+    const before = errors.length;
+    checkFieldExtras(f, where, keys, errors, entry);
+    if (errors.length > before) continue;
     if (type === 'select') {
-      if (!Array.isArray(f.options) || f.options.length === 0 || f.options.some((o) => typeof o !== 'string')) {
-        errors.push(`${where}.options must be a non-empty list of strings`);
-        continue;
-      }
-      entry.options = f.options as string[];
-      if (!entry.options.includes(f.default as string)) {
+      const options = checkOptions(f.options, where, errors);
+      if (!options) continue;
+      entry.options = options;
+      if (!selectValues(entry).includes(f.default as string)) {
         errors.push(`${where}.default must be one of its options`);
         continue;
       }
@@ -268,11 +271,22 @@ function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, 
         errors.push(`${where}.default must be true or false`);
         continue;
       }
-    } else if (type === 'string') {
+    } else if (type === 'string' || type === 'secret') {
       if (typeof f.default !== 'string') {
         errors.push(`${where}.default must be a string`);
         continue;
       }
+    } else if (type === 'list') {
+      if (!Array.isArray(f.default) || f.default.some((v) => typeof v !== 'string')) {
+        errors.push(`${where}.default must be a list of strings`);
+        continue;
+      }
+      const bad = f.default.map((v) => tidyListEntry(entry, v as string)).find((v) => v && listEntryProblem(entry, v));
+      if (bad) {
+        errors.push(`${where}.default has "${bad}", which the field itself would refuse`);
+        continue;
+      }
+      entry.default = listValue(entry, f.default) ?? [];
     } else if (type === 'number') {
       for (const bound of ['min', 'max'] as const) {
         if (f[bound] !== undefined && (typeof f[bound] !== 'number' || !Number.isFinite(f[bound]))) {
@@ -295,20 +309,10 @@ function validateSettingsSchema(raw: unknown, errors: string[]): Record<string, 
   return out;
 }
 
-const CONFIG_FIELD_TYPES = new Set(['string', 'secret', 'boolean', 'number', 'select']);
+const CONFIG_FIELD_TYPES = new Set<string>(FIELD_TYPES);
 
-/** Admin-level setting a plugin declares (`configSchema`); mirrors PluginConfigField. */
-export interface ConfigFieldSchema {
-  type: 'string' | 'secret' | 'boolean' | 'number' | 'select';
-  label: string;
-  description?: string;
-  required?: boolean;
-  default?: unknown;
-  placeholder?: string;
-  options?: { label: string; value: string }[];
-  /** `type: 'string'` only: the admin form shows a full-width text box. */
-  multiline?: boolean;
-}
+/** Admin-level setting a plugin declares (`configSchema`): the same fields as a user setting, `default` optional. */
+export type ConfigFieldSchema = PluginField;
 
 function validateConfigSchema(raw: unknown, errors: string[]): Record<string, ConfigFieldSchema> | undefined {
   if (raw === undefined) return undefined;
@@ -317,6 +321,7 @@ function validateConfigSchema(raw: unknown, errors: string[]): Record<string, Co
     return undefined;
   }
   const out: Record<string, ConfigFieldSchema> = {};
+  const keys = Object.keys(raw as Record<string, unknown>);
   for (const [key, field] of Object.entries(raw as Record<string, unknown>)) {
     const where = `configSchema.${key}`;
     if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)) {
@@ -325,13 +330,18 @@ function validateConfigSchema(raw: unknown, errors: string[]): Record<string, Co
     }
     const f = field as Record<string, unknown> | null;
     if (!f || typeof f !== 'object' || Array.isArray(f) || !CONFIG_FIELD_TYPES.has(f.type as string) || typeof f.label !== 'string') {
-      errors.push(`${where} needs a type (string, secret, boolean, number, select) and a label`);
+      errors.push(`${where} needs a type (string, secret, boolean, number, select, list) and a label`);
       continue;
     }
-    if (f.type === 'select' && (!Array.isArray(f.options) || f.options.some((o) => !o || typeof (o as { value?: unknown }).value !== 'string'))) {
-      errors.push(`${where}.options must be a list of { label, value }`);
-      continue;
+    // Checked, but kept as declared: the admin side has always passed
+    // unknown properties through.
+    const before = errors.length;
+    checkFieldExtras(f, where, keys, errors, {});
+    if (f.type === 'select' && !checkOptions(f.options, where, errors)) continue;
+    if (f.type === 'list' && f.default !== undefined && (!Array.isArray(f.default) || f.default.some((v) => typeof v !== 'string'))) {
+      errors.push(`${where}.default must be a list of strings`);
     }
+    if (errors.length > before) continue;
     out[key] = f as unknown as ConfigFieldSchema;
   }
   return out;
