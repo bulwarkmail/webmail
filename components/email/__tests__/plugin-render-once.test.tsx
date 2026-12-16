@@ -120,6 +120,17 @@ describe('usePluginRenderedBody', () => {
     await waitFor(() => expect(handler).toHaveBeenCalledTimes(3));
   });
 
+  it('runs a render hook that registers after the message opened', async () => {
+    // Another plugin's hook is there first; this one starts late.
+    renderHooks.onRenderEmailBody.register('translate', (async (body: unknown) => body) as never);
+    const { result } = renderHook(() => usePluginRenderedBody(message()));
+    await act(async () => {});
+    expect(result.current.text).toBeNull();
+    const handler = renders();
+    await waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.text).toBe('Decrypted'));
+  });
+
   it('says when the plugin wants external content off', async () => {
     renderHooks.onRenderEmailBody.register('smime', (async () => ({
       html: '<p>Body</p>', text: '', attachments: [], handledBy: 'smime', blockExternalContent: true,

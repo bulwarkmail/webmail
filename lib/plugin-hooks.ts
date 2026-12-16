@@ -9,6 +9,11 @@ import { avatarHandlersChanged } from './plugin-sandbox/avatar-resolve';
 import { linkChecksChanged } from './link-check-changes';
 import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
 
+/** The open message renders again with the render hooks there now (use-plugin-rendered-body). */
+function renderHandlersChanged(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('plugin:rerender-email'));
+}
+
 // ─── Hook budgets ─────────────────────────────────────────────
 
 // onBeforeBlobUpload handlers may ask the user and then push the attachment
@@ -590,7 +595,11 @@ export const renderHooks = {
   // A handler cannot opt out of this — a decrypted newsletter must not leak a
   // read receipt the user asked to suppress (#797) — so plugins do NOT need to
   // reimplement the check themselves.
-  onRenderEmailBody: new HookBus(),
+  //
+  // A plugin that starts after the message opened (a privileged one, with many
+  // plugins starting) would miss it, as the open message renders once: when a
+  // handler comes or goes, the open message renders again.
+  onRenderEmailBody: new HookBus(DEFAULT_TIMEOUT_MS, { onChange: renderHandlersChanged }),
 };
 
 // §7.24 Message-List Tab Hooks (Gmail-style category tabs)

@@ -10,8 +10,9 @@ import { emailHooks } from '../plugin-hooks';
 import type { EmailReadView } from '../plugin-types';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { pluginHasPermission } from './permissions';
-import { messageAsks, surfaceId, surfaceLink, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { surfaceId, surfaceLink, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
+import { AskRounds } from './ask-rounds';
 
 /** The blocks of the details panel a group may go under. */
 export const DETAIL_CATEGORIES = ['recipients_routing', 'authentication_security', 'identifiers_threading', 'message_properties', 'mailing_list'] as const;
@@ -88,7 +89,6 @@ export function checkDetailGroups(value: unknown): DetailGroup[] {
 
 const answers = new Map<string, Map<string, DetailGroup[]>>();
 const snapshots = new Map<string, readonly DrawnDetailGroup[]>();
-const asks = messageAsks();
 const listeners = new Set<() => void>();
 const EMPTY: readonly DrawnDetailGroup[] = Object.freeze([]);
 
@@ -148,20 +148,16 @@ function remember(key: string, pluginId: string, groups: DetailGroup[]): void {
   changed(key);
 }
 
-/**
- * Ask the plugins for the rows of one message's details; each answer is drawn
- * as it comes. An ask while one runs goes out after it, with the newer view
- * (the headers arrived).
- */
+/** Ask the plugins for the rows of one message's details; each answer is drawn as it comes. */
 export function askDetailRows(key: string, view: () => EmailReadView): void {
-  if (emailHooks.onEmailDetailRows.size === 0) return;
-  asks.ask(key, () => emailHooks.onEmailDetailRows.collect([] as DetailGroup[], { email: view() }).map(({ pluginId, answer }) =>
-    answer.then((given) => {
-      const entry = getActive(pluginId);
-      // Drawn in the details panel, as the email-details-section slot is.
-      if (given && entry && pluginHasPermission(entry.plugin, 'ui:email-details')) remember(key, pluginId, checkDetailGroups(given.value));
-    })));
+  rounds.ask(key, view);
 }
+
+const rounds = new AskRounds(emailHooks.onEmailDetailRows, (key, pluginId, given) => {
+  const entry = getActive(pluginId);
+  // Drawn in the details panel, as the email-details-section slot is.
+  if (given && entry && pluginHasPermission(entry.plugin, 'ui:email-details')) remember(key, pluginId, checkDetailGroups(given.value));
+});
 
 let watching = false;
 /**
@@ -186,5 +182,5 @@ function watchRunning(): void {
 export function resetDetailRows(): void {
   answers.clear();
   snapshots.clear();
-  asks.clear();
+  rounds.clear();
 }

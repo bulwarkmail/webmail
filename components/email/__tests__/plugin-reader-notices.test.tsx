@@ -157,4 +157,26 @@ describe('reader notices: asked per message, drawn by the host', () => {
     expect(screen.getByText('Sent at 23:40 their time')).toBeTruthy();
     d.dispose();
   });
+
+  it('asks a plugin that started while an answer was on its way once that answer is in', async () => {
+    activate('p1', ['email:read', 'ui:email-banner']);
+    activate('p2', ['email:read', 'ui:email-banner']);
+    let answerSlow: (v: unknown) => void = () => {};
+    const slow = vi.fn(() => new Promise((r) => { answerSlow = r; }));
+    const d1 = emailHooks.onReaderNotices.register('p1', slow);
+    const key = readerMessageKey('m1');
+    askReaderNotices(key, () => emailToReadView(email));
+    // p2 starts while p1 still thinks; the reader asks again.
+    const late = vi.fn(() => [{ id: 'parcel', title: 'Parcel on its way' }]);
+    const d2 = emailHooks.onReaderNotices.register('p2', late);
+    askReaderNotices(key, () => emailToReadView(email));
+    await flush();
+    expect(late).not.toHaveBeenCalled();
+    answerSlow([{ id: 'slow', title: 'Slow one' }]);
+    await flush();
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(readerNoticesFor(key).map((n) => n.title)).toEqual(['Slow one', 'Parcel on its way']);
+    d1.dispose();
+    d2.dispose();
+  });
 });

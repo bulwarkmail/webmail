@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { emailSummary } from '@/lib/plugin-projection';
@@ -32,6 +33,7 @@ const serverEmails: Record<string, Email> = {
   sent: makeEmail('sent', { mailboxIds: { sent: true } }),
   movedIn: makeEmail('movedIn'),
   old: makeEmail('old'),
+  inTab: makeEmail('inTab'),
 };
 
 let client: IJMAPClient;
@@ -119,6 +121,34 @@ describe('onNewEmailReceived', () => {
     await settle();
 
     expect(received).not.toHaveBeenCalled();
+  });
+
+  it('reports the first new mail after loading a category tab, which the list itself cannot delta-sync', async () => {
+    const tabs = useMessageListTabsStore.getState();
+    useMessageListTabsStore.setState({ getCategoryFilter: () => ({ hasKeyword: '$category_primary' }) } as never);
+    try {
+      const received = vi.fn();
+      emailHooks.onNewEmailReceived.register('t', received);
+      useAuthStore.setState({ activeAccountId: 'tabs' } as never);
+      const tabsClient = { ...client, getAccountId: () => 'tabs', keepsServerTextOrder: () => true } as unknown as IJMAPClient;
+      vi.mocked(client.getEmails).mockResolvedValue({ emails: [], hasMore: false, total: 0, state: 't0' } as never);
+      await useEmailStore.getState().fetchEmails(tabsClient, 'inbox');
+      expect(useEmailStore.getState().emailListSync).toBeNull();
+      vi.mocked(client.getEmailChanges!).mockResolvedValue({
+        oldState: 't0', newState: 't1', hasMoreChanges: false,
+        created: ['inTab'], updated: [], destroyed: [], updatedProperties: null,
+      });
+
+      await useEmailStore.getState().handleStateChange(
+        { '@type': 'StateChange', changed: { tabs: { Email: 't1' } } } as StateChange, tabsClient,
+      );
+      await settle();
+
+      expect(client.getEmailChanges).toHaveBeenCalledWith('t0', undefined, expect.any(Number));
+      expect(received).toHaveBeenCalledWith(emailSummary(serverEmails.inTab));
+    } finally {
+      useMessageListTabsStore.setState({ getCategoryFilter: tabs.getCategoryFilter } as never);
+    }
   });
 });
 

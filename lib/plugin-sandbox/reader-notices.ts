@@ -21,8 +21,9 @@ import type { EmailReadView } from '../plugin-types';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { pluginHasPermission } from './permissions';
 import { runPluginAction } from './actions';
-import { messageAsks, pluginGone, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
+import { AskRounds } from './ask-rounds';
 
 export interface ReaderNoticeAction {
   id: string;
@@ -125,7 +126,6 @@ export function readerMessageKey(emailId: string, accountId?: string | null): st
 const answers = new Map<string, Map<string, PluginReaderNotice[]>>();
 const dismissed = new Set<string>();
 const snapshots = new Map<string, readonly DrawnReaderNotice[]>();
-const asks = messageAsks();
 const listeners = new Set<() => void>();
 /** Plugins that gave notices through the API (they count as using the surface). */
 const apiUsers = new Set<string>();
@@ -221,22 +221,19 @@ export function readerNoticesFor(key: string): readonly DrawnReaderNotice[] {
 /**
  * Ask the plugins for one message's notices. Each answer is drawn as it
  * comes; a plugin that throws or runs out of time keeps its last answer.
- * Nothing when no plugin listens. While the message is being asked, the new
- * ask waits for that one and then goes out with the message as it is then:
- * on a phone the reader asks first with the list's copy of the message and
- * again a moment later with its headers and body, which the plugins need.
+ * Nothing when no plugin listens. While the message is being asked, a plugin
+ * that started since is asked once that round is over.
  */
 export function askReaderNotices(key: string, view: () => EmailReadView): void {
-  if (emailHooks.onReaderNotices.size === 0) return;
-  asks.ask(key, () => emailHooks.onReaderNotices.collect([] as PluginReaderNotice[], { email: view() }).map(({ pluginId, answer }) =>
-    answer.then((given) => {
-      if (given && mayDraw(pluginId)) {
-        let notices: PluginReaderNotice[] = [];
-        try { notices = checkReaderNotices(given.value); } catch { /* not a list: none */ }
-        remember(key, pluginId, notices);
-      }
-    })));
+  rounds.ask(key, view);
 }
+
+const rounds = new AskRounds(emailHooks.onReaderNotices, (key, pluginId, given) => {
+  if (!given || !mayDraw(pluginId)) return;
+  let notices: PluginReaderNotice[] = [];
+  try { notices = checkReaderNotices(given.value); } catch { /* not a list: none */ }
+  remember(key, pluginId, notices);
+});
 
 /** `api.ui.setReaderNotices(email, notices)`: replace what the plugin shows for one message. */
 export function setReaderNotices(pluginId: string, email: unknown, notices: unknown): void {
@@ -290,7 +287,6 @@ export function clearPluginReaderNotices(pluginId: string): void {
 }
 
 let watching = false;
-const seenRunning = new Set<string>();
 /**
  * A plugin that is no longer running takes its notices with it. Subscribed
  * when the first notices come in, so importing this module does not reach
@@ -302,8 +298,7 @@ function watchRunning(): void {
   subscribeActive(() => {
     const gone = new Set<string>();
     for (const perPlugin of answers.values()) for (const id of perPlugin.keys()) if (!getActive(id)) gone.add(id);
-    // A plugin that gave notices in activate(), before it counts as running, keeps them.
-    for (const id of apiUsers) if (pluginGone(id, !!getActive(id), seenRunning)) gone.add(id);
+    for (const id of apiUsers) if (!getActive(id)) gone.add(id);
     for (const id of gone) clearPluginReaderNotices(id);
     // Names and running state are read when drawn.
     if (gone.size === 0 && answers.size > 0) changed();
@@ -315,7 +310,6 @@ export function resetReaderNotices(): void {
   answers.clear();
   dismissed.clear();
   snapshots.clear();
-  asks.clear();
+  rounds.clear();
   apiUsers.clear();
-  seenRunning.clear();
 }

@@ -4,8 +4,9 @@ import type { Email } from '@/lib/jmap/types';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { register as registerActive, deregister as deregisterActive } from '@/lib/plugin-sandbox/registry';
-import { checkDetailGroups, detailGroupsFor, resetDetailRows } from '@/lib/plugin-sandbox/detail-rows';
+import { askDetailRows, checkDetailGroups, detailGroupsFor, resetDetailRows } from '@/lib/plugin-sandbox/detail-rows';
 import { readerMessageKey } from '@/lib/plugin-sandbox/reader-notices';
+import { emailToReadView } from '@/lib/plugin-projection';
 
 vi.mock('@/components/plugins/plugin-slot', () => ({ PluginSlot: () => null }));
 vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => [] }));
@@ -80,6 +81,26 @@ describe('message detail rows from plugins', () => {
     expect(screen.getByText('BAYES_99').closest('dd')!.className).toContain('font-mono');
     expect(screen.queryByText('hidden')).toBeNull();
     expect(detailGroupsFor(readerMessageKey('m1'))).toHaveLength(2);
+    d1.dispose();
+    d2.dispose();
+  });
+
+  it('asks a plugin that started while another still answered once that answer is in', async () => {
+    activate('other', ['email:read', 'ui:email-details']);
+    activate('spam', ['email:read', 'ui:email-details']);
+    let answerSlow: (v: unknown) => void = () => {};
+    const d1 = emailHooks.onEmailDetailRows.register('other', () => new Promise((r) => { answerSlow = r; }));
+    const key = readerMessageKey('m1');
+    askDetailRows(key, () => emailToReadView(email));
+    const late = vi.fn(() => [{ id: 'score', category: 'authentication_security', rows: [{ label: 'Verdict', value: 'Spam' }] }]);
+    const d2 = emailHooks.onEmailDetailRows.register('spam', late);
+    askDetailRows(key, () => emailToReadView(email));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(late).not.toHaveBeenCalled();
+    answerSlow([]);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(detailGroupsFor(key).map((g) => g.id)).toEqual(['score']);
     d1.dispose();
     d2.dispose();
   });
