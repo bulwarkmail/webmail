@@ -157,7 +157,7 @@ describe('the menu message from a frame', () => {
         { id: 'a', kind: 'item', label: 'Same id again' },
         { id: 'c', kind: 'item' },
       ],
-    }), 900, 40) as { rect: { left: number; top: number; bottom: number; width: number }; items: Record<string, unknown>[] };
+    }), 900, 40) as unknown as { rect: { left: number; top: number; bottom: number; width: number }; items: Record<string, unknown>[] };
     expect(clean.rect).toEqual({ left: 0, top: 0, bottom: 40, width: 900, height: 40 });
     expect(clean.items).toEqual([
       { id: 'a', kind: 'item', label: 'Line one two', hint: 'x'.repeat(200) },

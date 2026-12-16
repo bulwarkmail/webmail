@@ -95,7 +95,7 @@ describe('translate route provider and limits', () => {
   });
 
   function calledHosts(): string[] {
-    return fetchSpy.mock.calls.map((c) => new URL(String(c[0])).host);
+    return fetchSpy.mock.calls.map((c: unknown[]) => new URL(String(c[0])).host);
   }
 
   it('uses the administrator\'s provider, not the one the plugin names', async () => {
