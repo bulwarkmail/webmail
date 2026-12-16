@@ -5,9 +5,9 @@ import type { useTranslations } from "next-intl";
 import type { TagScope } from "@/hooks/use-account-tags";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { Button } from "@/components/ui/button";
-import { ContextMenu, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { ContextMenu } from "@/components/ui/context-menu";
 import type { useContextMenu } from "@/hooks/use-context-menu";
-import { PluginActions, type useMessageActionTarget } from "@/components/plugins/plugin-actions";
+import { PluginActions, PluginMenuSection, type useMessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { cn } from "@/lib/cn";
 import { planToHide, toolbarHideOrder } from "@/lib/toolbar-overflow";
@@ -919,18 +919,14 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
               onMoveToMailbox={onMoveToMailbox}
               onSetTag={onSetTag ? (tagId) => onSetTag(email.id, tagId) : undefined}
               pluginEntries={readerMenuPluginKeys.size > 0 ? (
-                <>
-                  <ContextMenuSeparator />
-                  <PluginActions
-                    surface="reader-actions"
-                    variant="menu"
-                    context={readerActionContext}
-                    target={readerActionTarget}
-                    mailboxRole={currentMailboxRole ?? null}
-                    only={readerMenuPluginKeys}
-                    onRan={closeReaderMenu}
-                  />
-                </>
+                <PluginMenuSection
+                  surface="reader-actions"
+                  context={readerActionContext}
+                  target={readerActionTarget}
+                  mailboxRole={currentMailboxRole ?? null}
+                  only={readerMenuPluginKeys}
+                  onRan={closeReaderMenu}
+                />
               ) : undefined}
             />
           )}
