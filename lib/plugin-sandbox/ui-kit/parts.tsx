@@ -10,7 +10,7 @@ import * as React from 'react';
 import { cn } from '@/lib/cn';
 import { Button as AppButton } from '@/components/ui/button';
 import { TagInput as AppTagInput } from '@/components/ui/tag-input';
-import { ChevronDown, Loader2, Send } from '@/components/icons';
+import { ChevronDown, Loader2, Send, Stop } from '@/components/icons';
 import { Icon } from './components';
 import { kitString } from './kit-strings';
 
@@ -232,11 +232,18 @@ export function FileButton({ onFiles, accept, multiple = false, children, icon =
 
 // ─── Chat ──────────────────────────────────────────────────────
 
+/** Attributes a ChatInput passes on to its text field (a suggestion list's aria, a tooltip, a test id). */
+const CHAT_FIELD_ATTR = /^(aria-[a-z]+|data-[\w-]+|title|id|role)$/;
+
 /**
- * A message box for a chat: it grows with the text up to `maxRows`, Enter
- * sends (Shift+Enter starts a new line), the send button sits at its end.
- * Drawn as the reader's quick reply box. `busy` shows the button spinning
- * and keeps the text from being sent again.
+ * A message box for a chat: it grows with the text up to `maxRows` (an
+ * empty box as high as its placeholder needs), Enter sends (Shift+Enter
+ * starts a new line), the send button sits at its end. Drawn as the
+ * reader's quick reply box. `busy` shows the button spinning and keeps the
+ * text from being sent again; with `onStop` the button is a Stop button
+ * while busy. `onKeyDown` sees each key first: a key it prevents (an entry
+ * picked from the plugin's suggestion list) doesn't send. `fieldProps`
+ * passes aria, data, title, id and role attributes to the text field.
  */
 export const ChatInput = React.forwardRef<HTMLTextAreaElement, {
   value: string;
@@ -253,14 +260,25 @@ export const ChatInput = React.forwardRef<HTMLTextAreaElement, {
   label?: string;
   /** More buttons before the send button. */
   actions?: React.ReactNode;
-}>(function ChatInput({ value, onChange, onSend, placeholder, sendLabel, busy = false, disabled = false, maxRows = 8, autoFocus, label, actions }, ref) {
+  /** While busy, the send button stops what runs (a streaming answer). */
+  onStop?: () => void;
+  /** The stop button's name; "Stop" in the app language by default. */
+  stopLabel?: string;
+  /** Called for every key before the box handles it; preventDefault() keeps Enter from sending. */
+  onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onFocus?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
+  /** aria-*, data-*, title, id and role for the text field; anything else is left out. */
+  fieldProps?: Record<string, string | number | boolean | undefined>;
+}>(function ChatInput({ value, onChange, onSend, placeholder, sendLabel, busy = false, disabled = false, maxRows = 8, autoFocus, label, actions, onStop, stopLabel, onKeyDown, onFocus, onBlur, fieldProps }, ref) {
   const localRef = React.useRef<HTMLTextAreaElement | null>(null);
   const setRefs = (el: HTMLTextAreaElement | null) => {
     localRef.current = el;
     if (typeof ref === 'function') ref(el);
     else if (ref) ref.current = el;
   };
-  // Grow with the text: one line high when empty, scrolling past maxRows.
+  // Grow with the text: as high as the placeholder while empty (a long one
+  // in a narrow panel wraps instead of being cut), scrolling past maxRows.
   React.useLayoutEffect(() => {
     const el = localRef.current;
     if (!el) return;
@@ -268,17 +286,26 @@ export const ChatInput = React.forwardRef<HTMLTextAreaElement, {
     const style = getComputedStyle(el);
     const px = (v: string) => parseFloat(v) || 0;
     const borders = px(style.borderTopWidth) + px(style.borderBottomWidth);
-    // scrollHeight has the padding but not the border.
+    // scrollHeight has the padding but not the border, and not the placeholder.
     const limit = (px(style.lineHeight) || 20) * maxRows + px(style.paddingTop) + px(style.paddingBottom) + borders;
-    const wanted = el.scrollHeight + borders;
+    let wanted = el.scrollHeight + borders;
+    if (!value && placeholder) {
+      el.value = placeholder;
+      wanted = el.scrollHeight + borders;
+      el.value = '';
+    }
     el.style.height = `${Math.min(wanted, limit)}px`;
     el.style.overflowY = wanted > limit ? 'auto' : 'hidden';
-  }, [value, maxRows]);
+  }, [value, maxRows, placeholder]);
   const canSend = !busy && !disabled && value.trim().length > 0;
   const send = () => { if (canSend) onSend(value); };
+  const stopping = busy && !!onStop;
+  const field: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fieldProps ?? {})) if (CHAT_FIELD_ATTR.test(k) && v !== undefined) field[k] = v;
   return (
     <div className="bk flex items-end gap-2">
       <textarea
+        {...field}
         ref={setRefs}
         rows={1}
         value={value}
@@ -288,7 +315,11 @@ export const ChatInput = React.forwardRef<HTMLTextAreaElement, {
         aria-label={label}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
         onKeyDown={(e) => {
+          onKeyDown?.(e);
+          if (e.defaultPrevented) return;
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             send();
@@ -301,18 +332,32 @@ export const ChatInput = React.forwardRef<HTMLTextAreaElement, {
         )}
       />
       {actions}
-      <AppButton
-        type="button"
-        size="icon"
-        onClick={send}
-        disabled={!canSend}
-        aria-busy={busy || undefined}
-        aria-label={sendLabel ?? kitString('send')}
-        title={sendLabel ?? kitString('send')}
-        className="bk flex-shrink-0 rounded-lg"
-      >
-        {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />}
-      </AppButton>
+      {stopping ? (
+        <AppButton
+          type="button"
+          size="icon"
+          variant="outline"
+          onClick={onStop}
+          aria-label={stopLabel ?? kitString('stop')}
+          title={stopLabel ?? kitString('stop')}
+          className="bk flex-shrink-0 rounded-lg"
+        >
+          <Stop className="w-4 h-4" aria-hidden="true" />
+        </AppButton>
+      ) : (
+        <AppButton
+          type="button"
+          size="icon"
+          onClick={send}
+          disabled={!canSend}
+          aria-busy={busy || undefined}
+          aria-label={sendLabel ?? kitString('send')}
+          title={sendLabel ?? kitString('send')}
+          className="bk flex-shrink-0 rounded-lg"
+        >
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Send className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />}
+        </AppButton>
+      )}
     </div>
   );
 });
