@@ -770,6 +770,8 @@ describe('plugins the admin removed', () => {
     localStorage.setItem('plugin:gone:@acct:notes', '"secret"');
     usePluginStore.setState({ plugins: [mockPlugin({ id: 'gone', managed: true })] });
     mocks.apiFetch.mockImplementation(async () => new Response(JSON.stringify({ plugins: [], themes: [] })));
+    // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
+    localStorage.setItem('plugin-gone-seen', JSON.stringify({ gone: Date.now() - 2 * 60_000 }));
 
     await usePluginStore.getState().initializePlugins();
 
@@ -777,6 +779,21 @@ describe('plugins the admin removed', () => {
     expect(localStorage.getItem('plugin:gone:@acct:notes')).toBeNull();
     expect(pluginStorage.deletePreview).toHaveBeenCalledWith('gone');
     expect(forgetSlotOffers).toHaveBeenCalledWith('gone');
+  });
+
+  it('keep everything when only one list lacks them', async () => {
+    resetStore();
+    localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['gone']));
+    localStorage.setItem('plugin:gone:@acct:notes', '"secret"');
+    usePluginStore.setState({ plugins: [mockPlugin({ id: 'gone', managed: true })] });
+    mocks.apiFetch.mockImplementation(async () => new Response(JSON.stringify({ plugins: [], themes: [] })));
+
+    await usePluginStore.getState().initializePlugins();
+
+    expect(usePluginStore.getState().plugins.some((p) => p.id === 'gone')).toBe(true);
+    expect(localStorage.getItem('plugin:gone:@acct:notes')).toBe('"secret"');
+    // Still the server's, for the next list to decide.
+    expect(JSON.parse(localStorage.getItem('server-managed-plugin-ids') ?? '[]')).toContain('gone');
   });
 });
 
