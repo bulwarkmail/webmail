@@ -119,3 +119,15 @@ const SLOT_PURPOSE: Record<string, string> = {
 export function slotPurposeKey(slot: string): string | null {
   return Object.prototype.hasOwnProperty.call(SLOT_PURPOSE, slot) ? SLOT_PURPOSE[slot] : null;
 }
+
+/**
+ * Slots that fill a page or a panel and get the host's layout as props:
+ * deviceType ("mobile" | "tablet" | "desktop") and hostShowsTitle (the
+ * host's own header shows the page's or panel's title, so the plugin's
+ * PageHeader leaves it out).
+ */
+const HOST_LAYOUT_SLOTS: ReadonlySet<string> = new Set(['app-page', 'side-panel', 'app-side-panel', 'email-detail-sidebar', 'composer-sidebar', 'composer-sidebar-right']);
+
+export function getsHostLayout(slot: string): boolean {
+  return HOST_LAYOUT_SLOTS.has(slot);
+}

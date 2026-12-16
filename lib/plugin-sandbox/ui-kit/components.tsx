@@ -16,6 +16,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/cn';
+import { useSlotProps } from './dialog-buttons';
 import { Button as AppButton } from '@/components/ui/button';
 import { Input as AppInput } from '@/components/ui/input';
 import { getFileIconByName, getFolderIcon } from '@/components/files/file-icons';
@@ -929,15 +930,25 @@ export function Page({ flush = false, wide = false, children }: { flush?: boolea
 }
 
 /** The admin pages' header: title, subtitle, actions on the right. */
+/**
+ * A page's or panel's title row. Where the host's own header already shows
+ * the title (the phone's app header over a plugin page, the side panel's
+ * header: the slot's hostShowsTitle prop), the title is left out and only
+ * the description and the actions stay.
+ */
 export function PageHeader({ title, description, actions, icon }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; icon?: string }) {
+  const hostShowsTitle = useSlotProps().hostShowsTitle === true;
+  if (hostShowsTitle && !description && !actions) return null;
   return (
     <div className="bk flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
-          {icon && <Icon name={icon} size="lg" className="text-muted-foreground" />}
-          <span className="min-w-0 truncate">{title}</span>
-        </h1>
-        {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
+        {!hostShowsTitle && (
+          <h1 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
+            {icon && <Icon name={icon} size="lg" className="text-muted-foreground" />}
+            <span className="min-w-0 truncate">{title}</span>
+          </h1>
+        )}
+        {description && <p className={cn("text-sm text-muted-foreground", !hostShowsTitle && "mt-1")}>{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

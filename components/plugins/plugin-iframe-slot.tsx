@@ -35,7 +35,7 @@ import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
 import type { FloatingDropdownOption, FloatingDropdownRect } from '@/lib/plugin-sandbox/protocol';
 import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
-import { isFillableSlot, isInlineSlot, maxSlotHeight, slotPurposeKey } from '@/lib/plugin-sandbox/slot-layout';
+import { getsHostLayout, isFillableSlot, isInlineSlot, maxSlotHeight, slotPurposeKey } from '@/lib/plugin-sandbox/slot-layout';
 import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/list-avoid';
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
@@ -84,6 +84,13 @@ interface Props {
    * per slot and this, and keeps it for the frame until the frame has drawn.
    */
   heightKey?: string;
+  /**
+   * A page or panel slot whose host header shows the page's or panel's title
+   * right above the frame (the phone's app header, a side panel's header):
+   * the plugin gets it as the hostShowsTitle prop and its PageHeader leaves
+   * the title out.
+   */
+  hostShowsTitle?: boolean;
 }
 
 interface FloatingDropdownState {
@@ -325,7 +332,7 @@ export const SHOULD_SHOW_LIMIT_MS = 10_000;
 /** How long a slot frame has to draw before the host says the plugin could not be shown. */
 export const FRAME_READY_LIMIT_MS = 15_000;
 
-function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey }: Props) {
+function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, hostShowsTitle }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
   // The kind of place the frame is in: its size is remembered per kind.
   const deviceType = useUIStore(pluginDeviceType);
@@ -395,10 +402,13 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // What the plugin may see of the surface the slot sits on. Everything the
   // plugin receives (shouldShow context, mount props, updates) goes through
   // this, so a ui:* permission never hands over mail, events or contacts.
+  // A page or a panel also gets the host's layout, which the host sets itself
+  // (slot-layout.ts getsHostLayout).
   const props = useMemo(() => {
     const active = getActivePlugin(pluginId);
-    return active ? slotPropsFor(active.plugin, slot, currentProps ?? {}) : {};
-  }, [pluginId, slot, currentProps]);
+    const seen = active ? slotPropsFor(active.plugin, slot, currentProps ?? {}) : {};
+    return getsHostLayout(slot) ? { ...seen, deviceType, hostShowsTitle: hostShowsTitle === true } : seen;
+  }, [pluginId, slot, currentProps, deviceType, hostShowsTitle]);
 
   // Decide whether to mount based on the plugin's shouldShow (background-side).
   useEffect(() => {

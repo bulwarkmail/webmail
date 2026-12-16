@@ -175,7 +175,7 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
         data-plugin-slot="side-panel"
         className={cn('min-h-0 flex-1', entry.fill ? 'flex flex-col' : 'overflow-y-auto')}
       >
-        <PluginIframeSlot key={entry.pluginId} pluginId={entry.pluginId} slot="side-panel" extraProps={extraProps} fill={entry.fill} />
+        <PluginIframeSlot key={entry.pluginId} pluginId={entry.pluginId} slot="side-panel" extraProps={extraProps} fill={entry.fill} hostShowsTitle />
       </div>
     </>
   );
