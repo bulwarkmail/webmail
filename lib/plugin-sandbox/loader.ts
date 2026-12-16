@@ -29,7 +29,7 @@ import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { isFillableSlot } from './slot-layout';
-import { clearPluginActions, setActionDispatcher } from './actions';
+import { clearPluginActions, dropRememberedActions, restoreRememberedActions, setActionDispatcher, settleRememberedActions } from './actions';
 import { clearPluginCheckers, setCheckerDispatcher } from './checkers';
 import { clearDayLabels } from './day-labels';
 import { clearPrintThemes } from './print-themes';
@@ -347,6 +347,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       tier,
     });
 
+    restoreRememberedActions(plugin.id, plugin.name, hash);
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
       registerActive({ plugin, code, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
@@ -436,6 +437,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     });
 
     storeAccessor?.setPluginStatus(plugin.id, 'running');
+    settleRememberedActions(plugin.id);
 
     // onEmailOpen fires when a message is selected. A plugin that starts
     // while one is already open (page load on a message URL, a plugin turned
@@ -464,6 +466,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       return startSandboxedPlugin(plugin, true);
     }
     const msg = thrownText(err);
+    dropRememberedActions(plugin.id);
     storeAccessor?.setPluginStatus(plugin.id, 'error', msg);
     console.error(`[plugin-sandbox] Failed to load "${plugin.id}":`, err);
     // Tear down the hung/failed iframe so it can't keep posting messages or

@@ -6,6 +6,7 @@
 import { slotSpec } from '../plugin-slot-catalog';
 import { isAllowedPluginCombo } from './shortcuts';
 import { MAIL_ACCOUNT_KINDS, type MailAccountKind } from './account-kind';
+import { ACTIONS_PREFIX } from './host-keys';
 
 export interface PluginAction {
   id: string;
@@ -80,11 +81,21 @@ export interface PluginAction {
    * nothing. Only for plugins with crypto:full or email:raw-send.
    */
   protects?: 'sign' | 'encrypt';
+  /**
+   * The action looks the same whatever happens (no state of the plugin's
+   * own changes it), so the host may draw it from the last start before the
+   * plugin is up. Without it the host infers this: an action with `pressed`,
+   * `checked`, `badge` or `disabled` waits for the plugin. Actions with
+   * `hasBadge` or `notBadge` always wait, since the badges come from the plugin.
+   */
+  static?: boolean;
 }
 
 export interface RegisteredAction extends PluginAction {
   pluginId: string;
   pluginName: string;
+  /** Drawn from the last start; the plugin isn't up yet. */
+  remembered?: boolean;
 }
 
 export const MAX_ACTIONS_PER_SURFACE = 8;
@@ -158,6 +169,10 @@ export function checkActions(value: unknown): PluginAction[] {
       out[field] = a[field] as string;
     }
     if (a.danger !== undefined) out.danger = a.danger === true;
+    if (a.static !== undefined) {
+      if (typeof a.static !== 'boolean') throw new Error(`actions[${i}].static must be true or false`);
+      out.static = a.static;
+    }
     if (a.checked !== undefined) {
       if (typeof a.checked !== 'boolean') throw new Error(`actions[${i}].checked must be true or false`);
       out.checked = a.checked;
@@ -311,6 +326,9 @@ export function setPluginActions(pluginId: string, pluginName: string, surface: 
   }
   if (actions.length === 0) surfaces.delete(surface);
   else surfaces.set(surface, actions.map((a) => ({ ...a, pluginId, pluginName })));
+  // The plugin's own list replaces what was drawn from the last start.
+  rememberedSurfaces.get(pluginId)?.delete(surface);
+  scheduleRemember(pluginId);
   changed();
 }
 
@@ -323,21 +341,198 @@ export function clearPluginActions(pluginId: string): void {
       any = true;
     }
   }
+  rememberedSurfaces.delete(pluginId);
+  bundleHashes.delete(pluginId);
+  live.delete(pluginId);
+  // A click waiting for this plugin won't be delivered.
+  releaseWaiters(pluginId, false);
   if (any) changed();
 }
 
 /**
+ * Whether a remembered action may be drawn before its plugin is up: only
+ * when nothing the plugin decides at run time changes it (see `static`).
+ */
+export function isStaticAction(action: PluginAction): boolean {
+  if (action.hasBadge || action.notBadge) return false;
+  if (action.static !== undefined) return action.static;
+  return action.pressed === undefined && action.checked === undefined && !action.badge && !action.disabled;
+}
+
+/**
  * The actions on a surface, in order. The same array is returned until
- * something changes, so it can feed useSyncExternalStore.
+ * something changes, so it can feed useSyncExternalStore. Remembered
+ * actions whose look depends on the plugin wait until it is up.
  */
 export function actionsFor(surface: string): RegisteredAction[] {
   const cached = snapshots.get(surface);
   if (cached) return cached;
   const out: RegisteredAction[] = [];
-  for (const surfaces of registry.values()) out.push(...(surfaces.get(surface) ?? []));
+  for (const surfaces of registry.values()) {
+    for (const action of surfaces.get(surface) ?? []) {
+      if (!action.remembered || isStaticAction(action)) out.push(action);
+    }
+  }
   out.sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label));
   snapshots.set(surface, out);
   return out;
+}
+
+// ─── Remembered actions ───────────────────────────────────────
+
+// A plugin's buttons exist only once its background frame has booted and
+// activate() has called setActions, a second or more after the toolbar
+// around them. The last list per surface is kept per bundle hash, as the
+// slot offers are (loader.ts), and a start with the same verified bundle
+// draws it at once; the plugin's own setActions replaces it, and what it
+// doesn't set again by the time it is up goes. The record holds what the
+// plugin sent through setActions, checked again when it is read.
+
+/** The bundle hash each started plugin runs; set by the loader before the plugin boots. */
+const bundleHashes = new Map<string, string>();
+/** Plugins whose background frame is up (activate() returned). */
+const live = new Set<string>();
+/** Per plugin, the surfaces still drawn from the last start. */
+const rememberedSurfaces = new Map<string, Set<string>>();
+const pendingWrites = new Set<string>();
+
+function readRemembered(pluginId: string): { hash: string; surfaces: Record<string, unknown> } | null {
+  try {
+    const raw = localStorage.getItem(ACTIONS_PREFIX + pluginId);
+    if (!raw) return null;
+    const rec = JSON.parse(raw) as { hash?: unknown; surfaces?: unknown };
+    if (typeof rec.hash !== 'string' || !rec.surfaces || typeof rec.surfaces !== 'object' || Array.isArray(rec.surfaces)) return null;
+    return { hash: rec.hash, surfaces: rec.surfaces as Record<string, unknown> };
+  } catch {
+    return null;
+  }
+}
+
+/** Write a plugin's lists once per task: badge counts can change many times in a row. */
+function scheduleRemember(pluginId: string): void {
+  if (!bundleHashes.has(pluginId) || pendingWrites.has(pluginId)) return;
+  pendingWrites.add(pluginId);
+  queueMicrotask(() => {
+    pendingWrites.delete(pluginId);
+    const hash = bundleHashes.get(pluginId);
+    if (!hash) return;
+    const surfaces: Record<string, PluginAction[]> = {};
+    for (const [surface, actions] of registry.get(pluginId) ?? []) {
+      surfaces[surface] = actions.map(({ pluginId: _p, pluginName: _n, remembered: _r, ...action }) => action);
+    }
+    try {
+      if (Object.keys(surfaces).length === 0) localStorage.removeItem(ACTIONS_PREFIX + pluginId);
+      else localStorage.setItem(ACTIONS_PREFIX + pluginId, JSON.stringify({ hash, surfaces }));
+    } catch {
+      // Storage blocked or full: the next start waits for the plugin.
+    }
+  });
+}
+
+/**
+ * A plugin starts with the bundle of this hash: draw the actions it set last
+ * time with the same bundle. A record of another bundle is dropped.
+ */
+export function restoreRememberedActions(pluginId: string, pluginName: string, hash: string): void {
+  bundleHashes.set(pluginId, hash);
+  live.delete(pluginId);
+  const rec = readRemembered(pluginId);
+  if (!rec) return;
+  if (rec.hash !== hash) {
+    forgetRememberedActions(pluginId);
+    return;
+  }
+  let surfaces = registry.get(pluginId);
+  const restored = new Set<string>();
+  for (const [surface, list] of Object.entries(rec.surfaces)) {
+    if (!isActionSurface(surface)) continue;
+    let actions: PluginAction[];
+    try { actions = checkActions(list); } catch { continue; }
+    if (actions.length === 0 || surfaces?.has(surface)) continue;
+    if (!surfaces) {
+      surfaces = new Map();
+      registry.set(pluginId, surfaces);
+    }
+    surfaces.set(surface, actions.map((a) => ({ ...a, pluginId, pluginName, remembered: true })));
+    restored.add(surface);
+  }
+  if (restored.size === 0) return;
+  rememberedSurfaces.set(pluginId, restored);
+  changed();
+}
+
+/**
+ * The plugin is up: what it didn't set again goes, and clicks that waited
+ * for it are delivered.
+ */
+export function settleRememberedActions(pluginId: string): void {
+  live.add(pluginId);
+  const left = rememberedSurfaces.get(pluginId);
+  rememberedSurfaces.delete(pluginId);
+  const surfaces = registry.get(pluginId);
+  if (left && left.size > 0 && surfaces) {
+    for (const surface of left) surfaces.delete(surface);
+    scheduleRemember(pluginId);
+    changed();
+  }
+  releaseWaiters(pluginId, true);
+}
+
+/** The plugin failed to start: its remembered actions come down and aren't drawn next time. */
+export function dropRememberedActions(pluginId: string): void {
+  clearPluginActions(pluginId);
+  forgetRememberedActions(pluginId);
+}
+
+/** Forget what a plugin set last time (it was removed, or its bundle changed). */
+export function forgetRememberedActions(pluginId: string): void {
+  try { localStorage.removeItem(ACTIONS_PREFIX + pluginId); } catch { /* ignore */ }
+}
+
+// ─── Clicks before the plugin is up ───────────────────────────
+
+/** How long a click on a remembered action waits for its plugin. */
+export const ACTION_WAIT_MS = 15_000;
+
+/** A click couldn't reach the plugin: it didn't come up in time, failed, or dropped the action. */
+export class ActionNotReadyError extends Error {
+  constructor(readonly pluginId: string, readonly pluginName: string) {
+    super(`${pluginName} isn't ready`);
+    this.name = 'ActionNotReadyError';
+  }
+}
+
+const waiters = new Map<string, Set<(up: boolean) => void>>();
+
+function releaseWaiters(pluginId: string, up: boolean): void {
+  const set = waiters.get(pluginId);
+  if (!set) return;
+  waiters.delete(pluginId);
+  for (const resolve of set) resolve(up);
+}
+
+/** Resolves true once the plugin is up, false when it fails or takes longer than `ms`. */
+function waitForPlugin(pluginId: string, ms: number): Promise<boolean> {
+  if (live.has(pluginId)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let set = waiters.get(pluginId);
+    if (!set) {
+      set = new Set();
+      waiters.set(pluginId, set);
+    }
+    const done = (up: boolean) => {
+      clearTimeout(timer);
+      set!.delete(done);
+      resolve(up);
+    };
+    const timer = setTimeout(() => done(false), ms);
+    set.add(done);
+  });
+}
+
+/** Whether the plugin is starting: its actions may come from the last start, and clicks wait. */
+export function isPluginStarting(pluginId: string): boolean {
+  return bundleHashes.has(pluginId) && !live.has(pluginId);
 }
 
 /** An action's badge as drawn: "99+" past two digits, like the other badges. */
@@ -396,6 +591,10 @@ export function actionApplies(action: PluginAction, ctx: ActionFilter): boolean 
 export function resetActions(): void {
   registry.clear();
   composerStates.clear();
+  rememberedSurfaces.clear();
+  bundleHashes.clear();
+  live.clear();
+  for (const id of [...waiters.keys()]) releaseWaiters(id, false);
   changed();
 }
 
@@ -414,7 +613,18 @@ export function setActionDispatcher(next: ActionDispatcher | null): void {
   dispatcher = next;
 }
 
+/**
+ * A click on one of a plugin's actions. While the plugin is still starting
+ * (the button came from the last start) the click waits for it, at most
+ * ACTION_WAIT_MS, and is then delivered if the plugin still offers the
+ * action; otherwise it rejects with ActionNotReadyError.
+ */
 export async function runAction(action: RegisteredAction, surface: string, context: Record<string, unknown>): Promise<void> {
+  if (isPluginStarting(action.pluginId)) {
+    const up = await waitForPlugin(action.pluginId, ACTION_WAIT_MS);
+    const still = up && (registry.get(action.pluginId)?.get(surface) ?? []).some((a) => a.id === action.id && !a.remembered);
+    if (!still) throw new ActionNotReadyError(action.pluginId, action.pluginName);
+  }
   await runPluginAction(action.pluginId, surface, action.id, context);
 }
 
