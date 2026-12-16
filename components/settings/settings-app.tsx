@@ -48,6 +48,7 @@ import { DesktopFilesSettings } from '@/components/settings/desktop-files-settin
 import { useFilesSyncStore } from '@/stores/files-sync-store';
 import { ContactsSettings } from '@/components/settings/contacts-settings';
 import { AddonsSettings } from '@/components/settings/addons-settings';
+import { PluginSettingsPage } from '@/components/settings/plugins-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { DelegatesSettings } from '@/components/settings/delegates/delegates-settings';
 import { RecoverDeletedSettings } from '@/components/settings/recover-deleted-settings';
@@ -56,7 +57,7 @@ import { RECOVERY_SETTINGS_TAB } from '@/lib/recovery/archived-items';
 import { useRestriction } from '@/hooks/use-restriction';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { offersForSlot as pluginOffersForSlot, subscribe as pluginRegistrySubscribe, get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
-import { pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
+import { lookup as pluginLookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
 import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
@@ -135,6 +136,8 @@ interface TabDef {
   group: TabGroup;
   /** Indented under the entry before it (plugin pages under Add-ons). */
   sub?: boolean;
+  /** Listed only while it is open: a plugin's page, reached from Add-ons or a search result. */
+  hidden?: boolean;
 }
 
 // Shared with the boot skeleton, which draws the same nav before any script runs.
@@ -332,7 +335,8 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const locale = useLocale();
   const pluginTabLabel = (pluginId: string): string => {
     const active = getActivePlugin(pluginId);
-    return (active && pluginName(active.plugin, locale)) || pluginId;
+    const installed = active?.plugin ?? usePluginStore.getState().plugins.find((p) => p.id === pluginId);
+    return (installed && pluginName(installed, locale)) || pluginId;
   };
   // Consume the one-shot deep-link key so a section gear only steers this one
   // open, never the persisted default for future Settings-button clicks.
@@ -429,22 +433,25 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ].join(' ').toLowerCase();
     }
     if (installedPlugins.length) {
+      // A plugin's texts as its page shows them: in the app's language when its locales have them.
+      const tr = (p: (typeof installedPlugins)[number], text: string | undefined) => (text && p.locales ? pluginLookup(p.locales, locale, text) ?? text : text ?? '');
       const haystackText = installedPlugins.map((p) => {
         const fieldText = p.settingsSchema
           ? Object.values(p.settingsSchema)
-              .map((s) => `${s.label} ${s.description ?? ''}`)
+              .map((s) => `${tr(p, s.label)} ${tr(p, s.description)}`)
               .join(' ')
           : '';
-        return `${p.name} ${p.description} ${p.author} ${fieldText}`;
+        return `${pluginName(p, locale)} ${tr(p, p.description)} ${p.author} ${fieldText}`;
       }).join(' ');
       haystacks.addons = `${haystacks.addons ?? ''} ${haystackText}`.toLowerCase();
       const pluginSubs: SubResult[] = installedPlugins.flatMap((p) => {
-        const items: SubResult[] = [{ label: p.name, description: p.description, keywords: p.author }];
+        // Each opens the plugin's page, where its name heads the page and its fields are rows.
+        const items: SubResult[] = [{ label: pluginName(p, locale), description: tr(p, p.description), keywords: p.author, pluginId: p.id }];
         if (p.settingsSchema) {
           for (const schema of Object.values(p.settingsSchema)) {
             items.push({
-              label: schema.label,
-              description: schema.description,
+              label: tr(p, schema.label),
+              description: tr(p, schema.description) || undefined,
               pluginId: p.id,
             });
           }
@@ -471,7 +478,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, messagePopouts, calendarShown, locale]);
 
   // Sidebar resize state
   const sidebarPane = usePaneWidth('settings-sidebar-width', { initial: 256, min: 180, max: 400 });
@@ -581,17 +588,6 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     if (pendingHighlight.tab !== activeTab) return;
     if (typeof window === 'undefined') return;
 
-    // For plugin-setting sub-results, ask the plugins tab to expand the
-    // matching card so the field becomes part of the DOM. Dispatched here
-    // (not in the click handler) because PluginsSettings only mounts after
-    // the tab switches, and its listener registers in its own useEffect -
-    // child effects run before parent effects, so by the time we get here
-    // the listener is guaranteed to be in place.
-    if (pendingHighlight.pluginId) {
-      window.dispatchEvent(
-        new CustomEvent('settings-plugin-expand', { detail: { pluginId: pendingHighlight.pluginId } })
-      );
-    }
     // Collapsed lists (the theme gallery) open when the result is inside them,
     // and an advanced row shows by itself, the Advanced switch left as it is
     // (settings-p3-7). Only a row known to be advanced: any other stays as it is.
@@ -786,6 +782,18 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       group: 'apps',
       sub: true,
     })),
+    // Every other installed plugin has a page too (its settings, details and
+    // Remove), opened from its row on Add-ons; it shows in the list while open.
+    ...(isFeatureEnabled('pluginsEnabled') ? installedPlugins : [])
+      .filter((plugin) => !pluginPageIds.has(plugin.id) && !pluginSectionIds.has(plugin.id))
+      .map((plugin): TabDef => ({
+        id: `plugin:${plugin.id}` as PluginTabId,
+        label: pluginName(plugin, locale),
+        icon: Puzzle,
+        group: 'apps',
+        sub: true,
+        hidden: true,
+      })),
 
     // After a rule at the end, with no heading.
     { id: 'backup', label: tRoot(settingsTabLabelKey('backup')), icon: tabIcons.backup, group: 'bottom' },
@@ -818,8 +826,9 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // Troubleshooting is in the list only with "Show advanced settings" on, while
   // it is open, or when a search finds it: its rows are for when something
   // goes wrong, and a result or link still opens them.
-  const listedTabs = visibleTabs.filter((tab) => !ADVANCED_ONLY_TABS.has(tab.id as Tab)
-    || showAdvancedSettings || !!trimmedQuery || tab.id === activeTab);
+  const listedTabs = visibleTabs.filter((tab) => (!ADVANCED_ONLY_TABS.has(tab.id as Tab)
+    || showAdvancedSettings || !!trimmedQuery || tab.id === activeTab)
+    && (!tab.hidden || tab.id === activeTab));
 
   // Group tabs by category. Only Mail and Apps carry a heading.
   const groupedTabs = tabGroupOrder
@@ -895,7 +904,11 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     }
   };
 
-  const handleSubResultSelect = (tabId: SettingsTabId, sub: SubResult) => {
+  const handleSubResultSelect = (resultTab: SettingsTabId, sub: SubResult) => {
+    // A plugin's name or setting opens the plugin's page.
+    const tabId: SettingsTabId = sub.pluginId
+      ? (pluginPageIds.has(sub.pluginId) ? `${PLUGIN_PAGE_PREFIX}${sub.pluginId}` as PluginPageTabId : `plugin:${sub.pluginId}` as PluginTabId)
+      : resultTab;
     handleTabSelect(tabId);
     setPendingHighlight({ tab: tabId, label: sub.label, pluginId: sub.pluginId, advanced: sub.advanced });
   };
@@ -994,26 +1007,17 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       {effectiveActiveTab === 'desktop' && <DesktopAppSettings />}
       {effectiveActiveTab === 'troubleshooting' && <TroubleshootingSettings />}
       {effectiveActiveTab === 'about' && <AboutSettings />}
+      {/* A plugin's page: its switch, its settings and its own settings section. */}
       {effectiveActiveTab.startsWith('plugin:') && (
-        <PluginIframeSlot
-          key={effectiveActiveTab}
-          pluginId={effectiveActiveTab.slice('plugin:'.length)}
-          slot="settings-section"
-        />
+        <PluginSettingsPage key={effectiveActiveTab} pluginId={effectiveActiveTab.slice('plugin:'.length)} />
       )}
       {effectiveActiveTab.startsWith(PLUGIN_PAGE_PREFIX) && (
         <>
-          {/* The plugin's settings-section, on its page rather than as a
-              second entry with the same name. */}
-          {pluginSectionIds.has(effectiveActiveTab.slice(PLUGIN_PAGE_PREFIX.length)) && (
-            <div className="max-w-3xl mb-6" data-plugin-slot="settings-section">
-              <PluginIframeSlot
-                key={`${effectiveActiveTab}:section`}
-                pluginId={effectiveActiveTab.slice(PLUGIN_PAGE_PREFIX.length)}
-                slot="settings-section"
-              />
-            </div>
-          )}
+          {/* The same, on top of the plugin's full-width page rather than as
+              a second entry with the same name. */}
+          <div className="max-w-3xl mb-8">
+            <PluginSettingsPage key={`${effectiveActiveTab}:settings`} pluginId={effectiveActiveTab.slice(PLUGIN_PAGE_PREFIX.length)} />
+          </div>
           <div className="w-full" data-plugin-slot="settings-page">
             <PluginIframeSlot
               key={effectiveActiveTab}

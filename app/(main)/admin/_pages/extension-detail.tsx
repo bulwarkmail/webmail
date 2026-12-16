@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Puzzle, SwatchBook, Loader2, Eye, EyeOff, Lock, RotateCcw, Trash2, Shield, Store, Upload, AlertTriangle } from '@/components/icons';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Puzzle, SwatchBook, Loader2, Lock, RotateCcw, Trash2, Shield, Store, Upload, AlertTriangle } from '@/components/icons';
 import { apiFetch } from '@/lib/browser-navigation';
 import { adminPath } from '@/lib/admin/admin-nav';
 import { HIGH_RISK_PERMISSIONS } from '@/lib/plugin-sandbox/permission-text';
@@ -16,12 +16,14 @@ import { AdminLink } from '@/components/admin/admin-link';
 import { AdminSaveBar } from '@/components/admin/save-bar';
 import { Badge } from '@/components/admin/badge';
 import { useAdminFeedback } from '@/components/admin/feedback';
-import { inputClass } from '@/components/admin/config-items';
 import { ExtensionIcon } from '@/components/admin/extension-icon';
 import { cn } from '@/lib/cn';
 import { useExtensionIcons } from './use-extension-icons';
 import { pluginTypeLabel } from './plugin-type-label';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
+import type { PluginField } from '@/lib/plugin-setting-fields';
+import { pluginFieldGroups, pluginFieldProblems } from '@/components/settings/plugin-fields';
 import { permissionKey } from '@/lib/plugin-sandbox/permission-text';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
@@ -29,17 +31,8 @@ import { useLatestRequest } from '@/hooks/use-latest-request';
 import { ChangelogNotes } from '@/components/admin/changelog';
 import { rollbackVersion, withdrawnNote } from './marketplace';
 
-export interface ConfigField {
-  type: 'string' | 'secret' | 'boolean' | 'number' | 'select';
-  label: string;
-  description?: string;
-  required?: boolean;
-  default?: unknown;
-  placeholder?: string;
-  options?: { label: string; value: string }[];
-  /** A string that takes several lines (instructions, templates): a full-width text box. */
-  multiline?: boolean;
-}
+/** A setting of the plugin's `configSchema`: the same fields as its user settings (lib/plugin-setting-fields.ts). */
+export type ConfigField = PluginField;
 
 /** A plugin or theme as /api/admin/plugins and /api/admin/themes list it. */
 export interface ExtensionEntry {
@@ -71,6 +64,8 @@ export interface ExtensionEntry {
   /** Loaded from the dev plugins directory rather than installed. */
   dev?: boolean;
   configSchema?: Record<string, ConfigField>;
+  /** The plugin's own translations, for the labels of its settings. */
+  locales?: Record<string, Record<string, string>>;
 }
 
 type Kind = 'plugin' | 'theme';
@@ -136,8 +131,10 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const [entry, setEntry] = useState<ExtensionEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [config, setConfig] = useState<Record<string, unknown>>({});
-  const [formValues, setFormValues] = useState<Record<string, string>>({});
-  const [revealSecrets, setRevealSecrets] = useState<Record<string, boolean>>({});
+  const [formValues, setFormValues] = useState<Record<string, unknown>>({});
+  // After a Save with a problem, every field shows its own.
+  const [showErrors, setShowErrors] = useState(false);
+  const locale = useLocale();
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const setMessage = useAdminFeedback();
@@ -187,23 +184,26 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   const hasSchema = !!schema && Object.keys(schema).length > 0;
 
   const savedValues = useMemo(() => {
-    const initial: Record<string, string> = {};
+    const initial: Record<string, unknown> = {};
     if (!schema) return initial;
     for (const [key, field] of Object.entries(schema)) {
       const stored = config[key];
-      if (stored !== undefined && stored !== null) initial[key] = String(stored);
-      else if (field.default !== undefined) initial[key] = String(field.default);
-      else initial[key] = '';
+      if (stored !== undefined && stored !== null) initial[key] = stored;
+      else if (field.default !== undefined) initial[key] = field.default;
+      else initial[key] = field.type === 'list' ? [] : field.type === 'boolean' ? false : '';
     }
     return initial;
   }, [schema, config]);
+  const storedSecrets = useMemo(() => new Set(Object.entries(schema ?? {})
+    .filter(([key, field]) => field.type === 'secret' && config[key] !== undefined && config[key] !== null && config[key] !== '')
+    .map(([key]) => key)), [schema, config]);
 
   useEffect(() => {
     if (!schema) return;
     setFormValues(savedValues);
   }, [schema, savedValues]);
 
-  const dirty = Object.keys(savedValues).some((key) => (formValues[key] ?? '') !== savedValues[key]);
+  const dirty = Object.keys(savedValues).some((key) => JSON.stringify(formValues[key] ?? '') !== JSON.stringify(savedValues[key]));
   // On/off and what users get wait for Save like the settings below.
   const [availabilityDraft, setAvailabilityDraft] = useState<{ enabled?: boolean; forceEnabled?: boolean; defaultOff?: boolean }>({});
   const shownForced = availabilityDraft.forceEnabled ?? !!entry?.forceEnabled;
@@ -217,14 +217,32 @@ export function ExtensionDetailPage({ kind, id }: Props) {
   );
   useAdminUnsavedChanges(`${kind}-config`, dirty || availabilityDirty);
 
+  // The plugin's settings, drawn like a user's plugin settings; changes wait for Save.
+  const translate = (text: string) => (entry?.locales ? lookup(entry.locales, locale, text) ?? text : text);
+  const configGroups = kind === 'plugin' && schema
+    ? pluginFieldGroups({
+        schema,
+        values: formValues,
+        onChange: (key, value) => setFormValues((prev) => ({ ...prev, [key]: value })),
+        translate,
+        commit: 'change',
+        storedSecrets,
+        showErrors,
+        idPrefix: 'plugin-config',
+      })
+    : [];
+
   async function saveConfig() {
     if (!schema) return;
-    for (const [key, field] of Object.entries(schema)) {
-      if (field.required && !formValues[key]?.trim()) {
-        setMessage({ type: 'error', text: `"${field.label}" is required` });
-        return;
-      }
+    const problems = Object.keys(pluginFieldProblems(schema, formValues, storedSecrets));
+    if (problems.length > 0) {
+      setShowErrors(true);
+      const first = schema[problems[0]];
+      setMessage({ type: 'error', text: `Check "${translate(first.label)}"${problems.length > 1 ? ` and ${problems.length - 1} more` : ''}: the field says what to change.` });
+      document.getElementById(`plugin-config-${problems[0]}`)?.focus();
+      return;
     }
+    setShowErrors(false);
     setSaving(true);
     setMessage(null);
     try {
@@ -239,11 +257,11 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       const endpoint = `/api/admin/plugins/${encodeURIComponent(id)}/config`;
       for (const [key, field] of Object.entries(schema)) {
         const newVal = formValues[key] ?? '';
-        const oldVal = config[key] !== undefined ? String(config[key]) : '';
-        if (newVal === oldVal) continue;
+        if (JSON.stringify(newVal) === JSON.stringify(config[key] ?? '')) continue;
         if (field.type === 'secret' && !newVal && config[key]) continue;
 
-        if (!newVal && !field.required) {
+        // Empty text or number: the setting goes back to unset (its default).
+        if (newVal === '' && !field.required) {
           const res = await apiFetch(endpoint, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
@@ -254,9 +272,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
           continue;
         }
 
-        let value: unknown = newVal;
-        if (field.type === 'boolean') value = newVal === 'true';
-        else if (field.type === 'number') value = Number(newVal);
+        const value: unknown = typeof newVal === 'string' && field.type !== 'secret' && !field.multiline ? newVal.trim() : newVal;
         const res = await apiFetch(endpoint, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -520,40 +536,25 @@ export function ExtensionDetailPage({ kind, id }: Props) {
         {kind === 'plugin' && <PluginAdminSection pluginId={id} />}
 
         {/* The plugin's own settings come last: they are the long part. */}
-        {kind === 'plugin' && hasSchema && schema && (
-          <SettingsSection id="settings" title="Settings" description="What this plugin reads from the server. Saved for every user.">
-            {Object.entries(schema).map(([key, field]) => field.type === 'string' && field.multiline ? (
-              <MultilineConfigItem
-                key={key}
-                field={field}
-                value={formValues[key] ?? ''}
-                onChange={(v) => setFormValues((prev) => ({ ...prev, [key]: v }))}
-              />
-            ) : (
-              <SettingItem
-                key={key}
-                label={field.required ? `${field.label} *` : field.label}
-                description={field.description}
-              >
-                <ConfigFieldControl
-                  field={field}
-                  value={formValues[key] ?? ''}
-                  stored={config[key] !== undefined && config[key] !== null && config[key] !== ''}
-                  revealed={!!revealSecrets[key]}
-                  onReveal={() => setRevealSecrets((prev) => ({ ...prev, [key]: !prev[key] }))}
-                  onChange={(v) => setFormValues((prev) => ({ ...prev, [key]: v }))}
-                />
-              </SettingItem>
-            ))}
-          </SettingsSection>
-        )}
+        {/* Fields without a group under "Settings", each group under its own heading. */}
+        {hasSchema && configGroups.map((g) => (
+          g.heading === null ? (
+            <SettingsSection key="" id="settings" title="Settings" description="What this plugin reads from the server. Saved for every user.">
+              <div>{g.rows}</div>
+            </SettingsSection>
+          ) : (
+            <SettingsSection key={g.key} id={`settings-${g.key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`} title={g.heading}>
+              <div>{g.rows}</div>
+            </SettingsSection>
+          )
+        ))}
       </div>
 
       <AdminSaveBar
         dirty={dirty || availabilityDirty}
         saving={saving || busy === 'availability'}
         onSave={() => void save()}
-        onDiscard={() => { setFormValues(savedValues); setAvailabilityDraft({}); }}
+        onDiscard={() => { setFormValues(savedValues); setAvailabilityDraft({}); setShowErrors(false); }}
         saveLabel="Save"
       />
     </div>
@@ -585,93 +586,6 @@ function VersionRow({ label, description, changelog, notesLabel, children }: {
   );
 }
 
-function ConfigFieldControl({ field, value, stored, revealed, onReveal, onChange }: {
-  field: ConfigField;
-  value: string;
-  stored: boolean;
-  revealed: boolean;
-  onReveal: () => void;
-  onChange: (value: string) => void;
-}) {
-  const width = 'w-full sm:w-64';
-  if (field.type === 'boolean') {
-    return (
-      <ToggleSwitch checked={(value || String(field.default ?? 'false')) === 'true'} onChange={(v) => onChange(v ? 'true' : 'false')} />
-    );
-  }
-  if (field.type === 'select' && field.options) {
-    return (
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={field.label} className={cn(inputClass, width, 'cursor-pointer')}>
-        <option value="">Choose</option>
-        {field.options.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-      </select>
-    );
-  }
-  if (field.type === 'secret') {
-    return (
-      <div className={cn('relative', width)}>
-        <input
-          type={revealed ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={stored ? 'Saved. Type to replace' : field.placeholder || ''}
-          aria-label={field.label}
-          autoComplete="off"
-          className={cn(inputClass, 'w-full pe-9 font-mono')}
-        />
-        <button
-          type="button"
-          onClick={onReveal}
-          className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-          aria-label={revealed ? 'Hide' : 'Show'}
-        >
-          {revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-      </div>
-    );
-  }
-  return (
-    <input
-      type={field.type === 'number' ? 'number' : 'text'}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={field.placeholder || ''}
-      aria-label={field.label}
-      autoComplete="off"
-      className={cn(inputClass, width)}
-    />
-  );
-}
-
-/**
- * A setting that takes several lines: label and description on top, a
- * full-width text box under them, as wide as the section.
- */
-function MultilineConfigItem({ field, value, onChange }: {
-  field: ConfigField;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div data-search-label={field.label} className="py-3 border-b border-border last:border-0">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
-        {field.required ? `${field.label} *` : field.label}
-      </label>
-      {field.description && <p id={`${id}-desc`} className="text-xs text-muted-foreground mt-1">{field.description}</p>}
-      <textarea
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={field.placeholder || ''}
-        aria-describedby={field.description ? `${id}-desc` : undefined}
-        rows={5}
-        className={cn(inputClass, 'mt-2 block h-auto min-h-24 w-full resize-y py-2 leading-relaxed')}
-      />
-    </div>
-  );
-}
-
 /**
  * The plugin's own `admin-plugin-page` slot, if it offers one. Sandboxed
  * plugins ship a React component under `slots['admin-plugin-page']` and the
@@ -682,10 +596,8 @@ function PluginAdminSection({ pluginId }: { pluginId: string }) {
   const offer = offers.find((o) => o.pluginId === pluginId);
   if (!offer) return null;
   return (
-    <SettingsSection id="plugin-panel" title="Plugin panel" description="Provided by the plugin itself.">
-      <div className="overflow-hidden rounded-lg border border-border">
-        <PluginIframeSlot pluginId={pluginId} slot="admin-plugin-page" />
-      </div>
+    <SettingsSection id="plugin-panel" title="Plugin panel">
+      <PluginIframeSlot pluginId={pluginId} slot="admin-plugin-page" />
     </SettingsSection>
   );
 }
