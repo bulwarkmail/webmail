@@ -141,6 +141,7 @@ function remember(key: string, pluginId: string, groups: DetailGroup[]): void {
     perPlugin = new Map();
     answers.set(key, perPlugin);
   }
+  watchRunning();
   if (groups.length === 0) perPlugin.delete(pluginId);
   else perPlugin.set(pluginId, groups);
   if (perPlugin.size === 0) answers.delete(key);
@@ -166,15 +167,24 @@ export function askDetailRows(key: string, view: () => EmailReadView): void {
   }
 }
 
-// A plugin that is no longer running takes its rows with it.
-subscribeActive(() => {
-  let any = false;
-  for (const [key, perPlugin] of answers) {
-    for (const id of [...perPlugin.keys()]) if (!getActive(id)) { perPlugin.delete(id); any = true; }
-    if (perPlugin.size === 0) answers.delete(key);
-  }
-  if (any) changed();
-});
+let watching = false;
+/**
+ * A plugin that is no longer running takes its rows with it. Subscribed when
+ * the first rows come in, so importing this module does not reach into the
+ * registry.
+ */
+function watchRunning(): void {
+  if (watching) return;
+  watching = true;
+  subscribeActive(() => {
+    let any = false;
+    for (const [key, perPlugin] of answers) {
+      for (const id of [...perPlugin.keys()]) if (!getActive(id)) { perPlugin.delete(id); any = true; }
+      if (perPlugin.size === 0) answers.delete(key);
+    }
+    if (any) changed();
+  });
+}
 
 /** Test helper. */
 export function resetDetailRows(): void {

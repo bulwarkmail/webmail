@@ -162,6 +162,7 @@ function remember(key: string, pluginId: string, notices: PluginReaderNotice[]):
   let perPlugin = answers.get(key);
   if (!perPlugin) {
     if (notices.length === 0) return;
+    watchRunning();
     if (answers.size >= REMEMBERED_MESSAGES) {
       const oldest = answers.keys().next().value;
       if (oldest !== undefined) { answers.delete(oldest); snapshots.delete(oldest); }
@@ -253,6 +254,7 @@ export function setReaderNotices(pluginId: string, email: unknown, notices: unkn
   }
   const checked = checkReaderNotices(notices);
   if (!apiUsers.has(pluginId)) {
+    watchRunning();
     apiUsers.add(pluginId);
     bumpSurfaceSignal('reader-notices');
   }
@@ -292,15 +294,24 @@ export function clearPluginReaderNotices(pluginId: string): void {
   }
 }
 
-// A plugin that is no longer running takes its notices with it.
-subscribeActive(() => {
-  const gone = new Set<string>();
-  for (const perPlugin of answers.values()) for (const id of perPlugin.keys()) if (!getActive(id)) gone.add(id);
-  for (const id of apiUsers) if (!getActive(id)) gone.add(id);
-  for (const id of gone) clearPluginReaderNotices(id);
-  // Names and running state are read when drawn.
-  if (gone.size === 0 && answers.size > 0) changed();
-});
+let watching = false;
+/**
+ * A plugin that is no longer running takes its notices with it. Subscribed
+ * when the first notices come in, so importing this module does not reach
+ * into the registry.
+ */
+function watchRunning(): void {
+  if (watching) return;
+  watching = true;
+  subscribeActive(() => {
+    const gone = new Set<string>();
+    for (const perPlugin of answers.values()) for (const id of perPlugin.keys()) if (!getActive(id)) gone.add(id);
+    for (const id of apiUsers) if (!getActive(id)) gone.add(id);
+    for (const id of gone) clearPluginReaderNotices(id);
+    // Names and running state are read when drawn.
+    if (gone.size === 0 && answers.size > 0) changed();
+  });
+}
 
 /** Test helper. */
 export function resetReaderNotices(): void {

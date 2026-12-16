@@ -197,6 +197,7 @@ export function setSidebarSection(plugin: PluginKey, value: unknown): void {
   clearTimeout(graceTimers.get(plugin.id));
   graceTimers.delete(plugin.id);
   if (section) {
+    watchRunning();
     sections.set(plugin.id, { ...section, pluginId: plugin.id, remembered: false });
     preloadSectionIcons(section);
   } else sections.delete(plugin.id);
@@ -260,10 +261,19 @@ export function forgetSidebarSection(pluginId: string): void {
   if (sections.delete(pluginId)) changed();
 }
 
-// A plugin that stops running takes its section with it.
-subscribeActive(() => {
-  for (const [id, section] of sections) if (!section.remembered && !getActive(id)) clearSidebarSection(id);
-});
+let watching = false;
+/**
+ * A plugin that stops running takes its section with it. Subscribed when the
+ * first live section comes in, so importing this module does not reach into
+ * the registry.
+ */
+function watchRunning(): void {
+  if (watching) return;
+  watching = true;
+  subscribeActive(() => {
+    for (const [id, section] of sections) if (!section.remembered && !getActive(id)) clearSidebarSection(id);
+  });
+}
 
 /** Test helper. */
 export function resetSidebarSections(): void {
