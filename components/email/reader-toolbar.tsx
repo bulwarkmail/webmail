@@ -576,7 +576,8 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             {showToolbarLabels && <span data-toolbar-label="primary" className="hidden @[30rem]/reader-toolbar:inline text-sm whitespace-nowrap">{label}</span>}
           </Button>
         ))}
-        <PluginSlot name="toolbar-actions" />
+        {/* Its own width, measured with the row: a failure icon after a frame stays on the line. */}
+        <PluginSlot name="toolbar-actions" className="flex-shrink-0 flex-nowrap" />
         {/* Phones get these in the More panel. */}
         {!isMobile && email && (
           <PluginActions
