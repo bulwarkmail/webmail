@@ -250,10 +250,10 @@ async function forgetPluginSettings(): Promise<void> {
 }
 
 /**
- * After the sign-out, with nobody left: every plugin stopped, its code, its
- * place in the installed list and every key of the plugin system gone. The
- * sign-out itself keeps the list (the plugins are this browser's, not an
- * account's); a wipe leaves nothing of them.
+ * With nobody staying: every plugin stopped, its code, its place in the
+ * installed list and every key of the plugin system gone. A sign-out keeps
+ * the list (the plugins are this browser's, not an account's); a wipe leaves
+ * nothing of them.
  */
 async function forgetPluginSystem(): Promise<void> {
   const { forgetPluginsOnDevice } = await import('@/stores/plugin-store');
@@ -412,12 +412,14 @@ function tellWorkerAppLock(): void {
  * Everything accounts share, or that can't be told apart by account. `account`: the one a
  * wipe of one account takes, null for everyone.
  */
-async function scrubShared(account: string | null, leaving?: LeavingLogin): Promise<void> {
+async function scrubShared(account: string | null, leaving?: LeavingLogin, nobodyStays = account === null): Promise<void> {
   await clearShellFiles().catch(() => {});
   // Before clearAllCheckpoints takes the job records: they're how the shell's paths get named.
   await forgetLocalImportOf('all').catch(() => {});
   await deletePluginDatabases();
   await forgetPluginSettings().catch(() => {});
+  // Before the keys below go: stopping the plugins makes other stores write theirs once more.
+  if (nobodyStays) await forgetPluginSystem().catch(() => {});
   await fileStorage.clearFiles().catch(() => {});
   await clearAllCheckpoints().catch(() => {});
   await sweepPrivateExports({ force: true }).catch(() => {});
@@ -580,20 +582,18 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   dropRefusedLogin(account);
   // A copy a program still holds: tried again at the next start, like the store.
   if (!(await scrubAccount(account).catch(() => true))) deleted = false;
-  if (!ownOnly) await scrubShared(account, leaving).catch(() => {});
+  // A refused login takes what's the account's own, also when it was the last one.
+  const nobodyLeft = !ownOnly && !useAccountStore.getState().accounts.some((entry) => entry.id !== account && isSignedIn(entry));
+  if (!ownOnly) await scrubShared(account, leaving, nobodyLeft).catch(() => {});
 
   await deleteDeviceRecord(account).catch(() => {});
   await putRowsBack(records, account);
-
-  // A refused login takes what's the account's own, also when it was the last one.
-  const nobodyLeft = !ownOnly && !useAccountStore.getState().accounts.some((entry) => entry.id !== account && isSignedIn(entry));
   if (!(await wipeInMain(reason, nobodyLeft ? null : account))) deleted = false;
   await flushConfirmations(deleted ? account : undefined);
   const wasLocked = isAppLockedNow();
   if (!ownOnly) {
     await forgetLockIfNobodyStays(account).catch(() => {});
     await signOutAccount(account);
-    if (nobodyLeft) await forgetPluginSystem().catch(() => {});
     await endWebPushIfNobodyLeft().catch(() => {});
   }
   tellWorkerAppLock();
@@ -671,7 +671,6 @@ async function eraseDevice(reason: WipeReason): Promise<void> {
   signalSignedOut();
   await forgetLockIfNobodyStays(null).catch(() => {});
   await useAuthStore.getState().logoutAll({ endProviderSession: false });
-  await forgetPluginSystem().catch(() => {});
   await endWebPushIfNobodyLeft().catch(() => {});
   tellWorkerAppLock();
   if (deleted) clearWipePending(WHOLE_DEVICE);
