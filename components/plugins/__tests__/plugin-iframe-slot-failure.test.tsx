@@ -127,11 +127,15 @@ describe('a slot that could not be shown', () => {
     expect(createSlotInstance).not.toHaveBeenCalled();
   });
 
-  it('draws the line in a slot whose host passes no flag (the sidebar sections), from the registry', async () => {
+  it('draws the line when the plugin fails to start after the slot was drawn, in a host that passes no flag (the sidebar sections)', async () => {
+    hasShouldShow = true;
+    evaluateShouldShow.mockImplementationOnce(() => new Promise<boolean>(() => {}));
+    const { rerender } = render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
+    expect(screen.queryByRole('status')).toBeNull();
+    // The loader gives up; the host re-renders on the registry change.
     failed = 'init timed out';
-    render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
+    rerender(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
     expect(await screen.findByRole('status')).toHaveTextContent('Parcels could not be shown');
-    expect(createSlotInstance).not.toHaveBeenCalled();
   });
 
   it('shows only a dimmed icon with a title in a toolbar row', async () => {
