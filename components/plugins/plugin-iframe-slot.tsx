@@ -762,7 +762,9 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       // A slot that drew nothing the last time here (a banner that only
       // shows for some messages) starts last, after the others.
       const drewNothing = !fill && rememberedSlotSize(pluginId, active.bundleHash, slot, sizeKindRef.current)?.height === 0;
-      if (takeFocusRef.current || fill || !aroundContent) void start();
+      // A part on every page (a sidebar section) waits too: the mail list
+      // comes first.
+      if (takeFocusRef.current || fill) void start();
       else cancelStart = drewNothing ? queueBackgroundStart(start) : queueFrameStart(hostContainer, start);
     }
     return () => {

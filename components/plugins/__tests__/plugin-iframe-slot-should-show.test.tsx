@@ -122,16 +122,3 @@ describe('a slot that drew nothing the last time', () => {
     expect(started).toEqual(['drawn', 'empty']);
   });
 });
-
-describe('when a new frame starts', () => {
-  it('starts a part on every page (a sidebar section) at once, and a message banner after the paint', async () => {
-    hasShouldShow = false;
-    render(<>
-      <PluginIframeSlot pluginId="banner" slot="email-banner" />
-      <PluginIframeSlot pluginId="rows" slot="sidebar-section" />
-    </>);
-    await act(async () => {});
-    expect(started).toEqual(['rows:sidebar-section']);
-    await waitFor(() => expect(started).toEqual(['rows:sidebar-section', 'banner']));
-  });
-});

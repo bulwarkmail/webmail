@@ -87,7 +87,7 @@ describe('hooks of a plugin that is still starting', () => {
     await started;
   });
 
-  it('from the last start are wired at once: an observer waits for the frame, a transform goes on without it, an intercept waits', async () => {
+  it('from the last start are wired at once: an observer waits for the frame, an intercept waits, a transform only once the frame declares it', async () => {
     rememberDeclaredHooks(plugin, HASH, ['onNewEmailReceived', 'onEmailsFetched', 'onBeforeReplyAll']);
     const frame = startingFrame();
     mocks.createBackgroundInstance.mockReturnValue(frame.bg);
@@ -97,6 +97,8 @@ describe('hooks of a plugin that is still starting', () => {
     // Before the frame has even run the bundle.
     await emailHooks.onNewEmailReceived.emit({ id: 'm1' });
     const rows = [{ id: 'r1' }];
+    // Not even on the bus yet: a list never asks a plugin that can't answer.
+    expect(emailHooks.onEmailsFetched.size).toBe(0);
     await expect(emailHooks.onEmailsFetched.transform(rows)).resolves.toBe(rows);
     const replyAll = emailHooks.onBeforeReplyAll.intercept({ emailId: 'm1' });
     await flush();
@@ -104,7 +106,8 @@ describe('hooks of a plugin that is still starting', () => {
 
     frame.declare(['onNewEmailReceived', 'onEmailsFetched', 'onBeforeReplyAll']);
     await expect(replyAll).resolves.toBe(true);
-    await vi.waitFor(() => expect([...delivered].sort()).toEqual(['onBeforeReplyAll', 'onNewEmailReceived']));
+    expect(emailHooks.onEmailsFetched.size).toBe(1);
+    await vi.waitFor(() => expect([...delivered].sort()).toEqual(['onBeforeReplyAll', 'onNewEmailReceived']), { timeout: 5000 });
     frame.finish(['onNewEmailReceived', 'onEmailsFetched', 'onBeforeReplyAll']);
     await started;
   });

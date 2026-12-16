@@ -544,6 +544,10 @@ function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgrou
           continue;
         }
         const kind = (HOOK_CATALOG as Record<string, { kind?: string } | undefined>)[hookName]?.kind;
+        // A transform from the last start would only be skipped until the
+        // frame can answer, and its bus being non-empty already costs (the
+        // list asks every row for badges): wired when the frame declares it.
+        if (early && kind === 'transform') continue;
         // The bus records a failure once; recording it here too made the
         // three-strikes breaker trip on the second error.
         // While Bulwark does a retired plugin's job itself, that plugin's
