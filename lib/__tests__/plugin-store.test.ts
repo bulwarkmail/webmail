@@ -24,6 +24,9 @@ vi.mock('@/lib/plugin-validator', () => ({
 }));
 
 vi.mock('@/lib/plugin-loader', () => ({
+  runUninstallHook: (id: string, reason: string) => lifecycle.runUninstallHook(id, reason),
+  watchServerRemovals: (known: () => string[], onGone: (ids: string[]) => void) => { lifecycle.known = known; lifecycle.onGone = onGone; },
+  unwatchPluginConfig: vi.fn(),
   loadPlugin: vi.fn().mockResolvedValue(undefined),
   deactivatePlugin: vi.fn(),
   setPluginStoreAccessor: vi.fn(),
@@ -58,13 +61,6 @@ const lifecycle = vi.hoisted(() => ({
   runUninstallHook: vi.fn(async (_id: string, _reason: string) => {}),
   onGone: null as null | ((ids: string[]) => void),
   known: null as null | (() => string[]),
-}));
-vi.mock('@/lib/plugin-sandbox/loader', () => ({
-  runUninstallHook: (id: string, reason: string) => lifecycle.runUninstallHook(id, reason),
-}));
-vi.mock('@/lib/plugin-sandbox/config-events', () => ({
-  watchServerRemovals: (known: () => string[], onGone: (ids: string[]) => void) => { lifecycle.known = known; lifecycle.onGone = onGone; },
-  unwatchPluginConfig: vi.fn(),
 }));
 vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
   downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args),

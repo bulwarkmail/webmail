@@ -20,9 +20,10 @@ describe('plugin-types constants', () => {
     });
 
     it('all permissions follow domain:action format', () => {
-      // `keystore` is the one bare name: a single capability with no actions to
-      // split, and the S/MIME plugin's manifest declares it by this name.
-      const bareNames = ['keystore'];
+      // `keystore` and `translate` are bare names: single capabilities with no
+      // actions to split. The S/MIME plugin's manifest declares `keystore` by
+      // this name; `translate` is the name the product decided on.
+      const bareNames = ['keystore', 'translate'];
       for (const perm of ALL_PERMISSIONS) {
         if (!bareNames.includes(perm)) expect(perm).toMatch(/^[a-z]+:[a-z-]+$/);
       }

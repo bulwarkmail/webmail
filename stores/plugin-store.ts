@@ -177,7 +177,7 @@ function pluginRuntime(): Promise<PluginRuntime> {
     // The administrator removes a plugin while this page is open: on the next
     // policy refresh the server says so, and the plugin gets its onUninstall
     // before it goes, as on a removal the next start would find.
-    loaded.watchServerRemovals(
+    loaded.watchServerRemovals?.(
       () => usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id),
       (ids) => { void removeGoneServerPlugins(ids); },
     );
@@ -300,7 +300,7 @@ export const usePluginStore = create<PluginStoreState>()(
 
         // The plugin cleans up what it put into the account while it still
         // has its permissions; the hook's budget bounds the wait.
-        await runtime?.runUninstallHook(id, 'user').catch(() => {});
+        await runtime?.runUninstallHook?.(id, 'user').catch(() => {});
         removePluginData(id);
         set(state => ({ plugins: state.plugins.filter(p => p.id !== id) }));
       },
@@ -549,7 +549,7 @@ function removePluginData(id: string): void {
   // account keeps for it in synced settings, on every browser.
   forgetHostKeysOf(id);
   forgetSyncedPlugin(id);
-  runtime?.unwatchPluginConfig(id);
+  runtime?.unwatchPluginConfig?.(id);
   void pluginStorage.deleteCode(id).catch(() => {});
   void pluginStorage.deletePreview(id).catch(() => {});
   // Accounts the user connected for it live on the server (this mail account's).
@@ -751,7 +751,7 @@ async function removeGoneServerPlugins(ids: string[]): Promise<void> {
   for (const id of ids) {
     const plugin = usePluginStore.getState().plugins.find(p => p.id === id);
     if (!plugin?.managed) continue;
-    await runtime?.runUninstallHook(id, 'admin').catch(() => {});
+    await runtime?.runUninstallHook?.(id, 'admin').catch(() => {});
     removePluginData(id);
     usePluginStore.setState(state => ({ plugins: state.plugins.filter(p => p.id !== id) }));
     const serverIds = getServerManagedPluginIds();
