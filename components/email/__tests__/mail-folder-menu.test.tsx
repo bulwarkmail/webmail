@@ -8,7 +8,7 @@ vi.mock('@/hooks/use-media-query', () => ({
   useDeviceDetection: () => ({ isMobile: true, isTablet: false, isDesktop: false }),
 }));
 vi.mock('@/components/layout/account-switcher', () => ({ AccountSwitcher: () => null }));
-vi.mock('@/components/plugins/plugin-actions', () => ({ PluginActions: () => null }));
+vi.mock('@/components/plugins/plugin-actions', () => ({ PluginActions: () => null, PluginMenuSection: () => null }));
 vi.mock('@/components/notifications/notification-center', () => ({
   NotificationSheet: () => null, formatBadgeCount: String, useUnreadNotificationCount: () => 0,
 }));
