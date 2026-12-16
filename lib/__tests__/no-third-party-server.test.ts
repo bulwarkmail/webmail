@@ -233,6 +233,11 @@ describe('extension directory', () => {
   });
 });
 
+/** Ids of the plugins /api/plugins hands out to run, without those it lists as stopped. */
+function runnable(list: { id: string; stopped?: string }[]): string[] {
+  return list.filter((p) => !p.stopped).map((p) => p.id);
+}
+
 describe('plugins', () => {
   const plugins = [
     { id: 'offline', name: 'Offline', version: '1.0.0', enabled: true, permissions: ['email:read'] },
@@ -249,7 +254,11 @@ describe('plugins', () => {
     expect(off.plugins.map((p: { id: string }) => p.id)).toEqual(['offline', 'fetcher', 'proxied', 'framer']);
     await setMode(true);
     const on = await (await GET(new NextRequest('https://webmail.example/api/plugins'))).json();
-    expect(on.plugins.map((p: { id: string }) => p.id)).toEqual(['offline']);
+    expect(runnable(on.plugins)).toEqual(['offline']);
+    // The others stay listed as stopped, so browsers keep their data, with nothing a browser could run.
+    expect(on.plugins.filter((p: { stopped?: string }) => p.stopped)).toEqual(['fetcher', 'proxied', 'framer'].map((id) => ({
+      id, name: expect.any(String), version: '1.0.0', refused: true, stopped: 'outside-hosts',
+    })));
   });
 
   it('get no outside frames in the CSP', async () => {
@@ -391,7 +400,8 @@ describe('plugins reaching only servers the admin entered', () => {
     const { GET } = await import('@/app/api/plugins/route');
     await setMode(true);
     const on = await (await GET(new NextRequest('https://webmail.example/api/plugins'))).json();
-    expect(on.plugins.map((p: { id: string }) => p.id)).toEqual(['link-check']);
+    expect(runnable(on.plugins)).toEqual(['link-check']);
+    expect(on.plugins.find((p: { id: string }) => p.id === 'google-only')).toMatchObject({ refused: true, stopped: 'outside-hosts' });
   });
 
   it('get the proxy for the admin-entered server only', async () => {
