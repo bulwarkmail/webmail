@@ -18,7 +18,7 @@ import { folderListKey, forgetFolderLists, rememberFolderList, rememberedFolderL
 import { openSectionRows, sectionFromUnreadRows, unreadSectionRowCount, withoutReached } from "@/lib/unread-first";
 import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { loadAggregatePage } from "@/stores/email/aggregate-pages";
-import { applyEmailDeltaNow } from "@/stores/email/delta-sync";
+import { applyEmailDeltaNow, seedNewMailBaseline } from "@/stores/email/delta-sync";
 import { countsGivenBefore, type TagCounts } from "@/lib/jmap/tag-counts";
 import { applyUnreadSection, draftThreadsPatch, folderListFilter, folderListState, listRowKey, loadUnreadSection, runInitialDataLoad, threadCountsPatch, unreadFirstFor } from "@/stores/email/folder-list";
 import { beginEmailListRequest, captureEmailListQuery } from "@/stores/email/list-requests";
@@ -290,6 +290,7 @@ async function fetchFolderFirstPage(load: FolderLoad, set: StoreSet, get: StoreG
     categoryFilter ?? undefined,
     order,
   );
+  seedNewMailBaseline(accountId ?? effectiveClient.getAccountId(), result.state);
   const enrichedEmails = await prepareFetchedRows(result.emails, get);
   if (!isCurrentView()) return;
   // Only a plain folder list can be delta-synced; category views filter
