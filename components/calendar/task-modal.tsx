@@ -36,6 +36,8 @@ import { useRecurrenceField, RecurrenceSelect, selectedRecurrenceRule } from "@/
 
 interface TaskModalProps {
   task?: CalendarTask | null;
+  /** Default all-day due date when creating a task from a clicked calendar day. */
+  defaultDueDate?: Date;
   calendars: Calendar[];
   /** Resolving false keeps the form open (a plugin stopped the save). */
   onSave: (data: Partial<CalendarTask>) => void | boolean | Promise<void | boolean>;
@@ -111,6 +113,7 @@ function taskAlertPatch(task: CalendarTask | null | undefined, alertOption: Aler
 
 function useTaskFields({
   task,
+  defaultDueDate,
   calendars,
   onSave,
   onDelete,
@@ -153,10 +156,10 @@ function useTaskFields({
   const [description, setDescription] = useState(task?.description ?? "");
   const links = useMemo(() => taskLinkEntries(task, typeof window === "undefined" ? "" : window.location.origin), [task]);
   const [initialDue] = useState(() => {
-    const display = task ? taskDueDisplayDate(task) : null;
+    const display = task ? taskDueDisplayDate(task) : (defaultDueDate ?? null);
     return {
       date: display ? formatDateInput(display) : "",
-      time: display && !task?.showWithoutTime ? formatTimeInput(display) : "",
+      time: task && display && !task.showWithoutTime ? formatTimeInput(display) : "",
       showTime: task?.due ? !task.showWithoutTime : false,
       timeZone: getEffectiveTimeZone(),
     };

@@ -133,7 +133,11 @@ export function CalendarMenus({ page }: { page: CalendarPage }) {
               d.setHours(0, 0, 0, 0);
               openCreateModal(d, undefined, true);
             }}
-            onNewTask={enableCalendarTasks ? openCreateTaskModal : undefined}
+            onNewTask={enableCalendarTasks ? () => {
+              const d = new Date(date);
+              d.setHours(0, 0, 0, 0);
+              openCreateTaskModal(d);
+            } : undefined}
             onGoToToday={goToToday}
           />
         );

@@ -98,6 +98,10 @@ export function useCalendarEditors(
   }, [showEventModal]);
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [editTask, setEditTask] = useState<import("@/lib/jmap/types").CalendarTask | null>(null);
+  const [defaultTaskDueDate, setDefaultTaskDueDate] = useState<Date | undefined>();
+  useEffect(() => {
+    if (!showTaskModal) setDefaultTaskDueDate(undefined);
+  }, [showTaskModal]);
   const [newTaskParent, setNewTaskParent] = useState<CalendarTask | null>(null);
   const [mobileReturnToMonth, setMobileReturnToMonth] = useState(false);
   // Whether the open event or task editor holds unsaved changes (R5).
@@ -131,7 +135,7 @@ export function useCalendarEditors(
     detailPinned, setDetailPinned, detailPinnedRef, pendingPreview, setPendingPreview, quickDraft,
     setQuickDraft, defaultModalTitle, setDefaultModalTitle, modalStartsInEdit,
     setModalStartsInEdit, copySource, setCopySource, showTaskModal, setShowTaskModal, editTask,
-    setEditTask, newTaskParent, setNewTaskParent, mobileReturnToMonth, setMobileReturnToMonth,
+    setEditTask, defaultTaskDueDate, setDefaultTaskDueDate, newTaskParent, setNewTaskParent, mobileReturnToMonth, setMobileReturnToMonth,
     eventEditorDirtyRef, taskEditorDirtyRef, setEventEditorDirty, setTaskEditorDirty,
   };
 }
@@ -142,7 +146,7 @@ export function useCalendarOpenEditors(
   { setShowEventModal, setDefaultCalendarIdForCreate, confirmAction, setEditEvent,
     setDefaultModalDate, setDefaultModalEndDate, setDefaultModalAllDay, setPendingPreview,
     setQuickDraft, setDefaultModalTitle, setModalStartsInEdit, setCopySource,
-    setShowTaskModal, setEditTask, setNewTaskParent, eventEditorDirtyRef,
+    setShowTaskModal, setEditTask, setDefaultTaskDueDate, setNewTaskParent, eventEditorDirtyRef,
     taskEditorDirtyRef }: ReturnType<typeof useCalendarEditors>,
 ) {
   // Runs `then` at once, or, while an editor holds unsaved changes, after
@@ -215,28 +219,31 @@ export function useCalendarOpenEditors(
     setShowEventModal,
   ]);
 
-  const openCreateTaskModal = useCallback(() => whenEditorsDiscarded(() => {
+  const openCreateTaskModal = useCallback((dueDate?: Date) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     setEditTask(null);
+    setDefaultTaskDueDate(dueDate);
     setNewTaskParent(null);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setNewTaskParent, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setNewTaskParent, setShowTaskModal]);
 
   // The list's "Add subtask…" (#1048): a new task under `parent`.
   const openCreateSubtaskModal = useCallback((parent: CalendarTask) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     setEditTask(null);
+    setDefaultTaskDueDate(undefined);
     setNewTaskParent(parent);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setNewTaskParent, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setNewTaskParent, setShowTaskModal]);
 
   const openEditTaskModal = useCallback((task: CalendarTask) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     // The occurrence itself: the scope dialog needs its recurrenceId; saving
     // finds the series through seriesId.
+    setDefaultTaskDueDate(undefined);
     setEditTask(task);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setShowTaskModal]);
 
   return {
     whenEditorsDiscarded, openCreateModal, openEditModal, openCreateTaskModal, openCreateSubtaskModal,
