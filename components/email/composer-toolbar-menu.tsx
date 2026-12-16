@@ -6,7 +6,7 @@ import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, CONTEXT_MENU_ITEM_CLASS } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { Check, ChevronDown, iconForName, type AppIcon } from "@/components/icons";
+import { Check, ChevronDown, type AppIcon } from "@/components/icons";
 import { actionIcon, foldedPluginActionKeys, PluginActions, usePluginActions, useRunPluginAction } from "@/components/plugins/plugin-actions";
 import { cn } from "@/lib/cn";
 import { useComposerBarLabels } from "./composer-bar-labels";
