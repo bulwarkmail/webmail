@@ -1153,7 +1153,8 @@ function buildCoreApi(manifest: PluginManifest) {
       }>) => callApi('ui.setListFilters', [filters]) as Promise<void>,
       /**
        * Ask every visible message row for its onEmailListItemRender badges
-       * again, e.g. after a task was created elsewhere. At most once a second.
+       * again, e.g. after a task was created elsewhere. At most once a second:
+       * calls within the second come together into one refresh after it.
        */
       refreshRowBadges: () => callApi('ui.refreshRowBadges', []) as Promise<void>,
       /** Short labels and dots on calendar days. Replaces this plugin's earlier labels. */
