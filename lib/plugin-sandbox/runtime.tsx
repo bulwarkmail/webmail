@@ -155,6 +155,43 @@ function applySettings(next: Record<string, unknown>): void {
     try { listener(settingsState); } catch (err) { console.error('[plugin] settings listener failed', err); }
   }
 }
+/** What api.storage.onChange hands a listener. */
+export interface StorageChange { key: string; value: unknown; removed: boolean }
+type StorageSelector = string | { prefix: string } | null;
+const storageListeners = new Set<{ selector: StorageSelector; listener: (change: StorageChange) => void }>();
+
+function storageSelects(selector: StorageSelector, key: string): boolean {
+  if (selector === null) return true;
+  if (typeof selector === 'string') return selector === key;
+  return key.startsWith(selector.prefix);
+}
+
+function applyStorageChange(change: StorageChange): void {
+  for (const { selector, listener } of storageListeners) {
+    if (!storageSelects(selector, change.key)) continue;
+    try { listener(change); } catch (err) { console.error('[plugin] storage listener failed', err); }
+  }
+}
+
+/**
+ * api.storage.onChange(key, listener), onChange({ prefix }, listener) or
+ * onChange(listener) for every key. Returns an unsubscribe function.
+ */
+function onStorageChange(first: unknown, second?: unknown): () => void {
+  const listener = (typeof first === 'function' ? first : second) as ((change: StorageChange) => void) | undefined;
+  if (typeof listener !== 'function') throw new Error('storage.onChange: pass a listener function');
+  let selector: StorageSelector = null;
+  if (typeof first === 'string') selector = first;
+  else if (first && typeof first === 'object' && typeof (first as { prefix?: unknown }).prefix === 'string') {
+    selector = { prefix: (first as { prefix: string }).prefix };
+  } else if (typeof first !== 'function' && first !== null && first !== undefined) {
+    throw new Error('storage.onChange: the first argument is a key, { prefix } or the listener');
+  }
+  const entry = { selector, listener };
+  storageListeners.add(entry);
+  return () => { storageListeners.delete(entry); };
+}
+
 // What api.host.features says: one object for the iframe's lifetime,
 // updated in place on 'host-change' like the settings.
 // noThirdPartyTraffic starts on, as the host's own mode does until it knows.
@@ -629,6 +666,16 @@ function buildCoreApi(manifest: PluginManifest) {
         callApi('storage.set', options === undefined ? [key, value] : [key, value, options]),
       remove: (key: string) => callApi('storage.remove', [key]),
       keys: () => callApi('storage.keys', []),
+      /**
+       * Called when a key changes, in every frame of the plugin and its
+       * background, also when another tab or (for synced keys) another
+       * browser of the account changed it: onChange('key', fn),
+       * onChange({ prefix: 'notes:' }, fn) or onChange(fn) for all keys. The
+       * listener gets { key, value, removed }; setting a key to the value it
+       * has is no change. Returns an unsubscribe function.
+       */
+      onChange: (keyOrListener: string | { prefix: string } | ((change: StorageChange) => void), listener?: (change: StorageChange) => void) =>
+        onStorageChange(keyOrListener, listener),
     },
     /**
      * Translation through the service the administrator set up on this
@@ -1928,6 +1975,10 @@ function handleHostMessage(ev: MessageEvent): void {
 
     case 'settings-change':
       applySettings(msg.settings ?? {});
+      break;
+
+    case 'storage-change':
+      if (typeof msg.key === 'string') applyStorageChange({ key: msg.key, value: msg.value ?? null, removed: msg.removed === true });
       break;
 
     case 'host-change':

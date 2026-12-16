@@ -17,6 +17,7 @@ export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { snapshotHostTheme, type ThemeSnapshot } from './host-theme';
 import { snapshotHostFeatures, watchHostFeatures } from './host-features';
+import { watchPluginStorage } from './storage-events';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
 import { effectiveSettings } from '../plugin-settings';
@@ -508,6 +509,8 @@ export class SandboxInstance {
       ensureDevicePolicyWatcher();
     }
     watchHostFeatures(pushHostFeaturesToFrames);
+    // Other tabs' and browsers' changes of plugin storage (api.storage.onChange).
+    watchPluginStorage();
 
     // Send init after the iframe runtime signals it's ready.
     this.readyPromise.then(() => {
@@ -808,6 +811,12 @@ export class SandboxInstance {
   setSettings(settings: Record<string, unknown>): void {
     if (this.destroyed) return;
     this.send({ type: 'settings-change', settings });
+  }
+
+  /** One of the plugin's storage keys changed (storage-events.ts). A frame not yet started reads it at boot. */
+  sendStorageChange(key: string, value: unknown, removed: boolean): void {
+    if (this.destroyed || this.pendingInit) return;
+    this.send({ type: 'storage-change', key, value, removed });
   }
 
   updateProps(props: Record<string, unknown>): void {

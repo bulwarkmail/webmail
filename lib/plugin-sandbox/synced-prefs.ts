@@ -59,6 +59,14 @@ export function onPluginSyncChange(listener: () => void): () => void {
   return () => { changeListeners.delete(listener); };
 }
 
+type StorageApplied = (pluginId: string, accountId: string, key: string, serialized: string | null) => void;
+let storageApplied: StorageApplied | null = null;
+
+/** Told when a storage value from another browser was written here (api.storage.onChange). */
+export function onSyncedStorageApplied(listener: StorageApplied | null): void {
+  storageApplied = listener;
+}
+
 function recordKey(accountId: string): string {
   return `${RECORD_PREFIX}${encodeURIComponent(accountId)}`;
 }
@@ -201,8 +209,10 @@ export function importPluginSync(accountId: string, value: unknown): void {
     } else if (part.part === 'storage') {
       const storageKey = pluginStoragePrefix(part.pluginId, accountId) + part.key;
       try {
-        if (entry.gone) localStorage.removeItem(storageKey);
-        else localStorage.setItem(storageKey, JSON.stringify(entry.v));
+        const serialized = entry.gone ? null : JSON.stringify(entry.v);
+        if (serialized === null) localStorage.removeItem(storageKey);
+        else localStorage.setItem(storageKey, serialized);
+        storageApplied?.(part.pluginId, accountId, part.key, serialized);
       } catch {
         // Storage full or blocked.
       }
