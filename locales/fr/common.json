@@ -8976,7 +8976,9 @@
     "section_title": "Règles de {id}",
     "section_description": "Ajoutées par un plugin qui n'est pas installé ici. Elles s'appliquent toujours à vos e-mails.",
     "section_remove": "Supprimer",
-    "section_removed": "Règles de {id} supprimées"
+    "section_removed": "Règles de {id} supprimées",
+    "notice_label": "{title}, de {plugin}",
+    "uninstall_starts_once": "{name} est désactivé. Il démarre une dernière fois, avec les autorisations que vous lui avez données, pour retirer ce qu'il a créé dans votre compte."
   },
   "impersonation": {
     "return_notice": "Vous avez ouvert {mailbox} par usurpation d'identité.",

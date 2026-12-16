@@ -8976,7 +8976,9 @@
     "section_title": "Reglas de {id}",
     "section_description": "Añadidas por un plugin que no está instalado aquí. Se siguen aplicando a tu correo.",
     "section_remove": "Quitar",
-    "section_removed": "Reglas de {id} quitadas"
+    "section_removed": "Reglas de {id} quitadas",
+    "notice_label": "{title}, de {plugin}",
+    "uninstall_starts_once": "{name} está desactivado. Se inicia una vez más, con los permisos que le diste, para quitar lo que configuró en tu cuenta."
   },
   "impersonation": {
     "return_notice": "Has abierto {mailbox} mediante suplantación.",

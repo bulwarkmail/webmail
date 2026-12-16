@@ -34,7 +34,7 @@ import type { Permission } from '@/lib/plugin-types';
 import { IS_LITE } from '@/lib/lite';
 import { PLUGIN_POLICY_REFUSED_ERROR, onDesktopPolicyChange, pluginAllowedByDesktopPolicy, pluginMayRunByDesktopPolicy, pluginUploadsAllowedByDesktopPolicy } from '@/lib/desktop/policy';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
-import { forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
+import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
@@ -387,7 +387,8 @@ export const usePluginStore = create<PluginStoreState>()(
         // The plugin cleans up what it put into the account while it still
         // has its permissions; the hook's budget bounds the wait. One the
         // user turned off starts for it, with the permissions they gave it,
-        // so it can also revoke what it made on other servers.
+        // so it can also revoke what it made on other servers: only one that
+        // has an onUninstall and didn't fail (startsOnceForUninstall).
         if (!getActivePlugin(id) && await mayStartForUninstall(plugin, get, set)) {
           await loadPlugin({ ...plugin, enabled: true }).catch(() => {});
         }
@@ -1300,19 +1301,29 @@ async function checkServerApproval(pluginId: string, bundleHash: string): Promis
 }
 
 /**
- * Whether a user's plugin that isn't running may start once more, for its
- * onUninstall: it ran before (the user allowed what it asks for) and nothing
- * stops it now (device policy, the admin's approval, user plugins allowed).
+ * Whether a user's plugin that isn't running starts once more when it is
+ * removed, for its onUninstall: the last time it ran it registered one, with
+ * every permission it asks for granted, and it wasn't switched off for failing
+ * (the circuit breaker, a refusal). Nothing more than it last ran with: the
+ * same permissions, and only while device policy and the admin still let it
+ * run (mayStartForUninstall). The removal question says so (plugins-settings).
  */
+export function startsOnceForUninstall(plugin: InstalledPlugin): boolean {
+  if (plugin.managed || getActivePlugin(plugin.id) || plugin.status === 'error') return false;
+  if (!pluginMayRunByDesktopPolicy(plugin)) return false;
+  if (!rememberedHooks(plugin)?.includes('onUninstall')) return false;
+  const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
+  const granted = new Set(plugin.grantedPermissions ?? []);
+  return (plugin.permissions ?? []).every((perm) => implicit.has(perm) || granted.has(perm));
+}
+
+/** {@link startsOnceForUninstall}, and the admin's approval and the policy still let it run. */
 async function mayStartForUninstall(
   plugin: InstalledPlugin,
   get: () => PluginStoreState,
   set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
 ): Promise<boolean> {
-  if (plugin.managed || !pluginMayRunByDesktopPolicy(plugin)) return false;
-  const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
-  const granted = new Set(plugin.grantedPermissions ?? []);
-  if (!(plugin.permissions ?? []).every((perm) => implicit.has(perm) || granted.has(perm))) return false;
+  if (!startsOnceForUninstall(plugin)) return false;
   return userPluginMayRun(plugin, get, set, { request: false });
 }
 

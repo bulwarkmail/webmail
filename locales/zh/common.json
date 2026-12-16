@@ -8976,7 +8976,9 @@
     "section_title": "来自 {id} 的规则",
     "section_description": "由此处未安装的插件添加，仍会作用于你的邮件。",
     "section_remove": "移除",
-    "section_removed": "已移除来自 {id} 的规则"
+    "section_removed": "已移除来自 {id} 的规则",
+    "notice_label": "{title}，来自 {plugin}",
+    "uninstall_starts_once": "{name} 已关闭。它会以你授予的权限再启动一次，以移除它在你账户中设置的内容。"
   },
   "impersonation": {
     "return_notice": "你通过模拟登录打开了 {mailbox}。",

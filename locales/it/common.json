@@ -8976,7 +8976,9 @@
     "section_title": "Regole di {id}",
     "section_description": "Aggiunte da un plugin non installato qui. Continuano ad agire sulla tua posta.",
     "section_remove": "Rimuovi",
-    "section_removed": "Regole di {id} rimosse"
+    "section_removed": "Regole di {id} rimosse",
+    "notice_label": "{title}, da {plugin}",
+    "uninstall_starts_once": "{name} è disattivato. Si avvia ancora una volta, con i permessi che gli hai dato, per rimuovere ciò che ha impostato nel tuo account."
   },
   "impersonation": {
     "return_notice": "Hai aperto {mailbox} tramite impersonificazione.",

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { usePluginStore } from '@/stores/plugin-store';
+import { startsOnceForUninstall, usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
@@ -261,6 +261,7 @@ function useHasSettingsSection(pluginId: string): boolean {
 export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   const t = useTranslations('plugins.settings');
   const tPage = useTranslations('plugin_page');
+  const tSafety = useTranslations('plugin_safety');
   const locale = useLocale();
   const plugin = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId));
   const updatePluginSettings = usePluginStore((s) => s.updatePluginSettings);
@@ -400,7 +401,10 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
           setConfirm(null);
         }}
         title={confirm === 'reset' ? tPage('reset_title', { name }) : t('remove_title', { name })}
-        message={confirm === 'reset' ? tPage('reset_message') : t('remove_message')}
+        message={confirm === 'reset'
+          ? tPage('reset_message')
+          // One that is off starts once more for its onUninstall: the user hears it first.
+          : startsOnceForUninstall(plugin) ? `${t('remove_message')} ${tSafety('uninstall_starts_once', { name })}` : t('remove_message')}
         confirmText={confirm === 'reset' ? tPage('reset_button') : t('remove_confirm')}
         variant={confirm === 'remove' ? 'destructive' : undefined}
       />

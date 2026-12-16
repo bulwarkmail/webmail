@@ -8976,7 +8976,9 @@
     "section_title": "Reguli din {id}",
     "section_description": "Adăugate de un plugin care nu este instalat aici. Se aplică în continuare mesajelor tale.",
     "section_remove": "Elimină",
-    "section_removed": "Reguli din {id} eliminate"
+    "section_removed": "Reguli din {id} eliminate",
+    "notice_label": "{title}, de la {plugin}",
+    "uninstall_starts_once": "{name} este oprit. Pornește încă o dată, cu permisiunile pe care i le-ai dat, pentru a elimina ce a configurat în contul tău."
   },
   "impersonation": {
     "return_notice": "Ați deschis {mailbox} prin impersonare.",

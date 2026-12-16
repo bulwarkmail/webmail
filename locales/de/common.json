@@ -8976,7 +8976,9 @@
     "section_title": "Regeln von {id}",
     "section_description": "Von einem Plugin angelegt, das hier nicht installiert ist. Die Regeln gelten weiterhin für Ihre E-Mails.",
     "section_remove": "Entfernen",
-    "section_removed": "Regeln von {id} entfernt"
+    "section_removed": "Regeln von {id} entfernt",
+    "notice_label": "{title}, von {plugin}",
+    "uninstall_starts_once": "{name} ist ausgeschaltet. Es startet noch einmal mit den Berechtigungen, die Sie ihm gegeben haben, um zu entfernen, was es in Ihrem Konto eingerichtet hat."
   },
   "impersonation": {
     "return_notice": "Sie haben {mailbox} per Impersonation geöffnet.",

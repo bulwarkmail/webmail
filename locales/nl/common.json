@@ -8976,7 +8976,9 @@
     "section_title": "Regels van {id}",
     "section_description": "Toegevoegd door een plug-in die hier niet is geïnstalleerd. Ze werken nog steeds op je e-mail.",
     "section_remove": "Verwijderen",
-    "section_removed": "Regels van {id} verwijderd"
+    "section_removed": "Regels van {id} verwijderd",
+    "notice_label": "{title}, van {plugin}",
+    "uninstall_starts_once": "{name} staat uit. Het start nog één keer, met de rechten die je het gaf, om te verwijderen wat het in je account heeft ingesteld."
   },
   "impersonation": {
     "return_notice": "Je hebt {mailbox} geopend via impersonatie.",

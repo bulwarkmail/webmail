@@ -8976,7 +8976,9 @@
     "section_title": "{id} kuralları",
     "section_description": "Burada yüklü olmayan bir eklenti ekledi. E-postalarınıza hâlâ uygulanıyorlar.",
     "section_remove": "Kaldır",
-    "section_removed": "{id} kuralları kaldırıldı"
+    "section_removed": "{id} kuralları kaldırıldı",
+    "notice_label": "{title}, {plugin} eklentisinden",
+    "uninstall_starts_once": "{name} kapalı. Hesabınızda kurduklarını kaldırmak için verdiğiniz izinlerle bir kez daha başlar."
   },
   "impersonation": {
     "return_notice": "{mailbox} posta kutusunu kimliğe bürünerek açtınız.",

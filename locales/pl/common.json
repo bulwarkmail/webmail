@@ -8976,7 +8976,9 @@
     "section_title": "Reguły z {id}",
     "section_description": "Dodane przez wtyczkę, której tu nie zainstalowano. Nadal działają na Twoją pocztę.",
     "section_remove": "Usuń",
-    "section_removed": "Usunięto reguły z {id}"
+    "section_removed": "Usunięto reguły z {id}",
+    "notice_label": "{title}, od {plugin}",
+    "uninstall_starts_once": "{name} jest wyłączona. Uruchomi się jeszcze raz, z uprawnieniami, które jej przyznano, aby usunąć to, co skonfigurowała na Twoim koncie."
   },
   "impersonation": {
     "return_notice": "Skrzynka {mailbox} została otwarta przez podszywanie się.",

@@ -8976,7 +8976,9 @@
     "section_title": "Kārtulas no {id}",
     "section_description": "Pievienojis spraudnis, kas šeit nav instalēts. Tās joprojām darbojas ar jūsu pastu.",
     "section_remove": "Noņemt",
-    "section_removed": "Kārtulas no {id} noņemtas"
+    "section_removed": "Kārtulas no {id} noņemtas",
+    "notice_label": "{title}, no {plugin}",
+    "uninstall_starts_once": "{name} ir izslēgts. Tas startēs vēl vienu reizi ar jūsu dotajām atļaujām, lai noņemtu to, ko tas iestatīja jūsu kontā."
   },
   "impersonation": {
     "return_notice": "Jūs atvērāt {mailbox}, uzdodoties par lietotāju.",

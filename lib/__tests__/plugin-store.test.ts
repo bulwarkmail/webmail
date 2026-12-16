@@ -73,7 +73,7 @@ vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
 
 import { register as registerActive, deregister as deregisterActive, get as getActive } from '@/lib/plugin-sandbox/registry';
 // Import after mocks
-import { usePluginStore, PLUGIN_PERSIST_DELAY_MS } from '@/stores/plugin-store';
+import { usePluginStore, PLUGIN_PERSIST_DELAY_MS, startsOnceForUninstall } from '@/stores/plugin-store';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { deactivatePlugin, forgetSlotOffers } from '@/lib/plugin-loader';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
@@ -169,13 +169,23 @@ describe('usePluginStore', () => {
       const order: string[] = [];
       vi.mocked(loadPlugin).mockImplementationOnce(async (p) => { order.push(`load:${p.enabled}`); });
       lifecycle.runUninstallHook.mockImplementationOnce(async () => { order.push('hook'); });
+      const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+      // Only one whose last run registered an onUninstall, and that wasn't
+      // switched off for failing, gets the extra run.
+      for (const id of ['test-plugin', 'never-allowed', 'failed-before']) {
+        rememberDeclaredHooks({ id, version: '1.0.0' }, 'h', ['onUninstall']);
+      }
       usePluginStore.setState({ plugins: [
         mockPlugin({ permissions: ['email:read'], grantedPermissions: ['email:read'] }),
         mockPlugin({ id: 'never-allowed', permissions: ['email:read'] }),
+        mockPlugin({ id: 'no-hook', permissions: ['email:read'], grantedPermissions: ['email:read'] }),
+        mockPlugin({ id: 'failed-before', permissions: ['email:read'], grantedPermissions: ['email:read'], status: 'error', error: 'auto-disabled' }),
       ] });
+      expect(usePluginStore.getState().plugins.map((p) => [p.id, startsOnceForUninstall(p)])).toEqual([
+        ['test-plugin', true], ['never-allowed', false], ['no-hook', false], ['failed-before', false],
+      ]);
 
-      await usePluginStore.getState().uninstallPlugin('test-plugin');
-      await usePluginStore.getState().uninstallPlugin('never-allowed');
+      for (const id of ['test-plugin', 'never-allowed', 'no-hook', 'failed-before']) await usePluginStore.getState().uninstallPlugin(id);
 
       expect(order).toEqual(['load:true', 'hook']);
       expect(loadPlugin).toHaveBeenCalledTimes(1);

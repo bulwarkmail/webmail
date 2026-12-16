@@ -8991,7 +8991,9 @@
     "section_title": "Regler från {id}",
     "section_description": "Tillagda av ett tillägg som inte är installerat här. De gäller fortfarande för din e-post.",
     "section_remove": "Ta bort",
-    "section_removed": "Regler från {id} borttagna"
+    "section_removed": "Regler från {id} borttagna",
+    "notice_label": "{title}, från {plugin}",
+    "uninstall_starts_once": "{name} är avstängt. Det startar en gång till, med de behörigheter du gav det, för att ta bort det som det har konfigurerat i ditt konto."
   },
   "impersonation": {
     "return_notice": "Du öppnade {mailbox} via ombud.",

@@ -8976,7 +8976,9 @@
     "section_title": "Szabályok innen: {id}",
     "section_description": "Egy itt nem telepített bővítmény vette fel őket. Továbbra is érvényesek a leveleidre.",
     "section_remove": "Eltávolítás",
-    "section_removed": "Szabályok eltávolítva: {id}"
+    "section_removed": "Szabályok eltávolítva: {id}",
+    "notice_label": "{title}, forrás: {plugin}",
+    "uninstall_starts_once": "A(z) {name} ki van kapcsolva. Még egyszer elindul a tőled kapott engedélyekkel, hogy eltávolítsa, amit a fiókodban beállított."
   },
   "impersonation": {
     "return_notice": "A(z) {mailbox} postafiókot megszemélyesítéssel nyitotta meg.",

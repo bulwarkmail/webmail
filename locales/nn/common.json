@@ -8984,7 +8984,9 @@
     "section_title": "Reglar frå {id}",
     "section_description": "Lagt til av eit programtillegg som ikkje er installert her. Dei gjeld framleis for e-posten din.",
     "section_remove": "Fjern",
-    "section_removed": "Reglar frå {id} fjerna"
+    "section_removed": "Reglar frå {id} fjerna",
+    "notice_label": "{title}, frå {plugin}",
+    "uninstall_starts_once": "{name} er slått av. Det startar éin gong til med løyva du gav det, for å fjerne det det har sett opp i kontoen din."
   },
   "impersonation": {
     "return_notice": "Du opna {mailbox} via imitering.",

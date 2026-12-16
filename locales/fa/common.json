@@ -8976,7 +8976,9 @@
     "section_title": "قانون‌ها از {id}",
     "section_description": "افزونه‌ای که اینجا نصب نیست آن‌ها را افزوده است. همچنان روی نامه‌های شما اجرا می‌شوند.",
     "section_remove": "حذف",
-    "section_removed": "قانون‌های {id} حذف شد"
+    "section_removed": "قانون‌های {id} حذف شد",
+    "notice_label": "{title}، از {plugin}",
+    "uninstall_starts_once": "{name} خاموش است. یک بار دیگر با مجوزهایی که به آن داده‌اید اجرا می‌شود تا آنچه را در حساب شما راه‌اندازی کرده حذف کند."
   },
   "impersonation": {
     "return_notice": "شما {mailbox} را از طریق جعل هویت باز کرده‌اید.",

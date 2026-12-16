@@ -8976,7 +8976,9 @@
     "section_title": "قواعد من {id}",
     "section_description": "أضافها ملحق غير مثبت هنا. لا تزال تُطبَّق على بريدك.",
     "section_remove": "إزالة",
-    "section_removed": "أُزيلت قواعد {id}"
+    "section_removed": "أُزيلت قواعد {id}",
+    "notice_label": "{title}، من {plugin}",
+    "uninstall_starts_once": "{name} متوقف. سيعمل مرة أخرى بالأذونات التي منحتها له ليزيل ما أعده في حسابك."
   },
   "impersonation": {
     "return_notice": "لقد فتحت {mailbox} عبر انتحال الهوية.",

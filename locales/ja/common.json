@@ -8976,7 +8976,9 @@
     "section_title": "{id} のルール",
     "section_description": "ここにインストールされていないプラグインが追加したルールです。引き続きメールに適用されます。",
     "section_remove": "削除",
-    "section_removed": "{id} のルールを削除しました"
+    "section_removed": "{id} のルールを削除しました",
+    "notice_label": "{title}（{plugin} より）",
+    "uninstall_starts_once": "{name} はオフです。アカウントに設定したものを削除するため、許可した権限でもう一度だけ起動します。"
   },
   "impersonation": {
     "return_notice": "なりすましで {mailbox} を開いています。",
