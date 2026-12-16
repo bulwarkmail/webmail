@@ -162,7 +162,7 @@ describe('a slot frame kept between messages', () => {
   it(`keeps at most ${KEPT_FRAMES} frames, dropping the one parked first`, async () => {
     const views = [];
     for (let i = 0; i <= KEPT_FRAMES; i++) views.push(render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{ email: { id: String(i) } }} />));
-    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1));
+    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1), { timeout: 10_000 });
     await act(async () => {});
     for (const v of views) v.unmount();
     expect(keptFrameCount()).toBe(KEPT_FRAMES);
@@ -179,7 +179,7 @@ describe('a slot frame kept between messages', () => {
     footer.unmount();
     const views = [];
     for (let i = 0; i < KEPT_FRAMES; i++) views.push(render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{}} />));
-    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1));
+    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1), { timeout: 10_000 });
     await act(async () => {});
     for (const v of views) v.unmount();
     expect(keptFrameCount()).toBe(KEPT_FRAMES);

@@ -40,6 +40,7 @@ import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
 import { keepKey, parkFrame, takeFrame } from '@/lib/plugin-sandbox/frame-keeper';
+import { queueFrameStart } from '@/lib/plugin-sandbox/frame-start-queue';
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -698,13 +699,14 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     // A frame of this plugin and slot kept from before: shown again with the
     // props of this place, at once. Else a new one.
     const kept = takeFocusRef.current ? null : takeFrame(key, hostContainer);
+    let cancelStart: (() => void) | null = null;
     if (kept) {
       // Ready already: kept again if its place goes before it has drawn.
       up = true;
       sentPropsRef.current = propsRef.current;
       started(kept, kept.reuse(propsRef.current, callbacks));
     } else {
-      void loadHostBridge().then(({ createSlotInstance }) => {
+      const start = () => loadHostBridge().then(({ createSlotInstance }) => {
         if (!live) return;
         const created = createSlotInstance({
           plugin: active.plugin,
@@ -721,9 +723,16 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         if (propsRef.current !== props) created.updateProps(propsRef.current);
         sentPropsRef.current = propsRef.current;
         started(created, created.initPromise);
+        return created.initPromise;
       });
+      // A frame the user opened (a dialog, a panel, a page) starts at once.
+      // Others wait until the page around them has painted, and start in
+      // page order, a few at a time (frame-start-queue.ts).
+      if (takeFocusRef.current || fill) void start();
+      else cancelStart = queueFrameStart(hostContainer, start);
     }
     return () => {
+      cancelStart?.();
       parkRef.current = null;
       live = false;
       if (readyTimer) clearTimeout(readyTimer);
