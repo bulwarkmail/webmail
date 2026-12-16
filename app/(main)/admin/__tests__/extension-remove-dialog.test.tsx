@@ -20,7 +20,7 @@ vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: ()
 
 import { ExtensionDetailPage } from '../_pages/extension-detail';
 
-const SENTENCE = /Its settings and stored keys are deleted\./;
+const SENTENCE = /Its settings, stored keys and the accounts users connected for it are deleted/;
 
 afterEach(() => {
   useAdminUnsavedStore.setState({ dirty: {}, pendingLeave: null, pendingScope: null });
