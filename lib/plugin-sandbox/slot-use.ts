@@ -57,8 +57,10 @@ export function noteSlotUsed(pluginId: string, slot: string, kind: string): void
 /** Whether the slot drew something in one of the last RECENT_SESSIONS page loads before this one. */
 export function slotUsedRecently(pluginId: string, slot: string, kind: string): boolean {
   if (typeof localStorage === 'undefined') return false;
+  // Counted first: a page load that asks counts as one, whatever it finds.
+  const now = currentSession();
   const seen = read()[keyOf(pluginId, slot, kind)];
-  return typeof seen === 'number' && currentSession() - seen <= RECENT_SESSIONS;
+  return typeof seen === 'number' && now - seen <= RECENT_SESSIONS;
 }
 
 /** Forget a plugin's entries (it was removed). */
