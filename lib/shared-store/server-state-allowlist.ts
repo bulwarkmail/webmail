@@ -39,6 +39,7 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'app/api/favicon/route.ts#negativeCache', class: 'cache', why: 'sender icons that failed, 1 day' },
   { site: 'app/api/remote-content/[token]/route.ts#inFlight', class: 'per-process', why: 'caps this process\'s concurrent remote picture fetches' },
   { site: 'app/api/ready/route.ts#last', class: 'cache', why: 'the last store ping, 1 s, so probes can\'t flood the store' },
+  { site: 'app/api/translate/route.ts#libreLanguages', class: 'cache', why: 'the languages the administrator\'s LibreTranslate offers, 1 h' },
   { site: 'lib/tracing/config.ts#globalThis:ACTIVE', class: 'per-process', why: 'whether this process registered the OpenTelemetry SDK at startup' },
   { site: 'lib/error-reporting/debug-ids.ts#cache', class: 'per-process', why: 'debug ids of the bundle files this process loaded, read from globalThis' },
   { site: 'lib/admin/audit.ts#requestIds', class: 'per-process', why: 'Weak keys tie fallback correlation IDs to one live request. Audit records persist in the audit store.' },
@@ -88,6 +89,5 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/third-party-mode.ts#state', class: 'per-process', why: 'browser-side state; the server only uses its parse helpers' },
   { site: 'lib/third-party-mode.ts#listeners', class: 'per-process', why: 'browser-side state; the server only uses its parse helpers' },
   { site: 'lib/trusted-authserv.ts#trusted', class: 'per-process', why: 'browser-side copy of /api/config; the server only uses its parse helpers' },
-  { site: 'lib/calendar-zoned-time.ts#tzFormatterCache', class: 'cache', why: 'Intl formatters per time zone, capped at 500' },
   { site: 'lib/wopi/files.ts#blobUrlCache', class: 'cache', why: 'JMAP blob URL templates per server, 5 min' },
 ];
