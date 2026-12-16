@@ -55,12 +55,14 @@ interface PluginExports {
   /**
    * Keyboard shortcut bindings. Each entry's `handler` is registered as a
    * hook named `shortcut:<id>` so the host's keydown dispatcher can fire it.
+   * The handler gets what the shortcut is about: { view, composerId } and,
+   * with email:read, { emailId, accountId, selection } (app-context.ts).
    */
   shortcuts?: Record<string, {
     keys: string;
     label: string;
     category?: string;
-    handler: () => void | Promise<void>;
+    handler: (context?: { view: string; emailId?: string; accountId?: string; selection?: { text: string }; composerId?: string }) => void | Promise<void>;
   }>;
   activate?: (api: unknown) => void | Promise<void> | { dispose: () => void };
   default?: unknown;

@@ -409,7 +409,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     // key press outside text fields, so it needs ui:keyboard like the hooks.
     if ((info.shortcuts ?? []).length > 0) {
       if (pluginHasPermission(plugin, 'ui:keyboard')) {
-        const shortcutDispose = registerShortcuts(bg, info.shortcuts ?? []);
+        const shortcutDispose = registerShortcuts(bg, info.shortcuts ?? [], plugin);
         hookDisposables.push({ dispose: shortcutDispose });
       } else {
         console.warn(`[plugin-sandbox] Plugin "${plugin.id}" declares shortcuts without the ui:keyboard permission; not registered`);

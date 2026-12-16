@@ -4481,6 +4481,8 @@ export function EmailComposer({
     <div
       ref={setComposerRootEl}
       data-testid="email-composer"
+      // Which composer a plugin's shortcut or command means (app-context.ts).
+      data-plugin-composer-id={pluginComposerId ?? undefined}
       // Edits made while the draft moves wouldn't move with it.
       inert={isPoppingOut || undefined}
       // The header row on top, across the plugin panels too, so the window
