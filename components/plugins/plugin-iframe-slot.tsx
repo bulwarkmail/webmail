@@ -399,6 +399,9 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // host draws a line in its place; Retry starts it again (attempt).
   const [failure, setFailure] = useState<'error' | 'timeout' | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The plugin failed to start: read on every render, so the line comes as
+  // soon as the registry says so (every host re-renders on that).
+  const startFailed = !!failedStart || activeFailed(pluginId);
 
   // A caller that builds its props inline hands over a new object on every
   // render; each one used to cost a shouldShow round trip to the plugin and a
@@ -452,7 +455,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         else setShow(false);
       });
     return () => { cancelled = true; clearTimeout(limit); };
-  }, [pluginId, slot, props, attempt, failedStart]);
+  }, [pluginId, slot, props, attempt, startFailed]);
 
   useEffect(() => {
     if (show === false) onShownChangeRef.current?.(false);
@@ -957,6 +960,14 @@ function activeName(pluginId: string): string | undefined {
     return getActivePlugin(pluginId)?.plugin.name;
   } catch {
     return undefined;
+  }
+}
+
+function activeFailed(pluginId: string): boolean {
+  try {
+    return !!getActivePlugin(pluginId)?.failed;
+  } catch {
+    return false;
   }
 }
 

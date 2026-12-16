@@ -127,6 +127,13 @@ describe('a slot that could not be shown', () => {
     expect(createSlotInstance).not.toHaveBeenCalled();
   });
 
+  it('draws the line in a slot whose host passes no flag (the sidebar sections), from the registry', async () => {
+    failed = 'init timed out';
+    render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Parcels could not be shown');
+    expect(createSlotInstance).not.toHaveBeenCalled();
+  });
+
   it('shows only a dimmed icon with a title in a toolbar row', async () => {
     render(<PluginIframeSlot pluginId="p1" slot="toolbar-actions" />);
     await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
