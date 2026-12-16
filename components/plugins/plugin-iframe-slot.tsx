@@ -43,7 +43,6 @@ import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { AlertCircle, Check, Power, Puzzle } from '@/components/icons';
@@ -426,7 +425,6 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
 
   // Decide whether to mount based on the plugin's shouldShow (background-side),
   // asked again when the device the app is laid out for changes.
-  const deviceType = useUIStore((s) => pluginDeviceType(s));
   useEffect(() => {
     const active = getActivePlugin(pluginId);
     if (!active) { setShow(false); return; }
