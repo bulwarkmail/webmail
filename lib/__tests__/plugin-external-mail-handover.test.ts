@@ -26,6 +26,9 @@ vi.mock('../plugin-sandbox/host-bridge', () => ({
     mocks.invokeHook = invokeHook;
     return {
       initPromise: Promise.resolve({ hooks: mocks.hooks, slots: [], shortcuts: [] }),
+      // The frame has run the bundle: its hooks take calls.
+      hooksDeclared: Promise.resolve(mocks.hooks),
+      hooksReady: true,
       invokeHook,
       destroy: vi.fn(),
     };

@@ -36,10 +36,14 @@ const sources = ['app', 'components', 'contexts', 'hooks', 'lib', 'stores'].flat
   .map((f) => fs.readFileSync(f, 'utf8'))
   .join('\n');
 
-/** A call site that fires the hook: `xHooks.onFoo.emit(` and friends. */
+/**
+ * A call site that fires the hook: `xHooks.onFoo.emit(` and friends, or the
+ * bus handed to the rounds that ask it per message (ask-rounds.ts).
+ */
 function isFired(hookName: string, groupName: string): boolean {
-  const re = new RegExp(`\\b${groupName}\\.${hookName}\\s*\\.(emit|emitSync|emitTo|intercept|interceptOutcome|interceptWithValue|transform|takeOver|collect)\\b`);
-  return re.test(sources);
+  const re = new RegExp(`\\b${groupName}\\.${hookName}\\s*\\.(emit|emitSync|emitTo|intercept|interceptOutcome|interceptWithValue|transform|transformInTime|takeOver|collect)\\b`);
+  const rounds = new RegExp(`new AskRounds\\(\\s*${groupName}\\.${hookName}\\b`);
+  return re.test(sources) || rounds.test(sources);
 }
 
 // Groups whose call sites are still being wired in this branch. Each

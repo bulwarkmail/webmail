@@ -208,6 +208,7 @@ export const NON_REQUEST_HOSTS: readonly { host: string; files: readonly string[
   { host: 'www.w3.org', why: 'XML namespaces', files: ['components/ui/flag-icons.tsx', 'lib/favicon-badge.ts', 'components/icons/markup.ts', 'components/settings/settings-section.tsx', 'lib/plugin-sandbox/ui-kit/components.tsx'] },
   { host: 'creativecommons.org', why: 'licence metadata inside an SVG', files: ['components/ui/flag-icons.tsx'] },
   { host: 'github.com', why: 'source code link (AGPL) and SVG metadata', files: ['components/settings/about-data-settings.tsx', 'components/ui/flag-icons.tsx'] },
+  { host: 'meet.jit.si', why: 'example of a meeting link filter in a comment', files: ['lib/plugin-sandbox/actions.ts'] },
   { host: 'www.rfc-editor.org', why: 'comments', files: ['lib/jmap/calendars.ts', 'lib/jmap/imip-sending.ts'] },
   { host: 'devguide.calconnect.org', why: 'comment', files: ['lib/jmap/imip-sending.ts'] },
   { host: 'stalw.art', why: 'comment', files: ['app/api/auth/impersonate/route.ts'] },

@@ -184,8 +184,10 @@ describe('plugin sandbox runtime host gate (GHSA-96cx-gx36-3g79)', () => {
     await flush();
 
     expect(marker.__sandboxBundleRan).toBe(HOST_ORIGIN);
+    // hooks-declared: the bundle has run and its hooks take calls (before activate() is done).
     expect(postedTypes()).toEqual([
       ['sandbox-ready', HOST_ORIGIN],
+      ['hooks-declared', HOST_ORIGIN],
       ['init-done', HOST_ORIGIN],
     ]);
   });
