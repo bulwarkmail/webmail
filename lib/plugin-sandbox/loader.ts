@@ -50,6 +50,7 @@ import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_S
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 import { thrownText } from '../error-message';
+import { SLOT_OFFERS_PREFIX } from './host-keys';
 
 // ─── Hook-bus lookup (one flat map for name → bus) ────────────
 
@@ -162,7 +163,7 @@ async function getBundleCode(plugin: InstalledPlugin): Promise<{ code: string; h
 // the background one. The real list replaces them when init is done. The
 // record only says where to draw: the same permission filter applies and
 // the frames run the same verified code. A changed bundle has another hash.
-const SLOT_CACHE_PREFIX = 'plugin-slot-offers:';
+const SLOT_CACHE_PREFIX = SLOT_OFFERS_PREFIX;
 
 function readSlotOffers(pluginId: string, hash: string): InitDoneInfo['slots'] | null {
   try {

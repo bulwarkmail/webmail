@@ -106,11 +106,13 @@ describe('a plugin the administrator turned off', () => {
     expect(mocks.downloadManagedBundle).not.toHaveBeenCalled();
   });
 
-  it('a removed plugin still goes with its data', async () => {
+  it('a removed plugin still goes with its data, also the slots it offered when the runtime never loaded', async () => {
+    localStorage.setItem('plugin-slot-offers:notes', '{"hash":"h","slots":[]}');
     serve([]);
     await usePluginStore.getState().initializePlugins();
     expect(usePluginStore.getState().plugins).toEqual([]);
     expect(localStorage.getItem('plugin:notes:@acct:draft')).toBeNull();
+    expect(localStorage.getItem('plugin-slot-offers:notes')).toBeNull();
   });
 
   it('a stopped entry is refused whatever else it says', () => {

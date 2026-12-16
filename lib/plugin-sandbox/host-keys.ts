@@ -6,10 +6,15 @@
 export const SIDEBAR_SECTION_COLLAPSED_PREFIX = 'plugin-sidebar-section-collapsed:';
 /** The id of the plugin whose side panel was open last. */
 export const SIDE_PANEL_OPEN_KEY = 'plugin-side-panel-open';
+/** `<prefix><pluginId>`: the slots the plugin offered last time (loader.ts). */
+export const SLOT_OFFERS_PREFIX = 'plugin-slot-offers:';
 
 export function forgetHostKeysOf(pluginId: string): void {
   try {
     localStorage.removeItem(SIDEBAR_SECTION_COLLAPSED_PREFIX + pluginId);
+    // Also when the plugin runtime never loaded on this page (a removal the
+    // start-up sync finds): the loader's own forgetSlotOffers isn't there.
+    localStorage.removeItem(SLOT_OFFERS_PREFIX + pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
   } catch {
     // Storage blocked: nothing was kept.
