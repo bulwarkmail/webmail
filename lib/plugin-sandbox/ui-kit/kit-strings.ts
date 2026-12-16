@@ -4,7 +4,7 @@
 // locale in locales/ has every key.
 
 type BaseKey = 'remove' | 'remove_named' | 'clear' | 'clear_search' | 'open' | 'close';
-type PartKey = 'no_results' | 'loading' | 'try_again' | 'more' | 'send' | 'choose_file';
+type PartKey = 'no_results' | 'loading' | 'try_again' | 'more' | 'send' | 'stop' | 'choose_file';
 export type KitKey = BaseKey | PartKey;
 
 const BASE_STRINGS: Record<string, Record<BaseKey, string>> = {
@@ -47,40 +47,40 @@ const BASE_STRINGS: Record<string, Record<BaseKey, string>> = {
 // The strings of the newer parts (Menu, ErrorState, ChatInput, FileButton). The
 // date fields' and colour picker's strings load with them (kit-strings-extra.ts).
 const PART_STRINGS: Record<string, Record<PartKey, string>> = {
-  en: { no_results: 'No results', loading: 'Loading', try_again: 'Try again', more: 'More', send: 'Send', choose_file: 'Choose file' },
-  de: { no_results: 'Keine Treffer', loading: 'Wird geladen', try_again: 'Erneut versuchen', more: 'Mehr', send: 'Senden', choose_file: 'Datei auswählen' },
-  el: { no_results: 'Κανένα αποτέλεσμα', loading: 'Φόρτωση', try_again: 'Δοκιμάστε ξανά', more: 'Περισσότερα', send: 'Αποστολή', choose_file: 'Επιλογή αρχείου' },
-  ar: { no_results: 'لا توجد نتائج', loading: 'جارٍ التحميل', try_again: 'أعد المحاولة', more: 'المزيد', send: 'إرسال', choose_file: 'اختيار ملف' },
-  ca: { no_results: 'Cap resultat', loading: 'S\'està carregant', try_again: 'Torna-ho a provar', more: 'Més', send: 'Envia', choose_file: 'Tria un fitxer' },
-  cs: { no_results: 'Žádné výsledky', loading: 'Načítání', try_again: 'Zkusit znovu', more: 'Další', send: 'Odeslat', choose_file: 'Vybrat soubor' },
-  da: { no_results: 'Ingen resultater', loading: 'Indlæser', try_again: 'Prøv igen', more: 'Mere', send: 'Send', choose_file: 'Vælg fil' },
-  es: { no_results: 'Sin resultados', loading: 'Cargando', try_again: 'Reintentar', more: 'Más', send: 'Enviar', choose_file: 'Elegir archivo' },
-  et: { no_results: 'Tulemusi pole', loading: 'Laadimine', try_again: 'Proovi uuesti', more: 'Rohkem', send: 'Saada', choose_file: 'Vali fail' },
-  fa: { no_results: 'نتیجه‌ای نیست', loading: 'در حال بارگذاری', try_again: 'دوباره تلاش کنید', more: 'بیشتر', send: 'ارسال', choose_file: 'انتخاب فایل' },
-  fr: { no_results: 'Aucun résultat', loading: 'Chargement', try_again: 'Réessayer', more: 'Plus', send: 'Envoyer', choose_file: 'Choisir un fichier' },
-  he: { no_results: 'אין תוצאות', loading: 'טוען', try_again: 'לנסות שוב', more: 'עוד', send: 'שליחה', choose_file: 'בחירת קובץ' },
-  hu: { no_results: 'Nincs találat', loading: 'Betöltés', try_again: 'Újrapróbálás', more: 'Továbbiak', send: 'Küldés', choose_file: 'Fájl kiválasztása' },
-  it: { no_results: 'Nessun risultato', loading: 'Caricamento', try_again: 'Riprova', more: 'Altro', send: 'Invia', choose_file: 'Scegli file' },
-  ja: { no_results: '結果なし', loading: '読み込み中', try_again: '再試行', more: 'その他', send: '送信', choose_file: 'ファイルを選択' },
-  ko: { no_results: '결과 없음', loading: '불러오는 중', try_again: '다시 시도', more: '더 보기', send: '보내기', choose_file: '파일 선택' },
-  lv: { no_results: 'Nav rezultātu', loading: 'Ielādē', try_again: 'Mēģināt vēlreiz', more: 'Vairāk', send: 'Sūtīt', choose_file: 'Izvēlēties failu' },
-  mn: { no_results: 'Илэрц алга', loading: 'Ачаалж байна', try_again: 'Дахин оролдох', more: 'Бусад', send: 'Илгээх', choose_file: 'Файл сонгох' },
-  nb: { no_results: 'Ingen treff', loading: 'Laster inn', try_again: 'Prøv igjen', more: 'Mer', send: 'Send', choose_file: 'Velg fil' },
-  nn: { no_results: 'Ingen treff', loading: 'Lastar inn', try_again: 'Prøv igjen', more: 'Meir', send: 'Send', choose_file: 'Vel fil' },
-  nl: { no_results: 'Geen resultaten', loading: 'Laden', try_again: 'Opnieuw proberen', more: 'Meer', send: 'Verzenden', choose_file: 'Bestand kiezen' },
-  pl: { no_results: 'Brak wyników', loading: 'Wczytywanie', try_again: 'Spróbuj ponownie', more: 'Więcej', send: 'Wyślij', choose_file: 'Wybierz plik' },
-  pt: { no_results: 'Sem resultados', loading: 'A carregar', try_again: 'Tentar novamente', more: 'Mais', send: 'Enviar', choose_file: 'Escolher ficheiro' },
-  ro: { no_results: 'Niciun rezultat', loading: 'Se încarcă', try_again: 'Încearcă din nou', more: 'Mai mult', send: 'Trimite', choose_file: 'Alege fișierul' },
-  ru: { no_results: 'Ничего не найдено', loading: 'Загрузка', try_again: 'Повторить', more: 'Ещё', send: 'Отправить', choose_file: 'Выбрать файл' },
-  sk: { no_results: 'Žiadne výsledky', loading: 'Načítava sa', try_again: 'Skúsiť znova', more: 'Viac', send: 'Odoslať', choose_file: 'Vybrať súbor' },
-  sl: { no_results: 'Ni zadetkov', loading: 'Nalaganje', try_again: 'Poskusi znova', more: 'Več', send: 'Pošlji', choose_file: 'Izberi datoteko' },
-  sv: { no_results: 'Inga resultat', loading: 'Läser in', try_again: 'Försök igen', more: 'Mer', send: 'Skicka', choose_file: 'Välj fil' },
-  th: { no_results: 'ไม่พบผลลัพธ์', loading: 'กำลังโหลด', try_again: 'ลองอีกครั้ง', more: 'เพิ่มเติม', send: 'ส่ง', choose_file: 'เลือกไฟล์' },
-  tr: { no_results: 'Sonuç yok', loading: 'Yükleniyor', try_again: 'Yeniden dene', more: 'Diğer', send: 'Gönder', choose_file: 'Dosya seç' },
-  uk: { no_results: 'Нічого не знайдено', loading: 'Завантаження', try_again: 'Спробувати ще раз', more: 'Ще', send: 'Надіслати', choose_file: 'Вибрати файл' },
-  vi: { no_results: 'Không có kết quả', loading: 'Đang tải', try_again: 'Thử lại', more: 'Thêm', send: 'Gửi', choose_file: 'Chọn tệp' },
-  zh: { no_results: '无结果', loading: '正在加载', try_again: '重试', more: '更多', send: '发送', choose_file: '选择文件' },
-  'zh-TW': { no_results: '無結果', loading: '正在載入', try_again: '重試', more: '更多', send: '傳送', choose_file: '選擇檔案' },
+  en: { no_results: 'No results', loading: 'Loading', try_again: 'Try again', more: 'More', send: 'Send', stop: 'Stop', choose_file: 'Choose file' },
+  de: { no_results: 'Keine Treffer', loading: 'Wird geladen', try_again: 'Erneut versuchen', more: 'Mehr', send: 'Senden', stop: 'Stopp', choose_file: 'Datei auswählen' },
+  el: { no_results: 'Κανένα αποτέλεσμα', loading: 'Φόρτωση', try_again: 'Δοκιμάστε ξανά', more: 'Περισσότερα', send: 'Αποστολή', stop: 'Διακοπή', choose_file: 'Επιλογή αρχείου' },
+  ar: { no_results: 'لا توجد نتائج', loading: 'جارٍ التحميل', try_again: 'أعد المحاولة', more: 'المزيد', send: 'إرسال', stop: 'إيقاف', choose_file: 'اختيار ملف' },
+  ca: { no_results: 'Cap resultat', loading: 'S\'està carregant', try_again: 'Torna-ho a provar', more: 'Més', send: 'Envia', stop: 'Atura', choose_file: 'Tria un fitxer' },
+  cs: { no_results: 'Žádné výsledky', loading: 'Načítání', try_again: 'Zkusit znovu', more: 'Další', send: 'Odeslat', stop: 'Zastavit', choose_file: 'Vybrat soubor' },
+  da: { no_results: 'Ingen resultater', loading: 'Indlæser', try_again: 'Prøv igen', more: 'Mere', send: 'Send', stop: 'Stop', choose_file: 'Vælg fil' },
+  es: { no_results: 'Sin resultados', loading: 'Cargando', try_again: 'Reintentar', more: 'Más', send: 'Enviar', stop: 'Detener', choose_file: 'Elegir archivo' },
+  et: { no_results: 'Tulemusi pole', loading: 'Laadimine', try_again: 'Proovi uuesti', more: 'Rohkem', send: 'Saada', stop: 'Peata', choose_file: 'Vali fail' },
+  fa: { no_results: 'نتیجه‌ای نیست', loading: 'در حال بارگذاری', try_again: 'دوباره تلاش کنید', more: 'بیشتر', send: 'ارسال', stop: 'توقف', choose_file: 'انتخاب فایل' },
+  fr: { no_results: 'Aucun résultat', loading: 'Chargement', try_again: 'Réessayer', more: 'Plus', send: 'Envoyer', stop: 'Arrêter', choose_file: 'Choisir un fichier' },
+  he: { no_results: 'אין תוצאות', loading: 'טוען', try_again: 'לנסות שוב', more: 'עוד', send: 'שליחה', stop: 'עצירה', choose_file: 'בחירת קובץ' },
+  hu: { no_results: 'Nincs találat', loading: 'Betöltés', try_again: 'Újrapróbálás', more: 'Továbbiak', send: 'Küldés', stop: 'Leállítás', choose_file: 'Fájl kiválasztása' },
+  it: { no_results: 'Nessun risultato', loading: 'Caricamento', try_again: 'Riprova', more: 'Altro', send: 'Invia', stop: 'Interrompi', choose_file: 'Scegli file' },
+  ja: { no_results: '結果なし', loading: '読み込み中', try_again: '再試行', more: 'その他', send: '送信', stop: '停止', choose_file: 'ファイルを選択' },
+  ko: { no_results: '결과 없음', loading: '불러오는 중', try_again: '다시 시도', more: '더 보기', send: '보내기', stop: '중지', choose_file: '파일 선택' },
+  lv: { no_results: 'Nav rezultātu', loading: 'Ielādē', try_again: 'Mēģināt vēlreiz', more: 'Vairāk', send: 'Sūtīt', stop: 'Apturēt', choose_file: 'Izvēlēties failu' },
+  mn: { no_results: 'Илэрц алга', loading: 'Ачаалж байна', try_again: 'Дахин оролдох', more: 'Бусад', send: 'Илгээх', stop: 'Зогсоох', choose_file: 'Файл сонгох' },
+  nb: { no_results: 'Ingen treff', loading: 'Laster inn', try_again: 'Prøv igjen', more: 'Mer', send: 'Send', stop: 'Stopp', choose_file: 'Velg fil' },
+  nn: { no_results: 'Ingen treff', loading: 'Lastar inn', try_again: 'Prøv igjen', more: 'Meir', send: 'Send', stop: 'Stopp', choose_file: 'Vel fil' },
+  nl: { no_results: 'Geen resultaten', loading: 'Laden', try_again: 'Opnieuw proberen', more: 'Meer', send: 'Verzenden', stop: 'Stoppen', choose_file: 'Bestand kiezen' },
+  pl: { no_results: 'Brak wyników', loading: 'Wczytywanie', try_again: 'Spróbuj ponownie', more: 'Więcej', send: 'Wyślij', stop: 'Zatrzymaj', choose_file: 'Wybierz plik' },
+  pt: { no_results: 'Sem resultados', loading: 'A carregar', try_again: 'Tentar novamente', more: 'Mais', send: 'Enviar', stop: 'Parar', choose_file: 'Escolher ficheiro' },
+  ro: { no_results: 'Niciun rezultat', loading: 'Se încarcă', try_again: 'Încearcă din nou', more: 'Mai mult', send: 'Trimite', stop: 'Oprește', choose_file: 'Alege fișierul' },
+  ru: { no_results: 'Ничего не найдено', loading: 'Загрузка', try_again: 'Повторить', more: 'Ещё', send: 'Отправить', stop: 'Остановить', choose_file: 'Выбрать файл' },
+  sk: { no_results: 'Žiadne výsledky', loading: 'Načítava sa', try_again: 'Skúsiť znova', more: 'Viac', send: 'Odoslať', stop: 'Zastaviť', choose_file: 'Vybrať súbor' },
+  sl: { no_results: 'Ni zadetkov', loading: 'Nalaganje', try_again: 'Poskusi znova', more: 'Več', send: 'Pošlji', stop: 'Ustavi', choose_file: 'Izberi datoteko' },
+  sv: { no_results: 'Inga resultat', loading: 'Läser in', try_again: 'Försök igen', more: 'Mer', send: 'Skicka', stop: 'Stoppa', choose_file: 'Välj fil' },
+  th: { no_results: 'ไม่พบผลลัพธ์', loading: 'กำลังโหลด', try_again: 'ลองอีกครั้ง', more: 'เพิ่มเติม', send: 'ส่ง', stop: 'หยุด', choose_file: 'เลือกไฟล์' },
+  tr: { no_results: 'Sonuç yok', loading: 'Yükleniyor', try_again: 'Yeniden dene', more: 'Diğer', send: 'Gönder', stop: 'Durdur', choose_file: 'Dosya seç' },
+  uk: { no_results: 'Нічого не знайдено', loading: 'Завантаження', try_again: 'Спробувати ще раз', more: 'Ще', send: 'Надіслати', stop: 'Зупинити', choose_file: 'Вибрати файл' },
+  vi: { no_results: 'Không có kết quả', loading: 'Đang tải', try_again: 'Thử lại', more: 'Thêm', send: 'Gửi', stop: 'Dừng', choose_file: 'Chọn tệp' },
+  zh: { no_results: '无结果', loading: '正在加载', try_again: '重试', more: '更多', send: '发送', stop: '停止', choose_file: '选择文件' },
+  'zh-TW': { no_results: '無結果', loading: '正在載入', try_again: '重試', more: '更多', send: '傳送', stop: '停止', choose_file: '選擇檔案' },
 };
 
 export const KIT_STRINGS: Record<string, Record<KitKey, string>> = Object.fromEntries(
