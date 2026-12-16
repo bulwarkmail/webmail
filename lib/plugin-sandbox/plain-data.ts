@@ -23,50 +23,59 @@ export function isPlainData(value: unknown): value is object {
   return typeof value === 'object' && value !== null && marked.has(value);
 }
 
-function jsonOf(value: unknown): string | null {
-  if (value === undefined) return null;
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : null;
-  if (isPlainData(value)) {
+/** How deep a list or record around marked data is put together here. */
+const MAX_DEPTH = 4;
+
+interface Composed { text: string; shared: boolean }
+
+/**
+ * JSON of `value`, with each marked part's shared JSON; null for anything
+ * JSON would change (a function, a date, a map, binary data, a number that
+ * isn't finite).
+ */
+function compose(value: unknown, depth: number): Composed | null {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return { text: JSON.stringify(value), shared: false };
+  if (typeof value === 'number') return Number.isFinite(value) ? { text: String(value), shared: false } : null;
+  if (typeof value !== 'object') return null;
+  if (marked.has(value)) {
     let text = json.get(value);
     if (text === undefined) {
       text = JSON.stringify(value);
       json.set(value, text);
     }
-    return text;
+    return { text, shared: true };
   }
-  return null;
+  if (depth >= MAX_DEPTH) return null;
+  let shared = false;
+  const parts: string[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const part = item === undefined ? { text: 'null', shared: false } : compose(item, depth + 1);
+      if (!part) return null;
+      shared ||= part.shared;
+      parts.push(part.text);
+    }
+    return { text: `[${parts.join(',')}]`, shared };
+  }
+  if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) return null;
+  for (const [key, item] of Object.entries(value)) {
+    if (item === undefined) continue;
+    const part = compose(item, depth + 1);
+    if (!part) return null;
+    shared ||= part.shared;
+    parts.push(`${JSON.stringify(key)}:${part.text}`);
+  }
+  return { text: `{${parts.join(',')}}`, shared };
 }
 
 /**
- * The JSON of a list or a plain record whose items are primitives or marked
- * plain data, built from each item's shared JSON; null when an item is
- * anything else (then the value goes as it is). Undefined record fields are
- * left out, as JSON does.
+ * The JSON of a value that holds marked plain data somewhere (a hook's
+ * arguments, a shouldShow context, a slot's props), built from the marked
+ * parts' shared JSON; null when it holds none (it is as cheap to post as it
+ * is) or anything JSON would change (then it goes as it is). Undefined
+ * record fields are left out, as JSON does.
  */
 export function sharedJson(value: unknown): string | null {
-  if (Array.isArray(value)) {
-    let shared = false;
-    const parts: string[] = [];
-    for (const item of value) {
-      const part = item === undefined ? 'null' : jsonOf(item);
-      if (part === null) return null;
-      if (isPlainData(item)) shared = true;
-      parts.push(part);
-    }
-    return shared ? `[${parts.join(',')}]` : null;
-  }
-  if (isPlainData(value)) return jsonOf(value);
-  if (typeof value !== 'object' || value === null || Object.getPrototypeOf(value) !== Object.prototype) return null;
-  let any = false;
-  const parts: string[] = [];
-  for (const [key, item] of Object.entries(value)) {
-    if (item === undefined) continue;
-    const part = jsonOf(item);
-    if (part === null) return null;
-    if (isPlainData(item)) any = true;
-    parts.push(`${JSON.stringify(key)}:${part}`);
-  }
-  // Nothing shared in it: as cheap to post as it is.
-  return any ? `{${parts.join(',')}}` : null;
+  const composed = compose(value, 0);
+  return composed && composed.shared ? composed.text : null;
 }

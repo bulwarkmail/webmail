@@ -87,6 +87,14 @@ describe('the view of an open message', () => {
     expect(JSON.parse(ask.contextJson as string)).toEqual({ deviceType: 'desktop', email: JSON.parse(JSON.stringify(view)) });
   });
 
+  it('shares the view inside the records around it (onReaderNotices: [notices, { email }])', () => {
+    const view = emailToReadView(message('c'));
+    const text = sharedJson([[], { email: view, deviceType: 'phone', skipped: undefined }]);
+    expect(text).not.toBeNull();
+    expect(JSON.parse(text!)).toEqual([[], { email: JSON.parse(JSON.stringify(view)), deviceType: 'phone' }]);
+    expect(sharedJson([[], { email: view, when: new Date(0) }])).toBeNull();
+  });
+
   it('leaves other values as they were', () => {
     expect(sharedJson([{ id: 'x' }])).toBeNull();
     expect(sharedJson({ when: new Date(0) })).toBeNull();
