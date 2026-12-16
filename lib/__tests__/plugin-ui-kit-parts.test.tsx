@@ -427,6 +427,8 @@ describe('ListRow icon', () => {
     expect(fileIcon(byProp)).toBeTruthy();
     const legacy = render(<kit.List><kit.ListRow title="Report" icon="report.pdf" /></kit.List>).container;
     expect(fileIcon(legacy)).toBeTruthy();
+    const folder = render(<kit.List><kit.ListRow title="Invoices" icon="folder" folder /></kit.List>).container;
+    expect(fileIcon(folder)).toBeTruthy();
   });
 });
 

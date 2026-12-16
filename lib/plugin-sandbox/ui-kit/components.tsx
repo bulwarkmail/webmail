@@ -1162,8 +1162,9 @@ export interface KitListRowProps {
 function rowIcon(icon: React.ReactNode, fileName: string | undefined, folder: boolean): React.ReactNode {
   if (fileName !== undefined) return <FileIcon name={fileName} folder={folder} />;
   if (typeof icon === 'string') {
-    // Kit 4 and before took a string as a file name: "report.pdf" still is one.
-    return icon.includes('.') ? <FileIcon name={icon} folder={folder} /> : <Icon name={icon} className="text-muted-foreground" />;
+    // The kit took a string as a file name before: "report.pdf" still is one,
+    // and a folder row keeps the folder icon.
+    return folder || icon.includes('.') ? <FileIcon name={icon} folder={folder} /> : <Icon name={icon} className="text-muted-foreground" />;
   }
   return icon ?? (folder ? <FileIcon folder /> : null);
 }
