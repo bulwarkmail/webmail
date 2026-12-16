@@ -24,6 +24,7 @@ const plugin: InstalledPlugin = {
   enabled: true, status: 'running', settings: {},
 };
 vi.mock('@/lib/plugin-sandbox/registry', () => ({
+  subscribe: () => () => {},
   get: () => ({
     plugin, code: '', tier: 'untrusted', background: { evaluateShouldShow: vi.fn(async () => true) },
     slotOffers: [{ name: 'app-page', hasShouldShow: false, order: 100 }, { name: 'email-banner', hasShouldShow: false, order: 100 }],
