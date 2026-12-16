@@ -271,6 +271,14 @@ describe('usePluginStore', () => {
       localStorage.setItem('plugin:managed-plugin:@acc1:k', '1');
       expect(lifecycle.onGone).toBeTypeOf('function');
       lifecycle.onGone!(['managed-plugin', 'never-installed']);
+      // One answer isn't enough: a registry the server failed to read once said so too.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(usePluginStore.getState().plugins.some((p) => p.id === 'managed-plugin')).toBe(true);
+      expect(lifecycle.runUninstallHook).not.toHaveBeenCalledWith('managed-plugin', 'admin');
+      // The next answer, a refresh later.
+      const seen = JSON.parse(localStorage.getItem('plugin-gone-seen') ?? '{}') as Record<string, number>;
+      localStorage.setItem('plugin-gone-seen', JSON.stringify(Object.fromEntries(Object.entries(seen).map(([id, at]) => [id, at - 2 * 60_000]))));
+      lifecycle.onGone!(['managed-plugin', 'never-installed']);
       await vi.waitFor(() => expect(usePluginStore.getState().plugins.some((p) => p.id === 'managed-plugin')).toBe(false));
       expect(lifecycle.runUninstallHook).toHaveBeenCalledWith('managed-plugin', 'admin');
       expect(lifecycle.runUninstallHook).not.toHaveBeenCalledWith('never-installed', 'admin');
