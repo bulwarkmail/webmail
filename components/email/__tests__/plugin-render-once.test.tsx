@@ -110,6 +110,17 @@ describe('usePluginRenderedBody', () => {
     expect(result.current.text).toBe('Decrypted');
   });
 
+  // The question carries the whole body to each plugin; it used to go out in
+  // the commit that drew the message, before the body was painted.
+  it('asks once the host\'s body has been drawn, not in the render that shows it', async () => {
+    const handler = renders();
+    const { result } = renderHook(() => usePluginRenderedBody(message()));
+    await act(async () => {});
+    expect(handler).not.toHaveBeenCalled();
+    await waitFor(() => expect(handler).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.text).toBe('Decrypted'));
+  });
+
   it('runs it again for an asked-for render, and for another message', async () => {
     const handler = renders();
     const { rerender } = renderHook(({ email }) => usePluginRenderedBody(email), { initialProps: { email: message() } });
