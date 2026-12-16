@@ -34,6 +34,19 @@ const NEGATIVE_CACHE_MAX_SIZE = 2000;
 // refresh stamps can't be used to hammer the upstream icon service.
 const MIN_REFRESH_INTERVAL_MS = 60 * 1000;
 
+/**
+ * Where sender icons come from. `{domain}` is replaced with the sender's root
+ * domain. DuckDuckGo's icon service is the default; a deployment that cannot
+ * reach it can point this at another service, for example:
+ *   FAVICON_UPSTREAM_URL=https://api.xinac.net/icon/?url=https://{domain}
+ */
+const DEFAULT_FAVICON_UPSTREAM = 'https://icons.duckduckgo.com/ip3/{domain}.ico';
+
+function faviconUpstreamUrl(domain: string): string {
+  const template = process.env.FAVICON_UPSTREAM_URL?.trim() || DEFAULT_FAVICON_UPSTREAM;
+  return template.replaceAll('{domain}', encodeURIComponent(domain));
+}
+
 const MISSING_FAVICON_HEADERS = {
   'Content-Type': 'image/png',
   'Cache-Control': 'private, max-age=86400', // 1 day
@@ -133,10 +146,10 @@ export async function GET(request: NextRequest) {
   try {
     // The icon service answers directly; a redirect would send this server
     // somewhere the admin never approved.
-    const upstream = await fetch(
-      `https://icons.duckduckgo.com/ip3/${encodeURIComponent(normalizedDomain)}.ico`,
-      { signal: AbortSignal.timeout(5000), redirect: 'error' }
-    );
+    const upstream = await fetch(faviconUpstreamUrl(normalizedDomain), {
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+    });
 
     if (!upstream.ok && !NO_ICON_STATUSES.has(upstream.status)) throw new Error(`HTTP ${upstream.status}`);
     if (!upstream.ok) {
