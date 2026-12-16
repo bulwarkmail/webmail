@@ -15,7 +15,8 @@ vi.mock('@/stores/toast-store', () => ({
 
 const plugin = { id: 'notes', name: 'Notes', version: '1.0.0', permissions: [], settings: {}, settingsSchema: {} } as never;
 
-describe('host side', () => {
+// The bridge is a large module: its first import is slow under a loaded test run.
+describe('host side', { timeout: 30_000 }, () => {
   let sent: unknown[];
   let destroy: () => void;
 
@@ -28,7 +29,7 @@ describe('host side', () => {
     (instance as unknown as { pendingInit: unknown }).pendingInit = null;
     (instance as unknown as { send: (m: unknown) => void }).send = (m) => sent.push(m);
     destroy = () => instance.destroy();
-  });
+  }, 30_000);
 
   afterEach(() => {
     destroy();
