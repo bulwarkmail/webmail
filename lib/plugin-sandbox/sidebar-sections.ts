@@ -28,8 +28,21 @@ export interface SidebarSectionRow {
   badge?: number;
   /** The icon's colour. */
   tone?: PluginTone;
-  /** A tooltip with more than the row has room for. */
+  /** A tooltip with more than the row has room for; line breaks are kept (at most 6 lines). */
   title?: string;
+  /**
+   * A colour dot in the icon's place, in a colour of the calendar's own set:
+   * the colour the user gave one of their calendars (`calendarId`), or a
+   * place in the calendar colour picker's palette (`color`, 0 to 15). Never
+   * a colour of the plugin's own. `calendarId` wins when both are given.
+   */
+  calendarId?: string;
+  color?: number;
+  /**
+   * A heading over this row and the rows after it with the same group
+   * ("Today", "Tomorrow"), drawn once where the group starts.
+   */
+  group?: string;
 }
 
 export interface SidebarSectionAction {
@@ -62,6 +75,10 @@ const MAX_TITLE = 40;
 const MAX_LABEL = 80;
 const MAX_DETAIL = 40;
 const MAX_ROW_TITLE = 200;
+const MAX_ROW_TITLE_LINES = 6;
+const MAX_GROUP = 40;
+/** Places in the calendar colour picker's palette (lib/shared-calendar-colors.ts). */
+export const SIDEBAR_PALETTE_SIZE = 16;
 const MAX_EMPTY = 120;
 /** How long a running plugin has to give its section before the remembered one goes. */
 export const REMEMBERED_SECTION_GRACE_MS = 15_000;
@@ -89,8 +106,12 @@ export function checkSidebarSection(value: unknown): PluginSidebarSection | null
     if (detail) row.detail = detail;
     if (typeof r.badge === 'number' && Number.isSafeInteger(r.badge) && r.badge > 0) row.badge = r.badge;
     if (r.tone !== undefined) row.tone = surfaceTone(r.tone);
-    const title = surfaceText(r.title, MAX_ROW_TITLE);
+    const title = surfaceText(r.title, MAX_ROW_TITLE, { multiline: true, maxLines: MAX_ROW_TITLE_LINES });
     if (title) row.title = title;
+    if (typeof r.calendarId === 'string' && r.calendarId.length <= 256 && surfaceText(r.calendarId, 256) === r.calendarId) row.calendarId = r.calendarId;
+    if (typeof r.color === 'number' && Number.isInteger(r.color) && r.color >= 0 && r.color < SIDEBAR_PALETTE_SIZE) row.color = r.color;
+    const group = surfaceText(r.group, MAX_GROUP);
+    if (group) row.group = group;
     rows.push(row);
   }
   const actions: SidebarSectionAction[] = [];

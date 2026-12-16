@@ -129,3 +129,44 @@ describe('sidebar section rows', () => {
     expect(sections.sidebarSectionOf('x')).toBeUndefined();
   });
 });
+
+describe('sidebar rows: calendar colours, group headings, tooltips', () => {
+  it("draws a dot in a calendar colour, never a colour of the plugin's own", async () => {
+    const { useCalendarStore } = await import('@/stores/calendar-store');
+    useCalendarStore.setState({ calendars: [{ id: 'cal-work', name: 'Work', color: '#14b8a6' }] } as never);
+    const p = plugin('agenda');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [
+      { id: 'a', label: 'Standup', calendarId: 'cal-work' },
+      { id: 'b', label: 'Lunch', color: 1 },
+      { id: 'c', label: 'Review', color: 'red' },
+      { id: 'd', label: 'Party', color: 99 },
+    ] }]);
+    render(<PluginSidebarSections mailboxId={null} />);
+    const dots = [...document.querySelectorAll('[data-plugin-sidebar-dot] > span')].map((el) => (el as HTMLElement).style.backgroundColor);
+    expect(dots).toEqual(['rgb(20, 184, 166)', 'rgb(239, 68, 68)']);
+    useCalendarStore.setState({ calendars: [] } as never);
+  });
+
+  it('puts a heading over each run of rows of one group', async () => {
+    const p = plugin('agenda2');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [
+      { id: 'a', label: 'Standup', group: 'Today' },
+      { id: 'b', label: 'Lunch', group: 'Today' },
+      { id: 'c', label: 'Review', group: 'Tomorrow' },
+    ] }]);
+    render(<PluginSidebarSections mailboxId={null} />);
+    const groups = screen.getAllByRole('group');
+    expect(groups.map((g) => g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Today', 'Tomorrow']);
+    expect(groups.map((g) => g.querySelectorAll('[role="listitem"]').length)).toEqual([2, 1]);
+  });
+
+  it("keeps the line breaks of a row's tooltip", async () => {
+    const p = plugin('agenda3');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', title: 'Today, 09:00\nRoom 4' }] }]);
+    render(<PluginSidebarSections mailboxId={null} />);
+    expect(document.querySelector('[title^="Today"]')?.getAttribute('title')).toBe('Today, 09:00\nRoom 4');
+  });
+});

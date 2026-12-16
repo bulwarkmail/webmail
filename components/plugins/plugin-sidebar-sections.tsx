@@ -1,12 +1,12 @@
 'use client';
 
-import { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, iconForName } from '@/components/icons';
 import { actionIcon } from '@/components/plugins/plugin-actions';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
-import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection } from '@/lib/plugin-sandbox/sidebar-sections';
+import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
 import { runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
 import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
@@ -15,6 +15,11 @@ import { SidebarRow, getIconClass } from '@/components/layout/sidebar/sidebar-ro
 import { SECTION_HEADER_BUTTON_CLASS, SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
 import { IconButton } from '@/components/ui/icon-button';
 import { usePluginStore } from '@/stores/plugin-store';
+import { useCalendarStore } from '@/stores/calendar-store';
+import { useAuthStore } from '@/stores/auth-store';
+import { useCvdColor } from '@/hooks/use-cvd-color';
+import { CALENDAR_COLORS } from '@/lib/shared-calendar-colors';
+import { sanitizeColor } from '@/lib/calendar-event-color';
 import { cn } from '@/lib/cn';
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
@@ -134,16 +139,23 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
           );
         }) : undefined}
       />
-      {!collapsed && (
+      {!collapsed && (section.rows.length === 0 ? (
         <div role="list">
-          {section.rows.length === 0 && section.empty ? (
+          {section.empty && (
             <p className="pe-3 py-1 text-sm text-muted-foreground" style={{ paddingInlineStart: EMPTY_INDENT }} data-plugin-sidebar-empty="">{section.empty}</p>
-          ) : section.rows.map((row) => {
+          )}
+        </div>
+      ) : rowGroups(section.rows).map((group, gi) => (
+        <SidebarRowGroup key={gi} heading={group.heading}>
+          {group.rows.map((row) => {
             const Icon = row.icon ? iconForName(row.icon) : undefined;
+            const dot = row.calendarId !== undefined || row.color !== undefined;
             return (
               <div role="listitem" key={row.id}>
                 <SidebarRow
-                  icon={Icon
+                  icon={dot
+                    ? <CalendarDot calendarId={row.calendarId} color={row.color} />
+                    : Icon
                     ? <Icon aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
                     : null}
                   label={row.label}
@@ -162,10 +174,106 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
               </div>
             );
           })}
-        </div>
-      )}
+        </SidebarRowGroup>
+      )))}
     </div>
   );
+}
+
+/** Runs of rows under the same group heading, in the plugin's order; rows without a group have none. */
+export function rowGroups(rows: readonly SidebarSectionRow[]): { heading?: string; rows: SidebarSectionRow[] }[] {
+  const out: { heading?: string; rows: SidebarSectionRow[] }[] = [];
+  for (const row of rows) {
+    const last = out[out.length - 1];
+    if (last && last.heading === row.group) last.rows.push(row);
+    else out.push({ heading: row.group, rows: [row] });
+  }
+  return out;
+}
+
+/** A list of rows, under a small heading when the rows have a group ("Today"). */
+function SidebarRowGroup({ heading, children }: { heading?: string; children: ReactNode }) {
+  const headingId = useId();
+  if (!heading) return <div role="list">{children}</div>;
+  return (
+    <div role="group" aria-labelledby={headingId} data-plugin-sidebar-group="">
+      <p id={headingId} className="pe-3 pt-2 pb-0.5 text-xs font-medium text-muted-foreground truncate" style={{ paddingInlineStart: EMPTY_INDENT }}>
+        <bdi>{heading}</bdi>
+      </p>
+      <div role="list">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A calendar's colour as a dot in a row's icon place: the colour the user
+ * gave the calendar, else a place in the calendar palette. The colour a
+ * calendar had is kept in this browser, so the dot has it from the first
+ * render of the next page load, before the calendars are read.
+ */
+function CalendarDot({ calendarId, color }: { calendarId?: string; color?: number }) {
+  const paint = useCvdColor();
+  const fromCalendar = useCalendarStore((s) => (calendarId === undefined
+    ? undefined
+    : s.calendars.find((c) => c.id === calendarId || c.originalId === calendarId)?.color));
+  const loaded = useCalendarStore((s) => s.calendars.length > 0);
+  const client = useAuthStore((s) => s.client);
+  useEffect(() => {
+    // The mail view doesn't read the calendars itself: once, for the dots.
+    if (calendarId !== undefined && !loaded && client) requestCalendars(client);
+  }, [calendarId, loaded, client]);
+  useEffect(() => {
+    if (calendarId !== undefined && fromCalendar) rememberDotColor(calendarId, sanitizeColor(fromCalendar));
+  }, [calendarId, fromCalendar]);
+  const hex = calendarId !== undefined
+    ? (fromCalendar ? sanitizeColor(fromCalendar) : rememberedDotColor(calendarId) ?? paletteColor(color))
+    : paletteColor(color);
+  return (
+    <span aria-hidden className="w-4 h-4 flex-shrink-0 grid place-items-center" data-plugin-sidebar-dot="">
+      <span className={cn('w-2.5 h-2.5 rounded-full', !hex && 'bg-muted-foreground/40')} style={hex ? { backgroundColor: paint(hex) } : undefined} />
+    </span>
+  );
+}
+
+function paletteColor(index: number | undefined): string | undefined {
+  return index === undefined ? undefined : CALENDAR_COLORS[index % CALENDAR_COLORS.length];
+}
+
+let calendarsAsked = false;
+function requestCalendars(client: NonNullable<ReturnType<typeof useAuthStore.getState>['client']>): void {
+  if (calendarsAsked) return;
+  calendarsAsked = true;
+  void useCalendarStore.getState().fetchCalendars(client, { background: true }).catch(() => { calendarsAsked = false; });
+}
+
+const DOT_COLORS_KEY = 'plugin-sidebar-calendar-colors';
+const MAX_DOT_COLORS = 50;
+let dotColors: Record<string, string> | null = null;
+
+function dotColorsNow(): Record<string, string> {
+  if (dotColors) return dotColors;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DOT_COLORS_KEY) ?? '{}') as unknown;
+    dotColors = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, string> : {};
+  } catch {
+    dotColors = {};
+  }
+  return dotColors;
+}
+
+function rememberedDotColor(calendarId: string): string | undefined {
+  const value = dotColorsNow()[calendarId];
+  return typeof value === 'string' ? sanitizeColor(value, '') || undefined : undefined;
+}
+
+function rememberDotColor(calendarId: string, hex: string): void {
+  const colors = dotColorsNow();
+  if (colors[calendarId] === hex) return;
+  delete colors[calendarId];
+  colors[calendarId] = hex;
+  const keys = Object.keys(colors);
+  for (const key of keys.slice(0, Math.max(0, keys.length - MAX_DOT_COLORS))) delete colors[key];
+  try { localStorage.setItem(DOT_COLORS_KEY, JSON.stringify(colors)); } catch { /* the next load reads the calendars */ }
 }
 
 /**
