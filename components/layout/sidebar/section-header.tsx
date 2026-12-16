@@ -24,6 +24,14 @@ export const subtreeHas = (node: MailboxNode, id: string): boolean =>
 export const subtreeUnread = (node: MailboxNode): number =>
   node.children.reduce((sum, child) => sum + (child.unreadEmails ?? 0) + subtreeUnread(child), 0);
 
+/**
+ * The look of a section header's buttons: 24px with a muted hover so they fit
+ * the header line and don't run into the folder row below, whose selection
+ * uses the accent colour. Large targets still get the 44px hit area from the
+ * Button.
+ */
+export const SECTION_HEADER_BUTTON_CLASS = "-my-0.5 h-6 w-6 rounded text-muted-foreground/70 hover:bg-muted hover:text-foreground";
+
 /** A folder the server gave a role (inbox, sent, trash...), as opposed to one the user made. */
 export const isSystemFolder = (node: MailboxNode) => !!node.role;
 /** Key of the single-account "Your folders" section in the collapsed set. */
@@ -50,8 +58,11 @@ export function SidebarSectionHeader({
   dragProps,
   className,
   onDragHoverOpen,
+  actions,
 }: {
   label: string;
+  /** Buttons of the section's own after Add and Settings (a plugin's header actions), drawn with SECTION_HEADER_BUTTON_CLASS. */
+  actions?: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   onSettings?: () => void;
@@ -104,11 +115,9 @@ export function SidebarSectionHeader({
     : "text-sm font-semibold text-foreground truncate";
 
   // The toggle is one button; Add and Settings are buttons beside it, not
-  // inside it (a button in a button is one control to the keyboard). They
-  // stay 24px with a muted hover so they fit the header line and don't run
-  // into the folder row below, whose selection uses the accent colour.
-  // Large targets still get the 44px hit area from the Button.
-  const headerButtonClass = "-my-0.5 h-6 w-6 rounded text-muted-foreground/70 hover:bg-muted hover:text-foreground";
+  // inside it (a button in a button is one control to the keyboard), drawn
+  // with SECTION_HEADER_BUTTON_CLASS.
+  const headerButtonClass = SECTION_HEADER_BUTTON_CLASS;
   return (
     <div
       {...dragProps}
@@ -160,6 +169,7 @@ export function SidebarSectionHeader({
           <Settings className="w-3.5 h-3.5" />
         </IconButton>
       )}
+      {actions}
     </div>
   );
 }

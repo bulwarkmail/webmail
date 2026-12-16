@@ -227,6 +227,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'ui.setPanel': [null, false, null],
   'ui.setReaderNotices': ['ui:email-banner', false, null],
   'ui.setSectionTitle': ['ui:sidebar-widget', false, null],
+  'ui.setSidebarSection': ['ui:sidebar-widget', false, null],
   'ui.setSidePanel': ['ui:sidebar-widget', false, null],
   'ui.showNotice': ['ui:notices', false, null],
   'ui.unregisterPrintTheme': [null, false, null],

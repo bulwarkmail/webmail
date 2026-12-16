@@ -1248,6 +1248,19 @@ function buildCoreApi(manifest: PluginManifest) {
        */
       setSectionTitle: (title: string | null) => callApi('ui.setSectionTitle', [title]) as Promise<void>,
       /**
+       * This plugin's sidebar section as data, drawn by the host with the
+       * mail sidebar's own header and rows (no frame): up to 50 rows, up to
+       * 3 header icon buttons, an `empty` line. Clicks arrive in onAction
+       * with surface 'sidebar-rows', the row's or button's id and
+       * `context.place` ('row' | 'header'). Kept for the next page load and
+       * drawn at once then. null removes it. Needs ui:sidebar-widget.
+       */
+      setSidebarSection: (section: {
+        title?: string; empty?: string; order?: number;
+        rows: Array<{ id: string; label: string; icon?: string; detail?: string; badge?: number; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; title?: string }>;
+        actions?: Array<{ id: string; label: string; icon: string }>;
+      } | null) => callApi('ui.setSidebarSection', [section]) as Promise<void>,
+      /**
        * The button and header of this plugin's `side-panel` slot, the panel
        * beside the mail: a title (at most 40 characters, e.g. a translated
        * "Upcoming for me") and a host icon by name (as for setPages). null

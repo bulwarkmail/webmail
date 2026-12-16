@@ -5,9 +5,13 @@
 
 import type { ApiMethods } from './api-method';
 import { setReaderNotices } from './reader-notices';
+import { setSidebarSection } from './sidebar-sections';
 
 export const SURFACE_METHODS: ApiMethods = {
   // The plugin's notices for one message, replacing what it showed there:
   // drawn in the reader like the email-banner slot, so its permission.
   'ui.setReaderNotices': { permission: 'ui:email-banner', run: (plugin, args) => { setReaderNotices(plugin.id, args[0], args[1]); } },
+  // The plugin's sidebar section as rows the host draws, in place of a
+  // sidebar-section frame: the same place, so the same permission.
+  'ui.setSidebarSection': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidebarSection(plugin, args[0]); } },
 };
