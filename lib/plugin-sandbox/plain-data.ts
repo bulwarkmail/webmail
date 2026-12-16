@@ -19,7 +19,7 @@ export function markPlainData<T extends object>(value: T): T {
   return value;
 }
 
-export function isPlainData(value: unknown): value is object {
+export function isPlainData(value: unknown): boolean {
   return typeof value === 'object' && value !== null && marked.has(value);
 }
 
