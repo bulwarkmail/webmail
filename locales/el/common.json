@@ -7677,6 +7677,10 @@
     "settings": "Ρυθμίσεις",
     "admin": "Διαχείριση"
   },
+  "plugin_views": {
+    "back": "Πίσω",
+    "selection_actions": "Ενέργειες επιλογής"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Λίστα από το πρόσθετο {name}",
     "dropdown_list_labelled": "{label}, λίστα από το πρόσθετο {name}",

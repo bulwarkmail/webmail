@@ -39,6 +39,7 @@ import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
 import { PluginDialogMenu } from './plugin-dialog-menu';
 import { FocusGuardEnd, FocusGuardStart, tabbablesIn } from './frame-focus-guards';
+import { PluginPhoneViewHost } from './plugin-phone-view-host';
 import { cn } from '@/lib/cn';
 import { askInWindow, dialogWindowsAvailable } from '@/lib/desktop/dialog-window';
 import { DialogSurfacePortal, useDialogSurface } from '@/components/ui/dialog-surface';
@@ -97,6 +98,8 @@ export function PluginDialogHost(): React.JSX.Element | null {
 
   return (
     <>
+      {/* Plugin panels over the whole screen on a phone; a plugin's dialog stands above them. */}
+      <PluginPhoneViewHost />
       {base && (inWindow(base)
         ? <PluginDialogWindow key={base.id} current={base} layer={top ? 'below' : 'only'} />
         : <PluginDialogView key={base.id} current={base} layer={top ? 'below' : 'only'} />)}

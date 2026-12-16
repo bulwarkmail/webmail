@@ -7680,6 +7680,10 @@
     "settings": "Inställningar",
     "admin": "Administration"
   },
+  "plugin_views": {
+    "back": "Tillbaka",
+    "selection_actions": "Åtgärder för markering"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista från insticksprogrammet {name}",
     "dropdown_list_labelled": "{label}, lista från insticksprogrammet {name}",

@@ -7665,6 +7665,10 @@
     "settings": "Тохиргоо",
     "admin": "Удирдлага"
   },
+  "plugin_views": {
+    "back": "Буцах",
+    "selection_actions": "Сонголтын үйлдлүүд"
+  },
   "plugin_surfaces": {
     "dropdown_list": "{name} залгаасын жагсаалт",
     "dropdown_list_labelled": "{label}, {name} залгаасын жагсаалт",

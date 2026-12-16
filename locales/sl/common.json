@@ -7679,6 +7679,10 @@
     "settings": "Nastavitve",
     "admin": "Skrbništvo"
   },
+  "plugin_views": {
+    "back": "Nazaj",
+    "selection_actions": "Dejanja za izbor"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Seznam vtičnika {name}",
     "dropdown_list_labelled": "{label}, seznam vtičnika {name}",

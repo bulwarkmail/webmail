@@ -7665,6 +7665,10 @@
     "settings": "設定",
     "admin": "管理"
   },
+  "plugin_views": {
+    "back": "戻る",
+    "selection_actions": "選択範囲の操作"
+  },
   "plugin_surfaces": {
     "dropdown_list": "プラグイン {name} のリスト",
     "dropdown_list_labelled": "{label}(プラグイン {name} のリスト)",

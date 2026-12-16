@@ -7665,6 +7665,10 @@
     "settings": "設定",
     "admin": "管理"
   },
+  "plugin_views": {
+    "back": "返回",
+    "selection_actions": "選取內容動作"
+  },
   "plugin_surfaces": {
     "dropdown_list": "來自外掛程式 {name} 的清單",
     "dropdown_list_labelled": "{label},來自外掛程式 {name} 的清單",

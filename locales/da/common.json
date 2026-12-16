@@ -7665,6 +7665,10 @@
     "settings": "Indstillinger",
     "admin": "Administration"
   },
+  "plugin_views": {
+    "back": "Tilbage",
+    "selection_actions": "Handlinger for markering"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste fra pluginet {name}",
     "dropdown_list_labelled": "{label}, liste fra pluginet {name}",

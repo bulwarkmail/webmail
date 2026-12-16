@@ -7665,6 +7665,10 @@
     "settings": "Instellingen",
     "admin": "Beheer"
   },
+  "plugin_views": {
+    "back": "Terug",
+    "selection_actions": "Acties voor selectie"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lijst van de plug-in {name}",
     "dropdown_list_labelled": "{label}, lijst van de plug-in {name}",

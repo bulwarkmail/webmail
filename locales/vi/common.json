@@ -7677,6 +7677,10 @@
     "settings": "Cài đặt",
     "admin": "Quản trị"
   },
+  "plugin_views": {
+    "back": "Quay lại",
+    "selection_actions": "Thao tác với vùng chọn"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Danh sách từ plugin {name}",
     "dropdown_list_labelled": "{label}, danh sách từ plugin {name}",

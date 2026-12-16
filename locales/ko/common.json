@@ -7665,6 +7665,10 @@
     "settings": "설정",
     "admin": "관리"
   },
+  "plugin_views": {
+    "back": "뒤로",
+    "selection_actions": "선택 항목 작업"
+  },
   "plugin_surfaces": {
     "dropdown_list": "플러그인 {name}의 목록",
     "dropdown_list_labelled": "{label}, 플러그인 {name}의 목록",

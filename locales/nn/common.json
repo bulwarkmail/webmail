@@ -7673,6 +7673,10 @@
     "settings": "Innstillingar",
     "admin": "Administrasjon"
   },
+  "plugin_views": {
+    "back": "Tilbake",
+    "selection_actions": "Handlingar for markering"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste frå plugin {name}",
     "dropdown_list_labelled": "{label}, liste frå plugin {name}",

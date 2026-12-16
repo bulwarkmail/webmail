@@ -7665,6 +7665,10 @@
     "settings": "الإعدادات",
     "admin": "الإدارة"
   },
+  "plugin_views": {
+    "back": "رجوع",
+    "selection_actions": "إجراءات التحديد"
+  },
   "plugin_surfaces": {
     "dropdown_list": "قائمة من الإضافة {name}",
     "dropdown_list_labelled": "{label}، قائمة من الإضافة {name}",

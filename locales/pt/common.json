@@ -7665,6 +7665,10 @@
     "settings": "Definições",
     "admin": "Administração"
   },
+  "plugin_views": {
+    "back": "Voltar",
+    "selection_actions": "Ações da seleção"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista do plugin {name}",
     "dropdown_list_labelled": "{label}, lista do plugin {name}",

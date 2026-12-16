@@ -7665,6 +7665,10 @@
     "settings": "Innstillinger",
     "admin": "Administrasjon"
   },
+  "plugin_views": {
+    "back": "Tilbake",
+    "selection_actions": "Handlinger for markering"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Liste fra tillegget {name}",
     "dropdown_list_labelled": "{label}, liste fra tillegget {name}",

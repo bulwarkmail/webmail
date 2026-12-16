@@ -15,9 +15,11 @@
 //
 // Phones, and Settings below 1024 px (phone-shaped there), have no room for
 // a panel: a button in the phone header (PhoneHeaderActions, and Contacts'
-// row over an open contact) asks the plugin for its dialog instead, through
-// its onAction hook (surface `app-side-panel`, actionId `open`, context
-// { view, context }), and so does api.ui.openPanel there.
+// row over an open contact) opens it over the whole screen instead, and so
+// does api.ui.openPanel there. A plugin with an onAction hook is asked first
+// (surface `app-side-panel`, actionId `open`, context { view, context }), as
+// before: when it opens a dialog of its own, that is what shows; when it
+// opens none, the host's full-screen view (plugin-phone-view.tsx) shows.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { formatShortcutCombo } from '@/lib/shortcut-keys';
@@ -34,11 +36,15 @@ import { useIsMobile } from '@/hooks/use-media-query';
 import { onPanelRequest } from '@/lib/plugin-sandbox/panel-requests';
 import { runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
-import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
+import { hasDialogFor, subscribe as subscribeDialogs } from '@/lib/plugin-sandbox/host-dialog';
+import { closePhoneView, openPhoneView } from '@/lib/plugin-sandbox/phone-views';
 import { shortcutKeysFor } from '@/lib/plugin-sandbox/shortcuts';
 import type { AppSidePanelContext, AppSidePanelViewName } from '@/lib/plugin-sandbox/assistant/f.types';
 import { cn } from '@/lib/cn';
 import { useFrameEscape } from './use-frame-escape';
+import { useShownPluginIds } from './use-shown-offers';
+
+const NO_OFFERS: readonly { pluginId: string; hasShouldShow: boolean }[] = [];
 
 export const APP_SIDE_PANEL_SLOT = 'app-side-panel';
 export const APP_SIDE_PANEL_MIN_WIDTH = 200;
@@ -127,9 +133,54 @@ export function useAppSidePanelDialogEntry(): AppSidePanelDialogEntry | null {
   return useSyncExternalStore(subscribeDialogEntry, () => dialogEntry, () => null);
 }
 
-/** Asks the plugin for its dialog with what the view shows (the context is cut to its permissions on the way). */
-export function openAppSidePanelDialog(entry: AppSidePanelDialogEntry, pluginId = entry.pluginId): void {
-  void runPluginAction(pluginId, APP_SIDE_PANEL_SLOT, 'open', { view: entry.view, context: entry.context }).catch(() => {});
+/** How long the host waits for a plugin's own dialog before it shows its full-screen view. */
+export const OWN_DIALOG_WAIT_MS = 3000;
+
+/** Whether the plugin's background registered an onAction hook. */
+async function handlesActions(pluginId: string): Promise<boolean> {
+  const background = getActivePlugin(pluginId)?.background;
+  if (!background?.initPromise) return false;
+  try {
+    const info = await background.initPromise;
+    return Array.isArray(info?.hooks) && info.hooks.includes('onAction');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The view's panel where it can't dock. A plugin with an onAction hook is
+ * asked for its dialog with what the view shows (the context is cut to its
+ * permissions on the way). When it opens none (it has no such hook, its
+ * hook returns without one, or none came within OWN_DIALOG_WAIT_MS), the
+ * panel opens over the whole screen.
+ */
+export async function openAppSidePanelDialog(entry: AppSidePanelDialogEntry, pluginId = entry.pluginId): Promise<void> {
+  if (!(await handlesActions(pluginId))) {
+    openPhoneView(APP_SIDE_PANEL_SLOT, pluginId);
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      clearTimeout(timer);
+      if (!hasDialogFor(pluginId)) openPhoneView(APP_SIDE_PANEL_SLOT, pluginId);
+      resolve();
+    };
+    // Its dialog came: that is the panel here.
+    const unsubscribe = subscribeDialogs(() => {
+      if (!hasDialogFor(pluginId) || settled) return;
+      settled = true;
+      unsubscribe();
+      clearTimeout(timer);
+      resolve();
+    });
+    const timer = setTimeout(settle, OWN_DIALOG_WAIT_MS);
+    runPluginAction(pluginId, APP_SIDE_PANEL_SLOT, 'open', { view: entry.view, context: entry.context }).then(settle, settle);
+  });
 }
 
 /** The phone's button for the view's plugin panel, which opens as a dialog there. */
@@ -141,44 +192,13 @@ export function AppSidePanelPhoneButton({ className }: { className?: string } = 
     <IconButton
       size="icon-lg"
       label={t('plugin_panel_show')}
-      onClick={() => openAppSidePanelDialog(entry)}
+      onClick={() => { void openAppSidePanelDialog(entry); }}
       className={className}
       data-app-side-panel-phone=""
     >
       <PanelRightOpen />
     </IconButton>
   );
-}
-
-// ─── Which plugins show it ─────────────────────────────────────────
-
-/**
- * The plugins whose offer of the panel shows here: each one's shouldShow
- * (asked in its background frame with the props it may see) said yes, or it
- * has none. Until a plugin answers its offer doesn't count, so a plugin that
- * is switched off for these views never gets a button that opens nothing.
- */
-function useShownPluginIds(pluginOffers: readonly { pluginId: string; hasShouldShow: boolean }[], view: AppSidePanelViewName, context: AppSidePanelContext): string[] {
-  const [answers, setAnswers] = useState<Record<string, boolean>>({});
-  const key = pluginOffers.map((o) => `${o.pluginId}:${o.hasShouldShow ? 1 : 0}`).join(',');
-  useEffect(() => {
-    let live = true;
-    for (const offer of pluginOffers) {
-      const active = getActivePlugin(offer.pluginId);
-      if (!offer.hasShouldShow || !active?.background?.evaluateShouldShow) {
-        setAnswers((prev) => (prev[offer.pluginId] === true ? prev : { ...prev, [offer.pluginId]: true }));
-        continue;
-      }
-      const props = slotPropsFor(active.plugin, APP_SIDE_PANEL_SLOT, { view, context });
-      active.background.evaluateShouldShow(APP_SIDE_PANEL_SLOT, props)
-        .then((show) => { if (live) setAnswers((prev) => (prev[offer.pluginId] === show ? prev : { ...prev, [offer.pluginId]: show })); })
-        .catch(() => { if (live) setAnswers((prev) => ({ ...prev, [offer.pluginId]: false })); });
-    }
-    return () => { live = false; };
-    // The offers by their key; a new context asks again (the plugin may decide by it).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, view, context]);
-  return useMemo(() => pluginOffers.filter((o) => answers[o.pluginId] === true).map((o) => o.pluginId), [pluginOffers, answers]);
 }
 
 // ─── The panel ─────────────────────────────────────────────────────
@@ -224,7 +244,8 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
   const isEmbedded = useIsEmbedded();
   const isMobile = useIsMobile();
   const offers = usePluginSlotOffers(APP_SIDE_PANEL_SLOT);
-  const shownIds = useShownPluginIds(isEmbedded ? [] : offers, view, context);
+  const shownProps = useMemo(() => ({ view, context }), [view, context]);
+  const shownIds = useShownPluginIds(isEmbedded ? NO_OFFERS : offers, APP_SIDE_PANEL_SLOT, shownProps);
   const offered = shownIds.length > 0 && !isEmbedded;
   const docks = offered && dock && !isMobile;
   const asDialog = offered && !docks;
@@ -290,7 +311,11 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
     if (!now.docks) {
       // No room for a panel: the plugin that asked gets the open request
       // for its dialog, and the panel itself stays closed.
-      if (request.mode !== 'close') openAppSidePanelDialog({ pluginId: request.pluginId, view: now.view, context: now.context });
+      if (request.mode === 'close') {
+        closePhoneView(request.pluginId);
+        return false;
+      }
+      void openAppSidePanelDialog({ pluginId: request.pluginId, view: now.view, context: now.context });
       return false;
     }
     const want = request.mode === 'open' ? true : request.mode === 'close' ? false : now.folded;

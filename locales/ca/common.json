@@ -7665,6 +7665,10 @@
     "settings": "Configuració",
     "admin": "Administració"
   },
+  "plugin_views": {
+    "back": "Enrere",
+    "selection_actions": "Accions de la selecció"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Llista del connector {name}",
     "dropdown_list_labelled": "{label}, llista del connector {name}",
