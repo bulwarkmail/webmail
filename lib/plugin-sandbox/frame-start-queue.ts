@@ -64,13 +64,34 @@ function byPlace(a: Job, b: Job): number {
   return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
+/** Background work waits this long after the user's last click or key: a message they open gets the thread. */
+export const BACKGROUND_QUIET_MS = 2000;
+let lastInput = -Infinity;
+let inputWatched = false;
+let quietTimer: ReturnType<typeof setTimeout> | null = null;
+
+function watchInput(): void {
+  if (inputWatched || typeof document === 'undefined') return;
+  inputWatched = true;
+  const note = () => { lastInput = Date.now(); };
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, note, { capture: true, passive: true });
+}
+
 function pump(): void {
   waiting.sort(byPlace);
   const limit = pluginDeviceType(useUIStore.getState()) === 'mobile' ? FRAMES_AT_ONCE_PHONE : FRAMES_AT_ONCE;
   while (waiting.length > 0 && running < limit) {
     const job = waiting[0];
-    // Background work waits for an empty queue and goes alone.
+    // Background work waits for an empty queue and goes alone, and not
+    // right after the user clicked or typed.
     if (job.background && running > 0) break;
+    if (job.background) {
+      const wait = lastInput + BACKGROUND_QUIET_MS - Date.now();
+      if (wait > 0) {
+        if (quietTimer === null) quietTimer = setTimeout(() => { quietTimer = null; schedule(); }, wait);
+        break;
+      }
+    }
     waiting.shift();
     run(job);
   }
@@ -96,6 +117,7 @@ function run(job: Job): void {
 }
 
 function enqueue(job: Job): () => void {
+  watchInput();
   waiting.push(job);
   schedule();
   // Taken back: out of the queue, or, once started, its turn ends (its place is gone).
