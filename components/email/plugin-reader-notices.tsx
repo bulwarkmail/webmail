@@ -19,6 +19,7 @@ import { subscribeSurfaceSignals } from "@/lib/plugin-sandbox/surface-signals";
 import type { PluginTone } from "@/lib/plugin-sandbox/surface-data";
 import { AlertTriangle, CheckCircle, Info, Loader2, ShieldAlert, X, iconForName } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { pluginDeviceType, useUIStore } from "@/stores/ui-store";
 import { ReaderNotice, ReaderNoticeAction, type ReaderNoticeTone } from "./reader-banners";
 
 // Plugins' reader notices (onReaderNotices, api.ui.setReaderNotices), drawn
@@ -67,11 +68,14 @@ function usePluginReaderNotices(email: Email): readonly DrawnReaderNotice[] {
   // A message from the list first, its body a moment later: the plugins
   // that read the text or the attachments are asked again then.
   const bodyReady = !!email.bodyValues;
+  // Asked again when the layout changes device type (a window made narrow,
+  // a tablet turned): the plugins get it with the message.
+  const deviceType = useUIStore(pluginDeviceType);
   const latest = useRef(email);
   useEffect(() => { latest.current = email; });
   useEffect(() => {
     askReaderNotices(key, () => emailToReadView(latest.current));
-  }, [key, version, bodyReady]);
+  }, [key, version, bodyReady, deviceType]);
   return notices;
 }
 

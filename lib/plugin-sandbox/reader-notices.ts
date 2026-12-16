@@ -24,6 +24,7 @@ import { runPluginAction } from './actions';
 import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
 import { AskRounds } from './ask-rounds';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 
 export interface ReaderNoticeAction {
   id: string;
@@ -233,7 +234,9 @@ const rounds = new AskRounds(emailHooks.onReaderNotices, (key, pluginId, given) 
   let notices: PluginReaderNotice[] = [];
   try { notices = checkReaderNotices(given.value); } catch { /* not a list: none */ }
   remember(key, pluginId, notices);
-});
+// The device the reader is laid out for, as slots' shouldShow get it: a
+// plugin may offer on a phone what a desktop has elsewhere (a panel).
+}, () => ({ deviceType: pluginDeviceType(useUIStore.getState()) }));
 
 /** `api.ui.setReaderNotices(email, notices)`: replace what the plugin shows for one message. */
 export function setReaderNotices(pluginId: string, email: unknown, notices: unknown): void {
