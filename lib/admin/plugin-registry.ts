@@ -1,4 +1,5 @@
 import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
+import type { SettingFieldSchema } from '@/lib/plugin-types';
 import { createHash, randomBytes } from 'node:crypto';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, replicaId, StoreUnavailableError } from '@/lib/shared-store';
@@ -13,32 +14,18 @@ import { entryDamage, removeSignatures, sha256Hex, signForInstall, storeSignatur
 
 // ─── Types ───────────────────────────────────────────────────
 
-export interface PluginConfigField {
-  type: 'string' | 'secret' | 'boolean' | 'number' | 'select';
-  label: string;
-  description?: string;
-  required?: boolean;
-  default?: unknown;
-  placeholder?: string;
-  options?: { label: string; value: string }[];
-  /** `type: 'string'` only: the admin form shows a full-width text box. */
-  multiline?: boolean;
-}
+/**
+ * Admin-level setting (`configSchema`): the same fields as a user setting
+ * (lib/plugin-types.ts SettingFieldSchema), with `default` optional.
+ */
+export type PluginConfigField = Omit<SettingFieldSchema, 'default'> & { default?: unknown };
 
 /**
  * Per-user setting field, mirrors the manifest's `settingsSchema` shape
  * (see lib/plugin-types.ts SettingFieldSchema). The server passes these
  * through unchanged so the client can render the per-user settings UI.
  */
-export interface PluginSettingsField {
-  type: 'boolean' | 'string' | 'number' | 'select';
-  label: string;
-  description?: string;
-  default: unknown;
-  options?: string[];
-  min?: number;
-  max?: number;
-}
+export type PluginSettingsField = SettingFieldSchema;
 
 /**
  * Where an installed extension came from. Set on install; entries written

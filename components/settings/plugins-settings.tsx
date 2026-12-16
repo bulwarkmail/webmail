@@ -1,51 +1,103 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
-import { SettingsSection, ToggleSwitch } from './settings-section';
+import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
 import { cn } from '@/lib/cn';
-import { AlertTriangle, Puzzle, Lock, Upload, Trash2, Loader2, UserShield } from '@/components/icons';
+import { Puzzle, Upload, Loader2, ChevronRight, ChevronDown } from '@/components/icons';
 import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PluginPermissionList } from '@/components/plugins/plugin-permission-list';
-import type { InstalledPlugin, PluginStatus, SettingFieldSchema } from '@/lib/plugin-types';
+import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
+import type { InstalledPlugin } from '@/lib/plugin-types';
 import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '@/lib/plugin-types';
 import { effectiveSettings } from '@/lib/plugin-settings';
+import type { PluginField } from '@/lib/plugin-setting-fields';
 import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginUploadsAllowedByDesktopPolicy, useDesktopPolicy } from '@/lib/desktop/policy';
 import { OrgLockedNote } from './org-locked-note';
-import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
+import { lookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
+import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
 import { forgetCredentials, listConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
-
-const STATUS_COLORS: Record<PluginStatus, string> = {
-  installed: 'bg-muted text-muted-foreground',
-  enabled: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  running: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  disabled: 'bg-muted text-muted-foreground',
-  error: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-};
+import { pluginFieldGroups, type Translate } from './plugin-fields';
 
 /** Errors the store records as codes, so they can be shown translated. */
 const ERROR_CODES = new Set(['user-plugins-off', 'approval-unavailable', 'approval-denied', 'approval-pending', 'auto-disabled', PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR]);
 
+/** The Settings page of one plugin: `plugin:<id>`. */
+export function pluginSettingsTab(pluginId: string): `plugin:${string}` {
+  return `plugin:${pluginId}`;
+}
+
+function openPluginPage(pluginId: string) {
+  window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: pluginSettingsTab(pluginId) }));
+}
+
+/** A plugin's own translations for its texts in the app's language; text without an entry as written. */
+function usePluginTranslate(plugin: Pick<InstalledPlugin, 'locales'> | undefined): Translate {
+  const locale = useLocale();
+  return (text: string) => (plugin?.locales ? lookup(plugin.locales, locale, text) ?? text : text);
+}
+
+/** Why a plugin doesn't run, in the app's language, or null. */
+function usePluginErrorText(plugin: InstalledPlugin | undefined): string | null {
+  const t = useTranslations('plugins.settings');
+  const tThirdParty = useTranslations('third_party');
+  const tDevicePolicy = useTranslations('desktop_policy');
+  if (!plugin?.error) return null;
+  if (plugin.error === PLUGIN_POLICY_REFUSED_ERROR) return tDevicePolicy('plugin_refused');
+  if (plugin.error === PLUGIN_REFUSED_ERROR) return tThirdParty('plugin_refused');
+  return ERROR_CODES.has(plugin.error) ? t(`error_${plugin.error.replace(/-/g, '_')}`) : plugin.error;
+}
+
+/** Turns a plugin on or off, with the toasts the list and its page share. */
+function usePluginSwitch() {
+  const t = useTranslations('plugins.settings');
+  const { enablePlugin, disablePlugin, initialized } = usePluginStore();
+  const isPluginForceEnabled = usePolicyStore((s) => s.isPluginForceEnabled);
+  return {
+    forced: (plugin: InstalledPlugin) => Boolean(plugin.forceEnabled || isPluginForceEnabled(plugin.id)),
+    ready: initialized,
+    toggle: async (plugin: InstalledPlugin) => {
+      if (!initialized) return;
+      if (plugin.forceEnabled || isPluginForceEnabled(plugin.id)) {
+        toast.info(t('toast_forced', { name: plugin.name }));
+        return;
+      }
+      if (plugin.enabled) {
+        disablePlugin(plugin.id);
+        toast.info(t('toast_disabled', { name: plugin.name }));
+        return;
+      }
+      await enablePlugin(plugin.id);
+      const after = usePluginStore.getState().plugins.find((p) => p.id === plugin.id);
+      if (after?.enabled) {
+        toast.success(t('toast_enabled', { name: plugin.name }));
+      } else if (after?.error === 'approval-pending') {
+        toast.info(t('toast_approval_requested', { name: plugin.name }));
+      }
+    },
+  };
+}
+
+// ─── The list on the Add-ons page ────────────────────────────
+
 export function PluginsSettings() {
   const t = useTranslations('plugins.settings');
-  const { plugins: allPlugins, installPlugin, uninstallPlugin, enablePlugin, disablePlugin, updatePluginSettings, initializePlugins, initialized } = usePluginStore();
+  const { plugins: allPlugins, installPlugin, initializePlugins, initialized } = usePluginStore();
   // One the administrator turned off is paused with its data kept; nothing here to act on.
   const plugins = allPlugins.filter((p) => p.stoppedByServer !== 'admin-off');
-  const { isFeatureEnabled, isPluginForceEnabled, fetchPolicy, loaded } = usePolicyStore();
+  const { isFeatureEnabled, fetchPolicy, loaded } = usePolicyStore();
   const { demoMode } = useConfig();
   const tDevicePolicyPage = useTranslations('desktop_policy');
   const devicePolicy = useDesktopPolicy();
-  const [expandedPlugin, setExpandedPlugin] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
   const [installError, setInstallError] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<InstalledPlugin | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,46 +107,12 @@ export function PluginsSettings() {
     initializePlugins();
   }, [fetchPolicy, initializePlugins, loaded]);
 
-  // Listen for "expand this plugin" events fired by the settings search when
-  // the user clicks a plugin-setting sub-result. Expanding the card mounts
-  // the per-field rows so the highlight effect can find them.
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const id = (e as CustomEvent<{ pluginId: string }>).detail?.pluginId;
-      if (id) setExpandedPlugin(id);
-    };
-    window.addEventListener('settings-plugin-expand', handler);
-    return () => window.removeEventListener('settings-plugin-expand', handler);
-  }, []);
-
   if (!isFeatureEnabled('pluginsEnabled')) {
     return null;
   }
 
   const uploadsAllowed = isFeatureEnabled('pluginsUploadEnabled') && !demoMode && pluginUploadsAllowedByDesktopPolicy(devicePolicy);
   const requireApproval = isFeatureEnabled('requirePluginApproval');
-
-  const handleToggle = async (plugin: InstalledPlugin) => {
-    if (!initialized) return;
-
-    if (plugin.forceEnabled || isPluginForceEnabled(plugin.id)) {
-      toast.info(t('toast_forced', { name: plugin.name }));
-      return;
-    }
-
-    if (plugin.enabled) {
-      disablePlugin(plugin.id);
-      toast.info(t('toast_disabled', { name: plugin.name }));
-      return;
-    }
-    await enablePlugin(plugin.id);
-    const after = usePluginStore.getState().plugins.find((p) => p.id === plugin.id);
-    if (after?.enabled) {
-      toast.success(t('toast_enabled', { name: plugin.name }));
-    } else if (after?.error === 'approval-pending') {
-      toast.info(t('toast_approval_requested', { name: plugin.name }));
-    }
-  };
 
   const handleInstall = async (file: File | undefined) => {
     if (!file) return;
@@ -130,47 +148,34 @@ export function PluginsSettings() {
       id="plugins"
       title={t('title')}
       description={demoMode ? t('description_demo') : uploadsAllowed ? t('description_uploads') : t('description')}
+      action={uploadsAllowed ? (
+        <>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => fileInput.current?.click()} disabled={installing}>
+            {installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {t('install_button')}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".zip,application/zip"
+            className="sr-only"
+            aria-label={t('install_button')}
+            aria-describedby="plugins-install-hint"
+            onChange={(e) => handleInstall(e.target.files?.[0])}
+          />
+          <span id="plugins-install-hint" className="sr-only">{requireApproval ? t('install_hint_approval') : t('install_hint')}</span>
+        </>
+      ) : undefined}
     >
       {devicePolicy.PluginsMode.locked && devicePolicy.PluginsMode.value !== 'allowed' && (
-        <div className="py-2" data-testid="plugins-device-policy">
+        <div data-testid="plugins-device-policy">
           <p className="text-sm text-muted-foreground">
             {tDevicePolicyPage(devicePolicy.PluginsMode.value === 'off' ? 'plugins_off' : 'plugins_allowlist')}
           </p>
           <OrgLockedNote className="mt-1" />
         </div>
       )}
-      {uploadsAllowed && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fileInput.current?.click()}
-              disabled={installing}
-            >
-              {installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {t('install_button')}
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              {requireApproval ? t('install_hint_approval') : t('install_hint')}
-            </span>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".zip,application/zip"
-              className="sr-only"
-              aria-label={t('install_button')}
-              onChange={(e) => handleInstall(e.target.files?.[0])}
-            />
-          </div>
-          {installError && (
-            <div role="alert" className="flex items-start gap-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-              <span className="break-words">{installError}</span>
-            </div>
-          )}
-        </div>
-      )}
+      {installError && <p role="alert" className="text-sm text-destructive break-words">{installError}</p>}
 
       {plugins.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -181,192 +186,234 @@ export function PluginsSettings() {
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {plugins.map(plugin => (
-            <PluginCard
-              key={plugin.id}
-              plugin={plugin}
-              isExpanded={expandedPlugin === plugin.id}
-              isForceEnabled={plugin.forceEnabled || isPluginForceEnabled(plugin.id)}
-              controlsDisabled={!initialized}
-              onToggleExpand={() => setExpandedPlugin(expandedPlugin === plugin.id ? null : plugin.id)}
-              onToggle={() => handleToggle(plugin)}
-              onRemove={() => setRemoving(plugin)}
-              onUpdateSettings={(settings) => updatePluginSettings(plugin.id, settings)}
-            />
-          ))}
+        <div>
+          {plugins.map((plugin) => <PluginRow key={plugin.id} plugin={plugin} />)}
         </div>
       )}
 
       {!initialized && plugins.length > 0 && (
         <p className="text-xs text-muted-foreground">{t('syncing')}</p>
       )}
-
-      <ConfirmDialog
-        isOpen={removing !== null}
-        onClose={() => setRemoving(null)}
-        onConfirm={() => {
-          if (removing) {
-            // The plugin may take a few seconds to clean up (onUninstall).
-            const { id, name } = removing;
-            void uninstallPlugin(id).then(() => toast.info(t('toast_removed', { name })));
-          }
-          setRemoving(null);
-        }}
-        title={t('remove_title', { name: removing?.name ?? '' })}
-        message={t('remove_message')}
-        confirmText={t('remove_confirm')}
-        variant="destructive"
-      />
     </SettingsSection>
   );
 }
 
-// ─── Plugin Card ─────────────────────────────────────────────
-
-interface PluginCardProps {
-  plugin: InstalledPlugin;
-  isExpanded: boolean;
-  isForceEnabled: boolean;
-  controlsDisabled: boolean;
-  onToggleExpand: () => void;
-  onToggle: () => void;
-  onRemove: () => void;
-  onUpdateSettings: (settings: Record<string, unknown>) => void;
+/** One plugin in the list: name, what it does, a problem if it has one, its switch; the row opens its page. */
+function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
+  const t = useTranslations('plugins.settings');
+  const tPage = useTranslations('plugin_page');
+  const locale = useLocale();
+  const translate = usePluginTranslate(plugin);
+  const { toggle, forced, ready } = usePluginSwitch();
+  const errorText = usePluginErrorText(plugin);
+  const name = pluginName(plugin, locale);
+  const isForced = forced(plugin);
+  const denied = !plugin.managed && plugin.approvalStatus === 'denied';
+  const awaiting = !plugin.managed && plugin.approvalStatus === 'pending';
+  return (
+    <div data-search-label={name} className="flex items-start gap-3 border-b border-border py-3 last:border-b-0">
+      <button
+        type="button"
+        onClick={() => openPluginPage(plugin.id)}
+        aria-label={tPage('open', { name })}
+        className="group flex min-w-0 flex-1 items-start gap-2 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium text-foreground">{name}</span>
+          {plugin.description && (
+            <span data-testid="plugin-description" className="mt-1 line-clamp-2 text-xs text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></span>
+          )}
+          {/* The switch says on or off; only a problem or a hold gets words of its own. */}
+          {plugin.status === 'error' || errorText ? (
+            <span className={cn('mt-1 block text-xs', plugin.status === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
+              {errorText ?? t('status_error')}
+            </span>
+          ) : awaiting ? (
+            <span className="mt-1 block text-xs text-warning">{t('badge_awaiting')}</span>
+          ) : isForced ? (
+            <span className="mt-1 block text-xs text-muted-foreground">{t('badge_forced')}</span>
+          ) : null}
+        </span>
+        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground rtl:rotate-180" aria-hidden="true" />
+      </button>
+      <ToggleSwitch
+        checked={plugin.enabled}
+        onChange={() => void toggle(plugin)}
+        disabled={!ready || isForced || denied}
+        ariaLabel={t('toggle_label', { name })}
+      />
+    </div>
+  );
 }
 
-function PluginCard({ plugin, isExpanded, isForceEnabled, controlsDisabled, onToggleExpand, onToggle, onRemove, onUpdateSettings }: PluginCardProps) {
+// ─── The page of one plugin ──────────────────────────────────
+
+function useHasSettingsSection(pluginId: string): boolean {
+  const has = () => offersForSlot('settings-section').some((offer) => offer.pluginId === pluginId);
+  return useSyncExternalStore(subscribeToRegistry, has, has);
+}
+
+/**
+ * A plugin's page in Settings: its name and switch, the settings its
+ * manifest declares drawn like the app's own, then its own settings section
+ * (a frame) if it has one, and the rarely needed details folded away.
+ */
+export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   const t = useTranslations('plugins.settings');
-  const tThirdParty = useTranslations('third_party');
-  const tDevicePolicy = useTranslations('desktop_policy');
+  const tPage = useTranslations('plugin_page');
   const locale = useLocale();
+  const plugin = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId));
+  const updatePluginSettings = usePluginStore((s) => s.updatePluginSettings);
+  const uninstallPlugin = usePluginStore((s) => s.uninstallPlugin);
+  const initializePlugins = usePluginStore((s) => s.initializePlugins);
+  const { toggle, forced, ready } = usePluginSwitch();
+  const translate = usePluginTranslate(plugin);
+  const errorText = usePluginErrorText(plugin);
+  const hasSection = useHasSettingsSection(pluginId);
+  const [confirm, setConfirm] = useState<'remove' | 'reset' | null>(null);
+
+  useEffect(() => { void initializePlugins(); }, [initializePlugins]);
+
+  // Running but not in the list (yet): its own section alone.
+  if (!plugin) {
+    return hasSection ? (
+      <div data-plugin-slot="settings-section">
+        <PluginIframeSlot key={`${pluginId}:section`} pluginId={pluginId} slot="settings-section" />
+      </div>
+    ) : null;
+  }
+
+  const name = pluginName(plugin, locale);
+  const isForced = forced(plugin);
   const isManaged = Boolean(plugin.managed);
-  const awaiting = !isManaged && plugin.approvalStatus === 'pending';
   const denied = !isManaged && plugin.approvalStatus === 'denied';
-  const errorText = plugin.error
-    ? plugin.error === PLUGIN_POLICY_REFUSED_ERROR ? tDevicePolicy('plugin_refused')
-      : plugin.error === PLUGIN_REFUSED_ERROR ? tThirdParty('plugin_refused')
-      : ERROR_CODES.has(plugin.error) ? t(`error_${plugin.error.replace(/-/g, '_')}`) : plugin.error
-    : null;
+  const schema = (plugin.settingsSchema ?? {}) as Record<string, PluginField>;
+  const hasFields = Object.keys(schema).length > 0;
+  const values = effectiveSettings(plugin);
+  const differsFromDefaults = Object.entries(schema).some(([key, field]) => JSON.stringify(values[key]) !== JSON.stringify(field.default));
+  const groups = hasFields
+    ? pluginFieldGroups({
+        schema,
+        values,
+        onChange: (key, value) => updatePluginSettings(plugin.id, { [key]: value }),
+        translate,
+        commit: 'blur',
+        idPrefix: `plugin-setting-${plugin.id}`,
+      })
+    : [];
+  const main = groups.find((g) => g.heading === null);
 
   return (
-    <div
-      data-search-label={plugin.name}
-      className={cn(
-        'rounded-lg border transition-colors',
-        plugin.status === 'error' ? 'border-destructive/40' : 'border-border',
-      )}
-    >
-      <div className="flex items-center gap-3 p-3">
-        <button
-          type="button"
-          className="min-w-0 flex-1 text-left"
-          onClick={onToggleExpand}
-          aria-expanded={isExpanded}
-        >
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="truncate text-sm font-medium text-foreground">{plugin.name}</span>
-            {/* The switch says on or off; only a problem gets a word of its own. */}
-            {plugin.status === 'error' && (
-              <span className={cn('rounded-full px-1.5 py-0.5 text-[0.625rem] font-medium', STATUS_COLORS.error)}>
-                {t('status_error')}
-              </span>
-            )}
-            {isForceEnabled && (
-              <span className="flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                <Lock className="h-3 w-3" /> {t('badge_forced')}
-              </span>
-            )}
-            <span className={cn(
-              'flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[0.625rem] font-medium',
-              isManaged
-                ? 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400'
-                : 'bg-muted text-muted-foreground',
-            )}>
-              {isManaged && <UserShield className="h-3 w-3" />} {isManaged ? t('badge_managed') : t('badge_yours')}
-            </span>
-            {awaiting && (
-              <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[0.625rem] font-medium text-orange-700 dark:bg-orange-900/30 dark:text-orange-400">
-                {t('badge_awaiting')}
-              </span>
-            )}
+    <div className="space-y-8" data-plugin-page={plugin.id}>
+      {/* Laid out like a SettingsSection, with the plugin's switch beside its
+          name on a phone too, as a switch sits beside its row's label. */}
+      <div data-search-label={name} data-settings-section="plugin" className="space-y-4 scroll-mt-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-lg font-medium text-foreground">{name}</h3>
+            {plugin.description && <p className="mt-1 text-sm text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></p>}
           </div>
-          {plugin.description && (
-            <p data-testid="plugin-description" className="mt-0.5 line-clamp-2 text-xs text-foreground/80">{plugin.description}</p>
-          )}
-          <div className="mt-0.5 flex items-center gap-2">
-            <span className="truncate text-xs text-muted-foreground">{plugin.author}</span>
-            <span className="text-xs text-muted-foreground">v{plugin.version}</span>
+          <div className="pt-0.5">
+            <ToggleSwitch
+              checked={plugin.enabled}
+              onChange={() => void toggle(plugin)}
+              disabled={!ready || isForced || denied}
+              ariaLabel={t('toggle_label', { name })}
+            />
           </div>
-        </button>
-
-        <div className="flex flex-shrink-0 items-center gap-2">
-          <ToggleSwitch
-            checked={plugin.enabled}
-            onChange={onToggle}
-            disabled={controlsDisabled || isForceEnabled || denied}
-            ariaLabel={t('toggle_label', { name: plugin.name })}
-          />
         </div>
+        {(errorText || isForced) && (
+          <div className="space-y-1">
+            {errorText && <p role="status" className="text-sm text-destructive break-words">{errorText}</p>}
+            {isForced && <p className="text-sm text-muted-foreground">{t('forced_note')}</p>}
+          </div>
+        )}
+        {main && <div>{main.rows}</div>}
       </div>
 
-      {isExpanded && (
-        <div className="space-y-3 border-t border-border p-3">
-          {isForceEnabled && <p className="text-xs text-amber-600 dark:text-amber-400">{t('forced_note')}</p>}
+      {groups.filter((g) => g.heading !== null).map((g) => (
+        <SettingsSection key={g.key} id={`group-${g.key}`} title={g.heading!}>
+          <div>{g.rows}</div>
+        </SettingsSection>
+      ))}
 
-          {errorText && (
-            <div className="flex items-start gap-2 rounded bg-destructive/10 p-2 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-              <span className="break-words">{errorText}</span>
-            </div>
-          )}
-
-          <div>
-            <span className="block text-xs font-medium text-foreground">
-              {isManaged ? t('permissions_managed') : t('permissions')}
-            </span>
-            <div className="mt-1.5">
-              <PluginPermissionList
-                permissions={plugin.permissions}
-                httpOrigins={plugin.httpOrigins}
-                apiPostPaths={plugin.apiPostPaths}
-                compact
-              />
-            </div>
-          </div>
-
-          {plugin.settingsSchema && Object.keys(plugin.settingsSchema).length > 0 && (
-            <div className="space-y-2">
-              <span className="block text-xs font-medium text-foreground">{t('settings')}</span>
-              {Object.entries(plugin.settingsSchema).map(([key, schema]) => (
-                <PluginSettingField
-                  key={key}
-                  fieldKey={key}
-                  schema={schema}
-                  translate={(text) => (plugin.locales ? lookup(plugin.locales, locale, text) ?? text : text)}
-                  value={effectiveSettings(plugin)[key]}
-                  onChange={(value) => onUpdateSettings({ [key]: value })}
-                />
-              ))}
-            </div>
-          )}
-
-          {plugin.credentials && Object.values(plugin.credentials).some((c) => c.scope === 'user') && (
-            <ConnectedAccounts pluginId={plugin.id} />
-          )}
-
-          {plugin.permissions.includes('email:forward') && <ForwardApprovals pluginId={plugin.id} />}
-
-          {!isManaged && (
-            <div className="flex justify-end">
-              <Button variant="ghost" size="sm" onClick={onRemove} className="text-destructive hover:text-destructive">
-                <Trash2 className="h-4 w-4" />
-                {t('remove')}
-              </Button>
-            </div>
-          )}
+      {/* The plugin's own part of the page, right under the host's rows: no box, no heading of the host's. */}
+      {hasSection && plugin.enabled && (
+        <div data-plugin-slot="settings-section">
+          <PluginIframeSlot key={`${plugin.id}:section`} pluginId={plugin.id} slot="settings-section" />
         </div>
       )}
+
+      {plugin.credentials && Object.values(plugin.credentials).some((c) => c.scope === 'user') && (
+        <ConnectedAccounts pluginId={plugin.id} />
+      )}
+
+      {plugin.permissions.includes('email:forward') && <ForwardApprovals pluginId={plugin.id} />}
+
+      <details className="group/details" data-testid="plugin-details">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          {tPage('details')}
+          <ChevronDown className="h-4 w-4 transition-transform group-open/details:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="mt-2">
+          <SettingItem label={tPage('version')} description={plugin.author ? tPage('made_by', { author: plugin.author }) : undefined}>
+            <span className="text-sm text-foreground tabular-nums">{plugin.version}</span>
+          </SettingItem>
+          <SettingItem label={tPage('source')}>
+            <span className="text-sm text-foreground">
+              {isManaged ? t('badge_managed') : plugin.approvalStatus === 'pending' ? t('badge_awaiting') : t('badge_yours')}
+            </span>
+          </SettingItem>
+          <DetailBlock label={isManaged ? t('permissions_managed') : t('permissions')}>
+            <PluginPermissionList permissions={plugin.permissions} httpOrigins={plugin.httpOrigins} apiPostPaths={plugin.apiPostPaths} compact />
+          </DetailBlock>
+          {hasFields && differsFromDefaults && (
+            <SettingItem label={tPage('reset')} description={tPage('reset_description')}>
+              <Button variant="outline" size="sm" onClick={() => setConfirm('reset')}>{tPage('reset_button')}</Button>
+            </SettingItem>
+          )}
+          {!isManaged && (
+            <SettingItem label={tPage('remove')} description={t('remove_message')}>
+              <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirm('remove')}>
+                {t('remove')}
+              </Button>
+            </SettingItem>
+          )}
+        </div>
+      </details>
+
+      <ConfirmDialog
+        isOpen={confirm !== null}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => {
+          if (confirm === 'remove') {
+            // The plugin may take a few seconds to clean up (onUninstall).
+            const { id } = plugin;
+            void uninstallPlugin(id).then(() => toast.info(t('toast_removed', { name })));
+            window.dispatchEvent(new CustomEvent('settings-tab-change', { detail: { tab: 'addons', section: 'plugins' } }));
+          } else if (confirm === 'reset') {
+            const defaults: Record<string, unknown> = {};
+            for (const [key, field] of Object.entries(schema)) defaults[key] = field.default;
+            updatePluginSettings(plugin.id, defaults);
+            toast.info(tPage('reset_done', { name }));
+          }
+          setConfirm(null);
+        }}
+        title={confirm === 'reset' ? tPage('reset_title', { name }) : t('remove_title', { name })}
+        message={confirm === 'reset' ? tPage('reset_message') : t('remove_message')}
+        confirmText={confirm === 'reset' ? tPage('reset_button') : t('remove_confirm')}
+        variant={confirm === 'remove' ? 'destructive' : undefined}
+      />
+    </div>
+  );
+}
+
+/** A row of the details with content under its label (a list), ruled like a SettingItem. */
+function DetailBlock({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="border-b border-border py-3 last:border-b-0">
+      <p className="text-sm font-medium text-foreground">{label}</p>
+      <div className="mt-2">{children}</div>
     </div>
   );
 }
@@ -395,22 +442,22 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
   };
 
   return (
-    <div className="space-y-1.5">
-      <span className="text-xs font-medium text-foreground">{t('accounts_heading')}</span>
-      {accounts.map((account) => {
-        const host = new URL(account.origin).host;
-        return (
-          <div key={account.credentialId} className="flex items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 truncate text-muted-foreground">
-              {account.connected
-                ? t('account_on', { label: account.username ? `${account.label} (${account.username})` : account.label, host })
-                : t('account_waiting', { label: account.label, host })}
-            </span>
-            <Button variant="ghost" size="sm" onClick={() => void disconnect(account)}>{t('disconnect')}</Button>
-          </div>
-        );
-      })}
-    </div>
+    <SettingsSection id="accounts" title={t('accounts_heading')}>
+      <div>
+        {accounts.map((account) => {
+          const host = new URL(account.origin).host;
+          return (
+            <SettingItem
+              key={account.credentialId}
+              label={account.username ? `${account.label} (${account.username})` : account.label}
+              description={account.connected ? host : t('account_waiting', { label: account.label, host })}
+            >
+              <Button variant="outline" size="sm" onClick={() => void disconnect(account)}>{t('disconnect')}</Button>
+            </SettingItem>
+          );
+        })}
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -433,105 +480,17 @@ function ForwardApprovals({ pluginId }: { pluginId: string }) {
   };
 
   return (
-    <div className="space-y-1.5">
-      <span className="text-xs font-medium text-foreground">{t('forward_heading')}</span>
-      <p className="text-[0.625rem] text-muted-foreground">{t('forward_hint')}</p>
-      {addresses.map((address) => (
-        <div key={address} className="flex items-center justify-between gap-2 text-xs">
-          <span className="min-w-0 truncate text-muted-foreground">{address}</span>
-          <Button variant="ghost" size="sm" onClick={() => remove(address)} aria-label={t('forward_remove_label', { address })}>
-            {t('forward_remove')}
-          </Button>
-        </div>
-      ))}
-    </div>
+    <SettingsSection id="forwards" title={t('forward_heading')} description={t('forward_hint')}>
+      <div>
+        {addresses.map((address) => (
+          <div key={address} className={cn('flex items-center justify-between gap-2 border-b border-border py-2 last:border-b-0')}>
+            <span className="min-w-0 truncate text-sm text-foreground">{address}</span>
+            <Button variant="ghost" size="sm" onClick={() => remove(address)} aria-label={t('forward_remove_label', { address })}>
+              {t('forward_remove')}
+            </Button>
+          </div>
+        ))}
+      </div>
+    </SettingsSection>
   );
-}
-
-// ─── Auto-generated Setting Field ────────────────────────────
-
-interface PluginSettingFieldProps {
-  fieldKey: string;
-  schema: SettingFieldSchema;
-  /**
-   * A label, description or option that names a key in the plugin's own
-   * translations (manifest `locales`) is shown translated; other text as is.
-   */
-  translate?: (text: string) => string;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}
-
-function PluginSettingField({ fieldKey, schema: raw, value, onChange, translate = (text) => text }: PluginSettingFieldProps) {
-  const inputId = `plugin-setting-${fieldKey}`;
-  const schema = { ...raw, label: translate(raw.label), ...(raw.description ? { description: translate(raw.description) } : {}) };
-  switch (schema.type) {
-    case 'boolean':
-      return (
-        <div data-search-label={schema.label} className="flex items-center justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <span className="block text-xs text-foreground">{schema.label}</span>
-            {schema.description && <p className="text-[0.625rem] text-muted-foreground">{schema.description}</p>}
-          </div>
-          <ToggleSwitch checked={value as boolean} onChange={(v) => onChange(v)} ariaLabel={schema.label} />
-        </div>
-      );
-
-    case 'select':
-      return (
-        <div data-search-label={schema.label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <div className="flex-1 min-w-40">
-            <label htmlFor={inputId} className="block text-xs text-foreground">{schema.label}</label>
-            {schema.description && <p className="text-[0.625rem] text-muted-foreground">{schema.description}</p>}
-          </div>
-          <select
-            id={inputId}
-            value={String(value)}
-            onChange={(e) => onChange(e.target.value)}
-            className="max-w-full rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
-          >
-            {(Array.isArray(schema.options) ? schema.options : []).map(opt => (
-              <option key={opt} value={opt}>{translate(opt)}</option>
-            ))}
-          </select>
-        </div>
-      );
-
-    case 'string':
-      return (
-        <div data-search-label={schema.label}>
-          <label htmlFor={inputId} className="block text-xs text-foreground">{schema.label}</label>
-          {schema.description && <p className="text-[0.625rem] text-muted-foreground">{schema.description}</p>}
-          <input
-            id={inputId}
-            type="text"
-            value={String(value ?? '')}
-            onChange={(e) => onChange(e.target.value)}
-            className="mt-1 w-full rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
-          />
-        </div>
-      );
-
-    case 'number':
-      return (
-        <div data-search-label={schema.label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <div className="flex-1 min-w-40">
-            <label htmlFor={inputId} className="block text-xs text-foreground">{schema.label}</label>
-            {schema.description && <p className="text-[0.625rem] text-muted-foreground">{schema.description}</p>}
-          </div>
-          <input
-            id={inputId}
-            type="number"
-            value={Number(value ?? schema.default ?? 0)}
-            min={schema.min}
-            max={schema.max}
-            onChange={(e) => onChange(Number(e.target.value))}
-            className="w-20 rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
-          />
-        </div>
-      );
-
-    default:
-      return null;
-  }
 }

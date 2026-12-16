@@ -35,15 +35,32 @@ describe('a plugin in the user\'s list', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(2);
   });
 
-  it('still says when something is wrong', () => {
+  it('still says when something is wrong, and what', () => {
     show([plugin({ status: 'error', error: 'auto-disabled' })]);
+    expect(screen.getByText('error_auto_disabled')).toBeInTheDocument();
+  });
+
+  it('says there is a problem when it has no words for it', () => {
+    show([plugin({ status: 'error' })]);
     expect(screen.getByText('status_error')).toBeInTheDocument();
+  });
+
+  it('opens the page of the plugin from its row', () => {
+    const opened: unknown[] = [];
+    const listener = (e: Event) => opened.push((e as CustomEvent).detail);
+    window.addEventListener('settings-tab-change', listener);
+    try {
+      show([plugin({})]);
+      fireEvent.click(screen.getByRole('button', { name: 'open' }));
+      expect(opened).toEqual(['plugin:send-checks']);
+    } finally {
+      window.removeEventListener('settings-tab-change', listener);
+    }
   });
 
   // A plugin the server refuses, or whose signature this page couldn't check: the card's own words.
   it.each(['server-refused', 'signature-unchecked', 'signing-key-gone', 'signing-key-changed'])('says %s in the language of the app', (error) => {
     show([plugin({ status: 'error', error, managed: true })]);
-    fireEvent.click(document.querySelector('[aria-expanded]')!);
     expect(screen.getByText(`error_${error.replace(/-/g, '_')}`)).toBeInTheDocument();
   });
 });

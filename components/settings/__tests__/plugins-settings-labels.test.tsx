@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'de' }));
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 
-import { PluginsSettings } from '../plugins-settings';
+import { PluginSettingsPage } from '../plugins-settings';
 import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import type { InstalledPlugin } from '@/lib/plugin-types';
@@ -24,8 +24,7 @@ describe('plugin settings labels', () => {
     usePolicyStore.setState({ loaded: true, isFeatureEnabled: () => true, isPluginForceEnabled: () => false } as never);
     usePluginStore.setState({ plugins: [PLUGIN], initialized: true, initializePlugins: vi.fn() } as never);
 
-    render(<PluginsSettings />);
-    fireEvent.click(screen.getByText('P'));
+    render(<PluginSettingsPage pluginId="p" />);
 
     expect(screen.getByText('Modus')).toBeInTheDocument();
     expect(screen.getByText('Wie gearbeitet wird')).toBeInTheDocument();

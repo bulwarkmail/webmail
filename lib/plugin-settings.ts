@@ -4,15 +4,17 @@
 // so the two can't disagree.
 
 import type { InstalledPlugin, SettingFieldSchema } from './plugin-types';
+import { listValue, selectValues } from './plugin-setting-fields';
 
 function coerce(field: SettingFieldSchema, value: unknown): unknown {
   switch (field.type) {
     case 'boolean':
       return typeof value === 'boolean' ? value : field.default;
     case 'string':
+    case 'secret':
       return typeof value === 'string' ? value : field.default;
     case 'select':
-      return typeof value === 'string' && Array.isArray(field.options) && field.options.includes(value)
+      return typeof value === 'string' && selectValues(field).includes(value)
         ? value
         : field.default;
     case 'number': {
@@ -21,6 +23,9 @@ function coerce(field: SettingFieldSchema, value: unknown): unknown {
       if (field.max !== undefined && value > field.max) return field.max;
       return value;
     }
+    case 'list':
+      // A field that was a text field before keeps its entries.
+      return listValue(field, value) ?? field.default;
     default:
       return field.default;
   }
