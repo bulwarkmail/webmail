@@ -128,8 +128,8 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
                 </>
               ) : undefined}
             >
-              {notice.title && <span className="block font-medium" dir="auto">{notice.title}</span>}
-              {notice.text && <span className="block whitespace-pre-line" dir="auto">{notice.text}</span>}
+              {notice.title && <span className="block font-medium"><bdi>{notice.title}</bdi></span>}
+              {notice.text && <span className="block whitespace-pre-line"><bdi>{notice.text}</bdi></span>}
             </ReaderNotice>
           );
         })}

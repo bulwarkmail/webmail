@@ -153,7 +153,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
                   onClick={() => click(pluginId, row.id, 'row')}
                   trailing={(row.detail || row.badge) ? (
                     <span className="ms-2 flex-shrink-0 flex items-baseline gap-1.5 min-w-0 max-w-[45%]">
-                      {row.detail && <span className="truncate text-xs text-muted-foreground" dir="auto">{row.detail}</span>}
+                      {row.detail && <bdi className="truncate text-xs text-muted-foreground">{row.detail}</bdi>}
                       {row.badge !== undefined && <span className="text-xs font-semibold tabular-nums text-foreground">{rowBadgeText(row.badge)}</span>}
                     </span>
                   ) : undefined}

@@ -72,12 +72,12 @@ describe('message detail rows from plugins', () => {
     const d2 = emailHooks.onEmailDetailRows.register('other', () => [{ id: 'x', rows: [{ label: 'Nope', value: 'hidden' }] }]);
     render(panel());
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    const verdict = screen.getByText('Spam');
+    const verdict = screen.getByText('Spam').closest('dd')!;
     expect(verdict.className).toContain('text-destructive');
     // Under the block with the server's checks.
     expect(verdict.closest('section')?.textContent).toContain('authentication.spam_score');
     expect(screen.getByText('Spam analysis')).toBeTruthy();
-    expect(screen.getByText('BAYES_99').className).toContain('font-mono');
+    expect(screen.getByText('BAYES_99').closest('dd')!.className).toContain('font-mono');
     expect(screen.queryByText('hidden')).toBeNull();
     expect(detailGroupsFor(readerMessageKey('m1'))).toHaveLength(2);
     d1.dispose();

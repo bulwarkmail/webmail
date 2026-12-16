@@ -61,12 +61,12 @@ function Rows({ group }: { group: DrawnDetailGroup }) {
     <dl className={DETAIL_GRID_CLASS} data-plugin-detail-group={group.key} data-plugin-surface={surface}>
       {group.rows.map((row, i) => (
         <div key={i} className="contents">
-          <dt className="text-muted-foreground text-xs @sm:pt-1" dir="auto">{row.label}</dt>
+          <dt className="text-muted-foreground text-xs @sm:pt-1"><bdi>{row.label}</bdi></dt>
           <dd className={cn(
             "text-sm min-w-0 break-words",
             row.tone && row.tone !== "neutral" ? TONE_TEXT_CLASS[row.tone] : "text-foreground",
             row.mono && "font-mono text-xs",
-          )} dir="auto">
+          )}>
             {row.link ? (
               <a
                 href={row.link}
@@ -75,9 +75,9 @@ function Rows({ group }: { group: DrawnDetailGroup }) {
                 className="underline underline-offset-2 hover:text-foreground"
                 onClick={(e) => { e.preventDefault(); void openLink(row.link!); }}
               >
-                {row.value}
+                <bdi>{row.value}</bdi>
               </a>
-            ) : row.value}
+            ) : <bdi>{row.value}</bdi>}
           </dd>
         </div>
       ))}
