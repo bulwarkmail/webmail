@@ -16,7 +16,8 @@ import { instrument } from "./instrument";
  *   pg-throw      a reader banner frame that throws
  *
  * Budgets in plugin-budget.json, exact (PERF_GUARD_UPDATE=1 rewrites them):
- * frames started per message open, per message switch, per composer open;
+ * frames started per message open (once the frames started ahead of need
+ * wait in the lot), per message switch, per composer open;
  * size changes of a plugin frame after its first paint; whether the banner's
  * place is kept when the body first paints; commits and renders of an open
  * and of a folder revisit with the plugins on (renders with the same slack as
@@ -97,7 +98,9 @@ test("installed plugins stay within their frame, size and render budget", async 
   // All six plugins up: their background frames have started and the rows are drawn.
   await page.waitForFunction(() => document.querySelectorAll('iframe[data-plugin-frame-slot="background"]').length >= 6, null, { timeout: 60_000 });
   await expect(page.getByText("Guard rows").first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(3000);
+  // The banner's and the composer line's frames started ahead of need (prewarm.ts) and wait in the lot.
+  await page.waitForFunction(() => document.querySelectorAll('[data-plugin-frame-lot] iframe[data-plugin-frame="pg-banner"]').length >= 2, null, { timeout: 60_000 });
+  await page.waitForTimeout(1000);
 
   const open = async (index: number) => {
     const row = page.locator(`${LIST} [data-index="${index}"]`).first();
