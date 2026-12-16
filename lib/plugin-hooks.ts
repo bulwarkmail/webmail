@@ -327,6 +327,9 @@ export const authHooks = {
   onAccountSwitch: new HookBus(),
   onAccountAdd: new HookBus(),
   onAccountRemove: new HookBus(),
+  // The mail accounts of the signed-in login changed: another login, or the
+  // server named a team mailbox as one (lib/plugin-sandbox/mail-accounts-events.ts).
+  onMailAccountsChange: new HookBus(),
   onTokenRefresh: new HookBus(),
   onAuthReady: new HookBus(),
   /**

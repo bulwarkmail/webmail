@@ -26,6 +26,7 @@ import { fetchConfig } from '@/hooks/use-config';
 import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
 import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
+import { watchMailAccounts } from './mail-accounts-events';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { isFillableSlot } from './slot-layout';
 import { clearPluginActions, setActionDispatcher } from './actions';
@@ -403,6 +404,8 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       );
       hookDisposables.push(bus.register(plugin.id, proxy as (...a: unknown[]) => unknown));
       if (hookName === 'onEmailOpen') openHandler = proxy;
+      // Watched only once a plugin listens (mail-accounts-events.ts).
+      if (hookName === 'onMailAccountsChange') watchMailAccounts();
     }
 
     // Install plugin-declared keyboard shortcuts. A shortcut sees every

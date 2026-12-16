@@ -280,6 +280,7 @@ export const HOOK_CATALOG = {
   onTokenRefresh: H('auth', 'observer', 'auth:observe', '{ accountId }', 'after the access token was renewed'),
   onAccountAdd: H('auth', 'observer', 'auth:observe', '{ accountId }', 'after another account was added'),
   onAccountRemove: H('auth', 'observer', 'auth:observe', '{ accountId }', 'after an account was removed'),
+  onMailAccountsChange: H('auth', 'observer', 'account:read', 'PluginMailAccountView[] (as user.getMailAccounts returns)', 'when the mail accounts of the signed-in login change: another login is signed in, or the server confirms which accounts are team (group) mailboxes, which can come a while after sign-in'),
   onAccountSwitch: H('auth', 'observer', 'app:lifecycle', '{ accountId, previousAccountId }', 'after another account was made active'),
   onBeforeLogout: H('auth', 'observer', 'app:lifecycle', '{ accountId }', 'just before signing out'),
   onAfterLogout: H('auth', 'observer', 'app:lifecycle', '{ accountId }', 'after signing out'),
