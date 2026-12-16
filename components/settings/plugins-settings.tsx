@@ -424,6 +424,8 @@ function DetailBlock({ label, children }: { label: string; children: ReactNode }
 function ConnectedAccounts({ pluginId }: { pluginId: string }) {
   const t = useTranslations('plugins.settings');
   const [accounts, setAccounts] = useState<ConnectedAccount[] | null>(null);
+  // The account being disconnected: the plugin's onDisconnect may take up to 5 s.
+  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -434,7 +436,14 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
   if (!accounts || accounts.length === 0) return null;
 
   const disconnect = async (account: ConnectedAccount) => {
-    if (await forgetCredentials(pluginId, account.credentialId)) {
+    setBusy(account.credentialId);
+    let done = false;
+    try {
+      done = await forgetCredentials(pluginId, account.credentialId);
+    } finally {
+      setBusy(null);
+    }
+    if (done) {
       setAccounts((list) => (list ?? []).filter((a) => a.credentialId !== account.credentialId));
     } else {
       toast.error(t('disconnect_failed', { label: account.label }));
@@ -452,7 +461,17 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
               label={account.username ? `${account.label} (${account.username})` : account.label}
               description={account.connected ? host : t('account_waiting', { label: account.label, host })}
             >
-              <Button variant="outline" size="sm" onClick={() => void disconnect(account)}>{t('disconnect')}</Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                disabled={busy !== null}
+                aria-busy={busy === account.credentialId || undefined}
+                onClick={() => void disconnect(account)}
+              >
+                {busy === account.credentialId && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {t('disconnect')}
+              </Button>
             </SettingItem>
           );
         })}
