@@ -6,6 +6,7 @@ import { wallFields, zoneWallToDisplay } from "@/lib/event-time-zone";
 import { calendarFormHooks, calendarHooks } from "@/lib/plugin-hooks";
 import type { CalendarEventView } from "@/lib/plugin-types";
 import { eventToView } from "@/lib/plugin-projection";
+import { formMeetingLink } from "@/components/calendar/plugin-event-actions";
 import type { useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import { formEnd, formStart, timedFormDuration } from "@/lib/calendar-event-form-values";
@@ -86,6 +87,7 @@ export function useEventPlugins(
       utcEnd: null,
       isAllDay: allDay,
       location,
+      virtualLocation: formMeetingLink({ virtualLocation, location, description }) ?? "",
       status: base?.status ?? "confirmed",
       participants: attendees.map((a) => {
         const known = base?.participants.find((p) => p.email.toLowerCase() === a.email.toLowerCase());
@@ -94,7 +96,7 @@ export function useEventPlugins(
       isRecurring: recurrence !== "none",
       keywords: keywordsStr.split(",").map((k) => k.trim()).filter(Boolean),
     };
-  }, [event, calendarId, title, description, startDate, startTime, endDate, endTime, allDay, fieldZone, location, attendees, recurrence, keywordsStr]);
+  }, [event, calendarId, title, description, startDate, startTime, endDate, endTime, allDay, fieldZone, location, virtualLocation, attendees, recurrence, keywordsStr]);
   const [settledFormEvent, setSettledFormEvent] = useState(formEventView);
   useEffect(() => {
     const timer = setTimeout(() => setSettledFormEvent(formEventView), 500);
