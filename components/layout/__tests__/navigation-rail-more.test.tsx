@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The entries that do not fit the rail's height go into More at the end of
 // its upper part (#1932): listed in its menu, a dot while one of them shows a
-// count, drawn as current while the open page's entry is in it.
+// count. The open page's entry stays on the rail.
 
 const push = vi.fn();
 let pathname = '/';
@@ -130,13 +130,14 @@ describe.each([
     expect(screen.queryByTestId('rail-more-dot')).toBeNull();
   });
 
-  it('draws More as current while the open page is in it', () => {
+  it('keeps the open page on the rail, in place of the last one that fit', () => {
     room = 240;
     pathname = '/apps/crm/calls';
-    render(<NavigationRail {...props} />);
-    expect(more()!.className).toContain('bg-primary/10');
+    const { container } = render(<NavigationRail {...props} />);
+    expect(container.querySelector('[data-rail-entry][href="/apps/crm/calls"], [data-rail-entry] a[href="/apps/crm/calls"], a[href="/apps/crm/calls"]')).toHaveAttribute('aria-current', 'page');
+    expect(more()!.className).not.toContain('bg-primary/10');
     openMore();
-    expect(screen.getByRole('menuitem', { name: 'Calls' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('menuitem', { name: 'Calls' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Jira' }).getAttribute('aria-current')).toBeNull();
   });
 
