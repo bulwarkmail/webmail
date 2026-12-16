@@ -10,6 +10,8 @@ export const SIDE_PANEL_OPEN_KEY = 'plugin-side-panel-open';
 export const SLOT_OFFERS_PREFIX = 'plugin-slot-offers:';
 /** `<prefix><pluginId>`: the sidebar section the plugin gave last time, as data (sidebar-sections.ts). */
 export const SIDEBAR_ROWS_PREFIX = 'plugin-sidebar-rows:';
+/** `<prefix><pluginId>`: the keyword badges the plugin declared last time (keyword-badges.ts). */
+export const KEYWORD_BADGES_PREFIX = 'plugin-keyword-badges:';
 
 export function forgetHostKeysOf(pluginId: string): void {
   try {
@@ -18,6 +20,7 @@ export function forgetHostKeysOf(pluginId: string): void {
     // start-up sync finds): the loader's own forgetSlotOffers isn't there.
     localStorage.removeItem(SLOT_OFFERS_PREFIX + pluginId);
     localStorage.removeItem(SIDEBAR_ROWS_PREFIX + pluginId);
+    localStorage.removeItem(KEYWORD_BADGES_PREFIX + pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
   } catch {
     // Storage blocked: nothing was kept.

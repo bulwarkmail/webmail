@@ -6,6 +6,7 @@
 import type { ApiMethods } from './api-method';
 import { setReaderNotices } from './reader-notices';
 import { setSidebarSection } from './sidebar-sections';
+import { checkKeywordBadges, setKeywordBadges } from './keyword-badges';
 
 export const SURFACE_METHODS: ApiMethods = {
   // The plugin's notices for one message, replacing what it showed there:
@@ -14,4 +15,7 @@ export const SURFACE_METHODS: ApiMethods = {
   // The plugin's sidebar section as rows the host draws, in place of a
   // sidebar-section frame: the same place, so the same permission.
   'ui.setSidebarSection': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidebarSection(plugin, args[0]); } },
+  // Badges on list rows for keywords, drawn without asking the plugin per
+  // row: they say nothing the keywords don't, so the list's permission.
+  'ui.setKeywordBadges': { permission: 'ui:message-list', run: (plugin, args) => { setKeywordBadges(plugin, checkKeywordBadges(args[0])); } },
 };

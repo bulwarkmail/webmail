@@ -72,6 +72,7 @@ export const SLOT_CATALOG = {
   'message-bulk-actions': S('mail-list', 'action', ['ui:message-list'], { emailIds: 'email:read' }, 'buttons in the toolbar shown while messages are selected', true),
   'context-menu-email': S('mail-list', 'frame', ['ui:context-menu'], {}, 'the right-click menu of a message'),
   'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar', true),
+  'keyword-badges': S('mail-list', 'data', ['ui:message-list'], {}, 'badges on message-list rows whose message has a keyword, declared once with api.ui.setKeywordBadges (keyword, label or icon, tone, title) and drawn next to the subject like the onEmailListItemRender badges, without a call into the plugin per row; tones, not colours; up to 3 badges per row together with the hook\'s; kept for the next page load and drawn from its first render; in every list layout, phones included'),
   'search-results': S('mail-list', 'data', ['email:read'], { query: 'email:read' }, 'entries a plugin returns from onProvideSearchResults, in a block above a search\'s message list; a click opens the message an entry names, any other reaches the plugin as onAction with the entry\'s key as actionId'),
 
   // ─── Reader ────────────────────────────────────────────────

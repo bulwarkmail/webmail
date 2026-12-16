@@ -1162,6 +1162,14 @@ function buildCoreApi(manifest: PluginManifest) {
        */
       refreshRowBadges: () => callApi('ui.refreshRowBadges', []) as Promise<void>,
       /**
+       * Badges on message-list rows whose message has a keyword, declared
+       * once and drawn by the host without asking the plugin per row (as
+       * onEmailListItemRender does). Replaces this plugin's earlier ones; []
+       * removes them. Kept for the next page load. Needs ui:message-list.
+       */
+      setKeywordBadges: (badges: Array<{ keyword: string; label?: string; icon?: string; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; title?: string }>) =>
+        callApi('ui.setKeywordBadges', [badges]) as Promise<void>,
+      /**
        * This plugin's notices for one message in the reader, replacing what
        * it showed there (also what onReaderNotices answered), e.g.
        * "Translating…" and then the result. [] removes them. Needs
