@@ -3,6 +3,7 @@ import { useEmailStore } from '../email-store';
 import { useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
+import { flushOpenAnnouncement } from '../email/slices/selection';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 
@@ -30,12 +31,39 @@ describe('message open and close hooks', () => {
     emailHooks.onEmailClose.register('t', closed);
 
     useEmailStore.getState().selectEmail(email('a'));
+    flushOpenAnnouncement();
     useEmailStore.getState().selectEmail(email('b'));
+    flushOpenAnnouncement();
 
     expect(opened).toHaveBeenCalledTimes(2);
     expect(opened.mock.calls[0][0]).toMatchObject({ id: 'a', subject: 'Subject a', from: [{ name: 'Bob', email: 'bob@example.org' }] });
     expect(opened.mock.calls[0][0]).not.toHaveProperty('blobId');
     expect(closed).toHaveBeenCalledWith({ emailId: 'a' });
+  });
+
+  // The view went to every plugin with the hook (a copy each, on the page's
+  // thread) in the click's own task, before the reader drew the body: with
+  // all official plugins the body came 90-130 ms later on a desktop.
+  it('tells plugins after the body has been drawn, not in the click', async () => {
+    const opened = vi.fn();
+    emailHooks.onEmailOpen.register('t', opened);
+    useEmailStore.getState().selectEmail(full('a'));
+    expect(opened).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    expect(opened.mock.calls[0][0]).toMatchObject({ id: 'a', text: 'body a' });
+  });
+
+  it('tells plugins nothing of a message closed before it was drawn', async () => {
+    const opened = vi.fn();
+    const closed = vi.fn();
+    emailHooks.onEmailOpen.register('t', opened);
+    emailHooks.onEmailClose.register('t', closed);
+    useEmailStore.getState().selectEmail(full('a'));
+    useEmailStore.getState().selectEmail(full('b'));
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(opened.mock.calls.map(([view]) => (view as { id: string }).id)).toEqual(['b']);
+    expect(closed).not.toHaveBeenCalled();
   });
 });
 
@@ -65,6 +93,9 @@ describe('the next message after a move (#1975)', () => {
     heard = [];
     emailHooks.onEmailOpen.register('t', ((view: { id: string }) => { heard.push(`open ${view.id}`); }) as never);
     emailHooks.onEmailClose.register('t', ((event: { emailId: string }) => { heard.push(`close ${event.emailId}`); }) as never);
+    // 'a' was drawn: the plugins heard it open.
+    flushOpenAnnouncement();
+    heard.length = 0;
   });
 
   it('closes the moved message and opens the next one once it arrives', async () => {
@@ -74,6 +105,7 @@ describe('the next message after a move (#1975)', () => {
     expect(heard).toEqual(['close a']);
 
     await useEmailStore.getState().fetchEmailContent(client, 'b');
+    flushOpenAnnouncement();
     expect(heard).toEqual(['close a', 'open b']);
   });
 

@@ -42,8 +42,9 @@ import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
   FloatingDropdownSelectMsg, FloatingDropdownHighlightMsg, FloatingDropdownDismissMsg,
-  FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg,
+  FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg, PropsUpdateMsg,
 } from './protocol';
+import { isPlainData, sharedJson } from './plain-data';
 
 export type FloatingDropdownHostMsg = FloatingDropdownOpenMsg | FloatingDropdownUpdateMsg | FloatingDropdownCloseMsg;
 /** What a slot frame asks the host to draw for it: a Combobox list or a kit Menu. */
@@ -155,6 +156,8 @@ function encodeCallbacks(
     return { __pluginCallback: id };
   }
   if (t !== 'object') return value;
+  // Has no functions to encode; kept as it is so its shared JSON is used (plain-data.ts).
+  if (isPlainData(value)) return value;
   if (Array.isArray(value)) {
     return value.map((v) => encodeCallbacks(v, table, depth + 1));
   }
@@ -809,7 +812,9 @@ export class SandboxInstance {
       });
     });
     try {
-      this.send({ type: 'hook-invoke', id, hookName, args });
+      // The open message's view and the like: one JSON copy for every plugin (plain-data.ts).
+      const argsJson = sharedJson(args);
+      this.send(argsJson === null ? { type: 'hook-invoke', id, hookName, args } : { type: 'hook-invoke', id, hookName, args: [], argsJson });
     } catch (err) {
       // Arguments that can't be cloned: fail this call, don't leak it.
       this.pendingHookInvokes.get(id)?.reject(err as Error);
@@ -841,7 +846,8 @@ export class SandboxInstance {
     const withDevice = data === null || data === undefined || (typeof data === 'object' && !Array.isArray(data))
       ? { deviceType: pluginDeviceType(useUIStore.getState()), ...(data as Record<string, unknown> | null | undefined) }
       : data;
-    this.send({ type: 'slot-should-show', id, slot, context: withDevice });
+    const contextJson = sharedJson(withDevice);
+    this.send(contextJson === null ? { type: 'slot-should-show', id, slot, context: withDevice } : { type: 'slot-should-show', id, slot, context: null, contextJson });
     return p;
   }
 
@@ -962,7 +968,9 @@ export class SandboxInstance {
       this.pendingInit.extraProps = encoded;
       return;
     }
-    this.send(remount === undefined ? { type: 'props-update', props: encoded } : { type: 'props-update', props: encoded, remount });
+    const propsJson = sharedJson(encoded);
+    const msg: PropsUpdateMsg = propsJson === null ? { type: 'props-update', props: encoded } : { type: 'props-update', props: {}, propsJson };
+    this.send(remount === undefined ? msg : { ...msg, remount });
   }
 
   /** True while the frame waits in the host's lot of kept frames. */
@@ -1057,6 +1065,7 @@ export interface SlotCallbacks {
 export function withoutFunctions(value: unknown, depth = 0): unknown {
   if (depth > 6 || typeof value === 'function') return undefined;
   if (value === null || typeof value !== 'object') return value;
+  if (isPlainData(value)) return value;
   if (Array.isArray(value)) return value.map((v) => withoutFunctions(v, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {

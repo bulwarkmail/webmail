@@ -18,6 +18,7 @@ import { htmlToPlainText } from '@/lib/html-to-text';
 import { mailLanguage } from '@/lib/mail-language';
 import { detectLanguage } from '@/lib/language-detect';
 import { findMeetingLink } from '@/lib/event-links';
+import { markPlainData } from '@/lib/plugin-sandbox/plain-data';
 
 // Resolve a message's plain-text body from its JMAP body parts. Plugins that
 // translate or scan content need the real body, not just the short `preview`
@@ -49,16 +50,59 @@ export function plainTextFromEmail(email: Email): string {
  * `accountId` names the JMAP account the message is in; rows of merged views
  * carry it, others only the caller knows (see EmailReadView.accountId).
  */
+/** A property worked out the first time it is read (and then kept), enumerable like a plain one. */
+function defineLazy<T extends object>(target: T, key: string, compute: () => unknown): void {
+  let done = false;
+  let value: unknown;
+  Object.defineProperty(target, key, {
+    enumerable: true,
+    configurable: true,
+    get() {
+      if (!done) {
+        value = compute();
+        done = true;
+      }
+      return value;
+    },
+  });
+}
+
+/** Views already made, per message object and account: every slot, hook and notice of one open shares one. */
+const readViews = new WeakMap<Email, Map<string, EmailReadView>>();
+
+/**
+ * A copy of a read view with more fields, keeping the lazy ones lazy (a
+ * spread would work them all out).
+ */
+export function readViewWith(view: EmailReadView, extra: object): EmailReadView {
+  if (Object.keys(extra).length === 0) return view;
+  return markPlainData(Object.defineProperties(Object.defineProperties({}, Object.getOwnPropertyDescriptors(view)), Object.getOwnPropertyDescriptors(extra)) as EmailReadView);
+}
+
+/**
+ * The message as plugins read it. One view per message object (and
+ * account), so the reader's slots, onEmailOpen, the notices and the detail
+ * rows of one open share it. Its costly fields (the plain text, the whole
+ * source, the language) are worked out the first time something reads them:
+ * when the view is posted to a plugin, after the body has been drawn, never
+ * while the reader renders.
+ */
 export function emailToReadView(email: Email, accountId = email.sourceAccountId): EmailReadView {
+  let byAccount = readViews.get(email);
+  const memoKey = accountId ?? '';
+  const known = byAccount?.get(memoKey);
+  if (known) return known;
+  const view = buildReadView(email, accountId);
+  if (!byAccount) readViews.set(email, byAccount = new Map());
+  byAccount.set(memoKey, view);
+  return view;
+}
+
+function buildReadView(email: Email, accountId: string | undefined): EmailReadView {
   const alts = cidAltTexts(email);
-  const text = plainTextFromEmail(email);
-  // What the mail says about its language, then a local guess from its text
-  // (nothing is sent anywhere), so a translator can skip mail already in the
-  // reader's language.
-  const htmlPart = email.htmlBody?.[0];
-  const language = mailLanguage(email, htmlPart ? email.bodyValues?.[htmlPart.partId]?.value : null);
-  const detectedLanguage = email.bodyValues && text ? detectLanguage(text) : null;
-  return {
+  let text: string | null = null;
+  const textOf = () => (text ??= plainTextFromEmail(email));
+  const view = {
     id: email.id,
     ...(accountId ? { accountId } : {}),
     threadId: email.threadId,
@@ -82,15 +126,26 @@ export function emailToReadView(email: Email, accountId = email.sourceAccountId)
         ...attachmentExtras(part, alts),
       })),
     preview: email.preview || '',
-    text,
-    ...(language ? { language } : {}),
-    ...(detectedLanguage ? { detectedLanguage } : {}),
     headers: email.headers,
-    source: generateEmailSource(email),
     // Stalwart 1.0's attachment keywords are what `hasAttachment` says.
     keywords: Object.keys(email.keywords || {}).filter(k => email.keywords[k] && !isServerSetKeyword(k)),
     auth: email.authenticationResults,
-  };
+  } as EmailReadView;
+  defineLazy(view, 'text', textOf);
+  // What the mail says about its language, then a local guess from its text
+  // (nothing is sent anywhere), so a translator can skip mail already in the
+  // reader's language. Absent (undefined) when there is none.
+  defineLazy(view, 'language', () => {
+    const htmlPart = email.htmlBody?.[0];
+    return mailLanguage(email, htmlPart ? email.bodyValues?.[htmlPart.partId]?.value : null) || undefined;
+  });
+  defineLazy(view, 'detectedLanguage', () => {
+    const body = email.bodyValues ? textOf() : '';
+    return (body ? detectLanguage(body) : null) || undefined;
+  });
+  defineLazy(view, 'source', () => generateEmailSource(email));
+  // Strings, numbers, lists and records only: posted to every frame as one shared JSON copy.
+  return markPlainData(view);
 }
 
 const trueKeys = (rec?: Record<string, boolean> | null): string[] =>

@@ -16,6 +16,7 @@ import {
 import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
+import { openAnnouncementPending } from '@/stores/email/slices/selection';
 import { emailToReadView } from '../plugin-projection';
 import { verifyBundle } from './bundle-integrity';
 import { downloadManagedBundle, fetchFrameSignatures } from './bundle-fetch';
@@ -437,7 +438,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     // was already wired when it opened has it (queued until the frame ran).
     const openHandler = wiring.openHandler();
     const openEmail = openHandler ? useEmailStore.getState().selectedEmail : null;
-    if (openHandler && openEmail && !wiring.sawOpen(openEmail.id)) {
+    if (openHandler && openEmail && !wiring.sawOpen(openEmail.id) && !openAnnouncementPending(openEmail.id)) {
       Promise.resolve(openHandler(emailToReadView(openEmail))).catch((err) => pluginErrorTracker.record(plugin.id, err));
     }
     console.info(`[plugin-sandbox] "${plugin.id}" activated (hooks=${info.hooks.length}, slots=${info.slots.length})`);

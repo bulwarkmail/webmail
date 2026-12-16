@@ -14,7 +14,7 @@ import { getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import { formatScheduledSendAt } from "@/lib/scheduled-send-label";
 import { emailListDate } from "@/lib/email-date";
 import { extractListHeaders } from "@/lib/email-headers";
-import { emailToReadView } from "@/lib/plugin-projection";
+import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
 import {
   Reply,
   ReplyAll,
@@ -243,7 +243,7 @@ export function MvExpandedConversationCard({
   const noticesWanted = useReaderNoticesWanted();
   const pluginEmailView = useMemo(
     () => (showDetails && hasDetailsSlotOffers
-      ? { ...emailToReadView(email), ...readability(!blobSource || blobSource.client === client) }
+      ? readViewWith(emailToReadView(email), readability(!blobSource || blobSource.client === client))
       : null),
     [showDetails, hasDetailsSlotOffers, email, blobSource, client],
   );

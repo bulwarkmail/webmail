@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useEmailStore } from '../email-store';
 import { emailHooks } from '@/lib/plugin-hooks';
+import { flushOpenAnnouncement } from '../email/slices/selection';
 import type { Email } from '@/lib/jmap/types';
 
 // Opening a message shows its list row at once (beginOpenEmail) and swaps in
@@ -29,6 +30,8 @@ describe('opening a message from the list', () => {
     offOpen = () => openReg.dispose();
     offClose = () => closeReg.dispose();
     useEmailStore.setState({ selectedEmail: full('a'), isLoadingEmail: false });
+    // Plugins hear an open once the body is drawn (flushOpenAnnouncement does what the paint does).
+    flushOpenAnnouncement();
     // Only what the test does: putting 'a' on screen is heard too.
     opened.length = 0;
     closed.length = 0;
@@ -54,6 +57,7 @@ describe('opening a message from the list', () => {
     expect(opened).toEqual([]);
 
     useEmailStore.getState().finishOpenEmail(full('b'));
+    flushOpenAnnouncement();
     expect(useEmailStore.getState()).toMatchObject({ selectedEmail: { id: 'b', bodyValues: { 1: { value: 'body text' } } }, isLoadingEmail: false });
     expect(opened).toEqual(['b:body text']);
     expect(closed).toEqual(['a']);
@@ -63,6 +67,7 @@ describe('opening a message from the list', () => {
     const previous = useEmailStore.getState().selectedEmail;
     useEmailStore.getState().beginOpenEmail(row('b'));
     useEmailStore.getState().abandonOpenEmail(previous);
+    flushOpenAnnouncement();
 
     expect(useEmailStore.getState()).toMatchObject({ selectedEmail: previous, isLoadingEmail: false });
     expect(opened).toEqual(['a:body text']);
@@ -70,6 +75,7 @@ describe('opening a message from the list', () => {
 
   it('announces close and open when the message comes without a row shown first', () => {
     useEmailStore.getState().finishOpenEmail(full('c'));
+    flushOpenAnnouncement();
     expect(closed).toEqual(['a']);
     expect(opened).toEqual(['c:body text']);
   });

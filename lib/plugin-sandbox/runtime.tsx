@@ -2159,7 +2159,8 @@ function handleHostMessage(ev: MessageEvent): void {
         return;
       }
       try {
-        const result = handler(...(msg.args ?? []));
+        const args = typeof msg.argsJson === 'string' ? JSON.parse(msg.argsJson) as unknown[] : (msg.args ?? []);
+        const result = handler(...args);
         Promise.resolve(result).then(
           (v) => sendToHost({ type: 'hook-result', id: msg.id, ok: true, result: v }),
           (e) => sendToHost({ type: 'hook-result', id: msg.id, ok: false, error: thrownText(e) }),
@@ -2176,7 +2177,7 @@ function handleHostMessage(ev: MessageEvent): void {
       let show = true;
       try {
         if (slotDef && typeof slotDef.shouldShow === 'function') {
-          show = !!slotDef.shouldShow(msg.context);
+          show = !!slotDef.shouldShow(typeof msg.contextJson === 'string' ? JSON.parse(msg.contextJson) : msg.context);
         }
       } catch {
         show = false;
@@ -2217,10 +2218,12 @@ function handleHostMessage(ev: MessageEvent): void {
       if (mode === 'slot') applyNoDownloads(msg.noDownloads === true);
       break;
 
-    case 'props-update':
-      if (slotPropsUpdater) slotPropsUpdater(msg.props ?? {}, typeof msg.remount === 'number' ? msg.remount : undefined);
-      else if (mode === 'slot') propsBeforeBoot = msg.props ?? {};
+    case 'props-update': {
+      const props = typeof msg.propsJson === 'string' ? JSON.parse(msg.propsJson) as Record<string, unknown> : (msg.props ?? {});
+      if (slotPropsUpdater) slotPropsUpdater(props, typeof msg.remount === 'number' ? msg.remount : undefined);
+      else if (mode === 'slot') propsBeforeBoot = props;
       break;
+    }
 
     case 'slot-park':
       slotParker?.();

@@ -371,6 +371,8 @@ export interface HookInvokeMsg {
   id: string;
   hookName: string;
   args: unknown[];
+  /** The arguments as JSON in place of `args`: one copy shared by every plugin (plain-data.ts). */
+  argsJson?: string;
 }
 
 export interface LocaleChangeMsg {
@@ -412,7 +414,13 @@ export interface HostChangeMsg { type: 'host-change'; features: HostFeaturesView
  * new place (frame-keeper.ts): the component mounts afresh with these props,
  * and the frame answers `props-drawn` with the same number once it has.
  */
-export interface PropsUpdateMsg { type: 'props-update'; props: Record<string, unknown>; remount?: number; }
+export interface PropsUpdateMsg {
+  type: 'props-update';
+  props: Record<string, unknown>;
+  /** The props as JSON in place of `props`: one copy shared by every frame they go to (plain-data.ts). */
+  propsJson?: string;
+  remount?: number;
+}
 
 /**
  * A slot frame goes into the host's lot of kept frames: the runtime unmounts
@@ -425,6 +433,8 @@ export interface SlotShouldShowMsg {
   id: string;
   slot: SlotName;
   context: unknown;
+  /** The context as JSON in place of `context` (plain-data.ts). */
+  contextJson?: string;
 }
 
 /** Host → sandbox: a piece of a streamed api.proxy.fetch response. */

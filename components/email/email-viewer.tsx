@@ -67,7 +67,7 @@ import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useAccountTags, useEmailTagScope } from "@/hooks/use-account-tags";
 import { getEmailTagIds, emailKeyFor } from "@/lib/thread-utils";
 import { extractListHeaders } from "@/lib/email-headers";
-import { emailToReadView } from "@/lib/plugin-projection";
+import { emailToReadView, readViewWith } from "@/lib/plugin-projection";
 import { ViewSourceDialog } from "./view-source-dialog";
 import { moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
@@ -735,7 +735,7 @@ export function EmailViewer({
   // A message of another connected login (unified view, Pro tab): the host
   // reads parts only through the signed-in login, so plugins hear they can't.
   const pluginEmailView = useMemo(
-    () => (email && wantsPluginEmailView ? { ...emailToReadView(email), ...readability(blobClient === client) } : null),
+    () => (email && wantsPluginEmailView ? readViewWith(emailToReadView(email), readability(blobClient === client)) : null),
     [email, wantsPluginEmailView, blobClient, client],
   );
   // Reader frames learn the layout: the bar a plugin shows on phones has no
