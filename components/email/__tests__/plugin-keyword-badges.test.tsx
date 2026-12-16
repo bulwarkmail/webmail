@@ -9,6 +9,7 @@ import {
 } from '@/lib/plugin-sandbox/keyword-badges';
 import { renderHooks } from '@/lib/plugin-hooks';
 import { PluginRowBadges } from '../plugin-row-badges';
+import { useAccountStore } from '@/stores/account-store';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
@@ -69,6 +70,8 @@ describe('keyword badges', () => {
   });
 
   it('draws the last load\'s badges before the plugin runs, and drops them when it doesn\'t start', async () => {
+    // Remembered per account (they are the account's data).
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
     const p = plugin('einv');
     activate(p);
     await dispatchApiCall(p, 'ui.setKeywordBadges', [BADGES]);
