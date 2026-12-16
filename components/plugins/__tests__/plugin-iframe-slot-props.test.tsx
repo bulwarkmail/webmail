@@ -78,7 +78,23 @@ describe('PluginIframeSlot', () => {
     render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{ email: EMAIL }} />);
 
     await waitFor(() => expect(evaluateShouldShow).toHaveBeenCalled());
-    expect((evaluateShouldShow.mock.calls[0] as unknown[])[1]).toEqual({});
+    // Only the device the app is laid out for, which every slot's shouldShow gets.
+    expect((evaluateShouldShow.mock.calls[0] as unknown[])[1]).toEqual({ deviceType: 'desktop' });
+  });
+
+  it('asks shouldShow again when the app goes to the phone layout', async () => {
+    const { useUIStore } = await import('@/stores/ui-store');
+    activePlugin = plugin(['ui:email-banner']);
+    hasShouldShow = true;
+    render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{}} />);
+    await waitFor(() => expect(evaluateShouldShow).toHaveBeenCalledTimes(1));
+    try {
+      act(() => { useUIStore.setState({ isMobile: true }); });
+      await waitFor(() => expect(evaluateShouldShow).toHaveBeenCalledTimes(2));
+      expect((evaluateShouldShow.mock.calls[1] as unknown[])[1]).toEqual({ deviceType: 'mobile' });
+    } finally {
+      useUIStore.setState({ isMobile: false });
+    }
   });
 
   it('hands the message to a plugin that may read mail', async () => {

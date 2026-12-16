@@ -174,7 +174,24 @@ describe('shouldShow context', () => {
     void inst.evaluateShouldShow('composer-attachment-source', { onAttach: () => {}, nested: { cb: () => {}, n: 1 } });
 
     const msg = sent.mock.calls.map(([m]) => m as { type: string; context?: unknown }).find((m) => m.type === 'slot-should-show');
-    expect(msg?.context).toEqual({ nested: { n: 1 } });
+    expect(msg?.context).toEqual({ deviceType: 'desktop', nested: { n: 1 } });
+  });
+
+  it('tells every slot which device the app is laid out for, unless the slot says it itself', async () => {
+    const { useUIStore } = await import('@/stores/ui-store');
+    const inst = booted(createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' }));
+    instances.push(inst);
+    const sent = vi.spyOn(inst.iframe.contentWindow!, 'postMessage');
+    useUIStore.setState({ isMobile: true, isCompact: false });
+    try {
+      void inst.evaluateShouldShow('sidebar-widget', {});
+      void inst.evaluateShouldShow('email-banner', { deviceType: 'tablet' });
+      void inst.evaluateShouldShow('settings-section', undefined);
+      const contexts = sent.mock.calls.map(([m]) => m as { type: string; context?: unknown }).filter((m) => m.type === 'slot-should-show').map((m) => m.context);
+      expect(contexts).toEqual([{ deviceType: 'mobile' }, { deviceType: 'tablet' }, { deviceType: 'mobile' }]);
+    } finally {
+      useUIStore.setState({ isMobile: false, isCompact: false });
+    }
   });
 });
 

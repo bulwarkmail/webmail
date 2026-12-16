@@ -30,6 +30,7 @@ import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import type { DateLocale } from '@/stores/settings-state';
@@ -733,8 +734,13 @@ export class SandboxInstance {
     });
     // shouldShow only decides; it gets the data, not the host callbacks.
     // Functions can't be posted at all - sending them threw and took the
-    // composer or event form down with it.
-    this.send({ type: 'slot-should-show', id, slot, context: withoutFunctions(context) });
+    // composer or event form down with it. Every slot's context says which
+    // device the app is laid out for (a slot's own deviceType prop wins).
+    const data = withoutFunctions(context);
+    const withDevice = data === null || data === undefined || (typeof data === 'object' && !Array.isArray(data))
+      ? { deviceType: pluginDeviceType(useUIStore.getState()), ...(data as Record<string, unknown> | null | undefined) }
+      : data;
+    this.send({ type: 'slot-should-show', id, slot, context: withDevice });
     return p;
   }
 
