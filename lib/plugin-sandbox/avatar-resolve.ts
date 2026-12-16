@@ -13,14 +13,16 @@
 //   back.
 //
 // A remembered picture is drawn only while every plugin that gave it is
-// still installed and on, in the same version and with the same settings;
-// removing the plugin removes what it gave (host-keys.ts).
+// still installed and on, in the same version and with the same settings,
+// as the list the plugin store keeps in this browser says; never before that
+// list is read. Removing the plugin removes what it gave (host-keys.ts).
 //
 // Deliberately free of store imports: the plugin list comes from
 // known-plugins.ts, the hook from whoever calls setAvatarAsker.
 
-import { knownPlugins, subscribeKnownPlugins } from './known-plugins';
+import { knownPlugins, knownPluginsRead, subscribeKnownPlugins } from './known-plugins';
 import { AVATARS_PREFIX } from './host-keys';
+import { onForgetPluginAccount } from './storage-scope';
 
 /** Addresses remembered per account. */
 export const MAX_ENTRIES = 500;
@@ -61,6 +63,9 @@ let handlerIds: string[] = [];
 let settleTimer: ReturnType<typeof setTimeout> | null = null;
 let settleSince = 0;
 const writeTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Bumped when an account's pictures are forgotten: an answer asked for before then is dropped. */
+const epochs = new Map<string, number>();
+let forgottenAll = 0;
 
 function notify(): void {
   for (const l of listeners) {
@@ -132,19 +137,19 @@ function load(account: string): AccountRecord | null {
   } catch {
     rec = null;
   }
-  // Plugins turned off, removed, updated or set up differently since.
-  if (rec && handlerIds.length === 0 && !valid(rec)) rec = null;
+  // Plugins turned off, removed, updated or set up differently since. Before
+  // the plugin list is read this can't be told: the record waits (pluginAvatarFor).
+  if (rec && knownPluginsRead() && handlerIds.length === 0 && !valid(rec)) rec = null;
   records.set(account, rec);
   return rec;
 }
 
 /**
  * Whether a remembered record may still be drawn: its plugins are installed,
- * on, and as they were. Before the plugin list is known (the very first
- * render) it may.
+ * on, and as they were in the list this browser keeps. With no plugin in that
+ * list, none is.
  */
 function valid(rec: AccountRecord): boolean {
-  if (knownPlugins().length === 0) return true;
   return signatureOf(rec.resolvers) === rec.sig;
 }
 
@@ -179,7 +184,9 @@ function drop(account: string): void {
  * on every render of an avatar, so it only looks things up.
  */
 export function pluginAvatarFor(account: string, email: string | undefined): string | null {
-  if (!email) return null;
+  // Not before the plugin store has read its list: a picture of a plugin
+  // turned off or removed since would load from its service first.
+  if (!email || !knownPluginsRead()) return null;
   const rec = load(account);
   if (!rec) return null;
   return rec.entries.get(normal(email))?.url ?? null;
@@ -200,11 +207,14 @@ function ask(account: string, email: string, name: string | undefined): void {
   if (sig === null) return;
   inflight.add(key);
   const resolvers = [...handlerIds];
+  const epoch = `${forgottenAll}:${epochs.get(account) ?? 0}`;
   asker(email, name).then(
     (answer) => (typeof answer === 'string' && answer ? answer : null),
     () => null,
   ).then((url) => {
     inflight.delete(key);
+    // The account signed out meanwhile: nothing of it is written again.
+    if (`${forgottenAll}:${epochs.get(account) ?? 0}` !== epoch) return;
     // The plugins changed meanwhile: a new ask follows.
     if (signatureOf(resolvers) !== sig) return;
     let rec = load(account);
@@ -283,7 +293,7 @@ function recheck(): void {
     }
     // No plugin answers now: keep the pictures only while their plugins are
     // on and unchanged (they are starting, or restarting).
-    if (!valid(rec)) {
+    if (knownPluginsRead() && !valid(rec)) {
       drop(account);
       changed = true;
     }
@@ -299,12 +309,47 @@ export function avatarHandlersChanged(ids: readonly string[]): void {
 }
 
 let lastKnown: unknown = null;
+let wasRead = false;
 subscribeKnownPlugins(() => {
   const now = knownPlugins();
-  if (now === lastKnown) return;
+  const firstRead = !wasRead && knownPluginsRead();
+  wasRead = knownPluginsRead();
+  if (now === lastKnown && !firstRead) return;
   lastKnown = now;
   recheck();
+  // Avatars drawn before held back their remembered pictures.
+  if (firstRead) notify();
 });
+
+/**
+ * Forget the pictures of `account` (null: every account) in memory and in
+ * storage, with a write still waiting: the addresses are the account's
+ * correspondents. At sign-out and at a device wipe (storage-scope.ts).
+ */
+export function forgetAvatars(account: string | null): void {
+  if (account === null) forgottenAll += 1;
+  const accounts = account === null ? new Set([...records.keys(), ...writeTimers.keys()]) : new Set([account]);
+  for (const a of accounts) {
+    clearTimeout(writeTimers.get(a));
+    writeTimers.delete(a);
+    records.delete(a);
+    epochs.set(a, (epochs.get(a) ?? 0) + 1);
+  }
+  for (const key of [...inflight]) if (account === null || key.startsWith(`${account}\u0000`)) inflight.delete(key);
+  try {
+    const doomed: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(AVATARS_PREFIX) && (account === null || key === AVATARS_PREFIX + account)) doomed.push(key);
+    }
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+  notify();
+}
+
+onForgetPluginAccount(forgetAvatars);
 
 /** Test helper. */
 export function resetAvatarResolve(): void {

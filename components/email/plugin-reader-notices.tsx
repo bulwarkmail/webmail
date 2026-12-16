@@ -17,7 +17,7 @@ import {
 } from "@/lib/plugin-sandbox/reader-notices";
 import { subscribeSurfaceSignals } from "@/lib/plugin-sandbox/surface-signals";
 import type { PluginTone } from "@/lib/plugin-sandbox/surface-data";
-import { AlertTriangle, CheckCircle, Info, Loader2, ShieldAlert, X, iconForName } from "@/components/icons";
+import { AlertTriangle, CheckCircle, Info, Loader2, Puzzle, ShieldAlert, X, iconForName } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { pluginDeviceType, useUIStore } from "@/stores/ui-store";
 import { ReaderNotice, ReaderNoticeAction, type ReaderNoticeTone } from "./reader-banners";
@@ -44,6 +44,15 @@ const TONE_ICON: Record<PluginTone, NoticeIcon> = {
   warning: AlertTriangle,
   danger: ShieldAlert,
 };
+
+/**
+ * Tones that state a verdict about the message. A plugin's notice in one of
+ * them carries the plugin mark, so it can't pass for the reader's own
+ * security notices (authentication, external sender, S/MIME and PGP), which
+ * never have one. Every plugin notice names its plugin in the tooltip and in
+ * the accessible name.
+ */
+const MARKED_TONES: ReadonlySet<PluginTone> = new Set(['success', 'warning', 'danger']);
 
 function BusyIcon({ className, ...rest }: { className?: string; "aria-hidden"?: boolean | "true" | "false" }) {
   return <Loader2 {...rest} className={cn(className, "animate-spin")} />;
@@ -85,6 +94,7 @@ function usePluginReaderNotices(email: Email): readonly DrawnReaderNotice[] {
  */
 export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email; padding?: string }) {
   const t = useTranslations("plugin_data_surfaces");
+  const tSafety = useTranslations("plugin_safety");
   const notices = usePluginReaderNotices(email);
   if (notices.length === 0) return null;
   const run = (notice: DrawnReaderNotice, actionId: string) => runReaderNoticeAction(notice, actionId, email.id, email.sourceAccountId);
@@ -100,8 +110,8 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
               key={notice.key}
               icon={Icon}
               tone={TONE[notice.tone]}
-              label={notice.title ?? notice.pluginName}
-              rootProps={{ "data-plugin-notice": notice.key, ...(notice.busy ? { "aria-busy": true } : {}) }}
+              label={notice.title ? tSafety("notice_label", { title: notice.title, plugin: notice.pluginName }) : notice.pluginName}
+              rootProps={{ "data-plugin-notice": notice.key, title: notice.pluginName, ...(notice.busy ? { "aria-busy": true } : {}) }}
               actions={hasActions ? (
                 <>
                   {notice.actions.map((action) => {
@@ -132,6 +142,9 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
                 </>
               ) : undefined}
             >
+              {MARKED_TONES.has(notice.tone) && (
+                <Puzzle className="float-end ms-2 mt-0.5 w-3.5 h-3.5 text-muted-foreground" aria-hidden data-plugin-mark="" />
+              )}
               {notice.title && <span className="block font-medium"><bdi>{notice.title}</bdi></span>}
               {notice.text && <span className="block whitespace-pre-line"><bdi>{notice.text}</bdi></span>}
             </ReaderNotice>

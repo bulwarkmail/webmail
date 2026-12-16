@@ -57,10 +57,9 @@ function isApiPostPathAllowed(path: string, allowlist: readonly string[]): boole
  *
  * While open it hands the plugin no user data and no reach the admin didn't
  * accept: the admin sees the path in apiPostPaths at install, the route
- * returns only the translation of the text the plugin sends, goes to the
- * provider the admin set up (TRANSLATION_PROVIDER, or the plugin's pick of
- * MyMemory or the admin's LibreTranslate while that is unset), honours the
- * no-third-party mode and limits the calls per user.
+ * returns only the translation of the text the plugin sends, goes only to
+ * the admin's own LibreTranslate, whatever provider the plugin names (none
+ * set up: `not_configured`), and limits the calls per user.
  */
 export const PLUGIN_TRANSLATE_ROUTE_OPEN: boolean = true;
 

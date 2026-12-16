@@ -96,13 +96,6 @@ const probes: Record<string, () => Promise<boolean>> = {
     const { dictionaryDownloadAllowed } = await import('@/lib/desktop/dictionary-download');
     return dictionaryDownloadAllowed();
   },
-  translate: async () => {
-    const { POST } = await import('@/app/api/translate/route');
-    await POST(new NextRequest('https://webmail.example/api/translate', {
-      method: 'POST', body: JSON.stringify({ text: 'Hallo Welt', target: 'en', source: 'de' }),
-    }));
-    return fetchedHosts().includes('api.mymemory.translated.net');
-  },
   maps: async () => mapsLinksAllowed(),
   'maps-openstreetmap': async () => mapsLinksAllowed(),
   'maps-cartes': async () => mapsLinksAllowed(),

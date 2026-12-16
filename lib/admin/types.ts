@@ -562,7 +562,7 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // Fail-closed "no third-party traffic" mode (#903): every built-in outside
   // host in lib/outgoing-hosts.ts is off (telemetry, version check, the
   // built-in push relay, the official extension directory, the connector,
-  // sender favicons, MyMemory, maps links, WKD) and plugins that declare
+  // sender favicons, maps links, WKD) and plugins that declare
   // network access don't run. Instance-wide on purpose. An env "on" can't be
   // switched off in the admin panel (lib/admin/third-party-mode.ts).
   noThirdPartyTraffic: { envVar: 'NO_THIRD_PARTY_TRAFFIC', type: 'boolean', defaultValue: false },

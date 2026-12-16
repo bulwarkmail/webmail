@@ -8973,6 +8973,14 @@
     "reset_done": "ההגדרות של {name} אופסו",
     "remove": "הסרת התוסף"
   },
+  "plugin_safety": {
+    "section_title": "כללים מ-{id}",
+    "section_description": "נוספו על ידי תוסף שאינו מותקן כאן. הם עדיין פועלים על הדואר שלך.",
+    "section_remove": "הסרה",
+    "section_removed": "הכללים מ-{id} הוסרו",
+    "notice_label": "{title}, מאת {plugin}",
+    "uninstall_starts_once": "{name} כבוי. הוא יופעל פעם נוספת, עם ההרשאות שנתת לו, כדי להסיר את מה שהגדיר בחשבון שלך."
+  },
   "impersonation": {
     "return_notice": "פתחת את {mailbox} באמצעות התחזות.",
     "return_button": "חזרה לחשבון שלי"

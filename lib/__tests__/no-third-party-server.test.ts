@@ -137,24 +137,21 @@ describe('translation', () => {
     return POST(new NextRequest('https://webmail.example/api/translate', { method: 'POST', body: JSON.stringify(body) }));
   };
 
-  it('refuses MyMemory before any request', async () => {
-    await setMode(true);
-    const res = await post({ text: 'Hallo Welt', target: 'en', source: 'de' });
-    expect(res.status).toBe(403);
+  it('sends nothing anywhere without the admin\'s LibreTranslate, with the mode on or off', async () => {
+    for (const on of [true, false]) {
+      await setMode(on);
+      const res = await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'mymemory' });
+      expect(res.status).toBe(503);
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('still uses MyMemory with the mode off, and the admin\'s LibreTranslate with it on', async () => {
-    fetchMock.mockImplementation(async () => Response.json({ responseData: { translatedText: 'Hello world' }, translatedText: 'Hello world' }));
-    await setMode(false);
-    await post({ text: 'Hallo Welt', target: 'en', source: 'de' });
-    expect(calledHosts()).toContain('api.mymemory.translated.net');
-
-    fetchMock.mockClear();
+  it('uses the admin\'s LibreTranslate with the mode on, also for a plugin that names MyMemory', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ translatedText: 'Hello world' }));
     process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
     try {
       await setMode(true);
-      await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'libretranslate' });
+      await post({ text: 'Hallo Welt', target: 'en', source: 'de', provider: 'mymemory' });
       expect(calledHosts()).toEqual(['translate.corp.example']);
     } finally {
       delete process.env.LIBRETRANSLATE_URL;

@@ -8972,6 +8972,14 @@
     "reset_done": "Definições de {name} repostas",
     "remove": "Remover plugin"
   },
+  "plugin_safety": {
+    "section_title": "Regras de {id}",
+    "section_description": "Adicionadas por um plugin que não está instalado aqui. Continuam a atuar no seu e-mail.",
+    "section_remove": "Remover",
+    "section_removed": "Regras de {id} removidas",
+    "notice_label": "{title}, de {plugin}",
+    "uninstall_starts_once": "{name} está desativado. Inicia mais uma vez, com as permissões que lhe deu, para remover o que configurou na sua conta."
+  },
   "impersonation": {
     "return_notice": "Você abriu {mailbox} por meio de representação.",
     "return_button": "Voltar à minha conta"

@@ -8984,6 +8984,14 @@
     "reset_done": "Đã đặt lại cài đặt của {name}",
     "remove": "Gỡ plugin"
   },
+  "plugin_safety": {
+    "section_title": "Quy tắc từ {id}",
+    "section_description": "Do một plugin chưa được cài ở đây thêm vào. Chúng vẫn áp dụng cho thư của bạn.",
+    "section_remove": "Gỡ bỏ",
+    "section_removed": "Đã gỡ quy tắc từ {id}",
+    "notice_label": "{title}, từ {plugin}",
+    "uninstall_starts_once": "{name} đang tắt. Nó sẽ chạy thêm một lần với các quyền bạn đã cấp để gỡ những gì nó đã thiết lập trong tài khoản của bạn."
+  },
   "impersonation": {
     "return_notice": "Bạn đã mở {mailbox} bằng cách mạo danh.",
     "return_button": "Quay lại tài khoản của tôi"

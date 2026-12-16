@@ -16,6 +16,8 @@
  * (lib/filters/plugin-section-owners.ts).
  */
 
+import { lineAt, pastLine, topLevelCommentLines } from '@/lib/sieve/scan';
+
 /** One plugin section as the script had it. */
 export interface PluginSection {
   /** The id after BEGIN, the plugin's id when a plugin wrote it. */
@@ -26,9 +28,43 @@ export interface PluginSection {
   requires: string[];
 }
 
-const SECTION_SOURCE = String.raw`^#[ \t]*BEGIN[ \t]+(?<id>[A-Za-z0-9._-]+)[ \t]+\(managed by [^\r\n]*\)[ \t]*\r?\n[\s\S]*?^#[ \t]*END[ \t]+\k<id>[ \t]*(?:\r?\n|$)`;
+const BEGIN_RE = /^#[ \t]*BEGIN[ \t]+([A-Za-z0-9._-]+)[ \t]+\(managed by [^\r\n]*\)[ \t]*$/;
+const END_RE = /^#[ \t]*END[ \t]+([A-Za-z0-9._-]+)[ \t]*$/;
 
-const sectionRe = () => new RegExp(SECTION_SOURCE, 'gm');
+interface Found {
+  id: string;
+  /** Offset of the BEGIN line. */
+  start: number;
+  /** Offset just past the END line and its line break. */
+  end: number;
+  text: string;
+}
+
+/**
+ * The complete sections of `content`, in order. Both markers must be
+ * comment lines at the top level of the script (lib/sieve/scan): a rule's
+ * value or an auto-reply can hold the same lines inside a string, and read
+ * as a section they would be written back as live Sieve.
+ */
+function findSections(content: string): Found[] {
+  const lines = topLevelCommentLines(content);
+  const found: Found[] = [];
+  for (let k = 0; k < lines.length; k++) {
+    const start = lines[k];
+    const begin = BEGIN_RE.exec(lineAt(content, start));
+    // The BEGIN line needs a line after it.
+    if (!begin || content.indexOf('\n', start) === -1) continue;
+    const id = begin[1];
+    let j = k + 1;
+    while (j < lines.length && END_RE.exec(lineAt(content, lines[j]))?.[1] !== id) j++;
+    if (j === lines.length) continue;
+    const endLine = lines[j];
+    const end = pastLine(content, endLine);
+    found.push({ id, start, end, text: content.slice(start, endLine) + lineAt(content, endLine) });
+    k = j;
+  }
+  return found;
+}
 
 // What a section can use that needs a `require`, by the command, test or
 // tag that uses it. Read with strings and comments blanked out.
@@ -80,13 +116,14 @@ export function sectionRequires(text: string): string[] {
  */
 export function extractPluginSections(content: string): { cleaned: string; sections: PluginSection[] } {
   const sections: PluginSection[] = [];
-  const cleaned = content.replace(sectionRe(), (match: string, ...rest: unknown[]) => {
-    const id = (rest[rest.length - 1] as { id: string }).id;
-    const text = match.replace(/\r?\n$/, '');
-    sections.push({ id, text, requires: sectionRequires(text) });
-    return '';
-  });
-  return { cleaned, sections };
+  let cleaned = '';
+  let cursor = 0;
+  for (const found of findSections(content)) {
+    cleaned += content.slice(cursor, found.start);
+    cursor = found.end;
+    sections.push({ id: found.id, text: found.text, requires: sectionRequires(found.text) });
+  }
+  return { cleaned: cleaned + content.slice(cursor), sections };
 }
 
 /** `content` without the plugin sections that have both markers. */
@@ -99,19 +136,22 @@ export function stripPluginSections(content: string): string {
  * byte for byte. A blank line written before a dropped section goes with it.
  */
 export function dropPluginSections(content: string, drop: (id: string) => boolean): string {
-  const re = new RegExp(String.raw`(?<lead>\r?\n)?` + SECTION_SOURCE, 'gm');
-  return content.replace(re, (match: string, ...rest: unknown[]) => {
-    const { lead, id } = rest[rest.length - 1] as { lead?: string; id: string };
-    const offset = rest[rest.length - 3] as number;
-    if (!drop(id)) return match;
-    // The section starts a line: the lead is only the blank line before it.
-    const startsLine = offset === 0 || /\n$/.test(content.slice(0, offset));
-    if (lead !== undefined && !startsLine) return lead;
-    return '';
-  });
+  let out = '';
+  let cursor = 0;
+  for (const found of findSections(content)) {
+    if (!drop(found.id)) continue;
+    // The line break before the section, unless an earlier section took it.
+    const leadLength = content.slice(cursor, found.start).match(/\r?\n$/)?.[0].length ?? 0;
+    const leadStart = found.start - leadLength;
+    // That line break ends a blank line: the blank line goes with the section.
+    const blankBefore = leadLength > 0 && (leadStart === 0 || content[leadStart - 1] === '\n');
+    out += content.slice(cursor, blankBefore ? leadStart : found.start);
+    cursor = found.end;
+  }
+  return out + content.slice(cursor);
 }
 
 /** The ids of the complete sections in `content`, in order. */
 export function pluginSectionIds(content: string): string[] {
-  return [...content.matchAll(sectionRe())].map((m) => m.groups!.id);
+  return findSections(content).map((found) => found.id);
 }

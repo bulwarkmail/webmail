@@ -20,6 +20,37 @@ export const ACTIONS_PREFIX = 'plugin-actions:';
 /** `<prefix><accountId>`: the sender pictures plugins resolved, with the plugins that did (avatar-resolve.ts). */
 export const AVATARS_PREFIX = 'plugin-avatars:';
 
+/**
+ * Every localStorage key of the plugin system but the installed list
+ * (`plugin-storage`, which its store writes): the prefixes above, api.storage
+ * and the host's records (`plugin:`), plugin sync (`plugin-sync:@`), the
+ * remembered pages, hooks, offers, heights and answers, the sidebar's
+ * calendar colours, and the panels' layout.
+ */
+const PLUGIN_SYSTEM_PREFIXES = ['plugin-', 'plugin:'];
+const PLUGIN_SYSTEM_KEYS = [
+  'bulwark:sieve-removed-plugins',
+  'server-managed-plugin-ids',
+  'pluginSidePanelWidth',
+  'appSidePanelCollapsed',
+  'appSidePanelWidth',
+];
+const PLUGIN_LIST_KEY = 'plugin-storage';
+
+/** Remove every key of the plugin system (a wipe of the whole device). */
+export function forgetAllPluginHostKeys(): void {
+  try {
+    const doomed = [...PLUGIN_SYSTEM_KEYS];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key !== PLUGIN_LIST_KEY && PLUGIN_SYSTEM_PREFIXES.some((prefix) => key.startsWith(prefix))) doomed.push(key);
+    }
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 /** Remove the remembered sender pictures a plugin helped resolve, in every account. */
 function forgetAvatarsOf(pluginId: string): void {
   const keys: string[] = [];

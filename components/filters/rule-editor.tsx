@@ -22,6 +22,7 @@ import { sameCondition, type RuleSuggestion } from "@/lib/filters/quick-rules";
 import { appliesToExisting, includesJunk, type ApplyScope } from "@/lib/filters/rule-scope";
 import { ruleForwards, ruleStops } from "@/lib/filters/forward-limit";
 import { hasPeriod, isPeriodBoundary } from "@/lib/sieve/period";
+import { singleLine } from "@/lib/sieve/strings";
 import { fromWallClock, getEffectiveTimeZone, getWallClock } from "@/lib/timezone";
 import {
   blockedActions,
@@ -322,6 +323,9 @@ export function RuleEditor({
   const forwardLocked = !checklist.forward.on && forwardLimit !== null && forwardCount + otherForwards >= forwardLimit;
 
   const validConditions = useMemo(() => conditions
+    // A value compares with one header line: a line break (a subject taken
+    // from a message) never matches, and the field can't show it.
+    .map((c) => ({ ...c, value: Array.isArray(c.value) ? c.value.map(singleLine) : singleLine(c.value ?? "") }))
     .map((c) => {
       if (takesNoValue(c) || c.field === "size" || typeof c.value !== "string" || usesRegex(c)) return c;
       return { ...c, value: inputToValue(c.value) };

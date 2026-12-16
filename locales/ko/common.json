@@ -8972,6 +8972,14 @@
     "reset_done": "{name}의 설정을 초기화했습니다",
     "remove": "플러그인 제거"
   },
+  "plugin_safety": {
+    "section_title": "{id}의 규칙",
+    "section_description": "여기에 설치되지 않은 플러그인이 추가한 규칙입니다. 여전히 메일에 적용됩니다.",
+    "section_remove": "제거",
+    "section_removed": "{id}의 규칙을 제거했습니다",
+    "notice_label": "{title}, {plugin}에서",
+    "uninstall_starts_once": "{name}이(가) 꺼져 있습니다. 계정에 설정한 것을 제거하기 위해, 허용한 권한으로 한 번 더 실행됩니다."
+  },
   "impersonation": {
     "return_notice": "사용자 가장으로 {mailbox}을(를) 열었습니다.",
     "return_button": "내 계정으로 돌아가기"

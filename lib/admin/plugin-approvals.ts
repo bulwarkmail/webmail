@@ -44,6 +44,11 @@ export interface ApprovalEntry {
     credentials?: Record<string, CredentialSpec>;
   };
   requestedBy: string;     // JMAP username who triggered the request
+  /**
+   * Other users who asked for the same package while it waited. The
+   * request stays until the last of them withdraws it.
+   */
+  alsoRequestedBy?: string[];
   requestedAt: string;     // ISO 8601
   decidedBy?: string;      // admin username (set on approve/deny)
   decidedAt?: string;
@@ -57,6 +62,8 @@ interface ApprovalsFile {
 
 const APPROVALS_FILE = 'plugin-approvals.json';
 const MAX_ENTRIES = 500; // hard cap so a misbehaving client can't grow the file unboundedly
+/** Users recorded on one request besides the first. */
+const MAX_ALSO_REQUESTED = 100;
 /** Open requests one user may have at a time, so one account can't crowd out the rest. */
 export const MAX_PENDING_PER_USER = 10;
 
@@ -215,8 +222,14 @@ function isWellFormed(value: unknown): value is ApprovalEntry {
     (v.status === 'pending' || v.status === 'approved' || v.status === 'denied') &&
     typeof v.requestedBy === 'string' &&
     typeof v.requestedAt === 'string' &&
-    typeof v.manifest === 'object' && v.manifest !== null
+    typeof v.manifest === 'object' && v.manifest !== null &&
+    (v.alsoRequestedBy === undefined || (Array.isArray(v.alsoRequestedBy) && v.alsoRequestedBy.every((u) => typeof u === 'string')))
   );
+}
+
+/** Whether `user` asked for this request: the first to, or one who asked while it waited. */
+function askedBy(entry: ApprovalEntry, user: string): boolean {
+  return entry.requestedBy === user || (entry.alsoRequestedBy ?? []).includes(user);
 }
 
 function findEntry(file: ApprovalsFile, pluginId: string, bundleHash: string): ApprovalEntry | undefined {
@@ -243,7 +256,8 @@ export async function requestApproval(
 ): Promise<ApprovalEntry> {
   if (!pluginId || !bundleHash) throw new Error('pluginId and bundleHash required');
   const existing = findEntry(await ensureLoaded(), pluginId, bundleHash);
-  if (existing) return existing;
+  // A decision, or a request this user is on already, is the answer.
+  if (existing && (existing.status !== 'pending' || askedBy(existing, requestedBy))) return existing;
   assertWritable('request plugin approval');
   const requestedAt = new Date().toISOString();
   let result: ApprovalEntry | null = null;
@@ -251,13 +265,25 @@ export async function requestApproval(
   await changeStored((file) => {
     dropped = null;
     const stored = findEntry(file, pluginId, bundleHash);
-    if (stored) {
+    if (stored && (stored.status !== 'pending' || askedBy(stored, requestedBy))) {
       result = stored;
       return false;
     }
-    const pendingByUser = file.entries.filter(e => e.status === 'pending' && e.requestedBy === requestedBy).length;
+    const pendingByUser = file.entries.filter(e => e.status === 'pending' && askedBy(e, requestedBy)).length;
     if (pendingByUser >= MAX_PENDING_PER_USER) {
       throw new ApprovalLimitError(`You already have ${MAX_PENDING_PER_USER} plugins waiting for approval`);
+    }
+    if (stored) {
+      // Someone else asked for the same package first: this user goes on it
+      // too, so their withdrawal or the first one's leaves the other's.
+      const also = stored.alsoRequestedBy ?? [];
+      if (also.length >= MAX_ALSO_REQUESTED) {
+        result = stored;
+        return false;
+      }
+      stored.alsoRequestedBy = [...also, requestedBy];
+      result = stored;
+      return true;
     }
     if (file.entries.length >= MAX_ENTRIES) {
       // Drop the oldest pending entry so a new request can land. Approved/denied
@@ -318,23 +344,35 @@ export async function revokeApproval(pluginId: string, bundleHash: string): Prom
 }
 
 /**
- * The user who asked removed the plugin before an admin decided: the request
- * goes. Only a pending one, and only the requester's own. A decision stays:
- * an approval is for the package, which others may run, and a denial keeps
- * the same package from being asked for again. Says whether one went.
+ * A user who asked removed the plugin before an admin decided: they come off
+ * the request, and the request goes once nobody who asked is left on it.
+ * Only a pending one, and only the caller's own part. A decision stays: an
+ * approval is for the package, which others may run, and a denial keeps the
+ * same package from being asked for again. Says whether the caller was on it.
  */
 export async function withdrawApproval(pluginId: string, bundleHash: string, requestedBy: string): Promise<boolean> {
   const entry = findEntry(await ensureLoaded(), pluginId, bundleHash);
-  if (!entry || entry.status !== 'pending' || entry.requestedBy !== requestedBy) return false;
+  if (!entry || entry.status !== 'pending' || !askedBy(entry, requestedBy)) return false;
   assertWritable('withdraw plugin approval');
-  const removed = await changeStored((file) => {
-    const idx = file.entries.findIndex(e => e.pluginId === pluginId && e.bundleHash === bundleHash && e.status === 'pending' && e.requestedBy === requestedBy);
+  let removedEntry = false;
+  const withdrawn = await changeStored((file) => {
+    removedEntry = false;
+    const idx = file.entries.findIndex(e => e.pluginId === pluginId && e.bundleHash === bundleHash && e.status === 'pending' && askedBy(e, requestedBy));
     if (idx < 0) return false;
-    file.entries.splice(idx, 1);
+    const stored = file.entries[idx];
+    const others = [stored.requestedBy, ...(stored.alsoRequestedBy ?? [])].filter((user) => user !== requestedBy);
+    if (others.length === 0) {
+      file.entries.splice(idx, 1);
+      removedEntry = true;
+      return true;
+    }
+    stored.requestedBy = others[0];
+    if (others.length > 1) stored.alsoRequestedBy = others.slice(1);
+    else delete stored.alsoRequestedBy;
     return true;
   });
-  if (removed) await deleteApprovalBundle(pluginId, bundleHash);
-  return removed;
+  if (removedEntry) await deleteApprovalBundle(pluginId, bundleHash);
+  return withdrawn;
 }
 
 export class ApprovalLimitError extends Error {}
