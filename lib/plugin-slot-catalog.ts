@@ -34,6 +34,11 @@ export interface SlotSpec {
   fields?: Record<string, Record<string, Permission | null>>;
   /** Sits in a row of buttons and sizes to its content. */
   inline?: boolean;
+  /**
+   * A frame slot that also takes buttons as data (api.ui.setActions), drawn
+   * by the host in the same place; the click's context is the slot's props.
+   */
+  actions?: true;
   /** Where it appears. */
   where: string;
 }
@@ -107,7 +112,7 @@ export const SLOT_CATALOG = {
   'composer-selection-menu': S('composer', 'action', ['ui:composer-toolbar'], { composerId: null, selection: 'compose:read' }, 'entries in the right-click menu on selected text in the message (without plugin entries the browser\'s own menu stays); the click\'s selection is { text }'),
 
   // ─── Calendar ──────────────────────────────────────────────
-  'calendar-event-actions': S('calendar', 'frame', ['ui:calendar-action'], { eventData: 'calendar:read', setVirtualLocation: null }, 'buttons in the event form', true),
+  'calendar-event-actions': { ...S('calendar', 'frame', ['ui:calendar-action'], { eventData: 'calendar:read', setVirtualLocation: null }, 'buttons in the event form, under the meeting link field; as a frame, or as buttons the host draws from api.ui.setActions(\'calendar-event-actions\', [...]) (outlined, icon and label, wrapping onto more lines, 44 px high on touch) whose click reaches onAction with `eventData` (with calendar:read) and may answer { virtualLocation } (an http or https link, at most 2000 characters) to fill the meeting link field, or { location } (text, at most 500 characters) to fill the location; the button is busy until the answer, at most 30 s', true), actions: true },
   'calendar-event-detail': S('calendar', 'frame', ['ui:calendar-action'], { event: 'calendar:read' }, 'a section in an event\'s details'),
   'calendar-event-form': S('calendar', 'frame', ['ui:calendar-action'], { event: 'calendar:read' }, 'a section in the form for a new or edited event'),
   'calendar-day-header': S('calendar', 'data', ['ui:calendar-action'], { date: null }, 'a short label under a day\'s name in the day, week and month views; a dot in the phone month view (api.ui.setDayLabels)'),
