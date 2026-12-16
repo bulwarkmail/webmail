@@ -25,10 +25,35 @@ export function measureEmailFrameHeight(doc: Document): number {
   const bodyStyle = view?.getComputedStyle(body);
   const rootStyle = view?.getComputedStyle(root);
   const px = (value: string | undefined) => parseFloat(value ?? '') || 0;
-  const bodyBottom = body.getBoundingClientRect().bottom
-    + (view?.scrollY ?? 0)
+  const scrollY = view?.scrollY ?? 0;
+  let contentBottom = body.getBoundingClientRect().bottom
+    + scrollY
     + px(bodyStyle?.marginBottom)
     + px(rootStyle?.paddingBottom)
     + px(rootStyle?.borderBottomWidth);
-  return Math.ceil(Math.max(bodyHeight, bodyBottom));
+
+  // An absolutely positioned wrapper is out of flow, so neither body.scrollHeight
+  // nor the body's own rect includes it. TripIt wraps the whole mail in
+  // position:absolute with top and bottom set; the body measured as its padding
+  // alone (32px) and collapsed the frame. In-flow content is already in the body
+  // box, so only measure inside positioned subtrees. A positioned box with both
+  // top and bottom set stretches with the frame rather than its content, so skip
+  // that box and let its descendants carry the height.
+  if (view) {
+    const hasInset = (value: string | undefined) => value !== undefined && value !== '' && value !== 'auto';
+    const visit = (parent: Element, insideOutOfFlow: boolean) => {
+      for (const el of parent.children) {
+        const style = view.getComputedStyle(el);
+        const positioned = style.position === 'absolute' || style.position === 'fixed';
+        const stretched = positioned && hasInset(style.top) && hasInset(style.bottom);
+        if (insideOutOfFlow || (positioned && !stretched)) {
+          const bottom = el.getBoundingClientRect().bottom + scrollY;
+          if (bottom > contentBottom) contentBottom = bottom;
+        }
+        if (el.children.length > 0) visit(el, insideOutOfFlow || positioned);
+      }
+    };
+    visit(body, false);
+  }
+  return Math.ceil(Math.max(bodyHeight, contentBottom));
 }
