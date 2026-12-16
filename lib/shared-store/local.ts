@@ -3,6 +3,25 @@ import { existsSync } from 'node:fs';
 import { appendFile, mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertDocId, assertKey, assertName, toBuffer, versionOf } from './keys';
+
+/**
+ * rename() over an existing file. On Windows it fails with EPERM, EACCES or
+ * EBUSY while another handle has the target open (a read of the same file,
+ * the virus scanner, the search indexer): the admin's change then failed with
+ * a 500. Those clear within milliseconds, so try again a few times.
+ */
+export async function renameOver(from: string, to: string, attempts = 6): Promise<void> {
+  for (let i = 0; ; i++) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (i >= attempts - 1 || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** i));
+    }
+  }
+}
 import { StoreUnavailableError } from './types';
 import type {
   AppendLog,
@@ -314,7 +333,7 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
       await writeFile(tmp, data, layout.mode !== undefined ? { mode: layout.mode } : undefined);
     }
     try {
-      await rename(tmp, file);
+      await renameOver(tmp, file);
     } catch (error) {
       await unlink(tmp).catch(() => {});
       throw error;
