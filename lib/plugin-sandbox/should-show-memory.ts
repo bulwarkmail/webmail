@@ -43,6 +43,13 @@ export function likelyShown(pluginId: string, hash: string | undefined, slot: st
   return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && /^y+$/.test(seen);
 }
 
+/** Whether the plugin said no the last times (at least SHOULD_SHOW_TRUSTED_AFTER of them, all no). */
+export function likelyHidden(pluginId: string, hash: string | undefined, slot: string, kind: string): boolean {
+  if (!hash || typeof localStorage === 'undefined') return false;
+  const seen = read(pluginId, hash)?.answers[`${slot}|${kind}`];
+  return typeof seen === 'string' && seen.length >= SHOULD_SHOW_TRUSTED_AFTER && /^n+$/.test(seen);
+}
+
 /** Note what the plugin said. */
 export function rememberShouldShow(pluginId: string, hash: string | undefined, slot: string, kind: string, shown: boolean): void {
   if (!hash || typeof localStorage === 'undefined') return;

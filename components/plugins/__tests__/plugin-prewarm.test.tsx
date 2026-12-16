@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { rememberSlotSize } from '@/lib/plugin-sandbox/slot-heights';
+import { rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
 
 const plugin = (id: string): InstalledPlugin => ({
   id, name: id, version: '1.0.0', author: '', description: '', type: 'ui-extension',
@@ -79,15 +80,18 @@ describe('frames started ahead of need', () => {
     expect(made[0].iframe.style.width).toBe('100%');
   });
 
-  it("leave out a slot that drew nothing the last time, or whose plugin didn't say yes lately", async () => {
+  it('leave out a slot that drew nothing the last time, or whose plugin said no lately', async () => {
     actives.set('empty', { hasShouldShow: false });
+    actives.set('says-no', { hasShouldShow: true });
     actives.set('asks', { hasShouldShow: true });
     actives.set('drawn', { hasShouldShow: false });
     rememberSlotSize('empty', 'hash-1', 'email-banner', 'desktop', { height: 0 });
+    rememberShouldShow('says-no', 'hash-1', 'email-banner', 'desktop', false);
+    rememberShouldShow('says-no', 'hash-1', 'email-banner', 'desktop', false);
     prewarmFrames();
-    await waitFor(() => expect(keptFrameCount()).toBe(1));
+    await waitFor(() => expect(keptFrameCount()).toBe(2));
     await new Promise((r) => setTimeout(r, 50));
-    expect(made.map((f) => f.pluginId)).toEqual(['drawn']);
+    expect(made.map((f) => f.pluginId).sort()).toEqual(['asks', 'drawn']);
   });
 
   it('happen once per page load', async () => {

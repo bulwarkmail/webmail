@@ -5,9 +5,8 @@
 // from there and draws its banners with the body, where every frame used to
 // boot after the click.
 //
-// Only frames that are likely to show: a slot whose frame drew nothing the
-// last time here, or whose plugin's shouldShow didn't say yes the last times,
-// isn't started. No more than the lot holds. A frame started this way gets
+// Only frames that may show: a slot whose frame drew nothing the last time
+// here, or whose plugin's shouldShow said no the last times, isn't started. No more than the lot holds. A frame started this way gets
 // no props, no callbacks and no answers to API calls until it is taken (it
 // is parked from its start).
 
@@ -16,7 +15,7 @@ import { keepKey, keptFramesLimit, keptFramesOf, keptFrameCount, prewarmFrame } 
 import { queueBackgroundStart } from './frame-start-queue';
 import { loadHostBridge } from './load-host-bridge';
 import { rememberedSlotSize } from './slot-heights';
-import { likelyShown } from './should-show-memory';
+import { likelyHidden } from './should-show-memory';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import type { SlotName } from '../plugin-types';
 
@@ -33,7 +32,7 @@ function wanted(active: ActivePlugin, slot: SlotName, kind: string): boolean {
   if (!offer || offer.fill) return false;
   const size = rememberedSlotSize(active.plugin.id, active.bundleHash, slot, kind);
   if (size && size.height === 0) return false;
-  if (offer.hasShouldShow && !likelyShown(active.plugin.id, active.bundleHash, slot, kind)) return false;
+  if (offer.hasShouldShow && likelyHidden(active.plugin.id, active.bundleHash, slot, kind)) return false;
   return keptFramesOf(keepKey(active.plugin.id, active.bundleHash, active.tier, slot, false)) === 0;
 }
 
