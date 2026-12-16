@@ -86,6 +86,25 @@ describe('reader notices at sign-out', () => {
   });
 });
 
+describe('detail rows at sign-out', () => {
+  it('go with the account', async () => {
+    const { emailHooks } = await import('@/lib/plugin-hooks');
+    const { askDetailRows, detailGroupsFor, resetDetailRows } = await import('../detail-rows');
+    registerActive({ plugin: plugin('notes', ['ui:email-details']), code: '', tier: 'untrusted', background: {}, slotOffers: [], hookDisposables: [] } as never);
+    const handle = emailHooks.onEmailDetailRows.register('notes', (() => [{ id: 'g', rows: [{ label: 'Case', value: 'Eve v. Bob' }] }]) as never);
+    try {
+      askDetailRows('c/m1', () => ({ id: 'm1' }) as never);
+      await wait(50);
+      expect(detailGroupsFor('c/m1').flatMap((g) => g.rows.map((r) => r.value))).toEqual(['Eve v. Bob']);
+      clearPluginStorageForAccount('acc-1');
+      expect(detailGroupsFor('c/m1')).toEqual([]);
+    } finally {
+      handle.dispose();
+      resetDetailRows();
+    }
+  });
+});
+
 describe('a wipe of the whole device', () => {
   it('takes every key of the plugin system but the installed list, which its store empties', () => {
     const keys = ['plugin-avatars:acc-1', 'plugin:notes:@acc-1:x', 'plugin-sync:@acc-1', 'plugin-slot-heights:a', 'plugin-should-show:a',
