@@ -22,9 +22,6 @@ vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Webmail' })
 const plugins = new Map<string, InstalledPlugin>();
 const NO_OFFERS: never[] = [];
 vi.mock('@/lib/plugin-sandbox/registry', () => ({
-  // The phone panel views beside the dialogs ask which plugins offer panels: none here.
-  subscribe: () => () => {},
-  offersForSlot: ((none: never[]) => () => none)([]),
   get: (id: string) => {
     const plugin = plugins.get(id);
     return plugin && {
@@ -38,7 +35,8 @@ vi.mock('@/lib/plugin-sandbox/registry', () => ({
       ],
     };
   },
-  // The page's other slots (the dialog's frame is its own) offer nothing here.
+  // The page's other slots (the dialog's frame is its own) and the phone
+  // panel views beside the dialogs offer nothing here.
   offersForSlot: () => NO_OFFERS,
   subscribe: () => () => {},
 }));

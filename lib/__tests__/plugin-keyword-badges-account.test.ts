@@ -9,7 +9,7 @@ import { KEYWORD_BADGES_PREFIX } from '../plugin-sandbox/host-keys';
 import { useAccountStore } from '@/stores/account-store';
 
 const plugin = { id: 'tags', version: '1.0.0', bundleHash: 'h1' };
-const BADGE = { keyword: '$project-apollo', label: 'Apollo (Anna)' };
+const BADGE = { keyword: '$project-apollo', label: 'Apollo (Anna)', tone: 'neutral' as const };
 
 beforeEach(() => {
   localStorage.clear();
