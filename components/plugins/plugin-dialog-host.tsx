@@ -391,7 +391,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       {current.link && (
         <button
           type="button"
-          className="self-start text-start text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+          className="self-start text-start text-primary underline underline-offset-2 [overflow-wrap:anywhere]"
           title={current.link.url}
           onClick={() => current.link?.open()}
         >
