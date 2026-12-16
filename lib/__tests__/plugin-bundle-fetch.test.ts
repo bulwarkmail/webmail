@@ -153,6 +153,38 @@ describe('downloadManagedBundle from a server with the hybrid key', () => {
     await expect(downloadManagedBundle(PLUGIN)).rejects.toThrow(/different keys/);
   });
 
+  // At sign-in each plugin made two round trips one after the other; the
+  // document is asked for beside the bundle now.
+  it('asks for the signature document while the bundle is still on its way', async () => {
+    let releaseBundle!: () => void;
+    const bundleArrives = new Promise<void>((resolve) => { releaseBundle = resolve; });
+    mocks.apiFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/bundle/signature')) return jsonResponse({ signatures: [HYBRID] });
+      await bundleArrives;
+      return response('code', { signature: 'sig' });
+    });
+    const done = downloadManagedBundle(PLUGIN);
+    await vi.waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/plugins/my-plugin/bundle/signature?v=abc', { credentials: 'same-origin' }));
+    releaseBundle();
+    await expect(done).resolves.toBe('code');
+  });
+
+  // The browser keeps a bundle whose URL names its hash; its Ed25519 header
+  // is the one of the day it was fetched.
+  it('asks once more past the browser cache before refusing', async () => {
+    let first = true;
+    mocks.apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('/bundle/signature')) return jsonResponse({ signatures: [HYBRID] });
+      const old = first && init?.cache !== 'reload';
+      first = false;
+      return response('code', { signature: old ? 'old-key-sig' : 'sig' });
+    });
+    mocks.signatureProblem.mockImplementation(async (_code: string, signatures: Array<{ signature: string }>) =>
+      signatures.some((s) => s.signature === 'old-key-sig') ? 'its signature does not verify' : null);
+    await expect(downloadManagedBundle(PLUGIN)).resolves.toBe('code');
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/plugins/my-plugin/bundle?v=abc', { cache: 'reload' });
+  });
+
   // No signature at all is no way around the hybrid key.
   it('refuses a bundle with no signature at all (blank .sig, empty document)', async () => {
     routes(response('code'), jsonResponse({ signatures: [] }));

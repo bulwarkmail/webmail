@@ -201,21 +201,6 @@ export async function checkManagedShape(plugin: ManagedBundleRef, known?: Bundle
  */
 export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<string> {
   const pluginId = plugin.id;
-  let res: Response;
-  try {
-    res = await apiFetch(bundleUrl(pluginId, plugin.bundleHash));
-  } catch (err) {
-    const reason = errorMessage(err);
-    throw new Error(`Could not download the bundle for plugin "${pluginId}": ${reason}`, { cause: err });
-  }
-  if (!res.ok) {
-    throw new Error(`Could not download the bundle for plugin "${pluginId}" (HTTP ${res.status})`);
-  }
-  const code = await res.text();
-  if (!code) {
-    throw new Error(`Server returned an empty bundle for plugin "${pluginId}"`);
-  }
-
   const refuse = (reason: string) => new Error(`Refusing the bundle for plugin "${pluginId}": ${reason}`);
   let keys;
   try {
@@ -223,7 +208,31 @@ export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<s
   } catch (err) {
     throw refuse(errorMessage(err));
   }
-  const header = res.headers.get('X-Bundle-Signature');
+  // The signature document is asked for beside the bundle, not after it.
+  const document = keys?.hybridRequired
+    ? fetchSignatureDocument(pluginId, plugin.bundleHash).then((doc) => ({ doc }), (err: unknown) => ({ err }))
+    : null;
+
+  const download = async (cache?: RequestCache): Promise<{ code: string; header: string | null }> => {
+    let res: Response;
+    try {
+      const url = bundleUrl(pluginId, plugin.bundleHash);
+      res = await (cache ? apiFetch(url, { cache }) : apiFetch(url));
+    } catch (err) {
+      const reason = errorMessage(err);
+      throw new Error(`Could not download the bundle for plugin "${pluginId}": ${reason}`, { cause: err });
+    }
+    if (!res.ok) {
+      throw new Error(`Could not download the bundle for plugin "${pluginId}" (HTTP ${res.status})`);
+    }
+    const code = await res.text();
+    if (!code) {
+      throw new Error(`Server returned an empty bundle for plugin "${pluginId}"`);
+    }
+    return { code, header: res.headers.get('X-Bundle-Signature') };
+  };
+
+  let { code, header } = await download();
   if (!keys && !header) {
     // A server that signs nothing. A privileged plugin runs with full access
     // to the app; it only loads with a signature.
@@ -231,19 +240,29 @@ export async function downloadManagedBundle(plugin: ManagedBundleRef): Promise<s
     console.warn(`[plugin-bundle] Bundle for "${pluginId}" has no signature and the server signs nothing; loading without it`);
     return code;
   }
-  const signatures: BundleSignature[] = header ? [{ alg: ALG_ED25519, signature: header }] : [];
-  if (keys?.hybridRequired) {
-    try {
-      const doc = await fetchSignatureDocument(pluginId, plugin.bundleHash);
-      if (doc) signatures.push(...doc.signatures.filter((s) => s.alg !== ALG_ED25519));
-    } catch (err) {
-      throw refuse(`could not get its signatures (${errorMessage(err)})`);
-    }
+  const hybrid: BundleSignature[] = [];
+  if (document) {
+    const result = await document;
+    if ('err' in result) throw refuse(`could not get its signatures (${errorMessage(result.err)})`);
+    if (result.doc) hybrid.push(...result.doc.signatures.filter((s) => s.alg !== ALG_ED25519));
   }
+  const signaturesWith = (ed25519: string | null): BundleSignature[] => [
+    ...(ed25519 ? [{ alg: ALG_ED25519, signature: ed25519 }] : []),
+    ...hybrid,
+  ];
+  let signatures = signaturesWith(header);
   if (signatures.length === 0) throw refuse('it is not signed; the administrator can install it again');
-  const problem = await signatureProblem(code, signatures, plugin);
+  let problem = await signatureProblem(code, signatures, plugin);
+  if (problem) {
+    // The browser may keep a bundle for a year (its URL names its hash); its
+    // Ed25519 header is the one of that day. Asked once more past the cache
+    // before it counts, so a server that changed its keys since isn't refused.
+    ({ code, header } = await download('reload'));
+    signatures = signaturesWith(header);
+    problem = signatures.length === 0 ? 'it is not signed' : await signatureProblem(code, signatures, plugin);
+  }
   if (problem) throw refuse(`signature verification failed: ${problem}`);
-  const hybrid = keys?.hybridRequired ? signatures.find((s) => s.alg !== ALG_ED25519) : undefined;
-  if (hybrid) verifiedAtDownload.set(downloadKey(pluginId, plugin.bundleHash), hybrid);
+  const verifiedHybrid = keys?.hybridRequired ? signatures.find((s) => s.alg !== ALG_ED25519) : undefined;
+  if (verifiedHybrid) verifiedAtDownload.set(downloadKey(pluginId, plugin.bundleHash), verifiedHybrid);
   return code;
 }
