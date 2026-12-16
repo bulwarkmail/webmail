@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Pagina {page} di {pages} o più} other {Pagina {page} di {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Categorie precedenti",
+    "later": "Altre categorie"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# conversazione selezionata} other {# conversazioni selezionate}}",
     "search_count": "{conversations, plural, one {# conversazione} other {# conversazioni}} ({messages, plural, one {# messaggio} other {# messaggi}})",

@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{pages} буюу түүнээс олон хуудасны {page}-р хуудас} other {{pages} хуудасны {page}-р хуудас}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Өмнөх ангиллууд",
+    "later": "Бусад ангиллууд"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# харилцан яриа сонгосон} other {# харилцан яриа сонгосон}}",
     "search_count": "{conversations, plural, one {# харилцан яриа} other {# харилцан яриа}} ({messages, plural, one {# зурвас} other {# зурвас}})",

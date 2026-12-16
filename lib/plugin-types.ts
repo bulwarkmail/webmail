@@ -1232,7 +1232,11 @@ export interface MessageListTab {
    * are still accepted and translated.
    */
   icon?: string;
-  /** CSS color for the active-tab indicator / badge accent (optional). */
+  /**
+   * Colour of the active tab's underline and icon (optional): a tag colour
+   * key (`"blue"`, `"red-light"`, the keys `ColorSwatchPicker` gives), drawn
+   * in the app's tag palette. A CSS colour from older plugins still works.
+   */
   color?: string;
   /** Sort order within the strip (ascending, default 100). */
   order?: number;

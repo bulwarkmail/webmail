@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { X } from '@/components/icons';
-import { cn } from '@/lib/cn';
+import { ListFilterChip, ListFilterRow } from '@/components/email/list-filter-chip';
 import { TEAM_LIST_FILTERS, toggleTeamListFilter, useTeamListFilter, type TeamListFilterKey } from '@/lib/team-mailboxes/list-filter';
 import { useTeamOf } from './use-team';
 
@@ -46,33 +45,21 @@ export function TeamListFilters({ loginId, accountId, onChange, className }: {
 
   if (!context) return null;
   return (
-    <div
-      role="group"
-      aria-label={t('filter_label')}
-      data-testid="team-list-filters"
-      className={cn('flex items-center gap-2 overflow-x-auto border-b border-border px-4 py-1.5 mobile-scroll-hidden', className)}
-    >
+    <ListFilterRow label={t('filter_label')} testId="team-list-filters" className={className}>
       {TEAM_LIST_FILTERS.map((key) => {
         const pressed = on === key;
         const label = t(LABEL_KEY[key]);
         return (
-          <button
+          <ListFilterChip
             key={key}
-            type="button"
-            aria-pressed={pressed}
+            label={label}
+            pressed={pressed}
             title={pressed ? tPlugin('remove_filter', { label }) : undefined}
             onClick={() => toggleTeamListFilter(context.ref.key, key)}
-            data-team-filter={key}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors min-h-8',
-              pressed ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {label}
-            {pressed && <X className="h-3 w-3" aria-hidden="true" />}
-          </button>
+            data={{ 'data-team-filter': key }}
+          />
         );
       })}
-    </div>
+    </ListFilterRow>
   );
 }

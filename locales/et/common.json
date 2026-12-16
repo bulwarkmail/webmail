@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Leht {page} / {pages} või rohkem} other {Leht {page} / {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Eelmised kategooriad",
+    "later": "Rohkem kategooriaid"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# vestlus valitud} other {# vestlust valitud}}",
     "search_count": "{conversations, plural, one {# vestlus} other {# vestlust}} ({messages, plural, one {# sõnum} other {# sõnumit}})",

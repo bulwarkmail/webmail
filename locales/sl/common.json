@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Stran {page} od {pages} ali več} other {Stran {page} od {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Prejšnje kategorije",
+    "later": "Več kategorij"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {Izbran je # pogovor} two {Izbrana sta # pogovora} few {Izbrani so # pogovori} other {Izbranih je # pogovorov}}",
     "search_count": "{conversations, plural, one {# pogovor} two {# pogovora} few {# pogovori} other {# pogovorov}} ({messages, plural, one {# sporočilo} two {# sporočili} few {# sporočila} other {# sporočil}})",

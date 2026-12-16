@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Sida {page} av {pages} eller fler} other {Sida {page} av {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Föregående kategorier",
+    "later": "Fler kategorier"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# konversation markerad} other {# konversationer markerade}}",
     "search_count": "{conversations, plural, one {# konversation} other {# konversationer}} ({messages, plural, one {# meddelande} other {# meddelanden}})",

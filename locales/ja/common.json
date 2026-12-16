@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{pages} ページ以上中 {page} ページ目} other {{pages} ページ中 {page} ページ目}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "前のカテゴリ",
+    "later": "ほかのカテゴリ"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {#件の会話を選択中}}",
     "search_count": "{conversations, plural, other {#件の会話}}（{messages, plural, other {#件のメッセージ}}）",

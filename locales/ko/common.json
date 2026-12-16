@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{pages}페이지 이상 중 {page}페이지} other {{pages}페이지 중 {page}페이지}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "이전 카테고리",
+    "later": "더 많은 카테고리"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, other {대화 #개 선택됨}}",
     "search_count": "{conversations, plural, other {대화 #개}} ({messages, plural, other {메시지 #개}})",

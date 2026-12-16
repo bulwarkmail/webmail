@@ -179,6 +179,13 @@ interface PluginActionsProps {
 
 /** Above every item of a toolbar's own, so that a plugin's button gives way first. */
 const PLUGIN_OVERFLOW_PRIORITY_BASE = 100;
+/** A plugin's main action: after its other buttons and the toolbar-actions frame (99), before the toolbar's own. */
+const PLUGIN_PRIMARY_OVERFLOW_PRIORITY_BASE = 50;
+
+/** The plugins' main actions first, the rest in their order. */
+export function primaryFirst<T extends { primary?: boolean }>(actions: readonly T[]): T[] {
+  return [...actions.filter((a) => a.primary), ...actions.filter((a) => !a.primary)];
+}
 
 /** The attribute on a button that gave way in a folding bar. */
 const FOLDED = 'data-plugin-folded';
@@ -273,7 +280,7 @@ export function PluginActions({ surface, context, keepSelection, variant = 'butt
   const composerValue = contextNow()?.composerId;
   const composerId = typeof composerValue === 'string' ? composerValue : undefined;
   const applicable = usePluginActions(surface, { mailboxRole, mimeType, ...targetFilter(target, accountKind), composerId });
-  const actions = only ? applicable.filter((a) => only.has(`${a.pluginId}:${a.id}`)) : applicable;
+  const actions = primaryFirst(only ? applicable.filter((a) => only.has(`${a.pluginId}:${a.id}`)) : applicable);
   const [busy, setBusy] = useState<string | null>(null);
   const runClick = useRunPluginAction();
   const groupRef = useRef<HTMLDivElement>(null);
@@ -382,7 +389,7 @@ export function PluginActions({ surface, context, keepSelection, variant = 'butt
             aria-busy={isBusy || undefined}
             aria-keyshortcuts={action.shortcut}
             data-plugin-action-key={key}
-            {...(overflowItems ? { 'data-overflow-item': '', 'data-overflow-priority': PLUGIN_OVERFLOW_PRIORITY_BASE + index } : {})}
+            {...(overflowItems ? { 'data-overflow-item': '', 'data-overflow-priority': (action.primary ? PLUGIN_PRIMARY_OVERFLOW_PRIORITY_BASE : PLUGIN_OVERFLOW_PRIORITY_BASE) + index } : {})}
             onMouseDown={keepSelection ? (e) => e.preventDefault() : undefined}
             onClick={(e) => { e.stopPropagation(); void run(action); }}
             className={cn(
