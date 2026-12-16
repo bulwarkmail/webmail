@@ -75,21 +75,6 @@ describe('the next page load\'s skeleton', () => {
   });
 });
 
-describe('phone tab bar with plugin pages', () => {
-  it('keeps Settings out of the part that scrolls and scrolls to the open page', () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    register();
-    const { container } = render(<NavigationRail orientation="horizontal" />);
-
-    const scroller = container.querySelector('[data-mobile-navigation-scroll]')!;
-    expect(scroller.querySelector('a[href="/apps/kanban/board"]')).not.toBeNull();
-    const settings = container.querySelector('a[href="/settings"]')!;
-    expect(scroller.contains(settings)).toBe(false);
-    expect(scrollIntoView.mock.instances[0]).toBe(scroller.querySelector('[aria-current="page"]'));
-  });
-});
-
 describe('Mountain View app grid', () => {
   it('offers plugin pages next to the built-in apps', () => {
     register();
@@ -103,26 +88,86 @@ describe('Mountain View app grid', () => {
   });
 });
 
-describe('tabBarItemWidth', () => {
-  it('leaves entries alone when they all fit', async () => {
-    const { tabBarItemWidth } = await import('../navigation-rail/tab-bar');
-    expect(tabBarItemWidth(338, 6)).toBeNull();
-    expect(tabBarItemWidth(312, 6)).toBeNull();
-    expect(tabBarItemWidth(0, 6)).toBeNull();
+describe('phone tab bar with plugin pages', () => {
+  it('keeps Settings out of the entries and scrolls to the open page', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    register();
+    const { container } = render(<NavigationRail orientation="horizontal" />);
+
+    const scroller = container.querySelector('[data-mobile-navigation-scroll]')!;
+    expect(scroller.querySelector('a[href="/apps/kanban/board"]')).not.toBeNull();
+    const settings = container.querySelector('a[href="/settings"]')!;
+    expect(scroller.contains(settings)).toBe(false);
+    expect(scrollIntoView.mock.instances[0]).toBe(scroller.querySelector('[aria-current="page"]'));
   });
 
-  it('shows whole entries and half of the next when they do not fit', async () => {
-    const { tabBarItemWidth } = await import('../navigation-rail/tab-bar');
-    // 320 px phone with Settings pinned: 268 px for six entries.
-    const width = tabBarItemWidth(268, 6)!;
-    expect(width).toBeGreaterThanOrEqual(52);
-    const visible = 268 / width;
-    expect(visible - Math.floor(visible)).toBeCloseTo(0.5);
-    // The same at any width that overflows.
-    for (const bar of [120, 200, 268, 300, 311]) {
-      const w = tabBarItemWidth(bar, 6)!;
-      expect(w).toBeGreaterThanOrEqual(52);
-      expect(bar / w - Math.floor(bar / w)).toBeCloseTo(0.5);
+  it('puts the pages that do not fit into More, keeping the open one on the bar', async () => {
+    // A 390 px phone: room for six entries next to Settings.
+    class Observer {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe() { this.cb([], this as unknown as ResizeObserver); }
+      unobserve() {}
+      disconnect() {}
     }
+    vi.stubGlobal('ResizeObserver', Observer);
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-mobile-navigation') ? 390 : 0;
+    });
+    try {
+      // Six pages; the open one (/apps/kanban/board, see the router mock) is the last.
+      act(() => {
+        pages.setPluginPages('a', 'A', [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two' }, { id: 'three', title: 'Three' }]);
+        pages.setPluginPages('b', 'B', [{ id: 'four', title: 'Four' }, { id: 'five', title: 'Five' }]);
+        pages.setPluginPages('kanban', 'Kanban', [{ id: 'board', title: 'Board' }]);
+      });
+      const { container } = render(<NavigationRail orientation="horizontal" />);
+      const onBar = () => [...container.querySelectorAll('[data-plugin-page-link]')].map((a) => a.getAttribute('href'));
+      // Mail is the only built-in app here: four pages fit, then More.
+      expect(onBar()).toEqual(['/apps/a/one', '/apps/a/two', '/apps/a/three', '/apps/kanban/board']);
+      expect(container.querySelector('a[href="/apps/kanban/board"]')).toHaveAttribute('aria-current', 'page');
+      // No sideways scrolling: every entry stands on the bar.
+      expect(container.querySelector('[data-mobile-navigation-scroll]')!.className).not.toContain('overflow-x-auto');
+
+      const more = container.querySelector('[data-tab-more]') as HTMLElement;
+      expect(more).toHaveAttribute('aria-label', 'more_apps');
+      fireEvent.click(more);
+      const items = (await screen.findAllByRole('menuitem')).map((el) => el.textContent);
+      expect(items).toEqual(['Four', 'Five']);
+    } finally {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('tabBarFit', () => {
+  const apps = ['app:mail', 'app:calendar', 'app:contacts', 'app:files'];
+  const pagesOf = (n: number) => Array.from({ length: n }, (_, i) => `page:p/${i}`);
+  const foldable = (key: string) => key.startsWith('page:') || key.startsWith('sidebar-app:');
+
+  it('leaves the bar alone while everything fits', async () => {
+    const { tabBarFit } = await import('../navigation-rail/tab-bar');
+    for (const width of [360, 390]) {
+      expect(tabBarFit([...apps, ...pagesOf(0)], width, null, foldable)).toBeNull();
+      expect(tabBarFit([...apps, ...pagesOf(1)], width, null, foldable)).toBeNull();
+    }
+    expect(tabBarFit([...apps, ...pagesOf(6)], 0, null, foldable)).toBeNull();
+  });
+
+  it('keeps the apps and as many pages as fit next to More', async () => {
+    const { tabBarFit } = await import('../navigation-rail/tab-bar');
+    // 390: six places next to Settings, one of them More.
+    expect([...tabBarFit([...apps, ...pagesOf(3)], 390, null, foldable)!]).toEqual([...apps, 'page:p/0']);
+    expect([...tabBarFit([...apps, ...pagesOf(6)], 390, null, foldable)!]).toEqual([...apps, 'page:p/0']);
+    // 360: five places, all taken by the apps and More.
+    expect([...tabBarFit([...apps, ...pagesOf(3)], 360, null, foldable)!]).toEqual(apps);
+  });
+
+  it('always shows the open page, in place of the last page that fit', async () => {
+    const { tabBarFit } = await import('../navigation-rail/tab-bar');
+    expect([...tabBarFit([...apps, ...pagesOf(6)], 390, 'page:p/5', foldable)!].sort()).toEqual([...apps, 'page:p/5'].sort());
+    // With no page on the bar, it joins the apps.
+    expect(tabBarFit([...apps, ...pagesOf(3)], 360, 'page:p/2', foldable)!.has('page:p/2')).toBe(true);
   });
 });

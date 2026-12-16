@@ -7548,6 +7548,10 @@
       "error_save": "Uložení se nezdařilo: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Akce doplňků",
+    "not_ready": "{name} ještě není připraven. Zkuste to za chvíli znovu."
+  },
   "send_guards": {
     "not_running": "Neodesláno. Kontrola, kterou vaše organizace vyžaduje, právě neběží. Zkuste to za chvíli znovu.",
     "stopped_working": "Neodesláno. Kontrola, kterou vaše organizace vyžaduje, přestala fungovat. Načtěte stránku znovu. Pokud to nepomůže, obraťte se na správce."

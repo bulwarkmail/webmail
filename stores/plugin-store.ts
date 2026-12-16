@@ -38,6 +38,7 @@ import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
 import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
+import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
 import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 
@@ -540,6 +541,7 @@ export const usePluginStore = create<PluginStoreState>()(
           settleRememberedPages(get().plugins);
           settleRememberedSidebarSections(get().plugins);
           settleRememberedKeywordBadges(get().plugins);
+          settleRememberedActionsOf(get().plugins);
 
           // After the start, which doesn't wait for anyone to answer. A plugin runs without
           // the keystore until then, and starts again to see what it was given.
@@ -590,6 +592,8 @@ export const usePluginStore = create<PluginStoreState>()(
             // So are the rows of a section given as data (sidebar-sections.ts).
             showRememberedSidebarSectionsOf(state.plugins);
             showRememberedKeywordBadgesOf(state.plugins);
+            // And their buttons in the toolbars (actions.ts).
+            showRememberedActionsOf(state.plugins);
           }
         };
       },

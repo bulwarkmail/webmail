@@ -7548,6 +7548,10 @@
       "error_save": "Nu s-a putut salva: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Acțiuni ale pluginurilor",
+    "not_ready": "{name} nu este încă pregătit. Încearcă din nou peste un moment."
+  },
   "send_guards": {
     "not_running": "Nu a fost trimis. O verificare cerută de organizația ta nu rulează. Încearcă din nou peste o clipă.",
     "stopped_working": "Nu a fost trimis. O verificare cerută de organizația ta nu mai funcționează. Reîncarcă pagina. Dacă nu ajută, anunță administratorul."

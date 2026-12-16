@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useState, type RefObject } from "react";
+import { useTranslations } from "next-intl";
 import { formatShortcutCombo } from "@/lib/shortcut-keys";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, CONTEXT_MENU_ITEM_CLASS } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { Check, ChevronDown, iconForName, Puzzle, type AppIcon } from "@/components/icons";
-import { usePluginActions } from "@/components/plugins/plugin-actions";
-import { runAction } from "@/lib/plugin-sandbox/actions";
+import { Check, ChevronDown, type AppIcon } from "@/components/icons";
+import { actionIcon, foldedPluginActionKeys, PluginActions, usePluginActions, useRunPluginAction } from "@/components/plugins/plugin-actions";
 import { cn } from "@/lib/cn";
 import { useComposerBarLabels } from "./composer-bar-labels";
 import type { ToolbarExtraAction } from "./rich-text-editor";
@@ -200,20 +200,24 @@ interface PluginItemsProps {
   onSelect?: () => void;
   /** Draw a separator before the entries (when the menu has its own above). */
   separator?: boolean;
-  /** Only while the composer bar is narrower than 44rem (see ComposerPluginToolbarButtons). */
-  onlyWhenNarrow?: boolean;
+  /**
+   * The composer whose folding bars (PluginActions `fold`) this menu lists the
+   * buttons of that didn't fit, read when the menu opens: the Options menu,
+   * for the tools row, the header and the format buttons.
+   */
+  foldRoot?: RefObject<HTMLElement | null>;
 }
 
 /**
  * Buttons plugins declared for the composer's tools row
- * (composer-toolbar-actions), drawn like Attach and Templates. An action's
- * shortcut is shown in its tooltip; the composer binds it.
+ * (composer-toolbar-actions), drawn like Attach and Templates, with their
+ * words by the row's own rule. An action's shortcut is shown in its tooltip;
+ * the composer binds it.
  *
- * The bar is a container (`@container/composer-bar`). Below 44rem there is
- * no room next to the app's own buttons, Discard and Send, so the buttons
- * are hidden and the same actions are listed in the Options menu instead
- * (ComposerPluginMenuItems with `onlyWhenNarrow`).
- * `alwaysVisible` is for a wrapping toolbar without an Options fallback.
+ * They take the room the row's own tools leave (PluginActions `fold`), and
+ * those that don't fit are in the Options menu (ComposerPluginMenuItems with
+ * `foldRoot`). `alwaysVisible` is for a wrapping toolbar without an Options
+ * menu (the quick reply).
  */
 /** The composer a surface's context names, for what plugins set per composer. */
 function contextComposerId(context: Record<string, unknown> | (() => Record<string, unknown>)): string | undefined {
@@ -223,28 +227,41 @@ function contextComposerId(context: Record<string, unknown> | (() => Record<stri
 
 export function ComposerPluginToolbarButtons({ surface, context, alwaysVisible = false }: { surface: "composer-toolbar-actions"; context: () => Record<string, unknown>; alwaysVisible?: boolean }) {
   const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
+  const labels = useComposerBarLabels();
+  const runClick = useRunPluginAction();
+  if (!alwaysVisible) {
+    return (
+      <PluginActions
+        surface={surface}
+        context={context}
+        fold
+        buttonClassName="h-9 max-md:h-11 max-md:min-w-11 gap-1.5 px-2 sm:px-2.5 text-foreground"
+        labelClassName={labels.label}
+      />
+    );
+  }
   if (actions.length === 0) return null;
   return (
     <>
       {actions.map((action) => {
-        const Icon = iconForName(action.icon) ?? Puzzle;
+        const Icon = actionIcon(action.icon);
         const tip = action.shortcut ? `${action.label} (${formatShortcutCombo(action.shortcut)})` : action.label;
         return (
           <Button
             key={`${action.pluginId}:${action.id}`}
             type="button"
             variant="ghost"
-            className={cn("h-9 gap-1.5 px-2 sm:px-2.5", alwaysVisible && "max-w-full", !alwaysVisible && "hidden @[44rem]/composer-bar:inline-flex", action.danger && "text-destructive")}
+            className={cn("h-9 gap-1.5 px-2 sm:px-2.5 max-w-full", action.danger && "text-destructive")}
             title={tip}
             aria-label={action.label}
             aria-keyshortcuts={action.shortcut}
             aria-pressed={action.pressed}
             disabled={action.disabled}
             data-plugin-action={`${action.pluginId}:${action.id}`}
-            onClick={() => { void runAction(action, surface, context()); }}
+            onClick={() => { void runClick(action, surface, context()); }}
           >
             <Icon className="w-4 h-4 shrink-0" />
-            <span className={cn("text-sm", alwaysVisible && "truncate")}>{action.label}</span>
+            <span className="text-sm truncate">{action.label}</span>
           </Button>
         );
       })}
@@ -258,67 +275,58 @@ export function ComposerPluginToolbarButtons({ surface, context, alwaysVisible =
  */
 export function useFormatToolbarActions(surface: "composer-format-actions", context: () => Record<string, unknown>): ToolbarExtraAction[] {
   const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
+  const runClick = useRunPluginAction();
   return useMemo(() => actions.map((action) => {
-    const Icon = iconForName(action.icon) ?? Puzzle;
+    const Icon = actionIcon(action.icon);
     return {
       key: `${action.pluginId}:${action.id}`,
       label: action.label,
       icon: <Icon className="w-4 h-4" />,
-      onClick: () => { if (!action.disabled) void runAction(action, surface, context()); },
+      onClick: () => { if (!action.disabled) void runClick(action, surface, context()); },
     };
-  }), [actions, surface, context]);
+  }), [actions, surface, context, runClick]);
 }
 
 /**
  * The same plugin buttons while the formatting toolbar is folded away (a
- * docked reply, a phone, Mountain View's compose window): icon buttons
- * beside the Formatting button, drawn like it. A click keeps the text's
- * selection, so the plugin can insert at the caret.
+ * docked reply, a phone, Mountain View's compose window): icon buttons drawn
+ * like the Formatting button, at the end of the tools row next to it. They
+ * take the room the row's own tools leave; those that don't fit are in the
+ * Options menu. A click keeps the text's selection, so the plugin can insert
+ * at the caret.
  */
 export function ComposerPluginFormatButtons({ surface, context, className }: { surface: "composer-format-actions"; context: () => Record<string, unknown>; className?: string }) {
-  const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
-  if (actions.length === 0) return null;
   return (
-    <>
-      {actions.map((action) => {
-        const Icon = iconForName(action.icon) ?? Puzzle;
-        return (
-          <Button
-            key={`${action.pluginId}:${action.id}`}
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={cn("h-9 w-9 max-md:h-11 max-md:w-11", className)}
-            title={action.label}
-            aria-label={action.label}
-            disabled={action.disabled}
-            data-plugin-action={`${action.pluginId}:${action.id}`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { void runAction(action, surface, context()); }}
-          >
-            <Icon className="w-4 h-4" />
-          </Button>
-        );
-      })}
-    </>
+    <PluginActions
+      surface={surface}
+      context={context}
+      compact
+      fold
+      keepSelection
+      className={cn("justify-end", className)}
+      buttonClassName="h-9 w-9 max-md:h-11 max-md:w-11 px-0 text-foreground"
+    />
   );
 }
 
-/** Shows its children only while the composer bar is narrower than 44rem. */
-function NarrowOnly({ active, children }: { active: boolean; children: React.ReactNode }) {
-  if (!active) return <>{children}</>;
-  return <div className="@[44rem]/composer-bar:hidden" data-narrow-only="">{children}</div>;
-}
 
 /** Entries plugins declared for a composer menu, drawn like the menu's own. */
-export function ComposerPluginMenuItems({ surface, context, onSelect, separator, onlyWhenNarrow }: PluginItemsProps) {
-  const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
+export function ComposerPluginMenuItems({ surface, context, onSelect, separator, foldRoot }: PluginItemsProps) {
+  const all = usePluginActions(surface, { composerId: contextComposerId(context) });
+  const runClick = useRunPluginAction();
+  const t = useTranslations("plugin_actions");
+  // With foldRoot: only the bar's buttons that gave way, read as the menu opens.
+  const [folded, setFolded] = useState<ReadonlySet<string> | null>(null);
+  useLayoutEffect(() => {
+    if (foldRoot) setFolded(foldedPluginActionKeys(foldRoot.current, surface));
+  }, [foldRoot, surface]);
+  const actions = foldRoot ? all.filter((a) => folded?.has(`${a.pluginId}:${a.id}`)) : all;
   if (actions.length === 0) return null;
   return (
-    <NarrowOnly active={!!onlyWhenNarrow}>
+    <div role="group" aria-label={t("section")} data-composer-plugin-items={surface}>
       {separator && <div role="separator" className="my-1 h-px bg-border" />}
       {actions.map((action) => {
-        const Icon = iconForName(action.icon) ?? Puzzle;
+        const Icon = actionIcon(action.icon);
         if (action.checked !== undefined) {
           // An option like the menu's own (plain text, read receipt): stays
           // open, so several can be set in one go.
@@ -328,7 +336,7 @@ export function ComposerPluginMenuItems({ surface, context, onSelect, separator,
               checked={action.checked}
               description={action.description}
               disabled={action.disabled}
-              onToggle={() => { void runAction(action, surface, typeof context === "function" ? context() : context); }}
+              onToggle={() => { void runClick(action, surface, typeof context === "function" ? context() : context); }}
             >
               {action.label}
             </ComposerToolbarMenuCheckItem>
@@ -343,7 +351,7 @@ export function ComposerPluginMenuItems({ surface, context, onSelect, separator,
             disabled={action.disabled}
             onClick={() => {
               onSelect?.();
-              void runAction(action, surface, typeof context === "function" ? context() : context);
+              void runClick(action, surface, typeof context === "function" ? context() : context);
             }}
             className={cn(CONTEXT_MENU_ITEM_CLASS, action.danger && "text-destructive")}
           >
@@ -355,6 +363,6 @@ export function ComposerPluginMenuItems({ surface, context, onSelect, separator,
           </button>
         );
       })}
-    </NarrowOnly>
+    </div>
   );
 }

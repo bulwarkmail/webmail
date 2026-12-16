@@ -14,6 +14,8 @@ export const SIDEBAR_ROWS_PREFIX = 'plugin-sidebar-rows:';
 export const KEYWORD_BADGES_PREFIX = 'plugin-keyword-badges:';
 /** `<prefix><pluginId>`: the slots the plugin narrowed its offers to (slot-narrowing.ts). */
 export const SLOT_NARROWING_PREFIX = 'plugin-slot-narrowing:';
+/** `<prefix><pluginId>`: the actions the plugin set last time, per surface (actions.ts). */
+export const ACTIONS_PREFIX = 'plugin-actions:';
 
 export function forgetHostKeysOf(pluginId: string): void {
   try {
@@ -24,6 +26,7 @@ export function forgetHostKeysOf(pluginId: string): void {
     localStorage.removeItem(SIDEBAR_ROWS_PREFIX + pluginId);
     localStorage.removeItem(KEYWORD_BADGES_PREFIX + pluginId);
     localStorage.removeItem(SLOT_NARROWING_PREFIX + pluginId);
+    localStorage.removeItem(ACTIONS_PREFIX + pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
   } catch {
     // Storage blocked: nothing was kept.

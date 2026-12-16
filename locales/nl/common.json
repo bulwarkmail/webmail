@@ -7548,6 +7548,10 @@
       "error_save": "Opslaan mislukt: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Plug-inacties",
+    "not_ready": "{name} is nog niet klaar. Probeer het zo meteen opnieuw."
+  },
   "send_guards": {
     "not_running": "Niet verzonden. Een controle die je organisatie verplicht stelt, draait niet. Probeer het zo meteen opnieuw.",
     "stopped_working": "Niet verzonden. Een controle die je organisatie verplicht stelt, werkt niet meer. Laad de pagina opnieuw. Helpt dat niet, meld het dan bij je beheerder."

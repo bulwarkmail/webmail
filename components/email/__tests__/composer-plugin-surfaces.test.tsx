@@ -214,6 +214,20 @@ const DRAFT = {
 };
 
 const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+/** Lays out a surface's folding group `room` px wide with 32 px buttons; the rest of the page has no size. */
+function foldRoom(surface: string, room: number) {
+  const spies = [
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('data-plugin-actions') === surface ? room : 0;
+    }),
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-plugin-action-key') ? 32 : 0;
+    }),
+  ];
+  return () => spies.forEach((spy) => spy.mockRestore());
+}
+const shown = (el: HTMLElement) => el.style.display !== 'none';
 const draftOf = (el: HTMLElement) => slotProps(el).draft as { subject: string; to: string[]; htmlBody: string; identityId: string };
 
 const dispatch = vi.fn().mockResolvedValue(undefined);
@@ -408,10 +422,8 @@ describe('composer-options-menu and composer-toolbar-actions', () => {
     render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Assistant' });
     expect(button).toHaveAttribute('title', 'Assistant (Alt+A)');
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Alt+A');
     expect(button.className).toContain('h-9');
-    // In the bar only when it is wide enough next to the app's own buttons...
-    expect(button.className).toMatch(/(^|\s)hidden(\s|$)/);
-    expect(button.className).toContain('@[44rem]/composer-bar:inline-flex');
     let bar: HTMLElement | null = button;
     while (bar && !bar.classList.contains('@container/composer-bar')) bar = bar.parentElement;
     expect(bar).not.toBeNull();
@@ -420,13 +432,29 @@ describe('composer-options-menu and composer-toolbar-actions', () => {
     await act(async () => { fireEvent.click(button); });
     expect(dispatch).toHaveBeenCalledWith('ai', 'composer-toolbar-actions', 'ask', { composerId: expect.any(String) });
 
-    // ...and otherwise in the Options menu, which is shown only while narrow.
-    dispatch.mockClear();
+    // While it is in the row, the Options menu doesn't list it again.
     fireEvent.click(screen.getByTestId('composer-options-menu'));
-    const entry = screen.getByRole('menuitem', { name: 'Assistant' });
-    expect(entry.closest('[data-narrow-only]')!.className).toContain('@[44rem]/composer-bar:hidden');
-    await act(async () => { fireEvent.click(entry); });
-    expect(dispatch).toHaveBeenCalledWith('ai', 'composer-toolbar-actions', 'ask', { composerId: expect.any(String) });
+    expect(screen.queryByRole('menuitem', { name: 'Assistant' })).toBeNull();
+  });
+
+  it("lists the tools row's buttons that don't fit at the end of the Options menu", async () => {
+    const restore = foldRoom('composer-toolbar-actions', 40);
+    try {
+      act(() => setPluginActions('ai', 'Assistant', 'composer-toolbar-actions', [
+        { id: 'ask', label: 'Assistant', icon: 'sparkles' },
+        { id: 'fix', label: 'Fix grammar', icon: 'check' },
+      ]));
+      render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+      expect(shown(screen.getByRole('button', { name: 'Assistant' }))).toBe(true);
+      expect(shown(document.querySelector('[data-plugin-action-key="ai:fix"]') as HTMLElement)).toBe(false);
+
+      fireEvent.click(screen.getByTestId('composer-options-menu'));
+      expect(screen.queryByRole('menuitem', { name: 'Assistant' })).toBeNull();
+      const entry = screen.getByRole('menuitem', { name: 'Fix grammar' });
+      expect(entry.closest('[role="group"]')).toHaveAttribute('aria-label', 'section');
+      await act(async () => { fireEvent.click(entry); });
+      expect(dispatch).toHaveBeenCalledWith('ai', 'composer-toolbar-actions', 'fix', { composerId: expect.any(String) });
+    } finally { restore(); }
   });
 
   it('refuses odd values for checked and description', () => {
@@ -456,7 +484,8 @@ describe('composer-format-actions', () => {
     const { container } = render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} docked />);
     const toggle = container.querySelector('[data-formatting-toggle]') as HTMLElement;
     const button = screen.getByRole('button', { name: 'Emoji' });
-    expect(button.parentElement).toBe(toggle.parentElement);
+    // At the end of the tools row, right before Formatting.
+    expect(button.closest('[data-plugin-actions]')!.parentElement!.nextElementSibling).toContainElement(toggle);
     expect(follows(button, toggle)).toBe(true);
     expect(button.className).not.toContain('md:hidden');
     // Pressing it keeps the text's selection.
@@ -494,23 +523,26 @@ describe('composer-header-actions', () => {
     const bar = head();
     expect(bar.classList.contains('@container/composer-head')).toBe(true);
     const button = within(bar).getByRole('button', { name: 'Assign a case' });
-    // An icon, the label as tooltip; shown while the bar is wide enough.
+    // An icon, the label as tooltip.
     expect(button.textContent).toBe('');
-    expect(button.closest('[data-plugin-actions]')!.className).toContain('@[34rem]/composer-head:inline-flex');
     expect(follows(button, screen.getByTestId('composer-close'))).toBe(true);
     await act(async () => { fireEvent.click(button); });
     expect(dispatch).toHaveBeenCalledWith('akte', 'composer-header-actions', 'case', { composerId: expect.any(String) });
   });
 
-  it('puts them behind one button that opens a menu where the bar is narrow', async () => {
-    act(() => setPluginActions('akte', 'Akte', 'composer-header-actions', [{ id: 'case', label: 'Assign a case', icon: 'folder' }, { id: 'print', label: 'Print the case', icon: 'printer' }]));
-    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
-    const more = head().querySelector('[data-plugin-actions-overflow]') as HTMLElement;
-    expect(more.className).toContain('@[34rem]/composer-head:hidden');
-    fireEvent.click(within(more).getByRole('button', { name: 'more_actions' }));
-    const entry = screen.getByRole('menuitem', { name: 'Print the case' });
-    await act(async () => { fireEvent.click(entry); });
-    expect(dispatch).toHaveBeenCalledWith('akte', 'composer-header-actions', 'print', { composerId: expect.any(String) });
+  it("lists those that don't fit at the end of the Options menu, with no second button", async () => {
+    const restore = foldRoom('composer-header-actions', 40);
+    try {
+      act(() => setPluginActions('akte', 'Akte', 'composer-header-actions', [{ id: 'case', label: 'Assign a case', icon: 'folder' }, { id: 'print', label: 'Print the case', icon: 'printer' }]));
+      render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+      expect(head().querySelector('[data-plugin-actions-overflow], [data-plugin-fold-more]')).toBeNull();
+      expect(shown(within(head()).getByRole('button', { name: 'Assign a case' }))).toBe(true);
+      fireEvent.click(screen.getByTestId('composer-options-menu'));
+      expect(screen.queryByRole('menuitem', { name: 'Assign a case' })).toBeNull();
+      const entry = screen.getByRole('menuitem', { name: 'Print the case' });
+      await act(async () => { fireEvent.click(entry); });
+      expect(dispatch).toHaveBeenCalledWith('akte', 'composer-header-actions', 'print', { composerId: expect.any(String) });
+    } finally { restore(); }
   });
 
   it('hands the same composer id as the tools row', async () => {

@@ -8,13 +8,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { iconForName, MoreVertical, Puzzle } from "@/components/icons";
+import { MoreVertical } from "@/components/icons";
 import { ContextMenu } from "@/components/ui/context-menu";
-import { PluginActions, useMessageActionTarget, usePluginActions, type MessageActionTarget } from "@/components/plugins/plugin-actions";
+import { actionIcon, PluginActions, useMessageActionTarget, usePluginActions, useRunPluginAction, type MessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { runAction } from "@/lib/plugin-sandbox/actions";
 import { QUOTE_TOGGLE_ATTR } from "@/lib/quote-collapse";
 import { cn } from "@/lib/cn";
 import type { AttachmentInfo } from "@/lib/plugin-types";
@@ -146,18 +145,20 @@ export function PluginPanelEntries({
 }) {
   const actions = usePluginActions(surface, { mailboxRole, accountKind: target?.accountKind ?? null, keywords: target?.keywords ?? null });
   const clickContext = target?.accountId ? { ...context, accountId: target.accountId } : context;
+  const runClick = useRunPluginAction();
+  const t = useTranslations("plugin_actions");
   if (actions.length === 0) return null;
   return (
-    <>
+    <div role="group" aria-label={t("section")}>
       <div className="h-px bg-border my-1" />
       {actions.map((action) => {
-        const Icon = iconForName(action.icon) ?? Puzzle;
+        const Icon = actionIcon(action.icon);
         return (
           <button
             key={`${action.pluginId}:${action.id}`}
             role="menuitem"
             title={action.pluginName}
-            onClick={() => { onRan?.(); void runAction(action, surface, clickContext); }}
+            onClick={() => { onRan?.(); void runClick(action, surface, clickContext); }}
             className={cn(
               "w-full px-4 py-3 min-h-[44px] text-sm text-start hover:bg-muted flex items-center gap-3",
               action.danger ? "text-destructive" : "text-foreground",
@@ -168,7 +169,7 @@ export function PluginPanelEntries({
           </button>
         );
       })}
-    </>
+    </div>
   );
 }
 

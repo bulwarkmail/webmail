@@ -46,13 +46,33 @@ export function formattingFoldCount(width: number, sizes: { button: number; gap:
   return groups.length;
 }
 
+/**
+ * How the toolbar folds for one row of `width` px: how many extra (plugin)
+ * buttons stay in the row and how many of FOLDABLE_GROUPS go behind "More
+ * formatting". The extra buttons give way first, the last one first; the
+ * toolbar's own groups only once none of them is left in the row.
+ */
+export function formattingFold(width: number, sizes: { button: number; gap: number; separator: number; directionButton?: boolean; extraButtons?: number }): { groups: number; extras: number } {
+  const extraButtons = sizes.extraButtons ?? 0;
+  if (!(width > 0)) return { groups: 0, extras: extraButtons };
+  const span = (buttons: number, separators: number) => buttons * (sizes.button + sizes.gap) + separators * (sizes.separator + sizes.gap);
+  const own = span(FIXED_TOOLBAR.buttons, FIXED_TOOLBAR.separators)
+    + FOLDABLE_GROUPS.reduce((sum, group) => sum + span(group.buttons + (group.id === "align" && sizes.directionButton ? 1 : 0), group.separators), 0);
+  // All of it fits without the More button.
+  if (own + (extraButtons ? span(extraButtons, 1) : 0) - (sizes.button + sizes.gap) <= width + 1) return { groups: 0, extras: extraButtons };
+  for (let extras = extraButtons - 1; extras >= 1; extras--) {
+    if (own + span(extras, 1) <= width + 1) return { groups: 0, extras };
+  }
+  return { groups: formattingFoldCount(width, { ...sizes, extraButtons: 0 }), extras: 0 };
+}
+
 /** The toolbar's inner width and the sizes of what is in it, in px. */
-export function measureFormattingToolbar(toolbar: HTMLElement, directionButton: boolean, extraButtons: number): number {
+export function measureFormattingToolbar(toolbar: HTMLElement, directionButton: boolean, extraButtons: number): { groups: number; extras: number } {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const style = getComputedStyle(toolbar);
   const width = toolbar.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
   const button = toolbar.querySelector<HTMLElement>(":scope > [data-toolbar-item], :scope > div > [data-toolbar-item]")?.offsetWidth || 1.75 * rem;
-  return formattingFoldCount(width, { button, gap: 0.125 * rem, separator: 1 + 0.25 * rem, directionButton, extraButtons });
+  return formattingFold(width, { button, gap: 0.125 * rem, separator: 1 + 0.25 * rem, directionButton, extraButtons });
 }
 
 /**

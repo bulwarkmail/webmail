@@ -49,7 +49,9 @@ export function TaskToolbar({
 
       <div className="flex-1" />
 
-      <PluginActions surface="task-list-actions" context={pluginContext} compact={compact} />
+      {/* In the room the filters leave; the bar has no More, so those that
+          don't fit go behind a ⋮ after them. */}
+      <PluginActions surface="task-list-actions" context={pluginContext} compact={compact} fold foldMenu className="justify-end" />
     </div>
   );
 }

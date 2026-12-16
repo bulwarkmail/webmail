@@ -7548,6 +7548,10 @@
       "error_save": "Uloženie zlyhalo: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Akcie doplnkov",
+    "not_ready": "{name} ešte nie je pripravený. Skúste to o chvíľu znova."
+  },
   "send_guards": {
     "not_running": "Neodoslané. Kontrola, ktorú vyžaduje vaša organizácia, práve nebeží. Skúste to o chvíľu znova.",
     "stopped_working": "Neodoslané. Kontrola, ktorú vyžaduje vaša organizácia, prestala fungovať. Načítajte stránku znova. Ak to nepomôže, obráťte sa na správcu."

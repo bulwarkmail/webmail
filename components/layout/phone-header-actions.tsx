@@ -6,7 +6,7 @@ import { MoreVertical, Terminal, Bell } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
-import { PluginActions } from "@/components/plugins/plugin-actions";
+import { PluginMenuSection } from "@/components/plugins/plugin-actions";
 import { AppSidePanelPhoneButton } from "@/components/plugins/app-side-panel";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useIsDesktop, useIsMobile } from "@/hooks/use-media-query";
@@ -81,7 +81,7 @@ export function PhoneHeaderMenu({ menuItems }: PhoneHeaderMenuProps) {
             label={tPalette("title")}
             onClick={() => { close(); openCommandPalette(); }}
           />
-          <PluginActions surface="top-bar-actions" context={TOP_BAR_CONTEXT} variant="menu" onRan={close} />
+          <PluginMenuSection surface="top-bar-actions" context={TOP_BAR_CONTEXT} onRan={close} />
       </ContextMenu>
       {showNotifications && <NotificationSheet onClose={() => setShowNotifications(false)} />}
     </div>

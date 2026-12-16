@@ -7548,6 +7548,10 @@
       "error_save": "Nem sikerült menteni: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Bővítményműveletek",
+    "not_ready": "A(z) {name} még nem áll készen. Próbáld újra egy pillanat múlva."
+  },
   "send_guards": {
     "not_running": "Nincs elküldve. Egy, a szervezete által előírt ellenőrzés most nem fut. Próbálja újra egy pillanat múlva.",
     "stopped_working": "Nincs elküldve. Egy, a szervezete által előírt ellenőrzés leállt. Töltse be újra az oldalt. Ha ez nem segít, szóljon a rendszergazdának."

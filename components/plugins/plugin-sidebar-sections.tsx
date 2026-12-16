@@ -1,7 +1,8 @@
 'use client';
 
 import { useId, useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, ChevronRight, iconForName, Puzzle } from '@/components/icons';
+import { ChevronDown, ChevronRight, iconForName } from '@/components/icons';
+import { actionIcon } from '@/components/plugins/plugin-actions';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
@@ -119,7 +120,7 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
         onToggle={toggle}
         isCollapsed={false}
         actions={!collapsed && section.actions.length > 0 ? section.actions.map((action) => {
-          const Icon = iconForName(action.icon) ?? Puzzle;
+          const Icon = actionIcon(action.icon);
           return (
             <IconButton
               key={action.id}

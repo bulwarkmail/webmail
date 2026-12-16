@@ -7548,6 +7548,10 @@
       "error_save": "Impossible d'enregistrer : {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Actions des extensions",
+    "not_ready": "{name} n'est pas encore prêt. Réessayez dans un instant."
+  },
   "send_guards": {
     "not_running": "Non envoyé. Une vérification exigée par votre organisation ne fonctionne pas. Réessayez dans un instant.",
     "stopped_working": "Non envoyé. Une vérification exigée par votre organisation ne fonctionne plus. Rechargez la page. Si cela ne suffit pas, prévenez votre administrateur."
