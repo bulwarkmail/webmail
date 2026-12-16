@@ -40,7 +40,7 @@ import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from
 import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
 import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
-import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
@@ -1434,6 +1434,21 @@ onFullSignOut(() => {
     }),
   });
 });
+
+/**
+ * A wipe of the whole device: no plugin keeps running, listed, or stored
+ * here. The admin's plugins come back from the server at the next sign-in;
+ * the user's own are gone, as everything else of theirs is.
+ */
+export async function forgetPluginsOnDevice(): Promise<void> {
+  const { plugins } = usePluginStore.getState();
+  for (const plugin of plugins) deactivatePlugin(plugin.id);
+  usePluginStore.setState({ plugins: [], initialized: false, serverPluginsSynced: false });
+  const ids = new Set([...plugins.map((plugin) => plugin.id), ...await pluginStorage.codeIds().catch(() => [] as string[])]);
+  await Promise.all([...ids].flatMap((id) => [pluginStorage.deleteCode(id).catch(() => {}), pluginStorage.deletePreview(id).catch(() => {})]));
+  // Last: dropping the list above writes the ids it removed (plugin-section-owners.ts).
+  forgetAllPluginHostKeys();
+}
 
 // Send guards the admin requires hold sends while they aren't running
 // (lib/plugin-send-guards.ts). No plugins run in Lite.

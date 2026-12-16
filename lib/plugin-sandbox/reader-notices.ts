@@ -24,6 +24,7 @@ import { runPluginAction } from './actions';
 import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
 import { AskRounds } from './ask-rounds';
+import { onForgetPluginAccount } from './storage-scope';
 
 export interface ReaderNoticeAction {
   id: string;
@@ -267,6 +268,16 @@ export function runReaderNoticeAction(notice: DrawnReaderNotice, actionId: strin
     noticeId: notice.id,
   });
 }
+
+// What plugins said about the account's messages goes with a sign-out. The
+// keys name JMAP accounts, not logins, so every account's go: the plugins
+// are asked again when a message is opened.
+onForgetPluginAccount(() => {
+  if (answers.size === 0 && dismissed.size === 0) return;
+  answers.clear();
+  dismissed.clear();
+  changed();
+});
 
 /** Drop everything of a plugin that stopped (turned off, removed, failed). */
 export function clearPluginReaderNotices(pluginId: string): void {

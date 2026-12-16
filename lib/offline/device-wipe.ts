@@ -249,6 +249,17 @@ async function forgetPluginSettings(): Promise<void> {
   usePluginStore.setState((state) => ({ plugins: state.plugins.map((plugin) => ({ ...plugin, settings: {} })) }));
 }
 
+/**
+ * After the sign-out, with nobody left: every plugin stopped, its code, its
+ * place in the installed list and every key of the plugin system gone. The
+ * sign-out itself keeps the list (the plugins are this browser's, not an
+ * account's); a wipe leaves nothing of them.
+ */
+async function forgetPluginSystem(): Promise<void> {
+  const { forgetPluginsOnDevice } = await import('@/stores/plugin-store');
+  await forgetPluginsOnDevice();
+}
+
 function removeLocalKeys(keys: string[], prefixes: string[]): void {
   try {
     const doomed = [...keys];
@@ -582,6 +593,7 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   if (!ownOnly) {
     await forgetLockIfNobodyStays(account).catch(() => {});
     await signOutAccount(account);
+    if (nobodyLeft) await forgetPluginSystem().catch(() => {});
     await endWebPushIfNobodyLeft().catch(() => {});
   }
   tellWorkerAppLock();
@@ -659,6 +671,7 @@ async function eraseDevice(reason: WipeReason): Promise<void> {
   signalSignedOut();
   await forgetLockIfNobodyStays(null).catch(() => {});
   await useAuthStore.getState().logoutAll({ endProviderSession: false });
+  await forgetPluginSystem().catch(() => {});
   await endWebPushIfNobodyLeft().catch(() => {});
   tellWorkerAppLock();
   if (deleted) clearWipePending(WHOLE_DEVICE);
