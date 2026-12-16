@@ -226,6 +226,8 @@ export interface SlotOptions {
   extraProps: Record<string, unknown>;
   /** The frame fills its panel instead of growing with its content (SlotInit.fill). */
   fill?: boolean;
+  /** Started ahead of need into the lot of kept frames, parked from the start (SlotInit.parked). */
+  parked?: boolean;
   /** Container element the visible slot iframe is mounted into. */
   hostContainer: HTMLElement;
   /** Called whenever the sandbox reports a new content size (width only for inline slots). */
@@ -404,6 +406,13 @@ export class SandboxInstance {
       this.propCallbackIds = new Set([...this.callbackTable.keys()].filter((k) => !before.has(k)));
     }
     this.pendingInit = initPayload;
+    // Started ahead of need: parked from the start (see park()).
+    if (initPayload.mode === 'slot' && initPayload.parked) {
+      this.parked = true;
+      this.slotResizeCb = null;
+      this.slotFloatingDropdownCb = null;
+      this.slotErrorCb = null;
+    }
 
     this.readyPromise = new Promise<void>((res) => { this.resolveReady = res; });
     this.initPromise = new Promise<InitDoneInfo>((res, rej) => {
@@ -589,7 +598,7 @@ export class SandboxInstance {
 
       case 'init-done':
         this.initialized = true;
-        if (this.mode === 'slot') this.iframe.style.visibility = '';
+        if (this.mode === 'slot' && !this.parked) this.iframe.style.visibility = '';
         this.resolveInit({ hooks: msg.hooks, slots: msg.slots, shortcuts: msg.shortcuts ?? [] });
         return;
 
@@ -1099,6 +1108,7 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     },
     extraProps: opts.extraProps,
     ...(opts.fill ? { fill: true } : {}),
+    ...(opts.parked ? { parked: true } : {}),
     locale: opts.locale,
     regional: opts.regional ?? snapshotRegionalSettings(opts.locale),
     theme: snapshotHostTheme(),

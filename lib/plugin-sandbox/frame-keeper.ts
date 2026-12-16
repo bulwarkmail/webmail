@@ -118,7 +118,7 @@ function drop(kept: Kept): void {
  * of every kind is worth more than two of one.
  */
 function trim(): void {
-  const cap = pluginDeviceType(useUIStore.getState()) === 'mobile' ? KEPT_FRAMES_PHONE : KEPT_FRAMES;
+  const cap = keptFramesLimit();
   while (lot.length > cap) {
     const spare = lot.find((kept, i) => lot.some((other, j) => j > i && other.key === kept.key));
     drop(spare ?? lot[0]);
@@ -172,6 +172,58 @@ export function takeFrame<T extends KeepableFrame = SandboxInstance>(key: string
   }
   return null;
 }
+
+/** The lot's limit on this device. */
+export function keptFramesLimit(): number {
+  return pluginDeviceType(useUIStore.getState()) === 'mobile' ? KEPT_FRAMES_PHONE : KEPT_FRAMES;
+}
+
+/** How many frames of this key wait in the lot (or are starting into it). */
+export function keptFramesOf(key: string): number {
+  return lot.filter((kept) => kept.key === key).length + (starting.get(key) ?? 0);
+}
+
+/** Frames starting into the lot, per key. */
+const starting = new Map<string, number>();
+
+/**
+ * Start a frame ahead of need straight into the lot (SlotInit.parked): the
+ * plugin's code runs, its component doesn't mount. Once started it waits
+ * there like a kept frame, for the first place of its kind. `create` makes
+ * the frame in the container it is given. Resolves when it is in the lot (or
+ * gave up).
+ */
+export async function prewarmFrame(key: string, pluginId: string, create: (container: HTMLElement) => KeepableFrame & { initPromise: Promise<unknown> }): Promise<void> {
+  if (!canKeepFrames() || typeof document === 'undefined') return;
+  if (lot.length + [...starting.values()].reduce((a, b) => a + b, 0) >= keptFramesLimit()) return;
+  const active = getActivePlugin(pluginId);
+  if (!active || active.failed) return;
+  starting.set(key, (starting.get(key) ?? 0) + 1);
+  let frame: (KeepableFrame & { initPromise: Promise<unknown> }) | null = null;
+  try {
+    frame = create(ensureLot());
+    const width = frame.iframe.style.width;
+    // Laid out at a likely width while it waits, not at the lot's 0 px.
+    if (width === '100%') frame.iframe.style.width = `${PREWARM_WIDTH}px`;
+    await frame.initPromise;
+    const still = getActivePlugin(pluginId);
+    if (!still || still.failed || still.bundleHash !== active.bundleHash || frame.closed) {
+      frame.destroy();
+      return;
+    }
+    lot.push({ key, pluginId, bundleHash: active.bundleHash, frame, width });
+    trim();
+  } catch {
+    try { frame?.destroy(); } catch { /* gone */ }
+  } finally {
+    const n = (starting.get(key) ?? 1) - 1;
+    if (n > 0) starting.set(key, n);
+    else starting.delete(key);
+  }
+}
+
+/** The width a frame started ahead of need is laid out at in the lot. */
+const PREWARM_WIDTH = 640;
 
 /** Destroy kept frames: one plugin's, or all. */
 export function dropKeptFrames(pluginId?: string): void {

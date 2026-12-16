@@ -112,4 +112,20 @@ describe('a parked slot frame', () => {
     inst.updateProps({ label: 'other message' });
     expect(posted).not.toHaveBeenCalled();
   });
+
+  it('started ahead of need, stays hidden and parked after it has started', async () => {
+    const onResize = vi.fn();
+    const inst = createSlotInstance({ plugin: plugin(), slot: 'email-banner', code: '', locale: 'en', tier: 'untrusted', extraProps: {}, parked: true, hostContainer: document.body, onResize });
+    instances.push(inst);
+    post(inst.iframe.contentWindow, { type: 'sandbox-ready' });
+    post(inst.iframe.contentWindow, { type: 'init-done', hooks: [], slots: [], shortcuts: [] });
+    await inst.initPromise;
+    expect(inst.isParked).toBe(true);
+    expect(inst.iframe.style.visibility).toBe('hidden');
+    post(inst.iframe.contentWindow, { type: 'slot-resize', height: 80 });
+    expect(onResize).not.toHaveBeenCalled();
+    post(inst.iframe.contentWindow, { type: 'api-request', id: 'r9', method: 'email.get', args: [] });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(dispatchApiCall).not.toHaveBeenCalled();
+  });
 });

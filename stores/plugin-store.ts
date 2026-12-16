@@ -591,6 +591,9 @@ export const usePluginStore = create<PluginStoreState>()(
             settleRememberedActionsOf(plugins);
           };
           settle((id) => !later.has(id));
+          // Then, when the page is idle, the frames a message and a composer
+          // will likely want start into the lot of kept frames (prewarm.ts).
+          const prewarm = () => { void import('@/lib/plugin-sandbox/prewarm').then((m) => m.prewarmFrames()).catch(() => {}); };
           if (later.size > 0) {
             void whenNeeded().then(async () => {
               markPluginStart('on-demand');
@@ -598,7 +601,10 @@ export const usePluginStore = create<PluginStoreState>()(
               await startPlugins(plugins, (plugin) => loadPlugin(plugin), atOnce);
               markPluginStart('on-demand-started');
               settle((id) => later.has(id));
+              prewarm();
             });
+          } else {
+            prewarm();
           }
 
           // After the start, which doesn't wait for anyone to answer. A plugin runs without

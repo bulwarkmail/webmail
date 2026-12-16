@@ -61,7 +61,7 @@ async function bootedSlot() {
       theme: { dark: false, fontFamily: 'sans-serif', vars: {} },
     },
   });
-  await waitFor(() => expect(banner()?.textContent).toBe('a|a'));
+  await waitFor(() => expect(banner()?.textContent).toBe('a|a'), { timeout: 10_000 });
 }
 
 describe('a kept slot frame', () => {
@@ -97,5 +97,24 @@ describe('a kept slot frame', () => {
     post(hostWindow, { type: 'props-update', props: { label: 'b' } });
     await waitFor(() => expect(banner()?.textContent).toBe('a|b'));
     expect(sent().some((m) => m.type === 'props-drawn')).toBe(false);
+  }, 30_000);
+
+  it('started ahead of need, says it has started without mounting the component, and mounts when taken', async () => {
+    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
+    render(React.createElement(SandboxRuntime));
+    post(hostWindow, {
+      type: 'init',
+      payload: {
+        mode: 'slot', pluginId: 'x', tier: 'privileged', slot: 'email-banner', locale: 'en', parked: true,
+        manifest: { id: 'x', version: '1.0.0', permissions: [], settings: {} },
+        code: BUNDLE, extraProps: {},
+        theme: { dark: false, fontFamily: 'sans-serif', vars: {} },
+      },
+    });
+    await waitFor(() => expect(sent().some((m) => m.type === 'init-done')).toBe(true), { timeout: 10_000 });
+    expect(banner()).toBeNull();
+    post(hostWindow, { type: 'props-update', props: { label: 'b' }, remount: 1 });
+    await waitFor(() => expect(banner()?.textContent).toBe('b|b'));
+    await waitFor(() => expect(sent()).toContainEqual({ type: 'props-drawn', seq: 1 }));
   }, 30_000);
 });

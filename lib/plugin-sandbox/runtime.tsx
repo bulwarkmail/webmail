@@ -1914,7 +1914,8 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   // The view is kept here, so a message that lands between the first render
   // and the effect that listens is not lost.
   interface SlotView { props: Record<string, unknown>; mounted: boolean; seq: number }
-  let shellView: SlotView = { props: currentProps, mounted: true, seq: 0 };
+  // A frame started ahead of need waits unmounted until it is taken.
+  let shellView: SlotView = payload.parked === true ? { props: {}, mounted: false, seq: 0 } : { props: currentProps, mounted: true, seq: 0 };
   const viewListeners = new Set<(view: SlotView) => void>();
   const setShellView = (next: SlotView) => {
     shellView = next;

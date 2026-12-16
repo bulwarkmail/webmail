@@ -92,6 +92,12 @@ export interface SlotInit extends SignedCode {
    * controls at the bottom (a chat input). Only for panel slots.
    */
   fill?: boolean;
+  /**
+   * Started ahead of need into the host's lot of kept frames
+   * (frame-keeper.ts prewarmFrame): the bundle runs, the component doesn't
+   * mount until a `props-update` with `remount`.
+   */
+  parked?: boolean;
   /** Same bundle code as the background instance. */
   code: string;
   /**
