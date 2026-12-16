@@ -71,6 +71,42 @@ describe('a slot frame\'s first paint', () => {
     expect(hostWindow.postMessage.mock.calls[resize][0]).toEqual({ type: 'slot-resize', height: 40 });
   }, 30_000);
 
+  it('gives the frame no scrollbar of its own while its content fits the slot', async () => {
+    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
+    render(React.createElement(SandboxRuntime));
+    post(hostWindow, {
+      type: 'init',
+      payload: {
+        mode: 'slot', pluginId: 'x', tier: 'privileged', slot: 'email-banner', locale: 'en',
+        manifest: { id: 'x', version: '1.0.0', permissions: [], settings: {} },
+        code: BUNDLE, extraProps: { label: 'hello' },
+        theme: { dark: false, fontFamily: 'sans-serif', vars: {} },
+      },
+    });
+    await waitFor(() => expect(hostWindow.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'init-done' }), HOST_ORIGIN));
+    // 40 px in a slot of 400: a hit area poking out under the last row can't make it scroll.
+    expect(document.documentElement.style.overflowY).toBe('hidden');
+    document.documentElement.style.overflowY = '';
+  }, 30_000);
+
+  it('lets content past the limit of the slot scroll inside the frame', async () => {
+    const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');
+    render(React.createElement(SandboxRuntime));
+    post(hostWindow, {
+      type: 'init',
+      payload: {
+        mode: 'slot', pluginId: 'x', tier: 'privileged', slot: 'email-banner', locale: 'en',
+        manifest: { id: 'x', version: '1.0.0', permissions: [], settings: {} },
+        code: `module.exports = { slots: { 'email-banner': { component: function () { return React.createElement('div', { style: { height: '900px' } }); } } } };`,
+        extraProps: {},
+        theme: { dark: false, fontFamily: 'sans-serif', vars: {} },
+      },
+    });
+    await waitFor(() => expect(hostWindow.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'init-done' }), HOST_ORIGIN));
+    expect(document.documentElement.style.overflowY).toBe('auto');
+    document.documentElement.style.overflowY = '';
+  }, 30_000);
+
   it('tells the host when the slot component throws, and still starts', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { SandboxRuntime } = await import('@/lib/plugin-sandbox/runtime');

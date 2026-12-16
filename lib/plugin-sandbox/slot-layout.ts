@@ -33,10 +33,18 @@ export const MAX_TOP_BANNER_HEIGHT = 120;
 /** Banners in the reader and over the message list, so the message or the list stays in reach. */
 export const MAX_BANNER_HEIGHT = 400;
 
+/**
+ * Slots that are a page, or a part of one, in a column that scrolls: a
+ * plugin's settings and admin page, a plugin page that doesn't fill its
+ * area. Their frames grow with long content instead of scrolling inside,
+ * next to the page's own scrollbar.
+ */
+export const MAX_PAGE_SLOT_HEIGHT = 10_000;
+
 /** A plugin's notice in the toasts' stack (api.ui.showNotice), so the page stays in sight. */
 export const MAX_NOTICE_HEIGHT = 400;
 
-/** Slots with a lower limit than MAX_SLOT_HEIGHT. */
+/** Slots with another limit than MAX_SLOT_HEIGHT. */
 const SLOT_HEIGHT_LIMITS: Partial<Record<SlotName, number>> = {
   'app-top-banner': MAX_TOP_BANNER_HEIGHT,
   'reader-header': MAX_BANNER_HEIGHT,
@@ -45,6 +53,10 @@ const SLOT_HEIGHT_LIMITS: Partial<Record<SlotName, number>> = {
   'reader-above-quote': MAX_BANNER_HEIGHT,
   'message-list-header': MAX_BANNER_HEIGHT,
   'plugin-notice': MAX_NOTICE_HEIGHT,
+  'settings-section': MAX_PAGE_SLOT_HEIGHT,
+  'settings-page': MAX_PAGE_SLOT_HEIGHT,
+  'admin-plugin-page': MAX_PAGE_SLOT_HEIGHT,
+  'app-page': MAX_PAGE_SLOT_HEIGHT,
 };
 
 /** Tallest the frame of `slot` gets. */

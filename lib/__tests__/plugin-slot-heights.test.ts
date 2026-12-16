@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MAX_SLOT_HEIGHT_ENTRIES, forgetSlotHeights, rememberSlotSize, rememberedSlotSize } from '@/lib/plugin-sandbox/slot-heights';
-import { MAX_TOP_BANNER_HEIGHT } from '@/lib/plugin-sandbox/slot-layout';
+import { MAX_SLOT_HEIGHT, MAX_TOP_BANNER_HEIGHT, clampSlotHeight } from '@/lib/plugin-sandbox/slot-layout';
 
 beforeEach(() => localStorage.clear());
 
@@ -38,6 +38,14 @@ describe('remembered slot sizes', () => {
     expect(rememberedSlotSize('p', 'h', 'app-top-banner', 'desktop')).toEqual({ height: MAX_TOP_BANNER_HEIGHT });
     localStorage.setItem('plugin-slot-heights:p', JSON.stringify({ hash: 'h', sizes: { 'app-top-banner|desktop': [9999] } }));
     expect(rememberedSlotSize('p', 'h', 'app-top-banner', 'desktop')).toEqual({ height: MAX_TOP_BANNER_HEIGHT });
+  });
+
+  it('lets a settings or admin page grow past the limit of a part of the app', () => {
+    // Long settings used to scroll inside a 2000 px frame, next to the page's scrollbar.
+    for (const slot of ['settings-section', 'settings-page', 'admin-plugin-page', 'app-page']) {
+      expect(clampSlotHeight(4447, slot)).toBe(4447);
+    }
+    expect(clampSlotHeight(4447, 'email-footer')).toBe(MAX_SLOT_HEIGHT);
   });
 
   it('forgets everything of a removed plugin', () => {

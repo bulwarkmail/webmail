@@ -32,7 +32,7 @@ import { applyThemeAttributes, themeSnapshotToCSS, type ThemeSnapshot } from './
 import { backgroundReactDom, backgroundUiKit } from './ui-kit/background-kit';
 import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent, dispatchFloatingMenuEvent, initKitLinkOpener } from './ui-kit/floating-dropdown-bridge';
 import { interpolate, lookup, textDirection, type LocaleTables } from './plugin-i18n';
-import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
+import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH, maxSlotHeight } from './slot-layout';
 import { frameEscapeListener } from './frame-escape';
 import { blockMediaSaving, NO_SAVE_MEDIA_IMPORTANT_CSS } from '../device-frame';
 import type {
@@ -1748,6 +1748,11 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       if (h === lastHeight && (w === undefined || w === lastWidth)) return;
       lastHeight = h;
       if (w !== undefined) lastWidth = w;
+      // The frame is as tall as the slot: what pokes out of it (a touch
+      // target's larger hit area under the last row) would give the frame a
+      // scrollbar of its own next to the page's. Only content past the
+      // slot's limit scrolls inside.
+      if (!inline) document.documentElement.style.overflowY = h > maxSlotHeight(payload.slot) ? 'auto' : 'hidden';
       sendToHost({ type: 'slot-resize', height: h, ...(w !== undefined ? { width: w } : {}) });
     };
     // The host shows the frame on init-done. It goes out once the first
@@ -1771,7 +1776,8 @@ async function bootSlot(payload: SlotInit): Promise<void> {
     // that wraps to fit it reports a narrow width back, so it never grew.
     const style = inline
       ? { display: 'inline-block', width: 'max-content', maxWidth: MAX_INLINE_SLOT_WIDTH }
-      : fill ? { height: '100%' } : undefined;
+      // flow-root: the margins of the slot's first and last parts count in its height.
+      : fill ? { height: '100%' } : { display: 'flow-root' };
     return React.createElement('div', { ref: wrapRef, style },
       React.createElement(SlotPropsContext.Provider, { value: props },
         React.createElement(SlotErrorBoundary, null, React.createElement(Component, props))));
