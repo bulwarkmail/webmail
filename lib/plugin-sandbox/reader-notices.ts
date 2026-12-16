@@ -23,6 +23,7 @@ import { pluginHasPermission } from './permissions';
 import { runPluginAction } from './actions';
 import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
+import { AskRounds } from './ask-rounds';
 
 export interface ReaderNoticeAction {
   id: string;
@@ -125,7 +126,6 @@ export function readerMessageKey(emailId: string, accountId?: string | null): st
 const answers = new Map<string, Map<string, PluginReaderNotice[]>>();
 const dismissed = new Set<string>();
 const snapshots = new Map<string, readonly DrawnReaderNotice[]>();
-const inflight = new Set<string>();
 const listeners = new Set<() => void>();
 /** Plugins that gave notices through the API (they count as using the surface). */
 const apiUsers = new Set<string>();
@@ -221,27 +221,19 @@ export function readerNoticesFor(key: string): readonly DrawnReaderNotice[] {
 /**
  * Ask the plugins for one message's notices. Each answer is drawn as it
  * comes; a plugin that throws or runs out of time keeps its last answer.
- * Nothing when no plugin listens or the message is being asked already.
+ * Nothing when no plugin listens. While the message is being asked, a plugin
+ * that started since is asked once that round is over.
  */
 export function askReaderNotices(key: string, view: () => EmailReadView): void {
-  if (emailHooks.onReaderNotices.size === 0 || inflight.has(key)) return;
-  inflight.add(key);
-  const asked = emailHooks.onReaderNotices.collect([] as PluginReaderNotice[], { email: view() });
-  let left = asked.length;
-  if (left === 0) inflight.delete(key);
-  for (const { pluginId, answer } of asked) {
-    void answer.then((given) => {
-      if (given && mayDraw(pluginId)) {
-        let notices: PluginReaderNotice[] = [];
-        try { notices = checkReaderNotices(given.value); } catch { /* not a list: none */ }
-        remember(key, pluginId, notices);
-      }
-    }).finally(() => {
-      left -= 1;
-      if (left === 0) inflight.delete(key);
-    });
-  }
+  rounds.ask(key, view);
 }
+
+const rounds = new AskRounds(emailHooks.onReaderNotices, (key, pluginId, given) => {
+  if (!given || !mayDraw(pluginId)) return;
+  let notices: PluginReaderNotice[] = [];
+  try { notices = checkReaderNotices(given.value); } catch { /* not a list: none */ }
+  remember(key, pluginId, notices);
+});
 
 /** `api.ui.setReaderNotices(email, notices)`: replace what the plugin shows for one message. */
 export function setReaderNotices(pluginId: string, email: unknown, notices: unknown): void {
@@ -318,6 +310,6 @@ export function resetReaderNotices(): void {
   answers.clear();
   dismissed.clear();
   snapshots.clear();
-  inflight.clear();
+  rounds.clear();
   apiUsers.clear();
 }
