@@ -371,6 +371,13 @@ export class SandboxInstance {
   private propCallbackIds = new Set<string>();
   /** The init payload until it has been sent; props updates before that go into it. */
   private pendingInit: InitPayload | null;
+  /** In the host's lot of kept frames (frame-keeper.ts): see park(). */
+  private parked = false;
+  /** API calls the frame made while parked, answered once it is shown again. */
+  private heldApiRequests: Array<{ id: string; method: string; args: unknown[] | undefined }> = [];
+  /** The last remount sent (reuse()), and who waits for the frame to draw it. */
+  private remountSeq = 0;
+  private remountDrawn: { seq: number; resolve: () => void } | null = null;
 
   constructor(
     private plugin: InstalledPlugin,
@@ -585,8 +592,16 @@ export class SandboxInstance {
         this.resolveInit({ hooks: msg.hooks, slots: msg.slots, shortcuts: msg.shortcuts ?? [] });
         return;
 
+      case 'props-drawn':
+        // A kept frame drew the props it was taken back with: it shows now.
+        if (this.mode !== 'slot' || this.parked || !this.remountDrawn || msg.seq !== this.remountDrawn.seq) return;
+        this.iframe.style.visibility = '';
+        this.remountDrawn.resolve();
+        this.remountDrawn = null;
+        return;
+
       case 'slot-error':
-        if (this.mode !== 'slot') return;
+        if (this.mode !== 'slot' || this.parked) return;
         console.error(`[plugin-sandbox] "${this.pluginId}" slot "${this.slot}" failed to render: ${typeof msg.error === 'string' ? msg.error.slice(0, 500) : ''}`);
         this.slotErrorCb?.(typeof msg.error === 'string' ? msg.error.slice(0, 500) : '');
         return;
@@ -604,16 +619,12 @@ export class SandboxInstance {
 
       case 'api-request': {
         const { id, method, args } = msg;
-        void (async () => {
-          try {
-            const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe, hookTarget: this });
-            this.send({ type: 'api-response', id, ok: true, result });
-          } catch (err) {
-            // The sandbox recreates an Error from this. Outcomes a plugin
-            // handles itself keep their name and code (api-errors.ts).
-            this.send({ type: 'api-response', id, ok: false, ...apiErrorFields(err) });
-          }
-        })();
+        // A kept frame in the lot gets nothing new until it is shown again.
+        if (this.parked) {
+          this.heldApiRequests.push({ id, method, args });
+          return;
+        }
+        this.answerApiRequest(id, method, args);
         return;
       }
 
@@ -655,7 +666,7 @@ export class SandboxInstance {
       }
 
       case 'frame-escape': {
-        if (this.mode !== 'slot') return;
+        if (this.mode !== 'slot' || this.parked) return;
         // A dialog's own frame: the dialog closes as on Escape anywhere in it.
         // Elsewhere it is no key for the page (it would close the message
         // around the frame); a panel the frame is in closes on its own event.
@@ -668,6 +679,8 @@ export class SandboxInstance {
       }
 
       case 'slot-resize': {
+        // In the lot the frame has nothing to show; it reports its size again when it is taken back.
+        if (this.parked) return;
         // The iframe has no intrinsic height - sync it to the content height
         // the sandbox reported, otherwise the wrapper reserves space but the
         // iframe stays at 0px and the slot appears blank. The plugin reports
@@ -689,6 +702,7 @@ export class SandboxInstance {
       case 'floating-dropdown-open':
       case 'floating-dropdown-update':
       case 'floating-dropdown-close': {
+        if (this.parked) return;
         // The host draws this dropdown in its own DOM, so a malformed message
         // must not crash the app, and the anchor must stay inside the frame.
         const frame = this.iframe.getBoundingClientRect();
@@ -699,12 +713,26 @@ export class SandboxInstance {
 
       case 'floating-menu-open':
       case 'floating-menu-close': {
+        if (this.parked) return;
         const frame = this.iframe.getBoundingClientRect();
         const clean = sanitizeFloatingMenuMsg(msg, frame.width, frame.height);
         if (clean) this.slotFloatingDropdownCb?.(clean);
         return;
       }
     }
+  }
+
+  private answerApiRequest(id: string, method: string, args: unknown[] | undefined): void {
+    void (async () => {
+      try {
+        const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe, hookTarget: this });
+        this.send({ type: 'api-response', id, ok: true, result });
+      } catch (err) {
+        // The sandbox recreates an Error from this. Outcomes a plugin
+        // handles itself keep their name and code (api-errors.ts).
+        this.send({ type: 'api-response', id, ok: false, ...apiErrorFields(err) });
+      }
+    })();
   }
 
   /**
@@ -876,7 +904,11 @@ export class SandboxInstance {
   }
 
   updateProps(props: Record<string, unknown>): void {
-    if (this.destroyed) return;
+    if (this.destroyed || this.parked) return;
+    this.sendProps(props);
+  }
+
+  private sendProps(props: Record<string, unknown>, remount?: number): void {
     // Callbacks from the props being replaced are dropped, so the table
     // holds only what the slot can currently reach.
     const fresh = new Map<string, (...args: unknown[]) => unknown>();
@@ -891,7 +923,54 @@ export class SandboxInstance {
       this.pendingInit.extraProps = encoded;
       return;
     }
-    this.send({ type: 'props-update', props: encoded });
+    this.send(remount === undefined ? { type: 'props-update', props: encoded } : { type: 'props-update', props: encoded, remount });
+  }
+
+  /** True while the frame waits in the host's lot of kept frames. */
+  get isParked(): boolean {
+    return this.parked;
+  }
+
+  /**
+   * The frame goes into the host's lot of kept frames (frame-keeper.ts): it
+   * is hidden, its component is unmounted and its props are dropped. Until
+   * reuse() it gets no callbacks of the place it was in, no event streams
+   * and no answers to its API calls, and the host ignores its sizes, lists,
+   * menus and keys.
+   */
+  park(): void {
+    if (this.destroyed || this.mode !== 'slot' || this.parked) return;
+    this.parked = true;
+    for (const id of this.propCallbackIds) this.callbackTable.delete(id);
+    this.propCallbackIds = new Set();
+    this.slotResizeCb = null;
+    this.slotFloatingDropdownCb = null;
+    this.slotErrorCb = null;
+    this.remountDrawn = null;
+    closeEventStreamsOf(this);
+    this.iframe.style.visibility = 'hidden';
+    this.send({ type: 'slot-park' });
+  }
+
+  /**
+   * A kept frame taken back for a new place: the component mounts afresh
+   * with `props`. The frame stays hidden until it has drawn them (its size
+   * comes through `onResize` first); the promise resolves then.
+   */
+  reuse(props: Record<string, unknown>, callbacks: SlotCallbacks): Promise<void> {
+    if (this.destroyed) return Promise.reject(new Error('sandbox destroyed'));
+    this.parked = false;
+    this.slotResizeCb = callbacks.onResize;
+    this.slotFloatingDropdownCb = callbacks.onFloatingDropdown ?? null;
+    this.slotErrorCb = callbacks.onSlotError ?? null;
+    this.iframe.style.visibility = 'hidden';
+    const seq = ++this.remountSeq;
+    const drawn = new Promise<void>((resolve) => { this.remountDrawn = { seq, resolve }; });
+    this.sendProps(props, seq);
+    const held = this.heldApiRequests;
+    this.heldApiRequests = [];
+    for (const r of held) this.answerApiRequest(r.id, r.method, r.args);
+    return drawn;
   }
 
   sendFloatingDropdownEvent(msg: FloatingDropdownSelectMsg | FloatingDropdownHighlightMsg | FloatingDropdownDismissMsg | FloatingMenuSelectMsg | FloatingMenuDismissMsg): void {
@@ -922,7 +1001,16 @@ export class SandboxInstance {
     this.pendingHookInvokes.clear();
     this.pendingShouldShow.clear();
     this.callbackTable.clear();
+    this.heldApiRequests = [];
+    this.remountDrawn = null;
   }
+}
+
+/** What a slot frame tells the page that shows it (createSlotInstance, SandboxInstance.reuse). */
+export interface SlotCallbacks {
+  onResize: (height: number, width?: number) => void;
+  onFloatingDropdown?: (msg: FloatingHostMsg) => void;
+  onSlotError?: (error: string) => void;
 }
 
 /** Copy of a props object with every function left out. */

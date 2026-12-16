@@ -24,14 +24,14 @@
 // dialog the frame is in. It closes on any click outside it, on scrolling, on
 // resizing, and when the frame stops showing.
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
 import { kitStringFor } from '@/lib/plugin-sandbox/ui-kit/kit-strings';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
-import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
+import type { SandboxInstance, SlotCallbacks } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
 import type { FloatingDropdownOption, FloatingDropdownRect } from '@/lib/plugin-sandbox/protocol';
 import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
@@ -39,6 +39,7 @@ import { getsHostLayout, isFillableSlot, isInlineSlot, maxSlotHeight, slotPurpos
 import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/list-avoid';
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
+import { keepKey, parkFrame, takeFrame } from '@/lib/plugin-sandbox/frame-keeper';
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -354,8 +355,20 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   const frameTitle = purpose ? tFrames('frame_name', { name: pluginName, what: tFrames(purpose) }) : pluginName;
   const frameTitleRef = useRef(frameTitle);
   frameTitleRef.current = frameTitle;
-  const wrapperRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<SandboxInstance | null>(null);
+  // Keeps the frame for later (frame-keeper.ts) when its place leaves the
+  // page; set while a frame is up. Called before the place is taken out,
+  // while the frame is still in the document.
+  const parkRef = useRef<(() => void) | null>(null);
+  const setWrapper = useCallback((el: HTMLDivElement | null) => {
+    wrapperRef.current = el;
+    if (!el) return;
+    return () => {
+      parkRef.current?.();
+      wrapperRef.current = null;
+    };
+  }, []);
   const onShownChangeRef = useRef(onShownChange);
   useEffect(() => { onShownChangeRef.current = onShownChange; }, [onShownChange]);
   const onHeightChangeRef = useRef(onHeightChange);
@@ -392,8 +405,10 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // A list asked for just before the app heard that the focus moved into the frame.
   const pendingOpenRef = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const inline = isInlineSlot(slot);
-  // null = pending, true/false = decided
-  const [show, setShow] = useState<boolean | null>(null);
+  // null = pending, true/false = decided. A slot without shouldShow is
+  // decided from the first render, so its frame can start (or a kept one be
+  // taken back) in the same commit as the place around it.
+  const [show, setShow] = useState<boolean | null>(() => initialShow(pluginId, slot));
   // The slot could not be shown: its frame failed to start or to render
   // ('error'), or it didn't start or answer within its limit ('timeout'). The
   // host draws a line in its place; Retry starts it again (attempt).
@@ -484,6 +499,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // The latest props, for a frame that starts after they changed.
   const propsRef = useRef(props);
   propsRef.current = props;
+  // The props the frame has (a kept frame gets them as it is taken back).
+  const sentPropsRef = useRef<Record<string, unknown> | null>(null);
 
   // Spawn / tear down the slot iframe. The bridge is the plugin runtime's,
   // loaded with the plugin itself (stores/plugin-store.ts), so this import
@@ -523,124 +540,123 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       if (rememberTimer) clearTimeout(rememberTimer);
       rememberTimer = setTimeout(remember, REMEMBER_AFTER_MS);
     };
-    void loadHostBridge().then(({ createSlotInstance }) => {
-      if (!live) return;
-      const created = createSlotInstance({
-        plugin: active.plugin,
-        slot,
-        code: active.code,
-        codeSignatures: active.codeSignatures,
-        locale,
-        tier: active.tier,
-        extraProps: props,
-        fill,
-        hostContainer,
-        onSlotError: () => {
-          if (!live) return;
-          broken = true;
-          setFailure('error');
-          onShownChangeRef.current?.(false);
-        },
-        onResize: (h, w) => {
-          if (!live) return;
-          // Where the focus is, before the frame takes its new size: a frame
-          // that took the focus while it showed nothing doesn't count as shown.
-          focusRef.current?.observe();
-          latest = w !== undefined ? { height: h, width: w } : { height: h };
-          setDrawn(h > 0);
-          if (!counts) {
-            if (h < reserveRef.current.height) {
-              emptyTimer ??= setTimeout(() => {
-                emptyTimer = null;
-                if (!live || counts) return;
-                counts = true;
-                apply(latest);
-              }, SETTLE_MS);
+    const callbacks: SlotCallbacks = {
+      onSlotError: () => {
+        if (!live) return;
+        broken = true;
+        setFailure('error');
+        onShownChangeRef.current?.(false);
+      },
+      onResize: (h, w) => {
+        if (!live) return;
+        // Where the focus is, before the frame takes its new size: a frame
+        // that took the focus while it showed nothing doesn't count as shown.
+        focusRef.current?.observe();
+        latest = w !== undefined ? { height: h, width: w } : { height: h };
+        setDrawn(h > 0);
+        if (!counts) {
+          if (h < reserveRef.current.height) {
+            emptyTimer ??= setTimeout(() => {
+              emptyTimer = null;
+              if (!live || counts) return;
+              counts = true;
+              apply(latest);
+            }, SETTLE_MS);
+            return;
+          }
+          counts = true;
+          if (emptyTimer) clearTimeout(emptyTimer);
+          emptyTimer = null;
+        }
+        apply(latest);
+      },
+      onFloatingDropdown: (msg) => {
+        // A kit Menu: drawn on the same terms as a list, while the user is in the frame.
+        if (msg.type === 'floating-menu-close') {
+          setFloatingMenu((prev) => (prev?.id === msg.id ? null : prev));
+        } else if (msg.type === 'floating-menu-open') {
+          const refuse = () => instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-menu-dismiss', id: msg.id });
+          const decide = (late: boolean) => {
+            if (!live) return;
+            if ((!late && !pageRecentlyTouched()) || hostLayerOutside(hostContainer)) return refuse();
+            const focus = focusRef.current?.allows() ?? 'no';
+            if (focus === 'away' && !late) return void setTimeout(() => decide(true), FOCUS_ARRIVAL_MS);
+            if (focus !== 'yes') return refuse();
+            setFloatingMenu({ id: msg.id, rect: msg.rect, align: msg.align, label: msg.label, items: msg.items });
+          };
+          decide(false);
+        } else if (msg.type === 'floating-dropdown-open') {
+          if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
+          pendingOpenRef.current = null;
+          // Refused: the frame hears that its list closed.
+          const refuse = () => {
+            instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-dropdown-dismiss', id: msg.id });
+            setFloatingDropdown(null);
+          };
+          const decide = (late: boolean) => {
+            pendingOpenRef.current = null;
+            if (!live) return;
+            // Nobody has touched the page for a few seconds: no list.
+            if (!late && !pageRecentlyTouched()) return refuse();
+            // Not over a dialog, popover or menu the frame is not inside.
+            if (hostLayerOutside(hostContainer)) return refuse();
+            // Only while the user is in the frame.
+            const focus = focusRef.current?.allows() ?? 'no';
+            if (focus === 'away' && !late) {
+              pendingOpenRef.current = { id: msg.id, timer: setTimeout(() => decide(true), FOCUS_ARRIVAL_MS) };
               return;
             }
-            counts = true;
-            if (emptyTimer) clearTimeout(emptyTimer);
-            emptyTimer = null;
-          }
-          apply(latest);
-        },
-        onFloatingDropdown: (msg) => {
-          // A kit Menu: drawn on the same terms as a list, while the user is in the frame.
-          if (msg.type === 'floating-menu-close') {
-            setFloatingMenu((prev) => (prev?.id === msg.id ? null : prev));
-          } else if (msg.type === 'floating-menu-open') {
-            const refuse = () => instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-menu-dismiss', id: msg.id });
-            const decide = (late: boolean) => {
-              if (!live) return;
-              if ((!late && !pageRecentlyTouched()) || hostLayerOutside(hostContainer)) return refuse();
-              const focus = focusRef.current?.allows() ?? 'no';
-              if (focus === 'away' && !late) return void setTimeout(() => decide(true), FOCUS_ARRIVAL_MS);
-              if (focus !== 'yes') return refuse();
-              setFloatingMenu({ id: msg.id, rect: msg.rect, align: msg.align, label: msg.label, items: msg.items });
-            };
-            decide(false);
-          } else if (msg.type === 'floating-dropdown-open') {
-            if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
-            pendingOpenRef.current = null;
-            // Refused: the frame hears that its list closed.
-            const refuse = () => {
-              instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-dropdown-dismiss', id: msg.id });
-              setFloatingDropdown(null);
-            };
-            const decide = (late: boolean) => {
-              pendingOpenRef.current = null;
-              if (!live) return;
-              // Nobody has touched the page for a few seconds: no list.
-              if (!late && !pageRecentlyTouched()) return refuse();
-              // Not over a dialog, popover or menu the frame is not inside.
-              if (hostLayerOutside(hostContainer)) return refuse();
-              // Only while the user is in the frame.
-              const focus = focusRef.current?.allows() ?? 'no';
-              if (focus === 'away' && !late) {
-                pendingOpenRef.current = { id: msg.id, timer: setTimeout(() => decide(true), FOCUS_ARRIVAL_MS) };
-                return;
-              }
-              if (focus !== 'yes') return refuse();
-              // No place that keeps clear of what the list must not cover.
-              if (!placeForFrame(hostContainer, msg)) return refuse();
-              setFloatingDropdown({
-                id: msg.id,
-                rect: msg.rect,
-                options: msg.options,
-                multiple: msg.multiple,
-                selectedValues: msg.selectedValues,
-                singleValue: msg.singleValue,
-                highlightedIndex: msg.highlightedIndex,
-                ariaLabel: msg.ariaLabel,
-              });
-            };
-            decide(false);
-          } else if (msg.type === 'floating-dropdown-update') {
-            setFloatingDropdown((prev) => {
-              if (!prev || prev.id !== msg.id) return prev;
-              return {
-                ...prev,
-                ...(msg.rect ? { rect: msg.rect } : {}),
-                ...(msg.options ? { options: msg.options } : {}),
-                ...(msg.multiple !== undefined ? { multiple: msg.multiple } : {}),
-                ...(msg.selectedValues ? { selectedValues: msg.selectedValues } : {}),
-                ...(msg.singleValue !== undefined ? { singleValue: msg.singleValue } : {}),
-                ...(msg.highlightedIndex !== undefined ? { highlightedIndex: msg.highlightedIndex } : {}),
-              };
+            if (focus !== 'yes') return refuse();
+            // No place that keeps clear of what the list must not cover.
+            if (!placeForFrame(hostContainer, msg)) return refuse();
+            setFloatingDropdown({
+              id: msg.id,
+              rect: msg.rect,
+              options: msg.options,
+              multiple: msg.multiple,
+              selectedValues: msg.selectedValues,
+              singleValue: msg.singleValue,
+              highlightedIndex: msg.highlightedIndex,
+              ariaLabel: msg.ariaLabel,
             });
-          } else if (msg.type === 'floating-dropdown-close') {
-            if (pendingOpenRef.current?.id === msg.id) {
-              clearTimeout(pendingOpenRef.current.timer);
-              pendingOpenRef.current = null;
-            }
-            setFloatingDropdown((prev) => (prev?.id === msg.id ? null : prev));
+          };
+          decide(false);
+        } else if (msg.type === 'floating-dropdown-update') {
+          setFloatingDropdown((prev) => {
+            if (!prev || prev.id !== msg.id) return prev;
+            return {
+              ...prev,
+              ...(msg.rect ? { rect: msg.rect } : {}),
+              ...(msg.options ? { options: msg.options } : {}),
+              ...(msg.multiple !== undefined ? { multiple: msg.multiple } : {}),
+              ...(msg.selectedValues ? { selectedValues: msg.selectedValues } : {}),
+              ...(msg.singleValue !== undefined ? { singleValue: msg.singleValue } : {}),
+              ...(msg.highlightedIndex !== undefined ? { highlightedIndex: msg.highlightedIndex } : {}),
+            };
+          });
+        } else if (msg.type === 'floating-dropdown-close') {
+          if (pendingOpenRef.current?.id === msg.id) {
+            clearTimeout(pendingOpenRef.current.timer);
+            pendingOpenRef.current = null;
           }
-        },
-      });
+          setFloatingDropdown((prev) => (prev?.id === msg.id ? null : prev));
+        }
+      },
+    };
+    // Once up, the frame is kept for later when its place leaves the page
+    // (frame-keeper.ts): not a dialog's frame, nor one that failed.
+    const key = keepKey(pluginId, active.bundleHash, active.tier, slot, fill);
+    let up = false;
+    let parked = false;
+    parkRef.current = () => {
+      if (!live || !up || broken || !inst || takeFocusRef.current) return;
+      parked = parkFrame(key, inst);
+    };
+    // Up from here: the frame's name, its size, its focus and whether it shows.
+    const started = (created: SandboxInstance, shown: Promise<unknown>) => {
       inst = created;
       instanceRef.current = created;
       if (created.iframe) created.iframe.title = frameTitleRef.current;
-      if (propsRef.current !== props) created.updateProps(propsRef.current);
       // A dialog's frame takes the focus once it has started (it is visible
       // from init-done on), from here: the app's document may always move
       // the focus into a frame, while a browser may refuse a frame that asks
@@ -663,9 +679,10 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         setFailure((f) => f ?? 'timeout');
         onShownChangeRef.current?.(false);
       }, FRAME_READY_LIMIT_MS);
-      void Promise.resolve(created.initPromise).then(
+      void Promise.resolve(shown).then(
         () => {
           if (!live) return;
+          up = true;
           if (readyTimer) clearTimeout(readyTimer);
           setFailure((f) => (f === 'timeout' ? null : f));
           onShownChangeRef.current?.(true);
@@ -677,8 +694,37 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
           onShownChangeRef.current?.(false);
         },
       );
-    });
+    };
+    // A frame of this plugin and slot kept from before: shown again with the
+    // props of this place, at once. Else a new one.
+    const kept = takeFocusRef.current ? null : takeFrame(key, hostContainer);
+    if (kept) {
+      // Ready already: kept again if its place goes before it has drawn.
+      up = true;
+      sentPropsRef.current = propsRef.current;
+      started(kept, kept.reuse(propsRef.current, callbacks));
+    } else {
+      void loadHostBridge().then(({ createSlotInstance }) => {
+        if (!live) return;
+        const created = createSlotInstance({
+          plugin: active.plugin,
+          slot,
+          code: active.code,
+          codeSignatures: active.codeSignatures,
+          locale,
+          tier: active.tier,
+          extraProps: props,
+          fill,
+          hostContainer,
+          ...callbacks,
+        });
+        if (propsRef.current !== props) created.updateProps(propsRef.current);
+        sentPropsRef.current = propsRef.current;
+        started(created, created.initPromise);
+      });
+    }
     return () => {
+      parkRef.current = null;
       live = false;
       if (readyTimer) clearTimeout(readyTimer);
       if (emptyTimer) clearTimeout(emptyTimer);
@@ -690,7 +736,10 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       setDrawn(false);
       if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
       pendingOpenRef.current = null;
-      try { inst?.destroy(); } catch { /* ignore */ }
+      // Kept in the lot, the frame lives on; else it goes.
+      if (!parked) {
+        try { inst?.destroy(); } catch { /* ignore */ }
+      }
       instanceRef.current = null;
       setFloatingDropdown(null);
       setFloatingMenu(null);
@@ -708,7 +757,9 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
 
   // Push prop updates without remount.
   useEffect(() => {
-    instanceRef.current?.updateProps(props);
+    if (!instanceRef.current || sentPropsRef.current === props) return;
+    sentPropsRef.current = props;
+    instanceRef.current.updateProps(props);
   }, [props]);
 
   // Follow the focus while the frame is up.
@@ -789,7 +840,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   const width = failure ? 0 : size ? size.width : reserve.width;
   const wrapper = (
     <div
-      ref={wrapperRef}
+      ref={setWrapper}
       style={inline
         ? { display: 'inline-block', verticalAlign: 'middle', height, width: width ?? 0, maxWidth: '100%', overflow: 'hidden' }
         // Never taller than the slot's limit, whatever the frame says.
@@ -953,6 +1004,19 @@ export function PluginSlotFailure({ pluginId, slot, roomy, onRetry }: { pluginId
       </button>
     </div>
   );
+}
+
+/** Whether a slot shows, when that is known before asking the plugin: no offer, a failed plugin, or no shouldShow. */
+function initialShow(pluginId: string, slot: SlotName): boolean | null {
+  try {
+    const active = getActivePlugin(pluginId);
+    if (!active || active.failed) return false;
+    const offer = active.slotOffers.find((o) => o.name === slot);
+    if (!offer) return false;
+    return offer.hasShouldShow ? null : true;
+  } catch {
+    return null;
+  }
 }
 
 /** The running plugin's name; none when the registry can't say (this line is drawn when things broke). */
