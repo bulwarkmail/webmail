@@ -62,6 +62,8 @@ describe('a side panel on a phone', () => {
     expect(view.querySelector('[data-plugin-phone-view-source]')).toHaveTextContent('from_plugin:notes');
     expect(screen.getByRole('button', { name: 'back' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'plugin_menu:notes' })).toBeInTheDocument();
+    // No dropdown list the plugin asks for may lie over the row that names it.
+    expect(view.querySelector('[data-plugin-phone-view-header]')).toHaveAttribute('data-plugin-list-avoid');
     // The same frame as beside the mail, filling the view; the host shows the title.
     expect(screen.getByTestId('frame-side-panel')).toHaveAttribute('data-plugin', 'notes');
     expect(lastFrame()).toMatchObject({ slot: 'side-panel', fill: true, hostShowsTitle: true, extraProps: { focusRequest: 1 } });

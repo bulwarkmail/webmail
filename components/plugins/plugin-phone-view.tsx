@@ -20,6 +20,7 @@ import { usePluginStore } from '@/stores/plugin-store';
 import { PluginDialogMenu } from './plugin-dialog-menu';
 import { FocusGuardEnd, FocusGuardStart } from './frame-focus-guards';
 import { useFrameEscape } from './use-frame-escape';
+import { LIST_AVOID_ATTRIBUTE } from '@/lib/plugin-sandbox/list-avoid';
 
 /** Over the app's own phone screens (the composer and the event form at 50), under its dialogs (60). */
 export const PLUGIN_PHONE_VIEW_Z = 59;
@@ -118,7 +119,10 @@ export function PluginPhoneView({ pluginId, title, slot, onClose, children }: Pl
       style={{ zIndex: PLUGIN_PHONE_VIEW_Z }}
     >
       <FocusGuardStart containerRef={viewRef} />
-      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border ps-1 pe-1" data-plugin-phone-view-header="">
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border ps-1 pe-1" data-plugin-phone-view-header=""
+        // A plugin's dropdown list never covers the row that names it.
+        {...{ [LIST_AVOID_ATTRIBUTE]: '' }}
+      >
         <IconButton ref={backRef} size="icon-lg" label={t('back')} onClick={onClose}>
           <ArrowLeft className="rtl:-scale-x-100" />
         </IconButton>
