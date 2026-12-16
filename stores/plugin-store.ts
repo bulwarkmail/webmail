@@ -348,7 +348,12 @@ export const usePluginStore = create<PluginStoreState>()(
         if (plugin.forceEnabled || forceEnabledByPolicy) return;
 
         // The plugin cleans up what it put into the account while it still
-        // has its permissions; the hook's budget bounds the wait.
+        // has its permissions; the hook's budget bounds the wait. One the
+        // user turned off starts for it, with the permissions they gave it,
+        // so it can also revoke what it made on other servers.
+        if (!getActivePlugin(id) && await mayStartForUninstall(plugin, get, set)) {
+          await loadPlugin({ ...plugin, enabled: true }).catch(() => {});
+        }
         await runtime?.runUninstallHook?.(id, 'user').catch(() => {});
         removePluginData(id);
         // An approval request nobody decided on yet isn't wanted any more.
@@ -1181,6 +1186,23 @@ async function checkServerApproval(pluginId: string, bundleHash: string): Promis
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a user's plugin that isn't running may start once more, for its
+ * onUninstall: it ran before (the user allowed what it asks for) and nothing
+ * stops it now (device policy, the admin's approval, user plugins allowed).
+ */
+async function mayStartForUninstall(
+  plugin: InstalledPlugin,
+  get: () => PluginStoreState,
+  set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
+): Promise<boolean> {
+  if (plugin.managed || !pluginMayRunByDesktopPolicy(plugin)) return false;
+  const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
+  const granted = new Set(plugin.grantedPermissions ?? []);
+  if (!(plugin.permissions ?? []).every((perm) => implicit.has(perm) || granted.has(perm))) return false;
+  return userPluginMayRun(plugin, get, set, { request: false });
 }
 
 /**

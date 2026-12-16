@@ -151,6 +151,27 @@ describe('usePluginStore', () => {
       expect(usePluginStore.getState().plugins).toHaveLength(0);
     });
 
+    it('starts a plugin the user turned off once, so its onUninstall can clean up', async () => {
+      const { usePolicyStore } = await import('@/stores/policy-store');
+      const { DEFAULT_POLICY } = await import('@/lib/admin/types');
+      usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, pluginsUploadEnabled: true, requirePluginApproval: false } } });
+      const { loadPlugin } = await import('@/lib/plugin-loader');
+      vi.mocked(loadPlugin).mockClear();
+      const order: string[] = [];
+      vi.mocked(loadPlugin).mockImplementationOnce(async (p) => { order.push(`load:${p.enabled}`); });
+      lifecycle.runUninstallHook.mockImplementationOnce(async () => { order.push('hook'); });
+      usePluginStore.setState({ plugins: [
+        mockPlugin({ permissions: ['email:read'], grantedPermissions: ['email:read'] }),
+        mockPlugin({ id: 'never-allowed', permissions: ['email:read'] }),
+      ] });
+
+      await usePluginStore.getState().uninstallPlugin('test-plugin');
+      await usePluginStore.getState().uninstallPlugin('never-allowed');
+
+      expect(order).toEqual(['load:true', 'hook']);
+      expect(loadPlugin).toHaveBeenCalledTimes(1);
+    });
+
     it("withdraws the user's approval request for the package, not for an admin's plugin", async () => {
       usePluginStore.setState({ plugins: [mockPlugin({ approvalHash: 'h1', approvalStatus: 'pending' }), mockPlugin({ id: 'admins', managed: true, approvalHash: 'h2' })] });
       await usePluginStore.getState().uninstallPlugin('test-plugin');
