@@ -41,6 +41,7 @@ import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/
 import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
@@ -194,8 +195,8 @@ function pluginRuntime(): Promise<PluginRuntime> {
     // policy refresh the server says so, and the plugin gets its onUninstall
     // before it goes, as on a removal the next start would find.
     loaded.watchServerRemovals?.(
-      () => usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id),
-      (ids) => { void removeGoneServerPlugins(ids); },
+      runningServerPluginIds,
+      (ids) => { void removeGoneServerPlugins(ids, runningServerPluginIds()); },
       stopServerPlugins,
     );
     loaded.setSandboxLocale(getEffectiveLocale());
@@ -924,9 +925,17 @@ function markServerManagedPlugins(plugins: InstalledPlugin[]): InstalledPlugin[]
   );
 }
 
-/** The administrator removed these plugins while the app was open. */
-async function removeGoneServerPlugins(ids: string[]): Promise<void> {
-  for (const id of ids) {
+/** The administrator's plugins running on this page: the ones a removal check asks about. */
+function runningServerPluginIds(): string[] {
+  return usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id);
+}
+
+/**
+ * The administrator removed these plugins while the app was open: `asked`
+ * were asked about. Only once a second answer says so (lib/plugin-gone.ts).
+ */
+async function removeGoneServerPlugins(ids: string[], asked: string[]): Promise<void> {
+  for (const id of confirmGone(asked, ids)) {
     const plugin = usePluginStore.getState().plugins.find(p => p.id === id);
     if (!plugin?.managed) continue;
     await runtime?.runUninstallHook?.(id, 'admin').catch(() => {});
@@ -1022,8 +1031,10 @@ async function syncServerPlugins(
     // Ensure no duplicate IDs remain after sync.
     set(state => ({ plugins: dedupeInstalledPlugins(state.plugins) }));
 
-    // Remove plugins that were previously server-managed but no longer on the server
-    const staleIds = [...prevServerIds].filter(id => !serverPluginIds.has(id));
+    // Remove plugins that were previously server-managed but no longer on the
+    // server, once a second list says so too (lib/plugin-gone.ts).
+    const missing = [...prevServerIds].filter(id => !serverPluginIds.has(id));
+    const staleIds = confirmGone(prevServerIds, missing);
     if (staleIds.length > 0) {
       // The admin removed them: same cleanup as an uninstall, so their data
       // doesn't come back if the admin installs the plugin again.
@@ -1034,8 +1045,9 @@ async function syncServerPlugins(
       }));
     }
 
-    // Persist current server plugin IDs for future cleanup
-    setServerManagedPluginIds(serverPluginIds);
+    // Persist current server plugin IDs for future cleanup, with those that
+    // wait for a second list.
+    setServerManagedPluginIds(new Set([...serverPluginIds, ...missing.filter(id => !staleIds.includes(id))]));
     // A bundle that couldn't be fetched leaves its plugin out: not in full.
     set({ serverPluginsSynced: outcomes.every((outcome) => outcome !== null) });
   } catch {
