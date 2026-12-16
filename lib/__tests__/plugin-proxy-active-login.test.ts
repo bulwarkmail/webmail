@@ -12,7 +12,7 @@ vi.mock('@/lib/browser-navigation', async (orig) => ({
 }));
 
 import { proxyFetch } from '../plugin-sandbox/proxy-client';
-import { credentialOverview, forgetCredentials, saveCredential } from '../plugin-sandbox/connect-dialog';
+import { credentialOverview, forgetCredentials, forgetCredentialsOfAllAccounts, saveCredential } from '../plugin-sandbox/connect-dialog';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -112,6 +112,17 @@ describe('plugin credential requests', () => {
       ['/api/plugin-secrets', '1'],
       ['/api/plugin-secrets?plugin=nextcloud', '1'],
       ['/api/plugin-secrets?plugin=nextcloud&credential=cloud', '1'],
+    ]);
+  });
+});
+
+describe('removing a plugin', () => {
+  it("forgets what every login in this browser connected for it, not only the one on screen's", async () => {
+    await forgetCredentialsOfAllAccounts('nextcloud');
+    const calls = apiFetch.mock.calls.map(([url, init]) => [url, (init as RequestInit).method, slotOf(init)]);
+    expect(calls).toEqual([
+      ['/api/plugin-secrets?plugin=nextcloud', 'DELETE', '1'],
+      ['/api/plugin-secrets?plugin=nextcloud', 'DELETE', '0'],
     ]);
   });
 });

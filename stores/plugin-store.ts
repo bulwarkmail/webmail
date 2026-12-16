@@ -2,7 +2,7 @@
 // are owned by `lib/plugin-sandbox/registry` (per-iframe), not by the store.
 
 import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
-import { cancelConnectFor, forgetCredentials } from '@/lib/plugin-sandbox/connect-dialog';
+import { cancelConnectFor, forgetCredentialsOfAllAccounts } from '@/lib/plugin-sandbox/connect-dialog';
 import { create } from 'zustand';
 import { persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import type { InstalledPlugin, PluginStatus, PluginTier } from '@/lib/plugin-types';
@@ -554,9 +554,10 @@ function removePluginData(id: string): void {
   runtime?.unwatchPluginConfig?.(id);
   void pluginStorage.deleteCode(id).catch(() => {});
   void pluginStorage.deletePreview(id).catch(() => {});
-  // Accounts the user connected for it live on the server (this mail account's).
+  // Accounts the user connected for it live on the server, per mail account:
+  // those of every login in this browser go.
   cancelConnectFor(id);
-  void forgetCredentials(id);
+  void forgetCredentialsOfAllAccounts(id);
   if (typeof window !== 'undefined') {
     const prefix = `plugin:${id}:`;
     const keysToRemove: string[] = [];

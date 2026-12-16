@@ -8,7 +8,7 @@
 
 import type { UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { apiFetch } from '../browser-navigation';
-import { getActiveAccountSlotHeaders } from '../auth/active-account-slot';
+import { getAccountSlotsActiveFirst, getActiveAccountSlotHeaders } from '../auth/active-account-slot';
 
 export interface ConnectRequest {
   id: string;
@@ -105,14 +105,24 @@ export async function saveCredential(input: SaveCredentialInput): Promise<string
 }
 
 /** Remove a plugin's stored credentials (all of them without credentialId). */
-export async function forgetCredentials(pluginId: string, credentialId?: string): Promise<boolean> {
+export async function forgetCredentials(pluginId: string, credentialId?: string, headers: Record<string, string> = getActiveAccountSlotHeaders()): Promise<boolean> {
   const query = new URLSearchParams({ plugin: pluginId, ...(credentialId ? { credential: credentialId } : {}) });
   try {
-    const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers: getActiveAccountSlotHeaders() });
+    const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers });
     return res.ok;
   } catch {
     return false;
   }
+}
+
+/**
+ * Remove what every login in this browser connected for the plugin: each
+ * account has its own credentials on the server. The plugin is gone.
+ */
+export async function forgetCredentialsOfAllAccounts(pluginId: string): Promise<void> {
+  const slots = getAccountSlotsActiveFirst();
+  const all = slots.length > 0 ? slots.map((slot) => ({ 'X-JMAP-Cookie-Slot': String(slot) })) : [getActiveAccountSlotHeaders()];
+  await Promise.all(all.map((headers) => forgetCredentials(pluginId, undefined, headers)));
 }
 
 export interface ConnectedAccount {
