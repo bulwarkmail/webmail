@@ -54,9 +54,11 @@ describe('translate route authentication (#903)', () => {
   });
 
   it('keeps validating the body once a session is present', async () => {
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
     getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
 
     const { status } = await callRoute({ text: '   ', target: 'en' });
+    delete process.env.LIBRETRANSLATE_URL;
 
     expect(status).toBe(400);
   });
