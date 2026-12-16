@@ -118,6 +118,7 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
     isAllDay: !!event.showWithoutTime,
     location,
     status: event.status,
+    privacy: event.privacy ?? 'public',
     participants: Object.values(event.participants || {}).map((p) => ({
       name: p.name || '',
       email: p.email || '',

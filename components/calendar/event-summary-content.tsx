@@ -13,6 +13,7 @@ import { getParticipantList } from "@/lib/calendar-participants";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { EventAttachmentsRow } from "./event-attachments";
+import { eventPrivacyLabel } from "./event-privacy-icon";
 import { EventCategories } from "./event-detail-popover";
 import type { EventForm } from "@/components/calendar/event-modal";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -123,8 +124,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
             <span className="text-sm text-foreground">
               {[
                 event.freeBusyStatus === "free" ? t("form.shown_free") : null,
-                event.privacy === "private" ? t("form.visibility_private") : null,
-                event.privacy === "secret" ? t("form.visibility_secret") : null,
+                eventPrivacyLabel(event.privacy, t),
               ].filter(Boolean).join(" · ")}
             </span>
           </div>

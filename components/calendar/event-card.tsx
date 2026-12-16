@@ -20,6 +20,7 @@ import { useLongPress } from "@/hooks/use-long-press";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { endEventDragGrab, startEventDragGrab } from "@/lib/calendar/event-drag-grab";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { EventPrivacyIcon, eventPrivacyLabel } from "./event-privacy-icon";
 
 interface EventCardProps {
   event: CalendarEvent;
@@ -414,7 +415,8 @@ function useEventCard(props: EventCardProps) {
   // No light-style bar over the outline of an open answer.
   const fillClass = eventFillClass(tinted, isInactive || replyState !== null);
   const { withMarker, markerRoom } = replyMarker(props, color, replyState, tGrid);
-  const ariaLabel = `${title}, ${spokenTime}${locationName ? `, ${locationName}` : ""}${calendarName ? `, ${calendarName}` : ""}${statusLabel ? `, ${statusLabel}` : ""}`;
+  const privacyLabel = eventPrivacyLabel(event.privacy, t);
+  const ariaLabel = `${title}, ${spokenTime}${locationName ? `, ${locationName}` : ""}${calendarName ? `, ${calendarName}` : ""}${privacyLabel ? `, ${privacyLabel}` : ""}${statusLabel ? `, ${statusLabel}` : ""}`;
   const { button, isBeingDragged } = useEventButton(
     props, color, timeString, durationMinutes, title, t("events.draggable_role"),
   );
@@ -457,6 +459,7 @@ export function EventCard(props: EventCardProps) {
         {/* The whole width, aligned to the title's own start: a short English
             title in Arabic sat at the right, a cut one filled to the left. */}
         <span dir="auto" className={cn("flex-1 min-w-0 truncate text-start", isInactive && "line-through")}>{title}</span>
+        <EventPrivacyIcon privacy={event.privacy} className="ms-1" />
         {locationName && (
           <span data-event-location className="ms-1 inline-flex items-center gap-0.5 min-w-0 max-w-[35%] shrink font-normal opacity-85">
             <MapPin aria-hidden="true" className="w-3 h-3 flex-shrink-0" />
@@ -507,6 +510,7 @@ export function EventCard(props: EventCardProps) {
       <div className="@container">
         <div className="flex items-baseline gap-1 min-w-0">
           <span dir="auto" className={cn("font-medium truncate", isInactive && "line-through")}>{title}</span>
+          <EventPrivacyIcon privacy={event.privacy} className="self-center" />
           {!event.showWithoutTime && durationMinutes < 45 && (
             <span className="hidden @min-[120px]:inline flex-shrink-0 opacity-85 text-[0.65625rem]">{startLabel}</span>
           )}

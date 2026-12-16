@@ -517,6 +517,8 @@ export interface CalendarEventView {
   isAllDay: boolean;
   location: string;
   status: string;
+  /** Who the calendar's sharees see it as: `private` shows them only the time, `secret` hides it. */
+  privacy: 'public' | 'private' | 'secret';
   /** Attendee addresses, organizer included. */
   participants: { name: string; email: string; role: string; status: string }[];
   isRecurring: boolean;

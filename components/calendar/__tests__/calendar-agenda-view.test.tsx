@@ -194,6 +194,16 @@ describe('CalendarAgendaView infinite scroll', () => {
     expect(screen.getByText('Event declined')).toHaveClass('text-muted-foreground');
     expect(screen.getByText('Event accepted')).not.toHaveClass('line-through');
   });
+
+  it('marks private and hidden events after their title, and leaves public ones alone (#2000)', () => {
+    const withPrivacy = (id: string, privacy: CalendarEvent['privacy']) =>
+      ({ ...makeEvent(id, '2026-09-12T09:00:00'), privacy }) as CalendarEvent;
+    renderView({ events: [withPrivacy('private', 'private'), withPrivacy('secret', 'secret'), withPrivacy('public', 'public')] });
+    const iconAfter = (title: string) => screen.getByText(title).nextElementSibling;
+    expect(iconAfter('Event private')).toBe(screen.getByRole('img', { name: 'form.visibility_private' }));
+    expect(iconAfter('Event secret')).toBe(screen.getByRole('img', { name: 'form.visibility_secret' }));
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
 });
 
 describe('agenda tomorrow label in the display time zone', () => {

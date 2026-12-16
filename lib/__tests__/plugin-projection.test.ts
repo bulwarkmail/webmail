@@ -44,6 +44,12 @@ describe('plugin projections', () => {
     expect(taskToView({ id: 't', uid: 'u', calendarIds: {}, progress: 'completed' } as unknown as CalendarTask).isComplete).toBe(true);
   });
 
+  it("gives an event's privacy, public when the event has none", () => {
+    const event = { id: 'e', uid: 'u', calendarIds: { c: true } } as unknown as CalendarEvent;
+    expect(eventToView({ ...event, privacy: 'secret' }).privacy).toBe('secret');
+    expect(eventToView(event).privacy).toBe('public');
+  });
+
   it("leaves a task's links to stored files out, since a link view always has an href", () => {
     const view = taskToView({
       id: 't', uid: 'u', calendarIds: {}, progress: 'needs-action',

@@ -132,6 +132,20 @@ describe('calendar-event-form', () => {
     });
   });
 
+  it("hands the plugin the visibility picked in the form (#2000)", async () => {
+    offerSlots('p1', ['calendar-event-form']);
+    render(<EventModal event={{ ...existing, privacy: 'private' }} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText('events.edit'));
+    expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ privacy: 'private' });
+
+    const more = screen.queryByRole('button', { name: 'quick_create.more_options' });
+    if (more) fireEvent.click(more);
+    fireEvent.change(document.querySelector('select[id$="visibility"]')!, { target: { value: 'secret' } });
+    await waitFor(() => {
+      expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-form')).event).toMatchObject({ privacy: 'secret' });
+    });
+  });
+
   it('gives a new event an empty id', () => {
     offerSlots('p1', ['calendar-event-form']);
     render(
