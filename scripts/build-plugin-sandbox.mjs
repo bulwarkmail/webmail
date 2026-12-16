@@ -104,7 +104,10 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
     metafile: true,
     logLevel: 'warning',
   });
-  const script = Object.entries(js.metafile.outputs).find(([, out]) => out.entryPoint)?.[0];
+  // esbuild names the module of every dynamic import an entry point too: the
+  // document's script is the one built from sandbox-entry.ts.
+  const script = Object.entries(js.metafile.outputs)
+    .find(([, out]) => out.entryPoint && /(^|[\\/])lib[\\/]plugin-sandbox[\\/]sandbox-entry\.ts$/.test(out.entryPoint))?.[0];
   if (!script) throw new Error('esbuild produced no entry chunk');
 
   // The UI kit's styles, through the same Tailwind setup as the app's CSS.

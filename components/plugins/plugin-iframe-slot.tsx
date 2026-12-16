@@ -26,8 +26,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
+import { kitStringFor } from '@/lib/plugin-sandbox/ui-kit/kit-strings';
 import { useOutsidePress } from '@/hooks/use-dismiss';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
@@ -44,6 +45,7 @@ import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { Check, Power, Puzzle } from '@/components/icons';
 import { cn } from '@/lib/cn';
+import { PluginFloatingMenu, type FloatingMenuState } from './plugin-floating-menu';
 
 interface Props {
   pluginId: string;
@@ -318,6 +320,10 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
   openDropdownRef.current = floatingDropdown?.id ?? null;
   const dropdownStateRef = useRef<FloatingDropdownState | null>(null);
   dropdownStateRef.current = floatingDropdown;
+  // The kit's Menu, drawn by the host (plugin-floating-menu.tsx), and where it may go.
+  const [floatingMenu, setFloatingMenu] = useState<FloatingMenuState | null>(null);
+  const placeMenu = useMemo(() => (anchor: FloatingDropdownRect, rows: number) =>
+    placeForFrame(wrapperRef.current, { rect: anchor, options: Array.from({ length: rows }, (_, i) => ({ value: String(i), label: '' })) }), []);
   // Bumped when an open list has to move (what it must not cover moved).
   const [, setPlacementTick] = useState(0);
   // Whether the user is in the frame. When the focus leaves it, its list closes.
@@ -410,7 +416,21 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
           onHeightChangeRef.current?.(Math.min(h, maxSlotHeight(slot)));
         },
         onFloatingDropdown: (msg) => {
-          if (msg.type === 'floating-dropdown-open') {
+          // A kit Menu: drawn on the same terms as a list, while the user is in the frame.
+          if (msg.type === 'floating-menu-close') {
+            setFloatingMenu((prev) => (prev?.id === msg.id ? null : prev));
+          } else if (msg.type === 'floating-menu-open') {
+            const refuse = () => instanceRef.current?.sendFloatingDropdownEvent({ type: 'floating-menu-dismiss', id: msg.id });
+            const decide = (late: boolean) => {
+              if (!live) return;
+              if ((!late && !pageRecentlyTouched()) || hostLayerOutside(hostContainer)) return refuse();
+              const focus = focusRef.current?.allows() ?? 'no';
+              if (focus === 'away' && !late) return void setTimeout(() => decide(true), FOCUS_ARRIVAL_MS);
+              if (focus !== 'yes') return refuse();
+              setFloatingMenu({ id: msg.id, rect: msg.rect, align: msg.align, label: msg.label, items: msg.items });
+            };
+            decide(false);
+          } else if (msg.type === 'floating-dropdown-open') {
             if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
             pendingOpenRef.current = null;
             // Refused: the frame hears that its list closed.
@@ -501,6 +521,7 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       try { inst?.destroy(); } catch { /* ignore */ }
       instanceRef.current = null;
       setFloatingDropdown(null);
+      setFloatingMenu(null);
     };
     // We intentionally don't depend on props here - propagating prop
     // changes happens via postMessage below to avoid iframe churn.
@@ -635,8 +656,26 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
           onPressEnd={focusRef.current.release}
         />
       )}
+      {floatingMenu && (
+        <PluginFloatingMenu
+          menu={floatingMenu}
+          pluginName={getActivePlugin(pluginId)?.plugin.name || pluginId}
+          layer={wrapperRef.current?.closest<HTMLElement>('[data-plugin-dialog-layer]') ?? document.body}
+          place={placeMenu}
+          onSelect={(itemId) => closeMenu({ type: 'floating-menu-select', id: floatingMenu.id, itemId }, true)}
+          onDismiss={(refocus) => closeMenu({ type: 'floating-menu-dismiss', id: floatingMenu.id }, refocus)}
+        />
+      )}
     </>
   );
+
+  /** Tell the frame, take the menu down, and give the focus back to the frame after a pick or a key. */
+  function closeMenu(msg: { type: 'floating-menu-select'; id: string; itemId: string } | { type: 'floating-menu-dismiss'; id: string }, refocus: boolean) {
+    instanceRef.current?.sendFloatingDropdownEvent(msg);
+    setFloatingMenu(null);
+    // Once the menu is gone, so the frame's next stay counts (FrameFocus).
+    if (refocus) requestAnimationFrame(() => wrapperRef.current?.querySelector('iframe')?.focus({ preventScroll: true }));
+  }
 }
 
 function shallowEqual(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
@@ -909,6 +948,7 @@ function FloatingDropdownPortal({
 }) {
   const t = useTranslations('plugin_surfaces');
   const tSource = useTranslations('plugins.dialog');
+  const locale = useLocale();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -983,8 +1023,8 @@ function FloatingDropdownPortal({
         <span className="min-w-0 truncate">{tSource('from_plugin', { name: pluginName })}</span>
       </div>
       {dropdown.options.length === 0 ? (
-        <div className="px-2 py-2 text-xs text-muted-foreground text-center">
-          No results
+        <div className="px-2 py-2 text-xs text-muted-foreground text-center" role="status">
+          {kitStringFor(locale, 'no_results')}
         </div>
       ) : (
         dropdown.options.map((opt, i) => {

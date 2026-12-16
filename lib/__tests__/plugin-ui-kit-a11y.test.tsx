@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const kit = await import('../plugin-sandbox/ui-kit');
 const { KIT_STRINGS, kitString } = await import('../plugin-sandbox/ui-kit/kit-strings');
+const { KIT_EXTRA_STRINGS } = await import('../plugin-sandbox/ui-kit/kit-strings-extra');
 
 const setLocale = (locale: string | undefined) => {
   (globalThis as unknown as { __PLUGIN_LOCALE__?: string }).__PLUGIN_LOCALE__ = locale;
@@ -50,8 +51,11 @@ describe('plugin UI kit accessibility', () => {
     const dir = path.resolve(__dirname, '../../locales');
     const locales = readdirSync(dir).filter((d) => statSync(path.join(dir, d)).isDirectory() && !d.startsWith('_'));
     const keys = Object.keys(KIT_STRINGS.en).sort();
+    const extraKeys = Object.keys(KIT_EXTRA_STRINGS.en).sort();
     for (const locale of locales) {
       expect(Object.keys(KIT_STRINGS[locale] ?? {}).sort(), locale).toEqual(keys);
+      // The strings the date fields and colour picker load with them.
+      expect(Object.keys(KIT_EXTRA_STRINGS[locale] ?? {}).sort(), `${locale} (extra)`).toEqual(extraKeys);
     }
   });
 });

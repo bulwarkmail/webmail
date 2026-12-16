@@ -8,9 +8,11 @@ import type {
   FloatingDropdownUpdateMsg,
   FloatingDropdownOption,
   FloatingDropdownRect,
+  FloatingMenuItem,
+  FloatingMenuOpenMsg,
 } from '../protocol';
 
-export type { FloatingDropdownOption, FloatingDropdownRect };
+export type { FloatingDropdownOption, FloatingDropdownRect, FloatingMenuItem };
 
 export type FloatingDropdownHostEvent =
   | { type: 'select'; option: FloatingDropdownOption }
@@ -79,4 +81,51 @@ export function dispatchFloatingDropdownEvent(
       }
     }
   }
+}
+
+// ─── Menu ─────────────────────────────────────────────────────
+// The kit's Menu asks the host to draw its list the same way: outside the
+// frame, so the frame's edge never clips it, and as a sheet on a phone. The
+// host answers with the id of the item picked, or that the menu closed.
+
+export type FloatingMenuHostEvent = { type: 'select'; itemId: string } | { type: 'dismiss' };
+
+const menuListeners = new Map<string, (event: FloatingMenuHostEvent) => void>();
+
+export function openFloatingMenu(spec: Omit<FloatingMenuOpenMsg, 'type'>, listener: (event: FloatingMenuHostEvent) => void): () => void {
+  menuListeners.set(spec.id, listener);
+  hostSender?.({ type: 'floating-menu-open', ...spec });
+  return () => {
+    if (menuListeners.get(spec.id) === listener) menuListeners.delete(spec.id);
+  };
+}
+
+export function closeFloatingMenu(id: string): void {
+  menuListeners.delete(id);
+  hostSender?.({ type: 'floating-menu-close', id });
+}
+
+export function dispatchFloatingMenuEvent(id: string, event: FloatingMenuHostEvent): void {
+  const listener = menuListeners.get(id);
+  if (!listener) return;
+  try {
+    listener(event);
+  } catch (err) {
+    console.error('[floating-menu] listener error', err);
+  }
+}
+
+// ─── Links ────────────────────────────────────────────────────
+// A frame can't open a tab (its sandbox has no allow-popups). The kit's Link
+// and Markdown hand the address to the runtime, which asks the host
+// (api.ui.openExternalUrl: http and https only, the user's link checks).
+
+let linkOpener: ((url: string) => void) | null = null;
+
+export function initKitLinkOpener(open: ((url: string) => void) | null): void {
+  linkOpener = open;
+}
+
+export function openKitLink(url: string): void {
+  linkOpener?.(url);
 }

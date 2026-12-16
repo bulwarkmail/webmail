@@ -49,6 +49,13 @@ describe('plugin sandbox build', () => {
     expect(slotInputs.some((f) => f.includes('node_modules/react-dom/'))).toBe(true);
     expect(slotInputs.some((f) => f.includes('ui-kit/components'))).toBe(true);
     expect((manifest.slotPreload as string[]).every((n) => byName.get(n)!.bytes < 1_000_000)).toBe(true);
+    // The kit's date fields, colour picker and Markdown load when a plugin
+    // first draws one, not with every slot frame.
+    expect(slotInputs.filter((f) => /ui-kit\/(date-fields|markdown|color-swatches|kit-strings-extra)\.tsx?$/.test(f))).toEqual([]);
+    expect(eagerInputs.filter((f) => /ui-kit\/(date-fields|markdown|color-swatches|kit-strings-extra)\.tsx?$/.test(f))).toEqual([]);
+    const allInputs = [...byName.values()].flatMap((o) => Object.keys(o.inputs)).map((f) => f.replace(/\\/g, '/'));
+    expect(allInputs.some((f) => f.endsWith('ui-kit/date-fields.tsx'))).toBe(true);
+    expect(allInputs.some((f) => f.endsWith('ui-kit/markdown.tsx'))).toBe(true);
     expect(await readFile(path.join(outdir, style), 'utf8')).toContain('.bk');
 
     // What a slot frame imports on demand, as the browser will get it: Vitest's

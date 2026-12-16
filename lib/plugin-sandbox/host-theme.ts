@@ -21,6 +21,25 @@ export interface ThemeSnapshot {
   fontFamily: string;
   /** Resolved values for each mirrored CSS custom property. */
   vars: Record<string, string>;
+  /**
+   * The settings the page keeps as attributes on <html> that the kit follows
+   * (MIRRORED_ROOT_ATTRIBUTES): Large targets, the interface layout, reduced
+   * motion. Missing from a snapshot made before they were mirrored.
+   */
+  attrs?: Record<string, string>;
+}
+
+/**
+ * Attributes of the page's <html> a frame's <html> copies. The kit's touch
+ * targets read data-large-targets (the large-targets variant in
+ * theme-inline.css), its skeletons data-motion, and plugins may style for
+ * Mountain View by data-interface-layout.
+ */
+export const MIRRORED_ROOT_ATTRIBUTES: readonly string[] = ['data-large-targets', 'data-interface-layout', 'data-motion', 'data-contrast'];
+
+/** An attribute value a frame may take over: a short word, as the settings write them. */
+export function isMirrorableValue(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9-]{1,32}$/.test(value);
 }
 
 // CSS custom properties mirrored into plugin slots. Kept in sync with the
@@ -89,7 +108,7 @@ const FALLBACK_FONT_FAMILY =
  */
 export function snapshotHostTheme(): ThemeSnapshot {
   if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') {
-    return { dark: false, fontFamily: FALLBACK_FONT_FAMILY, vars: {} };
+    return { dark: false, fontFamily: FALLBACK_FONT_FAMILY, vars: {}, attrs: {} };
   }
   const root = document.documentElement;
   const computed = getComputedStyle(root);
@@ -99,11 +118,30 @@ export function snapshotHostTheme(): ThemeSnapshot {
     if (value) vars[token] = value;
   }
   const bodyFont = document.body ? getComputedStyle(document.body).fontFamily : '';
+  const attrs: Record<string, string> = {};
+  for (const name of MIRRORED_ROOT_ATTRIBUTES) {
+    const value = root.getAttribute(name);
+    if (isMirrorableValue(value)) attrs[name] = value;
+  }
   return {
     dark: root.classList.contains('dark'),
     fontFamily: bodyFont || FALLBACK_FONT_FAMILY,
     vars,
+    attrs,
   };
+}
+
+/**
+ * Copy the snapshot's mirrored attributes onto a frame's <html>, and take
+ * off those the page no longer has. Only the names in
+ * MIRRORED_ROOT_ATTRIBUTES, only short words.
+ */
+export function applyThemeAttributes(root: Element, snapshot: ThemeSnapshot): void {
+  for (const name of MIRRORED_ROOT_ATTRIBUTES) {
+    const value = snapshot.attrs?.[name];
+    if (isMirrorableValue(value)) root.setAttribute(name, value);
+    else root.removeAttribute(name);
+  }
 }
 
 /**

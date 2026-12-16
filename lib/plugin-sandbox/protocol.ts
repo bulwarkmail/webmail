@@ -263,6 +263,56 @@ export interface FloatingDropdownCloseMsg {
   id: string;
 }
 
+// ─── Kit Menu drawn by the host ──────────────────────────────
+// The kit's Menu (ui-kit/menu.tsx) hands its items to the host, which draws
+// them outside the frame (plugin-floating-menu.tsx) and answers with the id
+// of the item picked. Only text, an app icon name and flags cross; the host
+// checks them (floating-menu-sanitize.ts) and names the plugin in the menu.
+
+export interface FloatingMenuItem {
+  /** Answered back in floating-menu-select. */
+  id: string;
+  kind: 'item' | 'check' | 'radio' | 'separator' | 'header';
+  label?: string;
+  /** An app icon name, as api.ui.setActions takes. */
+  icon?: string;
+  /** A second line under the label. */
+  hint?: string;
+  /** A key combination shown at the row's end, e.g. "Ctrl+Shift+K". */
+  shortcut?: string;
+  checked?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+export interface FloatingMenuOpenMsg {
+  type: 'floating-menu-open';
+  id: string;
+  /** The trigger's box in the frame. */
+  rect: FloatingDropdownRect;
+  /** Line the menu up with the trigger's start (default) or end edge. */
+  align?: 'start' | 'end';
+  /** The menu's accessible name. */
+  label?: string;
+  items: FloatingMenuItem[];
+}
+
+export interface FloatingMenuCloseMsg {
+  type: 'floating-menu-close';
+  id: string;
+}
+
+export interface FloatingMenuSelectMsg {
+  type: 'floating-menu-select';
+  id: string;
+  itemId: string;
+}
+
+export interface FloatingMenuDismissMsg {
+  type: 'floating-menu-dismiss';
+  id: string;
+}
+
 export type SandboxToHost =
   | ReadyMsg
   | InitDoneMsg
@@ -276,7 +326,9 @@ export type SandboxToHost =
   | SlotShouldShowResultMsg
   | FloatingDropdownOpenMsg
   | FloatingDropdownUpdateMsg
-  | FloatingDropdownCloseMsg;
+  | FloatingDropdownCloseMsg
+  | FloatingMenuOpenMsg
+  | FloatingMenuCloseMsg;
 
 // ─── Host → Sandbox messages ─────────────────────────────────
 
@@ -385,7 +437,9 @@ export type HostToSandbox =
   | SlotShouldShowMsg
   | FloatingDropdownSelectMsg
   | FloatingDropdownHighlightMsg
-  | FloatingDropdownDismissMsg;
+  | FloatingDropdownDismissMsg
+  | FloatingMenuSelectMsg
+  | FloatingMenuDismissMsg;
 
 // ─── Constants ───────────────────────────────────────────────
 

@@ -20,27 +20,32 @@ import { Button as AppButton } from '@/components/ui/button';
 import { Input as AppInput } from '@/components/ui/input';
 import { getFileIconByName, getFolderIcon } from '@/components/files/file-icons';
 import { iconForName } from '@/components/icons/named';
-import { Check, ChevronDown, ChevronRight, Loader2, Puzzle, Search, X } from '@/components/icons';
+import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, Puzzle, RefreshCw, Search, X } from '@/components/icons';
 import {
   isFloatingDropdownSupported,
   openFloatingDropdown,
   updateFloatingDropdown,
   closeFloatingDropdown,
   registerFloatingDropdownListener,
+  openKitLink,
 } from './floating-dropdown-bridge';
 import { kitString } from './kit-strings';
 import { KIT_NOTICE_ACTION_CLASS, KIT_NOTICE_ICON_CLASS, KIT_NOTICE_ROW_CLASS } from './notice-classes';
+import { KIT_HIT_AREA, isOpenableHref } from './kit-shared';
 
 type Children = { children?: React.ReactNode };
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'primary';
 
 // ─── Icons ─────────────────────────────────────────────────────
 
-/** An app icon by name (the names api.ui.setActions takes). Unknown names show a puzzle piece. */
+/** Icons that point along the line of text, drawn mirrored in a right-to-left language. */
+const DIRECTIONAL_ICON = /^(?:tabler:)?(?:arrow-(?:left|right|back|forward|narrow-left|narrow-right|back-up|forward-up)|chevron-(?:left|right)|chevrons-(?:left|right)|arrow-bar-(?:left|right)|corner-up-(?:left|right)|ArrowLeft|ArrowRight|ChevronLeft|ChevronRight)$/;
+
+/** An app icon by name (the names api.ui.setActions takes). Unknown names show a puzzle piece. Arrows and chevrons flip in RTL. */
 export function Icon({ name, size = 'md', className }: { name?: string; size?: 'xs' | 'sm' | 'md' | 'lg'; className?: string }) {
   const Glyph = (name ? iconForName(name) : null) ?? Puzzle;
   const sizeClass = { xs: 'w-3 h-3', sm: 'w-3.5 h-3.5', md: 'w-4 h-4', lg: 'w-5 h-5' }[size];
-  return <Glyph className={cn('bk flex-shrink-0', sizeClass, className)} aria-hidden="true" />;
+  return <Glyph className={cn('bk flex-shrink-0', sizeClass, name && DIRECTIONAL_ICON.test(name) && 'rtl:-scale-x-100', className)} aria-hidden="true" />;
 }
 
 /** The Files app's icon for a file name (by extension), or its folder icon. */
@@ -54,15 +59,19 @@ export function Spinner({ size = 'md', label }: { size?: 'sm' | 'md' | 'lg'; lab
   return (
     <span className="bk inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
       <Loader2 className={cn(sizeClass, 'animate-spin')} aria-hidden="true" />
-      {label ? <span>{label}</span> : <span className="sr-only">…</span>}
+      {label ? <span>{label}</span> : <span className="sr-only">{kitString('loading')}</span>}
     </span>
   );
 }
 
-/** A spinner in the middle of a page or panel (plugin-page-app's loading state). */
+/**
+ * A spinner in the middle of a page or panel, as the app's PaneSpinner draws
+ * it. Only for what takes a while: a list that can be drawn from what the
+ * plugin remembers draws that at once, and a short wait shows a Skeleton.
+ */
 export function Loading({ label }: { label?: string }) {
   return (
-    <div className="bk flex items-center justify-center py-12">
+    <div className="bk flex flex-1 items-center justify-center p-8">
       <Spinner size="lg" label={label} />
     </div>
   );
@@ -111,17 +120,32 @@ export const Button = React.forwardRef<HTMLButtonElement, KitButtonProps>(functi
  */
 export function LinkButton({ icon, children, className, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: string }) {
   return (
-    <button type="button" className={cn('bk inline-flex items-start gap-1 text-start text-sm text-primary hover:underline disabled:opacity-50 disabled:pointer-events-none', className)} {...rest}>
+    <button type="button" className={cn('bk inline-flex items-start gap-1 text-start text-sm text-primary hover:underline disabled:opacity-50 disabled:pointer-events-none', KIT_HIT_AREA, className)} {...rest}>
       {icon && <Icon name={icon} size="sm" className="mt-[0.1875rem]" />}
       {children}
     </button>
   );
 }
 
-/** An external link: opens in a new tab. */
+/**
+ * An external link. The frame can't open a tab itself, so a click goes to
+ * the host (api.ui.openExternalUrl): a new tab, after the link checks the
+ * user has on, as for a link in a message. Only http and https addresses
+ * are links; anything else shows as plain text.
+ */
 export function Link({ href, children, className }: { href: string; className?: string } & Children) {
+  if (!isOpenableHref(href)) return <span className={cn('bk', className)}>{children}</span>;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cn('bk text-primary hover:underline underline-offset-2', className)}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => {
+        e.preventDefault();
+        openKitLink(href);
+      }}
+      className={cn('bk text-primary hover:underline underline-offset-2', KIT_HIT_AREA, className)}
+    >
       {children}
     </a>
   );
@@ -153,15 +177,22 @@ export interface KitSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSele
   block?: boolean;
 }
 
-/** The settings select (settings-section.tsx). */
-export function Select({ options, children, onChange, disabled, block = false, className, ...rest }: KitSelectProps) {
+// The thin chevron of the settings select (settings-section.tsx SELECT_CHEVRON).
+const SELECT_CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b95a5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E")`;
+
+/** The settings select (settings-section.tsx): the app's chevron, 44 px high on touch. */
+export function Select({ options, children, onChange, disabled, block = false, className, style, ...rest }: KitSelectProps) {
   return (
     <select
+      dir="auto"
+      style={{ backgroundImage: SELECT_CHEVRON, ...style }}
       className={cn(
-        'bk px-3 py-1.5 text-sm rounded-md bg-muted border border-border text-foreground focus:outline-hidden transition-colors duration-150',
+        'bk max-w-full px-3 py-1.5 text-sm rounded-md bg-muted border border-border text-foreground focus:outline-hidden transition-colors duration-150 large-targets:min-h-11',
+        'appearance-none bg-no-repeat bg-size-[1rem] bg-position-[right_0.5rem_center] rtl:bg-position-[left_0.5rem_center]',
         disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-muted-foreground',
         block && 'w-full',
         className,
+        'pe-8',
       )}
       disabled={disabled}
       onChange={(e) => onChange?.(e.target.value, e)}
@@ -503,7 +534,8 @@ export function Combobox({
         className={cn(
           'relative w-full rounded-md border border-input bg-background transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring hover:border-muted-foreground',
           disabled && 'cursor-not-allowed opacity-50',
-          multiple ? 'flex flex-wrap items-center gap-1.5 p-1.5 min-h-[38px] pe-14' : 'flex items-center',
+          multiple ? 'flex flex-wrap items-center gap-1.5 p-1.5 min-h-[2.375rem] pe-14' : 'flex items-center',
+          'large-targets:min-h-11',
         )}
       >
         {multiple &&
@@ -530,7 +562,7 @@ export function Combobox({
                     toggleMultipleOption(opt);
                   }}
                   aria-label={kitString('remove_named', { name: String(opt.label) })}
-                  className="text-muted-foreground hover:text-foreground p-0.5 rounded focus:outline-hidden"
+                  className={cn('text-muted-foreground hover:text-foreground p-0.5 rounded focus:outline-hidden', KIT_HIT_AREA)}
                 >
                   <X className="w-3 h-3" aria-hidden="true" />
                 </button>
@@ -572,7 +604,7 @@ export function Combobox({
           onKeyDown={handleKeyDown}
           className={cn(
             multiple
-              ? 'flex-1 min-w-[80px] bg-transparent border-0 p-0 text-sm text-foreground placeholder:text-muted-foreground outline-none'
+              ? 'flex-1 min-w-[5rem] bg-transparent border-0 p-0 text-sm text-foreground placeholder:text-muted-foreground outline-none'
               : cn(
                   'w-full rounded-md border-0 bg-transparent ps-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground outline-none',
                   clearable && hasValue ? 'pe-14' : 'pe-8',
@@ -590,7 +622,7 @@ export function Combobox({
               }}
               onClick={handleClear}
               aria-label={kitString('clear')}
-              className="p-1 rounded hover:text-foreground focus:outline-hidden"
+              className={cn('p-1 rounded hover:text-foreground focus:outline-hidden', KIT_HIT_AREA)}
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -605,7 +637,7 @@ export function Combobox({
             }}
             onClick={handleToggle}
             aria-label={isOpen ? kitString('close') : kitString('open')}
-            className="p-1 rounded hover:text-foreground focus:outline-hidden disabled:opacity-50"
+            className={cn('p-1 rounded hover:text-foreground focus:outline-hidden disabled:opacity-50', KIT_HIT_AREA)}
           >
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -622,8 +654,8 @@ export function Combobox({
           className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-popover text-popover-foreground shadow-md p-1 focus:outline-hidden"
         >
           {filteredOptions.length === 0 ? (
-            <div className="px-2 py-2 text-xs text-muted-foreground text-center">
-              No results
+            <div className="px-2 py-2 text-xs text-muted-foreground text-center" role="status">
+              {kitString('no_results')}
             </div>
           ) : (
             filteredOptions.map((opt, i) => {
@@ -685,6 +717,7 @@ export function Checkbox({ checked, onChange, label, hint, disabled = false, id,
       onClick={() => onChange?.(!checked)}
       className={cn(
         'bk mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border transition-colors focus-visible:outline-hidden disabled:opacity-50',
+        KIT_HIT_AREA,
         checked ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/50 bg-background',
       )}
     >
@@ -716,6 +749,7 @@ export function Switch({ checked, onChange, disabled = false, label, id }: { che
       onClick={() => onChange?.(!checked)}
       className={cn(
         'bk relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 focus-visible:outline-hidden',
+        KIT_HIT_AREA,
         checked ? 'bg-primary' : 'bg-muted ring-1 ring-inset ring-muted-foreground',
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
       )}
@@ -743,6 +777,7 @@ export function Segmented({ value, options, onChange, label }: { value: string; 
           onClick={() => onChange?.(o.value)}
           className={cn(
             'px-3 py-1.5 text-xs rounded-md transition-colors duration-150 focus-visible:outline-hidden',
+            KIT_HIT_AREA,
             o.value === value ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted hover:bg-accent text-foreground',
           )}
         >
@@ -798,10 +833,10 @@ export function SearchInput({ value, onChange, placeholder, label, className }: 
         placeholder={placeholder}
         aria-label={label ?? placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full h-8 rounded-md border border-input bg-background ps-8 pe-8 text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        className="w-full h-8 large-targets:h-11 rounded-md border border-input bg-background ps-8 pe-8 text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
-        <button type="button" onClick={() => onChange('')} aria-label={kitString('clear_search')} className="absolute end-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => onChange('')} aria-label={kitString('clear_search')} className={cn('absolute end-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground', 'large-targets:after:absolute large-targets:after:top-1/2 large-targets:after:left-1/2 large-targets:after:size-full large-targets:after:min-h-11 large-targets:after:min-w-11 large-targets:after:-translate-x-1/2 large-targets:after:-translate-y-1/2')}>
           <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       )}
@@ -837,9 +872,11 @@ export function Row({ gap = 2, wrap = true, justify = 'start', align = 'center',
   );
 }
 
-/** Body text. */
-export function Text({ tone = 'default', size = 'sm', weight = 'normal', truncate = false, children, className }: {
-  tone?: 'default' | 'muted' | 'danger' | 'success'; size?: 'xs' | 'sm' | 'base'; weight?: 'normal' | 'medium' | 'semibold'; truncate?: boolean; className?: string;
+/** Body text. `preLine` keeps the line breaks of the text (an address, a note) and wraps the rest. */
+export function Text({ tone = 'default', size = 'sm', weight = 'normal', truncate = false, preLine = false, children, className }: {
+  tone?: 'default' | 'muted' | 'danger' | 'success'; size?: 'xs' | 'sm' | 'base'; weight?: 'normal' | 'medium' | 'semibold'; truncate?: boolean;
+  /** Line breaks in the text start a new line. */
+  preLine?: boolean; className?: string;
 } & Children) {
   return (
     <p className={cn(
@@ -848,6 +885,7 @@ export function Text({ tone = 'default', size = 'sm', weight = 'normal', truncat
       { xs: 'text-xs', sm: 'text-sm', base: 'text-base' }[size],
       { normal: '', medium: 'font-medium', semibold: 'font-semibold' }[weight],
       truncate && 'truncate',
+      preLine && !truncate && 'whitespace-pre-line',
       className,
     )}>
       {children}
@@ -919,18 +957,24 @@ export function SettingRow({ label, description, children, htmlFor }: { label: R
   );
 }
 
-/** The admin section card: a bordered box with a tinted head. */
-export function Card({ title, actions, children, padded = true }: { title?: React.ReactNode; actions?: React.ReactNode; padded?: boolean } & Children) {
+/**
+ * A titled group: the title with its actions at the end, the content under
+ * it, a line under the group. Drawn flat, without a box, since the design
+ * rules have no boxed layouts.
+ * @deprecated Use Section (a settings group) or SectionHeader (a group with
+ * actions or a fold). `padded` is accepted and does nothing.
+ */
+export function Card({ title, actions, children }: { title?: React.ReactNode; actions?: React.ReactNode; /** @deprecated No effect. */ padded?: boolean } & Children) {
   return (
-    <div className="bk border border-border rounded-lg overflow-hidden">
+    <section className="bk pb-4 border-b border-border last:border-b-0">
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border bg-muted/30">
-          <h2 className="text-sm font-medium text-foreground min-w-0 truncate">{title}</h2>
+        <div className="flex items-center justify-between gap-2 min-h-9 mb-2">
+          <h2 className="text-sm font-semibold text-foreground min-w-0 truncate">{title}</h2>
           {actions && <div className="flex items-center gap-1">{actions}</div>}
         </div>
       )}
-      <div className={cn(padded && 'p-4')}>{children}</div>
-    </div>
+      <div>{children}</div>
+    </section>
   );
 }
 
@@ -950,7 +994,7 @@ export function Tabs({ value, tabs, onChange, label }: { value: string; tabs: { 
             aria-selected={active}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors focus-visible:outline-hidden focus-inset',
+              'flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors focus-visible:outline-hidden focus-inset large-targets:min-h-11',
               active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
@@ -1021,7 +1065,7 @@ export function Breadcrumbs({ items, onSelect, label }: { items: { id: string; l
                 type="button"
                 onClick={() => onSelect(item.id)}
                 aria-current={last ? 'page' : undefined}
-                className={cn('px-1.5 py-1 rounded-md transition-colors truncate max-w-[16rem]', last ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted')}
+                className={cn('px-1.5 py-1 rounded-md transition-colors truncate max-w-[16rem] large-targets:min-h-11', last ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted')}
               >
                 {item.label}
               </button>
@@ -1073,9 +1117,21 @@ export interface KitListRowProps {
   disabled?: boolean;
 }
 
-/** A Files app row: 40 px, icon, name, muted meta columns, hover and selected states. */
+/**
+ * A row knows it is in a ListRow: its RowActions show on hover and focus
+ * with a mouse, and always on a touch screen or with Large targets on, as
+ * the Files app's row actions do.
+ */
+const RowContext = React.createContext<{ inRow: boolean; selected: boolean }>({ inRow: false, selected: false });
+
+/**
+ * A Files app row: icon, name, muted meta columns, hover and selected states.
+ * Its height follows the list density (40 px at the default, as the Files
+ * row), and on a phone or touch screen it is at least 44 px.
+ */
 export function ListRow({ title, subtitle, meta, icon, folder = false, selected = false, checked, onCheck, checkLabel, onClick, onDoubleClick, actions, disabled = false }: KitListRowProps) {
   const clickable = !!onClick && !disabled;
+  const rowContext = React.useMemo(() => ({ inRow: true, selected: selected || checked === true }), [selected, checked]);
   return (
     <div
       role="listitem"
@@ -1085,9 +1141,16 @@ export function ListRow({ title, subtitle, meta, icon, folder = false, selected 
       onClick={clickable ? onClick : undefined}
       onDoubleClick={disabled ? undefined : onDoubleClick}
       onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } } : undefined}
+      style={{
+        // One line: 40 px at the default density (12 px), 24 px at the
+        // compact ones, 48 px comfortable; with a subtitle 52 px at the default.
+        minHeight: subtitle
+          ? 'max(var(--touch-row-min-h, 0px), calc(2.25rem + 2 * max(0.125rem, calc(var(--density-item-py, 12px) - 0.25rem))))'
+          : 'max(var(--touch-row-min-h, 0px), calc(1.25rem + 2 * max(0.125rem, calc(var(--density-item-py, 12px) - 0.125rem))))',
+        paddingBlock: '0.125rem',
+      }}
       className={cn(
-        'bk group flex items-center gap-x-3 px-4 border-b border-border/60 select-none transition-colors outline-none focus-inset',
-        subtitle ? 'min-h-[52px] py-1.5' : 'h-10',
+        'bk group flex items-center gap-x-3 px-4 border-b border-border/60 select-none transition-colors outline-none focus-inset leading-5',
         selected ? 'bg-primary/10' : clickable && 'hover:bg-muted/60',
         clickable ? 'cursor-pointer' : 'cursor-default',
         disabled && 'opacity-50',
@@ -1108,20 +1171,34 @@ export function ListRow({ title, subtitle, meta, icon, folder = false, selected 
       {meta?.map((m, i) => (
         <span key={i} className={cn('flex-shrink-0 text-muted-foreground tabular-nums truncate text-end w-24', i > 0 && 'hidden sm:block')}>{m}</span>
       ))}
-      {actions && <span className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>{actions}</span>}
+      {actions && (
+        <RowContext.Provider value={rowContext}>
+          <span className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>{actions}</span>
+        </RowContext.Provider>
+      )}
     </div>
   );
 }
 
-/** A row's icon button (Files row actions). */
+/**
+ * A row's icon button (Files row actions). In a ListRow it shows when the
+ * row is pointed at, has the focus or is selected; on a touch screen and
+ * with Large targets on it always shows, and it is 44 px to hit.
+ */
 export function RowAction({ icon, label, onClick, danger = false }: { icon: string; label: string; onClick?: () => void; danger?: boolean }) {
+  const row = React.useContext(RowContext);
   return (
     <button
       type="button"
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={cn('bk p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-foreground/10 transition-all focus-visible:outline-hidden', danger && 'hover:text-destructive')}
+      className={cn(
+        'bk p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-foreground/10 transition-all focus-visible:outline-hidden',
+        KIT_HIT_AREA,
+        danger && 'hover:text-destructive',
+        row.inRow && !row.selected && 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 large-targets:opacity-100',
+      )}
     >
       <Icon name={icon} />
     </button>
@@ -1130,28 +1207,50 @@ export function RowAction({ icon, label, onClick, danger = false }: { icon: stri
 
 // ─── Status ────────────────────────────────────────────────────
 
-const BADGE_TONE: Record<Tone, string> = {
-  neutral: 'bg-muted text-muted-foreground',
-  info: 'bg-info/15 text-info',
-  success: 'bg-success/15 text-success',
-  warning: 'bg-warning/15 text-warning',
-  danger: 'bg-destructive/15 text-destructive',
-  primary: 'bg-primary/10 text-primary',
+/** The dot (or icon) colour of each tone; the text stays readable in every theme. */
+const BADGE_MARK: Record<Tone, string> = {
+  neutral: 'bg-muted-foreground',
+  info: 'bg-info',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-destructive',
+  primary: 'bg-primary',
+};
+const BADGE_ICON: Record<Tone, string> = {
+  neutral: 'text-muted-foreground',
+  info: 'text-info',
+  success: 'text-success',
+  warning: 'text-warning',
+  danger: 'text-destructive',
+  primary: 'text-primary',
 };
 
-/** The status pills (calendar invitation, identity "Default"). */
-export function Badge({ tone = 'neutral', children }: { tone?: Tone } & Children) {
-  return <span className={cn('bk inline-flex items-center rounded-full px-2 py-0.5 text-[0.6875rem] font-medium whitespace-nowrap', BADGE_TONE[tone])}>{children}</span>;
+/**
+ * A status as small text with a dot in its tone, or the icon you pass in
+ * the tone instead ("Sent", "Default", "Overdue"). Neutral has no dot.
+ */
+export function Badge({ tone = 'neutral', icon, children }: { tone?: Tone; /** Drawn in the tone instead of the dot. */ icon?: string } & Children) {
+  return (
+    <span className={cn('bk inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', tone === 'neutral' ? 'text-muted-foreground' : 'text-foreground')}>
+      {icon
+        ? <Icon name={icon} size="sm" className={BADGE_ICON[tone]} />
+        : tone !== 'neutral' && <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', BADGE_MARK[tone])} />}
+      {children}
+    </span>
+  );
 }
 
-/** The reader's attachment chip: icon, label, muted detail. Clickable when onClick is set. */
-export function Chip({ icon, label, detail, onClick, onRemove, removeLabel, title }: {
-  icon?: string; label: React.ReactNode; detail?: React.ReactNode; onClick?: () => void; onRemove?: () => void; removeLabel?: string; title?: string;
+/** The reader's attachment chip: icon (or your own `leading` node), label, muted detail. Clickable when onClick is set. */
+export function Chip({ icon, leading, label, detail, onClick, onRemove, removeLabel, title }: {
+  icon?: string;
+  /** Drawn first instead of the icon, e.g. a ColorDot or a small picture. */
+  leading?: React.ReactNode;
+  label: React.ReactNode; detail?: React.ReactNode; onClick?: () => void; onRemove?: () => void; removeLabel?: string; title?: string;
 }) {
   const body = (
     <>
-      {icon && <Icon name={icon} className="text-muted-foreground" />}
-      <span className="text-sm text-foreground truncate max-w-[200px]">{label}</span>
+      {leading ?? (icon && <Icon name={icon} className="text-muted-foreground" />)}
+      <span className="text-sm text-foreground truncate max-w-[12.5rem]">{label}</span>
       {detail && <span className="text-xs text-muted-foreground flex-shrink-0">{detail}</span>}
     </>
   );
@@ -1163,7 +1262,7 @@ export function Chip({ icon, label, detail, onClick, onRemove, removeLabel, titl
     <span className={box} title={title}>
       {body}
       {onRemove && (
-        <button type="button" onClick={onRemove} aria-label={removeLabel ?? (typeof label === 'string' ? kitString('remove_named', { name: label }) : kitString('remove'))} className="p-0.5 -me-1 rounded hover:bg-accent transition-colors">
+        <button type="button" onClick={onRemove} aria-label={removeLabel ?? (typeof label === 'string' ? kitString('remove_named', { name: label }) : kitString('remove'))} className={cn('p-0.5 -me-1 rounded hover:bg-accent transition-colors', KIT_HIT_AREA)}>
           <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       )}
@@ -1183,20 +1282,26 @@ const INFO_TONE: Record<Tone, string> = {
 /**
  * The reader's info bar (external content, calendar invitation, read
  * receipt): the icon plain, in the bar's tone, as the reader's notices draw
- * theirs (ReaderNotice); the text in the foreground colour. A small label,
- * the line, then what the plugin passes as children, under them. `compact`:
- * all of it on one line, the children after the line.
+ * theirs (ReaderNotice); the text in the foreground colour. The line, then
+ * what the plugin passes as children, under it. `compact`: all of it on one
+ * line, the children after the line.
+ *
+ * `eyebrow` is deprecated: there is no small label above the line any more.
+ * What it says leads the line in muted text ("Invoice ACME GmbH, 120 €").
  */
 export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, compact = false }: {
-  tone?: Tone; icon?: string; eyebrow?: React.ReactNode; title?: React.ReactNode; compact?: boolean;
+  tone?: Tone; icon?: string;
+  /** @deprecated Put it in the title. Shown muted at the start of the line. */
+  eyebrow?: React.ReactNode;
+  title?: React.ReactNode; compact?: boolean;
 } & Children) {
   const mark = icon && <span aria-hidden="true" className={cn(KIT_NOTICE_ICON_CLASS, INFO_TONE[tone])}><Icon name={icon} size="sm" /></span>;
+  const lead = eyebrow ? <span className="font-normal text-muted-foreground">{eyebrow}{title ? ' ' : ''}</span> : null;
   if (compact) {
     return (
       <div className="bk flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 py-1.5 border-b border-border bg-muted/30 text-sm">
         {mark}
-        {eyebrow && <span className="text-[0.6875rem] font-semibold text-muted-foreground">{eyebrow}</span>}
-        {title && <span className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{title}</span>}
+        {(lead || title) && <span className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{lead}{title}</span>}
         {children}
       </div>
     );
@@ -1207,11 +1312,8 @@ export function InfoBar({ tone = 'neutral', icon, eyebrow, title, children, comp
         <div className={KIT_NOTICE_ROW_CLASS}>
           {mark}
           <div className="flex-1 min-w-0 space-y-2">
-            {(eyebrow || title) && (
-              <div>
-                {eyebrow && <div className="text-[0.6875rem] font-semibold text-muted-foreground">{eyebrow}</div>}
-                {title && <div className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{title}</div>}
-              </div>
+            {(lead || title) && (
+              <div className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{lead}{title}</div>
             )}
             {children}
           </div>
@@ -1229,7 +1331,7 @@ export function BarButton({ icon, children, onClick, active = false, busy = fals
       onClick={onClick}
       disabled={disabled || busy}
       aria-pressed={active || undefined}
-      className={cn('bk', KIT_NOTICE_ACTION_CLASS, 'focus-visible:outline-hidden', active && 'bg-primary/10 text-primary font-medium')}
+      className={cn('bk', KIT_NOTICE_ACTION_CLASS, KIT_HIT_AREA, 'focus-visible:outline-hidden', active && 'bg-primary/10 text-primary font-medium')}
     >
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : icon ? <Icon name={icon} size="sm" /> : null}
       {children}
@@ -1266,10 +1368,15 @@ export function ProgressBar({ value, label }: { value: number | null; label?: st
   );
 }
 
-/** The app's empty state: a large muted icon, title, text, buttons. */
+/**
+ * The app's empty state: a large muted icon, title, text, buttons. On a
+ * plugin page or a panel the frame fills, it takes at least 18rem, as the
+ * app's does; in a smaller slot (a reader banner, a sidebar section) only
+ * the room it needs. `compact` keeps it small everywhere.
+ */
 export function EmptyState({ icon, title, description, actions, compact = false }: { icon?: string; title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; compact?: boolean }) {
   return (
-    <div className={cn('bk flex items-center justify-center', compact ? 'p-6' : 'min-h-[18rem] p-8')}>
+    <div className={cn('bk flex items-center justify-center', compact ? 'p-6' : 'p-6 [:root[data-kit-room=page]_&]:min-h-[18rem] [:root[data-kit-room=page]_&]:p-8')}>
       <div className="flex flex-col items-center text-center max-w-sm">
         {icon && <Icon name={icon} className="w-12 h-12 mb-4 text-muted-foreground/60 stroke-[1.5]" />}
         <h3 className="text-base font-medium text-foreground">{title}</h3>
@@ -1280,10 +1387,51 @@ export function EmptyState({ icon, title, description, actions, compact = false 
   );
 }
 
+/**
+ * Something failed: the icon, what failed, why and what to do, and Try
+ * again. Laid out as the app's error fallback, with the icon drawn plain
+ * like the empty state's. Sized like EmptyState.
+ */
+export function ErrorState({ title, description, onRetry, retryLabel, actions, icon, compact = false }: {
+  /** What failed, e.g. "Couldn't load your boards". */
+  title: React.ReactNode;
+  /** Why, and how to fix it, e.g. "Trello didn't answer. Check the address in Settings." */
+  description?: React.ReactNode;
+  /** Shows Try again (or `retryLabel`). */
+  onRetry?: () => void;
+  retryLabel?: string;
+  /** More buttons after Try again, e.g. Open settings. */
+  actions?: React.ReactNode;
+  /** An app icon name instead of the alert circle. */
+  icon?: string;
+  compact?: boolean;
+}) {
+  return (
+    <div role="alert" className={cn('bk flex items-center justify-center', compact ? 'p-6' : 'p-6 [:root[data-kit-room=page]_&]:min-h-[18rem] [:root[data-kit-room=page]_&]:p-8')}>
+      <div className="flex flex-col items-center text-center max-w-md">
+        {icon ? <Icon name={icon} className="w-12 h-12 mb-4 text-destructive stroke-[1.5]" /> : <AlertCircle className="bk w-12 h-12 mb-4 text-destructive" stroke={1.5} aria-hidden="true" />}
+        <h3 className="text-base font-medium text-foreground">{title}</h3>
+        {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
+        {(onRetry || actions) && (
+          <div className="flex gap-2 flex-wrap justify-center mt-5">
+            {onRetry && (
+              <AppButton size="sm" onClick={onRetry} className="bk gap-1.5">
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                {retryLabel ?? kitString('try_again')}
+              </AppButton>
+            )}
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Sidebar sections ──────────────────────────────────────────
 
-/** A row in a sidebar section, like a folder row. */
-export function SidebarRow({ icon, label, detail, onClick, title, ariaLabel }: { icon?: string; label: React.ReactNode; detail?: React.ReactNode; onClick?: () => void; title?: string; /** What a click does, for screen readers. */ ariaLabel?: string }) {
+/** A row in a sidebar section, like a folder row. `leading` replaces the icon (a ColorDot, a small picture). */
+export function SidebarRow({ icon, leading, label, detail, onClick, title, ariaLabel }: { icon?: string; /** Drawn in the icon's place. */ leading?: React.ReactNode; label: React.ReactNode; detail?: React.ReactNode; onClick?: () => void; title?: string; /** What a click does, for screen readers. */ ariaLabel?: string }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
@@ -1295,7 +1443,7 @@ export function SidebarRow({ icon, label, detail, onClick, title, ariaLabel }: {
       // viewport can't tell, so the page passes the height in.
       style={{ paddingBlock: 'var(--density-sidebar-py)', minHeight: 'var(--touch-row-min-h, 0px)' }}
     >
-      {icon && <span className="flex items-center justify-center flex-shrink-0 w-4 h-4 text-muted-foreground"><Icon name={icon} /></span>}
+      {(leading || icon) && <span className="flex items-center justify-center flex-shrink-0 w-4 h-4 text-muted-foreground">{leading ?? <Icon name={icon} />}</span>}
       <span className="flex-1 min-w-0 truncate">{label}</span>
       {detail && <span className="flex-shrink-0 text-xs text-muted-foreground tabular-nums">{detail}</span>}
     </Tag>

@@ -15,7 +15,7 @@ import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type Regio
 import { privilegedFramePlace } from './frame-origin';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
-import { snapshotHostTheme, type ThemeSnapshot } from './host-theme';
+import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
 import { snapshotHostFeatures, watchHostFeatures } from './host-features';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
@@ -33,14 +33,17 @@ import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import type { DateLocale } from '@/stores/settings-state';
 import { thrownText } from '../error-message';
+import { sanitizeFloatingMenuMsg, type FloatingMenuHostMsg } from './floating-menu-sanitize';
 import type {
   SandboxToHost, HostToSandbox, InitMsg, InitPayload, StreamChunkMsg, StreamEndMsg, StreamProgressMsg, EventStreamMsg,
   FloatingDropdownOpenMsg, FloatingDropdownUpdateMsg, FloatingDropdownCloseMsg,
   FloatingDropdownSelectMsg, FloatingDropdownHighlightMsg, FloatingDropdownDismissMsg,
-  FloatingDropdownOption, FloatingDropdownRect,
+  FloatingDropdownOption, FloatingDropdownRect, FloatingMenuSelectMsg, FloatingMenuDismissMsg,
 } from './protocol';
 
 export type FloatingDropdownHostMsg = FloatingDropdownOpenMsg | FloatingDropdownUpdateMsg | FloatingDropdownCloseMsg;
+/** What a slot frame asks the host to draw for it: a Combobox list or a kit Menu. */
+export type FloatingHostMsg = FloatingDropdownHostMsg | FloatingMenuHostMsg;
 
 // ─── Floating dropdown messages ──────────────────────────────
 
@@ -224,7 +227,7 @@ export interface SlotOptions {
   /** Called whenever the sandbox reports a new content size (width only for inline slots). */
   onResize: (height: number, width?: number) => void;
   /** Called whenever the sandbox requests to open/update/close a floating dropdown. */
-  onFloatingDropdown?: (msg: FloatingDropdownHostMsg) => void;
+  onFloatingDropdown?: (msg: FloatingHostMsg) => void;
 }
 
 export interface InitDoneInfo {
@@ -308,7 +311,7 @@ function ensureThemeWatcher(): void {
     scheduled = true;
     requestAnimationFrame(() => { scheduled = false; pushThemeToFrames(); });
   });
-  themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+  themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', ...MIRRORED_ROOT_ATTRIBUTES] });
   themeWatcher.observe(document.head, { childList: true, subtree: true, characterData: true });
   // Breakpoint-dependent tokens (the touch row height) change with the
   // page width, which no mutation reports.
@@ -369,7 +372,7 @@ export class SandboxInstance {
     initPayload: InitPayload,
     hostContainer: HTMLElement,
     private slotResizeCb: ((height: number, width?: number) => void) | null,
-    private slotFloatingDropdownCb?: ((msg: FloatingDropdownHostMsg) => void) | null,
+    private slotFloatingDropdownCb?: ((msg: FloatingHostMsg) => void) | null,
   ) {
     this.pluginId = plugin.id;
     this.mode = initPayload.mode;
@@ -671,6 +674,14 @@ export class SandboxInstance {
         if (clean) this.slotFloatingDropdownCb?.(clean);
         return;
       }
+
+      case 'floating-menu-open':
+      case 'floating-menu-close': {
+        const frame = this.iframe.getBoundingClientRect();
+        const clean = sanitizeFloatingMenuMsg(msg, frame.width, frame.height);
+        if (clean) this.slotFloatingDropdownCb?.(clean);
+        return;
+      }
     }
   }
 
@@ -829,7 +840,7 @@ export class SandboxInstance {
     this.send({ type: 'props-update', props: encoded });
   }
 
-  sendFloatingDropdownEvent(msg: FloatingDropdownSelectMsg | FloatingDropdownHighlightMsg | FloatingDropdownDismissMsg): void {
+  sendFloatingDropdownEvent(msg: FloatingDropdownSelectMsg | FloatingDropdownHighlightMsg | FloatingDropdownDismissMsg | FloatingMenuSelectMsg | FloatingMenuDismissMsg): void {
     if (this.destroyed) return;
     this.send(msg);
   }

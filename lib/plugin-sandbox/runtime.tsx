@@ -28,9 +28,9 @@ import type {
   RegionalSnapshot,
 } from './protocol';
 import { BUNDLE_KEY_META, HOST_ORIGIN_META, TEST_HOST_MESSAGE } from './protocol';
-import { themeSnapshotToCSS, type ThemeSnapshot } from './host-theme';
+import { applyThemeAttributes, themeSnapshotToCSS, type ThemeSnapshot } from './host-theme';
 import { backgroundReactDom, backgroundUiKit } from './ui-kit/background-kit';
-import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent } from './ui-kit/floating-dropdown-bridge';
+import { initFloatingDropdownBridge, dispatchFloatingDropdownEvent, dispatchFloatingMenuEvent, initKitLinkOpener } from './ui-kit/floating-dropdown-bridge';
 import { interpolate, lookup, textDirection, type LocaleTables } from './plugin-i18n';
 import { isFillableSlot, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
 import { frameEscapeListener } from './frame-escape';
@@ -119,6 +119,8 @@ function applyLocale(locale: string, regional?: RegionalSnapshot): void {
       dateLocale: locale,
     };
   }
+  // The kit's date and time fields read these.
+  (globalThis as unknown as { __PLUGIN_REGIONAL__?: RegionalSnapshot }).__PLUGIN_REGIONAL__ = currentRegional;
   document.documentElement.lang = locale;
   // Slots sit inside an RTL page in Arabic, Hebrew and Persian; their own
   // document has to flip too.
@@ -361,6 +363,8 @@ function applyHostTheme(theme: ThemeSnapshot): void {
   }
   styleEl.textContent = themeSnapshotToCSS(theme);
   document.documentElement.classList.toggle('dark', theme.dark);
+  // Large targets, layout and motion, which the kit follows.
+  applyThemeAttributes(document.documentElement, theme);
 }
 
 function uid(): string {
@@ -1683,6 +1687,8 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   // Filling its panel: the document is as tall as the frame and the slot's
   // root takes all of it; the height is the panel's, so nothing is measured.
   const fill = payload.fill === true && isFillableSlot(payload.slot);
+  // A page or a filled panel has room: the kit's empty and error states take 18rem there.
+  document.documentElement.dataset.kitRoom = fill || payload.slot === 'app-page' ? 'page' : 'part';
   if (fill) {
     document.documentElement.style.height = '100%';
     document.body.style.height = '100%';
@@ -1971,6 +1977,14 @@ function handleHostMessage(ev: MessageEvent): void {
     case 'floating-dropdown-dismiss':
       dispatchFloatingDropdownEvent(msg.id, { type: 'dismiss' });
       break;
+
+    case 'floating-menu-select':
+      if (typeof msg.itemId === 'string') dispatchFloatingMenuEvent(msg.id, { type: 'select', itemId: msg.itemId });
+      break;
+
+    case 'floating-menu-dismiss':
+      dispatchFloatingMenuEvent(msg.id, { type: 'dismiss' });
+      break;
   }
 }
 
@@ -1993,6 +2007,8 @@ export function startSandboxRuntime(): () => void {
     (msg) => sendToHost(msg),
     () => !!parentWindow,
   );
+  // The kit's links open through the host, which checks them.
+  initKitLinkOpener((url) => { void callApi('ui.openExternalUrl', [url]).catch(() => {}); });
   window.addEventListener('message', handleHostMessage);
   for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onUserInput, { capture: true, passive: true });
   // Initial ping, targeted at the host origin so it can only land on the

@@ -3,9 +3,11 @@
 // live here, one table per app locale. kit-strings.test.ts checks that every
 // locale in locales/ has every key.
 
-type KitKey = 'remove' | 'remove_named' | 'clear' | 'clear_search' | 'open' | 'close';
+type BaseKey = 'remove' | 'remove_named' | 'clear' | 'clear_search' | 'open' | 'close';
+type PartKey = 'no_results' | 'loading' | 'try_again' | 'more' | 'send' | 'choose_file';
+export type KitKey = BaseKey | PartKey;
 
-export const KIT_STRINGS: Record<string, Record<KitKey, string>> = {
+const BASE_STRINGS: Record<string, Record<BaseKey, string>> = {
   en: { remove: 'Remove', remove_named: 'Remove {name}', clear: 'Clear', clear_search: 'Clear search', open: 'Open list', close: 'Close list' },
   de: { remove: 'Entfernen', remove_named: '{name} entfernen', clear: 'Leeren', clear_search: 'Suche leeren', open: 'Liste öffnen', close: 'Liste schließen' },
   el: { remove: 'Αφαίρεση', remove_named: 'Αφαίρεση {name}', clear: 'Εκκαθάριση', clear_search: 'Εκκαθάριση αναζήτησης', open: 'Άνοιγμα λίστας', close: 'Κλείσιμο λίστας' },
@@ -42,14 +44,66 @@ export const KIT_STRINGS: Record<string, Record<KitKey, string>> = {
   'zh-TW': { remove: '移除', remove_named: '移除 {name}', clear: '清除', clear_search: '清除搜尋', open: '開啟清單', close: '關閉清單' },
 };
 
+// The strings of the newer parts (Menu, ErrorState, ChatInput, FileButton). The
+// date fields' and colour picker's strings load with them (kit-strings-extra.ts).
+const PART_STRINGS: Record<string, Record<PartKey, string>> = {
+  en: { no_results: 'No results', loading: 'Loading', try_again: 'Try again', more: 'More', send: 'Send', choose_file: 'Choose file' },
+  de: { no_results: 'Keine Treffer', loading: 'Wird geladen', try_again: 'Erneut versuchen', more: 'Mehr', send: 'Senden', choose_file: 'Datei auswählen' },
+  el: { no_results: 'Κανένα αποτέλεσμα', loading: 'Φόρτωση', try_again: 'Δοκιμάστε ξανά', more: 'Περισσότερα', send: 'Αποστολή', choose_file: 'Επιλογή αρχείου' },
+  ar: { no_results: 'لا توجد نتائج', loading: 'جارٍ التحميل', try_again: 'أعد المحاولة', more: 'المزيد', send: 'إرسال', choose_file: 'اختيار ملف' },
+  ca: { no_results: 'Cap resultat', loading: 'S\'està carregant', try_again: 'Torna-ho a provar', more: 'Més', send: 'Envia', choose_file: 'Tria un fitxer' },
+  cs: { no_results: 'Žádné výsledky', loading: 'Načítání', try_again: 'Zkusit znovu', more: 'Další', send: 'Odeslat', choose_file: 'Vybrat soubor' },
+  da: { no_results: 'Ingen resultater', loading: 'Indlæser', try_again: 'Prøv igen', more: 'Mere', send: 'Send', choose_file: 'Vælg fil' },
+  es: { no_results: 'Sin resultados', loading: 'Cargando', try_again: 'Reintentar', more: 'Más', send: 'Enviar', choose_file: 'Elegir archivo' },
+  et: { no_results: 'Tulemusi pole', loading: 'Laadimine', try_again: 'Proovi uuesti', more: 'Rohkem', send: 'Saada', choose_file: 'Vali fail' },
+  fa: { no_results: 'نتیجه‌ای نیست', loading: 'در حال بارگذاری', try_again: 'دوباره تلاش کنید', more: 'بیشتر', send: 'ارسال', choose_file: 'انتخاب فایل' },
+  fr: { no_results: 'Aucun résultat', loading: 'Chargement', try_again: 'Réessayer', more: 'Plus', send: 'Envoyer', choose_file: 'Choisir un fichier' },
+  he: { no_results: 'אין תוצאות', loading: 'טוען', try_again: 'לנסות שוב', more: 'עוד', send: 'שליחה', choose_file: 'בחירת קובץ' },
+  hu: { no_results: 'Nincs találat', loading: 'Betöltés', try_again: 'Újrapróbálás', more: 'Továbbiak', send: 'Küldés', choose_file: 'Fájl kiválasztása' },
+  it: { no_results: 'Nessun risultato', loading: 'Caricamento', try_again: 'Riprova', more: 'Altro', send: 'Invia', choose_file: 'Scegli file' },
+  ja: { no_results: '結果なし', loading: '読み込み中', try_again: '再試行', more: 'その他', send: '送信', choose_file: 'ファイルを選択' },
+  ko: { no_results: '결과 없음', loading: '불러오는 중', try_again: '다시 시도', more: '더 보기', send: '보내기', choose_file: '파일 선택' },
+  lv: { no_results: 'Nav rezultātu', loading: 'Ielādē', try_again: 'Mēģināt vēlreiz', more: 'Vairāk', send: 'Sūtīt', choose_file: 'Izvēlēties failu' },
+  mn: { no_results: 'Илэрц алга', loading: 'Ачаалж байна', try_again: 'Дахин оролдох', more: 'Бусад', send: 'Илгээх', choose_file: 'Файл сонгох' },
+  nb: { no_results: 'Ingen treff', loading: 'Laster inn', try_again: 'Prøv igjen', more: 'Mer', send: 'Send', choose_file: 'Velg fil' },
+  nn: { no_results: 'Ingen treff', loading: 'Lastar inn', try_again: 'Prøv igjen', more: 'Meir', send: 'Send', choose_file: 'Vel fil' },
+  nl: { no_results: 'Geen resultaten', loading: 'Laden', try_again: 'Opnieuw proberen', more: 'Meer', send: 'Verzenden', choose_file: 'Bestand kiezen' },
+  pl: { no_results: 'Brak wyników', loading: 'Wczytywanie', try_again: 'Spróbuj ponownie', more: 'Więcej', send: 'Wyślij', choose_file: 'Wybierz plik' },
+  pt: { no_results: 'Sem resultados', loading: 'A carregar', try_again: 'Tentar novamente', more: 'Mais', send: 'Enviar', choose_file: 'Escolher ficheiro' },
+  ro: { no_results: 'Niciun rezultat', loading: 'Se încarcă', try_again: 'Încearcă din nou', more: 'Mai mult', send: 'Trimite', choose_file: 'Alege fișierul' },
+  ru: { no_results: 'Ничего не найдено', loading: 'Загрузка', try_again: 'Повторить', more: 'Ещё', send: 'Отправить', choose_file: 'Выбрать файл' },
+  sk: { no_results: 'Žiadne výsledky', loading: 'Načítava sa', try_again: 'Skúsiť znova', more: 'Viac', send: 'Odoslať', choose_file: 'Vybrať súbor' },
+  sl: { no_results: 'Ni zadetkov', loading: 'Nalaganje', try_again: 'Poskusi znova', more: 'Več', send: 'Pošlji', choose_file: 'Izberi datoteko' },
+  sv: { no_results: 'Inga resultat', loading: 'Läser in', try_again: 'Försök igen', more: 'Mer', send: 'Skicka', choose_file: 'Välj fil' },
+  th: { no_results: 'ไม่พบผลลัพธ์', loading: 'กำลังโหลด', try_again: 'ลองอีกครั้ง', more: 'เพิ่มเติม', send: 'ส่ง', choose_file: 'เลือกไฟล์' },
+  tr: { no_results: 'Sonuç yok', loading: 'Yükleniyor', try_again: 'Yeniden dene', more: 'Diğer', send: 'Gönder', choose_file: 'Dosya seç' },
+  uk: { no_results: 'Нічого не знайдено', loading: 'Завантаження', try_again: 'Спробувати ще раз', more: 'Ще', send: 'Надіслати', choose_file: 'Вибрати файл' },
+  vi: { no_results: 'Không có kết quả', loading: 'Đang tải', try_again: 'Thử lại', more: 'Thêm', send: 'Gửi', choose_file: 'Chọn tệp' },
+  zh: { no_results: '无结果', loading: '正在加载', try_again: '重试', more: '更多', send: '发送', choose_file: '选择文件' },
+  'zh-TW': { no_results: '無結果', loading: '正在載入', try_again: '重試', more: '更多', send: '傳送', choose_file: '選擇檔案' },
+};
+
+export const KIT_STRINGS: Record<string, Record<KitKey, string>> = Object.fromEntries(
+  Object.keys(BASE_STRINGS).map((locale) => [locale, { ...BASE_STRINGS[locale], ...PART_STRINGS[locale] }]),
+);
+
 /** The app language the runtime set (applyLocale in runtime.tsx), else English. */
-function kitLocale(): string {
+export function kitLocale(): string {
   return (globalThis as unknown as { __PLUGIN_LOCALE__?: string }).__PLUGIN_LOCALE__ || 'en';
 }
 
 /** A kit string in the app's language: the exact locale, then its language, then English. */
 export function kitString(key: KitKey, vars: Record<string, string> = {}): string {
-  const locale = kitLocale();
-  const table = KIT_STRINGS[locale] ?? KIT_STRINGS[locale.split('-')[0]] ?? KIT_STRINGS.en;
-  return (table[key] ?? KIT_STRINGS.en[key]).replace(/\{(\w+)\}/g, (m, name: string) => vars[name] ?? m);
+  return kitStringFor(kitLocale(), key, vars);
+}
+
+/** The same in a given locale: the host draws a few parts for the kit (the floating list) in the app's language. */
+export function kitStringFor(locale: string, key: KitKey, vars: Record<string, string> = {}): string {
+  return lookUp(KIT_STRINGS, locale, key, vars);
+}
+
+/** A string from a table of tables by locale: the exact locale, then its language, then English. */
+export function lookUp<K extends string>(tables: Record<string, Record<K, string>>, locale: string, key: K, vars: Record<string, string> = {}): string {
+  const table = tables[locale] ?? tables[locale.split('-')[0]] ?? tables.en;
+  return (table[key] ?? tables.en[key]).replace(/\{(\w+)\}/g, (m, name: string) => vars[name] ?? m);
 }
