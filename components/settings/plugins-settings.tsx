@@ -143,7 +143,7 @@ export function PluginsSettings() {
       description={demoMode ? t('description_demo') : uploadsAllowed ? t('description_uploads') : t('description')}
       action={uploadsAllowed ? (
         <>
-          <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()} disabled={installing}>
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => fileInput.current?.click()} disabled={installing}>
             {installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {t('install_button')}
           </Button>
@@ -214,7 +214,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{name}</span>
           {plugin.description && (
-            <span data-testid="plugin-description" className="mt-1 line-clamp-2 block text-xs text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></span>
+            <span data-testid="plugin-description" className="mt-1 line-clamp-2 text-xs text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></span>
           )}
           {/* The switch says on or off; only a problem or a hold gets words of its own. */}
           {plugin.status === 'error' || errorText ? (
