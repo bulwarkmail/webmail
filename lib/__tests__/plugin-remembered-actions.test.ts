@@ -21,6 +21,11 @@ import {
 } from '../plugin-sandbox/actions';
 import type { InstalledPlugin } from '../plugin-types';
 import { ACTIONS_PREFIX, forgetHostKeysOf } from '../plugin-sandbox/host-keys';
+import { clearPluginStorageForAccount, hostOnlyPluginKey } from '../plugin-sandbox/storage-scope';
+import { useAccountStore } from '@/stores/account-store';
+
+/** Where the actions of 'tasks' are kept for the account signed in (acc-1). */
+const KEY = hostOnlyPluginKey('tasks', 'acc-1', 'actions');
 
 const dispatch = vi.fn().mockResolvedValue(undefined);
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -38,6 +43,7 @@ async function firstStart(hash: string, surface: string, actions: Parameters<typ
 
 beforeEach(() => {
   localStorage.clear();
+  useAccountStore.setState({ activeAccountId: 'acc-1' });
   resetActions();
   dispatch.mockClear();
   setActionDispatcher(dispatch);
@@ -61,7 +67,7 @@ describe('remembered actions', () => {
     restoreRememberedActions('tasks', 'Tasks', 'h2');
 
     expect(labels('reader-actions')).toEqual([]);
-    expect(localStorage.getItem(ACTIONS_PREFIX + 'tasks')).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it("is replaced by the plugin's own list, and what it doesn't set again goes once it is up", async () => {
@@ -81,7 +87,7 @@ describe('remembered actions', () => {
     settleRememberedActions('tasks');
     expect(labels('top-bar-actions')).toEqual([]);
     await flush();
-    expect(JSON.parse(localStorage.getItem(ACTIONS_PREFIX + 'tasks')!).surfaces).toEqual({ 'reader-actions': [{ id: 'make', label: 'Create task' }] });
+    expect(JSON.parse(localStorage.getItem(KEY)!).surfaces).toEqual({ 'reader-actions': [{ id: 'make', label: 'Create task' }] });
   });
 
   it('waits for the plugin with actions whose look the plugin decides', async () => {
@@ -113,22 +119,53 @@ describe('remembered actions', () => {
     dropRememberedActions('tasks');
 
     expect(labels('reader-actions')).toEqual([]);
-    expect(localStorage.getItem(ACTIONS_PREFIX + 'tasks')).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it('are removed with the plugin', async () => {
     await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Make task' }]);
     forgetHostKeysOf('tasks');
-    expect(localStorage.getItem(ACTIONS_PREFIX + 'tasks')).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it('ignores a record that fails the checks', () => {
-    localStorage.setItem(ACTIONS_PREFIX + 'tasks', JSON.stringify({ hash: 'h1', surfaces: { 'reader-actions': [{ id: 'bad id!', label: 'X' }], 'not-a-surface': [{ id: 'a', label: 'A' }] } }));
+    localStorage.setItem(KEY, JSON.stringify({ hash: 'h1', surfaces: { 'reader-actions': [{ id: 'bad id!', label: 'X' }], 'not-a-surface': [{ id: 'a', label: 'A' }] } }));
 
     restoreRememberedActions('tasks', 'Tasks', 'h1');
 
     expect(labels('reader-actions')).toEqual([]);
     expect(labels('not-a-surface')).toEqual([]);
+  });
+});
+
+describe('remembered actions and accounts', () => {
+  it('are kept for the account signed in, and another account draws none of them', async () => {
+    await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Task for Anna Becker' }]);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    restoreRememberedActions('tasks', 'Tasks', 'h1');
+    expect(labels('reader-actions')).toEqual([]);
+  });
+
+  it('go when the account signs out', async () => {
+    await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Task for Anna Becker' }]);
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+    clearPluginStorageForAccount('acc-1');
+    expect(localStorage.getItem(KEY)).toBeNull();
+    restoreRememberedActions('tasks', 'Tasks', 'h1');
+    expect(labels('reader-actions')).toEqual([]);
+  });
+
+  it('are not kept while nobody is signed in', async () => {
+    useAccountStore.setState({ activeAccountId: null });
+    await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Make task' }]);
+    expect(Object.keys(localStorage).filter((k) => k.includes('actions'))).toEqual([]);
+  });
+
+  it('removes the record kept for everyone before', () => {
+    localStorage.setItem(ACTIONS_PREFIX + 'tasks', JSON.stringify({ hash: 'h1', surfaces: { 'reader-actions': [{ id: 'make', label: 'Task for Anna Becker' }] } }));
+    restoreRememberedActions('tasks', 'Tasks', 'h1');
+    expect(labels('reader-actions')).toEqual([]);
+    expect(localStorage.getItem(ACTIONS_PREFIX + 'tasks')).toBeNull();
   });
 });
 

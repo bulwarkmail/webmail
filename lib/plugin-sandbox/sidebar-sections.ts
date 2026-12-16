@@ -16,6 +16,7 @@ import { preloadIcons } from '@/components/icons/named';
 import { badgeText } from './actions';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
+import { readAccountRecord, writeAccountRecord } from './account-records';
 import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 
 export interface SidebarSectionRow {
@@ -169,18 +170,13 @@ function bundleOf(plugin: PluginKey): { hash: string } | { version: string } {
 }
 
 function remember(plugin: PluginKey, section: PluginSidebarSection | null): void {
-  try {
-    if (!section) localStorage.removeItem(SIDEBAR_ROWS_PREFIX + plugin.id);
-    else localStorage.setItem(SIDEBAR_ROWS_PREFIX + plugin.id, JSON.stringify({ ...bundleOf(plugin), section }));
-  } catch {
-    // Storage blocked or full: the next page load waits for the plugin.
-  }
+  writeAccountRecord(plugin.id, 'sidebar-rows', section ? JSON.stringify({ ...bundleOf(plugin), section }) : null);
 }
 
 /** The section this bundle of the plugin gave last time, checked again, or null. */
 export function rememberedSidebarSectionOf(plugin: PluginKey): PluginSidebarSection | null {
   try {
-    const raw = localStorage.getItem(SIDEBAR_ROWS_PREFIX + plugin.id);
+    const raw = readAccountRecord(plugin.id, 'sidebar-rows', SIDEBAR_ROWS_PREFIX + plugin.id);
     if (!raw) return null;
     const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; section?: unknown };
     const want = bundleOf(plugin);
@@ -258,6 +254,7 @@ export function clearSidebarSection(pluginId: string): void {
 /** The plugin was removed: its remembered section too. */
 export function forgetSidebarSection(pluginId: string): void {
   try { localStorage.removeItem(SIDEBAR_ROWS_PREFIX + pluginId); } catch { /* ignore */ }
+  writeAccountRecord(pluginId, 'sidebar-rows', null);
   if (sections.delete(pluginId)) changed();
 }
 

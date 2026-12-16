@@ -9,10 +9,13 @@ import { resetConfirmedGroups, useConfirmedGroups } from '@/lib/plugin-sandbox/a
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { resetActions, restoreRememberedActions, setActionDispatcher, setPluginActions, settleRememberedActions } from '@/lib/plugin-sandbox/actions';
+import { useAccountStore } from '@/stores/account-store';
 
 const dispatch = vi.fn().mockResolvedValue(undefined);
 
 beforeEach(() => {
+  // Remembered actions are kept for the account signed in.
+  useAccountStore.setState({ activeAccountId: 'acc-1' });
   resetActions();
   dispatch.mockClear();
   setActionDispatcher(dispatch);
