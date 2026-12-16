@@ -72,6 +72,40 @@ const tablerPerIcon = {
   },
 };
 
+// Slot frames always draw, so their runtime takes the renderer (React DOM and
+// the kit) in its own entry instead of importing it on demand: built apart,
+// the slot frame loads one entry and the few chunks it shares with what stays
+// lazy, where it used to load fourteen files (the runtime, its chunks, the
+// renderer's, and the bundle check's post-quantum code, which only frames on
+// the plugin origin use). Every file is a round trip in every frame: an
+// opaque origin never gets anything from the HTTP cache.
+// The kit's date fields, colour swatches and Markdown (17 kB) come with it:
+// kept lazy, they split React, the icons and the kit's helpers into eight
+// shared chunks the slot frame loaded anyway. The bundle check (post-quantum
+// code) and the all-icons chunk stay on demand.
+const EAGER_IN_SLOT = new Map([
+  [/[\\/]lib[\\/]plugin-sandbox[\\/]runtime\.tsx$/, ['./slot-renderer']],
+  [/[\\/]lib[\\/]plugin-sandbox[\\/]ui-kit[\\/]lazy\.tsx$/, ['./date-fields', './markdown', './color-swatches']],
+]);
+const eagerSlotRenderer = {
+  name: 'eager-slot-renderer',
+  setup(b) {
+    for (const [filter, specs] of EAGER_IN_SLOT) {
+      b.onLoad({ filter }, async (args) => {
+        let source = await readFile(args.path, 'utf8');
+        const head = [];
+        specs.forEach((spec, i) => {
+          const call = `import('${spec}')`;
+          if (!source.includes(call)) throw new Error(`${path.basename(args.path)} no longer loads ${spec} with ${call}`);
+          head.push(`import * as __eager${i} from '${spec}';`);
+          source = source.split(call).join(`Promise.resolve(__eager${i})`);
+        });
+        return { contents: `${head.join('\n')}\n${source}`, loader: 'tsx', resolveDir: path.dirname(args.path) };
+      });
+    }
+  },
+};
+
 /**
  * Build into `outdir` (emptied first). Resolves with the file names and
  * esbuild's metafile outputs.
@@ -84,8 +118,7 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
 
   // ES modules so the rarely used parts (every Tabler icon, for an icon name
   // the kit doesn't ship) stay in chunks that load on demand.
-  const js = await build({
-    entryPoints: { runtime: path.join(root, 'lib/plugin-sandbox/sandbox-entry.ts') },
+  const options = {
     bundle: true,
     splitting: true,
     format: 'esm',
@@ -100,15 +133,19 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
     define: { 'process.env.NODE_ENV': '"production"' },
     alias: { '@': root },
     loader: { '.css': 'empty' },
-    plugins: [tablerPerIcon],
     metafile: true,
     logLevel: 'warning',
-  });
+  };
+  const entry = path.join(root, 'lib/plugin-sandbox/sandbox-entry.ts');
+  const js = await build({ ...options, entryPoints: { runtime: entry }, plugins: [tablerPerIcon] });
+  const slotJs = await build({ ...options, entryPoints: { slot: entry }, entryNames: 'slot-[hash]', plugins: [eagerSlotRenderer, tablerPerIcon] });
   // esbuild names the module of every dynamic import an entry point too: the
   // document's script is the one built from sandbox-entry.ts.
-  const script = Object.entries(js.metafile.outputs)
+  const entryOf = (built) => Object.entries(built.metafile.outputs)
     .find(([, out]) => out.entryPoint && /(^|[\\/])lib[\\/]plugin-sandbox[\\/]sandbox-entry\.ts$/.test(out.entryPoint))?.[0];
-  if (!script) throw new Error('esbuild produced no entry chunk');
+  const script = entryOf(js);
+  const slotScript = entryOf(slotJs);
+  if (!script || !slotScript) throw new Error('esbuild produced no entry chunk');
 
   // The UI kit's styles, through the same Tailwind setup as the app's CSS.
   const cssPath = path.join(root, 'app/(sandbox)/plugin-kit.css');
@@ -118,7 +155,7 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
 
   // The chunks the script imports statically, so the document can fetch them
   // with it instead of after it has been parsed.
-  const outputs = new Map(Object.entries(js.metafile.outputs).map(([f, o]) => [path.basename(f), o]));
+  const outputs = new Map([...Object.entries(js.metafile.outputs), ...Object.entries(slotJs.metafile.outputs)].map(([f, o]) => [path.basename(f), o]));
   const closure = (name, into) => {
     for (const imp of outputs.get(name)?.imports ?? []) {
       const dep = path.basename(imp.path);
@@ -129,20 +166,14 @@ export async function buildPluginSandbox({ outdir = DEFAULT_OUTDIR, clean = true
     return into;
   };
   const preload = closure(path.basename(script), []);
-  // What the runtime imports on demand (React DOM and the UI kit), which a
-  // slot frame loads right away; the all-icons chunk is the kit's, not here.
-  const slotPreload = [];
-  for (const imp of outputs.get(path.basename(script))?.imports ?? []) {
-    if (imp.kind !== 'dynamic-import') continue;
-    for (const dep of [path.basename(imp.path), ...closure(path.basename(imp.path), [])]) {
-      if (!preload.includes(dep) && !slotPreload.includes(dep)) slotPreload.push(dep);
-    }
-  }
+  // A slot frame's own script and the chunks it imports statically.
+  const slotPreload = closure(path.basename(slotScript), []);
 
-  const manifest = { script: path.basename(script), style, preload, slotPreload };
+  const manifest = { script: path.basename(script), style, preload, slotScript: path.basename(slotScript), slotPreload };
   await writeFile(path.join(outdir, 'manifest.json'), `${JSON.stringify(manifest)}\n`);
-  const inputs = [...Object.keys(js.metafile.inputs).map((f) => path.resolve(root, f)), cssPath, path.join(root, 'app/theme-inline.css')];
-  return { ...manifest, outputs: js.metafile.outputs, css: css.css, inputs };
+  const inputs = [...new Set([...Object.keys(js.metafile.inputs), ...Object.keys(slotJs.metafile.inputs)])].map((f) => path.resolve(root, f));
+  inputs.push(cssPath, path.join(root, 'app/theme-inline.css'));
+  return { ...manifest, outputs: { ...js.metafile.outputs, ...slotJs.metafile.outputs }, css: css.css, inputs };
 }
 
 function report({ outputs, style, css }) {
