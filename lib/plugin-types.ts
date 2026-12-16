@@ -576,6 +576,12 @@ export interface CalendarEventView {
   utcEnd: string | null;
   isAllDay: boolean;
   location: string;
+  /**
+   * The event's meeting link as the app shows it: its meeting link field,
+   * else a known meeting service's link in its location or description; ''
+   * without one. What hasMeetingLink / notMeetingLink on event buttons match.
+   */
+  virtualLocation: string;
   status: string;
   /** Attendee addresses, organizer included. */
   participants: { name: string; email: string; role: string; status: string }[];

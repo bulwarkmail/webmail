@@ -17,6 +17,7 @@ import { attachmentExtras, cidAltTexts } from '@/lib/plugin-sandbox/assistant/b.
 import { htmlToPlainText } from '@/lib/html-to-text';
 import { mailLanguage } from '@/lib/mail-language';
 import { detectLanguage } from '@/lib/language-detect';
+import { findMeetingLink } from '@/lib/event-links';
 
 // Resolve a message's plain-text body from its JMAP body parts. Plugins that
 // translate or scan content need the real body, not just the short `preview`
@@ -128,6 +129,7 @@ export function eventToView(event: CalendarEvent): CalendarEventView {
     utcEnd: event.utcEnd,
     isAllDay: !!event.showWithoutTime,
     location,
+    virtualLocation: findMeetingLink(event)?.uri ?? '',
     status: event.status,
     participants: Object.values(event.participants || {}).map((p) => ({
       name: p.name || '',

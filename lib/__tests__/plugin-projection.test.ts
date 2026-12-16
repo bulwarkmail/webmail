@@ -39,6 +39,13 @@ describe('plugin projections', () => {
     expect(emailSummary({ ...row, sourceAccountId: undefined })).not.toHaveProperty('accountId');
   });
 
+  it("gives an event's meeting link as the app shows it, for event buttons that depend on it", () => {
+    const base = { id: 'e', uid: 'u', calendarIds: { c: true } };
+    expect(eventToView({ ...base, virtualLocations: { v: { uri: 'https://meet.example.com/standup' } } } as unknown as CalendarEvent).virtualLocation).toBe('https://meet.example.com/standup');
+    expect(eventToView({ ...base, locations: { l: { name: 'Online: https://meet.jit.si/standup' } } } as unknown as CalendarEvent).virtualLocation).toBe('https://meet.jit.si/standup');
+    expect(eventToView(base as unknown as CalendarEvent).virtualLocation).toBe('');
+  });
+
   it('marks recurring events and completed tasks', () => {
     expect(eventToView({ id: 'e', uid: 'u', calendarIds: { c: true }, recurrenceRules: [{ frequency: 'yearly' }] } as unknown as CalendarEvent).isRecurring).toBe(true);
     expect(taskToView({ id: 't', uid: 'u', calendarIds: {}, progress: 'completed' } as unknown as CalendarTask).isComplete).toBe(true);
