@@ -151,6 +151,16 @@ describe('usePluginStore', () => {
       expect(usePluginStore.getState().plugins).toHaveLength(0);
     });
 
+    it("withdraws the user's approval request for the package, not for an admin's plugin", async () => {
+      usePluginStore.setState({ plugins: [mockPlugin({ approvalHash: 'h1', approvalStatus: 'pending' }), mockPlugin({ id: 'admins', managed: true, approvalHash: 'h2' })] });
+      await usePluginStore.getState().uninstallPlugin('test-plugin');
+      await usePluginStore.getState().uninstallPlugin('admins');
+      const withdrawals = mocks.apiFetch.mock.calls
+        .filter(([url, init]) => String(url).startsWith('/api/plugin-approval-status') && (init as RequestInit | undefined)?.method === 'DELETE')
+        .map(([url]) => url);
+      expect(withdrawals).toEqual(['/api/plugin-approval-status?pluginId=test-plugin&bundleHash=h1']);
+    });
+
     it('no-op for unknown plugin', async () => {
       usePluginStore.setState({ plugins: [mockPlugin()] });
       await usePluginStore.getState().uninstallPlugin('unknown');

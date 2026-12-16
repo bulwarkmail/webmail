@@ -304,6 +304,8 @@ export const usePluginStore = create<PluginStoreState>()(
         // has its permissions; the hook's budget bounds the wait.
         await runtime?.runUninstallHook?.(id, 'user').catch(() => {});
         removePluginData(id);
+        // An approval request nobody decided on yet isn't wanted any more.
+        if (!plugin.managed) withdrawApprovalRequest(plugin);
         set(state => ({ plugins: state.plugins.filter(p => p.id !== id) }));
       },
 
@@ -1109,6 +1111,16 @@ async function checkServerApproval(pluginId: string, bundleHash: string): Promis
   } catch {
     return null;
   }
+}
+
+/**
+ * Take back this package's approval request; the server drops it only while
+ * it is pending and the request is this user's. Best effort.
+ */
+function withdrawApprovalRequest(plugin: InstalledPlugin): void {
+  if (!plugin.approvalHash) return;
+  const url = `/api/plugin-approval-status?pluginId=${encodeURIComponent(plugin.id)}&bundleHash=${encodeURIComponent(plugin.approvalHash)}`;
+  void Promise.resolve().then(() => apiFetch(url, { method: 'DELETE' })).catch(() => {});
 }
 
 /**

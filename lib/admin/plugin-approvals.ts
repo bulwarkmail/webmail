@@ -317,4 +317,24 @@ export async function revokeApproval(pluginId: string, bundleHash: string): Prom
   if (removed) await deleteApprovalBundle(pluginId, bundleHash);
 }
 
+/**
+ * The user who asked removed the plugin before an admin decided: the request
+ * goes. Only a pending one, and only the requester's own. A decision stays:
+ * an approval is for the package, which others may run, and a denial keeps
+ * the same package from being asked for again. Says whether one went.
+ */
+export async function withdrawApproval(pluginId: string, bundleHash: string, requestedBy: string): Promise<boolean> {
+  const entry = findEntry(await ensureLoaded(), pluginId, bundleHash);
+  if (!entry || entry.status !== 'pending' || entry.requestedBy !== requestedBy) return false;
+  assertWritable('withdraw plugin approval');
+  const removed = await changeStored((file) => {
+    const idx = file.entries.findIndex(e => e.pluginId === pluginId && e.bundleHash === bundleHash && e.status === 'pending' && e.requestedBy === requestedBy);
+    if (idx < 0) return false;
+    file.entries.splice(idx, 1);
+    return true;
+  });
+  if (removed) await deleteApprovalBundle(pluginId, bundleHash);
+  return removed;
+}
+
 export class ApprovalLimitError extends Error {}

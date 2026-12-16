@@ -12,6 +12,7 @@ import {
   getApprovalStatus,
   requestApproval,
   saveApprovalBundle,
+  withdrawApproval,
   type ApprovalEntry,
 } from '@/lib/admin/plugin-approvals';
 import { ExtensionPackageError, packageHash, readPluginPackage } from '@/lib/extension-package';
@@ -29,6 +30,9 @@ import { internalServerError } from '@/lib/api/responses';
  * POST same path with the plugin ZIP as multipart `file` creates a pending
  * approval entry (or returns the existing one) for the package hash the
  * server computes, and keeps the ZIP for the admin to review.
+ *
+ * DELETE same path with ?pluginId=X&bundleHash=Y withdraws the caller's own
+ * pending request: they removed the plugin before an admin decided.
  */
 
 async function resolveUsername(): Promise<string | null> {
@@ -153,5 +157,25 @@ export async function POST(request: NextRequest) {
     const unavailable = storeUnavailableResponse(err);
     if (unavailable) return unavailable;
     return internalServerError('plugin-approval-status POST', err);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const crossOrigin = rejectCrossOriginRequest(request);
+  if (crossOrigin) return crossOrigin;
+  try {
+    const username = await resolveUsername();
+    if (!username) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+    const pluginId = request.nextUrl.searchParams.get('pluginId');
+    const bundleHash = request.nextUrl.searchParams.get('bundleHash');
+    if (!isApprovalPluginId(pluginId) || !isApprovalBundleHash(bundleHash)) {
+      return NextResponse.json({ error: 'invalid pluginId or bundleHash' }, { status: 400 });
+    }
+    const withdrawn = await withdrawApproval(pluginId, bundleHash, username);
+    return NextResponse.json({ withdrawn }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (err) {
+    const unavailable = storeUnavailableResponse(err);
+    if (unavailable) return unavailable;
+    return internalServerError('plugin-approval-status DELETE', err);
   }
 }

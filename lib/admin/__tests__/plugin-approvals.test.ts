@@ -30,3 +30,19 @@ describe('plugin approval requests', () => {
     expect(onDisk.entries).toHaveLength(8);
   });
 });
+
+describe('withdrawing an approval request', () => {
+  it("drops only the requester's own pending request, never a decision", async () => {
+    const { requestApproval, decideApproval, withdrawApproval, getApprovalStatus } = await import('../plugin-approvals');
+    await requestApproval('withdrawn-one', 'a'.repeat(64), { name: 'W' }, 'alice@example.org');
+    await requestApproval('decided-one', 'b'.repeat(64), { name: 'D' }, 'alice@example.org');
+    await decideApproval('decided-one', 'b'.repeat(64), 'approved', 'admin');
+
+    expect(await withdrawApproval('withdrawn-one', 'a'.repeat(64), 'bob@example.org')).toBe(false);
+    expect((await getApprovalStatus('withdrawn-one', 'a'.repeat(64))).status).toBe('pending');
+    expect(await withdrawApproval('withdrawn-one', 'a'.repeat(64), 'alice@example.org')).toBe(true);
+    expect((await getApprovalStatus('withdrawn-one', 'a'.repeat(64))).status).toBe('not-requested');
+    expect(await withdrawApproval('decided-one', 'b'.repeat(64), 'alice@example.org')).toBe(false);
+    expect((await getApprovalStatus('decided-one', 'b'.repeat(64))).status).toBe('approved');
+  });
+});
