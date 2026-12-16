@@ -149,7 +149,7 @@ export interface InitDoneMsg {
   /** Hook names the plugin registered. The host installs proxy handlers. */
   hooks: string[];
   /** Slots the plugin claims. Used by the host to know when a slot is offered. `fill`: a panel slot that fills its panel (see slot-layout.ts). */
-  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean }>;
+  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean; placeholderHeight?: number }>;
   /**
    * Keyboard shortcuts the plugin declares. The host installs a global
    * keydown listener that dispatches to the `shortcut:<id>` hook when the
@@ -214,6 +214,9 @@ export interface SlotResizeMsg {
  * frame never reach the host, so a plugin dialog would not close on it.
  */
 export interface FrameEscapeMsg { type: 'frame-escape'; }
+
+/** The plugin's slot component threw while rendering; the frame draws nothing. */
+export interface SlotErrorMsg { type: 'slot-error'; error: string; }
 
 export interface SlotShouldShowResultMsg {
   type: 'slot-should-show-result';
@@ -322,6 +325,7 @@ export type SandboxToHost =
   | HookResultMsg
   | SlotResizeMsg
   | FrameEscapeMsg
+  | SlotErrorMsg
   | ThemeAppliedMsg
   | SlotShouldShowResultMsg
   | FloatingDropdownOpenMsg

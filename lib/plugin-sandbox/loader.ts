@@ -28,7 +28,8 @@ import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
-import { isFillableSlot } from './slot-layout';
+import { clampSlotHeight, isFillableSlot, isInlineSlot } from './slot-layout';
+import { forgetSlotHeights } from './slot-heights';
 import { clearPluginActions, setActionDispatcher } from './actions';
 import { clearPluginCheckers, setCheckerDispatcher } from './checkers';
 import { clearDayLabels } from './day-labels';
@@ -186,9 +187,10 @@ function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['sl
   }
 }
 
-/** Forget a plugin's remembered slots (it was removed). */
+/** Forget a plugin's remembered slots and their heights (it was removed). */
 export function forgetSlotOffers(pluginId: string): void {
   try { localStorage.removeItem(SLOT_CACHE_PREFIX + pluginId); } catch { /* ignore */ }
+  forgetSlotHeights(pluginId);
 }
 
 /**
@@ -216,12 +218,15 @@ function permittedOffers(plugin: InstalledPlugin, slots: InitDoneInfo['slots'], 
     if (offer.fill === true && !fill && warn) {
       console.warn(`[plugin-sandbox] Plugin "${plugin.id}": slot "${offer.name}" can't fill its panel; it grows with its content`);
     }
+    // A frame that fills its panel has the panel's height; elsewhere at most the slot's limit.
+    const placeholder = fill || isInlineSlot(offer.name) ? null : clampSlotHeight(offer.placeholderHeight, offer.name);
     out.push({
       name: offer.name,
       order: typeof offer.order === 'number' && Number.isFinite(offer.order) ? offer.order : 100,
       hasShouldShow: offer.hasShouldShow === true,
       ...(fill ? { fill: true } : {}),
       ...(offer.startFolded === true ? { startFolded: true } : {}),
+      ...(placeholder ? { placeholderHeight: placeholder } : {}),
     });
   }
   return out;
@@ -267,7 +272,10 @@ export function loadSandboxedPlugin(plugin: InstalledPlugin): Promise<void> {
     startsCancelled.delete(plugin.id);
     return pending;
   }
-  if (getActive(plugin.id)) return Promise.resolve();
+  const existing = getActive(plugin.id);
+  if (existing && !existing.failed) return Promise.resolve();
+  // Failed last time: its slots only said so. Start it again.
+  if (existing) deregisterActive(plugin.id);
   const run = startSandboxedPlugin(plugin).finally(() => {
     loading.delete(plugin.id);
     startsCancelled.delete(plugin.id);
@@ -349,7 +357,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
-      registerActive({ plugin, code, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
+      registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
     }
 
     // Wait for the background runtime to evaluate the bundle, register hooks,
@@ -428,6 +436,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     registerActive({
       plugin,
       code,
+      bundleHash: hash,
       codeSignatures,
       tier,
       background: bg,
@@ -453,7 +462,8 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       return;
     }
     // Offered from the last start: take the slots back down.
-    if (background && getActive(plugin.id)?.background === background) deregisterActive(plugin.id);
+    const shown = background && getActive(plugin.id)?.background === background ? getActive(plugin.id) : undefined;
+    if (shown) deregisterActive(plugin.id);
     // A busy machine can take longer than the limit to boot a frame, and the
     // plugin then stayed off until the next page load: its pages and buttons
     // missing. One more go; plugins start in parallel, so a plugin that
@@ -471,6 +481,9 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     if (background) {
       try { background.destroy(); } catch { /* ignore */ }
     }
+    // Its slots from the last start don't vanish without a word: each draws
+    // a line saying the plugin could not be shown (plugin-iframe-slot.tsx).
+    if (shown) registerActive({ ...shown, hookDisposables: [], failed: msg });
   }
 }
 

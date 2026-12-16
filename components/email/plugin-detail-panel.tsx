@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginPanelToggle, panelLabelOf, panelShortcutOf } from "@/components/plugins/app-side-panel";
 import { ResizeHandle } from "@/components/layout/resize-handle";
+import { useFrameEscape } from "@/components/plugins/use-frame-escape";
 
 /** The panel's width, as its handle keeps it. */
 const DETAIL_SIDEBAR_WIDTH_FORMAT = widthFormat(200, 500);
@@ -74,8 +75,15 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
   // The one button that shows and hides the plugin side panel, at the end of
   // the toolbar row in every state of the reader (message, loading, none, scheduled).
   // The same button as in the other views' side panels (app-side-panel.tsx).
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  // Escape in the panel's frame: the panel folds and the focus goes to this button.
+  const close = () => {
+    setDetailSidebarCollapsed(true);
+    setDetailSidebarForcedOpen(false);
+    requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
+  };
   const toggle = hasDetailSidebar && !isMobile ? (
-    <PluginPanelToggle open={!sidebarCollapsed} onClick={toggleDetailSidebar} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
+    <PluginPanelToggle open={!sidebarCollapsed} onClick={toggleDetailSidebar} buttonRef={toggleRef} className={cn(mvViewer && "order-10")} shortcut={panelShortcutOf(detailSlots.map((o) => o.pluginId))} />
   ) : null;
   useEffect(() => onPanelRequest((request) => {
     if (request.slot !== 'email-detail-sidebar') return null;
@@ -107,6 +115,7 @@ export function usePluginDetailPanel({ isMobile, mvViewer, viewerRootEl }: Plugi
     setWidth: setDetailSidebarWidth,
     widthRef: detailSidebarWidthRef,
     viewerWidth,
+    close,
   };
 }
 
@@ -125,6 +134,8 @@ export function PluginDetailPanel({ panel, extraProps, label }: {
     width: detailSidebarWidth, setWidth: setDetailSidebarWidth, widthRef: detailSidebarWidthRef, viewerWidth,
   } = panel;
   const pluginDetailProps = extraProps;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFrameEscape(panelRef, panel.close);
   return (
     <div className="contents" data-reader-side-panel="">
       {!sidebarCollapsed && (
@@ -145,6 +156,7 @@ export function PluginDetailPanel({ panel, extraProps, label }: {
             />
           )}
           <div
+            ref={panelRef}
             role="complementary"
             aria-label={panelLabelOf(detailSlots.map((o) => o.pluginId), label)}
             data-plugin-detail-panel={sidebarOverlay ? 'overlay' : 'docked'}

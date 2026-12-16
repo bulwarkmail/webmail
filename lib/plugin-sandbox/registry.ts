@@ -19,12 +19,19 @@ export interface SlotOffer {
   fill?: boolean;
   /** The panel starts folded until the user or the plugin opens it (panel slots only). */
   startFolded?: boolean;
+  /**
+   * The height the host keeps for the frame until it has drawn, when it has
+   * never been drawn on this device (`slots[name].placeholderHeight`).
+   */
+  placeholderHeight?: number;
 }
 
 export interface ActivePlugin {
   plugin: InstalledPlugin;
   /** Verified bundle source. Reused when spinning up slot iframes. */
   code: string;
+  /** SHA-256 of `code`: what the host remembers about the plugin's frames is kept per bundle. */
+  bundleHash?: string;
   /** For a privileged frame on the plugin origin (protocol.ts). */
   codeSignatures?: BundleSignature[];
   /** Resolved execution tier. Slot iframes must use the SAME tier as the
@@ -33,6 +40,12 @@ export interface ActivePlugin {
   background: SandboxInstance;
   slotOffers: SlotOffer[];
   hookDisposables: Disposable[];
+  /**
+   * The plugin failed to start (why). Its slots from the last start stay, and
+   * each draws a line saying the plugin could not be shown, instead of
+   * vanishing without a word. Its background frame is gone.
+   */
+  failed?: string;
 }
 
 export interface ResolvedSlotOffer {
@@ -41,6 +54,8 @@ export interface ResolvedSlotOffer {
   hasShouldShow: boolean;
   fill?: boolean;
   startFolded?: boolean;
+  /** The plugin failed to start (ActivePlugin.failed). */
+  failed?: boolean;
 }
 
 const active = new Map<string, ActivePlugin>();
@@ -92,7 +107,7 @@ export function offersForSlot(slot: SlotName): readonly ResolvedSlotOffer[] {
     if (!offersNow(entry.plugin.id, slot)) continue;
     for (const offer of entry.slotOffers) {
       if (offer.name === slot) {
-        out.push({ pluginId: entry.plugin.id, order: offer.order, hasShouldShow: offer.hasShouldShow, ...(offer.fill ? { fill: true } : {}), ...(offer.startFolded ? { startFolded: true } : {}) });
+        out.push({ pluginId: entry.plugin.id, order: offer.order, hasShouldShow: offer.hasShouldShow, ...(offer.fill ? { fill: true } : {}), ...(offer.startFolded ? { startFolded: true } : {}), ...(entry.failed ? { failed: true } : {}) });
       }
     }
   }

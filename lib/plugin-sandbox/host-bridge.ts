@@ -13,6 +13,7 @@ import { closeEventStreamsOf } from './event-streams';
 import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
+import { FRAME_ESCAPE_EVENT } from './frame-escape';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
@@ -230,11 +231,13 @@ export interface SlotOptions {
   onResize: (height: number, width?: number) => void;
   /** Called whenever the sandbox requests to open/update/close a floating dropdown. */
   onFloatingDropdown?: (msg: FloatingHostMsg) => void;
+  /** The plugin's slot component threw while rendering; the frame shows nothing. */
+  onSlotError?: (error: string) => void;
 }
 
 export interface InitDoneInfo {
   hooks: string[];
-  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean }>;
+  slots: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean; placeholderHeight?: number }>;
   shortcuts: Array<{ id: string; keys: string; label: string; category?: string }>;
 }
 
@@ -375,6 +378,7 @@ export class SandboxInstance {
     hostContainer: HTMLElement,
     private slotResizeCb: ((height: number, width?: number) => void) | null,
     private slotFloatingDropdownCb?: ((msg: FloatingHostMsg) => void) | null,
+    private slotErrorCb?: ((error: string) => void) | null,
   ) {
     this.pluginId = plugin.id;
     this.mode = initPayload.mode;
@@ -430,6 +434,10 @@ export class SandboxInstance {
       ? 'clipboard-write; publickey-credentials-get; publickey-credentials-create'
       : 'clipboard-write');
     this.iframe.title = `plugin-${plugin.id}-${initPayload.mode}`;
+    // Which plugin and slot, for tests and tools: a slot frame's title is its
+    // name for screen readers, set by the page in the user's language.
+    this.iframe.dataset.pluginFrame = plugin.id;
+    this.iframe.dataset.pluginFrameSlot = initPayload.mode === 'slot' ? initPayload.slot : 'background';
     this.iframe.style.border = 'none';
     // The frame's document declares the theme's color-scheme (themeSnapshotToCSS).
     // When the iframe element's own color-scheme differs, the browser paints
@@ -577,6 +585,12 @@ export class SandboxInstance {
         this.resolveInit({ hooks: msg.hooks, slots: msg.slots, shortcuts: msg.shortcuts ?? [] });
         return;
 
+      case 'slot-error':
+        if (this.mode !== 'slot') return;
+        console.error(`[plugin-sandbox] "${this.pluginId}" slot "${this.slot}" failed to render: ${typeof msg.error === 'string' ? msg.error.slice(0, 500) : ''}`);
+        this.slotErrorCb?.(typeof msg.error === 'string' ? msg.error.slice(0, 500) : '');
+        return;
+
       case 'theme-applied':
         if (this.mode === 'slot') this.iframe.style.colorScheme = msg.dark === true ? 'dark' : 'light';
         return;
@@ -641,10 +655,14 @@ export class SandboxInstance {
       }
 
       case 'frame-escape': {
-        // Only for a dialog's own frame: elsewhere Escape in a frame means
-        // nothing to the host, and shouldn't close the message around it.
+        if (this.mode !== 'slot') return;
+        // A dialog's own frame: the dialog closes as on Escape anywhere in it.
+        // Elsewhere it is no key for the page (it would close the message
+        // around the frame); a panel the frame is in closes on its own event.
         if (this.iframe.closest('[data-plugin-dialog], [data-plugin-dialog-popover]')) {
           this.iframe.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        } else {
+          this.iframe.dispatchEvent(new CustomEvent(FRAME_ESCAPE_EVENT, { bubbles: true, cancelable: true }));
         }
         return;
       }
@@ -740,8 +758,13 @@ export class SandboxInstance {
       return this.initPromise.then(() => this.evaluateShouldShow(slot, context), () => false);
     }
     const id = uid();
-    const p = new Promise<boolean>((resolve) => {
-      this.pendingShouldShow.set(id, resolve);
+    const p = new Promise<boolean>((resolve, reject) => {
+      // A frame that never answers (busy, hung) would leave the slot waiting
+      // and its entry here for ever.
+      const timer = setTimeout(() => {
+        if (this.pendingShouldShow.delete(id)) reject(new ShouldShowTimeoutError(`"${this.pluginId}" did not answer shouldShow for "${slot}"`));
+      }, SHOULD_SHOW_ANSWER_MS);
+      this.pendingShouldShow.set(id, (show) => { clearTimeout(timer); resolve(show); });
     });
     // shouldShow only decides; it gets the data, not the host callbacks.
     // Functions can't be posted at all - sending them threw and took the
@@ -774,12 +797,17 @@ export class SandboxInstance {
 
   setLocale(locale: string, regional?: RegionalSnapshot): void {
     if (this.destroyed) return;
-    this.send({
-      type: 'locale-change',
-      locale,
-      regional: regional ?? snapshotRegionalSettings(locale),
-      locales: tablesFor(this.plugin.locales, locale),
-    });
+    const next = regional ?? snapshotRegionalSettings(locale);
+    const locales = tablesFor(this.plugin.locales, locale);
+    // Before init the frame is not listening yet and the message was lost:
+    // a frame started during the change booted in the old language.
+    if (this.pendingInit) {
+      this.pendingInit.locale = locale;
+      this.pendingInit.regional = next;
+      this.pendingInit.manifest.locales = locales;
+      return;
+    }
+    this.send({ type: 'locale-change', locale, regional: next, locales });
   }
 
   /** "No downloads" turned on or off: the frame's runtime refuses saving pictures, or stops. */
@@ -827,6 +855,11 @@ export class SandboxInstance {
   /** Push the plugin's current settings (see effectiveSettings). */
   setSettings(settings: Record<string, unknown>): void {
     if (this.destroyed) return;
+    // Before init: the frame boots with them (a message now would be lost).
+    if (this.pendingInit) {
+      this.pendingInit.manifest.settings = settings;
+      return;
+    }
     this.send({ type: 'settings-change', settings });
   }
 
@@ -913,6 +946,11 @@ function warnDevSandboxOnce(): void {
     + 'They can reach the whole app here; test isolation against a production build.');
 }
 
+/** How long the background frame has to answer whether a slot shows, once it has started. */
+export const SHOULD_SHOW_ANSWER_MS = 5000;
+
+export class ShouldShowTimeoutError extends Error { readonly code = 'should-show-timeout'; }
+
 /** How long the host waits for a hook answer; longer than any bus budget. */
 const HOOK_INVOKE_TTL_MS = 11 * 60_000;
 /** How long a frame on the plugin origin has, after its document loaded, to say it is ready. */
@@ -975,5 +1013,5 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
     hostFeatures: snapshotHostFeatures(opts.plugin),
     noDownloads: getStrictestDevices().noDownloads,
   };
-  return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown);
+  return new SandboxInstance(opts.plugin, payload, opts.hostContainer, opts.onResize, opts.onFloatingDropdown, opts.onSlotError);
 }

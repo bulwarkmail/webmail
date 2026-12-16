@@ -37,7 +37,8 @@ vi.mock('../plugin-sandbox/shortcuts', () => ({
   registerShortcuts: (...args: unknown[]) => mocks.registerShortcuts(...args),
 }));
 
-import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor, setSandboxLocale } from '../plugin-sandbox/loader';
+import { forgetSlotOffers, loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor, setSandboxLocale } from '../plugin-sandbox/loader';
+import { rememberSlotSize } from '../plugin-sandbox/slot-heights';
 import { get as getActive, offersForSlot } from '../plugin-sandbox/registry';
 
 const CODE = 'export default { activate() {} }';
@@ -551,7 +552,7 @@ describe('slots remembered from the last start', () => {
     await load;
   });
 
-  it('takes them down when the plugin fails to start', async () => {
+  it('keeps them as failed when the plugin fails to start, so each says so instead of vanishing', async () => {
     localStorage.setItem('plugin-slot-offers:managed-plugin', JSON.stringify({ hash: HASH, slots: OFFERS }));
     const { fail } = startingBackground();
     const load = loadSandboxedPlugin(plugin(perms));
@@ -559,9 +560,25 @@ describe('slots remembered from the last start', () => {
 
     fail(new Error('boom'));
     await load;
-    expect(offersForSlot('sidebar-section')).toEqual([]);
-    expect(getActive('managed-plugin')).toBeUndefined();
+    expect(offersForSlot('sidebar-section')).toEqual([{ pluginId: 'managed-plugin', order: 100, hasShouldShow: false, failed: true }]);
+    expect(getActive('managed-plugin')?.failed).toBe('boom');
     expect(lastStatus()).toMatchObject({ status: 'error' });
+
+    // Turned on again (or the page asks again): a fresh start, not the failed entry.
+    mocks.createBackgroundInstance.mockImplementation(() => ({ ...fakeBackground(), initPromise: Promise.resolve({ hooks: [], slots: OFFERS, shortcuts: [] }) }));
+    await loadSandboxedPlugin(plugin(perms));
+    expect(getActive('managed-plugin')?.failed).toBeUndefined();
+    expect(offersForSlot('sidebar-section')).toEqual([{ pluginId: 'managed-plugin', order: 100, hasShouldShow: false }]);
+    unloadSandboxedPlugin('managed-plugin');
+  });
+
+  it('offers nothing when a plugin with no slots from before fails to start', async () => {
+    const { fail } = startingBackground();
+    const load = loadSandboxedPlugin(plugin(perms));
+    await new Promise((r) => setTimeout(r, 20));
+    fail(new Error('boom'));
+    await load;
+    expect(getActive('managed-plugin')).toBeUndefined();
   });
 
   it('is not marked failed when it was turned off while starting', async () => {
@@ -575,5 +592,33 @@ describe('slots remembered from the last start', () => {
     fail(new Error('sandbox destroyed'));
     await load;
     expect(lastStatus()).toMatchObject({ status: 'disabled' });
+  });
+});
+
+describe('frame heights', () => {
+  const perms = { permissions: ['ui:email-banner', 'ui:side-panel'], grantedPermissions: ['ui:email-banner', 'ui:side-panel'] } as Partial<InstalledPlugin>;
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.getCode.mockResolvedValue(CODE);
+  });
+
+  it('keeps the height a plugin declares for the first run of a slot, within the limit of the slot, with the bundle it came from', async () => {
+    mocks.createBackgroundInstance.mockImplementation(() => ({ ...fakeBackground(), initPromise: Promise.resolve({ hooks: [], shortcuts: [], slots: [
+      { name: 'email-banner', hasShouldShow: false, order: 100, placeholderHeight: 9000 },
+      { name: 'side-panel', hasShouldShow: false, order: 100, fill: true, placeholderHeight: 300 },
+    ] }) }));
+    await loadSandboxedPlugin(plugin(perms));
+    const entry = getActive('managed-plugin')!;
+    expect(entry.bundleHash).toBe(HASH);
+    expect(entry.slotOffers.find((o) => o.name === 'email-banner')?.placeholderHeight).toBe(400);
+    // A frame that fills its panel has the panel's height.
+    expect(entry.slotOffers.find((o) => o.name === 'side-panel')?.placeholderHeight).toBeUndefined();
+    unloadSandboxedPlugin('managed-plugin');
+  });
+
+  it('forgets the remembered heights with the remembered slots when the plugin is removed', () => {
+    rememberSlotSize('managed-plugin', HASH, 'email-banner', 'desktop', { height: 40 });
+    forgetSlotOffers('managed-plugin');
+    expect(localStorage.getItem('plugin-slot-heights:managed-plugin')).toBeNull();
   });
 });
