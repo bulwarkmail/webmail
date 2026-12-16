@@ -536,6 +536,7 @@ export function EmailContextMenu({
         <ContextMenuHeader>{t("items_selected", { count: selectedCount })}</ContextMenuHeader>
         {renderEntries(selectionLists.top, "", true)}
         {moreMenu(selectionLists.more, true)}
+        {extraEntries}
       </>
     );
   } else if (rowMenu) {

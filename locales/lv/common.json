@@ -7548,6 +7548,10 @@
       "error_save": "Neizdevās saglabāt: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Spraudņu darbības",
+    "not_ready": "{name} vēl nav gatavs. Mēģiniet vēlreiz pēc brīža."
+  },
   "send_guards": {
     "not_running": "Nav nosūtīts. Jūsu organizācijas pieprasītā pārbaude pašlaik nedarbojas. Mēģiniet vēlreiz pēc brīža.",
     "stopped_working": "Nav nosūtīts. Jūsu organizācijas pieprasītā pārbaude vairs nedarbojas. Pārlādējiet lapu. Ja tas nepalīdz, sazinieties ar administratoru."

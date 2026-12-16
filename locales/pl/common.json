@@ -7548,6 +7548,10 @@
       "error_save": "Nie udało się zapisać: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Akcje wtyczek",
+    "not_ready": "{name} nie jest jeszcze gotowy. Spróbuj ponownie za chwilę."
+  },
   "send_guards": {
     "not_running": "Nie wysłano. Kontrola wymagana przez Twoją organizację nie działa. Spróbuj ponownie za chwilę.",
     "stopped_working": "Nie wysłano. Kontrola wymagana przez Twoją organizację przestała działać. Odśwież stronę. Jeśli to nie pomoże, zgłoś to administratorowi."

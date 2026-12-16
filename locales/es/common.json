@@ -7548,6 +7548,10 @@
       "error_save": "No se pudo guardar: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Acciones de complementos",
+    "not_ready": "{name} aún no está listo. Inténtalo de nuevo en un momento."
+  },
   "send_guards": {
     "not_running": "No enviado. Una comprobación que exige tu organización no está en marcha. Vuelve a intentarlo en un momento.",
     "stopped_working": "No enviado. Una comprobación que exige tu organización ha dejado de funcionar. Vuelve a cargar la página. Si no se soluciona, avisa al administrador."

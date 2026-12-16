@@ -7563,6 +7563,10 @@
       "error_save": "Det gick inte att spara: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Tilläggsåtgärder",
+    "not_ready": "{name} är inte redo än. Försök igen om en stund."
+  },
   "send_guards": {
     "not_running": "Inte skickat. En kontroll som din organisation kräver körs inte. Försök igen om en stund.",
     "stopped_working": "Inte skickat. En kontroll som din organisation kräver har slutat fungera. Läs in sidan igen. Om det inte hjälper, kontakta din administratör."

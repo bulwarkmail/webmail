@@ -7548,6 +7548,10 @@
       "error_save": "Speichern fehlgeschlagen: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Plugin-Aktionen",
+    "not_ready": "{name} ist noch nicht bereit. Versuchen Sie es gleich noch einmal."
+  },
   "send_guards": {
     "not_running": "Nicht gesendet. Eine Prüfung, die Ihre Organisation vorschreibt, läuft gerade nicht. Versuchen Sie es gleich noch einmal.",
     "stopped_working": "Nicht gesendet. Eine Prüfung, die Ihre Organisation vorschreibt, funktioniert nicht mehr. Laden Sie die Seite neu. Wenn das nicht hilft, wenden Sie sich an Ihre Administration."

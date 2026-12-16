@@ -7548,6 +7548,10 @@
       "error_save": "Não foi possível salvar: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Ações de plugins",
+    "not_ready": "{name} ainda não está pronto. Tente novamente daqui a pouco."
+  },
   "send_guards": {
     "not_running": "Não enviada. Uma verificação exigida pela sua organização não está em execução. Tente novamente daqui a pouco.",
     "stopped_working": "Não enviada. Uma verificação exigida pela sua organização parou de funcionar. Recarregue a página. Se não resolver, avise o administrador."

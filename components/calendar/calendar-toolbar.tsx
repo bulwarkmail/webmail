@@ -66,6 +66,8 @@ interface CalendarToolbarProps {
   showViewSwitcher?: boolean;
   /** More buttons before the ⋮ (desktop and tablet). */
   actions?: ReactNode;
+  /** Entries at the end of the ⋮ menu, e.g. the plugin buttons of `actions` that didn't fit (PluginMenuSection). */
+  moreExtra?: (close: () => void) => ReactNode;
 }
 
 // Shortcut keys handled by the calendar app (see its keydown handler).
@@ -109,6 +111,7 @@ export function CalendarToolbar({
   title,
   showViewSwitcher = true,
   actions,
+  moreExtra,
 }: CalendarToolbarProps) {
   const t = useTranslations("calendar");
   const tCommon = useTranslations("common");
@@ -194,6 +197,7 @@ export function CalendarToolbar({
         {onRefresh && (onImport || onSubscribe) && <ContextMenuSeparator />}
         {onRefresh && <ContextMenuItem icon={RefreshCw} label={tCommon("refresh")} onClick={pick(onRefresh)} />}
         {onPrint && <ContextMenuItem icon={Printer} label={tCommon("print")} onClick={pick(onPrint)} />}
+        {moreExtra?.(closeMoreMenu)}
       </ContextMenu>
     </>
   ) : null;

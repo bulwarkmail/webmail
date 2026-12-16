@@ -8,9 +8,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuietState } from "@/hooks/use-quiet-state";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { iconForName, MoreVertical, Puzzle } from "@/components/icons";
+import { MoreVertical } from "@/components/icons";
 import { ContextMenu } from "@/components/ui/context-menu";
-import { PluginActions, useMessageActionTarget, usePluginActions, type MessageActionTarget } from "@/components/plugins/plugin-actions";
+import { actionIcon, PluginActions, useMessageActionTarget, usePluginActions, type MessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -151,7 +151,7 @@ export function PluginPanelEntries({
     <>
       <div className="h-px bg-border my-1" />
       {actions.map((action) => {
-        const Icon = iconForName(action.icon) ?? Puzzle;
+        const Icon = actionIcon(action.icon);
         return (
           <button
             key={`${action.pluginId}:${action.id}`}

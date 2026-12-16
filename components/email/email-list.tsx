@@ -79,7 +79,7 @@ import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginListFilters, useFolderListFiltered } from "./plugin-list-filters";
 import { TeamListFilters } from "@/components/team-mailboxes/team-list-filters";
 import { useTeamListFilter } from "@/lib/team-mailboxes/list-filter";
-import { PluginActions, useFolderAccountKind } from "@/components/plugins/plugin-actions";
+import { PluginActions, PluginMenuSection, useFolderAccountKind } from "@/components/plugins/plugin-actions";
 import { useUnreadFirstSection } from "@/hooks/use-unread-first-section";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { unreadSectionRowCount, unreadSectionSize, unreadSectionStep } from "@/lib/unread-first";
@@ -602,8 +602,11 @@ export function EmailList({
   const [isProcessing, setIsProcessing] = useState(false);
   // The selection view's More actions opens only that part of the selection's menu.
   const [menuSection, setMenuSection] = useState<'all' | 'more' | 'rules'>('all');
+  // The selection bar's ⋮ lists the bar's plugin buttons that didn't fit, at its end.
+  const [menuFromBatchBar, setMenuFromBatchBar] = useState(false);
+  const batchBarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!contextMenu.isOpen) setMenuSection('all');
+    if (!contextMenu.isOpen) { setMenuSection('all'); setMenuFromBatchBar(false); }
   }, [contextMenu.isOpen]);
   const later = useTimeoutWhileMounted();
   const parentRef = useRef<HTMLDivElement>(null);
@@ -634,8 +637,8 @@ export function EmailList({
     return () => observer.disconnect();
   }, []);
   // A narrow list (folder sidebar open, phones) has no room for the batch
-  // toolbar's labels: plugin buttons go behind one "more" button and "Clear
-  // selection" becomes an icon, instead of wrapping into each other.
+  // toolbar's labels: "Clear selection" becomes an icon, instead of wrapping
+  // into the other buttons. Plugin buttons fold by the room left (PluginActions `fold`).
   const [batchNarrow, setBatchNarrow] = useState(false);
   useEffect(() => {
     const toolbar = batchToolbarRef.current;
@@ -1356,13 +1359,23 @@ export function EmailList({
       >
         {/* Only drawn while shown: collapsed it would still render every button. */}
         {hasSelection && !isScheduledView && !hideBatchToolbar && (
-        <div className={cn("py-2 border-b bg-accent/30 border-border flex items-center justify-between gap-2", batchNarrow ? "px-2" : "px-4")} data-batch-narrow={batchNarrow ? "" : undefined}>
+        <div ref={batchBarRef} data-batch-bar="" className={cn("py-2 border-b bg-accent/30 border-border flex items-center justify-between gap-2", batchNarrow ? "px-2" : "px-4")} data-batch-narrow={batchNarrow ? "" : undefined}>
           <div className="flex items-center gap-2 min-w-0 animate-in fade-in slide-in-from-left-3 duration-300">
             {/* "5 conversations": the bar is narrow beside its buttons. */}
             <span className="text-sm font-medium text-foreground whitespace-nowrap truncate" title={selectionTitle}>
               {disableThreading ? selectionTitle : tListExtra('conversation_count', { count: selectionRows })}
             </span>
           </div>
+          {/* Plugin buttons in the room the bar's own leave; what doesn't fit is in its ⋮. */}
+          <PluginActions
+            surface="message-bulk-actions"
+            context={bulkActionContext}
+            accountKind={folderAccountKind}
+            mailboxRole={effectiveMailboxRole ?? null}
+            compact
+            fold
+            className={cn("justify-end", batchNarrow ? "gap-0" : "gap-0.5")}
+          />
           <div className={cn("flex items-center flex-shrink-0 animate-in fade-in slide-in-from-right-3 duration-300", batchNarrow ? "gap-0" : "gap-0.5")}>
             {/* Archive, Delete, Move, Mark read/unread, Tag, then what
                 fits a wide bar. The rest is in its ⋮, the selection's
@@ -1405,22 +1418,13 @@ export function EmailList({
               disabled={isProcessing || selectedEmailsForRemoval.length === 0}
               onClick={(e) => {
                 const anchor = selectedEmailsForRemoval[0];
-                if (anchor) openMenuFrom(e.currentTarget, anchor, 'end');
+                if (!anchor) return;
+                setMenuFromBatchBar(true);
+                openMenuFrom(e.currentTarget, anchor, 'end');
               }}
             >
               {isProcessing ? <Spinner size="sm" /> : <MoreVertical />}
             </IconButton>
-            {hasSelection && (
-              <PluginActions
-                surface="message-bulk-actions"
-                context={bulkActionContext}
-                accountKind={folderAccountKind}
-                mailboxRole={effectiveMailboxRole ?? null}
-                compact
-                overflow={batchNarrow}
-                className="flex-nowrap"
-              />
-            )}
             <div className={cn("w-px h-6 bg-border", batchNarrow ? "mx-0.5" : "mx-1")} />
             {/* The bar's buttons share one height (R1): 32px icons, and the
                 text button at xs when there is room for it. */}
@@ -1819,6 +1823,16 @@ export function EmailList({
           onBatchMarkAsRead={(read) => markSelectionRead(read)}
           onBatchSetStarred={(starred) => void handleBatchSetStarred(starred)}
           section={menuSection}
+          extraEntries={menuFromBatchBar ? (
+            <PluginMenuSection
+              surface="message-bulk-actions"
+              context={bulkActionContext}
+              accountKind={folderAccountKind}
+              mailboxRole={effectiveMailboxRole ?? null}
+              root={batchBarRef}
+              onRan={closeContextMenu}
+            />
+          ) : undefined}
           batchTagIds={selectionTags.all}
           batchPartialTagIds={selectionTags.some}
           batchTagScope={selectionTags.scope}

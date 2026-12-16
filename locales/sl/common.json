@@ -7562,6 +7562,10 @@
       "error_save": "Ni bilo mogoče shraniti: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Dejanja vtičnikov",
+    "not_ready": "{name} še ni pripravljen. Poskusite znova čez trenutek."
+  },
   "send_guards": {
     "not_running": "Ni poslano. Preverjanje, ki ga zahteva vaša organizacija, ne teče. Čez trenutek poskusite znova.",
     "stopped_working": "Ni poslano. Preverjanje, ki ga zahteva vaša organizacija, je prenehalo delovati. Znova naložite stran. Če to ne pomaga, obvestite skrbnika."

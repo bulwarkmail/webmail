@@ -7560,6 +7560,10 @@
       "error_save": "Không thể lưu: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Thao tác của plugin",
+    "not_ready": "{name} chưa sẵn sàng. Hãy thử lại sau giây lát."
+  },
   "send_guards": {
     "not_running": "Chưa gửi. Một bước kiểm tra mà tổ chức của bạn yêu cầu hiện không chạy. Hãy thử lại sau giây lát.",
     "stopped_working": "Chưa gửi. Một bước kiểm tra mà tổ chức của bạn yêu cầu đã ngừng hoạt động. Hãy tải lại trang. Nếu vẫn không được, hãy báo cho quản trị viên."

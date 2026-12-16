@@ -7548,6 +7548,10 @@
       "error_save": "Could not save: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Plugin actions",
+    "not_ready": "{name} isn't ready yet. Try again in a moment."
+  },
   "send_guards": {
     "not_running": "Not sent. A check your organisation requires isn't running. Try again in a moment.",
     "stopped_working": "Not sent. A check your organisation requires has stopped working. Reload the page. If that doesn't help, tell your administrator."

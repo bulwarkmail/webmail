@@ -284,11 +284,19 @@ export function MvTopBar({
         </div>
       )}
 
-      {/* Plugin buttons (top-bar-actions), next to the search field */}
-      <PluginActions surface="top-bar-actions" context={TOP_BAR_CONTEXT} compact className="shrink-0 flex-nowrap" />
-
-      {/* Spacer keeps the right cluster pinned while search stays left */}
-      <div className="flex-1 min-w-0" />
+      {/* Plugin buttons (top-bar-actions), next to the search field, in the
+          room it leaves; the bar has no More of its own, so those that
+          don't fit go behind a ⋮ after them. Also the spacer that keeps the
+          right cluster pinned while search stays left. */}
+      <PluginActions
+        surface="top-bar-actions"
+        context={TOP_BAR_CONTEXT}
+        compact
+        fold
+        foldMenu
+        buttonClassName="w-12 h-12 px-0 rounded-full"
+        iconClassName="w-5 h-5"
+      />
 
       <div className="flex items-center gap-1 shrink-0">
         <NotificationBell placement="below" className="w-12 h-12 rounded-full" />

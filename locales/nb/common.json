@@ -7548,6 +7548,10 @@
       "error_save": "Kunne ikke lagre: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Programtilleggshandlinger",
+    "not_ready": "{name} er ikke klar ennå. Prøv igjen om litt."
+  },
   "send_guards": {
     "not_running": "Ikke sendt. En kontroll organisasjonen din krever, kjører ikke. Prøv igjen om et øyeblikk.",
     "stopped_working": "Ikke sendt. En kontroll organisasjonen din krever, har sluttet å virke. Last inn siden på nytt. Hvis det ikke hjelper, si fra til administratoren."

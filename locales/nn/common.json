@@ -7556,6 +7556,10 @@
       "error_save": "Klarte ikkje lagre: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Handlingar frå programtillegg",
+    "not_ready": "{name} er ikkje klar enno. Prøv igjen om litt."
+  },
   "send_guards": {
     "not_running": "Ikkje sendt. Ein kontroll som organisasjonen din krev, køyrer ikkje. Prøv igjen om eit augeblikk.",
     "stopped_working": "Ikkje sendt. Ein sjekk som organisasjonen din krev har slutta å virke. Last inn sida på nytt. Dersom det ikkje hjelper, sei frå til administratoren din."

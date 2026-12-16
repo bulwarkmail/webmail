@@ -7548,6 +7548,10 @@
       "error_save": "無法儲存：{error}"
     }
   },
+  "plugin_actions": {
+    "section": "外掛程式動作",
+    "not_ready": "{name} 尚未就緒，請稍後再試。"
+  },
   "send_guards": {
     "not_running": "未傳送。貴組織要求的一項檢查目前未執行。請稍後再試。",
     "stopped_working": "未傳送。貴組織要求的一項檢查已停止運作。請重新載入頁面。如果仍無法解決，請告知管理員。"

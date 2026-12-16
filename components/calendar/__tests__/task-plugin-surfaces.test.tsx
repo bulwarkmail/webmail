@@ -90,10 +90,12 @@ describe('task-list-actions', () => {
     expect(dispatch).toHaveBeenCalledWith('pm', 'task-list-actions', 'plan', { taskIds: ['t2', 't1'] });
   });
 
-  it('draws icon-only buttons when compact', () => {
-    act(() => setPluginActions('pm', 'Planner', 'task-list-actions', [{ id: 'plan', label: 'Plan my day' }]));
+  it('draws icon-only buttons when compact, and the words of one without an icon', () => {
+    act(() => setPluginActions('pm', 'Planner', 'task-list-actions', [{ id: 'plan', label: 'Plan my day', icon: 'calendar' }, { id: 'sort', label: 'Sort' }]));
     render(<TaskToolbar {...toolbar} taskIds={[]} compact />);
     expect(screen.getByRole('button', { name: 'Plan my day' })).not.toHaveTextContent('Plan my day');
+    expect(screen.getByRole('button', { name: 'Sort' })).toHaveTextContent('Sort');
+    expect(document.querySelector('.tabler-icon-puzzle')).toBeNull();
   });
 
   it('renders nothing without a plugin', () => {

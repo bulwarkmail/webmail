@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Archive,
   CheckSquare,
@@ -50,7 +50,7 @@ import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "@/components/email
 import { useChooseMoveFolder } from "@/components/email/move-to-dialog";
 import { getEmailTagIds } from "@/lib/thread-utils";
 import { cn } from "@/lib/cn";
-import { PluginActions } from "@/components/plugins/plugin-actions";
+import { PluginActions, PluginMenuSection } from "@/components/plugins/plugin-actions";
 import { useUnreadFirstSection } from "@/hooks/use-unread-first-section";
 import { useTimeoutWhileMounted } from "@/hooks/use-timeout-while-mounted";
 import { commonTagScope } from "@/hooks/use-account-tags";
@@ -199,6 +199,8 @@ export function MvListToolbar({
 
   const selectionCount = selectedEmailKeys.size;
   const hasSelection = selectionCount > 0;
+  // The selection's plugin buttons; those that don't fit the bar are in its ⋮.
+  const barRef = useRef<HTMLDivElement>(null);
   const allSelected = hasSelection && selectionCount === emails.length;
   // Optimistic updates and demo fixtures can briefly leave the server total
   // behind the rows already loaded. Never render an impossible "23 of 22".
@@ -271,6 +273,8 @@ export function MvListToolbar({
     });
 
   const selectedEmails = resolveSelectedEmails(useEmailStore.getState());
+  const selectedIdKey = selectedEmails.map((email) => email.id).join(" ");
+  const bulkContext = useMemo(() => ({ emailIds: selectedIdKey ? selectedIdKey.split(" ") : [] }), [selectedIdKey]);
   // The selection as the list's bar counts it: conversations when it shows
   // them, for the toasts of every batch action here (mail-18).
   const selectionRows = selectionRowCount(selectedEmails, selectionCount, disableThreading);
@@ -358,7 +362,7 @@ export function MvListToolbar({
   return (
     // 5px in, so select-all's box sits over the rows' boxes: a row draws its
     // 18px box 16px in (12px row padding + 4px), centred at 25px (#1473).
-    <div className="flex items-center gap-1 h-12 ps-[5px] pe-2 shrink-0" data-mv-list-toolbar="">
+    <div ref={barRef} className="flex items-center gap-1 h-12 ps-[5px] pe-2 shrink-0" data-mv-list-toolbar="">
       <button
         type="button"
         role="checkbox"
@@ -449,6 +453,9 @@ export function MvListToolbar({
                   }}
                 />
               </>
+            )}
+            {hasSelection && (
+              <PluginMenuSection surface="message-bulk-actions" context={bulkContext} mailboxRole={currentRole ?? null} root={barRef} onRan={closeMenu} />
             )}
           </div>
         </ContextMenu>
@@ -603,10 +610,12 @@ export function MvListToolbar({
           </div>
           <PluginActions
             surface="message-bulk-actions"
-            context={{ emailIds: selectedEmails.map((email) => email.id) }}
+            context={bulkContext}
             mailboxRole={currentRole ?? null}
             compact
-            className="shrink-0"
+            fold="shrink"
+            buttonClassName="w-10 h-10 px-0 rounded-full"
+            iconClassName="w-[18px] h-[18px]"
           />
           <span className="ms-2 text-sm text-muted-foreground truncate">
             {disableThreading

@@ -1,11 +1,15 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpDown, CheckCheck, MoreVertical, RefreshCw, TrashX } from "@/components/icons";
 import { ToolbarButton } from "@/components/ui/toolbar";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu, ContextMenuCheckItem } from "@/components/ui/context-menu";
 import { useContextMenu } from "@/hooks/use-context-menu";
+import { PluginMenuSection } from "@/components/plugins/plugin-actions";
+
+/** Top-bar actions are about nothing in particular. */
+const NO_CONTEXT: Record<string, unknown> = {};
 import { useSettingsStore, getMessageListOrderFor } from "@/stores/settings-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -147,7 +151,10 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   onEmptyFolder,
   disabled,
   className,
+  pluginActions,
 }: {
+  /** List the plugin buttons (top-bar-actions) of the bar the menu's button sits in that didn't fit, at its end. */
+  pluginActions?: boolean;
   /** The open folder's role, for the order the Sort submenu checks. */
   folderRole?: string | null;
   onRefresh?: () => void;
@@ -162,6 +169,7 @@ export const MailFolderMenu = memo(function MailFolderMenu({
   const t = useTranslations("email_list");
   const tCommon = useTranslations("common");
   const menu = useContextMenu<null>();
+  const barRef = useRef<HTMLElement | null>(null);
   return (
     <>
       <ToolbarButton
@@ -175,7 +183,10 @@ export const MailFolderMenu = memo(function MailFolderMenu({
         onMouseDown={(e) => { if (menu.contextMenu.isOpen) e.stopPropagation(); }}
         onClick={(e) => {
           if (menu.contextMenu.isOpen) menu.closeContextMenu();
-          else menu.openContextMenuFrom(e.currentTarget, null, "end");
+          else {
+            barRef.current = e.currentTarget.parentElement;
+            menu.openContextMenuFrom(e.currentTarget, null, "end");
+          }
         }}
       >
         <MoreVertical />
@@ -200,6 +211,7 @@ export const MailFolderMenu = memo(function MailFolderMenu({
           folderRole={folderRole}
           onPicked={menu.closeContextMenu}
         />
+        {pluginActions && <PluginMenuSection surface="top-bar-actions" context={NO_CONTEXT} root={barRef} onRan={menu.closeContextMenu} />}
       </ContextMenu>
     </>
   );

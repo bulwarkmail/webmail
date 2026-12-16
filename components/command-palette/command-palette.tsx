@@ -24,7 +24,7 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { usePluginActions } from "@/components/plugins/plugin-actions";
+import { actionIcon, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginPages, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts-modal";
 import { lazyComponent } from "@/lib/lazy-component";
@@ -294,7 +294,7 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
       list.push({
         id: `plugin:${action.pluginId}:${action.id}`,
         group: t("group_plugins"),
-        icon: iconForName(action.icon) ?? Puzzle,
+        icon: actionIcon(action.icon),
         label: action.label,
         source: action.pluginName,
         run: () => { void runAction(action, surface, appContext); },

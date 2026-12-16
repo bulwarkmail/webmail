@@ -7548,6 +7548,10 @@
       "error_save": "Salvestamine ebaõnnestus: {error}"
     }
   },
+  "plugin_actions": {
+    "section": "Pistikprogrammide toimingud",
+    "not_ready": "{name} pole veel valmis. Proovi hetke pärast uuesti."
+  },
   "send_guards": {
     "not_running": "Ei saadetud. Teie organisatsiooni nõutud kontroll praegu ei tööta. Proovige hetke pärast uuesti.",
     "stopped_working": "Ei saadetud. Teie organisatsiooni nõutud kontroll ei tööta enam. Laadige leht uuesti. Kui see ei aita, teatage administraatorile."
