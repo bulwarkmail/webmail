@@ -551,7 +551,7 @@ describe('slots remembered from the last start', () => {
     await load;
   });
 
-  it('takes them down when the plugin fails to start', async () => {
+  it('keeps them as failed when the plugin fails to start, so each says so instead of vanishing', async () => {
     localStorage.setItem('plugin-slot-offers:managed-plugin', JSON.stringify({ hash: HASH, slots: OFFERS }));
     const { fail } = startingBackground();
     const load = loadSandboxedPlugin(plugin(perms));
@@ -559,9 +559,25 @@ describe('slots remembered from the last start', () => {
 
     fail(new Error('boom'));
     await load;
-    expect(offersForSlot('sidebar-section')).toEqual([]);
-    expect(getActive('managed-plugin')).toBeUndefined();
+    expect(offersForSlot('sidebar-section')).toEqual([{ pluginId: 'managed-plugin', order: 100, hasShouldShow: false, failed: true }]);
+    expect(getActive('managed-plugin')?.failed).toBe('boom');
     expect(lastStatus()).toMatchObject({ status: 'error' });
+
+    // Turned on again (or the page asks again): a fresh start, not the failed entry.
+    mocks.createBackgroundInstance.mockImplementation(() => ({ ...fakeBackground(), initPromise: Promise.resolve({ hooks: [], slots: OFFERS, shortcuts: [] }) }));
+    await loadSandboxedPlugin(plugin(perms));
+    expect(getActive('managed-plugin')?.failed).toBeUndefined();
+    expect(offersForSlot('sidebar-section')).toEqual([{ pluginId: 'managed-plugin', order: 100, hasShouldShow: false }]);
+    unloadSandboxedPlugin('managed-plugin');
+  });
+
+  it('offers nothing when a plugin with no slots from before fails to start', async () => {
+    const { fail } = startingBackground();
+    const load = loadSandboxedPlugin(plugin(perms));
+    await new Promise((r) => setTimeout(r, 20));
+    fail(new Error('boom'));
+    await load;
+    expect(getActive('managed-plugin')).toBeUndefined();
   });
 
   it('is not marked failed when it was turned off while starting', async () => {

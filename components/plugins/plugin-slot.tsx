@@ -80,6 +80,7 @@ export function PluginSlot({ name, className, extraProps }: PluginSlotProps) {
           extraProps={extraProps}
           fill={offer.fill}
           minFillHeight={offer.fill ? minFillHeight : undefined}
+          failedStart={offer.failed}
         />
       ))}
     </div>
@@ -157,6 +158,7 @@ function TopBannerStack({ offers, extraProps }: { offers: readonly ResolvedSlotO
           slot="app-top-banner"
           extraProps={extraProps}
           onHeightChange={(height) => onHeight(offer.pluginId, height)}
+          failedStart={offer.failed}
         />
       ))}
     </>

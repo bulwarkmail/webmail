@@ -10,6 +10,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 
 let hasShouldShow = false;
 let brokenInPage = '';
+let failed: string | undefined;
 const evaluateShouldShow = vi.fn(async () => true);
 const plugin = (id: string): InstalledPlugin => ({
   id, name: id === 'p1' ? 'Parcels' : 'Other', version: '1.0.0', author: '', description: '', type: 'ui-extension',
@@ -24,6 +25,7 @@ vi.mock('@/lib/plugin-sandbox/registry', () => ({
       plugin: plugin(id),
       code: '',
       bundleHash: 'h',
+      failed,
       tier: 'untrusted',
       background: { evaluateShouldShow },
       slotOffers: [{ name: 'email-banner', hasShouldShow, order: 100 }, { name: 'toolbar-actions', hasShouldShow: false, order: 100 }],
@@ -65,6 +67,7 @@ beforeEach(() => {
   initFor = [];
   hasShouldShow = false;
   brokenInPage = '';
+  failed = undefined;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => vi.useRealTimers());
@@ -114,6 +117,14 @@ describe('a slot that could not be shown', () => {
     await act(async () => answer(true));
     expect(screen.queryByRole('status')).toBeNull();
     await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
+  });
+
+  it('draws the line right away for a plugin that failed to start, without asking it or starting a frame', async () => {
+    failed = 'init timed out';
+    render(<PluginIframeSlot pluginId="p1" slot="email-banner" failedStart />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Parcels could not be shown');
+    expect(evaluateShouldShow).not.toHaveBeenCalled();
+    expect(createSlotInstance).not.toHaveBeenCalled();
   });
 
   it('shows only a dimmed icon with a title in a toolbar row', async () => {

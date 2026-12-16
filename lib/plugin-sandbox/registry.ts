@@ -39,6 +39,12 @@ export interface ActivePlugin {
   background: SandboxInstance;
   slotOffers: SlotOffer[];
   hookDisposables: Disposable[];
+  /**
+   * The plugin failed to start (why). Its slots from the last start stay, and
+   * each draws a line saying the plugin could not be shown, instead of
+   * vanishing without a word. Its background frame is gone.
+   */
+  failed?: string;
 }
 
 export interface ResolvedSlotOffer {
@@ -47,6 +53,8 @@ export interface ResolvedSlotOffer {
   hasShouldShow: boolean;
   fill?: boolean;
   startFolded?: boolean;
+  /** The plugin failed to start (ActivePlugin.failed). */
+  failed?: boolean;
 }
 
 const active = new Map<string, ActivePlugin>();
@@ -96,7 +104,7 @@ export function offersForSlot(slot: SlotName): readonly ResolvedSlotOffer[] {
   for (const entry of active.values()) {
     for (const offer of entry.slotOffers) {
       if (offer.name === slot) {
-        out.push({ pluginId: entry.plugin.id, order: offer.order, hasShouldShow: offer.hasShouldShow, ...(offer.fill ? { fill: true } : {}), ...(offer.startFolded ? { startFolded: true } : {}) });
+        out.push({ pluginId: entry.plugin.id, order: offer.order, hasShouldShow: offer.hasShouldShow, ...(offer.fill ? { fill: true } : {}), ...(offer.startFolded ? { startFolded: true } : {}), ...(entry.failed ? { failed: true } : {}) });
       }
     }
   }

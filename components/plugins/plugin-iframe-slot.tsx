@@ -91,6 +91,8 @@ interface Props {
    * the title out.
    */
   hostShowsTitle?: boolean;
+  /** The plugin failed to start (registry ResolvedSlotOffer.failed): the slot draws the line saying so. */
+  failedStart?: boolean;
 }
 
 interface FloatingDropdownState {
@@ -328,12 +330,17 @@ const FRAME_CHECK_MS = 250;
 export const SETTLE_MS = 1500;
 /** How long a frame's size has to stay the same before the host remembers it. */
 const REMEMBER_AFTER_MS = 400;
-/** How long a plugin has to say whether its slot shows, counted from the question (it may still be starting). */
-export const SHOULD_SHOW_LIMIT_MS = 10_000;
-/** How long a slot frame has to draw before the host says the plugin could not be shown. */
-export const FRAME_READY_LIMIT_MS = 15_000;
+/**
+ * How long a plugin has to say whether its slot shows, counted from the
+ * question. It may still be starting: as long as the loader waits for a
+ * plugin to start (loader.ts), so a busy device with many plugins doesn't
+ * show the line for healthy ones.
+ */
+export const SHOULD_SHOW_LIMIT_MS = 30_000;
+/** How long a slot frame has to draw before the host says the plugin could not be shown (a frame that starts later still shows). */
+export const FRAME_READY_LIMIT_MS = 30_000;
 
-function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, hostShowsTitle }: Props) {
+function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey, hostShowsTitle, failedStart }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
   // The kind of place the frame is in: its size is remembered per kind.
   const deviceType = useUIStore(pluginDeviceType);
@@ -419,6 +426,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     if (!active) { setShow(false); return; }
     const offer = active.slotOffers.find((o) => o.name === slot);
     if (!offer) { setShow(false); return; }
+    // The plugin failed to start: nothing to ask, the slot says so.
+    if (active.failed) { setShow(false); setFailure('error'); return; }
     if (!offer.hasShouldShow) { setShow(true); return; }
     let cancelled = false;
     // A plugin that doesn't answer (still starting after the limit, or hung)
@@ -443,7 +452,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         else setShow(false);
       });
     return () => { cancelled = true; clearTimeout(limit); };
-  }, [pluginId, slot, props, attempt]);
+  }, [pluginId, slot, props, attempt, failedStart]);
 
   useEffect(() => {
     if (show === false) onShownChangeRef.current?.(false);
