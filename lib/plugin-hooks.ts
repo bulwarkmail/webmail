@@ -71,6 +71,9 @@ export const emailHooks = {
   // Asked for each message the reader shows, with { email }; answers with
   // the plugin's notices for it, drawn by the host (plugin-sandbox/reader-notices.ts).
   onReaderNotices: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('reader-notices') }),
+  // Asked with { email } when a message's details open; answers with groups
+  // of label and value rows the panel draws (plugin-sandbox/detail-rows.ts).
+  onEmailDetailRows: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('detail-rows') }),
   onEmailContentRender: new HookBus(),
   onThreadExpand: new HookBus(),
   // Intercept hook - fires before the composer opens.

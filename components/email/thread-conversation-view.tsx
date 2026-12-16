@@ -80,6 +80,8 @@ import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
+import { MessageDetailsPanel } from "./message-details";
+import { extractListHeaders } from "@/lib/email-headers";
 import { ReaderSelectionMenu, useReaderSelectionMenu } from "./reader-selection-menu";
 import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -415,6 +417,8 @@ function EmailCard({
   const formatAddress = useOwnDomainAddress();
   const isUnread = !email.keywords?.$seen;
   const isStarred = email.keywords?.$flagged;
+  // The details the single reader shows behind "Show details", from the ⋮.
+  const [detailsShown, setDetailsShown] = useState(false);
 
   // Mark as read when email is expanded
   useMarkReadWhenShown(email, isExpanded, onMarkAsRead);
@@ -521,6 +525,7 @@ function EmailCard({
               </span>
             </div>
           )}
+          {detailsShown && <ConversationMessageDetails email={email} brandDomain={brandDomain} />}
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
           {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
@@ -568,6 +573,8 @@ function EmailCard({
               blobSource={blobSource}
               onPrint={onPrint}
               onDelete={onDelete}
+              onToggleDetails={() => setDetailsShown((shown) => !shown)}
+              detailsShown={detailsShown}
               className="w-auto h-8 @max-md/actions:h-auto px-2 flex-shrink-0 rounded-md border border-border"
               iconClassName="w-4 h-4"
               renderExtraActions={readerActions.length > 0 ? (closeMenu) => (
@@ -584,6 +591,33 @@ function EmailCard({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * One conversation message's details, opened from its ⋮: the panel the
+ * single reader shows, scrolled into view since the ⋮ is under the body.
+ */
+function ConversationMessageDetails({ email, brandDomain }: { email: Email; brandDomain?: string }) {
+  const timeFormat = useSettingsStore((state) => state.timeFormat);
+  const username = useAuthStore((state) => state.client?.getUsername());
+  const hasPluginSection = usePluginSlotOffers('email-details-section').length > 0;
+  const pluginEmailView = useMemo(() => (hasPluginSection ? emailToReadView(email) : null), [email, hasPluginSection]);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView?.({ block: "nearest" }); }, []);
+  return (
+    <div ref={ref} data-conversation-details="">
+      <MessageDetailsPanel
+        email={email}
+        timeFormat={timeFormat}
+        currentUserEmail={username}
+        brandDomain={brandDomain}
+        listHeaders={email.headers ? extractListHeaders(email.headers) : null}
+        pluginEmailView={pluginEmailView}
+        hasPluginSection={hasPluginSection}
+        className="px-4"
+      />
     </div>
   );
 }
