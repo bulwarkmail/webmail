@@ -8,6 +8,7 @@ import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys
 import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection } from '@/lib/plugin-sandbox/sidebar-sections';
 import { runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
+import { offersNow } from '@/lib/plugin-sandbox/slot-narrowing';
 import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
 import { SidebarRow, getIconClass } from '@/components/layout/sidebar/sidebar-row';
 import { SECTION_HEADER_BUTTON_CLASS, SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
@@ -61,7 +62,7 @@ function PluginSidebarSection({ pluginId, extraProps }: { pluginId: string; extr
   const [collapsed, toggle] = useCollapsed(pluginId);
   const bodyId = useId();
   const name = usePluginSectionName(pluginId);
-  const hasActions = !!getActivePlugin(pluginId)?.slotOffers.some((o) => o.name === 'sidebar-section-actions');
+  const hasActions = !!getActivePlugin(pluginId)?.slotOffers.some((o) => o.name === 'sidebar-section-actions') && offersNow(pluginId, 'sidebar-section-actions');
 
   return (
     <div data-plugin-sidebar-section={pluginId}>

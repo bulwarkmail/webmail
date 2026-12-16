@@ -1162,6 +1162,13 @@ function buildCoreApi(manifest: PluginManifest) {
        */
       refreshRowBadges: () => callApi('ui.refreshRowBadges', []) as Promise<void>,
       /**
+       * Which of the slots in exports.slots this plugin offers now, e.g. by a
+       * setting: the host takes the others down and puts them back without
+       * a reload, and keeps the choice for the next page load. Call it at
+       * start and in onSettingsChange. null offers every declared slot.
+       */
+      setOfferedSlots: (slots: string[] | null) => callApi('ui.setOfferedSlots', [slots]) as Promise<void>,
+      /**
        * Badges on message-list rows whose message has a keyword, declared
        * once and drawn by the host without asking the plugin per row (as
        * onEmailListItemRender does). Replaces this plugin's earlier ones; []

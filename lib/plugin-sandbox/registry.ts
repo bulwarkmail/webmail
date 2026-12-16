@@ -9,6 +9,7 @@
 import type { Disposable, InstalledPlugin, SlotName, PluginTier } from '../plugin-types';
 import type { SandboxInstance } from './host-bridge';
 import type { BundleSignature } from './protocol';
+import { offersNow, subscribeSlotNarrowing } from './slot-narrowing';
 
 export interface SlotOffer {
   name: SlotName;
@@ -87,6 +88,8 @@ export function offersForSlot(slot: SlotName): readonly ResolvedSlotOffer[] {
   if (cached) return cached;
   const out: ResolvedSlotOffer[] = [];
   for (const entry of active.values()) {
+    // A slot the plugin narrowed away for now (api.ui.setOfferedSlots) is not offered.
+    if (!offersNow(entry.plugin.id, slot)) continue;
     for (const offer of entry.slotOffers) {
       if (offer.name === slot) {
         out.push({ pluginId: entry.plugin.id, order: offer.order, hasShouldShow: offer.hasShouldShow, ...(offer.fill ? { fill: true } : {}), ...(offer.startFolded ? { startFolded: true } : {}) });
@@ -98,6 +101,9 @@ export function offersForSlot(slot: SlotName): readonly ResolvedSlotOffer[] {
   offersCache.set(slot, snapshot);
   return snapshot;
 }
+
+// A plugin narrowed or widened its offers: every slot asks again.
+subscribeSlotNarrowing(invalidate);
 
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener);

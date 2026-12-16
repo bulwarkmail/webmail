@@ -7,6 +7,7 @@ import type { ApiMethods } from './api-method';
 import { setReaderNotices } from './reader-notices';
 import { setSidebarSection } from './sidebar-sections';
 import { checkKeywordBadges, setKeywordBadges } from './keyword-badges';
+import { setOfferedSlots } from './slot-narrowing';
 
 export const SURFACE_METHODS: ApiMethods = {
   // The plugin's notices for one message, replacing what it showed there:
@@ -17,5 +18,8 @@ export const SURFACE_METHODS: ApiMethods = {
   'ui.setSidebarSection': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidebarSection(plugin, args[0]); } },
   // Badges on list rows for keywords, drawn without asking the plugin per
   // row: they say nothing the keywords don't, so the list's permission.
+  // Which of its declared slots the plugin offers now; it can only take
+  // slots away, so no permission beyond what each slot already needs.
+  'ui.setOfferedSlots': { permission: null, run: (plugin, args) => { setOfferedSlots(plugin.id, args[0]); } },
   'ui.setKeywordBadges': { permission: 'ui:message-list', run: (plugin, args) => { setKeywordBadges(plugin, checkKeywordBadges(args[0])); } },
 };
