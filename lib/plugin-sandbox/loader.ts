@@ -53,6 +53,7 @@ import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../desktop/policy';
 import { thrownText } from '../error-message';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
+import { markPluginStart } from './perf-marks';
 
 // ─── Hook-bus lookup (one flat map for name → bus) ────────────
 
@@ -344,7 +345,9 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       }
     }
 
+    markPluginStart(`bundle-read:${plugin.id}`);
     const { code, hash } = await getBundleCode(plugin);
+    markPluginStart(`bundle-checked:${plugin.id}`);
     // A frame on the plugin origin checks the bundle itself before it runs it.
     const codeSignatures = tier === 'privileged' && privilegedFramePlace().kind === 'separate'
       ? await fetchFrameSignatures(plugin.id, plugin.bundleHash)
@@ -371,6 +374,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       INIT_TIMEOUT_MS,
       `[plugin-sandbox] "${plugin.id}" init`,
     );
+    markPluginStart(`init-done:${plugin.id}`);
     if (startsCancelled.has(plugin.id)) {
       stopCancelledStart(plugin.id, bg);
       return;

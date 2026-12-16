@@ -41,6 +41,7 @@ import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/
 import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
 import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -523,7 +524,9 @@ export const usePluginStore = create<PluginStoreState>()(
           // initialized then left every plugin off after the sign-in until
           // the next page load. Stay uninitialized so the call that follows
           // the sign-in (plugin-app-events) starts them.
+          markPluginStart('sync');
           if (await syncServerPlugins(get, set) === 'signed-out') return;
+          markPluginStart('synced');
 
           // Load all enabled plugins in parallel. Sequential `await` made one
           // hung/slow plugin block every subsequent one; loadSandboxedPlugin
@@ -533,7 +536,9 @@ export const usePluginStore = create<PluginStoreState>()(
           // admin may have revoked its approval or turned user plugins off.
           const allowed = await Promise.all(enabledPlugins.map(p =>
             p.managed ? true : userPluginMayRun(p, get, set, { request: false })));
+          markPluginStart('allowed');
           await Promise.allSettled(enabledPlugins.filter((_, i) => allowed[i]).map(plugin => loadPlugin(plugin)));
+          markPluginStart('all-started');
 
           set({ initialized: true });
           // The remembered pages of a plugin that did not start come down; a
@@ -886,6 +891,7 @@ async function syncServerPlugins(
 ): Promise<'signed-out' | void> {
   try {
     const res = await fetchServerPluginList();
+    markPluginStart('list');
     if (res.status === 401) return 'signed-out';
     if (!res.ok) {
       set({ serverPluginsSynced: false });
@@ -907,7 +913,9 @@ async function syncServerPlugins(
     // most of a second. A storage error counts as "none cached" (#636).
     const cachedIds = new Set(await pluginStorage.codeIds().catch(() => [] as string[]));
 
+    markPluginStart('cached-ids');
     const outcomes = await fetchServerBundles(serverPlugins, get, cachedIds);
+    markPluginStart('bundles');
 
     for (const outcome of outcomes) {
       if (!outcome) continue;
