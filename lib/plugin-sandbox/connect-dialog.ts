@@ -51,6 +51,25 @@ export function currentConnect(): ConnectRequest | null {
   return current;
 }
 
+// Settings lists a plugin's connected accounts. A connect or disconnect made
+// elsewhere (the plugin's own Connect, api.proxy.disconnect, a sign-in flow
+// the server finished) redraws that list.
+const accountListeners = new Set<(pluginId: string) => void>();
+/** What the server said last about each plugin's accounts, to notice a change. */
+const seenAccounts = new Map<string, string>();
+
+export function subscribeConnectedAccounts(listener: (pluginId: string) => void): () => void {
+  accountListeners.add(listener);
+  return () => { accountListeners.delete(listener); };
+}
+
+function accountsChanged(pluginId: string): void {
+  seenAccounts.delete(pluginId);
+  for (const l of accountListeners) {
+    try { l(pluginId); } catch { /* ignore */ }
+  }
+}
+
 export class ConnectBusyError extends Error {
   constructor() {
     super('Another account connection is already open');
@@ -67,6 +86,7 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
       resolve: (result) => {
         current = null;
         notify();
+        if (result.connected) accountsChanged(input.pluginId);
         resolve(result);
       },
     };
@@ -125,6 +145,7 @@ export async function deleteCredentials(pluginId: string, credentialId?: string,
   const query = new URLSearchParams({ plugin: pluginId, ...(credentialId ? { credential: credentialId } : {}) });
   try {
     const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers });
+    if (res.ok) accountsChanged(pluginId);
     return res.ok;
   } catch {
     return false;
@@ -169,11 +190,18 @@ export async function credentialOverview(pluginId?: string): Promise<CredentialO
     const res = await apiFetch(`/api/plugin-secrets${query}`, { headers: getActiveAccountSlotHeaders() });
     if (!res.ok) return { credentials: [], admin: [], adminOrigins: [] };
     const body = await res.json() as Partial<CredentialOverview>;
-    return {
+    const overview = {
       credentials: Array.isArray(body.credentials) ? body.credentials : [],
       admin: Array.isArray(body.admin) ? body.admin : [],
       adminOrigins: Array.isArray(body.adminOrigins) ? body.adminOrigins.filter((o): o is string => typeof o === 'string') : [],
     };
+    if (pluginId) {
+      const seen = overview.credentials.map((c) => `${c.credentialId}:${c.connected}:${c.origin}`).sort().join('|');
+      const before = seenAccounts.get(pluginId);
+      seenAccounts.set(pluginId, seen);
+      if (before !== undefined && before !== seen) accountsChanged(pluginId);
+    }
+    return overview;
   } catch {
     return { credentials: [], admin: [], adminOrigins: [] };
   }

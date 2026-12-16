@@ -22,7 +22,7 @@ import { PLUGIN_POLICY_REFUSED_ERROR, pluginUploadsAllowedByDesktopPolicy, useDe
 import { OrgLockedNote } from './org-locked-note';
 import { lookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
-import { forgetCredentials, listConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
+import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
 import { pluginFieldGroups, type Translate } from './plugin-fields';
 
@@ -429,8 +429,16 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
 
   useEffect(() => {
     let live = true;
-    void listConnectedAccounts(pluginId).then((list) => { if (live) setAccounts(list); });
-    return () => { live = false; };
+    // Only the latest answer counts: a connect and a disconnect in quick succession read twice.
+    let latest = 0;
+    const load = () => {
+      const mine = ++latest;
+      void listConnectedAccounts(pluginId).then((list) => { if (live && mine === latest) setAccounts(list); });
+    };
+    load();
+    // The plugin's own Connect on this page, or its Disconnect, changes the list.
+    const off = subscribeConnectedAccounts((id) => { if (id === pluginId) load(); });
+    return () => { live = false; off(); };
   }, [pluginId]);
 
   if (!accounts || accounts.length === 0) return null;
