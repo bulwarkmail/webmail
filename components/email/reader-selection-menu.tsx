@@ -206,7 +206,7 @@ export function ReaderSelectionMenu({ menu }: { menu: ReturnType<typeof useReade
   const tFiles = useTranslations("files");
   const { contextMenu, closeContextMenu, menuRef } = menu;
   const touch = useTouchSelection();
-  const latest = useIsLatestSelectionMenu();
+  const latest = useIsLatestSelectionMenu(!!touch && menu.enabled);
   if (!contextMenu.isOpen) {
     if (!touch || !menu.enabled || !latest) return null;
     return <TouchSelectionButton onOpen={(point) => {
@@ -278,23 +278,34 @@ let menuSeq = 0;
 const mountedMenus: number[] = [];
 const mountListeners = new Set<() => void>();
 
-function useIsLatestSelectionMenu(): boolean {
+const subscribeMountedMenus = (listener: () => void) => {
+  mountListeners.add(listener);
+  return () => { mountListeners.delete(listener); };
+};
+
+/**
+ * Whether this reader is the one mounted last. Read only while there is a
+ * touch selection (`active`): otherwise the answer is always false and the
+ * reader's mount costs no second commit.
+ */
+function useIsLatestSelectionMenu(active: boolean): boolean {
   const [id] = useState(() => ++menuSeq);
-  const [, bump] = useState(0);
   useEffect(() => {
     mountedMenus.push(id);
-    const listener = () => bump((n) => n + 1);
-    mountListeners.add(listener);
     for (const l of mountListeners) l();
     return () => {
       mountedMenus.splice(mountedMenus.indexOf(id), 1);
       // A reader that goes takes its selection along.
       noteTouchSelection(null);
-      mountListeners.delete(listener);
       for (const l of mountListeners) l();
     };
   }, [id]);
-  return mountedMenus[mountedMenus.length - 1] === id;
+  const latestId = useSyncExternalStore(
+    subscribeMountedMenus,
+    () => (active ? mountedMenus[mountedMenus.length - 1] ?? 0 : 0),
+    () => 0,
+  );
+  return active && latestId === id;
 }
 
 function TouchSelectionButton({ onOpen }: { onOpen: (point: Point) => void }) {

@@ -124,7 +124,7 @@ export function PluginPhoneView({ pluginId, title, slot, onClose, children }: Pl
         {...{ [LIST_AVOID_ATTRIBUTE]: '' }}
       >
         <IconButton ref={backRef} size="icon-lg" label={t('back')} onClick={onClose}>
-          <ArrowLeft className="rtl:-scale-x-100" />
+          <ArrowLeft />
         </IconButton>
         <div className="min-w-0 flex-1">
           <h2 id={titleId} className="truncate text-base font-semibold leading-tight">{heading}</h2>

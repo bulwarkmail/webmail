@@ -175,6 +175,13 @@ describe('command palette', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('draws an icon on a plugin entry that names none, like on every other row', () => {
+    act(() => setPluginActions('jira', 'Jira', 'command-palette', [{ id: 'new-issue', label: 'Create issue' }]));
+    render(<CommandPaletteHost />);
+    pressCtrlK();
+    expect(screen.getByRole('option', { name: /Create issue/ }).querySelector('svg')).not.toBeNull();
+  });
+
   it('finds plugin entries by plugin name too', () => {
     act(() => setPluginActions('jira', 'Jira', 'command-palette', [{ id: 'new-issue', label: 'Create issue' }]));
     render(<CommandPaletteHost />);

@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import type { Email, Mailbox, ThreadGroup } from '@/lib/jmap/types';
 import { resetActions, setActionDispatcher, setPluginActions } from '@/lib/plugin-sandbox/actions';
 import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
+import { useUIStore } from '@/stores/ui-store';
 import { requestPanel } from '@/lib/plugin-sandbox/panel-requests';
 import { setupQuoteCollapse } from '@/lib/quote-collapse';
 
@@ -155,14 +156,34 @@ describe('email-detail-sidebar', () => {
     expect(screen.queryByTestId('slot-email-detail-sidebar')).toBeNull();
   });
 
-  it('answers no request on phones, where there is no panel', () => {
+  it('opens the panel over the whole screen on a phone and answers as on a desktop', () => {
     device.isMobile = true;
     offerSlots('p1', ['email-detail-sidebar']);
     viewer(textMail('Hi'));
-    let open: boolean | null = true;
-    act(() => { open = requestPanel('p1', 'email-detail-sidebar', 'open', undefined); });
-    expect(open).toBeNull();
+    // No panel beside the message on a phone.
     expect(screen.queryByTestId('slot-email-detail-sidebar')).toBeNull();
+    let open: boolean | null = null;
+    act(() => { open = requestPanel('p1', 'email-detail-sidebar', 'open', undefined); });
+    expect(open).toBe(true);
+    expect(document.querySelector('[data-plugin-phone-view-slot="email-detail-sidebar"]')).not.toBeNull();
+    act(() => { open = requestPanel('p1', 'email-detail-sidebar', 'close', undefined); });
+    expect(open).toBe(false);
+    expect(document.querySelector('[data-plugin-phone-view-slot="email-detail-sidebar"]')).toBeNull();
+  });
+
+  it('lists each plugin panel in the phone More panel, which opens it over the whole screen', async () => {
+    device.isMobile = true;
+    useUIStore.setState({ isMobile: true, isCompact: false });
+    try {
+      offerSlots('p1', ['email-detail-sidebar']);
+      viewer(textMail('Hi'));
+      fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+      const entry = await screen.findByTestId('plugin-panel-entry-email-detail-sidebar-p1');
+      act(() => { fireEvent.click(entry); });
+      expect(document.querySelector('[data-plugin-phone-view-slot="email-detail-sidebar"]')).not.toBeNull();
+    } finally {
+      useUIStore.setState({ isMobile: false });
+    }
   });
 
   it('starts folded when the plugin asks for it, and remembers the user opening it', () => {

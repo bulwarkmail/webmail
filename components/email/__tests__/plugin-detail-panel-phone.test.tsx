@@ -12,10 +12,16 @@ vi.mock('@/components/plugins/plugin-iframe-slot', async () => ({
   PluginIframeSlot: (await import('@/components/plugins/__tests__/fake-plugin-offer')).FakeIframeSlot,
 }));
 
-import { PluginDetailPanel, ReaderPanelPhoneEntries, usePluginDetailPanel } from '../plugin-detail-panel';
+import { PluginDetailPanel, ReaderPanelPhoneEntries, useReaderPanelPhoneProps, usePluginDetailPanel } from '../plugin-detail-panel';
 import { clearOffers, offerSlots, slotProps } from '@/components/plugins/__tests__/fake-plugin-offer';
 import { requestPanel, resetPanelRequests } from '@/lib/plugin-sandbox/panel-requests';
 import { useUIStore } from '@/stores/ui-store';
+
+/** The entries as the phone's More panel mounts them: only while a message with plugin panels is open. */
+function MoreEntries({ onRan }: { onRan: () => void }) {
+  const props = useReaderPanelPhoneProps();
+  return props ? <ReaderPanelPhoneEntries props={props} onRan={onRan} /> : null;
+}
 
 const EXTRA = { email: { id: 'm1', subject: 'Order shipped' }, selection: null, listSelection: null, focusRequest: 0 };
 
@@ -45,7 +51,7 @@ describe('the reader\'s plugin panel on a phone', () => {
   it('has an entry per plugin in the More panel that opens its panel over the screen', async () => {
     offerSlots('quick-notes', ['email-detail-sidebar']);
     offerSlots('ai', ['email-detail-sidebar'], { fill: ['email-detail-sidebar'] });
-    render(<><Reader isMobile /><div role="menu"><ReaderPanelPhoneEntries onRan={() => {}} /></div></>);
+    render(<><Reader isMobile /><div role="menu"><MoreEntries onRan={() => {}} /></div></>);
     expect(screen.getByTestId('toolbar').childElementCount).toBe(0);
     expect(document.querySelector('[data-plugin-detail-panel]')).toBeNull();
 
@@ -74,11 +80,11 @@ describe('the reader\'s plugin panel on a phone', () => {
 
   it('has no entries without an open message, nor above a phone', () => {
     offerSlots('quick-notes', ['email-detail-sidebar']);
-    const { unmount } = render(<ReaderPanelPhoneEntries onRan={() => {}} />);
+    const { unmount } = render(<MoreEntries onRan={() => {}} />);
     expect(screen.queryByRole('menuitem')).toBeNull();
     unmount();
     useUIStore.setState({ isMobile: false });
-    render(<><Reader isMobile={false} /><ReaderPanelPhoneEntries onRan={() => {}} /></>);
+    render(<><Reader isMobile={false} /><MoreEntries onRan={() => {}} /></>);
     expect(screen.queryByTestId('plugin-panel-entry-email-detail-sidebar-quick-notes')).toBeNull();
     expect(screen.getByTestId('toolbar').childElementCount).toBe(1);
   });

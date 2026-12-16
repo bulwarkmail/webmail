@@ -236,12 +236,19 @@ const subscribeReaderPanelProps = (listener: () => void) => {
 };
 
 /**
- * One entry per plugin with a panel beside the message, for the phone's More
- * panel: each opens that plugin's panel over the whole screen. Nothing while
- * no message is open, and nothing above a phone.
+ * What the reader's panel frame gets while a phone shows a message whose
+ * plugins have a panel beside it, else null. The phone's More panel reads it
+ * itself and mounts ReaderPanelPhoneEntries only then, so a More panel
+ * without plugin panels draws no extra component.
  */
-export function ReaderPanelPhoneEntries({ onRan }: { onRan: () => void }) {
-  const props = useSyncExternalStore(subscribeReaderPanelProps, () => readerPanelProps, () => null);
-  if (!props) return null;
+export function useReaderPanelPhoneProps(): Record<string, unknown> | null {
+  return useSyncExternalStore(subscribeReaderPanelProps, () => readerPanelProps, () => null);
+}
+
+/**
+ * One entry per plugin with a panel beside the message, for the phone's More
+ * panel: each opens that plugin's panel over the whole screen.
+ */
+export function ReaderPanelPhoneEntries({ props, onRan }: { props: Record<string, unknown>; onRan: () => void }) {
   return <PluginPanelOpenEntries slot="email-detail-sidebar" props={props} variant="panel" onRan={onRan} />;
 }

@@ -65,14 +65,16 @@ describe('the client\'s getEmailHeaders', () => {
   it('asks Email/get for the header properties only and maps them back to the names', async () => {
     const { MailListSteps } = await import('../jmap/mail-lists');
     const request = vi.fn(async (calls: unknown[][]) => ({
-      methodResponses: [['Email/get', { accountId: 'a', list: [{ id: 'm1', 'header:List-Unsubscribe:asText:all': ['<mailto:u@example.com>'], 'header:X-Mailer:asText:all': [] }] }, '0']],
+      methodResponses: [['Email/get', { accountId: 'a', list: [{ id: 'm1', 'header:List-Unsubscribe:asRaw:all': [' <mailto:u@example.com>,\r\n <https://example.com/u>'], 'header:X-Mailer:asText:all': [] }] }, '0']],
       sessionState: 's',
       calls,
     }));
     const steps = new MailListSteps({ transport: { request }, accountId: 'a' } as never);
     const headers = await steps.getEmailHeaders('m1', ['List-Unsubscribe', 'X-Mailer']);
-    expect(headers).toEqual({ 'List-Unsubscribe': ['<mailto:u@example.com>'] });
+    // Raw values come unfolded and trimmed.
+    expect(headers).toEqual({ 'List-Unsubscribe': ['<mailto:u@example.com>, <https://example.com/u>'] });
     const args = (request.mock.calls[0][0] as unknown[][])[0][1] as { properties: string[] };
-    expect(args.properties).toEqual(['id', 'header:List-Unsubscribe:asText:all', 'header:X-Mailer:asText:all']);
+    // asText is only for unstructured fields: the server refuses it for List-Unsubscribe.
+    expect(args.properties).toEqual(['id', 'header:List-Unsubscribe:asRaw:all', 'header:X-Mailer:asText:all']);
   });
 });
