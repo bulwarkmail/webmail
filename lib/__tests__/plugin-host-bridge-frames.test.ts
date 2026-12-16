@@ -10,6 +10,7 @@ vi.mock('../plugin-sandbox/host-api', () => ({
 }));
 
 import { createBackgroundInstance, createSlotInstance, SHOULD_SHOW_ANSWER_MS } from '../plugin-sandbox/host-bridge';
+import { FRAME_ESCAPE_EVENT } from '../plugin-sandbox/frame-escape';
 
 function plugin(): InstalledPlugin {
   return {
@@ -80,6 +81,27 @@ describe('a frame that starts during a change', () => {
     expect(init.payload.locale).toBe('de');
     expect(init.payload.regional.timeZone).toBe('Europe/Berlin');
     expect(init.payload.manifest.locales.de).toEqual({ hi: 'Hallo' });
+  });
+});
+
+describe('Escape in a frame outside a dialog', () => {
+  it('reaches the panel around the frame as its own event, not as a key for the page', () => {
+    const panel = document.createElement('div');
+    document.body.appendChild(panel);
+    const slot = createSlotInstance({
+      plugin: plugin(), slot: 'side-panel', code: '', locale: 'en', tier: 'untrusted', extraProps: {},
+      hostContainer: panel, onResize: () => {},
+    });
+    instances.push(slot);
+    const onEscape = vi.fn();
+    const onKey = vi.fn();
+    panel.addEventListener(FRAME_ESCAPE_EVENT, onEscape);
+    document.addEventListener('keydown', onKey);
+    post(slot.iframe.contentWindow, { type: 'frame-escape' });
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(onKey).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', onKey);
+    panel.remove();
   });
 });
 

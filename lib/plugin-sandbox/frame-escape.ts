@@ -13,3 +13,10 @@ export function frameEscapeListener(send: () => void) {
     }, 0);
   };
 }
+
+/**
+ * Fired on the iframe element of a slot frame outside a dialog when Escape
+ * was pressed in it and left alone (bubbles, cancelable). A panel the frame
+ * is in closes on it (components/plugins/use-frame-escape.ts).
+ */
+export const FRAME_ESCAPE_EVENT = 'plugin-frame-escape';

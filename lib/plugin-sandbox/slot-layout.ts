@@ -88,3 +88,34 @@ export const FILLABLE_SLOTS: readonly string[] = ['composer-sidebar', 'composer-
 export function isFillableSlot(slot: string): boolean {
   return FILLABLE_SLOTS.includes(slot);
 }
+
+/**
+ * What a frame slot is, for the frame's name ("Parcels: Message banner"):
+ * a key of the plugin_frames strings. Null for a slot with no frame.
+ */
+const SLOT_PURPOSE: Record<string, string> = {
+  'app-top-banner': 'banner',
+  'plugin-dialog': 'dialog',
+  'plugin-notice': 'notice',
+  'app-side-panel': 'panel', 'side-panel': 'panel', 'email-detail-sidebar': 'panel', 'composer-sidebar': 'panel', 'composer-sidebar-right': 'panel',
+  'navigation-rail-bottom': 'sidebar', 'sidebar-widget': 'sidebar', 'sidebar-section': 'sidebar', 'sidebar-section-actions': 'sidebar',
+  'app-page': 'page',
+  'message-list-header': 'list_banner',
+  'message-list-empty': 'empty_list',
+  'context-menu-email': 'menu',
+  'toolbar-actions': 'toolbar', 'composer-toolbar': 'toolbar', 'composer-attachment-source': 'toolbar', 'attachment-actions': 'toolbar', 'calendar-event-actions': 'toolbar',
+  'reader-header': 'message_banner', 'reader-below-subject': 'message_banner', 'email-banner': 'message_banner', 'reader-above-quote': 'message_banner', 'thread-summary': 'message_banner',
+  'email-footer': 'message_footer',
+  'email-details-section': 'message_details',
+  'composer-above-body': 'composer', 'composer-below-body': 'composer',
+  'calendar-event-detail': 'event', 'calendar-event-form': 'event',
+  'contact-cryptokeys': 'contact', 'contact-detail-section': 'contact',
+  'task-detail-section': 'tasks', 'calendar-task-view': 'tasks',
+  'file-preview-section': 'file_preview',
+  'settings-section': 'settings', 'settings-page': 'settings',
+  'admin-plugin-page': 'admin',
+};
+
+export function slotPurposeKey(slot: string): string | null {
+  return Object.prototype.hasOwnProperty.call(SLOT_PURPOSE, slot) ? SLOT_PURPOSE[slot] : null;
+}

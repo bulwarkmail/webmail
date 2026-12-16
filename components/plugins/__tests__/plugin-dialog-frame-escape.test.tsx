@@ -8,7 +8,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/lib/plugin-sandbox/host-api', () => ({ dispatchApiCall: vi.fn(async () => 'ok') }));
-vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({ dark: false }) }));
+vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({ dark: false }), MIRRORED_ROOT_ATTRIBUTES: [] }));
 
 const plugin: InstalledPlugin = {
   id: 'p', name: 'P', version: '1.0.0', author: '', description: '', type: 'ui-extension',

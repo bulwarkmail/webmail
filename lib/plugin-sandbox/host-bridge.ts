@@ -13,6 +13,7 @@ import { closeEventStreamsOf } from './event-streams';
 import { apiErrorFields } from './api-errors';
 import { SANDBOX_PATH, SANDBOX_PRIVILEGED_PATH, type BundleSignature, type RegionalSnapshot } from './protocol';
 import { privilegedFramePlace } from './frame-origin';
+import { FRAME_ESCAPE_EVENT } from './frame-escape';
 export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
@@ -646,10 +647,14 @@ export class SandboxInstance {
       }
 
       case 'frame-escape': {
-        // Only for a dialog's own frame: elsewhere Escape in a frame means
-        // nothing to the host, and shouldn't close the message around it.
+        if (this.mode !== 'slot') return;
+        // A dialog's own frame: the dialog closes as on Escape anywhere in it.
+        // Elsewhere it is no key for the page (it would close the message
+        // around the frame); a panel the frame is in closes on its own event.
         if (this.iframe.closest('[data-plugin-dialog], [data-plugin-dialog-popover]')) {
           this.iframe.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        } else {
+          this.iframe.dispatchEvent(new CustomEvent(FRAME_ESCAPE_EVENT, { bubbles: true, cancelable: true }));
         }
         return;
       }

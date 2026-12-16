@@ -35,7 +35,7 @@ import type { SandboxInstance } from '@/lib/plugin-sandbox/host-bridge';
 import { loadHostBridge } from '@/lib/plugin-sandbox/load-host-bridge';
 import type { FloatingDropdownOption, FloatingDropdownRect } from '@/lib/plugin-sandbox/protocol';
 import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
-import { isFillableSlot, isInlineSlot, maxSlotHeight } from '@/lib/plugin-sandbox/slot-layout';
+import { isFillableSlot, isInlineSlot, maxSlotHeight, slotPurposeKey } from '@/lib/plugin-sandbox/slot-layout';
 import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/list-avoid';
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
@@ -330,6 +330,15 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // The kind of place the frame is in: its size is remembered per kind.
   const deviceType = useUIStore(pluginDeviceType);
   const sizeKind = heightKey ? `${deviceType}:${heightKey}` : deviceType;
+  // The frame's name for screen readers: the plugin and what the slot is
+  // ("Parcels: Message banner"), in the user's language.
+  const tFrames = useTranslations('plugin_frames');
+  const installedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
+  const pluginName = installedName || activeName(pluginId) || pluginId;
+  const purpose = slotPurposeKey(slot);
+  const frameTitle = purpose ? tFrames('frame_name', { name: pluginName, what: tFrames(purpose) }) : pluginName;
+  const frameTitleRef = useRef(frameTitle);
+  frameTitleRef.current = frameTitle;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<SandboxInstance | null>(null);
   const onShownChangeRef = useRef(onShownChange);
@@ -602,6 +611,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       });
       inst = created;
       instanceRef.current = created;
+      if (created.iframe) created.iframe.title = frameTitleRef.current;
       if (propsRef.current !== props) created.updateProps(propsRef.current);
       // A dialog's frame takes the focus once it has started (it is visible
       // from init-done on), from here: the app's document may always move
@@ -625,7 +635,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         setFailure((f) => f ?? 'timeout');
         onShownChangeRef.current?.(false);
       }, FRAME_READY_LIMIT_MS);
-      created.initPromise.then(
+      void Promise.resolve(created.initPromise).then(
         () => {
           if (!live) return;
           if (readyTimer) clearTimeout(readyTimer);
@@ -660,6 +670,12 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     // changes happens via postMessage below to avoid iframe churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, pluginId, slot, fill, attempt]);
+
+  // The name follows the language and the plugin's name.
+  useEffect(() => {
+    const frame = wrapperRef.current?.querySelector('iframe');
+    if (frame) frame.title = frameTitle;
+  }, [frameTitle]);
 
   // Push prop updates without remount.
   useEffect(() => {

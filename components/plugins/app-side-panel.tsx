@@ -38,6 +38,7 @@ import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
 import { shortcutKeysFor } from '@/lib/plugin-sandbox/shortcuts';
 import type { AppSidePanelContext, AppSidePanelViewName } from '@/lib/plugin-sandbox/assistant/f.types';
 import { cn } from '@/lib/cn';
+import { useFrameEscape } from './use-frame-escape';
 
 export const APP_SIDE_PANEL_SLOT = 'app-side-panel';
 export const APP_SIDE_PANEL_MIN_WIDTH = 200;
@@ -278,6 +279,8 @@ export function useAppSidePanel({ view, context, dock = true, hidden = false, on
   const close = useCallback(() => {
     if (!state.current.folded) setOpen(false);
   }, [setOpen]);
+  // Escape in a plugin's frame in the panel closes it, as the button does.
+  useFrameEscape(panelRef, close);
 
   // api.ui.openPanel / closePanel / togglePanel for this slot.
   useEffect(() => onPanelRequest((request) => {

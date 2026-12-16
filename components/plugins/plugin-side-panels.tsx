@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn';
 import { ResizeHandle } from '@/components/layout/resize-handle';
 import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-panel';
 import { PluginIframeSlot } from './plugin-iframe-slot';
+import { useFrameEscape } from './use-frame-escape';
 
 // The `side-panel` slot: one panel per plugin beside the mail and beside a
 // plugin's pages (plugin-page-app.tsx), opened from
@@ -143,6 +144,14 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
   // Right under the window's own close, at the window's end: this one goes to the start.
   const [head, setHead] = useState<HTMLDivElement | null>(null);
   const closeFirst = useCloseBesideControls(head);
+  // Escape in the plugin's frame closes the panel; the focus goes to the
+  // plugin's button in the rail, where there is one.
+  const slotRef = useRef<HTMLDivElement>(null);
+  useFrameEscape(slotRef, () => {
+    const button = document.querySelector<HTMLElement>(`[data-plugin-side-panel-button="${CSS.escape(entry.pluginId)}"]`);
+    onClose();
+    requestAnimationFrame(() => button?.focus({ preventScroll: true }));
+  });
   const close = (
     <button
       type="button"
@@ -162,6 +171,7 @@ export function PluginSidePanelBody({ entry, focusRequest, onClose }: {
         {!closeFirst && close}
       </div>
       <div
+        ref={slotRef}
         data-plugin-slot="side-panel"
         className={cn('min-h-0 flex-1', entry.fill ? 'flex flex-col' : 'overflow-y-auto')}
       >
