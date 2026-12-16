@@ -779,12 +779,17 @@ export class SandboxInstance {
 
   setLocale(locale: string, regional?: RegionalSnapshot): void {
     if (this.destroyed) return;
-    this.send({
-      type: 'locale-change',
-      locale,
-      regional: regional ?? snapshotRegionalSettings(locale),
-      locales: tablesFor(this.plugin.locales, locale),
-    });
+    const next = regional ?? snapshotRegionalSettings(locale);
+    const locales = tablesFor(this.plugin.locales, locale);
+    // Before init the frame is not listening yet and the message was lost:
+    // a frame started during the change booted in the old language.
+    if (this.pendingInit) {
+      this.pendingInit.locale = locale;
+      this.pendingInit.regional = next;
+      this.pendingInit.manifest.locales = locales;
+      return;
+    }
+    this.send({ type: 'locale-change', locale, regional: next, locales });
   }
 
   /** "No downloads" turned on or off: the frame's runtime refuses saving pictures, or stops. */
@@ -832,6 +837,11 @@ export class SandboxInstance {
   /** Push the plugin's current settings (see effectiveSettings). */
   setSettings(settings: Record<string, unknown>): void {
     if (this.destroyed) return;
+    // Before init: the frame boots with them (a message now would be lost).
+    if (this.pendingInit) {
+      this.pendingInit.manifest.settings = settings;
+      return;
+    }
     this.send({ type: 'settings-change', settings });
   }
 

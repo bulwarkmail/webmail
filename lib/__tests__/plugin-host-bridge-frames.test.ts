@@ -58,6 +58,31 @@ describe('shouldShow', () => {
   });
 });
 
+describe('a frame that starts during a change', () => {
+  it.each(['slot', 'background'] as const)('boots a %s frame with the settings and language of the moment it starts', async (mode) => {
+    const p = { ...plugin(), locales: { en: { hi: 'Hello' }, de: { hi: 'Hallo' } } };
+    const inst = mode === 'slot'
+      ? createSlotInstance({ plugin: p, slot: 'email-banner', code: '', locale: 'en', tier: 'untrusted', extraProps: {}, hostContainer: document.body, onResize: () => {} })
+      : createBackgroundInstance({ plugin: p, code: '', locale: 'en', tier: 'untrusted' });
+    instances.push(inst);
+    const posted = vi.spyOn(inst.iframe.contentWindow!, 'postMessage');
+
+    // Before the frame's runtime listens: these used to be posted and lost.
+    inst.setSettings({ zone: 'Asia/Tokyo' });
+    inst.setLocale('de', { locale: 'de', dateLocale: 'de', hour12: false, timeZone: 'Europe/Berlin', firstDayOfWeek: 1 });
+    expect(posted).not.toHaveBeenCalled();
+
+    post(inst.iframe.contentWindow, { type: 'sandbox-ready' });
+    await vi.waitFor(() => expect(posted).toHaveBeenCalled());
+    const init = posted.mock.calls[0][0] as { type: string; payload: { locale: string; regional: { timeZone: string }; manifest: { settings: Record<string, unknown>; locales: Record<string, unknown> } } };
+    expect(init.type).toBe('init');
+    expect(init.payload.manifest.settings).toEqual({ zone: 'Asia/Tokyo' });
+    expect(init.payload.locale).toBe('de');
+    expect(init.payload.regional.timeZone).toBe('Europe/Berlin');
+    expect(init.payload.manifest.locales.de).toEqual({ hi: 'Hallo' });
+  });
+});
+
 describe('a slot that fails to render', () => {
   it('tells the slot, which draws the line in its place', () => {
     const onSlotError = vi.fn();
