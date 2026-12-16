@@ -1,12 +1,12 @@
 {
-  "frames started: first open": 2,
+  "frames started: first open": 0,
   "frames started: switch": 0,
-  "frames started: first composer": 1,
+  "frames started: first composer": 0,
   "frames started: composer again": 0,
   "size changes after first paint": 0,
   "banner place missing at body paint": 0,
-  "open: commits": 6,
-  "open: renders": 453,
-  "folder revisit: commits": 6,
-  "folder revisit: renders": 309
+  "open: commits": 5,
+  "open: renders": 439,
+  "folder revisit: commits": 2,
+  "folder revisit: renders": 255
 }
