@@ -14,8 +14,7 @@ import { isPluginPostDenied } from '@/lib/plugin-sandbox/host-api-network';
 // `/api/plugin-proxy?plugin=<other>&credential=<id>` injects another
 // plugin's connected account or admin key into a request and hands the
 // answer back, and `/api/plugin-secrets` re-points or deletes them. The
-// agenda and fetch-ical routes gave data and reach the plugin's own
-// permissions would not. The translation route is open to a plugin that
+// fetch-ical route gave reach the plugin's own permissions would not. The translation route is open to a plugin that
 // lists it, which is how the Translate plugin works (#1786). A manifest entry of the bare `/api/` prefix
 // also passed validation and allowed every route at once.
 
@@ -23,7 +22,6 @@ describe('routes no plugin may POST to', () => {
   it.each([
     '/api/plugin-proxy',
     '/api/plugin-secrets',
-    '/api/calendar-agenda',
     '/api/fetch-ical',
     '/api/wkd-lookup',
     '/api/account-archive',

@@ -14,7 +14,7 @@
  * `postJmap` follows redirects manually so POST stays POST, and callers can
  * recover from a wrong path by resolving the session's `apiUrl` rebased onto
  * `serverUrl`'s host (the advertised public host may not be reachable from
- * this process — see calendar-agenda's session handling).
+ * this process).
  */
 
 import { desktopRedirectRefused } from '@/lib/desktop/server-redirect';

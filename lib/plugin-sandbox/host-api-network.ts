@@ -71,10 +71,8 @@ const PLUGIN_POST_DENIED_ROUTES = new Set([
   'admin',
   'auth',
   'caldav',
-  // The user's agenda and a server-side fetch of any URL: each is data or
-  // reach a plugin gets only through its own permission-gated API, not
-  // through a POST with the user's cookies.
-  'calendar-agenda',
+  // A server-side fetch of any URL: reach a plugin gets only through its
+  // own permission-gated API, not through a POST with the user's cookies.
   'dev-jmap',
   'fetch-ical',
   // Server-side WKD key lookup: fetches from the recipient's domain on the
