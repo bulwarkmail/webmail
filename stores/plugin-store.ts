@@ -24,6 +24,7 @@ import { checkManagedShape, downloadManagedBundle, type ShapeCheck, type Uncheck
 import { parseStatement, statementMismatch } from '@/lib/plugin-sandbox/bundle-statement';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { coerceSetting, effectiveSettings } from '@/lib/plugin-settings';
+import { settingsWithoutSecrets } from '@/lib/plugin-setting-fields';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
 import { fetchServerPluginList } from '@/lib/server-plugin-list';
@@ -305,7 +306,7 @@ export const usePluginStore = create<PluginStoreState>()(
           managed: false,
           forceEnabled: false,
           adminApproved: false, // Requires admin approval before it can be enabled
-          settings: existing?.settings ?? syncedPluginSettings(manifest.id) ?? {},
+          settings: existing?.settings ?? settingsWithoutSecrets(manifest.settingsSchema, syncedPluginSettings(manifest.id) ?? {}),
           settingsSchema: manifest.settingsSchema,
           ...(manifest.locales ? { locales: manifest.locales } : {}),
           ...(bundleHash ? { bundleHash } : {}),
@@ -483,8 +484,9 @@ export const usePluginStore = create<PluginStoreState>()(
         }
         const updated = { ...plugin, settings: { ...plugin.settings, ...accepted } };
         set({ plugins: plugins.map(p => (p.id === id ? updated : p)) });
-        // They follow the account to the user's other browsers (#1327).
-        stampPluginSettings(id, updated.settings);
+        // They follow the account to the user's other browsers (#1327),
+        // all but its secrets, which stay in this browser.
+        stampPluginSettings(id, settingsWithoutSecrets(updated.settingsSchema, updated.settings));
         // The subscription at the end of this file passes it on to the
         // running plugin.
       },
@@ -1225,7 +1227,7 @@ function newServerPlugin(sp: ServerPluginInfo, shape: ShapeCheck): InstalledPlug
     status: on ? 'enabled' : 'installed',
     ...(synced !== undefined ? { chosen: true } : on && !sp.forceEnabled ? { autoEnabled: true } : {}),
     adminApproved: true, // Server-managed plugins are always approved
-    settings: syncedPluginSettings(sp.id) ?? {},
+    settings: settingsWithoutSecrets(sp.settingsSchema, syncedPluginSettings(sp.id) ?? {}),
     ...serverMeta(sp, shape),
   };
 }
@@ -1547,8 +1549,13 @@ function applySyncedSettings(id: string, settings: Record<string, unknown>): voi
   if (!plugin) return;
   const schema = plugin.settingsSchema ?? {};
   const accepted: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(settings)) {
+  // A secret never comes from another browser (an older version sent them):
+  // the one typed here stays.
+  for (const [key, value] of Object.entries(settingsWithoutSecrets(schema, settings))) {
     accepted[key] = schema[key] ? coerceSetting(schema[key], value) : value;
+  }
+  for (const [key, value] of Object.entries(plugin.settings ?? {})) {
+    if (schema[key]?.type === 'secret') accepted[key] = value;
   }
   if (JSON.stringify(accepted) === JSON.stringify(plugin.settings)) return;
   usePluginStore.setState((state) => ({
@@ -1561,7 +1568,7 @@ connectSyncedPrefs({
   pluginState: (id) => {
     const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
     return plugin
-      ? { managed: !!plugin.managed, enabled: plugin.enabled, chosen: !!plugin.chosen, settings: plugin.settings ?? {} }
+      ? { managed: !!plugin.managed, enabled: plugin.enabled, chosen: !!plugin.chosen, settings: settingsWithoutSecrets(plugin.settingsSchema, plugin.settings ?? {}) }
       : null;
   },
   applyOn: applySyncedOn,

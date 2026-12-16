@@ -190,6 +190,24 @@ export function fieldProblem(field: PluginField, value: unknown): FieldProblem |
   }
 }
 
+/**
+ * `settings` without the values of the schema's `secret` fields: what may
+ * leave this browser through Settings Sync. A user's secret (an API key, a
+ * password for a service the plugin talks to) stays in the browser it was
+ * typed in.
+ */
+export function settingsWithoutSecrets(
+  schema: Record<string, Pick<PluginField, 'type'>> | undefined,
+  settings: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!schema) return settings;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (schema[key]?.type !== 'secret') out[key] = value;
+  }
+  return out;
+}
+
 /** A number field's typed text as a number (a decimal comma is taken), or null. */
 export function parseNumber(text: string): number | null {
   const trimmed = text.trim();

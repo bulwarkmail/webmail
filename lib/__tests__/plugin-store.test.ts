@@ -1044,3 +1044,39 @@ describe('the order plugins start in', () => {
     await vi.waitFor(() => expect(vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id)).toEqual(['rows', 'reader']), { timeout: 5000 });
   });
 });
+
+describe('settings sync', () => {
+  // A user's `secret` setting (an API key typed into a plugin's settings)
+  // went up with Settings Sync like any other value, to the server and to
+  // every browser the account signs in on.
+  it("keeps a plugin's secret settings in this browser", async () => {
+    const { exportPluginSync, importPluginSync, setPluginSyncAccount } = await import('@/lib/plugin-sandbox/synced-prefs');
+    const { pluginSyncKey } = await import('@/lib/plugin-sync');
+    localStorage.clear();
+    setPluginSyncAccount(() => 'acc-sync');
+    try {
+      usePluginStore.setState({
+        plugins: [mockPlugin({
+          id: 'keyed',
+          settingsSchema: {
+            apiKey: { type: 'secret', label: 'API key' },
+            zone: { type: 'string', label: 'Zone' },
+          } as InstalledPlugin['settingsSchema'],
+        })],
+      });
+      usePluginStore.getState().updatePluginSettings('keyed', { apiKey: 'sk-live-123', zone: 'Europe/Berlin' });
+
+      const sent = JSON.stringify(exportPluginSync('acc-sync'));
+      expect(sent).toContain('Europe/Berlin');
+      expect(sent).not.toContain('sk-live-123');
+
+      // Another browser (or an older version) sends settings with a secret in them.
+      importPluginSync('acc-sync', {
+        [pluginSyncKey.settings('keyed')]: { at: Date.now() + 60_000, v: { zone: 'Asia/Tokyo', apiKey: 'from-elsewhere' } },
+      });
+      expect(usePluginStore.getState().plugins[0].settings).toEqual({ zone: 'Asia/Tokyo', apiKey: 'sk-live-123' });
+    } finally {
+      setPluginSyncAccount(() => null);
+    }
+  });
+});
