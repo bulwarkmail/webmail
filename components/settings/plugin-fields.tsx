@@ -257,7 +257,7 @@ export function PluginFieldRow({ id, field, value, onChange, translate, commit, 
       const withChoose = !known ? [{ value: '', label: t('choose') }, ...options] : options;
       return (
         <SettingItem label={label} description={description} info={info} nested={nested}>
-          <Select value={known ? current : ''} onChange={(v) => onChange(v)} options={withChoose} className="w-full sm:w-64" />
+          <Select value={known ? current : ''} onChange={(v) => onChange(v)} options={withChoose} className="max-w-full sm:min-w-48" />
         </SettingItem>
       );
     }
