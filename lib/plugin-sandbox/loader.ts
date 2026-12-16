@@ -30,6 +30,7 @@ import { watchMailAccounts } from './mail-accounts-events';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { clampSlotHeight, isFillableSlot, isInlineSlot } from './slot-layout';
 import { forgetSlotHeights } from './slot-heights';
+import { forgetShouldShow } from './should-show-memory';
 import { clearPluginActions, dropRememberedActions, restoreRememberedActions, setActionDispatcher, settleRememberedActions } from './actions';
 import { clearPluginCheckers, setCheckerDispatcher } from './checkers';
 import { clearDayLabels } from './day-labels';
@@ -191,6 +192,7 @@ function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['sl
 export function forgetSlotOffers(pluginId: string): void {
   try { localStorage.removeItem(SLOT_CACHE_PREFIX + pluginId); } catch { /* ignore */ }
   forgetSlotHeights(pluginId);
+  forgetShouldShow(pluginId);
 }
 
 /**

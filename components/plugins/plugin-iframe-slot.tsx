@@ -40,7 +40,8 @@ import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
 import { keepKey, parkFrame, takeFrame } from '@/lib/plugin-sandbox/frame-keeper';
-import { queueFrameStart } from '@/lib/plugin-sandbox/frame-start-queue';
+import { queueBackgroundStart, queueFrameStart } from '@/lib/plugin-sandbox/frame-start-queue';
+import { likelyShown, rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -463,6 +464,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       .then((s) => {
         if (cancelled) return;
         answered();
+        rememberShouldShow(pluginId, active.bundleHash, slot, sizeKindRef.current, s);
         setShow(s);
       })
       .catch((err: unknown) => {
@@ -478,16 +480,26 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     if (show === false) onShownChangeRef.current?.(false);
   }, [show]);
 
+  // A slot whose plugin said yes every time lately starts its frame while
+  // the plugin is asked again: its place is kept and the frame hidden until
+  // the answer (should-show-memory.ts). A no then takes the place away.
+  const likely = useMemo(() => {
+    if (show !== null || fill) return false;
+    const active = getActivePlugin(pluginId);
+    return !!active && !active.failed && likelyShown(pluginId, active.bundleHash, slot, sizeKind);
+  }, [show, fill, pluginId, slot, sizeKind]);
+  const mountable = show === true || likely;
+
   // The place the frame gets from the first paint until it has drawn: the
   // size it had the last time here, else the height the plugin declares for
   // its first run. Only once shouldShow said yes, and never for a frame that
   // fills its panel.
   const reserve = useMemo<RememberedSize>(() => {
-    if (show !== true || fill) return { height: 0 };
+    if (!mountable || fill) return { height: 0 };
     const active = getActivePlugin(pluginId);
     return rememberedSlotSize(pluginId, active?.bundleHash, slot, sizeKind)
       ?? { height: active?.slotOffers.find((o) => o.name === slot)?.placeholderHeight ?? 0 };
-  }, [show, fill, pluginId, slot, sizeKind]);
+  }, [mountable, fill, pluginId, slot, sizeKind]);
   const reserveRef = useRef(reserve);
   reserveRef.current = reserve;
   const sizeKindRef = useRef(sizeKind);
@@ -507,7 +519,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // loaded with the plugin itself (stores/plugin-store.ts), so this import
   // only picks it up.
   useEffect(() => {
-    if (show !== true) return;
+    if (!mountable) return;
     const active = getActivePlugin(pluginId);
     const hostContainer = wrapperRef.current;
     if (!active || !hostContainer) return;
@@ -728,8 +740,11 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       // A frame the user opened (a dialog, a panel, a page) starts at once.
       // Others wait until the page around them has painted, and start in
       // page order, a few at a time (frame-start-queue.ts).
+      // A slot that drew nothing the last time here (a banner that only
+      // shows for some messages) starts last, after the others.
+      const drewNothing = !fill && rememberedSlotSize(pluginId, active.bundleHash, slot, sizeKindRef.current)?.height === 0;
       if (takeFocusRef.current || fill) void start();
-      else cancelStart = queueFrameStart(hostContainer, start);
+      else cancelStart = drewNothing ? queueBackgroundStart(start) : queueFrameStart(hostContainer, start);
     }
     return () => {
       cancelStart?.();
@@ -756,7 +771,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     // We intentionally don't depend on props here - propagating prop
     // changes happens via postMessage below to avoid iframe churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, pluginId, slot, fill, attempt]);
+  }, [mountable, pluginId, slot, fill, attempt]);
 
   // The name follows the language and the plugin's name.
   useEffect(() => {
@@ -841,24 +856,26 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       }}
     />
   );
-  if (show !== true) return failureLine || null;
+  if (!mountable) return failureLine || null;
   // The frame's own size once it counts, the reserved one until then; none
   // while the line says it could not be shown (a frame that starts late
   // still takes its place).
   const height = failure ? 0 : size?.height ?? reserve.height;
   const width = failure ? 0 : size ? size.width : reserve.width;
+  // Started before the plugin said yes: nothing of it shows until it does.
+  const unconfirmed = show !== true ? { visibility: 'hidden' as const } : null;
   const wrapper = (
     <div
       ref={setWrapper}
       style={inline
-        ? { display: 'inline-block', verticalAlign: 'middle', height, width: width ?? 0, maxWidth: '100%', overflow: 'hidden' }
+        ? { display: 'inline-block', verticalAlign: 'middle', height, width: width ?? 0, maxWidth: '100%', overflow: 'hidden', ...unconfirmed }
         // Never taller than the slot's limit, whatever the frame says.
-        : fill && !failure ? { flex: '1 1 0%', minHeight: minFillHeight ?? 0 } : { height, minHeight: height, maxHeight: maxSlotHeight(slot), overflow: 'hidden' }}
+        : fill && !failure ? { flex: '1 1 0%', minHeight: minFillHeight ?? 0 } : { height, minHeight: height, maxHeight: maxSlotHeight(slot), overflow: 'hidden', ...unconfirmed }}
       // A frame with nothing to show must not be a stop for Tab, where the
       // focus would vanish. Not visibility: hidden, because the browser stops
       // rendering an isolated frame then, and only its rendering reports a height.
       // A dialog's frame is the dialog's content, and takes the focus as it starts.
-      inert={(!fill && !drawn && !takeFocus) || !!failure}
+      inert={(!fill && !drawn && !takeFocus) || !!failure || show !== true}
       data-plugin-iframe-slot={`${pluginId}:${slot}`}
       data-plugin-iframe-fill={fill || undefined}
       // Another plugin's list never lies over a banner in the reader.
