@@ -54,6 +54,18 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
     firstDayOfWeek: 1,
   })),
 }));
+const lifecycle = vi.hoisted(() => ({
+  runUninstallHook: vi.fn(async (_id: string, _reason: string) => {}),
+  onGone: null as null | ((ids: string[]) => void),
+  known: null as null | (() => string[]),
+}));
+vi.mock('@/lib/plugin-sandbox/loader', () => ({
+  runUninstallHook: (id: string, reason: string) => lifecycle.runUninstallHook(id, reason),
+}));
+vi.mock('@/lib/plugin-sandbox/config-events', () => ({
+  watchServerRemovals: (known: () => string[], onGone: (ids: string[]) => void) => { lifecycle.known = known; lifecycle.onGone = onGone; },
+  unwatchPluginConfig: vi.fn(),
+}));
 vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
   downloadManagedBundle: (...args: unknown[]) => mocks.downloadManagedBundle(...args),
   checkManagedShape: async () => ({ kind: 'unsigned' }),
@@ -134,16 +146,27 @@ describe('usePluginStore', () => {
   });
 
   describe('uninstallPlugin', () => {
-    it('removes plugin from list', () => {
+    it('removes plugin from list', async () => {
       usePluginStore.setState({ plugins: [mockPlugin()] });
-      usePluginStore.getState().uninstallPlugin('test-plugin');
+      await usePluginStore.getState().uninstallPlugin('test-plugin');
       expect(usePluginStore.getState().plugins).toHaveLength(0);
     });
 
-    it('no-op for unknown plugin', () => {
+    it('no-op for unknown plugin', async () => {
       usePluginStore.setState({ plugins: [mockPlugin()] });
-      usePluginStore.getState().uninstallPlugin('unknown');
+      await usePluginStore.getState().uninstallPlugin('unknown');
       expect(usePluginStore.getState().plugins).toHaveLength(1);
+    });
+
+    it('removes the keys the host keeps about the plugin outside its storage', async () => {
+      localStorage.setItem('plugin-sidebar-section-collapsed:test-plugin', '1');
+      localStorage.setItem('plugin-side-panel-open', 'test-plugin');
+      localStorage.setItem('plugin-pages-order', JSON.stringify(['other', 'test-plugin']));
+      usePluginStore.setState({ plugins: [mockPlugin()] });
+      await usePluginStore.getState().uninstallPlugin('test-plugin');
+      expect(localStorage.getItem('plugin-sidebar-section-collapsed:test-plugin')).toBeNull();
+      expect(localStorage.getItem('plugin-side-panel-open')).toBeNull();
+      expect(JSON.parse(localStorage.getItem('plugin-pages-order') ?? '[]')).toEqual(['other']);
     });
   });
 
@@ -186,6 +209,33 @@ describe('usePluginStore', () => {
       mocks.downloadManagedBundle.mockResolvedValue('bundle-code');
       vi.mocked(pluginStorage.getCode).mockResolvedValue(null);
       vi.mocked(pluginStorage.codeIds).mockResolvedValue([]);
+    });
+
+    it('runs onUninstall while the plugin and its data are still there, then removes them', async () => {
+      // Starting a plugin loads the runtime.
+      await usePluginStore.getState().initializePlugins();
+      const key = 'plugin:test-plugin:@acc1:notes';
+      localStorage.setItem(key, '"x"');
+      let sawData = false;
+      lifecycle.runUninstallHook.mockImplementationOnce(async (id) => {
+        sawData = localStorage.getItem(key) !== null && usePluginStore.getState().plugins.some((p) => p.id === id);
+      });
+      usePluginStore.setState((s) => ({ plugins: [...s.plugins, mockPlugin()] }));
+      await usePluginStore.getState().uninstallPlugin('test-plugin');
+      expect(lifecycle.runUninstallHook).toHaveBeenCalledWith('test-plugin', 'user');
+      expect(sawData).toBe(true);
+      expect(localStorage.getItem(key)).toBeNull();
+    });
+
+    it('runs onUninstall and removes an admin plugin the server says is gone while open', async () => {
+      await usePluginStore.getState().initializePlugins();
+      localStorage.setItem('plugin:managed-plugin:@acc1:k', '1');
+      expect(lifecycle.onGone).toBeTypeOf('function');
+      lifecycle.onGone!(['managed-plugin', 'never-installed']);
+      await vi.waitFor(() => expect(usePluginStore.getState().plugins.some((p) => p.id === 'managed-plugin')).toBe(false));
+      expect(lifecycle.runUninstallHook).toHaveBeenCalledWith('managed-plugin', 'admin');
+      expect(lifecycle.runUninstallHook).not.toHaveBeenCalledWith('never-installed', 'admin');
+      expect(localStorage.getItem('plugin:managed-plugin:@acc1:k')).toBeNull();
     });
 
     it('installs a new server plugin and caches its bundle', async () => {

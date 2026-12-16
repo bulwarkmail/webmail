@@ -9,6 +9,7 @@ import { useCloseBesideControls } from '@/hooks/use-close-beside-controls';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { onPanelRequest } from '@/lib/plugin-sandbox/panel-requests';
 import { sidePanelLooks, subscribeSidePanels } from '@/lib/plugin-sandbox/side-panels';
+import { SIDE_PANEL_OPEN_KEY } from '@/lib/plugin-sandbox/host-keys';
 import { cn } from '@/lib/cn';
 import { ResizeHandle } from '@/components/layout/resize-handle';
 import { APP_SIDE_PANEL_MAX_WIDTH, APP_SIDE_PANEL_MIN_WIDTH } from './app-side-panel';
@@ -25,7 +26,7 @@ import { PluginIframeSlot } from './plugin-iframe-slot';
 // app side panel's does; the width is kept in this browser, one for both
 // layouts.
 
-const STORAGE_KEY = 'plugin-side-panel-open';
+const STORAGE_KEY = SIDE_PANEL_OPEN_KEY;
 export const SIDE_PANEL_WIDTH_KEY = 'pluginSidePanelWidth';
 export const SIDE_PANEL_DEFAULT_WIDTH = 300;
 

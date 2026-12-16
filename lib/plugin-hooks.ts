@@ -482,8 +482,14 @@ export const keyboardHooks = {
 };
 
 // §7.18 App Lifecycle Hooks
+/** How long a plugin's onUninstall may take before its frames go anyway. */
+export const UNINSTALL_HOOK_BUDGET_MS = 5000;
+
 export const appLifecycleHooks = {
   onAppReady: new HookBus(),
+  // Observer for one plugin only (emitTo): it is about to be uninstalled by
+  // the user or removed by the administrator, while its frames still run.
+  onUninstall: new HookBus<(info: { reason: 'user' | 'admin' }) => void>(UNINSTALL_HOOK_BUDGET_MS),
   onVisibilityChange: new HookBus(),
   onBeforeUnload: new HookBus(),
   onAppError: new HookBus(),

@@ -49,3 +49,11 @@ describe('GET /api/plugins/revisions', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('GET /api/plugins/revisions?known=', () => {
+  it('names as gone only the asked ids the server has no more, not those merely turned off', async () => {
+    const res = await GET(new NextRequest('https://webmail.example/api/plugins/revisions?known=guard,off,removed,bad%20id'));
+    const body = await res.json() as { gone: string[] };
+    expect(body.gone).toEqual(['removed']);
+  });
+});

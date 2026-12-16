@@ -5,3 +5,5 @@
  */
 export { deactivatePlugin, forgetSlotOffers, loadPlugin, setPluginStoreAccessor, setSandboxLocale, setupAutoDisable } from '@/lib/plugin-loader';
 export { forEachInstance } from '@/lib/plugin-sandbox/host-bridge';
+export { runUninstallHook } from '@/lib/plugin-sandbox/loader';
+export { watchServerRemovals, unwatchPluginConfig } from '@/lib/plugin-sandbox/config-events';

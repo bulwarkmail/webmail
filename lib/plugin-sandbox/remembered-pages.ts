@@ -72,7 +72,16 @@ export function rememberedPagesOf(plugin: PluginKey): PluginPage[] | null {
 }
 
 export function forgetRememberedPages(pluginId: string): void {
-  try { localStorage.removeItem(PAGES_KEY_PREFIX + pluginId); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(PAGES_KEY_PREFIX + pluginId);
+    // Its place in the rail's order goes too.
+    const order = rememberedOrder();
+    if (order.includes(pluginId)) {
+      const rest = order.filter((id) => id !== pluginId);
+      if (rest.length > 0) localStorage.setItem(ORDER_KEY, JSON.stringify(rest));
+      else localStorage.removeItem(ORDER_KEY);
+    }
+  } catch { /* ignore */ }
 }
 
 function rememberedOrder(): string[] {

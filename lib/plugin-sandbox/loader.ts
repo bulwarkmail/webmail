@@ -518,6 +518,17 @@ setCheckerDispatcher({
   action: async (pluginId, checkerId, payload) => (await backgroundOf(pluginId)).invokeHook(`checker-action:${checkerId}`, [payload]),
 });
 
+// ─── Uninstall ────────────────────────────────────────────────
+
+/**
+ * Tell a running plugin it is about to be uninstalled (onUninstall), and wait
+ * for it within the hook's budget. Nothing when it isn't running.
+ */
+export async function runUninstallHook(pluginId: string, reason: 'user' | 'admin'): Promise<void> {
+  if (!getActive(pluginId)) return;
+  await appLifecycleHooks.onUninstall.emitTo(pluginId, { reason });
+}
+
 // ─── Unload ───────────────────────────────────────────────────
 
 export function unloadSandboxedPlugin(pluginId: string): void {

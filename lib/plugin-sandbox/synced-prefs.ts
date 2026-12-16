@@ -152,6 +152,36 @@ export function stampSyncedStorage(pluginId: string, accountId: string, key: str
   stamp(accountId, entryKey, { v: value }, firstSyncOfOwnValue ? Math.max(OLDEST, existing?.at ?? 0) : undefined);
 }
 
+/**
+ * The plugin is uninstalled here, or the administrator removed it: what the
+ * account keeps for it goes too, on every browser. Its synced storage keys
+ * become tombstones and its settings are cleared, in the record of every
+ * account this browser has one for; the account syncing now takes them up.
+ * Whether it was on stays (a boolean the merge can't clear).
+ */
+export function forgetSyncedPlugin(pluginId: string): void {
+  let accounts: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(RECORD_PREFIX)) accounts.push(decodeURIComponent(key.slice(RECORD_PREFIX.length)));
+    }
+  } catch {
+    accounts = [];
+  }
+  const target = targetAccount();
+  if (target && !accounts.includes(target)) accounts.push(target);
+  for (const accountId of accounts) {
+    const record = readRecord(accountId);
+    for (const [key, entry] of Object.entries(record)) {
+      const part = parsePluginSyncKey(key);
+      if (!part || part.pluginId !== pluginId) continue;
+      if (part.part === 'storage' && !entry.gone) stamp(accountId, key, { gone: true });
+      else if (part.part === 'settings' && entry.v && Object.keys(entry.v as object).length > 0) stamp(accountId, key, { v: {} });
+    }
+  }
+}
+
 /** api.storage.remove of a synced key: removed on every device. */
 export function stampSyncedStorageRemoved(pluginId: string, accountId: string, key: string): void {
   if (!isSyncedStorageKey(pluginId, accountId, key)) return;

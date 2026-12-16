@@ -19,8 +19,11 @@ import { forEachInstance } from './host-bridge';
 
 /** The plugins with a listener, and the config revision last seen for each. */
 const watched = new Map<string, string | null>();
-/** Told the ids the server lists, after each check (plugin-store.ts: an admin's removal while open). */
-const listListeners = new Set<(ids: ReadonlySet<string>) => void>();
+/**
+ * The administrator's plugins running here, and what to do with those the
+ * server no longer has at all (removed, not merely turned off): plugin-store.ts.
+ */
+let goneWatch: { known: () => string[]; onGone: (ids: string[]) => void } | null = null;
 
 let subscribed = false;
 let checking: Promise<void> | null = null;
@@ -40,12 +43,15 @@ export async function pushConfig(pluginId: string): Promise<void> {
   forEachInstance(pluginId, (instance) => instance.sendConfigChange(config));
 }
 
-async function fetchRevisions(): Promise<Record<string, { config?: string }> | null> {
+async function fetchRevisions(known: string[]): Promise<{ plugins: Record<string, { config?: string }>; gone: string[] } | null> {
   try {
-    const res = await apiFetch('/api/plugins/revisions');
+    const query = known.length ? `?known=${encodeURIComponent(known.join(','))}` : '';
+    const res = await apiFetch(`/api/plugins/revisions${query}`);
     if (!res.ok) return null;
-    const data = (await res.json()) as { plugins?: unknown };
-    return data.plugins && typeof data.plugins === 'object' ? data.plugins as Record<string, { config?: string }> : null;
+    const data = (await res.json()) as { plugins?: unknown; gone?: unknown };
+    if (!data.plugins || typeof data.plugins !== 'object') return null;
+    const gone = Array.isArray(data.gone) ? data.gone.filter((id): id is string => typeof id === 'string' && known.includes(id)) : [];
+    return { plugins: data.plugins as Record<string, { config?: string }>, gone };
   } catch {
     return null;
   }
@@ -53,10 +59,12 @@ async function fetchRevisions(): Promise<Record<string, { config?: string }> | n
 
 /** Compare the server's revisions with the last ones seen; push what changed. */
 export function checkConfigRevisions(): Promise<void> {
-  if (watched.size === 0 && listListeners.size === 0) return Promise.resolve();
+  const known = goneWatch?.known() ?? [];
+  if (watched.size === 0 && known.length === 0) return Promise.resolve();
   checking ??= (async () => {
-    const plugins = await fetchRevisions();
-    if (!plugins) return;
+    const answer = await fetchRevisions(known);
+    if (!answer) return;
+    const { plugins } = answer;
     const pushes: Promise<void>[] = [];
     for (const [pluginId, seen] of watched) {
       const revision = typeof plugins[pluginId]?.config === 'string' ? plugins[pluginId].config as string : null;
@@ -66,11 +74,8 @@ export function checkConfigRevisions(): Promise<void> {
       // settings when it started.
       if (seen !== null && revision !== null) pushes.push(pushConfig(pluginId));
     }
-    const ids = new Set(Object.keys(plugins));
-    for (const listener of listListeners) {
-      try { listener(ids); } catch { /* one listener must not stop the rest */ }
-    }
     await Promise.all(pushes);
+    if (answer.gone.length) goneWatch?.onGone(answer.gone);
   })().finally(() => { checking = null; });
   return checking;
 }
@@ -94,11 +99,14 @@ export function watchPluginConfig(pluginId: string): void {
   subscribeToPolicyRefresh();
 }
 
-/** Called with the ids the server lists after each check. Returns an unsubscribe function. */
-export function onServerPluginIds(listener: (ids: ReadonlySet<string>) => void): () => void {
-  listListeners.add(listener);
+/**
+ * On each policy refresh, also ask whether the administrator removed one of
+ * `known()` (the admin's plugins running here); `onGone` gets those the
+ * server has no more at all. A plugin merely turned off is not gone.
+ */
+export function watchServerRemovals(known: () => string[], onGone: (ids: string[]) => void): void {
+  goneWatch = { known, onGone };
   subscribeToPolicyRefresh();
-  return () => { listListeners.delete(listener); };
 }
 
 /** The plugin is gone from this browser. */
@@ -109,6 +117,6 @@ export function unwatchPluginConfig(pluginId: string): void {
 /** For tests. */
 export function resetConfigWatch(): void {
   watched.clear();
-  listListeners.clear();
+  goneWatch = null;
   checking = null;
 }

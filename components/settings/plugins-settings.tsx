@@ -200,8 +200,9 @@ export function PluginsSettings() {
         onClose={() => setRemoving(null)}
         onConfirm={() => {
           if (removing) {
-            uninstallPlugin(removing.id);
-            toast.info(t('toast_removed', { name: removing.name }));
+            // The plugin may take a few seconds to clean up (onUninstall).
+            const { id, name } = removing;
+            void uninstallPlugin(id).then(() => toast.info(t('toast_removed', { name })));
           }
           setRemoving(null);
         }}
