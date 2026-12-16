@@ -281,8 +281,7 @@ export function PluginActions({ surface, context, keepSelection, variant = 'butt
   // What the buttons look like, so the fold measures again when it changes.
   const layoutKey = actions.map((a) => `${a.pluginId}:${a.id}:${a.label}:${a.badge ?? ''}`).join('|') + (compact ? '|c' : '');
   useFold(groupRef, folding && actions.length > 0, !!fold, fold === 'shrink', max, layoutKey);
-  // A spacing group stays as the bar's spacer while it has no buttons.
-  if (actions.length === 0) return fold === true ? <div aria-hidden="true" className={cn('min-w-0 flex-[1000_1_0%]', className)} /> : null;
+  if (actions.length === 0) return null;
 
   const run = async (action: RegisteredAction) => {
     const key = `${action.pluginId}:${action.id}`;
