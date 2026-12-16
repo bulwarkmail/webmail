@@ -7340,6 +7340,10 @@
         "title": "Používať server webmailu vo vašom mene",
         "body": "Volá tieto koncové body servera s vaším prihlásením:"
       },
+      "translate": {
+        "title": "Prekladať text cez tento server",
+        "body": "Odosielať text správ, ktoré prekladáte, do prekladovej služby, ktorú pre tento server nastavil správca."
+      },
       "http_fetch": {
         "title": "Pripájať sa k iným webom",
         "body": "Odosiela požiadavky na tieto weby. Čokoľvek, čo doplnok môže čítať, tam môže byť odoslané:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Vypnúť {name}",
       "plugin_menu": "Možnosti pre {name}",
       "password_note": "Tento formulár pochádza z doplnku {name}, nie z webmailu. Heslo zadajte, len ak tomuto doplnku dôverujete.",
+      "validate_failed": "Doplnok to nemohol overiť. Skúste to znova.",
       "toast_auto_disabled": "{name} bol vypnutý, pretože opakovane zlyhával."
     },
     "connect": {

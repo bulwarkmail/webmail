@@ -17,6 +17,7 @@ export type { RegionalSnapshot };
 import { withBasePath } from '../browser-navigation';
 import { MIRRORED_ROOT_ATTRIBUTES, snapshotHostTheme, type ThemeSnapshot } from './host-theme';
 import { snapshotHostFeatures, watchHostFeatures } from './host-features';
+import { watchPluginStorage } from './storage-events';
 import { assistantFeatures } from './assistant';
 import { keystoreFeature } from './host-api-keystore';
 import { effectiveSettings } from '../plugin-settings';
@@ -29,6 +30,7 @@ import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { getStrictestDevices } from '@/lib/device-policy';
 import type { DateLocale } from '@/stores/settings-state';
@@ -511,6 +513,8 @@ export class SandboxInstance {
       ensureDevicePolicyWatcher();
     }
     watchHostFeatures(pushHostFeaturesToFrames);
+    // Other tabs' and browsers' changes of plugin storage (api.storage.onChange).
+    watchPluginStorage();
 
     // Send init after the iframe runtime signals it's ready.
     this.readyPromise.then(() => {
@@ -588,7 +592,7 @@ export class SandboxInstance {
         const { id, method, args } = msg;
         void (async () => {
           try {
-            const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe });
+            const result = await dispatchApiCall(this.plugin, method, args ?? [], { privileged: this.privileged, sink: this, eventSink: this, toastSignal: this.toastLifetime.signal, frame: this.mode, frameElement: this.iframe, hookTarget: this });
             this.send({ type: 'api-response', id, ok: true, result });
           } catch (err) {
             // The sandbox recreates an Error from this. Outcomes a plugin
@@ -741,8 +745,13 @@ export class SandboxInstance {
     });
     // shouldShow only decides; it gets the data, not the host callbacks.
     // Functions can't be posted at all - sending them threw and took the
-    // composer or event form down with it.
-    this.send({ type: 'slot-should-show', id, slot, context: withoutFunctions(context) });
+    // composer or event form down with it. Every slot's context says which
+    // device the app is laid out for (a slot's own deviceType prop wins).
+    const data = withoutFunctions(context);
+    const withDevice = data === null || data === undefined || (typeof data === 'object' && !Array.isArray(data))
+      ? { deviceType: pluginDeviceType(useUIStore.getState()), ...(data as Record<string, unknown> | null | undefined) }
+      : data;
+    this.send({ type: 'slot-should-show', id, slot, context: withDevice });
     return p;
   }
 
@@ -819,6 +828,18 @@ export class SandboxInstance {
   setSettings(settings: Record<string, unknown>): void {
     if (this.destroyed) return;
     this.send({ type: 'settings-change', settings });
+  }
+
+  /** The admin changed the plugin's settings (config-events.ts). A frame not yet started reads them at boot. */
+  sendConfigChange(config: Record<string, unknown>): void {
+    if (this.destroyed || this.pendingInit) return;
+    this.send({ type: 'config-change', config });
+  }
+
+  /** One of the plugin's storage keys changed (storage-events.ts). A frame not yet started reads it at boot. */
+  sendStorageChange(key: string, value: unknown, removed: boolean): void {
+    if (this.destroyed || this.pendingInit) return;
+    this.send({ type: 'storage-change', key, value, removed });
   }
 
   updateProps(props: Record<string, unknown>): void {

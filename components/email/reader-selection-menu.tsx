@@ -11,6 +11,7 @@
 // Copy is kept, since the menu replaces the one that had it.
 
 import { useCallback, useRef } from "react";
+import { noteReaderSelection } from "@/lib/plugin-sandbox/app-context";
 import { useTranslations } from "next-intl";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { PluginActions, usePluginActions } from "@/components/plugins/plugin-actions";
@@ -73,6 +74,7 @@ export interface BodySelectionWatch {
 }
 
 function announce(text: string, emailId: string | undefined): void {
+  noteReaderSelection(text, emailId);
   if (!text || uiHooks.onTextSelectionChange.size === 0) return;
   void uiHooks.onTextSelectionChange.emit({ text, source: "email-body", emailId });
 }

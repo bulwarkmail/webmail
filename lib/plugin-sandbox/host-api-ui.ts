@@ -13,7 +13,8 @@ import { openPluginSignInInApp } from '../desktop/browser-sign-in';
 import { linkCheckActive, normaliseLinkHref, resolveExternalLink } from '../plugin-hook-result';
 import { openCheckedLink } from '../sidebar-app-links';
 import { mayOfferSlot, pluginHasPermission } from './permissions';
-import { checkActions, isActionSurface, setPluginActions } from './actions';
+import { checkActions, checkActionState, isActionSurface, isComposerActionSurface, setActionState as setComposerActionState, setPluginActions } from './actions';
+import { composerHandle } from './composer-registry';
 import { checkDayLabels, setDayLabels } from './day-labels';
 import { registerPrintTheme, unregisterPrintTheme } from './print-themes';
 import { refreshRowBadges } from './row-badges';
@@ -21,7 +22,7 @@ import { checkListFilters, setPluginListFilters } from './list-filters';
 import { checkPages, setPluginPageBadge, setPluginPages } from './pages';
 import { rememberPages } from './remembered-pages';
 import { dismissPluginToast, showPluginProgressToast, showPluginToast } from './host-api-toasts';
-import { awaitDialog, awaitPrompt, awaitCustomDialog, type PromptField } from './host-dialog';
+import { awaitChoice, awaitDialog, awaitPrompt, awaitCustomDialog, type DialogChoice, type DialogRequest, type PromptField, type PromptVerdict } from './host-dialog';
 import { frameAnchor, rectAnchor, triggerAnchor, type AnchorRect } from './dialog-anchor';
 import { setSectionTitle } from './section-titles';
 import { setSidePanel } from './side-panels';
@@ -102,32 +103,101 @@ async function downloadFile(args: { content: string | ArrayBuffer | Uint8Array; 
 // default); host-dialog.ts cuts the lengths, the number of prompt fields and
 // the width before the dialog is queued.
 
-function confirmDialog(plugin: InstalledPlugin, args: unknown[]): Promise<boolean> {
-  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; danger?: boolean };
-  return awaitDialog({
+/**
+ * The parts a confirm or alert may have besides its text: a list, a second
+ * paragraph, a checkbox and a link. Anything of the wrong shape is left out.
+ */
+function structuredParts(plugin: InstalledPlugin, opts: Record<string, unknown>, method: string): Pick<DialogRequest, 'items' | 'detail' | 'checkbox' | 'link'> {
+  const out: Pick<DialogRequest, 'items' | 'detail' | 'checkbox' | 'link'> = {};
+  if (Array.isArray(opts.items)) {
+    const items = opts.items.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    if (items.length) out.items = items;
+  }
+  if (typeof opts.detail === 'string' && opts.detail) out.detail = opts.detail;
+  const box = opts.checkbox as { label?: unknown; checked?: unknown } | undefined;
+  if (box && typeof box === 'object' && typeof box.label === 'string' && box.label) {
+    out.checkbox = { label: box.label, checked: box.checked === true };
+  }
+  const link = opts.link as { label?: unknown; url?: unknown } | undefined;
+  if (link && typeof link === 'object' && typeof link.url === 'string') {
+    let parsed: URL;
+    try { parsed = new URL(link.url); } catch { throw new Error(`${method}: link.url is not a valid address`); }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`${method}: link.url must be http or https`);
+    const url = parsed.toString();
+    out.link = {
+      label: typeof link.label === 'string' && link.label ? link.label : url,
+      url,
+      // As ui.openExternalUrl: other plugins' link checks see it, a new tab.
+      open: () => { void openExternalUrl(plugin, [url]).catch(() => {}); },
+    };
+  }
+  return out;
+}
+
+function confirmDialog(plugin: InstalledPlugin, args: unknown[]): Promise<boolean | DialogChoice> {
+  const opts = (args[0] ?? {}) as Record<string, unknown>;
+  const request = {
     pluginId: plugin.id,
-    kind: 'confirm',
+    kind: 'confirm' as const,
     title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Confirm'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
     danger: !!opts.danger,
-  });
+    ...structuredParts(plugin, opts, 'ui.confirm'),
+  };
+  // Without a checkbox the answer stays the boolean it always was.
+  return request.checkbox ? awaitChoice({ ...request, checkbox: request.checkbox }) : awaitDialog(request);
 }
 
-async function alertDialog(plugin: InstalledPlugin, args: unknown[]): Promise<void> {
-  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown };
-  await awaitDialog({
+async function alertDialog(plugin: InstalledPlugin, args: unknown[]): Promise<void | { checked: boolean }> {
+  const opts = (args[0] ?? {}) as Record<string, unknown>;
+  const request = {
     pluginId: plugin.id,
-    kind: 'alert',
+    kind: 'alert' as const,
     title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Notice'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
-  });
+    ...structuredParts(plugin, opts, 'ui.alert'),
+  };
+  if (request.checkbox) {
+    const { checked } = await awaitChoice({ ...request, checkbox: request.checkbox });
+    return { checked };
+  }
+  await awaitDialog(request);
 }
 
-function promptDialog(plugin: InstalledPlugin, args: unknown[]): Promise<Record<string, string> | null> {
-  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; fields?: unknown };
+/** How long a prompt waits for the plugin's validator; past it the dialog says the check failed and stays open. */
+export const PROMPT_VALIDATE_TIMEOUT_MS = 30_000;
+
+/** A validator's answer as the dialog shows it; anything else counts as fine. */
+function readVerdict(value: unknown): PromptVerdict {
+  if (typeof value === 'string') return value || null;
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(value)) if (typeof v === 'string' && v) out[k] = v;
+    return Object.keys(out).length ? out : null;
+  }
+  return null;
+}
+
+function promptDialog(plugin: InstalledPlugin, args: unknown[], context?: ApiCallContext): Promise<Record<string, string> | null> {
+  const opts = (args[0] ?? {}) as { title?: unknown; message?: unknown; confirmLabel?: unknown; cancelLabel?: unknown; fields?: unknown; validate?: unknown };
+  // The runtime registered the plugin's validator as a handler in the
+  // calling frame (runtime.tsx); the host runs it there on submit.
+  const handler = typeof opts.validate === 'string' && opts.validate.startsWith('__prompt-validate:') ? opts.validate : null;
+  const target = context?.hookTarget;
+  const validate = handler && target
+    ? async (values: Record<string, string>): Promise<PromptVerdict> => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), PROMPT_VALIDATE_TIMEOUT_MS); });
+        try {
+          return readVerdict(await Promise.race([target.invokeHook(handler, [{ ...values }]), timeout]));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    : undefined;
   // A field needs a name; only the known parts of it are kept.
   const fields: PromptField[] = Array.isArray(opts.fields)
     ? opts.fields
@@ -148,6 +218,7 @@ function promptDialog(plugin: InstalledPlugin, args: unknown[]): Promise<Record<
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
     fields,
+    ...(validate ? { validate } : {}),
   });
 }
 
@@ -251,6 +322,27 @@ function setActions(plugin: InstalledPlugin, args: unknown[]): void {
   setPluginActions(plugin.id, plugin.name, surface, actions);
 }
 
+/**
+ * ui.setActionState(surface, actionId, { composerId, ...state }): what one
+ * composer shows for one of the plugin's actions on a composer surface
+ * (checked, pressed, label, description, disabled), on top of what
+ * setActions declared; `null` as the state part clears it. Goes when the
+ * composer closes.
+ */
+function setActionStateFor(plugin: InstalledPlugin, args: unknown[]): void {
+  const method = 'ui.setActionState';
+  const [surface, actionId, value] = args;
+  if (typeof surface !== 'string' || !isComposerActionSurface(surface)) throw new Error(`${method}: "${String(surface)}" is not a composer surface that takes actions`);
+  if (!mayOfferSlot(plugin, surface)) throw new Error(`Plugin "${plugin.id}" may not add actions to "${surface}"`);
+  if (typeof actionId !== 'string' || !actionId) throw new Error(`${method}: actionId must be a string`);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${method}: pass { composerId, ...state }`);
+  const { composerId, ...rest } = value as Record<string, unknown>;
+  if (typeof composerId !== 'string' || !composerHandle(composerId)) throw new Error(`${method}: that composer is not open`);
+  // { composerId } alone clears what the plugin set for that composer.
+  const state = Object.keys(rest).length === 0 ? null : checkActionState(rest);
+  setComposerActionState(plugin.id, surface, actionId, composerId, state);
+}
+
 function setPanel(plugin: InstalledPlugin, args: unknown[]): unknown {
   const slot = args[0];
   if (typeof slot !== 'string' || !mayOfferSlot(plugin, slot)) throw new Error(`Plugin "${plugin.id}" may not open the panel "${String(slot)}"`);
@@ -268,7 +360,7 @@ export const UI_METHODS: ApiMethods = {
   // Any plugin can ask the host to render a modal or open a URL.
   'ui.confirm': { permission: null, run: (plugin, args) => confirmDialog(plugin, args) },
   'ui.alert': { permission: null, run: (plugin, args) => alertDialog(plugin, args) },
-  'ui.prompt': { permission: null, run: (plugin, args) => promptDialog(plugin, args) },
+  'ui.prompt': { permission: null, run: (plugin, args, context) => promptDialog(plugin, args, context) },
   'ui.openDialog': { permission: null, run: (plugin, args, context) => customDialog(plugin, args, context) },
   // One of the plugin's frames in the toasts' stack, without taking the
   // focus; at most a few at a time.
@@ -303,6 +395,7 @@ export const UI_METHODS: ApiMethods = {
   // Buttons and menu entries drawn by the host; the surface's own
   // permission is checked per call (see the slot catalogue).
   'ui.setActions': { permission: null, run: (plugin, args) => setActions(plugin, args) },
+  'ui.setActionState': { permission: null, run: (plugin, args) => setActionStateFor(plugin, args) },
   // Ask the rows again for onEmailListItemRender badges (rate limited).
   'ui.refreshRowBadges': { permission: null, run: () => { refreshRowBadges(); } },
   'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, plugin.name, checkListFilters(args[0])); } },

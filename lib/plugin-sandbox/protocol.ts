@@ -369,6 +369,20 @@ export interface DevicePolicyMsg { type: 'device-policy'; noDownloads: boolean; 
 /** Host → sandbox: the user changed this plugin's settings. */
 export interface SettingsChangeMsg { type: 'settings-change'; settings: Record<string, unknown>; }
 
+/**
+ * Host → sandbox: one of the plugin's storage keys changed (api.storage.onChange),
+ * in this tab, another tab or another browser of the account. `value` is the
+ * new value, null with `removed` when the key went.
+ */
+export interface StorageChangeMsg { type: 'storage-change'; key: string; value: unknown; removed: boolean; }
+
+/**
+ * Host → sandbox: the administrator changed the plugin's settings
+ * (api.config.onChange). `config` is what plugin.getConfig returns now:
+ * the settings any user may read, never secrets.
+ */
+export interface ConfigChangeMsg { type: 'config-change'; config: Record<string, unknown>; }
+
 /** Host → sandbox: a Bulwark feature that replaces plugins was turned on or off. */
 export interface HostChangeMsg { type: 'host-change'; features: HostFeaturesView; }
 
@@ -432,6 +446,8 @@ export type HostToSandbox =
   | ThemeChangeMsg
   | DevicePolicyMsg
   | SettingsChangeMsg
+  | StorageChangeMsg
+  | ConfigChangeMsg
   | HostChangeMsg
   | PropsUpdateMsg
   | SlotShouldShowMsg

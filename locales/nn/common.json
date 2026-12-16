@@ -7348,6 +7348,10 @@
         "title": "Bruk webmail-tenaren for deg",
         "body": "Kall desse tenar-endepunkta med innlogginga di:"
       },
+      "translate": {
+        "title": "Omset tekst via denne tenaren",
+        "body": "Send teksten i meldingane du omset til omsetjingstenesta administratoren har sett opp for denne tenaren."
+      },
       "http_fetch": {
         "title": "Kople til andre nettstader",
         "body": "Send førespurnader til desse nettstadane. Alt som plugin-en kan lese, kan verte sendt dit:"
@@ -7512,6 +7516,7 @@
       "turn_off": "Slå av {name}",
       "plugin_menu": "Innstillingar for {name}",
       "password_note": "Dette skjemaet kjem frå {name}-tillegget, ikkje frå webmailen. Tast berre inn eit passord viss du stoler på dette tillegget.",
+      "validate_failed": "Programtillegget kunne ikkje kontrollere dette. Prøv igjen.",
       "toast_auto_disabled": "{name} vart slått av fordi det stadig feila."
     },
     "connect": {

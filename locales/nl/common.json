@@ -7340,6 +7340,10 @@
         "title": "De webmailserver voor je gebruiken",
         "body": "Deze servereindpunten aanroepen met je aanmelding:"
       },
+      "translate": {
+        "title": "Tekst vertalen via deze server",
+        "body": "De tekst van berichten die je vertaalt naar de vertaaldienst sturen die je beheerder voor deze server heeft ingesteld."
+      },
       "http_fetch": {
         "title": "Verbinding maken met andere websites",
         "body": "Verzoeken naar deze sites sturen. Alles wat de plug-in kan lezen, kan daarheen worden gestuurd:"
@@ -7504,6 +7508,7 @@
       "turn_off": "{name} uitzetten",
       "plugin_menu": "Opties voor {name}",
       "password_note": "Dit formulier komt van de plug-in {name}, niet van de webmail. Vul alleen een wachtwoord in als je deze plug-in vertrouwt.",
+      "validate_failed": "De plug-in kon dit niet controleren. Probeer het opnieuw.",
       "toast_auto_disabled": "{name} is uitgezet omdat het steeds misging."
     },
     "connect": {

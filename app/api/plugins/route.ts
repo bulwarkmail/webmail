@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canSeeInstanceDetails } from '@/lib/auth/instance-details';
-import { getPluginRegistry, getThemeRegistry } from '@/lib/admin/plugin-registry';
-import { listDevPlugins } from '@/lib/admin/plugin-dev';
+import { getThemeRegistry } from '@/lib/admin/plugin-registry';
+import { listedPlugins } from '@/lib/admin/listed-plugins';
 import { configManager } from '@/lib/admin/config-manager';
 import { storeUnavailableResponse } from '@/lib/admin/store-unavailable-response';
-import { isNoThirdPartyTrafficOn } from '@/lib/admin/third-party-mode';
-import { pluginAllowedInMode } from '@/lib/outgoing-hosts';
 import { pluginRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
 import { internalServerError } from '@/lib/api/responses';
 
@@ -26,25 +24,9 @@ export async function GET(request: NextRequest) {
     const policy = configManager.getPolicy();
     const policyForceEnabledIds = new Set(policy.forceEnabledPlugins || []);
 
-    const [pluginRegistry, themeRegistry, devEntries] = await Promise.all([
-      getPluginRegistry(),
-      getThemeRegistry(),
-      listDevPlugins(),
-    ]);
+    const [listed, themeRegistry] = await Promise.all([listedPlugins(), getThemeRegistry()]);
 
-    // Dev plugins win on id collision so a developer can shadow an installed
-    // plugin without uninstalling it first.
-    const devIds = new Set(devEntries.map(e => e.plugin.id));
-    const installedEnabled = pluginRegistry.plugins.filter(p => p.enabled && !devIds.has(p.id));
-    // Plugins that declare network access never reach a browser while the
-    // server must stay off outside hosts (#903); the rest run as usual, and
-    // so do those that reach only servers the admin entered for them.
-    const noThirdParty = await isNoThirdPartyTrafficOn();
-
-    const plugins = [
-      ...devEntries.map(e => ({ ...e.plugin, dev: true })),
-      ...installedEnabled.map(p => ({ ...p, dev: false })),
-    ].filter(p => !noThirdParty || pluginAllowedInMode(p)).map(p => ({
+    const plugins = listed.map(p => ({
       id: p.id,
       name: p.name,
       version: p.version,

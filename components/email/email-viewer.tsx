@@ -159,6 +159,7 @@ import { emailHooks } from "@/lib/plugin-hooks";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
 import { gateAppLinkClick } from "@/lib/sidebar-app-links";
+import { useGatedPageLinks } from "@/hooks/use-gated-page-links";
 
 import { useArchiveActionEnabled } from "@/lib/archive-gate";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
@@ -1022,7 +1023,7 @@ export function EmailViewer({
     onSaveToFiles: canSaveToFiles && !downloadsOff ? setSaveToFilesTarget : undefined,
     // The name only matters for a copy, and there are none to save.
     onRename: downloadsOff ? undefined : setRenameTarget,
-    pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} attachment={attachment} className="p-2 rounded-md" />,
+    pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} email={email} attachment={attachment} className="p-2 rounded-md" />,
     renderItem: (attachment: EffectiveAttachment, tile: (drag: AttachmentDragProps) => React.ReactNode) => (
       <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} sourceAccountId={messageSource?.clientAccountId} sourceJmapAccountId={blobAccountId ?? messageSource?.accountId} enabled={!downloadsOff} downloadName={resolveAttachmentName(attachment)}>
         {(dragProps) => (<>
@@ -1205,6 +1206,8 @@ export function EmailViewer({
     () => ({ __html: plainBodyIsShown ? sanitizePlainTextRenderedHtml(effectiveEmailContent.html) : '' }),
     [effectiveEmailContent.html, plainBodyIsShown],
   );
+  // Its links meet the link check also from the browser's menu and a drag.
+  useGatedPageLinks(plainBodyEl, plainBodyHtml, email?.id);
   // onEmailContentRender: once per opened message, after its body is on
   // screen (the iframe has loaded an HTML body; a text body renders at once).
   const contentRenderedForRef = useRef<string | null>(null);

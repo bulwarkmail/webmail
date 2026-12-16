@@ -7354,6 +7354,10 @@
         "title": "Uporaba strežnika spletne pošte v vašem imenu",
         "body": "Kliče te končne točke strežnika z vašo prijavo:"
       },
+      "translate": {
+        "title": "Prevajanje besedila prek tega strežnika",
+        "body": "Pošiljanje besedila sporočil, ki jih prevajate, prevajalski storitvi, ki jo je skrbnik nastavil za ta strežnik."
+      },
       "http_fetch": {
         "title": "Povezovanje z drugimi spletnimi mesti",
         "body": "Pošilja zahteve tem mestom. Tja je lahko poslano vse, kar vtičnik lahko prebere:"
@@ -7518,6 +7522,7 @@
       "turn_off": "Izklopi {name}",
       "plugin_menu": "Možnosti za {name}",
       "password_note": "Ta obrazec prihaja od vtičnika {name}, ne od spletne pošte. Geslo vnesite le, če temu vtičniku zaupate.",
+      "validate_failed": "Vtičnik tega ni mogel preveriti. Poskusite znova.",
       "toast_auto_disabled": "{name} je bil izklopljen, ker je vedno znova odpovedoval."
     },
     "connect": {

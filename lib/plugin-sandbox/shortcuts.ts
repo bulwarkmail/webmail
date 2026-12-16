@@ -3,13 +3,17 @@
 // Each enabled plugin declares zero-or-more keyboard shortcuts via its
 // `shortcuts` export. On init the host registers each binding here. A single
 // window keydown listener matches keys against the active bindings and
-// dispatches via `instance.invokeHook('shortcut:<id>', [])`.
+// dispatches via `instance.invokeHook('shortcut:<id>', [context])`, the
+// context being what the shortcut is about (app-context.ts) as far as the
+// plugin may see it.
 //
 // The listener ignores events when an editable element has focus, matching
 // the convention in `use-keyboard-shortcuts.ts`.
 
 import { isEditableEventTarget, shortcutKey } from '@/lib/keyboard';
 import type { SandboxInstance } from './host-bridge';
+import type { InstalledPlugin } from '../plugin-types';
+import { shortcutContextFor } from './app-context';
 
 interface Binding {
   pluginId: string;
@@ -129,6 +133,7 @@ function ensureListener(): void {
 export function registerShortcuts(
   instance: SandboxInstance,
   shortcuts: Array<{ id: string; keys: string; label: string; category?: string }>,
+  plugin?: InstalledPlugin,
 ): () => void {
   ensureListener();
   const keys: string[] = [];
@@ -156,7 +161,7 @@ export function registerShortcuts(
       category: sc.category,
       invoke: async () => {
         try {
-          await instance.invokeHook(`shortcut:${sc.id}`, []);
+          await instance.invokeHook(`shortcut:${sc.id}`, plugin ? [shortcutContextFor(plugin)] : []);
         } catch {
           /* hook tracker already logs */
         }

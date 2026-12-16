@@ -7340,6 +7340,10 @@
         "title": "Sizin adınıza webmail sunucusunu kullanma",
         "body": "Şu sunucu uç noktalarını oturum bilgilerinizle çağırma:"
       },
+      "translate": {
+        "title": "Metni bu sunucu üzerinden çevir",
+        "body": "Çevirdiğiniz iletilerin metnini, yöneticinizin bu sunucu için kurduğu çeviri hizmetine gönderir."
+      },
       "http_fetch": {
         "title": "Başka web sitelerine bağlanma",
         "body": "Şu sitelere istek gönderme. Eklentinin okuyabildiği her şey oraya gönderilebilir:"
@@ -7504,6 +7508,7 @@
       "turn_off": "{name} eklentisini kapat",
       "plugin_menu": "{name} seçenekleri",
       "password_note": "Bu form web postasından değil, {name} eklentisinden geliyor. Yalnızca bu eklentiye güveniyorsanız parola girin.",
+      "validate_failed": "Eklenti bunu denetleyemedi. Yeniden deneyin.",
       "toast_auto_disabled": "{name} sürekli hata verdiği için kapatıldı."
     },
     "connect": {

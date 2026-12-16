@@ -138,7 +138,7 @@ export function renderConversationAttachments({
                 <CloudUpload className="h-4 w-4" />
               </IconButton>
             )}
-            <AttachmentPluginMenu emailId={email.id} attachment={attachment} className="-ms-1.5 self-center p-2 rounded-lg" />
+            <AttachmentPluginMenu emailId={email.id} email={email} attachment={attachment} className="-ms-1.5 self-center p-2 rounded-lg" />
             </span>
           );
         })}

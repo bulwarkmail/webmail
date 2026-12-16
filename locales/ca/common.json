@@ -7340,6 +7340,10 @@
         "title": "Fer servir el servidor del webmail en nom vostre",
         "body": "Cridar aquests punts d'accés del servidor amb el vostre inici de sessió:"
       },
+      "translate": {
+        "title": "Traduir text a través d'aquest servidor",
+        "body": "Enviar el text dels missatges que tradueixis al servei de traducció que l'administrador ha configurat per a aquest servidor."
+      },
       "http_fetch": {
         "title": "Connectar-se a altres llocs web",
         "body": "Enviar peticions a aquests llocs. Qualsevol cosa que el connector pugui llegir s'hi pot enviar:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Desactiva {name}",
       "plugin_menu": "Opcions de {name}",
       "password_note": "Aquest formulari ve del connector {name}, no del correu web. Introduïu una contrasenya només si confieu en aquest connector.",
+      "validate_failed": "El connector no ho ha pogut comprovar. Torna-ho a provar.",
       "toast_auto_disabled": "{name} s'ha desactivat perquè fallava repetidament."
     },
     "connect": {

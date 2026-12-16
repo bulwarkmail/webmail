@@ -7340,6 +7340,10 @@
         "title": "Den Webmail-Server für Sie nutzen",
         "body": "Diese Server-Endpunkte mit Ihrer Anmeldung aufrufen:"
       },
+      "translate": {
+        "title": "Text über diesen Server übersetzen",
+        "body": "Den Text von Nachrichten, die Sie übersetzen, an den Übersetzungsdienst senden, den Ihre Administration für diesen Server eingerichtet hat."
+      },
       "http_fetch": {
         "title": "Mit anderen Websites verbinden",
         "body": "Anfragen an diese Websites senden. Alles, was das Plugin lesen kann, kann dorthin gesendet werden:"
@@ -7504,6 +7508,7 @@
       "turn_off": "{name} ausschalten",
       "plugin_menu": "Optionen für {name}",
       "password_note": "Dieses Formular stammt vom Plugin {name}, nicht vom Webmail. Geben Sie ein Passwort nur ein, wenn Sie diesem Plugin vertrauen.",
+      "validate_failed": "Das Plugin konnte das nicht prüfen. Versuchen Sie es noch einmal.",
       "toast_auto_disabled": "{name} wurde ausgeschaltet, weil es wiederholt fehlgeschlagen ist."
     },
     "connect": {

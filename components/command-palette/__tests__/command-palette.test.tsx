@@ -170,7 +170,8 @@ describe('command palette', () => {
     expect(input).toHaveAttribute('aria-activedescendant', screen.getByRole('option').id);
 
     await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
-    expect(dispatch).toHaveBeenCalledWith('jira', 'command-palette', 'new-issue', {});
+    // What the user had open when the palette opened (app-context.ts).
+    expect(dispatch).toHaveBeenCalledWith('jira', 'command-palette', 'new-issue', expect.objectContaining({ view: expect.any(String) }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

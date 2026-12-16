@@ -332,6 +332,16 @@ describe('composer send taken over by a plugin (#1207)', () => {
     expect(onSend.mock.calls[0][0].keywords).toBeUndefined();
   });
 
+  it('tells onComposeSend which composer sends, the same id as onTransformOutgoingEmail', async () => {
+    hoisted.takeOver.mockResolvedValue('default');
+    const { onSend } = renderComposer();
+
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    const request = hoisted.takeOver.mock.calls[0][0] as { composerId?: string };
+    expect(request.composerId).toEqual(expect.any(String));
+    expect(request.composerId).toBe(onSend.mock.calls[0][0].composerId);
+  });
+
   it('sends the custom keywords a plugin added, without system ones', async () => {
     hoisted.takeOver.mockResolvedValue('default');
     hoisted.transform.mockImplementationOnce(async (email: unknown) => ({

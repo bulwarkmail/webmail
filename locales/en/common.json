@@ -7340,6 +7340,10 @@
         "title": "Use the webmail server for you",
         "body": "Call these server endpoints with your login:"
       },
+      "translate": {
+        "title": "Translate text through this server",
+        "body": "Send the text of messages you translate to the translation service your administrator set up for this server."
+      },
       "http_fetch": {
         "title": "Connect to other websites",
         "body": "Send requests to these sites. Anything the plugin can read may be sent there:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Turn off {name}",
       "plugin_menu": "Options for {name}",
       "password_note": "This form comes from the plugin {name}, not from the webmail. Only enter a password if you trust this plugin.",
+      "validate_failed": "The plugin couldn't check this. Try again.",
       "toast_auto_disabled": "{name} was turned off because it kept failing."
     },
     "connect": {

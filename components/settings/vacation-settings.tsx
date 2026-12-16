@@ -26,6 +26,9 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { companyName } from '@/lib/org/signature-state';
 import { fromWallClock, getWallClock, parseLocalDateTime, resolveTimeZone } from '@/lib/timezone';
 import { textToParagraphHtml } from '@/lib/text-to-paragraph-html';
+import { useGatedPageLinks } from '@/hooks/use-gated-page-links';
+import { pageLinkAddress } from '@/lib/link-gate-holder';
+import { gateLinkClick, linkText, openExternalLink } from '@/lib/plugin-hook-result';
 
 const STALWART_VACATION_LIMITS = { subject: 511, body: 2047 };
 
@@ -349,6 +352,9 @@ export function VacationSettings() {
     return { sanitizedHtml, textBody: sanitizedHtml ? textFromHtml(sanitizedHtml) : '' };
   }, [bodyEdited, localBody, htmlBody, textBody]);
   const bodyEmpty = !payload.textBody.trim() && !hasReadableText(payload.sanitizedHtml);
+  // The preview's links meet the plugins' link check, also from the browser's menu.
+  const [previewEl, setPreviewEl] = useState<HTMLDivElement | null>(null);
+  useGatedPageLinks(previewEl, payload.sanitizedHtml);
 
   // Stalwart refuses a subject of 512 bytes or more and a text or HTML body
   // of 2048 bytes or more, answering only "Field could not be set."
@@ -691,13 +697,16 @@ export function VacationSettings() {
                     // Preview renders into the app's own DOM. Intercept anchor
                     // clicks so following a link doesn't navigate the whole app
                     // away (and lose the unsaved responder), opening a new tab.
+                    // The plugins' link check sees it like a link in a message.
+                    ref={setPreviewEl}
                     onClick={(e) => {
                       const anchor = (e.target as HTMLElement).closest('a');
                       if (anchor?.href) {
                         e.preventDefault();
-                        window.open(anchor.href, '_blank', 'noopener,noreferrer');
+                        void openExternalLink({ href: pageLinkAddress(anchor) || anchor.href, target: '_blank', text: linkText(anchor) });
                       }
                     }}
+                    onAuxClick={gateLinkClick}
                     // The reply nobody edited here is the server's as it is:
                     // sanitized for this page, sent unchanged.
                     dangerouslySetInnerHTML={{ __html: sanitizeEmailHtmlForPreview(payload.sanitizedHtml ?? '') }}

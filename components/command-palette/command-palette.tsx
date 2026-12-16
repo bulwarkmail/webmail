@@ -30,6 +30,7 @@ import { LazyKeyboardShortcutsModal } from "@/components/lazy-keyboard-shortcuts
 import { lazyComponent } from "@/lib/lazy-component";
 import { isContextMenuOpen } from "@/components/ui/context-menu";
 import { runAction } from "@/lib/plugin-sandbox/actions";
+import { currentAppContext } from "@/lib/plugin-sandbox/app-context";
 import { COMMAND_PALETTE_OPEN_EVENT, KEYBOARD_SHORTCUTS_OPEN_EVENT, parkAppCommand, requestAppCommand, type AppCommand } from "@/lib/app-commands";
 import { commandMatches, useRegisteredCommandGroups } from "@/lib/command-registry";
 import { shortcutAlternatives } from "@/lib/shortcut-keys";
@@ -150,6 +151,9 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
   const optionId = (index: number) => `${listId}-option-${index}`;
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  // What a plugin's entry is about (the open message, the composer with the
+  // focus), read as the palette opens, before it takes the focus.
+  const [appContext] = useState(() => currentAppContext() as unknown as Record<string, unknown>);
   const listRef = useRef<HTMLUListElement>(null);
 
   const client = useAuthStore((s) => s.client);
@@ -293,11 +297,11 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
         icon: iconForName(action.icon) ?? Puzzle,
         label: action.label,
         source: action.pluginName,
-        run: () => { void runAction(action, surface, {}); },
+        run: () => { void runAction(action, surface, appContext); },
       });
     }
     return list;
-  }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, pathname, t, tSidebar, tGlobalSearch, onShowShortcuts, touch]);
+  }, [client, supportsCalendar, isFeatureEnabled, tasksAppShown, colorModeLocked, resolvedTheme, pluginActions, pluginPages, registeredGroups, accounts, activeAccountId, router, pathname, t, tSidebar, tGlobalSearch, onShowShortcuts, touch, appContext]);
 
   // Mail lists its folders (places under their own heading): say they are found here too.
   const hasFolders = registeredGroups.some((g) => g.placesLabel && g.commands.some((c) => c.kind === "place"));

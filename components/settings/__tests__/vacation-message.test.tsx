@@ -192,3 +192,28 @@ describe('the out-of-office preview of a stored reply', () => {
     expect(box.querySelector('p')?.getAttribute('style') ?? '').not.toContain('elsewhere.example');
   });
 });
+
+describe('links in the out-of-office preview', () => {
+  afterEach(async () => {
+    const { clearAllHooks } = await import('@/lib/plugin-hooks');
+    clearAllHooks();
+  });
+
+  it('go through the plugins\' link check, on a click and from the browser\'s menu', async () => {
+    const { uiHooks } = await import('@/lib/plugin-hooks');
+    const check = vi.fn(() => false);
+    uiHooks.onBeforeExternalLink.register('p1', check);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const stored = '<p>Away. Urgent: <a href="https://help.example/desk">help desk</a></p>';
+    const server = mockStalwartAccount('l', [], ['vacation'], { vacation: { subject: 'Away', textBody: 'Away', htmlBody: stored } });
+    await openCard(server);
+    fireEvent.click(screen.getByRole('button', { name: 'preview.show' }));
+    const link = await screen.findByText('help desk', { selector: 'a' });
+    await waitFor(() => expect(link.getAttribute('href')).toMatch(/\/open-link#/));
+    await act(async () => { fireEvent.click(link); });
+    expect(check).toHaveBeenCalledWith(expect.objectContaining({ href: 'https://help.example/desk' }));
+    // The check said no: nothing opens.
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+});

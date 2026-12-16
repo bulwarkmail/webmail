@@ -7340,6 +7340,10 @@
         "title": "Folosirea serverului webmail în numele dvs.",
         "body": "Apelează aceste endpointuri ale serverului cu datele dvs. de autentificare:"
       },
+      "translate": {
+        "title": "Traducere text prin acest server",
+        "body": "Trimite textul mesajelor pe care le traduci către serviciul de traducere configurat de administrator pentru acest server."
+      },
       "http_fetch": {
         "title": "Conectarea la alte site-uri",
         "body": "Trimite cereri către aceste site-uri. Orice poate citi pluginul poate fi trimis acolo:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Dezactivează {name}",
       "plugin_menu": "Opțiuni pentru {name}",
       "password_note": "Acest formular vine de la pluginul {name}, nu de la webmail. Introduceți o parolă doar dacă aveți încredere în acest plugin.",
+      "validate_failed": "Pluginul nu a putut verifica acest lucru. Încearcă din nou.",
       "toast_auto_disabled": "{name} a fost dezactivat pentru că a eșuat în mod repetat."
     },
     "connect": {

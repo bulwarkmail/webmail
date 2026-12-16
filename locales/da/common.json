@@ -7340,6 +7340,10 @@
         "title": "Bruge webmail-serveren for dig",
         "body": "Kalde disse server-endpoints med dit login:"
       },
+      "translate": {
+        "title": "Oversæt tekst via denne server",
+        "body": "Send teksten i de beskeder, du oversætter, til den oversættelsestjeneste, som din administrator har sat op til denne server."
+      },
       "http_fetch": {
         "title": "Forbinde til andre websteder",
         "body": "Sende forespørgsler til disse websteder. Alt, hvad pluginnet kan læse, kan blive sendt dertil:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Slå {name} fra",
       "plugin_menu": "Indstillinger for {name}",
       "password_note": "Denne formular kommer fra pluginet {name}, ikke fra webmailen. Indtast kun en adgangskode, hvis du stoler på dette plugin.",
+      "validate_failed": "Pluginnet kunne ikke kontrollere dette. Prøv igen.",
       "toast_auto_disabled": "{name} blev slået fra, fordi det blev ved med at fejle."
     },
     "connect": {

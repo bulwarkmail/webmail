@@ -11,7 +11,7 @@ import { pluginStorage } from '@/lib/plugin-storage';
 import { useLocaleStore } from '@/stores/locale-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import {
-  connectSyncedPrefs, stampPluginOn, stampPluginSettings, syncedPluginOn, syncedPluginSettings,
+  connectSyncedPrefs, forgetSyncedPlugin, stampPluginOn, stampPluginSettings, syncedPluginOn, syncedPluginSettings,
 } from '@/lib/plugin-sandbox/synced-prefs';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { removeAllPluginHooks } from '@/lib/plugin-hooks';
@@ -36,6 +36,7 @@ import { forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guard
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 import { errorMessage } from '@/lib/error-message';
+import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -69,7 +70,11 @@ interface PluginStoreState {
 
   // Management
   installPlugin: (file: File) => Promise<InstallResult>;
-  uninstallPlugin: (id: string) => void;
+  /**
+   * Runs the plugin's onUninstall (at most 5 s) while it still runs, then
+   * removes it and what the host keeps for it.
+   */
+  uninstallPlugin: (id: string) => Promise<void>;
   enablePlugin: (id: string) => Promise<void>;
   disablePlugin: (id: string) => void;
   updatePluginSettings: (id: string, settings: Record<string, unknown>) => void;
@@ -169,6 +174,13 @@ function pluginRuntime(): Promise<PluginRuntime> {
       })),
     });
     loaded.setupAutoDisable();
+    // The administrator removes a plugin while this page is open: on the next
+    // policy refresh the server says so, and the plugin gets its onUninstall
+    // before it goes, as on a removal the next start would find.
+    loaded.watchServerRemovals?.(
+      () => usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id),
+      (ids) => { void removeGoneServerPlugins(ids); },
+    );
     loaded.setSandboxLocale(getEffectiveLocale());
     runtime = loaded;
     return loaded;
@@ -280,15 +292,17 @@ export const usePluginStore = create<PluginStoreState>()(
         return { success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus };
       },
 
-      uninstallPlugin: (id: string) => {
-        const { plugins } = get();
-        const plugin = plugins.find(p => p.id === id);
+      uninstallPlugin: async (id: string) => {
+        const plugin = get().plugins.find(p => p.id === id);
         if (!plugin) return;
         const forceEnabledByPolicy = usePolicyStore.getState().isPluginForceEnabled(id);
         if (plugin.forceEnabled || forceEnabledByPolicy) return;
 
+        // The plugin cleans up what it put into the account while it still
+        // has its permissions; the hook's budget bounds the wait.
+        await runtime?.runUninstallHook?.(id, 'user').catch(() => {});
         removePluginData(id);
-        set({ plugins: plugins.filter(p => p.id !== id) });
+        set(state => ({ plugins: state.plugins.filter(p => p.id !== id) }));
       },
 
       enablePlugin: async (id: string) => {
@@ -531,6 +545,11 @@ function removePluginData(id: string): void {
   runtime?.forgetSlotOffers(id);
   forgetDeclaredHooks(id);
   forgetRememberedPages(id);
+  // The folded sidebar section, the side panel left open, and what the
+  // account keeps for it in synced settings, on every browser.
+  forgetHostKeysOf(id);
+  forgetSyncedPlugin(id);
+  runtime?.unwatchPluginConfig?.(id);
   void pluginStorage.deleteCode(id).catch(() => {});
   void pluginStorage.deletePreview(id).catch(() => {});
   // Accounts the user connected for it live on the server (this mail account's).
@@ -725,6 +744,20 @@ function markServerManagedPlugins(plugins: InstalledPlugin[]): InstalledPlugin[]
   return plugins.map(plugin =>
     serverIds.has(plugin.id) ? { ...plugin, managed: true } : plugin
   );
+}
+
+/** The administrator removed these plugins while the app was open. */
+async function removeGoneServerPlugins(ids: string[]): Promise<void> {
+  for (const id of ids) {
+    const plugin = usePluginStore.getState().plugins.find(p => p.id === id);
+    if (!plugin?.managed) continue;
+    await runtime?.runUninstallHook?.(id, 'admin').catch(() => {});
+    removePluginData(id);
+    usePluginStore.setState(state => ({ plugins: state.plugins.filter(p => p.id !== id) }));
+    const serverIds = getServerManagedPluginIds();
+    serverIds.delete(id);
+    setServerManagedPluginIds(serverIds);
+  }
 }
 
 /**

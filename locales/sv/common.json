@@ -7355,6 +7355,10 @@
         "title": "Använd webbpostens server för din räkning",
         "body": "Anropa dessa serverändpunkter med din inloggning:"
       },
+      "translate": {
+        "title": "Översätt text via den här servern",
+        "body": "Skicka texten i meddelanden du översätter till den översättningstjänst som administratören har konfigurerat för den här servern."
+      },
       "http_fetch": {
         "title": "Anslut till andra webbplatser",
         "body": "Skicka förfrågningar till dessa webbplatser. Allt som insticksprogrammet kan läsa kan skickas dit:"
@@ -7519,6 +7523,7 @@
       "turn_off": "Stäng av {name}",
       "plugin_menu": "Alternativ för {name}",
       "password_note": "Det här formuläret kommer från insticksprogrammet {name}, inte från webbposten. Ange bara ett lösenord om du litar på det här insticksprogrammet.",
+      "validate_failed": "Tillägget kunde inte kontrollera detta. Försök igen.",
       "toast_auto_disabled": "{name} stängdes av eftersom det fortsatte att misslyckas."
     },
     "connect": {

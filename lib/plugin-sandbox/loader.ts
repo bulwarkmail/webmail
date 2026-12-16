@@ -26,6 +26,7 @@ import { fetchConfig } from '@/hooks/use-config';
 import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
 import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
+import { watchMailAccounts } from './mail-accounts-events';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
 import { isFillableSlot } from './slot-layout';
 import { clearPluginActions, setActionDispatcher } from './actions';
@@ -403,13 +404,15 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       );
       hookDisposables.push(bus.register(plugin.id, proxy as (...a: unknown[]) => unknown));
       if (hookName === 'onEmailOpen') openHandler = proxy;
+      // Watched only once a plugin listens (mail-accounts-events.ts).
+      if (hookName === 'onMailAccountsChange') watchMailAccounts();
     }
 
     // Install plugin-declared keyboard shortcuts. A shortcut sees every
     // key press outside text fields, so it needs ui:keyboard like the hooks.
     if ((info.shortcuts ?? []).length > 0) {
       if (pluginHasPermission(plugin, 'ui:keyboard')) {
-        const shortcutDispose = registerShortcuts(bg, info.shortcuts ?? []);
+        const shortcutDispose = registerShortcuts(bg, info.shortcuts ?? [], plugin);
         hookDisposables.push({ dispose: shortcutDispose });
       } else {
         console.warn(`[plugin-sandbox] Plugin "${plugin.id}" declares shortcuts without the ui:keyboard permission; not registered`);
@@ -517,6 +520,17 @@ setCheckerDispatcher({
   check: async (pluginId, checkerId, request) => (await backgroundOf(pluginId)).invokeHook(`checker:${checkerId}`, [request]),
   action: async (pluginId, checkerId, payload) => (await backgroundOf(pluginId)).invokeHook(`checker-action:${checkerId}`, [payload]),
 });
+
+// ─── Uninstall ────────────────────────────────────────────────
+
+/**
+ * Tell a running plugin it is about to be uninstalled (onUninstall), and wait
+ * for it within the hook's budget. Nothing when it isn't running.
+ */
+export async function runUninstallHook(pluginId: string, reason: 'user' | 'admin'): Promise<void> {
+  if (!getActive(pluginId)) return;
+  await appLifecycleHooks.onUninstall.emitTo(pluginId, { reason });
+}
 
 // ─── Unload ───────────────────────────────────────────────────
 

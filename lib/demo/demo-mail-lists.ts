@@ -134,6 +134,20 @@ export class DemoMailLists extends DemoDomain {
     return email ? structuredClone(email) : null;
   }
 
+  async getEmailHeaders(emailId: string, names: readonly string[], _accountId?: string): Promise<Record<string, string[]> | null> {
+    const email = this.data.emails.find(e => e.id === emailId);
+    if (!email) return null;
+    const headers = (email.headers && !Array.isArray(email.headers) ? email.headers : {}) as Record<string, string | string[]>;
+    const out: Record<string, string[]> = {};
+    for (const name of names) {
+      const key = Object.keys(headers).find(k => k.toLowerCase() === name.toLowerCase());
+      if (!key) continue;
+      const value = headers[key];
+      out[name] = Array.isArray(value) ? [...value] : [value];
+    }
+    return out;
+  }
+
   async getTagCounts(tagIds: string[], accountId?: string, excludeMailboxIds?: string[]): Promise<Record<string, { total: number; unread: number }>> {
     const result: Record<string, { total: number; unread: number }> = {};
     const exclusion = excludeMailboxIds?.length ? { inMailboxOtherThan: excludeMailboxIds } : null;

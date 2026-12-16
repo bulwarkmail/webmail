@@ -128,20 +128,22 @@ interface CheckItemProps {
   checked: boolean;
   onToggle: () => void;
   description?: string;
+  disabled?: boolean;
   testId?: string;
   children: React.ReactNode;
 }
 
 /** A menu entry that stays open on click so several options can be set in one go. */
-export function ComposerToolbarMenuCheckItem({ checked, onToggle, description, testId, children }: CheckItemProps) {
+export function ComposerToolbarMenuCheckItem({ checked, onToggle, description, disabled, testId, children }: CheckItemProps) {
   return (
     <button
       type="button"
       role="menuitemcheckbox"
       aria-checked={checked}
       onClick={onToggle}
+      disabled={disabled}
       data-testid={testId}
-      className={cn(CONTEXT_MENU_ITEM_CLASS, "items-start")}
+      className={cn(CONTEXT_MENU_ITEM_CLASS, "items-start", disabled && "opacity-50")}
     >
       {/* A box, empty when off: with nothing drawn, an option that is off
           didn't look like something to switch on (compose-p3-17). */}
@@ -213,8 +215,14 @@ interface PluginItemsProps {
  * (ComposerPluginMenuItems with `onlyWhenNarrow`).
  * `alwaysVisible` is for a wrapping toolbar without an Options fallback.
  */
+/** The composer a surface's context names, for what plugins set per composer. */
+function contextComposerId(context: Record<string, unknown> | (() => Record<string, unknown>)): string | undefined {
+  const value = (typeof context === "function" ? context() : context)?.composerId;
+  return typeof value === "string" ? value : undefined;
+}
+
 export function ComposerPluginToolbarButtons({ surface, context, alwaysVisible = false }: { surface: "composer-toolbar-actions"; context: () => Record<string, unknown>; alwaysVisible?: boolean }) {
-  const actions = usePluginActions(surface);
+  const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
   if (actions.length === 0) return null;
   return (
     <>
@@ -230,6 +238,8 @@ export function ComposerPluginToolbarButtons({ surface, context, alwaysVisible =
             title={tip}
             aria-label={action.label}
             aria-keyshortcuts={action.shortcut}
+            aria-pressed={action.pressed}
+            disabled={action.disabled}
             data-plugin-action={`${action.pluginId}:${action.id}`}
             onClick={() => { void runAction(action, surface, context()); }}
           >
@@ -247,14 +257,14 @@ export function ComposerPluginToolbarButtons({ surface, context, alwaysVisible =
  * the editor's `extraActions`: drawn by the toolbar like its own buttons.
  */
 export function useFormatToolbarActions(surface: "composer-format-actions", context: () => Record<string, unknown>): ToolbarExtraAction[] {
-  const actions = usePluginActions(surface);
+  const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
   return useMemo(() => actions.map((action) => {
     const Icon = iconForName(action.icon) ?? Puzzle;
     return {
       key: `${action.pluginId}:${action.id}`,
       label: action.label,
       icon: <Icon className="w-4 h-4" />,
-      onClick: () => { void runAction(action, surface, context()); },
+      onClick: () => { if (!action.disabled) void runAction(action, surface, context()); },
     };
   }), [actions, surface, context]);
 }
@@ -266,7 +276,7 @@ export function useFormatToolbarActions(surface: "composer-format-actions", cont
  * selection, so the plugin can insert at the caret.
  */
 export function ComposerPluginFormatButtons({ surface, context, className }: { surface: "composer-format-actions"; context: () => Record<string, unknown>; className?: string }) {
-  const actions = usePluginActions(surface);
+  const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
   if (actions.length === 0) return null;
   return (
     <>
@@ -281,6 +291,7 @@ export function ComposerPluginFormatButtons({ surface, context, className }: { s
             className={cn("h-9 w-9 max-md:h-11 max-md:w-11", className)}
             title={action.label}
             aria-label={action.label}
+            disabled={action.disabled}
             data-plugin-action={`${action.pluginId}:${action.id}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => { void runAction(action, surface, context()); }}
@@ -301,7 +312,7 @@ function NarrowOnly({ active, children }: { active: boolean; children: React.Rea
 
 /** Entries plugins declared for a composer menu, drawn like the menu's own. */
 export function ComposerPluginMenuItems({ surface, context, onSelect, separator, onlyWhenNarrow }: PluginItemsProps) {
-  const actions = usePluginActions(surface);
+  const actions = usePluginActions(surface, { composerId: contextComposerId(context) });
   if (actions.length === 0) return null;
   return (
     <NarrowOnly active={!!onlyWhenNarrow}>
@@ -316,6 +327,7 @@ export function ComposerPluginMenuItems({ surface, context, onSelect, separator,
               key={`${action.pluginId}:${action.id}`}
               checked={action.checked}
               description={action.description}
+              disabled={action.disabled}
               onToggle={() => { void runAction(action, surface, typeof context === "function" ? context() : context); }}
             >
               {action.label}
@@ -328,6 +340,7 @@ export function ComposerPluginMenuItems({ surface, context, onSelect, separator,
             type="button"
             role="menuitem"
             title={action.pluginName}
+            disabled={action.disabled}
             onClick={() => {
               onSelect?.();
               void runAction(action, surface, typeof context === "function" ? context() : context);

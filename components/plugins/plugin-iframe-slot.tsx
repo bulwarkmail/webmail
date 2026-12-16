@@ -41,6 +41,7 @@ import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { useThemeStore } from '@/stores/theme-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
 import { useContextMenu } from '@/hooks/use-context-menu';
 import { Check, Power, Puzzle } from '@/components/icons';
@@ -361,7 +362,9 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     return active ? slotPropsFor(active.plugin, slot, currentProps ?? {}) : {};
   }, [pluginId, slot, currentProps]);
 
-  // Decide whether to mount based on the plugin's shouldShow (background-side).
+  // Decide whether to mount based on the plugin's shouldShow (background-side),
+  // asked again when the device the app is laid out for changes.
+  const deviceType = useUIStore((s) => pluginDeviceType(s));
   useEffect(() => {
     const active = getActivePlugin(pluginId);
     if (!active) { setShow(false); return; }
@@ -370,11 +373,11 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     if (!offer.hasShouldShow) { setShow(true); return; }
     let cancelled = false;
     active.background
-      .evaluateShouldShow(slot, props)
+      .evaluateShouldShow(slot, { deviceType, ...props })
       .then((s) => { if (!cancelled) setShow(s); })
       .catch(() => { if (!cancelled) setShow(false); });
     return () => { cancelled = true; };
-  }, [pluginId, slot, props]);
+  }, [pluginId, slot, props, deviceType]);
 
   useEffect(() => {
     if (show === false) onShownChangeRef.current?.(false);

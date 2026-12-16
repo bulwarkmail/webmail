@@ -440,7 +440,8 @@ describe('plugin shortcuts', () => {
 
     await loadSandboxedPlugin(plugin({ permissions: ['ui:keyboard'] }));
 
-    expect(mocks.registerShortcuts).toHaveBeenCalledWith(expect.anything(), SHORTCUT);
+    // The plugin too: its handler gets the context its permissions allow (app-context.ts).
+    expect(mocks.registerShortcuts).toHaveBeenCalledWith(expect.anything(), SHORTCUT, expect.objectContaining({ id: expect.any(String) }));
   });
 });
 

@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { iconForName, MoreVertical, Puzzle } from "@/components/icons";
 import { ContextMenu } from "@/components/ui/context-menu";
-import { PluginActions, usePluginActions, type MessageActionTarget } from "@/components/plugins/plugin-actions";
+import { PluginActions, useMessageActionTarget, usePluginActions, type MessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
 import { useContextMenu } from "@/hooks/use-context-menu";
@@ -36,11 +36,14 @@ export interface AttachmentMenuTarget {
  */
 export function AttachmentPluginMenu({
   emailId,
+  email,
   attachment,
   className,
   iconClassName = "w-4 h-4",
 }: {
   emailId: string | undefined;
+  /** The message, so the click names its account when it isn't the user's own (a team or shared mailbox). */
+  email?: Parameters<typeof useMessageActionTarget>[0];
   attachment: AttachmentMenuTarget;
   className?: string;
   iconClassName?: string;
@@ -48,13 +51,15 @@ export function AttachmentPluginMenu({
   const t = useTranslations("email_viewer");
   const actions = usePluginActions("attachment-menu", { mimeType: attachment.type });
   const { contextMenu, openContextMenu, closeContextMenu, menuRef } = useContextMenu<true>();
+  const accountId = useMessageActionTarget(email).accountId;
   const context = useMemo(() => ({
     emailId,
+    ...(accountId ? { accountId } : {}),
     blobId: attachment.blobId,
     name: attachment.name || "",
     type: attachment.type,
     size: attachment.size,
-  }), [emailId, attachment.blobId, attachment.name, attachment.type, attachment.size]);
+  }), [emailId, accountId, attachment.blobId, attachment.name, attachment.type, attachment.size]);
 
   if (actions.length === 0 || !emailId || !attachment.blobId) return null;
   return (

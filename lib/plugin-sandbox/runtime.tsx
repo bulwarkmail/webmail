@@ -55,12 +55,14 @@ interface PluginExports {
   /**
    * Keyboard shortcut bindings. Each entry's `handler` is registered as a
    * hook named `shortcut:<id>` so the host's keydown dispatcher can fire it.
+   * The handler gets what the shortcut is about: { view, composerId } and,
+   * with email:read, { emailId, accountId, selection } (app-context.ts).
    */
   shortcuts?: Record<string, {
     keys: string;
     label: string;
     category?: string;
-    handler: () => void | Promise<void>;
+    handler: (context?: { view: string; emailId?: string; accountId?: string; selection?: { text: string }; composerId?: string }) => void | Promise<void>;
   }>;
   activate?: (api: unknown) => void | Promise<void> | { dispose: () => void };
   default?: unknown;
@@ -157,6 +159,75 @@ function applySettings(next: Record<string, unknown>): void {
     try { listener(settingsState); } catch (err) { console.error('[plugin] settings listener failed', err); }
   }
 }
+/** The parts ui.confirm and ui.alert take. */
+interface DialogOptions {
+  title?: string;
+  message?: string;
+  confirmLabel?: string;
+  items?: string[];
+  detail?: string;
+  link?: { label?: string; url: string };
+  checkbox?: DialogCheckbox;
+}
+interface DialogCheckbox { label: string; checked?: boolean }
+
+/** What api.storage.onChange hands a listener. */
+export interface StorageChange { key: string; value: unknown; removed: boolean }
+type StorageSelector = string | { prefix: string } | null;
+const storageListeners = new Set<{ selector: StorageSelector; listener: (change: StorageChange) => void }>();
+
+function storageSelects(selector: StorageSelector, key: string): boolean {
+  if (selector === null) return true;
+  if (typeof selector === 'string') return selector === key;
+  return key.startsWith(selector.prefix);
+}
+
+function applyStorageChange(change: StorageChange): void {
+  for (const { selector, listener } of storageListeners) {
+    if (!storageSelects(selector, change.key)) continue;
+    try { listener(change); } catch (err) { console.error('[plugin] storage listener failed', err); }
+  }
+}
+
+/**
+ * api.storage.onChange(key, listener), onChange({ prefix }, listener) or
+ * onChange(listener) for every key. Returns an unsubscribe function.
+ */
+function onStorageChange(first: unknown, second?: unknown): () => void {
+  const listener = (typeof first === 'function' ? first : second) as ((change: StorageChange) => void) | undefined;
+  if (typeof listener !== 'function') throw new Error('storage.onChange: pass a listener function');
+  let selector: StorageSelector = null;
+  if (typeof first === 'string') selector = first;
+  else if (first && typeof first === 'object' && typeof (first as { prefix?: unknown }).prefix === 'string') {
+    selector = { prefix: (first as { prefix: string }).prefix };
+  } else if (typeof first !== 'function' && first !== null && first !== undefined) {
+    throw new Error('storage.onChange: the first argument is a key, { prefix } or the listener');
+  }
+  const entry = { selector, listener };
+  storageListeners.add(entry);
+  return () => { storageListeners.delete(entry); };
+}
+
+const configListeners = new Set<(config: Record<string, unknown>) => void>();
+let configWatched = false;
+
+/** api.config.onChange: tells the host once per frame that this frame listens. */
+function onConfigChange(listener: (config: Record<string, unknown>) => void): () => void {
+  if (typeof listener !== 'function') throw new Error('onConfigChange: pass a listener function');
+  configListeners.add(listener);
+  if (!configWatched) {
+    configWatched = true;
+    void callApi('plugin.watchConfig', []).catch(() => { configWatched = false; });
+  }
+  return () => { configListeners.delete(listener); };
+}
+
+function applyConfigChange(config: Record<string, unknown>): void {
+  for (const listener of configListeners) {
+    try { listener(config); } catch (err) { console.error('[plugin] config listener failed', err); }
+  }
+}
+
 // What api.host.features says: one object for the iframe's lifetime,
 // updated in place on 'host-change' like the settings.
 // noThirdPartyTraffic starts on, as the host's own mode does until it knows.
@@ -633,6 +704,32 @@ function buildCoreApi(manifest: PluginManifest) {
         callApi('storage.set', options === undefined ? [key, value] : [key, value, options]),
       remove: (key: string) => callApi('storage.remove', [key]),
       keys: () => callApi('storage.keys', []),
+      /**
+       * Called when a key changes, in every frame of the plugin and its
+       * background, also when another tab or (for synced keys) another
+       * browser of the account changed it: onChange('key', fn),
+       * onChange({ prefix: 'notes:' }, fn) or onChange(fn) for all keys. The
+       * listener gets { key, value, removed }; setting a key to the value it
+       * has is no change. Returns an unsubscribe function.
+       */
+      onChange: (keyOrListener: string | { prefix: string } | ((change: StorageChange) => void), listener?: (change: StorageChange) => void) =>
+        onStorageChange(keyOrListener, listener),
+    },
+    /**
+     * Translation through the service the administrator set up on this
+     * server. Needs `translate`. text() takes `text` or `html` (cut to text
+     * first), at most 5000 characters, and rejects with an error whose `code`
+     * says why: not_configured (no service: tell the user to ask their
+     * administrator), rate_limited, too_long, empty, timeout, failed.
+     * detect() guesses a language in the browser and sends nothing.
+     */
+    translate: {
+      text: (opts: { text?: string; html?: string; to: string; from?: string }) =>
+        callApi('translate.text', [opts], 30_000) as Promise<{ text: string; from: string | null; to: string }>,
+      languages: () =>
+        callApi('translate.languages', []) as Promise<{ available: boolean; provider: string | null; languages: string[] }>,
+      detect: (opts: { text?: string; html?: string }) =>
+        callApi('translate.detect', [opts]) as Promise<{ language: string | null }>,
     },
     user: {
       getAccounts: () => callApi('user.getAccounts', []),
@@ -887,22 +984,47 @@ function buildCoreApi(manifest: PluginManifest) {
     },
     ui: {
       /** Opens a host-rendered confirm dialog. Resolves to true on confirm, false otherwise.
-       *  No timeout - it waits for the user's choice. */
-      confirm: (opts: { title?: string; message?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) =>
-        callApi('ui.confirm', [opts], 0) as Promise<boolean>,
-      /** Opens a host-rendered alert (one button). Resolves once dismissed. No timeout. */
-      alert: (opts: { title?: string; message?: string; confirmLabel?: string }) =>
-        callApi('ui.alert', [opts], 0) as Promise<void>,
+       *  No timeout - it waits for the user's choice.
+       *  `items` lists lines under the message (recipients, files), `detail` adds a
+       *  smaller paragraph, `link` ({ label?, url }, http or https) a link that opens
+       *  like ui.openExternalUrl while the dialog stays. With `checkbox`
+       *  ({ label, checked? }) it resolves to { confirmed, checked } instead. */
+      confirm: ((opts: DialogOptions & { cancelLabel?: string; danger?: boolean }) =>
+        callApi('ui.confirm', [opts], 0)) as {
+          (opts: DialogOptions & { cancelLabel?: string; danger?: boolean; checkbox: DialogCheckbox }): Promise<{ confirmed: boolean; checked: boolean }>;
+          (opts: DialogOptions & { cancelLabel?: string; danger?: boolean }): Promise<boolean>;
+        },
+      /** Opens a host-rendered alert (one button). Resolves once dismissed. No timeout.
+       *  Takes items, detail, link and checkbox as confirm does; with a checkbox it
+       *  resolves to { checked }. */
+      alert: ((opts: DialogOptions) => callApi('ui.alert', [opts], 0)) as {
+        (opts: DialogOptions & { checkbox: DialogCheckbox }): Promise<{ checked: boolean }>;
+        (opts: DialogOptions): Promise<void>;
+      },
       /** Opens a host-rendered prompt collecting one or more (optionally masked)
        *  fields. Resolves to a name→value map on submit, or null if cancelled.
-       *  No timeout. */
+       *  No timeout. `validate(values)` runs on submit before the dialog closes:
+       *  return (or resolve to) null when the values are fine, else a message the
+       *  dialog shows under the fields, or { [fieldName]: message }; the dialog
+       *  stays open for another try (a wrong passphrase). */
       prompt: (opts: {
         title?: string;
         message?: string;
         confirmLabel?: string;
         cancelLabel?: string;
         fields?: Array<{ name: string; label: string; type?: 'text' | 'password'; placeholder?: string; required?: boolean }>;
-      }) => callApi('ui.prompt', [opts], 0) as Promise<Record<string, string> | null>,
+        validate?: (values: Record<string, string>) => string | Record<string, string> | null | undefined | Promise<string | Record<string, string> | null | undefined>;
+      }) => {
+        if (typeof opts?.validate !== 'function') {
+          return callApi('ui.prompt', [opts], 0) as Promise<Record<string, string> | null>;
+        }
+        // The host runs the validator here, in this frame, as a handler of its own.
+        const handlerName = `__prompt-validate:${uid()}`;
+        const validate = opts.validate;
+        hookHandlers[handlerName] = (values: unknown) => validate((values ?? {}) as Record<string, string>);
+        return (callApi('ui.prompt', [{ ...opts, validate: handlerName }], 0) as Promise<Record<string, string> | null>)
+          .finally(() => { delete hookHandlers[handlerName]; });
+      },
       /** Opens one of this plugin's OWN slots (see the 'plugin-dialog'
        *  SlotName) inside a real, app-root, full-size dialog - unlike every
        *  other slot, which renders wherever it's placed in the page and is
@@ -1014,6 +1136,16 @@ function buildCoreApi(manifest: PluginManifest) {
       }>) =>
         callApi('ui.setActions', [surface, actions]) as Promise<void>,
       /**
+       * What one composer shows for one of your actions on a composer surface
+       * (composer-options-menu, composer-toolbar-actions, ...): `checked`,
+       * `pressed`, `label`, `description`, `disabled`, on top of what
+       * setActions declared, so Sign and Encrypt can be per draft. Pass
+       * `{ composerId }` alone to go back to the declared state. Dropped when
+       * the composer closes.
+       */
+      setActionState: (surface: string, actionId: string, state: { composerId: string; checked?: boolean; pressed?: boolean; label?: string; description?: string; disabled?: boolean }) =>
+        callApi('ui.setActionState', [surface, actionId, state]) as Promise<void>,
+      /**
        * Keyword filters for the message list, drawn as chips in the list
        * header of the folders they apply to. A chip the user turns on adds
        * its condition to the folder's query; replaces this plugin's earlier
@@ -1025,7 +1157,8 @@ function buildCoreApi(manifest: PluginManifest) {
       }>) => callApi('ui.setListFilters', [filters]) as Promise<void>,
       /**
        * Ask every visible message row for its onEmailListItemRender badges
-       * again, e.g. after a task was created elsewhere. At most once a second.
+       * again, e.g. after a task was created elsewhere. At most once a second:
+       * calls within the second come together into one refresh after it.
        */
       refreshRowBadges: () => callApi('ui.refreshRowBadges', []) as Promise<void>,
       /** Short labels and dots on calendar days. Replaces this plugin's earlier labels. */
@@ -1195,6 +1328,14 @@ function buildCoreApi(manifest: PluginManifest) {
       /** The full RFC 5322 source of a message, to save as .eml (email:blob-read, at most 25 MB). */
       getRaw: (emailId: string, accountId?: string) =>
         callApi('email.getRaw', [emailId, accountId], NETWORK_API_TIMEOUT_MS) as Promise<ArrayBuffer>,
+      /**
+       * Header fields of a message without its body (email:read), e.g.
+       * getHeaders(id, ['List-Unsubscribe']) for a rule on new mail. Up to 20
+       * names; the answer maps each name asked to its values, as text, and
+       * leaves out fields the message lacks.
+       */
+      getHeaders: (emailId: string, names: string[], accountId?: string) =>
+        callApi('email.getHeaders', accountId === undefined ? [emailId, names] : [emailId, names, accountId]) as Promise<Record<string, string[]>>,
       setKeyword: (emailId: string, keyword: string, accountId?: string) =>
         callApi('email.setKeyword', [emailId, keyword, accountId]) as Promise<void>,
       removeKeyword: (emailId: string, keyword: string, accountId?: string) =>
@@ -1466,12 +1607,22 @@ function buildCoreApi(manifest: PluginManifest) {
      */
     config: {
       get: () => callApi('plugin.getConfig', []) as Promise<Record<string, unknown>>,
+      /**
+       * Called with those settings (what get() returns) when the
+       * administrator changes them: when the app next refreshes the
+       * organisation policy (the user coming back to the tab, at most once a
+       * minute, and every 15 minutes), at once when the plugin changed them
+       * itself with admin.setConfig. Returns an unsubscribe function.
+       */
+      onChange: onConfigChange,
     },
     admin: {
       getConfig: (key: string) => callApi('admin.getConfig', [key]),
       getAllConfig: () => callApi('admin.getAllConfig', []),
       setConfig: (key: string, v: unknown) => callApi('admin.setConfig', [key, v]),
       deleteConfig: (key: string) => callApi('admin.deleteConfig', [key]),
+      /** The same as api.config.onChange: the settings without secrets. */
+      onConfigChange,
     },
     log: {
       debug: (...a: unknown[]) => console.debug(`[plugin:${manifest.id}]`, ...a),
@@ -1918,6 +2069,14 @@ function handleHostMessage(ev: MessageEvent): void {
 
     case 'settings-change':
       applySettings(msg.settings ?? {});
+      break;
+
+    case 'config-change':
+      if (msg.config && typeof msg.config === 'object') applyConfigChange(msg.config);
+      break;
+
+    case 'storage-change':
+      if (typeof msg.key === 'string') applyStorageChange({ key: msg.key, value: msg.value ?? null, removed: msg.removed === true });
       break;
 
     case 'host-change':

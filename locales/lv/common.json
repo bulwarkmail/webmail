@@ -7340,6 +7340,10 @@
         "title": "Izmantot webmail serveri jūsu vārdā",
         "body": "Izsaukt šos servera galapunktus ar jūsu pieteikšanās datiem:"
       },
+      "translate": {
+        "title": "Tulkot tekstu caur šo serveri",
+        "body": "Sūtīt tulkojamo ziņojumu tekstu tulkošanas pakalpojumam, ko administrators šim serverim ir iestatījis."
+      },
       "http_fetch": {
         "title": "Savienoties ar citām vietnēm",
         "body": "Sūtīt pieprasījumus uz šīm vietnēm. Uz turieni var nosūtīt visu, ko spraudnis var nolasīt:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Izslēgt {name}",
       "plugin_menu": "{name} opcijas",
       "password_note": "Šī veidlapa nāk no spraudņa {name}, nevis no tīmekļa pasta. Ievadiet paroli tikai tad, ja uzticaties šim spraudnim.",
+      "validate_failed": "Spraudnis to nevarēja pārbaudīt. Mēģiniet vēlreiz.",
       "toast_auto_disabled": "{name} tika izslēgts, jo atkārtoti neizdevās."
     },
     "connect": {

@@ -77,3 +77,98 @@ describe('translate route authentication (#903)', () => {
     expect(fetchSpy).toHaveBeenCalled();
   });
 });
+
+describe('translate route provider and limits', () => {
+  let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let user = 0;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchSpy = vi.spyOn(globalThis, 'fetch');
+    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x', username: `user${user++}@example.com` });
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+    delete process.env.TRANSLATION_PROVIDER;
+    delete process.env.LIBRETRANSLATE_URL;
+  });
+
+  function calledHosts(): string[] {
+    return fetchSpy.mock.calls.map((c) => new URL(String(c[0])).host);
+  }
+
+  it('uses the administrator\'s provider, not the one the plugin names', async () => {
+    process.env.TRANSLATION_PROVIDER = 'libretranslate';
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    fetchSpy.mockResolvedValue(Response.json({ translatedText: 'Hello world' }));
+
+    const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en', provider: 'mymemory' });
+
+    expect(status).toBe(200);
+    expect(body.provider).toBe('libretranslate');
+    expect(calledHosts()).toEqual(['translate.corp.example']);
+  });
+
+  it('picks the admin\'s LibreTranslate when the caller names no provider', async () => {
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    fetchSpy.mockResolvedValue(Response.json({ translatedText: 'Hello world' }));
+
+    await callRoute({ text: 'Hallo Welt', target: 'en' });
+
+    expect(calledHosts()).toEqual(['translate.corp.example']);
+  });
+
+  it('answers not_configured when translation is off', async () => {
+    process.env.TRANSLATION_PROVIDER = 'off';
+
+    const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en', provider: 'mymemory' });
+
+    expect(status).toBe(503);
+    expect(body.code).toBe('not_configured');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('answers not_configured for LibreTranslate without its address', async () => {
+    process.env.TRANSLATION_PROVIDER = 'libretranslate';
+
+    const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en' });
+
+    expect(status).toBe(503);
+    expect(body.code).toBe('not_configured');
+  });
+
+  it('limits each user to 30 translations a minute', async () => {
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    fetchSpy.mockImplementation(async () => Response.json({ translatedText: 'Hello' }));
+
+    for (let i = 0; i < 30; i++) {
+      expect((await callRoute({ text: 'Hallo', target: 'en' })).status).toBe(200);
+    }
+    const { status, body } = await callRoute({ text: 'Hallo', target: 'en' });
+
+    expect(status).toBe(429);
+    expect(body.code).toBe('rate_limited');
+    expect(fetchSpy).toHaveBeenCalledTimes(30);
+
+    // Another user still gets through.
+    getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic y', username: `user${user++}@example.com` });
+    expect((await callRoute({ text: 'Hallo', target: 'en' })).status).toBe(200);
+  });
+
+  it('says on GET which provider it uses and its languages', async () => {
+    const { GET, resetTranslateLanguageCache } = await import('@/app/api/translate/route');
+    resetTranslateLanguageCache();
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
+    fetchSpy.mockResolvedValue(Response.json([{ code: 'de' }, { code: 'en' }]));
+
+    const res = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
+
+    expect(await res.json()).toEqual({ provider: 'libretranslate', languages: ['de', 'en'] });
+    expect(String(fetchSpy.mock.calls[0][0])).toBe('https://translate.corp.example/languages');
+
+    process.env.TRANSLATION_PROVIDER = 'off';
+    const off = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
+    expect(await off.json()).toEqual({ provider: null, languages: [] });
+  });
+});

@@ -7340,6 +7340,10 @@
         "title": "Usar o servidor do webmail por você",
         "body": "Chamar estes endpoints do servidor com o seu login:"
       },
+      "translate": {
+        "title": "Traduzir texto através deste servidor",
+        "body": "Enviar o texto das mensagens que traduz para o serviço de tradução que o administrador configurou para este servidor."
+      },
       "http_fetch": {
         "title": "Conectar-se a outros sites",
         "body": "Enviar solicitações a estes sites. Tudo o que o plugin pode ler pode ser enviado para lá:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Desativar {name}",
       "plugin_menu": "Opções de {name}",
       "password_note": "Este formulário vem do plugin {name}, não do webmail. Só digite uma senha se você confiar neste plugin.",
+      "validate_failed": "O plugin não conseguiu verificar isto. Tente novamente.",
       "toast_auto_disabled": "{name} foi desativado porque falhava repetidamente."
     },
     "connect": {

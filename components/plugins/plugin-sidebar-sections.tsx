@@ -4,9 +4,10 @@ import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronRight } from '@/components/icons';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
+import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 
-const STORAGE_PREFIX = 'plugin-sidebar-section-collapsed:';
+const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
 
 function readCollapsed(pluginId: string): boolean {
   try {

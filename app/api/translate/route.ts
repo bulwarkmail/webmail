@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -7,19 +8,32 @@ import { isNoThirdPartyTrafficOn, thirdPartyRefusal } from '@/lib/admin/third-pa
 import { notAuthenticated } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { loggableError } from '@/lib/oauth/answer-summary';
+import { getStore } from '@/lib/shared-store';
+import { baseLanguage as baseLang, detectLanguage } from '@/lib/language-detect';
 
-// Host-side proxy backing the "Translate" plugin (manifest apiPostPaths:
-// ["/api/translate"]). The plugin slot iframe POSTs { text, target, source,
-// provider } here via api.http.post; we forward to a free translation backend
-// and return { translatedText, detectedSource } in a stable shape.
+// The translation service of this server. The host's api.translate (the
+// `translate` plugin permission) calls it without naming a provider; the
+// server picks the one the administrator set up. Older Translate plugins
+// still POST { text, target, source, provider } through api.http.post with
+// "/api/translate" in their apiPostPaths; their provider choice counts only
+// while TRANSLATION_PROVIDER is unset.
 //
-// Two providers:
-//   - "mymemory"     — public MyMemory API, no configuration required. Its
-//                       langpair needs an explicit source language, so when the
-//                       plugin asks for "auto" we detect it locally first.
-//   - "libretranslate" — only available when the host sets LIBRETRANSLATE_URL
-//                       (and optionally LIBRETRANSLATE_API_KEY or LIBRETRANSLATE_API_KEY_FILE). Supports native
-//                       source auto-detection.
+// Providers:
+//   - "libretranslate": the admin's own server at LIBRETRANSLATE_URL (with
+//     LIBRETRANSLATE_API_KEY or LIBRETRANSLATE_API_KEY_FILE when it needs
+//     one). Detects the source language itself.
+//   - "mymemory": the public MyMemory API. Its langpair needs a source
+//     language, so "auto" is detected locally first. Refused while the
+//     no-third-party mode is on.
+//
+// TRANSLATION_PROVIDER = libretranslate | mymemory | off fixes the choice.
+// Unset: LibreTranslate when LIBRETRANSLATE_URL is set, else MyMemory.
+//
+// GET answers which provider a request would use and its languages, so the
+// plugin can say "ask your administrator" before the user tries.
+//
+// Every call counts against a per-user limit (TRANSLATE_LIMITS), shared by
+// all instances through the shared store.
 
 export const runtime = 'nodejs';
 
@@ -27,6 +41,12 @@ const MAX_CHARS = 5000;
 // Long bodies are split into ~480-char chunks for MyMemory and translated
 // sequentially, so allow enough headroom for ~10 round-trips.
 const TIMEOUT_MS = 25000;
+
+/** Calls per user: a burst limit and an hourly one. */
+export const TRANSLATE_LIMITS = [
+  { name: 'minute', max: 30, windowMs: 60_000 },
+  { name: 'hour', max: 300, windowMs: 60 * 60_000 },
+] as const;
 
 type Provider = 'mymemory' | 'libretranslate';
 
@@ -42,78 +62,55 @@ interface TranslateResult {
   detectedSource?: string;
 }
 
-// ─── Lightweight language detection ───────────────────────────
-//
-// MyMemory has no auto-detect, so we infer a source language from the text.
-// Non-Latin scripts are decided by Unicode range; Latin-script European
-// languages are scored by stop-word frequency. Detection only needs to be good
-// enough to (a) pick a sensible langpair and (b) let the plugin skip messages
-// already in the target language.
-
-const SCRIPT_RANGES: ReadonlyArray<[RegExp, string]> = [
-  [/[぀-ヿ]/, 'ja'], // Hiragana / Katakana
-  [/[가-힯]/, 'ko'], // Hangul
-  [/[一-鿿]/, 'zh'], // CJK ideographs (after JP/KR checks)
-  [/[Ѐ-ӿ]/, 'ru'], // Cyrillic (ru vs uk refined below)
-  [/[Ͱ-Ͽ]/, 'el'], // Greek
-  [/[؀-ۿ]/, 'ar'], // Arabic
-  [/[֐-׿]/, 'he'], // Hebrew
-  [/[ऀ-ॿ]/, 'hi'], // Devanagari
+/** The languages MyMemory takes (a subset; the ones the app ships in and the larger others). */
+const MYMEMORY_LANGUAGES = [
+  'ar', 'bg', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fa', 'fi', 'fr', 'he', 'hi', 'hr', 'hu', 'id', 'it',
+  'ja', 'ko', 'lt', 'lv', 'mn', 'nb', 'nl', 'nn', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sr', 'sv', 'th', 'tr', 'uk', 'vi', 'zh',
 ];
 
-// Distinctive stop words per Latin-script language from the manifest's option
-// list. Kept small and high-signal to avoid cross-language collisions.
-const LATIN_STOPWORDS: Record<string, readonly string[]> = {
-  en: ['the', 'and', 'you', 'that', 'with', 'for', 'this', 'have', 'are'],
-  de: ['der', 'die', 'und', 'das', 'ist', 'nicht', 'mit', 'sie', 'ein', 'auch'],
-  fr: ['les', 'des', 'une', 'est', 'pour', 'que', 'vous', 'dans', 'avec', 'pas'],
-  es: ['que', 'los', 'una', 'por', 'con', 'para', 'como', 'pero', 'más', 'esta'],
-  it: ['che', 'non', 'per', 'una', 'sono', 'con', 'come', 'questo', 'anche', 'della'],
-  pt: ['que', 'não', 'uma', 'com', 'para', 'como', 'mais', 'você', 'está', 'isso'],
-  nl: ['het', 'een', 'van', 'dat', 'niet', 'met', 'voor', 'aan', 'zijn', 'maar'],
-  pl: ['nie', 'jest', 'się', 'ale', 'oraz', 'tego', 'jak', 'tym', 'przez', 'dla'],
-  sv: ['och', 'att', 'det', 'som', 'för', 'med', 'inte', 'den', 'till', 'har'],
-  no: ['og', 'det', 'som', 'for', 'med', 'ikke', 'har', 'til', 'denne', 'jeg'],
-  da: ['og', 'det', 'som', 'for', 'med', 'ikke', 'har', 'til', 'denne', 'jeg'],
-  fi: ['että', 'olen', 'tämä', 'kanssa', 'mutta', 'sekä', 'ei', 'on', 'ja', 'jotta'],
-  cs: ['není', 'jsem', 'pro', 'ale', 'jako', 'tento', 'také', 'přes', 'jsou', 'své'],
-  ro: ['este', 'pentru', 'care', 'dar', 'sunt', 'această', 'mai', 'din', 'sau', 'nu'],
-  hu: ['hogy', 'nem', 'egy', 'van', 'ezt', 'vagy', 'mint', 'csak', 'ezzel', 'így'],
-  tr: ['bir', 'için', 'değil', 'bu', 'çok', 'daha', 'ama', 'gibi', 've', 'ile'],
-};
-
-function detectLanguage(text: string): string {
-  const sample = text.slice(0, 1000);
-  for (const [range, lang] of SCRIPT_RANGES) {
-    if (range.test(sample)) {
-      // Ukrainian shares Cyrillic with Russian; its unique glyphs decide it.
-      if (lang === 'ru' && /[єіїґ]/.test(sample)) return 'uk';
-      return lang;
-    }
-  }
-
-  const words = sample.toLowerCase().match(/[a-zà-ÿčśžłńęąółżźć]+/gi) || [];
-  if (words.length === 0) return 'en';
-  const counts: Record<string, number> = {};
-  const wordSet = new Set(words);
-  for (const [lang, stops] of Object.entries(LATIN_STOPWORDS)) {
-    let score = 0;
-    for (const stop of stops) if (wordSet.has(stop)) score += 1;
-    counts[lang] = score;
-  }
-  let best = 'en';
-  let bestScore = -1;
-  for (const [lang, score] of Object.entries(counts)) {
-    if (score > bestScore) {
-      best = lang;
-      bestScore = score;
-    }
-  }
-  return bestScore > 0 ? best : 'en';
+/**
+ * The provider the administrator fixed with TRANSLATION_PROVIDER: 'off', a
+ * provider, or null when it is unset (or names nothing known).
+ */
+function fixedProvider(): Provider | 'off' | null {
+  const value = (process.env.TRANSLATION_PROVIDER ?? '').trim().toLowerCase();
+  if (value === 'off' || value === 'none') return 'off';
+  if (value === 'libretranslate' || value === 'mymemory') return value;
+  return null;
 }
 
-function baseLang(code: string): string {
-  return String(code || '').toLowerCase().split('-')[0];
+/** Which provider a request uses: the admin's choice, else the old plugin's, else the default. */
+function providerFor(asked: unknown): Provider | null {
+  const fixed = fixedProvider();
+  if (fixed === 'off') return null;
+  if (fixed) return fixed;
+  if (asked === 'libretranslate' || asked === 'mymemory') return asked;
+  return process.env.LIBRETRANSLATE_URL ? 'libretranslate' : 'mymemory';
+}
+
+function notConfigured(): NextResponse {
+  return NextResponse.json(
+    { error: 'No translation service is set up on this server. Ask your administrator.', code: 'not_configured' },
+    { status: 503, headers: { 'Cache-Control': 'no-store' } },
+  );
+}
+
+/** A counter key for the user, hashed so the name doesn't sit in the store. */
+function userKey(username: string): string {
+  return createHash('sha256').update(username).digest('base64url').slice(0, 32);
+}
+
+/** Counts the call; false when the user is over a limit. An unreachable store lets it through. */
+async function withinUserLimit(username: string): Promise<{ ok: boolean; retryAfterMs: number }> {
+  const key = userKey(username);
+  try {
+    const result = await getStore().counters.reserve(
+      TRANSLATE_LIMITS.map((l) => ({ key: `translate:user:${l.name}:${key}`, max: l.max, windowMs: l.windowMs })),
+    );
+    return { ok: result.ok, retryAfterMs: result.retryAfterMs };
+  } catch {
+    return { ok: true, retryAfterMs: 0 };
+  }
 }
 
 // ─── Chunking ─────────────────────────────────────────────────
@@ -205,7 +202,7 @@ async function translateMyMemory(
   target: string,
   signal: AbortSignal,
 ): Promise<TranslateResult> {
-  const detected = source === 'auto' || !source ? detectLanguage(text) : baseLang(source);
+  const detected = source === 'auto' || !source ? (detectLanguage(text) ?? 'en') : baseLang(source);
   const tgt = baseLang(target);
   // Nothing to do if already in the target language; the plugin skips display.
   if (detected === tgt) {
@@ -263,16 +260,71 @@ async function translateLibre(
   };
 }
 
+// ─── LibreTranslate's languages ──────────────────────────────
+
+const LANGUAGES_TTL_MS = 60 * 60_000;
+let libreLanguages: { at: number; endpoint: string; codes: string[] } | null = null;
+
+async function libreLanguageCodes(): Promise<string[]> {
+  const endpoint = (process.env.LIBRETRANSLATE_URL ?? '').replace(/\/+$/, '');
+  if (!endpoint) return [];
+  if (libreLanguages && libreLanguages.endpoint === endpoint && Date.now() - libreLanguages.at < LANGUAGES_TTL_MS) {
+    return libreLanguages.codes;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await observeUpstream('translate', () => fetch(`${endpoint}/languages`, { signal: controller.signal }));
+    const data = (await res.json().catch(() => null)) as Array<{ code?: unknown }> | null;
+    const codes = res.ok && Array.isArray(data)
+      ? data.map((l) => (typeof l?.code === 'string' ? l.code : '')).filter(Boolean)
+      : [];
+    if (codes.length) libreLanguages = { at: Date.now(), endpoint, codes };
+    return codes;
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Forget the cached LibreTranslate languages (tests). */
+export function resetTranslateLanguageCache(): void {
+  libreLanguages = null;
+}
+
 // ─── Route ────────────────────────────────────────────────────
+
+/**
+ * Which provider this server translates with for a caller that names none
+ * (api.translate), and its languages. `provider` is null when there is none:
+ * TRANSLATION_PROVIDER=off, LibreTranslate chosen without its URL, or only
+ * MyMemory while the no-third-party mode is on.
+ */
+export async function GET(request: NextRequest) {
+  const crossOrigin = rejectCrossOriginRequest(request);
+  if (crossOrigin) return crossOrigin;
+  const creds = await getStalwartCredentials(request);
+  if (!creds) return notAuthenticated();
+  const headers = { 'Cache-Control': 'no-store' };
+  const provider = providerFor(undefined);
+  if (provider === 'libretranslate' && process.env.LIBRETRANSLATE_URL) {
+    return NextResponse.json({ provider, languages: await libreLanguageCodes() }, { headers });
+  }
+  if (provider === 'mymemory' && !(await isNoThirdPartyTrafficOn())) {
+    return NextResponse.json({ provider, languages: MYMEMORY_LANGUAGES }, { headers });
+  }
+  return NextResponse.json({ provider: null, languages: [] }, { headers });
+}
 
 export async function POST(request: NextRequest) {
   // CSRF gate (GHSA-9mvj-98f5-9q6g): this handler acts with the caller's
   // session cookie, which SameSite=Lax still sends from a same-site page.
   const crossOrigin = rejectCrossOriginRequest(request);
   if (crossOrigin) return crossOrigin;
-  // Same session gate as the other authenticated API routes: the plugin's
-  // api.http.post carries the session cookies, but nothing else should be
-  // able to relay requests through this deployment to the backends. (#903)
+  // Same session gate as the other authenticated API routes: nothing but a
+  // signed-in user's page may relay requests through this deployment to
+  // the backends. (#903)
   const creds = await getStalwartCredentials(request);
   if (!creds) return notAuthenticated();
 
@@ -282,19 +334,29 @@ export async function POST(request: NextRequest) {
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   const target = typeof body.target === 'string' && body.target.trim() ? body.target.trim() : 'en';
   const source = typeof body.source === 'string' && body.source.trim() ? body.source.trim() : 'auto';
-  const provider: Provider = body.provider === 'libretranslate' ? 'libretranslate' : 'mymemory';
+  const provider = providerFor(body.provider);
+  if (!provider) return notConfigured();
+  if (provider === 'libretranslate' && !process.env.LIBRETRANSLATE_URL) return notConfigured();
   // MyMemory is a public service; the admin's own LibreTranslate is not (#903).
   if (provider === 'mymemory' && await isNoThirdPartyTrafficOn()) {
     return thirdPartyRefusal('Translation through MyMemory');
   }
 
   if (!text) {
-    return NextResponse.json({ error: 'No text to translate' }, { status: 400 });
+    return NextResponse.json({ error: 'No text to translate', code: 'empty' }, { status: 400 });
   }
   if (text.length > MAX_CHARS) {
     return NextResponse.json(
-      { error: `Text exceeds the ${MAX_CHARS}-character limit` },
+      { error: `Text exceeds the ${MAX_CHARS}-character limit`, code: 'too_long' },
       { status: 413 },
+    );
+  }
+
+  const limit = await withinUserLimit(creds.username || creds.authHeader);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: 'Too many translations; try again in a moment', code: 'rate_limited', retryAfterMs: limit.retryAfterMs },
+      { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil(limit.retryAfterMs / 1000))) } },
     );
   }
 
@@ -305,14 +367,14 @@ export async function POST(request: NextRequest) {
       provider === 'libretranslate'
         ? await translateLibre(text, source, target, controller.signal)
         : await translateMyMemory(text, source, target, controller.signal);
-    return NextResponse.json(result, { status: 200 });
+    return NextResponse.json({ ...result, provider }, { status: 200 });
   } catch (error: unknown) {
     if (error instanceof Error && error.name === 'AbortError') {
-      return NextResponse.json({ error: 'Translation timed out' }, { status: 504 });
+      return NextResponse.json({ error: 'Translation timed out', code: 'timeout' }, { status: 504 });
     }
     // A parser's message would quote the provider's answer.
     const message = error instanceof Error ? loggableError(error) : 'Translation failed';
-    return NextResponse.json({ error: message }, { status: 502 });
+    return NextResponse.json({ error: message, code: 'failed' }, { status: 502 });
   } finally {
     clearTimeout(timeout);
   }

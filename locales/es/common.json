@@ -7340,6 +7340,10 @@
         "title": "Usar el servidor del webmail por ti",
         "body": "Llamar a estos endpoints del servidor con tu inicio de sesión:"
       },
+      "translate": {
+        "title": "Traducir texto a través de este servidor",
+        "body": "Enviar el texto de los mensajes que traduzcas al servicio de traducción que tu administrador configuró para este servidor."
+      },
       "http_fetch": {
         "title": "Conectarse a otros sitios web",
         "body": "Enviar solicitudes a estos sitios. Todo lo que el complemento pueda leer se puede enviar allí:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Desactivar {name}",
       "plugin_menu": "Opciones de {name}",
       "password_note": "Este formulario viene del complemento {name}, no del correo web. Introduce una contraseña solo si confías en este complemento.",
+      "validate_failed": "El complemento no pudo comprobarlo. Inténtalo de nuevo.",
       "toast_auto_disabled": "{name} se desactivó porque fallaba una y otra vez."
     },
     "connect": {

@@ -7352,6 +7352,10 @@
         "title": "Sử dụng máy chủ webmail cho bạn",
         "body": "Gọi các điểm cuối máy chủ này bằng thông tin đăng nhập của bạn:"
       },
+      "translate": {
+        "title": "Dịch văn bản qua máy chủ này",
+        "body": "Gửi nội dung các thư bạn dịch tới dịch vụ dịch thuật mà quản trị viên đã thiết lập cho máy chủ này."
+      },
       "http_fetch": {
         "title": "Kết nối với các trang web khác",
         "body": "Gửi yêu cầu đến các trang web này. Mọi thứ plugin có thể đọc đều có thể được gửi ở đó:"
@@ -7516,6 +7520,7 @@
       "turn_off": "Tắt {name}",
       "plugin_menu": "Tùy chọn cho {name}",
       "password_note": "Biểu mẫu này do plugin {name} cung cấp, không phải webmail. Chỉ nhập mật khẩu nếu bạn tin tưởng plugin này.",
+      "validate_failed": "Plugin không kiểm tra được. Hãy thử lại.",
       "toast_auto_disabled": "Đã tắt {name} vì plugin liên tục gặp lỗi."
     },
     "connect": {

@@ -7340,6 +7340,10 @@
         "title": "A webmail szerverének használata a nevedben",
         "body": "Meghívja ezeket a szervervégpontokat a bejelentkezéseddel:"
       },
+      "translate": {
+        "title": "Szöveg fordítása ezen a szerveren keresztül",
+        "body": "A lefordított üzenetek szövegének elküldése a fordítószolgáltatásnak, amelyet a rendszergazda beállított ehhez a szerverhez."
+      },
       "http_fetch": {
         "title": "Kapcsolódás más webhelyekhez",
         "body": "Kéréseket küld ezekre a webhelyekre. Bármi, amit a bővítmény olvashat, ide is eljuthat:"
@@ -7504,6 +7508,7 @@
       "turn_off": "{name} kikapcsolása",
       "plugin_menu": "{name} beállításai",
       "password_note": "Ez az űrlap a(z) {name} bővítménytől származik, nem a webmailtől. Csak akkor adjon meg jelszót, ha megbízik ebben a bővítményben.",
+      "validate_failed": "A bővítmény nem tudta ellenőrizni. Próbálja újra.",
       "toast_auto_disabled": "{name} ki lett kapcsolva, mert többször is hibát okozott."
     },
     "connect": {

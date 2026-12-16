@@ -7340,6 +7340,10 @@
         "title": "Používat server webmailu vaším jménem",
         "body": "Volá tyto koncové body serveru s vaším přihlášením:"
       },
+      "translate": {
+        "title": "Překládat text přes tento server",
+        "body": "Odesílat text zpráv, které překládáte, do překladové služby, kterou pro tento server nastavil správce."
+      },
       "http_fetch": {
         "title": "Připojovat se k jiným webům",
         "body": "Odesílá požadavky na tyto weby. Cokoli, co plugin může číst, tam může být odesláno:"
@@ -7504,6 +7508,7 @@
       "turn_off": "Vypnout {name}",
       "plugin_menu": "Možnosti pro {name}",
       "password_note": "Tento formulář pochází z pluginu {name}, ne z webmailu. Heslo zadejte jen tehdy, když tomuto pluginu důvěřujete.",
+      "validate_failed": "Plugin to nemohl ověřit. Zkuste to znovu.",
       "toast_auto_disabled": "{name} byl vypnut, protože opakovaně selhával."
     },
     "connect": {

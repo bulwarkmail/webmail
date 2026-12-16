@@ -4,6 +4,8 @@
 
 let generation = 0;
 let lastRefresh = 0;
+/** The refresh that runs once the interval is over, for calls that came too soon. */
+let trailing: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
 /** How often a refresh may happen. */
@@ -34,9 +36,22 @@ export function rowBadgeHandlersChanged(): void {
   bump();
 }
 
-/** Ask every visible row again. At most once a second; extra calls are dropped. */
+/**
+ * Ask every visible row again, at most once a second. A call within the
+ * second isn't lost: the calls in it come together into one refresh when
+ * the second is over (true: refreshed now; false: coming then).
+ */
 export function refreshRowBadges(now = Date.now()): boolean {
-  if (now - lastRefresh < ROW_BADGE_REFRESH_INTERVAL_MS) return false;
+  const wait = ROW_BADGE_REFRESH_INTERVAL_MS - (now - lastRefresh);
+  if (wait > 0) {
+    trailing ??= setTimeout(() => {
+      trailing = null;
+      lastRefresh = Date.now();
+      bump();
+    }, wait);
+    return false;
+  }
+  if (trailing) { clearTimeout(trailing); trailing = null; }
   lastRefresh = now;
   bump();
   return true;
@@ -46,4 +61,5 @@ export function refreshRowBadges(now = Date.now()): boolean {
 export function resetRowBadgeRefresh(): void {
   generation = 0;
   lastRefresh = 0;
+  if (trailing) { clearTimeout(trailing); trailing = null; }
 }
