@@ -12,6 +12,7 @@
 // to the slot's limit. Removed with the plugin (forgetSlotHeights).
 
 import { MAX_INLINE_SLOT_WIDTH, maxSlotHeight } from './slot-layout';
+import { forgetSlotUse, noteSlotUsed } from './slot-use';
 
 const PREFIX = 'plugin-slot-heights:';
 /** Sizes kept per plugin; the oldest goes first. */
@@ -68,6 +69,7 @@ export function rememberSlotSize(pluginId: string, hash: string | undefined, slo
   if (!hash || typeof localStorage === 'undefined') return;
   const height = whole(size.height, maxSlotHeight(slot));
   if (height === null) return;
+  if (height > 0) noteSlotUsed(pluginId, slot, kind);
   const width = size.width === undefined ? null : whole(size.width, MAX_INLINE_SLOT_WIDTH);
   const rec = read(pluginId, hash) ?? { hash, sizes: {} };
   const key = keyOf(slot, kind);
@@ -87,4 +89,5 @@ export function rememberSlotSize(pluginId: string, hash: string | undefined, slo
 /** Forget a plugin's sizes (it was removed). */
 export function forgetSlotHeights(pluginId: string): void {
   try { localStorage.removeItem(PREFIX + pluginId); } catch { /* ignore */ }
+  forgetSlotUse(pluginId);
 }
