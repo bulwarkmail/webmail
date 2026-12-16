@@ -14,7 +14,7 @@ import { isPeriodBoundary } from '@/lib/sieve/period';
 import { VACATION_FORWARD_MARKER_RE, isValidVacationForward } from '@/lib/sieve/vacation-forward';
 import { isValidVacationAudience } from '@/lib/sieve/vacation-audience';
 import { extractServerRules } from '@/lib/sieve/server-rules';
-import { stripPluginSections } from '@/lib/sieve/plugin-sections';
+import { extractPluginSections, type PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   ATTACHMENT_ANY_TEST_RE,
   ATTACHMENT_NAME_HEADERS,
@@ -52,6 +52,11 @@ export interface ParseResult {
   vacationAudienceIdle?: boolean;
   /** The server rules region, verbatim (see lib/sieve/server-rules). */
   serverRules?: string;
+  /**
+   * Plugin sections, kept aside verbatim and not read as rules (see
+   * lib/sieve/plugin-sections). Only set when the script has any.
+   */
+  pluginSections?: PluginSection[];
 }
 
 const OPAQUE: ParseResult = { rules: [], isOpaque: true, externalRequires: [] };
@@ -985,8 +990,9 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
   if (!read) return OPAQUE;
   const { metadata, afterMetadata } = read;
   // The server rules region is the host's, kept as it is (server-rules.ts).
-  // Plugin sections are written again by their plugin on every save.
-  const server = extractServerRules(stripPluginSections(afterMetadata));
+  // Plugin sections are kept aside as they are; the save decides on each.
+  const plugin = extractPluginSections(afterMetadata);
+  const server = extractServerRules(plugin.cleaned);
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
 
@@ -1023,6 +1029,25 @@ function parseBulwarkScript(content: string, beginIdx: number): ParseResult {
     ...(metadata.vacationAudience ? { vacationAudience: metadata.vacationAudience } : {}),
     ...(vacationAudienceIdle ? { vacationAudienceIdle: true } : {}),
     ...(server.serverRules ? { serverRules: server.serverRules } : {}),
+    ...sectionsPart(plugin.sections, content.slice(0, beginIdx)),
+  };
+}
+
+/**
+ * The kept plugin sections for a ParseResult. A plugin puts the `require`
+ * its section needs at the top of the script, before Bulwark's metadata,
+ * where nothing else reads it: those capabilities go with the sections, on
+ * top of what each section is seen to use.
+ */
+function sectionsPart(sections: PluginSection[], preamble: string): { pluginSections?: PluginSection[] } {
+  if (sections.length === 0) return {};
+  const preambleRequires = [...preamble.matchAll(/\brequire\s+(?:\[[^\]]*\]|"[^"]*")\s*;/g)]
+    .flatMap((m) => extractRequireTokens(m[0]));
+  return {
+    pluginSections: sections.map((section) => ({
+      ...section,
+      requires: [...new Set([...section.requires, ...preambleRequires])],
+    })),
   };
 }
 
@@ -1038,10 +1063,14 @@ export function parseScript(content: string): ParseResult {
   // Extract Nextcloud-managed marker regions first so their interior is not
   // parsed as a series of loose if-blocks (which would lose the outer markers
   // and mis-label later blocks as generic "External").
-  const server = extractServerRules(stripPluginSections(content));
+  const plugin = extractPluginSections(content);
+  const server = extractServerRules(plugin.cleaned);
   const nextcloud = extractNextcloudRegions(server.cleaned);
   const external = parseExternalRules(nextcloud.cleaned, 'ext');
-  const serverPart = server.serverRules ? { serverRules: server.serverRules } : {};
+  const serverPart = {
+    ...(server.serverRules ? { serverRules: server.serverRules } : {}),
+    ...sectionsPart(plugin.sections, ''),
+  };
 
   const allRules = [...nextcloud.rules, ...external.rules];
   const allRequires = [
@@ -1049,7 +1078,7 @@ export function parseScript(content: string): ParseResult {
     ...nextcloud.requires.filter(r => !external.externalRequires.includes(r)),
   ];
 
-  if (allRules.length === 0 && (!external.hasContent || server.serverRules)) {
+  if (allRules.length === 0 && (!external.hasContent || server.serverRules || plugin.sections.length > 0)) {
     // Entirely empty or whitespace/comments only - treat as empty, editable.
     // Preserve any require tokens lifted out of Nextcloud marker regions so
     // they can be re-emitted in the top-level require line. So is a script

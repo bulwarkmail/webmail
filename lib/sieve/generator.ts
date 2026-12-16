@@ -5,6 +5,7 @@ import { VACATION_FORWARD_MARKER, isValidVacationForward, normalizeVacationForwa
 import { isValidVacationAudience, normalizeVacationAudience } from '@/lib/sieve/vacation-audience';
 import { usesRegex } from '@/lib/sieve/regex';
 import { renderServerRules } from '@/lib/sieve/server-rules';
+import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   ATTACHMENT_ANY_TEST,
   ATTACHMENT_NAME_HEADERS,
@@ -339,6 +340,13 @@ export interface GenerateOptions {
    * back first after `require`, ahead of the vacation include and the rules.
    */
   serverRules?: string;
+  /**
+   * Plugin sections the script had (ParseResult.pluginSections), written
+   * back verbatim at the end, where plugins put them, with the capabilities
+   * they need. The save takes out those whose plugin writes them again
+   * (lib/filters/plugin-section-owners.ts).
+   */
+  pluginSections?: PluginSection[];
 }
 
 /** Name of the script a server builds for VacationResponse (RFC 9661). */
@@ -593,7 +601,9 @@ export function generateScript(
     if (forwardSpamGuard) bulwarkRequires.push(...SPAM_GUARD_REQUIRES);
   }
   const externalRequires = options.externalRequires ?? [];
-  const allRequires = [...new Set([...bulwarkRequires, ...externalRequires])].sort();
+  const pluginSections = options.pluginSections ?? [];
+  const sectionRequires = pluginSections.flatMap((section) => section.requires);
+  const allRequires = [...new Set([...bulwarkRequires, ...externalRequires, ...sectionRequires])].sort();
 
   if (allRequires.length > 0) {
     lines.push(`require [${allRequires.map(r => `"${r}"`).join(', ')}];`);
@@ -638,6 +648,11 @@ export function generateScript(
     lines.push('');
     lines.push(EXTERNAL_RULES_HEADER);
     lines.push(externalBlocks.join('\n\n'));
+  }
+
+  for (const section of pluginSections) {
+    lines.push('');
+    lines.push(section.text);
   }
 
   lines.push('');

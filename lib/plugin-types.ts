@@ -1301,6 +1301,11 @@ export interface EmailCategorizeContext {
  * with a plugin-managed categorizer section appended) or undefined to pass
  * through. Keep `require` statements at the top of the script — the host
  * uploads the returned text verbatim after validation.
+ *
+ * Mark a section `# BEGIN <plugin id> (managed by ...)` ... `# END <plugin
+ * id>` and put it at the end. The handler never sees its old section: it
+ * writes it again on every save, and a save that gets none from it drops it.
+ * While the plugin isn't running, saves keep the old section as it was.
  */
 export interface SieveScriptGenerateContext {
   /** Account whose active script is being (re)generated. */

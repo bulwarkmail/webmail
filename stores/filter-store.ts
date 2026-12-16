@@ -3,6 +3,7 @@ import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
 import { parseScript } from '@/lib/sieve/parser';
+import type { PluginSection } from '@/lib/sieve/plugin-sections';
 import {
   FILTERS_SCRIPT_NAME, findServerVacationScript, generateScript, isManagedScriptName, isServerVacationScript,
   supportsSpamGuard, VACATION_SCRIPT_NAME,
@@ -76,6 +77,8 @@ interface FilterStore {
   vacationAudienceIdle: boolean;
   /** The host's server rules region (lib/sieve/server-rules); carried through every save. */
   serverRules: string;
+  /** Plugin sections the script had (lib/sieve/plugin-sections); carried through every save. */
+  pluginSections: PluginSection[];
   availableAccounts: SieveAccount[];
   selectedAccountId: string | null;
 
@@ -116,6 +119,7 @@ function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive:
       vacationAudience: null,
       vacationAudienceIdle: false,
       serverRules: '',
+      pluginSections: [],
     };
   }
   return {
@@ -128,6 +132,7 @@ function stateFromScript(result: ReturnType<typeof parseScript>, vacationActive:
     vacationAudience: result.vacationAudience ?? null,
     vacationAudienceIdle: !!result.vacationAudienceIdle,
     serverRules: result.serverRules ?? '',
+    pluginSections: result.pluginSections ?? [],
   };
 }
 
@@ -149,6 +154,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
   vacationAudience: null,
   vacationAudienceIdle: false,
   serverRules: '',
+  pluginSections: [],
   availableAccounts: [],
   selectedAccountId: null,
 
@@ -195,6 +201,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           vacationAudience: null,
           vacationAudienceIdle: false,
           serverRules: '',
+          pluginSections: [],
         });
         return;
       }
@@ -244,6 +251,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudience: null,
       vacationAudienceIdle: false,
       serverRules: '',
+      pluginSections: [],
     });
     await get().fetchFilters(client, accountId);
   },
@@ -254,7 +262,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       const {
         isOpaque, rawScript, rules, activeScriptId, vacationSettings, externalRequires, includeVacation,
         vacationScriptName, vacationForward, vacationAudience, vacationAudienceIdle, selectedAccountId, sieveCapabilities,
-        serverRules,
+        serverRules, pluginSections,
       } = get();
       // Throws FiltersSaveVetoedError (handled below like any failed save,
       // so the settings UI puts its optimistic change back).
@@ -277,6 +285,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
           vacationAudienceIdle: audienceIdle,
           extensions: sieveCapabilities?.sieveExtensions,
           serverRules,
+          pluginSections,
         });
       }
       const written = await writeFiltersScript(client, selectedAccountId || null, content, activeScriptId);
@@ -288,7 +297,10 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
         const result = parseScript(written.content);
         set({ isSaving: false, rawScript: written.content, ...stateFromScript(result, includeVacation) });
       } else {
-        set({ isSaving: false, rawScript: written.content });
+        // The sections as written now, so the next save keeps these and
+        // not the ones this save replaced.
+        const pluginSections = parseScript(written.content).pluginSections ?? [];
+        set({ isSaving: false, rawScript: written.content, pluginSections });
       }
       debug.log('filters', 'Filters saved successfully');
     } catch (error) {
@@ -453,6 +465,7 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       vacationAudience: null,
       vacationAudienceIdle: false,
       serverRules: '',
+      pluginSections: [],
       availableAccounts: [],
       selectedAccountId: null,
     });
@@ -737,6 +750,7 @@ export async function syncVacationWithFilters(
       vacationAudienceIdle: audienceIdle,
       extensions: capabilities?.sieveExtensions,
       serverRules: parsed?.serverRules,
+      pluginSections: parsed?.pluginSections,
     }),
     sieveAccountId,
   );
