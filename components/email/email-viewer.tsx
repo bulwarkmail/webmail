@@ -1423,9 +1423,10 @@ export function EmailViewer({
   // The plugin side panel. One element in the same place whatever the viewer
   // shows (a message, the next one loading, none), so its frame lives on while
   // the user reads on instead of starting over with every message. Its button
-  // is always at the end of the toolbar row above it.
-  const sidePanel = hasDetailSidebar && !detailPanel.isMobile
-    ? <PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />
+  // is always at the end of the toolbar row above it. On a phone it is one
+  // plugin's panel over the whole screen, opened from the More panel.
+  const sidePanel = hasDetailSidebar
+    ?<PluginDetailPanel panel={detailPanel} extraProps={pluginDetailProps} label={t('plugin_panel')} />
     : null;
   // `top` is the row above the message row; by default the one holding only
   // the panel button (none without a panel or on a phone).

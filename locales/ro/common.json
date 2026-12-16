@@ -7669,6 +7669,10 @@
     "settings": "Setări",
     "admin": "Administrare"
   },
+  "plugin_views": {
+    "back": "Înapoi",
+    "selection_actions": "Acțiuni pentru selecție"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Listă de la pluginul {name}",
     "dropdown_list_labelled": "{label}, listă de la pluginul {name}",

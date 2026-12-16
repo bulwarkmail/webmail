@@ -7669,6 +7669,10 @@
     "settings": "Beállítások",
     "admin": "Adminisztráció"
   },
+  "plugin_views": {
+    "back": "Vissza",
+    "selection_actions": "Műveletek a kijelöléssel"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista a(z) {name} bővítménytől",
     "dropdown_list_labelled": "{label}, lista a(z) {name} bővítménytől",

@@ -7669,6 +7669,10 @@
     "settings": "Settings",
     "admin": "Administration"
   },
+  "plugin_views": {
+    "back": "Back",
+    "selection_actions": "Selection actions"
+  },
   "plugin_surfaces": {
     "dropdown_list": "List from the plugin {name}",
     "dropdown_list_labelled": "{label}, list from the plugin {name}",

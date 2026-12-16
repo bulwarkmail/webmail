@@ -9,14 +9,21 @@
 //
 // The menu replaces the browser's own for a gated link or plugin entries.
 // Copy is kept, since the menu replaces the one that had it.
+//
+// On a touch screen a long press selects text and brings up the system's own
+// selection bar, and iOS sends no contextmenu at all. There, once a selection
+// has settled and plugins have entries for it, a button at the bottom of the
+// screen (clear of the system bar, which stands at the selection) opens the
+// same menu.
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { noteReaderSelection } from "@/lib/plugin-sandbox/app-context";
 import { useTranslations } from "next-intl";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { PluginActions, usePluginActions } from "@/components/plugins/plugin-actions";
 import { useContextMenu } from "@/hooks/use-context-menu";
-import { Copy, ExternalLink } from "@/components/icons";
+import { Copy, ExternalLink, Puzzle } from "@/components/icons";
+import { Button } from "@/components/ui/button";
 import { uiHooks } from "@/lib/plugin-hooks";
 import { copyWithToast } from "@/lib/clipboard";
 import { HELD_LINKS, frameWebAddress } from "@/lib/email-frame-links";
@@ -95,6 +102,9 @@ export function watchBodySelection(doc: Document, frame: HTMLIFrameElement | nul
     last = text;
     opts.onSelection?.(text);
     announce(text, opts.emailId);
+    if (opts.onContextMenu && isTouchScreen()) {
+      noteTouchSelection(text.trim() ? { text, emailId: opts.emailId, point: bodyMenuPoint({ clientX: 0, clientY: 0 }, doc, frame) } : null);
+    }
   };
   const onSelectionChange = () => {
     if (timer) clearTimeout(timer);
@@ -142,6 +152,9 @@ export function watchElementSelection(el: HTMLElement, opts: Pick<BodySelectionW
     last = text;
     opts.onSelection?.(text);
     // The page-wide listener (PluginAppEvents) tells plugins about this one.
+    if (isTouchScreen()) {
+      noteTouchSelection(text.trim() ? { text, emailId: opts.emailId, point: bodyMenuPoint({ clientX: 0, clientY: 0 }, doc, null) } : null);
+    }
   };
   const onSelectionChange = () => {
     if (timer) clearTimeout(timer);
@@ -192,7 +205,15 @@ export function ReaderSelectionMenu({ menu }: { menu: ReturnType<typeof useReade
   const tLink = useTranslations("deep_link");
   const tFiles = useTranslations("files");
   const { contextMenu, closeContextMenu, menuRef } = menu;
-  if (!contextMenu.isOpen) return null;
+  const touch = useTouchSelection();
+  const latest = useIsLatestSelectionMenu();
+  if (!contextMenu.isOpen) {
+    if (!touch || !menu.enabled || !latest) return null;
+    return <TouchSelectionButton onOpen={(point) => {
+      noteTouchSelection(null);
+      menu.open(point, { emailId: touch.emailId, text: touch.text });
+    }} />;
+  }
   const target = contextMenu.data;
   const link = target?.link;
   const copy = () => {
@@ -222,5 +243,82 @@ export function ReaderSelectionMenu({ menu }: { menu: ReturnType<typeof useReade
         />
       </>}
     </ContextMenu>
+  );
+}
+
+// ─── Touch screens: a button for the menu ─────────────────────────
+
+/** A touch screen, where a long press selects text instead of opening a menu. */
+export function isTouchScreen(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+}
+
+interface TouchSelection { text: string; emailId: string | undefined; point: Point }
+
+let touchSelection: TouchSelection | null = null;
+const touchListeners = new Set<() => void>();
+
+/** The selection a touch screen's button opens the menu for; null when it is gone. */
+export function noteTouchSelection(next: TouchSelection | null): void {
+  if (touchSelection === next || (!touchSelection && !next)) return;
+  touchSelection = next;
+  for (const listener of touchListeners) listener();
+}
+
+function useTouchSelection(): TouchSelection | null {
+  return useSyncExternalStore(
+    (listener) => { touchListeners.add(listener); return () => { touchListeners.delete(listener); }; },
+    () => touchSelection,
+    () => null,
+  );
+}
+
+// Only the reader mounted last draws the button (one is on screen at a time).
+let menuSeq = 0;
+const mountedMenus: number[] = [];
+const mountListeners = new Set<() => void>();
+
+function useIsLatestSelectionMenu(): boolean {
+  const [id] = useState(() => ++menuSeq);
+  const [, bump] = useState(0);
+  useEffect(() => {
+    mountedMenus.push(id);
+    const listener = () => bump((n) => n + 1);
+    mountListeners.add(listener);
+    for (const l of mountListeners) l();
+    return () => {
+      mountedMenus.splice(mountedMenus.indexOf(id), 1);
+      // A reader that goes takes its selection along.
+      noteTouchSelection(null);
+      mountListeners.delete(listener);
+      for (const l of mountListeners) l();
+    };
+  }, [id]);
+  return mountedMenus[mountedMenus.length - 1] === id;
+}
+
+function TouchSelectionButton({ onOpen }: { onOpen: (point: Point) => void }) {
+  const t = useTranslations("plugin_views");
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 z-50 flex justify-center bottom-[calc(var(--bottom-controls-height,3.75rem)+0.75rem+env(safe-area-inset-bottom))]"
+      data-reader-selection-touch=""
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className="pointer-events-auto gap-2 bg-background px-4"
+        // The selection stays: a press on a button doesn't take it away.
+        onPointerDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onOpen({ x: r.left, y: r.top });
+        }}
+      >
+        <Puzzle className="h-4 w-4" aria-hidden="true" />
+        {t("selection_actions")}
+      </Button>
+    </div>
   );
 }

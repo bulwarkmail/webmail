@@ -7669,6 +7669,10 @@
     "settings": "Настройки",
     "admin": "Администрирование"
   },
+  "plugin_views": {
+    "back": "Назад",
+    "selection_actions": "Действия с выделением"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Список от плагина {name}",
     "dropdown_list_labelled": "{label}, список от плагина {name}",

@@ -107,6 +107,7 @@ describe('plugin dialog focus', () => {
     render(<PluginDialogHost />);
     act(() => { void awaitDialog({ pluginId: 'p', kind: 'confirm', title: 'Send?', message: '' }); });
 
-    expect(screen.getByRole('dialog').querySelector('[tabindex="0"]')).toBeNull();
+    // The focus guards at the dialog's edges aren't stops of the content.
+    expect(screen.getByRole('dialog').querySelector('[tabindex="0"]:not([data-focus-guard])')).toBeNull();
   });
 });

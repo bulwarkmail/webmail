@@ -580,7 +580,7 @@ export function renderReaderToolbarItems(p: ReaderToolbarProps, showBackButton: 
             at most 15rem, and it gives way after the plugin buttons and
             before any of the toolbar's own. */}
         <div data-overflow-item data-overflow-priority="99" className="flex min-w-0 max-w-60 items-center overflow-hidden">
-          <PluginSlot name="toolbar-actions" />
+          <PluginSlot name="toolbar-actions" className="flex-shrink-0 flex-nowrap" />
         </div>
         {/* Phones get these in the More panel. */}
         {!isMobile && email && (

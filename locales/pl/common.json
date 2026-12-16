@@ -7669,6 +7669,10 @@
     "settings": "Ustawienia",
     "admin": "Administracja"
   },
+  "plugin_views": {
+    "back": "Wstecz",
+    "selection_actions": "Akcje dla zaznaczenia"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista od wtyczki {name}",
     "dropdown_list_labelled": "{label}, lista od wtyczki {name}",

@@ -17,6 +17,7 @@ import {
 import { useLocale } from "next-intl";
 import { type MessageActionTarget } from "@/components/plugins/plugin-actions";
 import { PluginPanelEntries } from "./reader-plugin-surfaces";
+import { ReaderPanelPhoneEntries } from "./plugin-detail-panel";
 import { RulesPanel } from "./rules-menu";
 import type { QuickRuleTarget } from "@/lib/filters/quick-rule-target";
 
@@ -245,6 +246,8 @@ export function ReaderMorePanelBody({
         mailboxRole={options.currentMailboxRole ?? null}
         onRan={close}
       />
+      {/* Plugins' panels beside the message, which open over the screen here. */}
+      <ReaderPanelPhoneEntries onRan={close} />
     </>
   );
 }

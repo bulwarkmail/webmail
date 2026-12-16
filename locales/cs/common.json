@@ -7669,6 +7669,10 @@
     "settings": "Nastavení",
     "admin": "Správa"
   },
+  "plugin_views": {
+    "back": "Zpět",
+    "selection_actions": "Akce s výběrem"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Seznam od pluginu {name}",
     "dropdown_list_labelled": "{label}, seznam od pluginu {name}",

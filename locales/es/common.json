@@ -7669,6 +7669,10 @@
     "settings": "Ajustes",
     "admin": "Administración"
   },
+  "plugin_views": {
+    "back": "Atrás",
+    "selection_actions": "Acciones de la selección"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Lista del complemento {name}",
     "dropdown_list_labelled": "{label}, lista del complemento {name}",

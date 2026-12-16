@@ -118,7 +118,7 @@ import { useAccountStore } from "@/stores/account-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useThemeStore } from "@/stores/theme-store";
-import { ComposerPanelButton, ComposerPanelHead, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
+import { ComposerPanelButton, ComposerPanelHead, ComposerPanelPhoneEntries, ComposerPanelToggle, ComposerPluginSidebar, isPanelOpen, useComposerSidebars } from "./composer-plugin-sidebars";
 import { useIsShellDrag } from "@/components/email/use-is-shell-drag";
 import { attachmentDragPayloadFromDataTransfer, hasAttachmentDrag } from "@/lib/attachment-drag-payload";
 import { ComposerSelectionMenu, useComposerSelectionMenu } from "./composer-selection-menu";
@@ -4420,6 +4420,7 @@ export function EmailComposer({
                 <ComposerPluginMenuItems surface="composer-toolbar-actions" context={composerActionContext} onSelect={close} separator foldRoot={composerRootRef} />
                 <ComposerPluginMenuItems surface="composer-format-actions" context={composerActionContext} onSelect={close} separator foldRoot={composerRootRef} />
                 <ComposerPluginMenuItems surface="composer-header-actions" context={composerActionContext} onSelect={close} separator foldRoot={composerRootRef} />
+                <ComposerPanelPhoneEntries sidebars={pluginSidebars} leftProps={pluginSidebarLeftProps} rightProps={pluginSidebarRightProps} onSelect={close} />
               </>}
             </ComposerToolbarMenu>
             <ComposerToolbarMenu
@@ -4569,7 +4570,7 @@ export function EmailComposer({
         <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2 md:py-0">
         {closeBesideControls && composerCloseButton}
         {/* A folded panel's Show button where the panel goes: the left one's at the start, the right one's before the window buttons. */}
-        {leftPanelToggle && <div className="hidden md:flex -ms-2">{leftPanelToggle}</div>}
+        {leftPanelToggle && !pluginSidebars.phone && <div className="flex -ms-2">{leftPanelToggle}</div>}
         <div className="flex-auto min-w-0 flex items-center gap-3">
 
           <ComposerTitle title={composerTitle} saveStatus={saveStatus} phoneLayout={phoneLayout} savedOnDevice={savedOnDevice} />
@@ -4588,7 +4589,7 @@ export function EmailComposer({
 
       {/* The left panel, the message and the right panel, under the header. */}
       <div className="flex flex-1 min-h-0 relative" data-composer-panels="">
-      <ComposerPluginSidebar side="left" mode={pluginSidebars.modes.left} extraProps={pluginSidebarLeftProps} width={pluginSidebars.widths.left} onWidthChange={(w) => pluginSidebars.setSideWidth('left', w)} />
+      <ComposerPluginSidebar side="left" mode={pluginSidebars.modes.left} extraProps={pluginSidebarLeftProps} width={pluginSidebars.widths.left} onWidthChange={(w) => pluginSidebars.setSideWidth('left', w)} onClose={() => pluginSidebars.close('left')} phoneView={pluginSidebars.phoneView('left')} onPhoneClose={pluginSidebars.closePhone} />
     <div
       className="flex flex-col h-full bg-background relative flex-1 min-w-0"
       inert={sendLocked || undefined}
@@ -5240,7 +5241,7 @@ export function EmailComposer({
 
       {attachmentActions.dialogs}
     </div>
-      <ComposerPluginSidebar side="right" mode={pluginSidebars.modes.right} extraProps={pluginSidebarRightProps} width={pluginSidebars.widths.right} onWidthChange={(w) => pluginSidebars.setSideWidth('right', w)} />
+      <ComposerPluginSidebar side="right" mode={pluginSidebars.modes.right} extraProps={pluginSidebarRightProps} width={pluginSidebars.widths.right} onWidthChange={(w) => pluginSidebars.setSideWidth('right', w)} onClose={() => pluginSidebars.close('right')} phoneView={pluginSidebars.phoneView('right')} onPhoneClose={pluginSidebars.closePhone} />
       </div>
       <ComposerSelectionMenu menu={selectionMenu} composerId={pluginComposerId} onClipboard={clipboardFromMenu} />
     </div>

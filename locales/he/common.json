@@ -7670,6 +7670,10 @@
     "settings": "הגדרות",
     "admin": "ניהול"
   },
+  "plugin_views": {
+    "back": "חזרה",
+    "selection_actions": "פעולות על הבחירה"
+  },
   "plugin_surfaces": {
     "dropdown_list": "רשימה מהתוסף {name}",
     "dropdown_list_labelled": "{label}, רשימה מהתוסף {name}",

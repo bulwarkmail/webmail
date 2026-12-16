@@ -7669,6 +7669,10 @@
     "settings": "Seaded",
     "admin": "Haldus"
   },
+  "plugin_views": {
+    "back": "Tagasi",
+    "selection_actions": "Valiku toimingud"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Loend pistikprogrammilt {name}",
     "dropdown_list_labelled": "{label}, loend pistikprogrammilt {name}",

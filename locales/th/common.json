@@ -2863,6 +2863,10 @@
     "settings": "การตั้งค่า",
     "admin": "การดูแลระบบ"
   },
+  "plugin_views": {
+    "back": "ย้อนกลับ",
+    "selection_actions": "การทำงานกับข้อความที่เลือก"
+  },
   "plugin_surfaces": {
     "dropdown_list": "รายการจากปลั๊กอิน {name}",
     "dropdown_list_labelled": "{label}, รายการจากปลั๊กอิน {name}",

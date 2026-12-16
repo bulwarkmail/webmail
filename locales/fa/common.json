@@ -7669,6 +7669,10 @@
     "settings": "تنظیمات",
     "admin": "مدیریت"
   },
+  "plugin_views": {
+    "back": "بازگشت",
+    "selection_actions": "عملیات انتخاب"
+  },
   "plugin_surfaces": {
     "dropdown_list": "فهرست از افزونه {name}",
     "dropdown_list_labelled": "{label}، فهرست از افزونه {name}",

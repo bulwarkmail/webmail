@@ -10,6 +10,8 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { SLOT_CATALOG } from '@/lib/plugin-slot-catalog';
 import { requestPanel, resetPanelRequests } from '@/lib/plugin-sandbox/panel-requests';
 import { registerShortcuts } from '@/lib/plugin-sandbox/shortcuts';
+import { FRAME_ESCAPE_EVENT } from '@/lib/plugin-sandbox/frame-escape';
+import { useUIStore } from '@/stores/ui-store';
 
 // Plugin surfaces of the composer: frames above and below the message text
 // (fed the draft, at most every 2 seconds), and entries in the Send and
@@ -172,6 +174,8 @@ vi.mock('@/lib/plugin-hooks', () => ({
     search: { call: async () => [] },
     onProvideRecipientSuggestions: { transform: async (initial: unknown) => initial },
   },
+  // The layout's own hooks, which fire when a test turns the screen into a phone or tablet.
+  uiHooks: new Proxy({}, { get: () => ({ size: 0, emit: async () => {} }) }),
 }));
 
 vi.mock('@/lib/email-sanitization', () => ({
@@ -910,18 +914,76 @@ describe('composer-sidebar and composer-sidebar-right', () => {
     expect(panel('right').dataset.composerSidebarMode).toBe('docked');
   });
 
-  it('answer no request on a phone, where the panels are not shown', () => {
-    const width = window.innerWidth;
-    window.innerWidth = 390;
+  it('open a plugin\'s panel over the whole screen on a phone, on request and from Options', () => {
+    useUIStore.setState({ isMobile: true, isCompact: false });
     try {
       stubWidth(390);
-      offerSlots('p1', ['composer-sidebar-right']);
+      offerSlots('p1', ['composer-sidebar-right'], { fill: ['composer-sidebar-right'] });
       render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
-      let open: boolean | null = true;
+      // No panel beside the composer and no Show button in its header.
+      expect(document.querySelector('[data-composer-sidebar]')).toBeNull();
+      expect(document.querySelector('[data-composer-panel-toggle]')).toBeNull();
+
+      let open: boolean | null = null;
       act(() => { open = requestPanel('p1', 'composer-sidebar-right', 'open', undefined); });
-      expect(open).toBeNull();
+      expect(open).toBe(true);
+      const view = document.querySelector<HTMLElement>('[data-plugin-phone-view="p1"]')!;
+      expect(view).toHaveAttribute('data-plugin-phone-view-slot', 'composer-sidebar-right');
+      const frame = within(view).getByTestId('slot-composer-sidebar-right');
+      expect(frame.dataset.fill).toBe('true');
+      const props = slotProps(frame);
+      expect(typeof props.composerId).toBe('string');
+      expect(props.focusRequest).toBe(1);
+
+      act(() => { open = requestPanel('p1', 'composer-sidebar-right', 'toggle', undefined); });
+      expect(open).toBe(false);
+      expect(document.querySelector('[data-plugin-phone-view]')).toBeNull();
+
+      // The composer's Options menu lists it.
+      fireEvent.click(screen.getByTestId('composer-options-menu'));
+      fireEvent.click(screen.getByTestId('composer-panel-entry-right-p1'));
+      expect(document.querySelector('[data-plugin-phone-view="p1"]')).not.toBeNull();
+    } finally {
+      useUIStore.setState({ isMobile: false, isCompact: false });
+    }
+  });
+
+  it('show the panels on a tablet held upright (600 to 767 px), which had none', () => {
+    useUIStore.setState({ isMobile: false, isCompact: true });
+    const width = window.innerWidth;
+    window.innerWidth = 700;
+    try {
+      stubWidth(700);
+      offerSlots('p1', ['composer-sidebar-right']);
+      localStorage.setItem('composerPluginSidebarCollapsed:right', '1');
+      render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+      const show = document.querySelector<HTMLElement>('[data-composer-panel-toggle="right"]')!;
+      expect(show.classList.contains('hidden')).toBe(false);
+      let open: boolean | null = null;
+      act(() => { open = requestPanel('p1', 'composer-sidebar-right', 'open', undefined); });
+      expect(open).toBe(true);
+      expect(panel('right').classList.contains('hidden')).toBe(false);
+      expect(document.querySelector('[data-plugin-phone-view]')).toBeNull();
     } finally {
       window.innerWidth = width;
+      useUIStore.setState({ isMobile: false, isCompact: false });
+    }
+  });
+
+  it('fold a panel on Escape in its frame and put the focus on its Show button', () => {
+    stubWidth(1400);
+    offerSlots('p1', ['composer-sidebar-right']);
+    render(<EmailComposer initialData={DRAFT} onClose={vi.fn()} />);
+    expect(panel('right').dataset.composerSidebarMode).toBe('docked');
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { frames.push(cb); return frames.length; });
+    try {
+      act(() => { screen.getByTestId('slot-composer-sidebar-right').dispatchEvent(new CustomEvent(FRAME_ESCAPE_EVENT, { bubbles: true, cancelable: true })); });
+      expect(panel('right').dataset.composerSidebarMode).toBe('folded');
+      act(() => { for (const cb of frames.splice(0)) cb(0); });
+      expect(document.querySelector('[data-composer-panel-toggle="right"]')).toHaveFocus();
+    } finally {
+      raf.mockRestore();
     }
   });
 

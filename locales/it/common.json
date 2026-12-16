@@ -7669,6 +7669,10 @@
     "settings": "Impostazioni",
     "admin": "Amministrazione"
   },
+  "plugin_views": {
+    "back": "Indietro",
+    "selection_actions": "Azioni sulla selezione"
+  },
   "plugin_surfaces": {
     "dropdown_list": "Elenco dal plugin {name}",
     "dropdown_list_labelled": "{label}, elenco dal plugin {name}",
