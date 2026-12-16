@@ -16,6 +16,7 @@
 // on an action reaches the plugin as onAction with surface "reader-notices".
 
 import { emailHooks } from '../plugin-hooks';
+import { preloadIcons } from '@/components/icons/named';
 import type { EmailReadView } from '../plugin-types';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { pluginHasPermission } from './permissions';
@@ -173,7 +174,11 @@ function remember(key: string, pluginId: string, notices: PluginReaderNotice[]):
     answers.set(key, perPlugin);
   }
   if (notices.length === 0) perPlugin.delete(pluginId);
-  else perPlugin.set(pluginId, notices);
+  else {
+    perPlugin.set(pluginId, notices);
+    // An icon outside the curated set waits for the whole set: start it now.
+    preloadIcons(notices.flatMap((n) => [n.icon, ...n.actions.map((a) => a.icon)]));
+  }
   if (perPlugin.size === 0) answers.delete(key);
   changed(key);
 }

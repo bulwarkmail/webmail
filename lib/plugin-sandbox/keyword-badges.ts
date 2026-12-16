@@ -9,6 +9,7 @@
 // or doesn't declare them soon after has the remembered ones taken down.
 
 import type { InstalledPlugin } from '../plugin-types';
+import { preloadIcons } from '@/components/icons/named';
 import { surfaceIcon, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
@@ -92,6 +93,8 @@ const graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 export const REMEMBERED_BADGES_GRACE_MS = 15_000;
 
 function put(pluginId: string, badges: KeywordBadge[]): void {
+  // An icon outside the curated set waits for the whole set: start it now.
+  preloadIcons(badges.map((b) => b.icon));
   if (badges.length === 0) registry.delete(pluginId);
   else registry.set(pluginId, badges.map((b) => ({ ...b, pluginId, key: `${pluginId}:${b.keyword}` })));
   changed();

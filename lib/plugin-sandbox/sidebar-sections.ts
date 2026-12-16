@@ -12,6 +12,7 @@
 // soon after it starts, has the remembered one taken down.
 
 import type { InstalledPlugin } from '../plugin-types';
+import { preloadIcons } from '@/components/icons/named';
 import { badgeText } from './actions';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { SIDEBAR_ROWS_PREFIX } from './host-keys';
@@ -116,6 +117,14 @@ export function checkSidebarSection(value: unknown): PluginSidebarSection | null
   return out;
 }
 
+/**
+ * An icon outside the curated set waits for the whole set: start it now, so
+ * the rows are not drawn without their icons first.
+ */
+function preloadSectionIcons(section: PluginSidebarSection): void {
+  preloadIcons([...section.rows.map((r) => r.icon), ...section.actions.map((a) => a.icon)]);
+}
+
 /** A row's count as drawn. */
 export function rowBadgeText(count: number): string {
   return badgeText(count);
@@ -187,8 +196,10 @@ export function setSidebarSection(plugin: PluginKey, value: unknown): void {
   const section = checkSidebarSection(value);
   clearTimeout(graceTimers.get(plugin.id));
   graceTimers.delete(plugin.id);
-  if (section) sections.set(plugin.id, { ...section, pluginId: plugin.id, remembered: false });
-  else sections.delete(plugin.id);
+  if (section) {
+    sections.set(plugin.id, { ...section, pluginId: plugin.id, remembered: false });
+    preloadSectionIcons(section);
+  } else sections.delete(plugin.id);
   remember(plugin, section);
   changed();
 }
@@ -204,6 +215,7 @@ export function showRememberedSidebarSectionsOf(plugins: readonly InstalledPlugi
     const section = rememberedSidebarSectionOf(plugin);
     if (!section) continue;
     sections.set(plugin.id, { ...section, pluginId: plugin.id, remembered: true });
+    preloadSectionIcons(section);
     any = true;
   }
   if (any) changed();
