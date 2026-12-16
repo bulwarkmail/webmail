@@ -84,6 +84,16 @@ describe('a frame that starts during a change', () => {
   });
 });
 
+describe('frame marks', () => {
+  it('marks each frame with its plugin and slot, whatever its title says', () => {
+    const slot = createSlotInstance({ plugin: plugin(), slot: 'email-banner', code: '', locale: 'en', tier: 'untrusted', extraProps: {}, hostContainer: document.body, onResize: () => {} });
+    const bg = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
+    instances.push(slot, bg);
+    expect(slot.iframe.dataset).toMatchObject({ pluginFrame: 'p1', pluginFrameSlot: 'email-banner' });
+    expect(bg.iframe.dataset).toMatchObject({ pluginFrame: 'p1', pluginFrameSlot: 'background' });
+  });
+});
+
 describe('Escape in a frame outside a dialog', () => {
   it('reaches the panel around the frame as its own event, not as a key for the page', () => {
     const panel = document.createElement('div');

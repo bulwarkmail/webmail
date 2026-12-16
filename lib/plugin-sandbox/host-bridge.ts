@@ -432,6 +432,10 @@ export class SandboxInstance {
       ? 'clipboard-write; publickey-credentials-get; publickey-credentials-create'
       : 'clipboard-write');
     this.iframe.title = `plugin-${plugin.id}-${initPayload.mode}`;
+    // Which plugin and slot, for tests and tools: a slot frame's title is its
+    // name for screen readers, set by the page in the user's language.
+    this.iframe.dataset.pluginFrame = plugin.id;
+    this.iframe.dataset.pluginFrameSlot = initPayload.mode === 'slot' ? initPayload.slot : 'background';
     this.iframe.style.border = 'none';
     // The frame's document declares the theme's color-scheme (themeSnapshotToCSS).
     // When the iframe element's own color-scheme differs, the browser paints
