@@ -1303,7 +1303,8 @@ export function Chip({ icon, leading, label, detail, onClick, onRemove, removeLa
     <>
       {leading ?? (icon && <Icon name={icon} className="text-muted-foreground" />)}
       <span className="text-sm text-foreground truncate max-w-[12.5rem]">{label}</span>
-      {detail && <span className="text-xs text-muted-foreground flex-shrink-0">{detail}</span>}
+      {/* Where the chip is cut short, the detail gives way long before the label. */}
+      {detail && <span className="text-xs text-muted-foreground min-w-0 truncate shrink-[1000]">{detail}</span>}
     </>
   );
   const box = 'bk inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/60 rounded-md border border-border/50 flex-shrink-0 max-w-full';
