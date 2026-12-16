@@ -435,6 +435,29 @@ export class MailListSteps {
       return null;
     }
   }
+  /**
+   * Some header fields of a message, without its body: name (as asked) → its
+   * values in order, decoded as text; a field the message lacks is left out.
+   * Null when there is no such message.
+   */
+  async getEmailHeaders(emailId: string, names: readonly string[], accountId?: string): Promise<Record<string, string[]> | null> {
+    const properties = names.map((name) => `header:${name}:asText:all`);
+    const result = await mail.getEmailObjects<Record<string, unknown>, null>(this.c.transport, accountId || this.c.accountId, [emailId], {
+      properties: ["id", ...properties],
+    }, { onError: 'throw', message: 'Email/get failed', serverReason: true });
+    const record = result?.list?.[0];
+    if (!record) return null;
+    const out: Record<string, string[]> = {};
+    names.forEach((name, i) => {
+      const values = record[properties[i]];
+      if (Array.isArray(values)) {
+        const texts = values.filter((v): v is string => typeof v === 'string');
+        if (texts.length) out[name] = texts;
+      }
+    });
+    return out;
+  }
+
   async parseEmailBlob(blobId: string, accountId?: string): Promise<Email | null> {
     const result = await mail.parseEmailBlobs<Partial<Email>>(this.c.transport, accountId || this.c.accountId, [blobId], {
       // getEmail's, without what only a stored message has.

@@ -1324,6 +1324,14 @@ function buildCoreApi(manifest: PluginManifest) {
       /** The full RFC 5322 source of a message, to save as .eml (email:blob-read, at most 25 MB). */
       getRaw: (emailId: string, accountId?: string) =>
         callApi('email.getRaw', [emailId, accountId], NETWORK_API_TIMEOUT_MS) as Promise<ArrayBuffer>,
+      /**
+       * Header fields of a message without its body (email:read), e.g.
+       * getHeaders(id, ['List-Unsubscribe']) for a rule on new mail. Up to 20
+       * names; the answer maps each name asked to its values, as text, and
+       * leaves out fields the message lacks.
+       */
+      getHeaders: (emailId: string, names: string[], accountId?: string) =>
+        callApi('email.getHeaders', accountId === undefined ? [emailId, names] : [emailId, names, accountId]) as Promise<Record<string, string[]>>,
       setKeyword: (emailId: string, keyword: string, accountId?: string) =>
         callApi('email.setKeyword', [emailId, keyword, accountId]) as Promise<void>,
       removeKeyword: (emailId: string, keyword: string, accountId?: string) =>

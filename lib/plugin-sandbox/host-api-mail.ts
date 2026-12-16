@@ -226,6 +226,33 @@ export async function doEmailGetAttachment(emailIdArg: unknown, blobIdArg: unkno
   };
 }
 
+/** Header fields one email.getHeaders call may ask for. */
+export const MAX_HEADER_NAMES = 20;
+const HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,76}$/;
+
+/**
+ * Some header fields of a message, without fetching its body: for a rule on
+ * List-Unsubscribe or a mailer's own header. Name (as asked) → its values in
+ * order, as text; fields the message lacks are left out.
+ */
+export async function doEmailGetHeaders(emailIdArg: unknown, namesArg: unknown, accountArg?: unknown): Promise<Record<string, string[]>> {
+  const method = 'email.getHeaders';
+  const emailId = readId(emailIdArg, method, 'emailId');
+  if (!Array.isArray(namesArg) || namesArg.length === 0 || namesArg.length > MAX_HEADER_NAMES) {
+    throw new Error(`${method}: names must be a list of 1-${MAX_HEADER_NAMES} header names`);
+  }
+  const names = [...new Set(namesArg.map((name) => {
+    if (typeof name !== 'string' || !HEADER_NAME_RE.test(name)) throw new Error(`${method}: "${String(name)}" is not a header name`);
+    return name;
+  }))];
+  const client = sessionClient(method);
+  const accountId = await sourceAccount(client, emailId, method, accountArg);
+  if (accountId === null) throw new Error(`${method}: no message with id "${emailId}"`);
+  const headers = await client.getEmailHeaders(emailId, names, accountId);
+  if (!headers) throw new Error(`${method}: no message with id "${emailId}"`);
+  return headers;
+}
+
 /** The message as the server stores it (RFC 5322), e.g. to save it as a .eml file. */
 export async function doEmailGetRaw(emailIdArg: unknown, accountArg?: unknown): Promise<ArrayBuffer> {
   const method = 'email.getRaw';
@@ -399,6 +426,7 @@ export const MAIL_METHODS: ApiMethods = {
   // plugin names, so the untrusted tier may call them.
   'email.getAttachment': { permission: 'email:blob-read', run: (_plugin, args) => doEmailGetAttachment(args[0], args[1], args[2]) },
   'email.getRaw': { permission: 'email:blob-read', run: (_plugin, args) => doEmailGetRaw(args[0], args[1]) },
+  'email.getHeaders': { permission: 'email:read', run: (_plugin, args) => doEmailGetHeaders(args[0], args[1], args[2]) },
   // Moving messages between the account's folders, archive included.
   'email.move': { permission: 'email:write', run: (plugin, args) => doEmailMove(plugin.id, args[0], args[1], args[2]) },
   'email.archive': { permission: 'email:write', run: (plugin, args) => doEmailArchive(plugin.id, args[0], args[1]) },

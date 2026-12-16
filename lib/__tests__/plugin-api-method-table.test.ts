@@ -100,6 +100,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'email.getAttachmentImage': ['email:blob-read', false, 'email.getAttachmentImage'],
   'email.getAttachmentText': ['email:blob-read', false, 'email.getAttachmentText'],
   'email.getListView': ['email:read', false, 'email.getListView'],
+  'email.getHeaders': ['email:read', false, null],
   'email.getRaw': ['email:blob-read', false, null],
   'email.getThread': ['email:read', false, 'email.getThread'],
   'email.getThreadCount': ['email:read', false, 'email.getThreadCount'],
