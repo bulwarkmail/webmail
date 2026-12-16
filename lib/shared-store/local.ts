@@ -372,6 +372,18 @@ export function localCollection(name: string, options: CollectionOptions): DocCo
     async get(id) {
       return readCurrent(fileFor(id));
     },
+    // Writes replace the file (a new inode); a hand edit changes its size or time.
+    ...(options.ttlMs ? {} : {
+      async stamp(id: string) {
+        try {
+          const info = await stat(fileFor(id), { bigint: true });
+          return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+        } catch (error) {
+          if (isMissing(error)) return null;
+          throw error;
+        }
+      },
+    }),
     async put(id, data, putOptions: PutOptions = {}): Promise<PutResult> {
       const file = fileFor(id);
       const bytes = toBuffer(data);

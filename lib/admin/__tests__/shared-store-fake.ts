@@ -26,6 +26,7 @@ export function separateFakeStore(root: string): SharedStore & { down: boolean }
       return {
         name,
         get: (id: string) => guard(() => docs.get(id)),
+        ...(docs.stamp ? { stamp: (id: string) => guard(() => docs.stamp!(id)) } : {}),
         put: (...args: Parameters<typeof docs.put>) => guard(() => docs.put(...args)),
         update: (...args: Parameters<typeof docs.update>) => guard(() => docs.update(...args)),
         delete: (...args: Parameters<typeof docs.delete>) => guard(() => docs.delete(...args)),
