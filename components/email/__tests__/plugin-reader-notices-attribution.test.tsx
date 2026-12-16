@@ -28,28 +28,30 @@ const email = {
 
 afterEach(() => {
   deregisterActive('p1');
+  deregisterActive('p2');
   resetReaderNotices();
 });
 
 describe('plugin reader notices', () => {
   it('name their plugin, and carry its mark when they state a verdict', () => {
     registerActive({ plugin, code: '', tier: 'untrusted', background: {}, slotOffers: [], hookDisposables: [] } as never);
+    registerActive({ plugin: { ...plugin, id: 'p2', name: 'Scam Alert' }, code: '', tier: 'untrusted', background: {}, slotOffers: [], hookDisposables: [] } as never);
+    // At most three notices a plugin per message.
     setReaderNotices('p1', { id: 'm1' }, [
       { id: 'ok', tone: 'success', title: 'Signature verified' },
-      { id: 'warn', tone: 'warning', title: 'Looks like a known scam' },
       { id: 'info', tone: 'info', title: 'Tracking pixels removed' },
       { id: 'plain', tone: 'neutral', text: 'Translated from German' },
     ]);
+    setReaderNotices('p2', { id: 'm1' }, [{ id: 'warn', tone: 'warning', title: 'Looks like a known scam' }]);
     const { container } = render(<PluginReaderNotices email={email} />);
-    const notice = (id: string) => container.querySelector(`[data-plugin-notice="p1:${id}"]`)!;
+    const notice = (key: string) => container.querySelector(`[data-plugin-notice="${key}"]`)!;
+    const keys = ['p1:ok', 'p2:warn', 'p1:info', 'p1:plain'];
 
-    for (const id of ['ok', 'warn', 'info', 'plain']) {
-      expect(notice(id)).not.toBeNull();
-      expect(notice(id).getAttribute('title')).toBe('Mail Checker');
-    }
-    expect(['ok', 'warn', 'info', 'plain'].filter((id) => notice(id).querySelector('[data-plugin-mark]'))).toEqual(['ok', 'warn']);
+    for (const key of keys) expect(notice(key), key).not.toBeNull();
+    expect(keys.map((key) => notice(key).getAttribute('title'))).toEqual(['Mail Checker', 'Scam Alert', 'Mail Checker', 'Mail Checker']);
+    expect(keys.filter((key) => notice(key).querySelector('[data-plugin-mark]'))).toEqual(['p1:ok', 'p2:warn']);
     // Without a title the plugin's name is the accessible name; with one, a label built from both.
-    expect(notice('plain').getAttribute('aria-label')).toBe('Mail Checker');
-    expect(notice('ok').getAttribute('aria-label')).toBe('notice_label');
+    expect(notice('p1:plain').getAttribute('aria-label')).toBe('Mail Checker');
+    expect(notice('p1:ok').getAttribute('aria-label')).toBe('notice_label');
   });
 });
