@@ -54,6 +54,23 @@ describe('a slow onEmailsFetched', () => {
     await vi.waitFor(() => expect(subjects()).toEqual(['a +fast +slow']));
   });
 
+  // The Scheduled folder waited for the whole chain, however long it took.
+  it('holds the Scheduled folder no longer than the others', async () => {
+    const scheduled = (id: string) => ({ ...makeEmail(id), scheduledSendAt: '2026-12-24T08:00:00Z', emailSubmissionId: `s-${id}`, scheduledIdentityId: 'i', scheduledUndoStatus: 'pending', isScheduled: true, isSmimeScheduled: false });
+    const client = {
+      getAccountId: () => 'a',
+      getScheduledEmails: vi.fn(async () => ({ emails: [scheduled('a'), scheduled('hidden')], total: 2, hasMore: false, nextPosition: 2, totalByAccount: {} })),
+    };
+    useEmailStore.setState({ undoHolds: new Map(), scheduledEmails: [] } as never);
+    const scheduledSubjects = () => useEmailStore.getState().scheduledEmails.map((e) => e.subject);
+    const t0 = Date.now();
+    await useEmailStore.getState().fetchScheduledEmails(client as never);
+    expect(Date.now() - t0).toBeLessThan(LIST_HOOK_BUDGET_MS + 1000);
+    expect(scheduledSubjects()).toEqual(['a +fast', 'hidden +fast']);
+    release();
+    await vi.waitFor(() => expect(scheduledSubjects()).toEqual(['a +fast +slow']));
+  });
+
   it('leaves a row alone that changed since it was shown', async () => {
     fetchUnifiedMock.mockResolvedValue(page('a', 'b'));
     await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');

@@ -117,6 +117,39 @@ function replaceLateRows(shown: Email[], final: Email[]): void {
   });
 }
 
+/**
+ * The Scheduled folder's rows as the list shows them: as the plugins'
+ * onEmailsFetched hands them back within LIST_HOOK_BUDGET_MS, like every
+ * other folder (prepareFetchedRows). A slower chain's rows replace the shown
+ * ones when it is done, the rows the folder still shows as they were.
+ */
+export async function prepareScheduledRows(emails: ScheduledEmail[]): Promise<ScheduledEmail[]> {
+  const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
+  if (late) void late.then((final) => replaceLateScheduledRows(value as ScheduledEmail[], final as ScheduledEmail[]));
+  return value as ScheduledEmail[];
+}
+
+const scheduledRowKey = (email: ScheduledEmail) => `${email.scheduledAccountId ?? ''}|${email.emailSubmissionId ?? ''}|${email.id}`;
+
+function replaceLateScheduledRows(shown: ScheduledEmail[], final: ScheduledEmail[]): void {
+  const store = emailStoreIfCreated();
+  if (!store) return;
+  const shownByKey = new Map(shown.map((e) => [scheduledRowKey(e), e]));
+  const finalByKey = new Map(final.map((e) => [scheduledRowKey(e), e]));
+  store.setState((state) => {
+    let changed = false;
+    const rows: ScheduledEmail[] = [];
+    for (const e of state.scheduledEmails) {
+      const key = scheduledRowKey(e);
+      if (shownByKey.get(key) !== e) { rows.push(e); continue; }
+      const next = finalByKey.get(key);
+      if (next !== e) changed = true;
+      if (next) rows.push(next);
+    }
+    return changed ? { scheduledEmails: rows, scheduledEmailIds: new Set(rows.map((e) => e.id)) } : state;
+  });
+}
+
 /** One scheduled send: submission and email ids repeat across accounts. */
 export function isSameScheduledSend(a: ScheduledEmail, b: ScheduledEmail): boolean {
   return a.emailSubmissionId === b.emailSubmissionId && a.scheduledAccountId === b.scheduledAccountId;
