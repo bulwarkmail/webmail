@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MessageListTabs, listChangeMayAffectCategoryUnread, useMessageListPanelProps } from '../message-list-tabs';
+import { MessageListTabs, listChangeMayAffectCategoryUnread, scrollDeltaToShow, scrollEnds, useMessageListPanelProps } from '../message-list-tabs';
+import { KEYWORD_PALETTE } from '@/stores/settings-keywords';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -193,5 +194,79 @@ describe('MessageListTabs', () => {
     expect(listChangeMayAffectCategoryUnread([a, b], [{ ...restored, keywords: { $seen: true } } as unknown as Email, a, b])).toBe(false);
     // An unread row on a page loaded below the list is a scroll, not a change.
     expect(listChangeMayAffectCategoryUnread([a, b], [a, b, restored])).toBe(false);
+  });
+
+  // The strip wider than the list column: at 1280 the last tab was cut with
+  // nothing saying there was more.
+  it('shows a scroll button at each end that has more tabs, and scrolls there', () => {
+    const widths = { scrollWidth: 600, clientWidth: 300 };
+    const sizes = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'tablist' ? widths.scrollWidth : 0;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('role') === 'tablist' ? widths.clientWidth : 0;
+    });
+    const scrollBy = vi.fn();
+    HTMLElement.prototype.scrollBy = scrollBy as never;
+    try {
+      render(<Harness />);
+      const strip = screen.getByRole('tablist');
+      expect(screen.queryByRole('button', { name: 'earlier' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'later' }));
+      expect(scrollBy).toHaveBeenCalledWith({ left: 210, behavior: 'smooth' });
+
+      // Scrolled to the end: the start button comes, the end one goes.
+      strip.scrollLeft = 300;
+      fireEvent.scroll(strip);
+      expect(screen.getByRole('button', { name: 'earlier' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'later' })).toBeNull();
+
+      // Everything fits: no buttons.
+      widths.scrollWidth = 300;
+      strip.scrollLeft = 0;
+      fireEvent.scroll(strip);
+      expect(screen.queryByRole('button', { name: 'earlier' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'later' })).toBeNull();
+    } finally {
+      sizes.mockRestore();
+      client.mockRestore();
+    }
+  });
+
+  it('measures the ends the same way in right-to-left pages, where scrollLeft is negative', () => {
+    expect(scrollEnds({ scrollLeft: 0, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: false, end: true });
+    expect(scrollEnds({ scrollLeft: -150, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: true, end: true });
+    expect(scrollEnds({ scrollLeft: -300, scrollWidth: 600, clientWidth: 300 })).toEqual({ start: true, end: false });
+  });
+
+  // Phones: the picked tab was scrolled to the middle with the first one cut
+  // at the edge. Now it moves only as far as it takes to be whole, clear of
+  // the scroll buttons.
+  it('scrolls only as far as the active tab needs to be fully in view', () => {
+    const strip = { left: 0, right: 390 };
+    expect(scrollDeltaToShow({ left: 100, right: 200 }, strip, 32)).toBe(0);
+    expect(scrollDeltaToShow({ left: 300, right: 420 }, strip, 32)).toBe(62);
+    expect(scrollDeltaToShow({ left: -40, right: 60 }, strip, 32)).toBe(-72);
+  });
+
+  it('keeps the unread count out of the tab name, in either direction', () => {
+    useMessageListTabsStore.setState({ tabCounts: { primary: 5 } });
+    render(<Harness />);
+    const tab = screen.getByRole('tab', { name: /Primary/ });
+    // The name is isolated from the number, and the count is said as a count.
+    expect(tab.querySelector('bdi')).toHaveTextContent(/^Primary$/);
+    expect(tab).toHaveAccessibleName('Primary, folder_unread');
+  });
+
+  it('draws a tag colour key in the app palette', () => {
+    useMessageListTabsStore.setState({
+      tabs: [{ id: 'primary', label: 'Primary', color: 'red' }, { id: 'social', label: 'Social', color: '#00ff00' }] as never,
+    });
+    render(<Harness />);
+    const primary = screen.getByRole('tab', { name: 'Primary' });
+    expect(primary.querySelector(`.${KEYWORD_PALETTE.red.dot}`)).not.toBeNull();
+    expect(primary.style.borderBottomColor).toBe('');
+    fireEvent.click(screen.getByRole('tab', { name: 'Social' }));
+    expect(screen.getByRole('tab', { name: 'Social' }).style.borderBottomColor).toBe('rgb(0, 255, 0)');
   });
 });

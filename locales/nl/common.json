@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Pagina {page} van {pages} of meer} other {Pagina {page} van {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Vorige categorieën",
+    "later": "Meer categorieën"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# gesprek geselecteerd} other {# gesprekken geselecteerd}}",
     "search_count": "{conversations, plural, one {# gesprek} other {# gesprekken}} ({messages, plural, one {# bericht} other {# berichten}})",

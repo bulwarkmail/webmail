@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Страница {page} из {pages} или больше} other {Страница {page} из {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Предыдущие категории",
+    "later": "Другие категории"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {Выбрана # беседа} few {Выбрано # беседы} many {Выбрано # бесед} other {Выбрано # беседы}}",
     "search_count": "{conversations, plural, one {# беседа} few {# беседы} many {# бесед} other {# беседы}} ({messages, plural, one {# сообщение} few {# сообщения} many {# сообщений} other {# сообщения}})",

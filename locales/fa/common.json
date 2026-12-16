@@ -586,6 +586,10 @@
       "position": "{more, select, yes {صفحه {page} از {pages} یا بیشتر} other {صفحه {page} از {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "دسته‌های قبلی",
+    "later": "دسته‌های بیشتر"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# مکالمه انتخاب شد} other {# مکالمه انتخاب شد}}",
     "search_count": "{conversations, plural, one {# مکالمه} other {# مکالمه}} ({messages, plural, one {# پیام} other {# پیام}})",

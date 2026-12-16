@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Strana {page} z {pages} alebo viac} other {Strana {page} z {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Predchádzajúce kategórie",
+    "later": "Ďalšie kategórie"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {Vybraná # konverzácia} few {Vybrané # konverzácie} many {Vybraných # konverzácií} other {Vybraných # konverzácií}}",
     "search_count": "{conversations, plural, one {# konverzácia} few {# konverzácie} many {# konverzácií} other {# konverzácií}} ({messages, plural, one {# správa} few {# správy} many {# správ} other {# správ}})",

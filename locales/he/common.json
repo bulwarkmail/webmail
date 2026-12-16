@@ -530,6 +530,10 @@
       "position": "{more, select, yes {עמוד {page} מתוך {pages} או יותר} other {עמוד {page} מתוך {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "קטגוריות קודמות",
+    "later": "קטגוריות נוספות"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {נבחרה שיחה אחת} two {נבחרו שתי שיחות} other {נבחרו # שיחות}}",
     "search_count": "{conversations, plural, one {שיחה אחת} two {שתי שיחות} other {# שיחות}} ({messages, plural, one {הודעה אחת} two {שתי הודעות} other {# הודעות}})",

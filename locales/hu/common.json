@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{page}. oldal, összesen {pages} vagy több} other {{page}. oldal, összesen {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Előző kategóriák",
+    "later": "További kategóriák"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# beszélgetés kijelölve} other {# beszélgetés kijelölve}}",
     "search_count": "{conversations, plural, one {# beszélgetés} other {# beszélgetés}} ({messages, plural, one {# üzenet} other {# üzenet}})",

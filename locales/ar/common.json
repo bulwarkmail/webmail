@@ -586,6 +586,10 @@
       "position": "{more, select, yes {الصفحة {page} من {pages} أو أكثر} other {الصفحة {page} من {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "الفئات السابقة",
+    "later": "مزيد من الفئات"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {تم تحديد محادثة واحدة} two {تم تحديد محادثتين} few {تم تحديد # محادثات} many {تم تحديد # محادثة} other {تم تحديد # محادثة}}",
     "search_count": "{conversations, plural, one {محادثة واحدة} two {محادثتان} few {# محادثات} many {# محادثة} other {# محادثة}} ({messages, plural, one {رسالة واحدة} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}})",

@@ -586,6 +586,10 @@
       "position": "{more, select, yes {{page}. lapa no {pages} vai vairāk} other {{page}. lapa no {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Iepriekšējās kategorijas",
+    "later": "Vairāk kategoriju"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, zero {Atlasītas # sarunas} one {Atlasīta # saruna} other {Atlasītas # sarunas}}",
     "search_count": "{conversations, plural, zero {# sarunas} one {# saruna} other {# sarunas}} ({messages, plural, zero {# ziņojumu} one {# ziņojums} other {# ziņojumi}})",

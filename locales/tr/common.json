@@ -586,6 +586,10 @@
       "position": "{more, select, yes {Sayfa {page} / {pages} veya daha fazla} other {Sayfa {page} / {pages}}}"
     }
   },
+  "category_tab_strip": {
+    "earlier": "Önceki kategoriler",
+    "later": "Diğer kategoriler"
+  },
   "mail_list_extra": {
     "selected_conversations": "{count, plural, one {# konuşma seçildi} other {# konuşma seçildi}}",
     "search_count": "{conversations, plural, one {# konuşma} other {# konuşma}} ({messages, plural, one {# ileti} other {# ileti}})",
