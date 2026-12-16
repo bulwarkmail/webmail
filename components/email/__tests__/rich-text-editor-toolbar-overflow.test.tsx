@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
 import { RichTextEditor } from '../rich-text-editor';
-import { formattingFoldCount } from '../rich-text-toolbar';
+import { formattingFold, formattingFoldCount } from '../rich-text-toolbar';
 
 // The formatting toolbar keeps one row: in a narrow composer (585 px at
 // 1280x720) it wrapped to two and took the body's room. What doesn't fit goes
@@ -141,12 +141,17 @@ describe('extra buttons in the formatting toolbar', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps them in the row when the toolbar folds', async () => {
-    await setupWith(vi.fn());
+  it('moves them behind More when the row is short, before any of its own', async () => {
+    const onClick = vi.fn();
+    await setupWith(onClick);
     await resize(400);
-    expect(rowItem('more-formatting')).not.toBeNull();
-    expect(rowItem('extra:emoji:pick')).not.toBeNull();
-    expect(rowItem('extra:emoji:pick')!.closest('[data-toolbar-more-panel]')).toBeNull();
+    expect(rowItem('extra:emoji:pick')).toBeNull();
+    fireEvent.click(rowItem('more-formatting') as HTMLElement);
+    const panel = document.querySelector('[data-toolbar-more-panel]') as HTMLElement;
+    const button = panel.querySelector('[data-toolbar-item="extra:emoji:pick"]') as HTMLElement;
+    expect(button).toHaveAccessibleName('Emoji');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -167,6 +172,20 @@ describe('formattingFoldCount', () => {
   it('makes room for extra buttons', () => {
     expect(formattingFoldCount(760, sizes)).toBe(0);
     expect(formattingFoldCount(760, { ...sizes, extraButtons: 2 })).toBe(1);
+  });
+
+  it('folds the extra buttons before any group of its own', () => {
+    // Room for the toolbar's own buttons with More, not for two extra ones too.
+    // The old toolbar folded a group of its own here (above) to keep both.
+    expect(formattingFold(760, { ...sizes, extraButtons: 2 })).toMatchObject({ groups: 0 });
+    expect(formattingFold(760, { ...sizes, extraButtons: 2 }).extras).toBeLessThan(2);
+    // Wider, they come back.
+    const kept = [760, 790, 820, 850, 900].map((width) => formattingFold(width, { ...sizes, extraButtons: 2 }).extras);
+    for (let i = 1; i < kept.length; i++) expect(kept[i]).toBeGreaterThanOrEqual(kept[i - 1]);
+    expect(kept[kept.length - 1]).toBe(2);
+    expect(formattingFold(1200, { ...sizes, extraButtons: 2 })).toEqual({ groups: 0, extras: 2 });
+    // Too narrow for its own groups as well: they fold as before, with no extra button left.
+    expect(formattingFold(400, { ...sizes, extraButtons: 2 })).toEqual({ groups: formattingFoldCount(400, sizes), extras: 0 });
   });
 
   // A phone (390 px wide, 33 px buttons): with only the headings, blocks and

@@ -190,8 +190,9 @@ interface RichTextEditorProps {
   textCheck?: TextCheckOptions;
   /**
    * Buttons after the toolbar's own, drawn like them (the composer's
-   * composer-format-actions). They never fold behind More, and a click keeps
-   * the text's selection.
+   * composer-format-actions). Where the row is short they go behind More
+   * first, before any of the toolbar's own groups. A click keeps the text's
+   * selection.
    */
   extraActions?: ToolbarExtraAction[];
 }
@@ -213,6 +214,8 @@ export function editorA11yAttributes({ ariaLabel, ariaInvalid, ariaDescribedBy, 
 }
 
 const NO_EXTRA_ACTIONS: ToolbarExtraAction[] = [];
+/** Before the toolbar is measured: nothing folded, every plugin button in the row. */
+const NO_FOLD = { groups: 0, extras: Number.POSITIVE_INFINITY };
 
 type AltRequest = { src: string } | { pos: number };
 
@@ -798,7 +801,8 @@ export function RichTextEditor({
 
   // One row: what doesn't fit goes behind "More formatting" (a wrapped
   // second row took the body's room in a narrow composer).
-  const [foldCount, setFoldCount] = useState(0);
+  const [fold, setFold] = useState<{ groups: number; extras: number }>(NO_FOLD);
+  const foldCount = fold.groups;
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const moreWrapperRef = useRef<HTMLDivElement>(null);
@@ -807,7 +811,10 @@ export function RichTextEditor({
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
-    const measure = () => setFoldCount(measureFormattingToolbar(toolbar, !!rtlEditingSupport, extraCount));
+    const measure = () => setFold((prev) => {
+      const next = measureFormattingToolbar(toolbar, !!rtlEditingSupport, extraCount);
+      return prev.groups === next.groups && prev.extras === next.extras ? prev : next;
+    });
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
@@ -1442,9 +1449,10 @@ export function RichTextEditor({
         </ToolbarButton>
         </>)}
 
-        {extraCount > 0 && <>
-          <ToolbarSeparator />
-          {extraActions.map((action) => (
+        {extraCount > 0 && (() => {
+          // The plugin buttons past what the row holds go behind More, after its groups.
+          const shown = Math.min(extraCount, fold.extras);
+          const button = (action: ToolbarExtraAction) => (
             <ToolbarButton
               key={action.key}
               item={`extra:${action.key}`}
@@ -1454,8 +1462,10 @@ export function RichTextEditor({
             >
               {action.icon}
             </ToolbarButton>
-          ))}
-        </>}
+          );
+          if (shown < extraCount) overflow.push(<React.Fragment key="extras">{extraActions.slice(shown).map(button)}</React.Fragment>);
+          return shown > 0 ? <><ToolbarSeparator />{extraActions.slice(0, shown).map(button)}</> : null;
+        })()}
 
         {overflow.length > 0 && (
           <div ref={moreWrapperRef} className="relative">
