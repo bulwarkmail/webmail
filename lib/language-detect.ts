@@ -23,7 +23,7 @@ const SCRIPT_RANGES: ReadonlyArray<[RegExp, string]> = [
 // high-signal to avoid cross-language collisions.
 const LATIN_STOPWORDS: Record<string, readonly string[]> = {
   en: ['the', 'and', 'you', 'that', 'with', 'for', 'this', 'have', 'are'],
-  de: ['der', 'die', 'und', 'das', 'ist', 'nicht', 'mit', 'sie', 'ein', 'auch'],
+  de: ['der', 'die', 'und', 'das', 'ist', 'nicht', 'mit', 'sie', 'ein', 'auch', 'ich', 'wir', 'zu', 'vom', 'für', 'bitte', 'grüße'],
   fr: ['les', 'des', 'une', 'est', 'pour', 'que', 'vous', 'dans', 'avec', 'pas'],
   es: ['que', 'los', 'una', 'por', 'con', 'para', 'como', 'pero', 'más', 'esta'],
   it: ['che', 'non', 'per', 'una', 'sono', 'con', 'come', 'questo', 'anche', 'della'],
