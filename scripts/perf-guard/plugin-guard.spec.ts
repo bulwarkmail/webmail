@@ -21,7 +21,11 @@ import { instrument } from "./instrument";
  * size changes of a plugin frame after its first paint; whether the banner's
  * place is kept when the body first paints; commits and renders of an open
  * and of a folder revisit with the plugins on (renders with the same slack as
- * the main guard). Checked as facts: the rows and the composer button are
+ * the main guard); hooks about an opened message (onEmailOpen, onReaderNotices)
+ * that reach a plugin before the body is drawn (0); the bytes about one open
+ * that reach one plugin (hooks, shouldShow, slot props; a quarter of slack).
+ * Measured as a returning user: the reader and the composer were used on the
+ * page load before, so their frames start ahead of need. Checked as facts: the rows and the composer button are
  * there with the surface around them, the list shows while the slow hook
  * runs, and the throwing banner leaves one quiet line and a working reader.
  */
@@ -44,10 +48,28 @@ test("installed plugins stay within their frame, size and render budget", async 
   const requests: string[] = [];
   await instrument(page, requests);
   await page.addInitScript(() => {
-    if (window.top !== window) return;
+    if (window.top !== window) {
+      // In each plugin frame: what the host posts to it about a message, when
+      // it arrives and how large it is.
+      if (!location.pathname.startsWith("/plugin-sandbox")) return;
+      const got: Array<{ t: number; type: string; hook?: string; bytes: number }> = [];
+      (window as unknown as { __pgFrame: typeof got }).__pgFrame = got;
+      const size = (json: unknown, value: unknown) => {
+        if (typeof json === "string") return json.length;
+        try { return JSON.stringify(value ?? null).length; } catch { return 0; }
+      };
+      window.addEventListener("message", (ev) => {
+        const m = ev.data as { type?: string; hookName?: string; argsJson?: string; args?: unknown; contextJson?: string; context?: unknown; propsJson?: string; props?: unknown } | null;
+        if (!m || typeof m.type !== "string") return;
+        if (m.type === "hook-invoke") got.push({ t: Date.now(), type: m.type, hook: m.hookName, bytes: size(m.argsJson, m.args) });
+        else if (m.type === "slot-should-show") got.push({ t: Date.now(), type: m.type, bytes: size(m.contextJson, m.context) });
+        else if (m.type === "props-update") got.push({ t: Date.now(), type: m.type, bytes: size(m.propsJson, m.props) });
+      }, true);
+      return;
+    }
     // Slot frames started (not moved), and the size changes of each plugin
     // frame's place after it first had a height.
-    const rec = { started: 0, resizes: 0, bannerAtBody: -1 };
+    const rec = { started: 0, resizes: 0, bannerAtBody: -1, bodyAt: 0 };
     (window as unknown as { __pluginGuard: typeof rec }).__pluginGuard = rec;
     const seen = new WeakSet<Element>();
     const heights = new WeakMap<Element, number>();
@@ -80,6 +102,7 @@ test("installed plugins stay within their frame, size and render budget", async 
       if (rec.bannerAtBody < 0 && /Synthetic seed message|Lorem/.test(text)) {
         const banner = document.querySelector('[data-plugin-iframe-slot="pg-banner:email-banner"]');
         rec.bannerAtBody = banner ? Math.round(banner.getBoundingClientRect().height) : 0;
+        rec.bodyAt = Date.now();
       }
       requestAnimationFrame(loop);
     };
@@ -88,19 +111,19 @@ test("installed plugins stay within their frame, size and render budget", async 
 
   const state = () => page.evaluate(() => ({
     ...(window as unknown as { __perfGuard: { commits: number; renders: number } }).__perfGuard,
-    ...(window as unknown as { __pluginGuard: { started: number; resizes: number; bannerAtBody: number } }).__pluginGuard,
+    ...(window as unknown as { __pluginGuard: { started: number; resizes: number; bannerAtBody: number; bodyAt: number } }).__pluginGuard,
   }));
   const settle = () => page.waitForTimeout(700);
 
+  const pluginsUp = async () => {
+    await page.waitForFunction((sel) => /#\d+/.test(document.querySelector(sel)?.textContent ?? ""), LIST, { timeout: 60_000 });
+    // All six plugins up: their background frames have started and the rows are drawn.
+    await page.waitForFunction(() => document.querySelectorAll('iframe[data-plugin-frame-slot="background"]').length >= 6, null, { timeout: 60_000 });
+    await expect(page.getByText("Guard rows").first()).toBeVisible({ timeout: 30_000 });
+  };
   await page.goto("/");
   await page.getByRole("button", { name: /^sign in$/i }).first().click();
-  await page.waitForFunction((sel) => /#\d+/.test(document.querySelector(sel)?.textContent ?? ""), LIST, { timeout: 60_000 });
-  // All six plugins up: their background frames have started and the rows are drawn.
-  await page.waitForFunction(() => document.querySelectorAll('iframe[data-plugin-frame-slot="background"]').length >= 6, null, { timeout: 60_000 });
-  await expect(page.getByText("Guard rows").first()).toBeVisible({ timeout: 30_000 });
-  // The banner's and the composer line's frames started ahead of need (prewarm.ts) and wait in the lot.
-  await page.waitForFunction(() => document.querySelectorAll('[data-plugin-frame-lot] iframe[data-plugin-frame="pg-banner"]').length >= 2, null, { timeout: 60_000 });
-  await page.waitForTimeout(1000);
+  await pluginsUp();
 
   const open = async (index: number) => {
     const row = page.locator(`${LIST} [data-index="${index}"]`).first();
@@ -113,17 +136,58 @@ test("installed plugins stay within their frame, size and render budget", async 
       return !!id && text.includes(id) && /Synthetic seed message|Lorem/.test(text);
     }, { sel: VIEWER, id }, { timeout: 20_000 });
   };
+  // What the plugin frames received since the last call, per frame's plugin.
+  const frameMessages = async () => {
+    const out: Array<{ plugin: string; t: number; type: string; hook?: string; bytes: number }> = [];
+    for (const frame of page.frames()) {
+      if (!frame.url().includes("/plugin-sandbox")) continue;
+      const plugin = (await (await frame.frameElement().catch(() => null))?.getAttribute("data-plugin-frame").catch(() => null)) ?? "?";
+      const got = await frame.evaluate(() => {
+        const list = (window as unknown as { __pgFrame?: Array<{ t: number; type: string; hook?: string; bytes: number }> }).__pgFrame ?? [];
+        return list.splice(0);
+      }).catch(() => []);
+      for (const m of got) out.push({ plugin, ...m });
+    }
+    return out;
+  };
   const measure = async (action: () => Promise<void>) => {
     await settle();
     const before = await state();
+    await frameMessages();
     await action();
     await settle();
     const after = await state();
-    return { commits: after.commits - before.commits, renders: after.renders - before.renders, started: after.started - before.started, resizes: after.resizes - before.resizes };
+    const received = await frameMessages();
+    // Hooks about the opened message that reached a plugin before the body was drawn.
+    const hooksBeforeBody = received.filter((m) => m.type === "hook-invoke" && (m.hook === "onEmailOpen" || m.hook === "onReaderNotices") && after.bodyAt > 0 && m.t < after.bodyAt).length;
+    const bytesByPlugin = new Map<string, number>();
+    for (const m of received) bytesByPlugin.set(m.plugin, (bytesByPlugin.get(m.plugin) ?? 0) + m.bytes);
+    return {
+      commits: after.commits - before.commits, renders: after.renders - before.renders, started: after.started - before.started, resizes: after.resizes - before.resizes,
+      hooksBeforeBody, payloadBytes: Math.max(0, ...bytesByPlugin.values()),
+    };
   };
 
+  // A user who used the reader and the composer before: their frames start
+  // ahead of need on the next page load (prewarm.ts, slots used lately).
+  await open(6);
+  await expect(page.locator(`${BANNER} iframe`).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: /^(new message|compose)$/i }).first().click();
+  await expect(page.locator('[data-plugin-iframe-slot="pg-banner:composer-below-body"] iframe').first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Escape");
+  const discardFirst = page.getByRole("button", { name: /^(discard|close)$/i });
+  if (await discardFirst.count()) await discardFirst.first().click().catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('[data-plugin-iframe-slot="pg-banner:composer-below-body"]'), null, { timeout: 10_000 });
+  await page.reload();
+  await pluginsUp();
+  // The banner's and the composer line's frames started ahead of need and wait in the lot.
+  await page.waitForFunction(() => document.querySelectorAll('[data-plugin-frame-lot] iframe[data-plugin-frame="pg-banner"]').length >= 2, null, { timeout: 60_000 });
+  await page.waitForTimeout(1000);
+
   // First open, from an empty reader: the banner's frames start here.
-  await page.evaluate(() => { (window as unknown as { __pluginGuard: { bannerAtBody: number } }).__pluginGuard.bannerAtBody = -1; });
+  await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
   const first = await measure(() => open(1));
   // Wait for the frames to be drawn before the switches.
   await expect(page.locator(BANNER).first()).toBeVisible();
@@ -134,7 +198,7 @@ test("installed plugins stay within their frame, size and render budget", async 
   // Switches: the frames are kept and get the next message.
   const switches = [];
   for (const i of [2, 3, 4, 5]) {
-    await page.evaluate(() => { (window as unknown as { __pluginGuard: { bannerAtBody: number } }).__pluginGuard.bannerAtBody = -1; });
+    await page.evaluate(() => { const g = (window as unknown as { __pluginGuard: { bannerAtBody: number; bodyAt: number } }).__pluginGuard; g.bannerAtBody = -1; g.bodyAt = 0; });
     switches.push({ ...(await measure(() => open(i))), bannerAtBody: (await state()).bannerAtBody });
   }
 
@@ -170,6 +234,8 @@ test("installed plugins stay within their frame, size and render budget", async 
   });
 
   const worst = (key: "started" | "resizes" | "commits" | "renders", runs: Array<Record<string, number>>) => Math.max(...runs.map((r) => r[key]));
+  // Bytes vary with the message; a budget a quarter over what was measured.
+  const BYTES_SLACK = 1.25;
   const cost: PluginBudget = {
     "frames started: first open": first.started,
     "frames started: switch": worst("started", switches),
@@ -181,6 +247,10 @@ test("installed plugins stay within their frame, size and render budget", async 
     "open: renders": worst("renders", switches),
     "folder revisit: commits": revisit.commits,
     "folder revisit: renders": revisit.renders,
+    // The open message's hooks reach the plugins after its body is drawn.
+    "hooks about the message before its body is drawn": first.hooksBeforeBody + switches.reduce((sum, s) => sum + s.hooksBeforeBody, 0),
+    // One plugin's share of an open: the message for its hooks, shouldShow and slot props.
+    "message bytes to one plugin per open": Math.max(first.payloadBytes, ...switches.map((s) => s.payloadBytes)),
   };
   console.log(`plugins: ${JSON.stringify(cost)}; first open ${JSON.stringify(first)}; list shown ${listHeldMs} ms into a 20 s hook`);
 
@@ -199,7 +269,8 @@ test("installed plugins stay within their frame, size and render budget", async 
   const budget = JSON.parse(readFileSync(BUDGET_FILE, "utf8")) as PluginBudget;
   for (const [key, value] of Object.entries(cost)) {
     expect(budget[key], `no budget for "${key}"; run with PERF_GUARD_UPDATE=1`).toBeDefined();
-    const allowed = key.endsWith("renders") ? Math.ceil(budget[key] * RENDER_SLACK) : budget[key];
+    const allowed = key.endsWith("renders") ? Math.ceil(budget[key] * RENDER_SLACK)
+      : key.startsWith("message bytes") ? Math.ceil(budget[key] * BYTES_SLACK) : budget[key];
     expect(value, key).toBeLessThanOrEqual(allowed);
   }
 });
