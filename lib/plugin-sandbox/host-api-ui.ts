@@ -28,6 +28,7 @@ import { setSectionTitle } from './section-titles';
 import { setSidePanel } from './side-panels';
 import { closeNotice, showNotice } from './notices';
 import { requestPanel } from './panel-requests';
+import { actedRecently, opensFullScreen, UserActionRequiredError } from './user-actions';
 import { requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
 import { requestOpenEmail } from './open-email';
@@ -255,6 +256,10 @@ function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCall
   if (!dialogOpts.slot || typeof dialogOpts.slot !== 'string') {
     throw new Error('ui.openDialog requires a "slot" name');
   }
+  const anchor = dialogAnchor(dialogOpts.anchor, context?.frame === 'slot' ? context.frameElement : undefined);
+  // On a phone a dialog without a place beside something covers the whole
+  // screen: only right after the user acted on the plugin.
+  if (!anchor.anchor && opensFullScreen() && !actedRecently(plugin.id)) throw new UserActionRequiredError('ui.openDialog');
   return awaitCustomDialog({
     pluginId: plugin.id,
     title: typeof dialogOpts.title === 'string' ? dialogOpts.title : (plugin.name ?? ''),
@@ -269,7 +274,7 @@ function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCall
     // The host measures the place; a background frame has none, so the
     // dialog stays centred. With fill the popover takes the filled
     // dialog's height.
-    ...dialogAnchor(dialogOpts.anchor, context?.frame === 'slot' ? context.frameElement : undefined),
+    ...anchor,
   });
 }
 
@@ -346,6 +351,10 @@ function setActionStateFor(plugin: InstalledPlugin, args: unknown[]): void {
 function setPanel(plugin: InstalledPlugin, args: unknown[]): unknown {
   const slot = args[0];
   if (typeof slot !== 'string' || !mayOfferSlot(plugin, slot)) throw new Error(`Plugin "${plugin.id}" may not open the panel "${String(slot)}"`);
+  // On a phone the panel covers the whole screen: only right after the user acted on the plugin.
+  if (args[1] !== 'close' && opensFullScreen() && !actedRecently(plugin.id)) {
+    throw new UserActionRequiredError(args[1] === 'open' ? 'ui.openPanel' : 'ui.togglePanel');
+  }
   return requestPanel(plugin.id, slot, args[1], args[2]);
 }
 

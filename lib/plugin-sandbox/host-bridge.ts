@@ -28,6 +28,7 @@ import { tablesFor } from './plugin-i18n';
 import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
+import { noteUserAction } from './user-actions';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -743,8 +744,11 @@ export class SandboxInstance {
   private listenForActivity(port: MessagePort | undefined): void {
     if (!port) return;
     this.activityPort = port;
-    port.onmessage = () => {
-      if (!this.destroyed) reportFrameActivity();
+    port.onmessage = (ev) => {
+      if (this.destroyed) return;
+      reportFrameActivity();
+      // A click or a key in the frame (user-actions.ts); none counts from a frame in the lot.
+      if (ev.data === 'acted' && !this.parked) noteUserAction(this.pluginId);
     };
   }
 

@@ -8,6 +8,7 @@ import { isAllowedPluginCombo } from './shortcuts';
 import { MAIL_ACCOUNT_KINDS, type MailAccountKind } from './account-kind';
 import { ACTIONS_PREFIX } from './host-keys';
 import { readAccountRecord, writeAccountRecord } from './account-records';
+import { noteUserAction } from './user-actions';
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 
@@ -659,6 +660,8 @@ export async function runAction(action: RegisteredAction, surface: string, conte
 
 /** A click on something a plugin gave as data elsewhere (a search result's entry). */
 export async function runPluginAction(pluginId: string, surface: string, actionId: string, context: Record<string, unknown>): Promise<void> {
+  // The user clicked something of the plugin's: it may open its panel on a phone now.
+  noteUserAction(pluginId);
   if (!dispatcher) return;
   await dispatcher(pluginId, surface, actionId, context);
 }

@@ -324,16 +324,27 @@ const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 
  */
 export const ACTIVITY_REPORT_MS = 15_000;
 
-let reportActivity: (() => void) | null = null;
+let reportActivity: ((what: null | 'acted') => void) | null = null;
 let lastActivityReport = -Infinity;
+let lastActedReport = -Infinity;
+/** A click or a key: the user acted in this frame, which lets the plugin open a full-screen panel on a phone (user-actions.ts). */
+const ACTED_EVENTS = new Set(['pointerdown', 'keydown']);
+/** At most one report of acting this often. */
+export const ACTED_REPORT_MS = 1000;
 
 function onUserInput(event: Event): void {
   // A plugin can dispatch events, but not trusted ones.
   if (!event.isTrusted || !reportActivity) return;
   const at = Date.now();
+  if (ACTED_EVENTS.has(event.type) && at - lastActedReport >= ACTED_REPORT_MS) {
+    lastActedReport = at;
+    lastActivityReport = at;
+    reportActivity('acted');
+    return;
+  }
   if (at - lastActivityReport < ACTIVITY_REPORT_MS) return;
   lastActivityReport = at;
-  reportActivity();
+  reportActivity(null);
 }
 
 /**
@@ -348,8 +359,8 @@ function openActivityPort(): MessagePort | null {
   if (typeof MessageChannel === 'undefined') return null;
   const channel = new MessageChannel();
   const post = channel.port1.postMessage.bind(channel.port1);
-  reportActivity = () => {
-    try { post(null); } catch { /* host gone */ }
+  reportActivity = (what) => {
+    try { post(what); } catch { /* host gone */ }
   };
   return channel.port2;
 }
