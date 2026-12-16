@@ -46,7 +46,7 @@ export function PluginEventActions({ eventData, setVirtualLocation, setLocation,
             type="button"
             variant="outline"
             size="sm"
-            className="tap:min-h-11"
+            className="gap-1.5 tap:min-h-11"
             disabled={busy === key}
             aria-busy={busy === key || undefined}
             data-plugin-event-action={key}
