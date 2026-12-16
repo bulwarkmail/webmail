@@ -6,9 +6,10 @@
 // boot after the click.
 //
 // Only frames that may show: a slot whose frame drew nothing the last time
-// here, or whose plugin's shouldShow said no the last times, isn't started. No more than the lot holds. A frame started this way gets
-// no props, no callbacks and no answers to API calls until it is taken (it
-// is parked from its start).
+// here, or whose plugin's shouldShow said no the last times, isn't started.
+// No more than the lot holds. A frame started this way gets no props, no
+// callbacks and no answers to API calls until it is taken (it is parked from
+// its start).
 
 import { all as activePlugins, type ActivePlugin } from './registry';
 import { keepKey, keptFramesLimit, keptFramesOf, keptFrameCount, prewarmFrame } from './frame-keeper';
