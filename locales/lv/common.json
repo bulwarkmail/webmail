@@ -7179,7 +7179,11 @@
       "forward_remove": "Noņemt",
       "forward_remove_label": "Pārtraukt pārsūtīšanu uz {address}",
       "disconnect": "Atvienot",
-      "disconnect_failed": "Neizdevās atvienot {label}"
+      "disconnect_failed": "Neizdevās atvienot {label}",
+      "install_needs_version": "Šim spraudnim vajag Bulwark {required} vai jaunāku. Šis ir Bulwark {current}: lūdziet administratoram to atjaunināt vai instalējiet vecāku spraudņa versiju.",
+      "install_storage": "Šī pārlūkprogramma nevarēja saglabāt spraudni ({details}). Atbrīvojiet vietu vai atļaujiet šai vietnei glabāt datus un mēģiniet vēlreiz.",
+      "toast_updated": "{name} atjaunināts uz {version}",
+      "toast_updated_off": "{name} {version} ir instalēts un paliek izslēgts. Ieslēdziet to, lai atļautu to, ko tas prasa."
     },
     "consent": {
       "title": "Atļaut spraudnim {name} to darīt?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Atzīmētie punkti dod spraudnim piekļuvi jūsu pasta saturam vai ļauj tam sūtīt datus citur. Atļaujiet tos tikai spraudņiem, kuriem uzticaties.",
       "revoke_hint": "Spraudni jebkurā laikā varat izslēgt vai noņemt iestatījumos.",
       "deny": "Neatļaut",
-      "allow": "Atļaut"
+      "allow": "Atļaut",
+      "update_title": "{name} {version} prasa vairāk",
+      "update_intro": "Jaunajai versijai vajag arī tālāk norādītās atļaujas. Bez tām tā paliek izslēgta, līdz to ieslēdzat."
     },
     "permissions": {
       "none": "Tam nav vajadzīgas īpašas atļaujas.",

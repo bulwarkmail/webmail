@@ -7179,7 +7179,11 @@
       "forward_remove": "Remove",
       "forward_remove_label": "Stop forwarding to {address}",
       "disconnect": "Disconnect",
-      "disconnect_failed": "Could not disconnect {label}"
+      "disconnect_failed": "Could not disconnect {label}",
+      "install_needs_version": "This plugin needs Bulwark {required} or later. This is Bulwark {current}: ask your administrator to update it, or install an older version of the plugin.",
+      "install_storage": "This browser couldn't store the plugin ({details}). Free some disk space or allow this site to store data, then try again.",
+      "toast_updated": "{name} updated to {version}",
+      "toast_updated_off": "{name} {version} is installed and stays off. Turn it on to allow what it asks for."
     },
     "consent": {
       "title": "Allow {name} to do this?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Marked items give the plugin access to the content of your mail or let it send data elsewhere. Only allow them for plugins you trust.",
       "revoke_hint": "You can turn the plugin off or remove it in Settings at any time.",
       "deny": "Don't allow",
-      "allow": "Allow"
+      "allow": "Allow",
+      "update_title": "{name} {version} asks for more",
+      "update_intro": "The new version also needs the permissions below. Without them it stays off until you turn it on."
     },
     "permissions": {
       "none": "It needs no special permissions.",

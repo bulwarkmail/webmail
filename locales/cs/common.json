@@ -7179,7 +7179,11 @@
       "forward_remove": "Odebrat",
       "forward_remove_label": "Přestat přeposílat na {address}",
       "disconnect": "Odpojit",
-      "disconnect_failed": "{label} se nepodařilo odpojit"
+      "disconnect_failed": "{label} se nepodařilo odpojit",
+      "install_needs_version": "Tento plugin potřebuje Bulwark {required} nebo novější. Toto je Bulwark {current}: požádejte správce o aktualizaci, nebo nainstalujte starší verzi pluginu.",
+      "install_storage": "Tento prohlížeč nemohl plugin uložit ({details}). Uvolněte místo na disku nebo povolte tomuto webu ukládat data a zkuste to znovu.",
+      "toast_updated": "{name} aktualizován na {version}",
+      "toast_updated_off": "{name} {version} je nainstalován a zůstává vypnutý. Zapněte ho, abyste povolili, co potřebuje."
     },
     "consent": {
       "title": "Povolit pluginu {name} tyto akce?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Označené položky dávají pluginu přístup k obsahu vaší pošty nebo mu umožňují posílat data jinam. Povolte je jen pluginům, kterým důvěřujete.",
       "revoke_hint": "Plugin můžete kdykoli vypnout nebo odstranit v Nastavení.",
       "deny": "Nepovolit",
-      "allow": "Povolit"
+      "allow": "Povolit",
+      "update_title": "{name} {version} žádá o víc",
+      "update_intro": "Nová verze potřebuje navíc oprávnění níže. Bez nich zůstane vypnutá, dokud ji nezapnete."
     },
     "permissions": {
       "none": "Nepotřebuje žádná zvláštní oprávnění.",

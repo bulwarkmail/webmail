@@ -15,6 +15,8 @@ export interface ConsentRequest {
   /** Where the plugin may send data, shown under http:fetch / http:post. */
   httpOrigins?: string[];
   apiPostPaths?: string[];
+  /** An update to this version asks for these on top of what the user allowed before. */
+  updatedTo?: string;
   resolve: (granted: boolean) => void;
 }
 
@@ -36,9 +38,10 @@ export function requestConsent(
   pluginName: string,
   permissions: Permission[],
   targets: { httpOrigins?: string[]; apiPostPaths?: string[] } = {},
+  opts: { updatedTo?: string } = {},
 ): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
-    queue.push({ id: uid(), pluginId, pluginName, permissions, ...targets, resolve });
+    queue.push({ id: uid(), pluginId, pluginName, permissions, ...targets, ...(opts.updatedTo ? { updatedTo: opts.updatedTo } : {}), resolve });
     notify();
   });
 }

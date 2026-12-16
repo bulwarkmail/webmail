@@ -7179,7 +7179,11 @@
       "forward_remove": "Elimina",
       "forward_remove_label": "Deixa de reenviar a {address}",
       "disconnect": "Desconnecta",
-      "disconnect_failed": "No s'ha pogut desconnectar {label}"
+      "disconnect_failed": "No s'ha pogut desconnectar {label}",
+      "install_needs_version": "Aquest connector necessita Bulwark {required} o posterior. Aquest és Bulwark {current}: demaneu a l'administrador que l'actualitzi o instal·leu una versió anterior del connector.",
+      "install_storage": "Aquest navegador no ha pogut desar el connector ({details}). Allibereu espai o permeteu que aquest lloc desi dades i torneu-ho a provar.",
+      "toast_updated": "{name} s'ha actualitzat a {version}",
+      "toast_updated_off": "{name} {version} s'ha instal·lat i queda desactivat. Activeu-lo per permetre el que demana."
     },
     "consent": {
       "title": "Voleu permetre que {name} faci això?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Els elements marcats donen al connector accés al contingut del vostre correu o li permeten enviar dades a altres llocs. Permeteu-los només als connectors de confiança.",
       "revoke_hint": "Podeu desactivar o eliminar el connector a Configuració en qualsevol moment.",
       "deny": "No ho permetis",
-      "allow": "Permet"
+      "allow": "Permet",
+      "update_title": "{name} {version} demana més permisos",
+      "update_intro": "La versió nova també necessita els permisos següents. Sense ells queda desactivada fins que l'activeu."
     },
     "permissions": {
       "none": "No necessita cap permís especial.",

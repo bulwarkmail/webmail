@@ -7179,7 +7179,11 @@
       "forward_remove": "Rimuovi",
       "forward_remove_label": "Interrompi l'inoltro a {address}",
       "disconnect": "Disconnetti",
-      "disconnect_failed": "Impossibile disconnettere {label}"
+      "disconnect_failed": "Impossibile disconnettere {label}",
+      "install_needs_version": "Questo plugin richiede Bulwark {required} o successivo. Questo è Bulwark {current}: chiedi all'amministratore di aggiornarlo oppure installa una versione precedente del plugin.",
+      "install_storage": "Questo browser non è riuscito a salvare il plugin ({details}). Libera spazio o consenti a questo sito di salvare dati, poi riprova.",
+      "toast_updated": "{name} aggiornato alla {version}",
+      "toast_updated_off": "{name} {version} è installato e resta disattivato. Attivalo per consentire ciò che chiede."
     },
     "consent": {
       "title": "Consentire a {name} di fare questo?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Le voci contrassegnate danno al plugin accesso al contenuto della tua posta o gli permettono di inviare dati altrove. Consentile solo ai plugin di cui ti fidi.",
       "revoke_hint": "Puoi disattivare o rimuovere il plugin in Impostazioni in qualsiasi momento.",
       "deny": "Non consentire",
-      "allow": "Consenti"
+      "allow": "Consenti",
+      "update_title": "{name} {version} chiede di più",
+      "update_intro": "La nuova versione ha bisogno anche dei permessi qui sotto. Senza resta disattivata finché non la attivi."
     },
     "permissions": {
       "none": "Non richiede autorizzazioni particolari.",

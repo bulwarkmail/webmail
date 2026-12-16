@@ -7179,7 +7179,11 @@
       "forward_remove": "Remover",
       "forward_remove_label": "Parar de encaminhar para {address}",
       "disconnect": "Desconectar",
-      "disconnect_failed": "Não foi possível desconectar {label}"
+      "disconnect_failed": "Não foi possível desconectar {label}",
+      "install_needs_version": "Este plugin precisa do Bulwark {required} ou mais recente. Este é o Bulwark {current}: peça ao administrador para o atualizar ou instale uma versão mais antiga do plugin.",
+      "install_storage": "Este navegador não conseguiu guardar o plugin ({details}). Liberte espaço ou permita que este site guarde dados e tente novamente.",
+      "toast_updated": "{name} atualizado para {version}",
+      "toast_updated_off": "{name} {version} está instalado e continua desativado. Ative-o para permitir o que pede."
     },
     "consent": {
       "title": "Permitir que {name} faça isto?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Os itens marcados dão ao plugin acesso ao conteúdo dos seus e-mails ou permitem que ele envie dados para outro lugar. Só os permita para plugins em que você confia.",
       "revoke_hint": "Você pode desativar ou remover o plugin em Configurações a qualquer momento.",
       "deny": "Não permitir",
-      "allow": "Permitir"
+      "allow": "Permitir",
+      "update_title": "{name} {version} pede mais",
+      "update_intro": "A nova versão também precisa das permissões abaixo. Sem elas, continua desativada até a ativar."
     },
     "permissions": {
       "none": "Não precisa de permissões especiais.",

@@ -53,10 +53,19 @@ let regionalSubscribed = false;
  */
 export interface InstallResult {
   success: boolean;
-  reason?: 'invalid' | 'uploads-disabled' | 'managed-id' | 'device-policy';
+  reason?: 'invalid' | 'uploads-disabled' | 'managed-id' | 'device-policy' | 'needs-version' | 'storage';
   error?: string;
+  /** With `needs-version`: the Bulwark version the plugin needs, and this one. */
+  needsVersion?: { required: string; current: string };
   warnings?: string[];
   approvalStatus?: InstalledPlugin['approvalStatus'];
+  /** It replaced an installed version: the version it replaced. */
+  updatedFrom?: string;
+  /** The installed plugin's name and version. */
+  name?: string;
+  version?: string;
+  /** An update of a plugin that was on, which stays off: the user didn't allow what the new version asks for. */
+  updateLeftOff?: boolean;
 }
 
 interface PluginStoreState {
@@ -223,6 +232,8 @@ export const usePluginStore = create<PluginStoreState>()(
         const { extractPlugin } = await import('@/lib/plugin-validator');
         const result = await extractPlugin(file);
         if (!result.valid || !result.manifest) {
+          const needsVersion = result.errors.map(parseNeedsAppVersion).find(Boolean);
+          if (needsVersion) return { success: false, reason: 'needs-version', needsVersion, warnings: result.warnings };
           return { success: false, reason: 'invalid', error: result.errors.join('; '), warnings: result.warnings };
         }
 
@@ -237,11 +248,6 @@ export const usePluginStore = create<PluginStoreState>()(
         if (existing?.managed || getServerManagedPluginIds().has(manifest.id)) {
           return { success: false, reason: 'managed-id' };
         }
-        if (existing) {
-          // Update: deactivate old, replace
-          deactivatePlugin(manifest.id);
-        }
-
         // Compute bundleHash so the admin-approval gate can pin to this
         // specific bundle (server-side state keys on (id, hash) pairs).
         const bundleHash = await sha256Hex(code).catch(() => undefined);
@@ -258,7 +264,7 @@ export const usePluginStore = create<PluginStoreState>()(
           ...(manifest.tier ? { tier: manifest.tier } : {}),
           permissions: manifest.permissions,
           entrypoint: manifest.entrypoint,
-          enabled: false, // Start disabled, user must enable
+          enabled: false, // Start disabled, user must enable (an update: see below)
           status: 'installed',
           managed: false,
           forceEnabled: false,
@@ -278,20 +284,61 @@ export const usePluginStore = create<PluginStoreState>()(
           ...(manifest.credentials ? { credentials: manifest.credentials } : {}),
         };
 
-        // Save code to IndexedDB
-        await pluginStorage.saveCode(manifest.id, code);
+        // An update keeps what the user allowed for what the new version still
+        // asks for in the same way; only what is new needs their consent.
+        const asked = existing ? permissionsNewIn(existing, plugin) : [];
+        if (existing) {
+          const kept = (list: string[] | undefined) => list?.filter((perm) => plugin.permissions.includes(perm) && !asked.includes(perm as Permission));
+          const grantedPermissions = kept(existing.grantedPermissions);
+          const declinedPermissions = kept(existing.declinedPermissions);
+          if (grantedPermissions?.length) plugin.grantedPermissions = grantedPermissions;
+          if (declinedPermissions?.length) plugin.declinedPermissions = declinedPermissions;
+          if (existing.chosen) plugin.chosen = true;
+        }
+
+        // The old version keeps running until the new one is stored: a write
+        // that fails leaves it as it was.
+        try {
+          await pluginStorage.saveCode(manifest.id, code);
+        } catch (err) {
+          return { success: false, reason: 'storage', error: errorMessage(err), warnings: result.warnings };
+        }
 
         if (policy.isFeatureEnabled('requirePluginApproval')) {
           plugin.approvalStatus = await submitApprovalRequest(plugin, code);
+          // The request for the version it replaces isn't wanted any more.
+          if (existing?.approvalHash && existing.approvalHash !== plugin.approvalHash) withdrawApprovalRequest(existing);
         }
 
-        if (existing) {
-          set({ plugins: plugins.map(p => p.id === manifest.id ? plugin : p) });
-        } else {
-          set({ plugins: [...plugins, plugin] });
+        if (!existing) {
+          set({ plugins: [...get().plugins, plugin] });
+          return { success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus, name: plugin.name, version: plugin.version };
         }
 
-        return { success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus };
+        // An update of a plugin that runs: its frames reload with the new
+        // version, and it stays on unless the user refuses what is new.
+        let leftOff = false;
+        if (existing.enabled) {
+          if (asked.length > 0) {
+            const accepted = await requestConsent(plugin.id, plugin.name, asked, {
+              httpOrigins: plugin.httpOrigins,
+              apiPostPaths: plugin.apiPostPaths,
+            }, { updatedTo: plugin.version });
+            if (accepted) plugin.grantedPermissions = [...new Set([...(plugin.grantedPermissions ?? []), ...asked])];
+            else leftOff = true;
+          }
+          if (!leftOff) Object.assign(plugin, { enabled: true, status: 'enabled' as PluginStatus });
+        }
+        deactivatePlugin(manifest.id);
+        set(state => ({ plugins: state.plugins.map(p => (p.id === manifest.id ? plugin : p)) }));
+        if (plugin.enabled && pluginMayRunByDesktopPolicy(plugin) && await userPluginMayRun(plugin, get, set, { request: false })) {
+          const latest = get().plugins.find(p => p.id === manifest.id);
+          if (latest) await loadPlugin(latest);
+        }
+        return {
+          success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus, name: plugin.name, version: plugin.version,
+          updatedFrom: existing.version, ...(leftOff ? { updateLeftOff: true } : {}),
+        };
       },
 
       uninstallPlugin: async (id: string) => {
@@ -569,6 +616,29 @@ function removePluginData(id: string): void {
     }
     keysToRemove.forEach(k => localStorage.removeItem(k));
   }
+}
+
+/**
+ * What an update of a user's plugin asks for that the installed version
+ * didn't have the user's consent for: a permission it didn't have, and
+ * http:fetch or http:post again when the hosts or paths they reach widen
+ * (the user allowed them for the hosts the old version named).
+ */
+function permissionsNewIn(installed: InstalledPlugin, next: InstalledPlugin): Permission[] {
+  const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
+  const granted = new Set<string>(installed.grantedPermissions ?? []);
+  const widens = (before: string[] | undefined, after: string[] | undefined) => (after ?? []).some((x) => !(before ?? []).includes(x));
+  return (next.permissions ?? []).filter((perm): perm is Permission => !!perm && !implicit.has(perm) && (
+    !granted.has(perm)
+    || (perm === 'http:fetch' && widens(installed.httpOrigins, next.httpOrigins))
+    || (perm === 'http:post' && widens(installed.apiPostPaths, next.apiPostPaths))
+  ));
+}
+
+/** `Needs Bulwark 1.30.0 or later (this is 1.23.0)` from the package check, as numbers. */
+function parseNeedsAppVersion(error: string): { required: string; current: string } | undefined {
+  const m = /^Needs Bulwark (\S+) or later \(this is (\S+)\)$/.exec(error);
+  return m ? { required: m[1], current: m[2] } : undefined;
 }
 
 /**

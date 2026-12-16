@@ -7179,7 +7179,11 @@
       "forward_remove": "Eliminați",
       "forward_remove_label": "Opriți redirecționarea către {address}",
       "disconnect": "Deconectați",
-      "disconnect_failed": "{label} nu a putut fi deconectat"
+      "disconnect_failed": "{label} nu a putut fi deconectat",
+      "install_needs_version": "Acest plugin necesită Bulwark {required} sau mai nou. Aceasta este Bulwark {current}: cereți administratorului să îl actualizeze sau instalați o versiune mai veche a pluginului.",
+      "install_storage": "Acest browser nu a putut salva pluginul ({details}). Eliberați spațiu sau permiteți acestui site să stocheze date și încercați din nou.",
+      "toast_updated": "{name} a fost actualizat la {version}",
+      "toast_updated_off": "{name} {version} este instalat și rămâne oprit. Activați-l pentru a permite ce cere."
     },
     "consent": {
       "title": "Permiteți ca {name} să facă acest lucru?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Elementele marcate oferă pluginului acces la conținutul e-mailurilor dvs. sau îi permit să trimită date în altă parte. Permiteți-le doar pluginurilor în care aveți încredere.",
       "revoke_hint": "Puteți dezactiva sau elimina pluginul oricând din Setări.",
       "deny": "Nu permiteți",
-      "allow": "Permiteți"
+      "allow": "Permiteți",
+      "update_title": "{name} {version} cere mai mult",
+      "update_intro": "Versiunea nouă are nevoie și de permisiunile de mai jos. Fără ele rămâne oprită până o activați."
     },
     "permissions": {
       "none": "Nu are nevoie de permisiuni speciale.",

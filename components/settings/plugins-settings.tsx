@@ -107,11 +107,16 @@ export function PluginsSettings() {
           result.reason === 'device-policy' ? tDevicePolicyPage('install_refused')
             : result.reason === 'uploads-disabled' ? t('install_uploads_off')
             : result.reason === 'managed-id' ? t('install_managed_id')
+            : result.reason === 'needs-version' && result.needsVersion ? t('install_needs_version', result.needsVersion)
+            : result.reason === 'storage' ? t('install_storage', { details: result.error ?? '' })
             : t('install_invalid', { details: result.error ?? '' }),
         );
         return;
       }
-      toast.success(result.approvalStatus === 'pending'
+      const names = { name: result.name ?? '', version: result.version ?? '' };
+      if (result.updateLeftOff) toast.info(t('toast_updated_off', names));
+      else if (result.updatedFrom && result.approvalStatus !== 'pending') toast.success(t('toast_updated', names));
+      else toast.success(result.approvalStatus === 'pending'
         ? t('toast_installed_pending')
         : t('toast_installed'));
     } finally {

@@ -7194,7 +7194,11 @@
       "forward_remove": "Ta bort",
       "forward_remove_label": "Sluta vidarebefordra till {address}",
       "disconnect": "Koppla från",
-      "disconnect_failed": "Det gick inte att koppla från {label}"
+      "disconnect_failed": "Det gick inte att koppla från {label}",
+      "install_needs_version": "Det här insticksprogrammet kräver Bulwark {required} eller senare. Det här är Bulwark {current}: be din administratör att uppdatera eller installera en äldre version av insticksprogrammet.",
+      "install_storage": "Webbläsaren kunde inte spara insticksprogrammet ({details}). Frigör diskutrymme eller låt webbplatsen lagra data och försök igen.",
+      "toast_updated": "{name} uppdaterat till {version}",
+      "toast_updated_off": "{name} {version} är installerat och förblir avstängt. Slå på det för att tillåta det som det ber om."
     },
     "consent": {
       "title": "Tillåt {name} att göra detta?",
@@ -7202,7 +7206,9 @@
       "high_risk_note": "Markerade objekt ger insticksprogrammet åtkomst till innehållet i din e-post eller låter det skicka data någon annanstans. Tillåt dem bara för insticksprogram du litar på.",
       "revoke_hint": "Du kan när som helst slå av eller ta bort insticksprogrammet i Inställningar.",
       "deny": "Tillåt inte",
-      "allow": "Tillåt"
+      "allow": "Tillåt",
+      "update_title": "{name} {version} ber om mer",
+      "update_intro": "Den nya versionen behöver även behörigheterna nedan. Utan dem förblir den avstängd tills du slår på den."
     },
     "permissions": {
       "none": "Det behöver inga särskilda behörigheter.",

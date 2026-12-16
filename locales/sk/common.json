@@ -7179,7 +7179,11 @@
       "forward_remove": "Odstrániť",
       "forward_remove_label": "Prestať preposielať na {address}",
       "disconnect": "Odpojiť",
-      "disconnect_failed": "{label} sa nepodarilo odpojiť"
+      "disconnect_failed": "{label} sa nepodarilo odpojiť",
+      "install_needs_version": "Tento doplnok potrebuje Bulwark {required} alebo novší. Toto je Bulwark {current}: požiadajte správcu o aktualizáciu alebo nainštalujte staršiu verziu doplnku.",
+      "install_storage": "Tento prehliadač nemohol doplnok uložiť ({details}). Uvoľnite miesto na disku alebo povoľte tejto stránke ukladať údaje a skúste to znova.",
+      "toast_updated": "{name} aktualizovaný na {version}",
+      "toast_updated_off": "{name} {version} je nainštalovaný a zostáva vypnutý. Zapnite ho, aby ste povolili, čo potrebuje."
     },
     "consent": {
       "title": "Povoliť doplnku {name} tieto akcie?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Označené položky dávajú doplnku prístup k obsahu vašej pošty alebo mu umožňujú posielať údaje inam. Povoľte ich len doplnkom, ktorým dôverujete.",
       "revoke_hint": "Doplnok môžete kedykoľvek vypnúť alebo odstrániť v Nastaveniach.",
       "deny": "Nepovoliť",
-      "allow": "Povoliť"
+      "allow": "Povoliť",
+      "update_title": "{name} {version} žiada o viac",
+      "update_intro": "Nová verzia potrebuje aj oprávnenia nižšie. Bez nich zostane vypnutá, kým ju nezapnete."
     },
     "permissions": {
       "none": "Nepotrebuje žiadne zvláštne oprávnenia.",

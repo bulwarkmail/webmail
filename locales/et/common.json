@@ -7179,7 +7179,11 @@
       "forward_remove": "Eemalda",
       "forward_remove_label": "Lõpeta edasisaatmine aadressile {address}",
       "disconnect": "Katkesta ühendus",
-      "disconnect_failed": "Ühenduse katkestamine ebaõnnestus: {label}"
+      "disconnect_failed": "Ühenduse katkestamine ebaõnnestus: {label}",
+      "install_needs_version": "See pistikprogramm vajab Bulwarki {required} või uuemat. See on Bulwark {current}: palu administraatoril seda uuendada või paigalda pistikprogrammi vanem versioon.",
+      "install_storage": "See brauser ei saanud pistikprogrammi salvestada ({details}). Vabasta kettaruumi või luba sellel saidil andmeid salvestada ja proovi uuesti.",
+      "toast_updated": "{name} uuendati versioonile {version}",
+      "toast_updated_off": "{name} {version} on paigaldatud ja jääb välja lülitatuks. Lülita see sisse, et lubada seda, mida see küsib."
     },
     "consent": {
       "title": "Kas lubada pistikprogrammil {name} seda teha?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Märgitud üksused annavad pistikprogrammile juurdepääsu sinu kirjade sisule või võimaldavad tal andmeid mujale saata. Luba need ainult pistikprogrammidele, mida usaldad.",
       "revoke_hint": "Võid pistikprogrammi igal ajal seadetes välja lülitada või eemaldada.",
       "deny": "Ära luba",
-      "allow": "Luba"
+      "allow": "Luba",
+      "update_title": "{name} {version} küsib rohkem",
+      "update_intro": "Uus versioon vajab lisaks allolevaid õigusi. Ilma nendeta jääb see välja, kuni selle sisse lülitad."
     },
     "permissions": {
       "none": "See ei vaja erilisi õigusi.",

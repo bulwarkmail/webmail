@@ -7187,7 +7187,11 @@
       "forward_remove": "Fjern",
       "forward_remove_label": "Stopp vidareføring til {address}",
       "disconnect": "Kople frå",
-      "disconnect_failed": "Klarte ikkje kople frå {label}"
+      "disconnect_failed": "Klarte ikkje kople frå {label}",
+      "install_needs_version": "Dette programtillegget krev Bulwark {required} eller nyare. Dette er Bulwark {current}: be administratoren om å oppdatere, eller installer ein eldre versjon av tillegget.",
+      "install_storage": "Denne nettlesaren kunne ikkje lagre tillegget ({details}). Frigjer diskplass eller la denne nettstaden lagre data, og prøv igjen.",
+      "toast_updated": "{name} oppdatert til {version}",
+      "toast_updated_off": "{name} {version} er installert og blir verande av. Slå det på for å tillate det det ber om."
     },
     "consent": {
       "title": "Løy {name} å gjere dette?",
@@ -7195,7 +7199,9 @@
       "high_risk_note": "Markerte element gjev appen tilgang til innhaldet i e-posten din eller lèt han sende data andre stadar. Lat berre tilgang til dei appane du stoler på.",
       "revoke_hint": "Du kan slå av appen eller fjerne han i Innstillingar når som helst.",
       "deny": "Ikkje tillat",
-      "allow": "Stadfest"
+      "allow": "Stadfest",
+      "update_title": "{name} {version} ber om meir",
+      "update_intro": "Den nye versjonen treng òg løyva nedanfor. Utan dei blir han verande av til du slår han på."
     },
     "permissions": {
       "none": "Det krev inga særskild løyve.",

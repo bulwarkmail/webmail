@@ -7179,7 +7179,11 @@
       "forward_remove": "Kaldır",
       "forward_remove_label": "{address} adresine iletmeyi durdur",
       "disconnect": "Bağlantıyı kes",
-      "disconnect_failed": "{label} bağlantısı kesilemedi"
+      "disconnect_failed": "{label} bağlantısı kesilemedi",
+      "install_needs_version": "Bu eklenti Bulwark {required} veya daha yenisini gerektiriyor. Bu Bulwark {current}: yöneticinizden güncellemesini isteyin ya da eklentinin daha eski bir sürümünü yükleyin.",
+      "install_storage": "Bu tarayıcı eklentiyi kaydedemedi ({details}). Disk alanı açın veya bu sitenin veri depolamasına izin verin, sonra tekrar deneyin.",
+      "toast_updated": "{name}, {version} sürümüne güncellendi",
+      "toast_updated_off": "{name} {version} yüklendi ve kapalı kalıyor. İstediği izinleri vermek için açın."
     },
     "consent": {
       "title": "{name} eklentisine bu izin verilsin mi?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "İşaretli öğeler eklentiye e-postalarınızın içeriğine erişim verir veya verileri başka yerlere göndermesine izin verir. Bunlara yalnızca güvendiğiniz eklentiler için izin verin.",
       "revoke_hint": "Eklentiyi istediğiniz zaman Ayarlar'dan kapatabilir veya kaldırabilirsiniz.",
       "deny": "İzin verme",
-      "allow": "İzin ver"
+      "allow": "İzin ver",
+      "update_title": "{name} {version} daha fazla izin istiyor",
+      "update_intro": "Yeni sürüm aşağıdaki izinlere de ihtiyaç duyuyor. Bunlar olmadan siz açana kadar kapalı kalır."
     },
     "permissions": {
       "none": "Özel bir izne ihtiyacı yok.",

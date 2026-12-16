@@ -7191,7 +7191,11 @@
       "forward_remove": "Xóa",
       "forward_remove_label": "Dừng chuyển tiếp tới {address}",
       "disconnect": "Ngắt kết nối",
-      "disconnect_failed": "Không thể ngắt kết nối {label}"
+      "disconnect_failed": "Không thể ngắt kết nối {label}",
+      "install_needs_version": "Plugin này cần Bulwark {required} trở lên. Đây là Bulwark {current}: hãy nhờ quản trị viên cập nhật, hoặc cài phiên bản cũ hơn của plugin.",
+      "install_storage": "Trình duyệt này không lưu được plugin ({details}). Hãy giải phóng dung lượng hoặc cho phép trang này lưu dữ liệu, rồi thử lại.",
+      "toast_updated": "Đã cập nhật {name} lên {version}",
+      "toast_updated_off": "{name} {version} đã được cài và vẫn tắt. Bật nó lên để cho phép những gì nó yêu cầu."
     },
     "consent": {
       "title": "Cho phép {name} thực hiện việc này?",
@@ -7199,7 +7203,9 @@
       "high_risk_note": "Các mục được đánh dấu cung cấp cho plugin quyền truy cập vào nội dung thư của bạn hoặc cho phép plugin gửi dữ liệu đi nơi khác. Chỉ cho phép chúng đối với các plugin mà bạn tin tưởng.",
       "revoke_hint": "Bạn có thể tắt hoặc xóa plugin này trong Cài đặt bất kỳ lúc nào.",
       "deny": "Không cho phép",
-      "allow": "Cho phép"
+      "allow": "Cho phép",
+      "update_title": "{name} {version} yêu cầu thêm quyền",
+      "update_intro": "Phiên bản mới cũng cần các quyền bên dưới. Không có chúng, plugin vẫn tắt cho đến khi bạn bật."
     },
     "permissions": {
       "none": "Nó không cần sự cho phép đặc biệt.",

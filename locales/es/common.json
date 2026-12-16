@@ -7179,7 +7179,11 @@
       "forward_remove": "Quitar",
       "forward_remove_label": "Dejar de reenviar a {address}",
       "disconnect": "Desconectar",
-      "disconnect_failed": "No se pudo desconectar {label}"
+      "disconnect_failed": "No se pudo desconectar {label}",
+      "install_needs_version": "Este complemento necesita Bulwark {required} o posterior. Esta es Bulwark {current}: pide a tu administrador que la actualice o instala una versión anterior del complemento.",
+      "install_storage": "Este navegador no pudo guardar el complemento ({details}). Libera espacio o permite que este sitio guarde datos e inténtalo de nuevo.",
+      "toast_updated": "{name} actualizado a {version}",
+      "toast_updated_off": "{name} {version} está instalado y sigue desactivado. Actívalo para permitir lo que pide."
     },
     "consent": {
       "title": "¿Permitir que {name} haga esto?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Los elementos marcados dan al complemento acceso al contenido de tu correo o le permiten enviar datos a otros sitios. Permítelos solo en complementos de confianza.",
       "revoke_hint": "Puedes desactivar o eliminar el complemento en Configuración en cualquier momento.",
       "deny": "No permitir",
-      "allow": "Permitir"
+      "allow": "Permitir",
+      "update_title": "{name} {version} pide más permisos",
+      "update_intro": "La nueva versión también necesita los permisos de abajo. Sin ellos sigue desactivada hasta que la actives."
     },
     "permissions": {
       "none": "No necesita permisos especiales.",

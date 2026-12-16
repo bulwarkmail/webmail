@@ -7179,7 +7179,11 @@
       "forward_remove": "Fjern",
       "forward_remove_label": "Slutt å videresende til {address}",
       "disconnect": "Koble fra",
-      "disconnect_failed": "Kunne ikke koble fra {label}"
+      "disconnect_failed": "Kunne ikke koble fra {label}",
+      "install_needs_version": "Dette tillegget krever Bulwark {required} eller nyere. Dette er Bulwark {current}: be administratoren om å oppdatere, eller installer en eldre versjon av tillegget.",
+      "install_storage": "Denne nettleseren kunne ikke lagre tillegget ({details}). Frigjør diskplass eller la dette nettstedet lagre data, og prøv igjen.",
+      "toast_updated": "{name} oppdatert til {version}",
+      "toast_updated_off": "{name} {version} er installert og forblir av. Slå det på for å tillate det det ber om."
     },
     "consent": {
       "title": "Vil du la {name} gjøre dette?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Merkede punkter gir tillegget tilgang til innholdet i e-posten din eller lar det sende data andre steder. Tillat dem bare for tillegg du stoler på.",
       "revoke_hint": "Du kan når som helst slå av eller fjerne tillegget under Innstillinger.",
       "deny": "Ikke tillat",
-      "allow": "Tillat"
+      "allow": "Tillat",
+      "update_title": "{name} {version} ber om mer",
+      "update_intro": "Den nye versjonen trenger også tillatelsene nedenfor. Uten dem forblir den av til du slår den på."
     },
     "permissions": {
       "none": "Det trenger ingen spesielle tillatelser.",

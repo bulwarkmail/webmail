@@ -7193,7 +7193,11 @@
       "forward_remove": "Odstrani",
       "forward_remove_label": "Ne posreduj več na {address}",
       "disconnect": "Prekini povezavo",
-      "disconnect_failed": "Povezave {label} ni bilo mogoče prekiniti"
+      "disconnect_failed": "Povezave {label} ni bilo mogoče prekiniti",
+      "install_needs_version": "Ta vtičnik potrebuje Bulwark {required} ali novejši. To je Bulwark {current}: prosite skrbnika za posodobitev ali namestite starejšo različico vtičnika.",
+      "install_storage": "Ta brskalnik ni mogel shraniti vtičnika ({details}). Sprostite prostor ali dovolite tej strani shranjevanje podatkov in poskusite znova.",
+      "toast_updated": "{name} posodobljen na {version}",
+      "toast_updated_off": "{name} {version} je nameščen in ostane izklopljen. Vklopite ga, da dovolite, kar zahteva."
     },
     "consent": {
       "title": "Dovolite vtičniku {name} to?",
@@ -7201,7 +7205,9 @@
       "high_risk_note": "Označeni elementi vtičniku omogočajo dostop do vsebine vaše pošte ali pošiljanje podatkov drugam. Dovolite jih le vtičnikom, ki jim zaupate.",
       "revoke_hint": "Vtičnik lahko kadar koli izklopite ali odstranite v Nastavitvah.",
       "deny": "Ne dovoli",
-      "allow": "Dovoli"
+      "allow": "Dovoli",
+      "update_title": "{name} {version} zahteva več",
+      "update_intro": "Nova različica potrebuje tudi spodnja dovoljenja. Brez njih ostane izklopljena, dokler je ne vklopite."
     },
     "permissions": {
       "none": "Ne potrebuje posebnih dovoljenj.",

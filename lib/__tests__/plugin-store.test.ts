@@ -578,6 +578,116 @@ describe('plugins the user installs', () => {
     expect(loadPlugin).not.toHaveBeenCalled();
     expect(usePluginStore.getState().plugins[0].error).toBe('approval-denied');
   });
+
+  describe('updating', () => {
+    const installed = (overrides: Partial<InstalledPlugin> = {}) => mockPlugin({
+      id: 'mine', name: 'Mine', version: '1.0.0', enabled: true, status: 'enabled', managed: false, chosen: true,
+      permissions: ['email:read', 'http:fetch'], grantedPermissions: ['email:read', 'http:fetch'], httpOrigins: ['https://a.example'],
+      settings: { kept: 1 }, ...overrides,
+    });
+    async function update(manifest: Record<string, unknown>) {
+      const { extractPlugin } = await import('@/lib/plugin-validator');
+      vi.mocked(extractPlugin).mockResolvedValueOnce({
+        valid: true, errors: [], warnings: [], preview: null, code: 'module.exports = { v: 2 }',
+        manifest: { ...MANIFEST, version: '2.0.0', permissions: ['email:read', 'http:fetch'], httpOrigins: ['https://a.example'], ...manifest },
+      } as never);
+      return usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
+    }
+    function answerConsent(answer: boolean) {
+      const seen: { permissions: string[]; updatedTo?: string }[] = [];
+      const stop = subscribeConsent(() => {
+        const request = consentHead();
+        if (!request) return;
+        seen.push({ permissions: request.permissions, updatedTo: request.updatedTo });
+        queueMicrotask(() => resolveConsent(answer));
+      });
+      return { seen, stop };
+    }
+
+    beforeEach(async () => {
+      await setFeatures({ pluginsUploadEnabled: true, requirePluginApproval: false });
+      const { loadPlugin } = await import('@/lib/plugin-loader');
+      vi.mocked(loadPlugin).mockClear();
+    });
+
+    it('keeps a running plugin on and asks for nothing when the permissions are the same', async () => {
+      const { loadPlugin, deactivatePlugin } = await import('@/lib/plugin-loader');
+      usePluginStore.setState({ plugins: [installed()] });
+      const consent = answerConsent(false);
+
+      const result = await update({});
+      consent.stop();
+
+      expect(result).toMatchObject({ success: true, updatedFrom: '1.0.0', version: '2.0.0' });
+      expect(consent.seen).toEqual([]);
+      expect(usePluginStore.getState().plugins[0]).toMatchObject({ version: '2.0.0', enabled: true, grantedPermissions: ['email:read', 'http:fetch'], settings: { kept: 1 }, chosen: true });
+      expect(deactivatePlugin).toHaveBeenCalledWith('mine');
+      expect(loadPlugin).toHaveBeenCalledWith(expect.objectContaining({ id: 'mine', version: '2.0.0' }));
+    });
+
+    it('asks only for what is new, as an update, and stays on when allowed', async () => {
+      usePluginStore.setState({ plugins: [installed()] });
+      const consent = answerConsent(true);
+
+      await update({ permissions: ['email:read', 'http:fetch', 'calendar:read'] });
+      consent.stop();
+
+      expect(consent.seen).toEqual([{ permissions: ['calendar:read'], updatedTo: '2.0.0' }]);
+      expect(usePluginStore.getState().plugins[0]).toMatchObject({ enabled: true, grantedPermissions: ['email:read', 'http:fetch', 'calendar:read'] });
+    });
+
+    it('asks for web access again when the new version reaches more hosts', async () => {
+      usePluginStore.setState({ plugins: [installed()] });
+      const consent = answerConsent(true);
+
+      await update({ httpOrigins: ['https://a.example', 'https://b.example'] });
+      consent.stop();
+
+      expect(consent.seen).toEqual([{ permissions: ['http:fetch'], updatedTo: '2.0.0' }]);
+    });
+
+    it('installs the update but leaves it off when the user refuses what is new', async () => {
+      const { loadPlugin } = await import('@/lib/plugin-loader');
+      usePluginStore.setState({ plugins: [installed()] });
+      const consent = answerConsent(false);
+
+      const result = await update({ permissions: ['email:read', 'http:fetch', 'email:send'] });
+      consent.stop();
+
+      expect(result).toMatchObject({ success: true, updateLeftOff: true });
+      expect(usePluginStore.getState().plugins[0]).toMatchObject({ version: '2.0.0', enabled: false, grantedPermissions: ['email:read', 'http:fetch'] });
+      expect(loadPlugin).not.toHaveBeenCalled();
+    });
+
+    it('drops grants the new version no longer asks for', async () => {
+      usePluginStore.setState({ plugins: [installed()] });
+      await update({ permissions: ['email:read'], httpOrigins: [] });
+      expect(usePluginStore.getState().plugins[0].grantedPermissions).toEqual(['email:read']);
+    });
+
+    it('leaves the old version running when the new one cannot be stored', async () => {
+      const { deactivatePlugin } = await import('@/lib/plugin-loader');
+      vi.mocked(deactivatePlugin).mockClear();
+      vi.mocked(pluginStorage.saveCode).mockRejectedValueOnce(new Error('QuotaExceededError'));
+      usePluginStore.setState({ plugins: [installed()] });
+
+      const result = await update({});
+
+      expect(result).toMatchObject({ success: false, reason: 'storage', error: 'QuotaExceededError' });
+      expect(usePluginStore.getState().plugins[0]).toMatchObject({ version: '1.0.0', enabled: true });
+      expect(deactivatePlugin).not.toHaveBeenCalled();
+    });
+  });
+
+  it('says which Bulwark version a plugin needs', async () => {
+    await setFeatures({ pluginsUploadEnabled: true });
+    const { extractPlugin } = await import('@/lib/plugin-validator');
+    vi.mocked(extractPlugin).mockResolvedValueOnce({ valid: false, errors: ['Needs Bulwark 1.30.0 or later (this is 1.23.0)'], warnings: [], preview: null, code: '', manifest: null });
+
+    const result = await usePluginStore.getState().installPlugin(new File(['x'], 'p.zip'));
+
+    expect(result).toMatchObject({ success: false, reason: 'needs-version', needsVersion: { required: '1.30.0', current: '1.23.0' } });
+  });
 });
 
 describe('updatePluginSettings', () => {

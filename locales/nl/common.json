@@ -7179,7 +7179,11 @@
       "forward_remove": "Verwijderen",
       "forward_remove_label": "Niet meer doorsturen naar {address}",
       "disconnect": "Ontkoppelen",
-      "disconnect_failed": "Kan {label} niet ontkoppelen"
+      "disconnect_failed": "Kan {label} niet ontkoppelen",
+      "install_needs_version": "Deze plug-in heeft Bulwark {required} of nieuwer nodig. Dit is Bulwark {current}: vraag je beheerder om bij te werken, of installeer een oudere versie van de plug-in.",
+      "install_storage": "Deze browser kon de plug-in niet opslaan ({details}). Maak ruimte vrij of sta deze site toe gegevens op te slaan en probeer het opnieuw.",
+      "toast_updated": "{name} bijgewerkt naar {version}",
+      "toast_updated_off": "{name} {version} is geïnstalleerd en blijft uit. Zet hem aan om toe te staan wat hij vraagt."
     },
     "consent": {
       "title": "{name} dit toestaan?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Gemarkeerde items geven de plug-in toegang tot de inhoud van je e-mail of laten hem gegevens elders naartoe sturen. Sta ze alleen toe voor plug-ins die je vertrouwt.",
       "revoke_hint": "Je kunt de plug-in op elk moment uitzetten of verwijderen in Instellingen.",
       "deny": "Niet toestaan",
-      "allow": "Toestaan"
+      "allow": "Toestaan",
+      "update_title": "{name} {version} vraagt om meer",
+      "update_intro": "De nieuwe versie heeft ook de rechten hieronder nodig. Zonder blijft hij uit tot je hem aanzet."
     },
     "permissions": {
       "none": "Hij heeft geen speciale rechten nodig.",

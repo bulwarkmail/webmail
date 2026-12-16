@@ -7179,7 +7179,11 @@
       "forward_remove": "移除",
       "forward_remove_label": "停止转发到 {address}",
       "disconnect": "断开连接",
-      "disconnect_failed": "无法断开 {label} 的连接"
+      "disconnect_failed": "无法断开 {label} 的连接",
+      "install_needs_version": "此插件需要 Bulwark {required} 或更高版本。当前为 Bulwark {current}：请让管理员更新，或安装此插件的旧版本。",
+      "install_storage": "此浏览器无法保存插件（{details}）。请释放空间或允许此网站存储数据，然后重试。",
+      "toast_updated": "{name} 已更新到 {version}",
+      "toast_updated_off": "{name} {version} 已安装，但保持关闭。开启它以允许其所需的权限。"
     },
     "consent": {
       "title": "允许 {name} 执行这些操作？",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "带标记的项目会让插件访问您的邮件内容，或将数据发送到其他地方。请只对您信任的插件允许。",
       "revoke_hint": "您可以随时在设置中关闭或移除此插件。",
       "deny": "不允许",
-      "allow": "允许"
+      "allow": "允许",
+      "update_title": "{name} {version} 需要更多权限",
+      "update_intro": "新版本还需要以下权限。不授予的话，在你开启之前它会保持关闭。"
     },
     "permissions": {
       "none": "不需要特殊权限。",

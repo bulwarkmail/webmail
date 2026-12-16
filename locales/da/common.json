@@ -7179,7 +7179,11 @@
       "forward_remove": "Fjern",
       "forward_remove_label": "Stop videresendelse til {address}",
       "disconnect": "Afbryd forbindelse",
-      "disconnect_failed": "Kunne ikke afbryde forbindelsen til {label}"
+      "disconnect_failed": "Kunne ikke afbryde forbindelsen til {label}",
+      "install_needs_version": "Dette plugin kræver Bulwark {required} eller nyere. Dette er Bulwark {current}: bed din administrator om at opdatere, eller installer en ældre version af pluginnet.",
+      "install_storage": "Denne browser kunne ikke gemme pluginnet ({details}). Frigør diskplads eller tillad dette websted at gemme data, og prøv igen.",
+      "toast_updated": "{name} opdateret til {version}",
+      "toast_updated_off": "{name} {version} er installeret og forbliver slået fra. Slå det til for at tillade det, det beder om."
     },
     "consent": {
       "title": "Vil du tillade {name} at gøre dette?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Markerede punkter giver pluginnet adgang til indholdet af dine e-mails eller lader det sende data andre steder hen. Tillad dem kun for plugins, du stoler på.",
       "revoke_hint": "Du kan altid slå pluginnet fra eller fjerne det under Indstillinger.",
       "deny": "Tillad ikke",
-      "allow": "Tillad"
+      "allow": "Tillad",
+      "update_title": "{name} {version} beder om mere",
+      "update_intro": "Den nye version har også brug for tilladelserne herunder. Uden dem forbliver den slået fra, indtil du slår den til."
     },
     "permissions": {
       "none": "Det kræver ingen særlige tilladelser.",

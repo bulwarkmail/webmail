@@ -7179,7 +7179,11 @@
       "forward_remove": "移除",
       "forward_remove_label": "停止轉寄到 {address}",
       "disconnect": "中斷連線",
-      "disconnect_failed": "無法中斷 {label} 的連線"
+      "disconnect_failed": "無法中斷 {label} 的連線",
+      "install_needs_version": "此外掛程式需要 Bulwark {required} 或更新版本。目前是 Bulwark {current}：請管理員更新，或安裝此外掛程式的舊版本。",
+      "install_storage": "此瀏覽器無法儲存外掛程式（{details}）。請釋出空間或允許此網站儲存資料，然後再試一次。",
+      "toast_updated": "{name} 已更新至 {version}",
+      "toast_updated_off": "{name} {version} 已安裝，但維持關閉。開啟它以允許它要求的權限。"
     },
     "consent": {
       "title": "要允許 {name} 執行這些動作嗎？",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "標示的項目會讓外掛程式存取您的郵件內容，或將資料傳送到其他地方。請只對您信任的外掛程式允許。",
       "revoke_hint": "您隨時可以在設定中關閉或移除此外掛程式。",
       "deny": "不允許",
-      "allow": "允許"
+      "allow": "允許",
+      "update_title": "{name} {version} 要求更多權限",
+      "update_intro": "新版本還需要以下權限。若不允許，在你開啟之前它會維持關閉。"
     },
     "permissions": {
       "none": "不需要特殊權限。",

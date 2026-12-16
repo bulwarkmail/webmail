@@ -7179,7 +7179,11 @@
       "forward_remove": "Usuń",
       "forward_remove_label": "Przestań przekazywać na {address}",
       "disconnect": "Rozłącz",
-      "disconnect_failed": "Nie udało się rozłączyć {label}"
+      "disconnect_failed": "Nie udało się rozłączyć {label}",
+      "install_needs_version": "Ta wtyczka wymaga Bulwark {required} lub nowszego. To jest Bulwark {current}: poproś administratora o aktualizację albo zainstaluj starszą wersję wtyczki.",
+      "install_storage": "Ta przeglądarka nie mogła zapisać wtyczki ({details}). Zwolnij miejsce na dysku lub pozwól tej witrynie zapisywać dane i spróbuj ponownie.",
+      "toast_updated": "{name} zaktualizowano do {version}",
+      "toast_updated_off": "{name} {version} jest zainstalowana i pozostaje wyłączona. Włącz ją, aby zezwolić na to, o co prosi."
     },
     "consent": {
       "title": "Zezwolić wtyczce {name} na te działania?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "Oznaczone pozycje dają wtyczce dostęp do treści Twojej poczty lub pozwalają jej wysyłać dane gdzie indziej. Zezwalaj na nie tylko zaufanym wtyczkom.",
       "revoke_hint": "W każdej chwili możesz wyłączyć lub usunąć wtyczkę w Ustawieniach.",
       "deny": "Nie zezwalaj",
-      "allow": "Zezwól"
+      "allow": "Zezwól",
+      "update_title": "{name} {version} prosi o więcej",
+      "update_intro": "Nowa wersja potrzebuje też poniższych uprawnień. Bez nich pozostaje wyłączona, dopóki jej nie włączysz."
     },
     "permissions": {
       "none": "Nie potrzebuje specjalnych uprawnień.",

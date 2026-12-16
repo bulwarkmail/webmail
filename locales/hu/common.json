@@ -7179,7 +7179,11 @@
       "forward_remove": "Eltávolítás",
       "forward_remove_label": "Továbbítás leállítása ide: {address}",
       "disconnect": "Leválasztás",
-      "disconnect_failed": "Nem sikerült leválasztani: {label}"
+      "disconnect_failed": "Nem sikerült leválasztani: {label}",
+      "install_needs_version": "Ehhez a bővítményhez Bulwark {required} vagy újabb kell. Ez a Bulwark {current}: kérd meg a rendszergazdát a frissítésre, vagy telepítsd a bővítmény egy régebbi verzióját.",
+      "install_storage": "A böngésző nem tudta tárolni a bővítményt ({details}). Szabadíts fel helyet, vagy engedélyezd, hogy ez az oldal adatot tároljon, majd próbáld újra.",
+      "toast_updated": "{name} frissítve: {version}",
+      "toast_updated_off": "{name} {version} telepítve, de kikapcsolva marad. Kapcsold be, hogy engedélyezd, amit kér."
     },
     "consent": {
       "title": "{name}: engedélyezed ezeket a műveleteket?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "A megjelölt elemek hozzáférést adnak a bővítménynek a leveleid tartalmához, vagy lehetővé teszik, hogy adatokat küldjön máshová. Csak megbízható bővítményeknek engedélyezd őket.",
       "revoke_hint": "A bővítményt bármikor kikapcsolhatod vagy eltávolíthatod a Beállításokban.",
       "deny": "Nem engedélyezem",
-      "allow": "Engedélyezés"
+      "allow": "Engedélyezés",
+      "update_title": "{name} {version} többet kér",
+      "update_intro": "Az új verziónak az alábbi engedélyek is kellenek. Nélkülük kikapcsolva marad, amíg be nem kapcsolod."
     },
     "permissions": {
       "none": "Nincs szüksége különleges engedélyre.",

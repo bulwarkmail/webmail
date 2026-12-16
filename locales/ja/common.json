@@ -7179,7 +7179,11 @@
       "forward_remove": "削除",
       "forward_remove_label": "{address} への転送を停止",
       "disconnect": "接続を解除",
-      "disconnect_failed": "{label} の接続を解除できませんでした"
+      "disconnect_failed": "{label} の接続を解除できませんでした",
+      "install_needs_version": "このプラグインには Bulwark {required} 以降が必要です。これは Bulwark {current} です。管理者に更新を依頼するか、プラグインの古いバージョンをインストールしてください。",
+      "install_storage": "このブラウザーにプラグインを保存できませんでした ({details})。空き容量を増やすか、このサイトにデータの保存を許可してから、もう一度お試しください。",
+      "toast_updated": "{name} を {version} に更新しました",
+      "toast_updated_off": "{name} {version} をインストールしました。オフのままです。求められた権限を許可するにはオンにしてください。"
     },
     "consent": {
       "title": "{name} にこの操作を許可しますか？",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "印の付いた項目は、プラグインにメールの内容へのアクセスや外部へのデータ送信を許可します。信頼できるプラグインにのみ許可してください。",
       "revoke_hint": "プラグインはいつでも設定でオフにしたり削除したりできます。",
       "deny": "許可しない",
-      "allow": "許可"
+      "allow": "許可",
+      "update_title": "{name} {version} が追加の権限を求めています",
+      "update_intro": "新しいバージョンには以下の権限も必要です。許可しない場合、オンにするまでオフのままです。"
     },
     "permissions": {
       "none": "特別な権限は必要ありません。",

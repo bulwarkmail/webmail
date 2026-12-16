@@ -7179,7 +7179,11 @@
       "forward_remove": "삭제",
       "forward_remove_label": "{address}(으)로 전달 중지",
       "disconnect": "연결 해제",
-      "disconnect_failed": "{label} 연결을 해제하지 못했어요"
+      "disconnect_failed": "{label} 연결을 해제하지 못했어요",
+      "install_needs_version": "이 플러그인에는 Bulwark {required} 이상이 필요해요. 현재는 Bulwark {current}예요. 관리자에게 업데이트를 요청하거나 플러그인의 이전 버전을 설치하세요.",
+      "install_storage": "이 브라우저에 플러그인을 저장하지 못했어요({details}). 저장 공간을 확보하거나 이 사이트의 데이터 저장을 허용한 뒤 다시 시도하세요.",
+      "toast_updated": "{name}을(를) {version}(으)로 업데이트했어요",
+      "toast_updated_off": "{name} {version}을(를) 설치했지만 꺼진 상태로 둬요. 요청한 권한을 허용하려면 켜세요."
     },
     "consent": {
       "title": "{name}에 이 권한을 허용할까요?",
@@ -7187,7 +7191,9 @@
       "high_risk_note": "표시된 항목은 플러그인이 메일 내용에 접근하거나 데이터를 외부로 보낼 수 있게 해요. 신뢰하는 플러그인에만 허용하세요.",
       "revoke_hint": "언제든지 설정에서 플러그인을 끄거나 삭제할 수 있어요.",
       "deny": "허용 안 함",
-      "allow": "허용"
+      "allow": "허용",
+      "update_title": "{name} {version}이(가) 권한을 더 요청해요",
+      "update_intro": "새 버전에는 아래 권한도 필요해요. 허용하지 않으면 켤 때까지 꺼져 있어요."
     },
     "permissions": {
       "none": "특별한 권한이 필요하지 않아요.",
