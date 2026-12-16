@@ -237,7 +237,7 @@ test('the Gravatar plugin runs but nothing reaches gravatar.com', async ({ brows
     // sandbox's own policy stops); that URL is what the avatar must refuse.
     await page.goto('/settings/addons');
     await expect(page.getByText('Gravatar Avatars').first()).toBeVisible({ timeout: 30000 });
-    await expect(page.getByText('On', { exact: true }).first()).toBeVisible({ timeout: 60000 });
+    await expect(page.getByRole('switch', { name: /Gravatar Avatars/ }).first()).toHaveAttribute('aria-checked', 'true', { timeout: 60000 });
     // Back inside the app, so the running plugin stays loaded.
     await page.getByRole('button', { name: 'Back to Mail' }).or(page.getByRole('link', { name: 'Back to Mail' })).first().click();
     await emailItem(page, SUBJECT).first().click();
