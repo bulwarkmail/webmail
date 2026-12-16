@@ -25,6 +25,13 @@ import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_M
  */
 const RESPONSE_CANDIDATES_LIMIT = 50;
 
+/** Header fields RFC 8621 gives a structure, which have no asText form (lower case). */
+const STRUCTURED_HEADERS = new Set([
+  'from', 'sender', 'reply-to', 'to', 'cc', 'bcc', 'resent-from', 'resent-sender', 'resent-reply-to', 'resent-to', 'resent-cc', 'resent-bcc',
+  'message-id', 'in-reply-to', 'references', 'resent-message-id', 'date', 'resent-date',
+  'list-help', 'list-unsubscribe', 'list-subscribe', 'list-post', 'list-owner', 'list-archive',
+]);
+
 export class MailListSteps {
   constructor(private readonly c: ClientHost) {}
 
@@ -441,7 +448,11 @@ export class MailListSteps {
    * Null when there is no such message.
    */
   async getEmailHeaders(emailId: string, names: readonly string[], accountId?: string): Promise<Record<string, string[]> | null> {
-    const properties = names.map((name) => `header:${name}:asText:all`);
+    // RFC 8621 allows asText only for unstructured fields; a server refuses
+    // it for addresses, ids, dates and the List-* links (Stalwart does). Those
+    // are read raw and unfolded.
+    const raw = (name: string) => STRUCTURED_HEADERS.has(name.toLowerCase());
+    const properties = names.map((name) => `header:${name}:${raw(name) ? 'asRaw' : 'asText'}:all`);
     const result = await mail.getEmailObjects<Record<string, unknown>, null>(this.c.transport, accountId || this.c.accountId, [emailId], {
       properties: ["id", ...properties],
     }, { onError: 'throw', message: 'Email/get failed', serverReason: true });
@@ -451,7 +462,8 @@ export class MailListSteps {
     names.forEach((name, i) => {
       const values = record[properties[i]];
       if (Array.isArray(values)) {
-        const texts = values.filter((v): v is string => typeof v === 'string');
+        const texts = values.filter((v): v is string => typeof v === 'string')
+          .map((v) => (raw(name) ? v.replace(/\r?\n(?=[ \t])/g, '').trim() : v));
         if (texts.length) out[name] = texts;
       }
     });
