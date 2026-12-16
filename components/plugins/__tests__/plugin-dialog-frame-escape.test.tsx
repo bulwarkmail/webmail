@@ -15,6 +15,9 @@ const plugin: InstalledPlugin = {
   permissions: [], grantedPermissions: [], entrypoint: 'index.js', enabled: true, status: 'running', settings: {},
 };
 vi.mock('@/lib/plugin-sandbox/registry', () => ({
+  // The phone panel views beside the dialogs ask which plugins offer panels: none here.
+  subscribe: () => () => {},
+  offersForSlot: ((none: never[]) => () => none)([]),
   get: () => ({
     plugin, code: '', tier: 'untrusted', background: {},
     slotOffers: [{ name: 'plugin-dialog', hasShouldShow: false, order: 100 }],
