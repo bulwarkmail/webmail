@@ -20,7 +20,8 @@
 // config changes.
 //
 // Limits: at most KEPT_FRAMES (KEPT_FRAMES_PHONE on a phone) wait in the lot,
-// the least recently parked go first; none for a plugin that stops running or
+// the least recently parked go first (a spare copy of a kind before
+// them); none for a plugin that stops running or
 // changes its bundle; all are dropped when the tab stays hidden for
 // HIDDEN_DROP_MS.
 
@@ -111,9 +112,17 @@ function drop(kept: Kept): void {
   try { kept.frame.destroy(); } catch { /* gone already */ }
 }
 
+/**
+ * Over the limit, the least recently parked frame goes, a second copy of a
+ * kind first (a thread with two open messages parks two of each): one frame
+ * of every kind is worth more than two of one.
+ */
 function trim(): void {
   const cap = pluginDeviceType(useUIStore.getState()) === 'mobile' ? KEPT_FRAMES_PHONE : KEPT_FRAMES;
-  while (lot.length > cap) drop(lot[0]);
+  while (lot.length > cap) {
+    const spare = lot.find((kept, i) => lot.some((other, j) => j > i && other.key === kept.key));
+    drop(spare ?? lot[0]);
+  }
 }
 
 /**

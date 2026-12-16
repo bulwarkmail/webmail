@@ -12,7 +12,7 @@ import type { InstalledPlugin } from '@/lib/plugin-types';
 
 const plugin: InstalledPlugin = {
   id: 'p1', name: 'P', version: '1.0.0', author: '', description: '', type: 'ui-extension',
-  permissions: ['ui:email-banner', 'email:read'], grantedPermissions: ['ui:email-banner', 'email:read'], entrypoint: 'index.js',
+  permissions: ['ui:email-banner', 'ui:email-footer', 'email:read'], grantedPermissions: ['ui:email-banner', 'ui:email-footer', 'email:read'], entrypoint: 'index.js',
   enabled: true, status: 'running', settings: {},
 };
 let hasShouldShow = false;
@@ -27,7 +27,7 @@ vi.mock('@/lib/plugin-sandbox/registry', () => ({
     bundleHash: 'hash-1',
     tier: 'untrusted',
     background: { evaluateShouldShow },
-    slotOffers: [{ name: 'email-banner', hasShouldShow, order: 100 }],
+    slotOffers: [{ name: 'email-banner', hasShouldShow, order: 100 }, { name: 'email-footer', hasShouldShow: false, order: 100 }],
   } : undefined),
   subscribe: (l: () => void) => { registryListeners.add(l); return () => registryListeners.delete(l); },
 }));
@@ -168,6 +168,23 @@ describe('a slot frame kept between messages', () => {
     expect(keptFrameCount()).toBe(KEPT_FRAMES);
     expect(frames[0].destroy).toHaveBeenCalled();
     expect(frames[1].destroy).not.toHaveBeenCalled();
+  });
+
+  it('drops a spare copy of a kind before the only frame of another kind', async () => {
+    // Two open messages of a thread park two frames of this slot; the frame
+    // of the other slot was parked first but is the only one of its kind.
+    const footer = render(<PluginIframeSlot pluginId="p1" slot="email-footer" extraProps={{}} />);
+    await waitFor(() => expect(frames.length).toBe(1));
+    await act(async () => {});
+    footer.unmount();
+    const views = [];
+    for (let i = 0; i < KEPT_FRAMES; i++) views.push(render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{}} />));
+    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1));
+    await act(async () => {});
+    for (const v of views) v.unmount();
+    expect(keptFrameCount()).toBe(KEPT_FRAMES);
+    expect(frames[0].destroy).not.toHaveBeenCalled();
+    expect(frames[1].destroy).toHaveBeenCalled();
   });
 
   it("doesn't keep a dialog's frame", async () => {
