@@ -7648,6 +7648,9 @@
     "banners_fewer": "Менше банерів",
     "opened_by_plugin": "Відкрито плагіном {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Сховати"
+  },
   "command_palette": {
     "title": "Палітра команд",
     "open": "Відкрити палітру команд",

@@ -7648,6 +7648,9 @@
     "banners_fewer": "Færre bannere",
     "opened_by_plugin": "Åbnet af pluginet {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Afvis"
+  },
   "command_palette": {
     "title": "Kommandopalet",
     "open": "Åbn kommandopaletten",

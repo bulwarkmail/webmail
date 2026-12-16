@@ -7648,6 +7648,9 @@
     "banners_fewer": "Daha az başlık",
     "opened_by_plugin": "{name} eklentisi tarafından açıldı"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Kapat"
+  },
   "command_palette": {
     "title": "Komut paleti",
     "open": "Komut paletini aç",

@@ -1113,6 +1113,35 @@ export interface EmailListBadge {
   icon?: string;
 }
 
+// ─── Host-drawn data surfaces ─────────────────────────────────
+//
+// Plain data a plugin hands the host, which draws it with the app's own
+// components (lib/plugin-sandbox/surface-data.ts checks every field). Text is
+// plain text, icons are host icon names, colours are tones.
+
+/** How the host colours a data surface's icon or text. */
+export type PluginSurfaceTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+
+/** A notice in the reader (onReaderNotices, api.ui.setReaderNotices). */
+export interface ReaderNotice {
+  /** Unique among the plugin's notices for the message. */
+  id: string;
+  /** Default 'info'. Warnings and dangers come first. */
+  tone?: PluginSurfaceTone;
+  /** A host icon name; else the tone's icon. */
+  icon?: string;
+  /** First line, medium weight; at most 120 characters. A notice needs a title or text. */
+  title?: string;
+  /** Plain text under the title; at most 600 characters and 8 lines. */
+  text?: string;
+  /** Up to 3; the click reaches onAction({ surface: 'reader-notices', actionId, context: { emailId, accountId?, noticeId } }). */
+  actions?: { id: string; label: string; icon?: string; primary?: boolean }[];
+  /** A close button; hides it for this message until reload and calls onAction with actionId 'dismiss'. */
+  dismissible?: boolean;
+  /** A spinner in place of the icon. */
+  busy?: boolean;
+}
+
 // ─── Message-list category tabs (Gmail-style inbox tabs) ─────
 //
 // The tab contract lives in core so tabs render natively: a plugin registers

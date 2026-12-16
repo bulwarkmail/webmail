@@ -7648,6 +7648,9 @@
     "banners_fewer": "Fewer banners",
     "opened_by_plugin": "Opened by the plugin {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Dismiss"
+  },
   "command_palette": {
     "title": "Command palette",
     "open": "Open the command palette",

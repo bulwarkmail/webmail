@@ -7648,6 +7648,9 @@
     "banners_fewer": "Kevesebb banner",
     "opened_by_plugin": "A(z) {name} bővítmény nyitotta meg"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Elvetés"
+  },
   "command_palette": {
     "title": "Parancspaletta",
     "open": "Parancspaletta megnyitása",

@@ -77,6 +77,7 @@ export const HOOK_CATALOG = {
   // ─── Mail: reading ─────────────────────────────────────────
   onEmailOpen: H('mail-read', 'observer', 'email:read', 'EmailReadView', 'when a message is opened'),
   onEmailClose: H('mail-read', 'observer', 'email:read', '{ emailId }', 'when the open message is closed or replaced'),
+  onReaderNotices: H('mail-read', 'transform', 'email:read', 'ReaderNotice[], { email: EmailReadView }', 'for each message the reader shows (the open message, every unfolded message of a conversation), each plugin asked on its own with an empty list; the notices it returns are drawn by the host like its own reader notices (surface "reader-notices"; drawn only for a plugin that also has ui:email-banner); the message shows at once and the notices when the answer comes, a message opened again shows the last answer at once'),
   onRenderEmailBody: H('mail-read', 'transform', 'email:render-takeover', 'RenderableBody, MessageContext', 'before the body of an opened message is rendered'),
   onEmailContentRender: H('mail-read', 'observer', 'email:read', '{ emailId, hasHtml, hasExternalContent }', 'after the body of an opened message is on screen'),
   onThreadExpand: H('mail-read', 'observer', 'email:read', '{ threadId, emailIds, expanded }', 'when a conversation is expanded or collapsed'),

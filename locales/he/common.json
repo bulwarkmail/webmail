@@ -7649,6 +7649,9 @@
     "banners_fewer": "פחות באנרים",
     "opened_by_plugin": "נפתח על ידי התוסף {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "סגירה"
+  },
   "command_palette": {
     "title": "לוח פקודות",
     "open": "פתיחת לוח הפקודות",

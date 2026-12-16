@@ -7656,6 +7656,9 @@
     "banners_fewer": "Færre bannerar",
     "opened_by_plugin": "Opna av plugin {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Lukk"
+  },
   "command_palette": {
     "title": "Kommando-palett",
     "open": "Opne kommando-paletten",

@@ -79,6 +79,7 @@ import { useWopiStatus } from "@/hooks/use-wopi-status";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
 import { emitThreadExpand } from "@/lib/plugin-thread-expand";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
+import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
 import { ReaderSelectionMenu, useReaderSelectionMenu } from "./reader-selection-menu";
 import { PluginActions, targetFilter, useMessageActionTarget, usePluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -376,7 +377,8 @@ function useConversationPluginProps(email: Email) {
   const emailProps = useMemo(() => ({ email: wantsView ? emailToReadView(email) : null, deviceType }), [email, wantsView, deviceType]);
   const idProps = useMemo(() => ({ emailId: email.id }), [email.id]);
   const actionTarget = useMessageActionTarget(email);
-  return { emailProps, idProps, actionTarget };
+  const noticesWanted = useReaderNoticesWanted();
+  return { emailProps, idProps, actionTarget, noticesWanted };
 }
 
 function EmailCard({
@@ -521,6 +523,7 @@ function EmailCard({
           )}
           <PluginSlot name="reader-below-subject" className="w-full" extraProps={plugin.emailProps} />
           <PluginSlot name="email-banner" className="w-full" extraProps={plugin.emailProps} />
+          {plugin.noticesWanted && <PluginReaderNotices email={email} padding="px-4" />}
           <ConversationEmailBody
             email={email}
             allowExternal={allowExternal}

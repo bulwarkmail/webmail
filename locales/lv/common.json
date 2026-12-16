@@ -7648,6 +7648,9 @@
     "banners_fewer": "Mazāk reklāmjoslu",
     "opened_by_plugin": "Atvēra spraudnis {name}"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Aizvērt"
+  },
   "command_palette": {
     "title": "Komandu palete",
     "open": "Atvērt komandu paleti",

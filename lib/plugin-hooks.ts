@@ -6,6 +6,7 @@ import { DEFAULT_TIMEOUT_MS, HookBus } from './plugin-hook-bus';
 import { rowBadgeHandlersChanged } from './plugin-sandbox/row-badges';
 import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
 import { linkChecksChanged } from './link-check-changes';
+import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
 
 // ─── Hook budgets ─────────────────────────────────────────────
 
@@ -67,6 +68,9 @@ export function isExternalAttachmentResult(value: unknown): value is ExternalAtt
 export const emailHooks = {
   onEmailOpen: new HookBus(),
   onEmailClose: new HookBus(),
+  // Asked for each message the reader shows, with { email }; answers with
+  // the plugin's notices for it, drawn by the host (plugin-sandbox/reader-notices.ts).
+  onReaderNotices: new HookBus(undefined, { onChange: () => bumpSurfaceSignal('reader-notices') }),
   onEmailContentRender: new HookBus(),
   onThreadExpand: new HookBus(),
   // Intercept hook - fires before the composer opens.

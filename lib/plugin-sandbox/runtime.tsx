@@ -1161,6 +1161,16 @@ function buildCoreApi(manifest: PluginManifest) {
        * calls within the second come together into one refresh after it.
        */
       refreshRowBadges: () => callApi('ui.refreshRowBadges', []) as Promise<void>,
+      /**
+       * This plugin's notices for one message in the reader, replacing what
+       * it showed there (also what onReaderNotices answered), e.g.
+       * "Translating…" and then the result. [] removes them. Needs
+       * ui:email-banner. See ReaderNotice for the fields.
+       */
+      setReaderNotices: (email: { id: string; accountId?: string } | string, notices: Array<{
+        id: string; tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger'; icon?: string; title?: string; text?: string;
+        actions?: Array<{ id: string; label: string; icon?: string; primary?: boolean }>; dismissible?: boolean; busy?: boolean;
+      }>) => callApi('ui.setReaderNotices', [email, notices]) as Promise<void>,
       /** Short labels and dots on calendar days. Replaces this plugin's earlier labels. */
       setDayLabels: (labels: Array<{ date: string; text?: string; title?: string; dot?: boolean }>) =>
         callApi('ui.setDayLabels', [labels]) as Promise<void>,

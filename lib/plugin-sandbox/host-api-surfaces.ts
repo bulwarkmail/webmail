@@ -1,0 +1,13 @@
+// Data a plugin hands the host to draw with the app's own components: reader
+// notices, sidebar section rows, message detail rows, keyword badges, the
+// slots it offers right now. Each surface checks and caps what it gets
+// (surface-data.ts); nothing here is drawn as HTML.
+
+import type { ApiMethods } from './api-method';
+import { setReaderNotices } from './reader-notices';
+
+export const SURFACE_METHODS: ApiMethods = {
+  // The plugin's notices for one message, replacing what it showed there:
+  // drawn in the reader like the email-banner slot, so its permission.
+  'ui.setReaderNotices': { permission: 'ui:email-banner', run: (plugin, args) => { setReaderNotices(plugin.id, args[0], args[1]); } },
+};

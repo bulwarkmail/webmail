@@ -7648,6 +7648,9 @@
     "banners_fewer": "Цөөн баннер",
     "opened_by_plugin": "{name} залгаас нээсэн"
   },
+  "plugin_data_surfaces": {
+    "dismiss": "Хаах"
+  },
   "command_palette": {
     "title": "Командын самбар",
     "open": "Командын самбарыг нээх",
