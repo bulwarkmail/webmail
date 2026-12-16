@@ -494,12 +494,18 @@ export const keyboardHooks = {
 // §7.18 App Lifecycle Hooks
 /** How long a plugin's onUninstall may take before its frames go anyway. */
 export const UNINSTALL_HOOK_BUDGET_MS = 5000;
+/** How long a plugin's onDisconnect may take before the credential goes anyway. */
+export const DISCONNECT_HOOK_BUDGET_MS = 5000;
 
 export const appLifecycleHooks = {
   onAppReady: new HookBus(),
   // Observer for one plugin only (emitTo): it is about to be uninstalled by
   // the user or removed by the administrator, while its frames still run.
   onUninstall: new HookBus<(info: { reason: 'user' | 'admin' }) => void>(UNINSTALL_HOOK_BUDGET_MS),
+  // Observer for one plugin only (emitTo): the user disconnects one of its
+  // accounts in Settings; it runs while the proxy and the credential still
+  // work, then the host deletes the credential (connect-dialog.ts).
+  onDisconnect: new HookBus<(info: { credentialId: string }) => void>(DISCONNECT_HOOK_BUDGET_MS),
   onVisibilityChange: new HookBus(),
   onBeforeUnload: new HookBus(),
   onAppError: new HookBus(),

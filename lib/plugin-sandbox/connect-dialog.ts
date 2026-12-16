@@ -9,6 +9,7 @@
 import type { UserCredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { apiFetch } from '../browser-navigation';
 import { getAccountSlotsActiveFirst, getActiveAccountSlotHeaders } from '../auth/active-account-slot';
+import { appLifecycleHooks } from '../plugin-hooks';
 
 export interface ConnectRequest {
   id: string;
@@ -104,8 +105,23 @@ export async function saveCredential(input: SaveCredentialInput): Promise<string
   }
 }
 
-/** Remove a plugin's stored credentials (all of them without credentialId). */
-export async function forgetCredentials(pluginId: string, credentialId?: string, headers: Record<string, string> = getActiveAccountSlotHeaders()): Promise<boolean> {
+/**
+ * The user disconnects one of a plugin's accounts (Settings): the plugin
+ * hears it first (onDisconnect, with a short budget) while the credential
+ * still works, so it can revoke what it made on the other service; then the
+ * credential goes, whatever the plugin did.
+ */
+export async function forgetCredentials(pluginId: string, credentialId: string): Promise<boolean> {
+  await appLifecycleHooks.onDisconnect.emitTo(pluginId, { credentialId });
+  return deleteCredentials(pluginId, credentialId);
+}
+
+/**
+ * Remove a plugin's stored credentials (all of them without credentialId),
+ * without asking the plugin: it asked itself (api.proxy.disconnect) or is
+ * being removed.
+ */
+export async function deleteCredentials(pluginId: string, credentialId?: string, headers: Record<string, string> = getActiveAccountSlotHeaders()): Promise<boolean> {
   const query = new URLSearchParams({ plugin: pluginId, ...(credentialId ? { credential: credentialId } : {}) });
   try {
     const res = await apiFetch(`/api/plugin-secrets?${query}`, { method: 'DELETE', headers });
@@ -122,7 +138,7 @@ export async function forgetCredentials(pluginId: string, credentialId?: string,
 export async function forgetCredentialsOfAllAccounts(pluginId: string): Promise<void> {
   const slots = getAccountSlotsActiveFirst();
   const all = slots.length > 0 ? slots.map((slot) => ({ 'X-JMAP-Cookie-Slot': String(slot) })) : [getActiveAccountSlotHeaders()];
-  await Promise.all(all.map((headers) => forgetCredentials(pluginId, undefined, headers)));
+  await Promise.all(all.map((headers) => deleteCredentials(pluginId, undefined, headers)));
 }
 
 export interface ConnectedAccount {

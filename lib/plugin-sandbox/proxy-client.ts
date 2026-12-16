@@ -6,7 +6,7 @@
 import type { InstalledPlugin } from '../plugin-types';
 import { apiFetch, withBasePath } from '../browser-navigation';
 import { getActiveAccountSlotHeaders } from '../auth/active-account-slot';
-import { requestConnect, forgetCredentials, credentialOverview } from './connect-dialog';
+import { requestConnect, deleteCredentials, credentialOverview } from './connect-dialog';
 
 /** Where streamed chunks and upload progress go: the iframe that asked. */
 export interface StreamSink {
@@ -303,5 +303,6 @@ export async function proxyAccounts(plugin: InstalledPlugin): Promise<{ credenti
 /** `api.proxy.disconnect(credentialId)`. */
 export async function proxyDisconnect(plugin: InstalledPlugin, args: unknown[]): Promise<boolean> {
   const { id } = credentialSpec(plugin, args[0]);
-  return forgetCredentials(plugin.id, id);
+  // The plugin asked itself: no onDisconnect back to it.
+  return deleteCredentials(plugin.id, id);
 }

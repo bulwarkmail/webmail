@@ -321,6 +321,7 @@ export const HOOK_CATALOG = {
   onOffline: H('app', 'observer', 'app:lifecycle', '{}', 'when the network goes away'),
   onBeforeUnload: H('app', 'observer', 'app:lifecycle', '{}', 'when the page is about to close'),
   onUninstall: H('app', 'observer', 'app:lifecycle', '{ reason: "user" | "admin" }', 'once, to this plugin only, before the user uninstalls it ("user") or after the administrator removed it while the app is open ("admin"), with its permissions, storage and frames still in place; it has 5 s, then its frames go and the host removes what it keeps for the plugin. The place to remove what the plugin put into the account or on other servers (Sieve sections, keywords, calendar events, tokens it created), and its own IndexedDB databases. Not called when the app was closed while the administrator removed it'),
+  onDisconnect: H('app', 'observer', 'http:proxy', '{ credentialId }', 'to this plugin only, when the user disconnects one of its connected accounts in Settings, before the host deletes the credential: the proxy still reaches the service with it, so the plugin can revoke the token or app password it made there; it has 5 s, then the credential is deleted anyway. Not called when the plugin disconnects an account itself (api.proxy.disconnect) or is uninstalled (onUninstall)'),
   onAppError: H('app', 'observer', 'app:lifecycle', '{ message }', 'when an unhandled error occurs in the app'),
   onInterval: H('app', 'observer', 'app:lifecycle', '{ now }', 'once a minute while the app is open'),
 
