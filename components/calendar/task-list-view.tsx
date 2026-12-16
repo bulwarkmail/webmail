@@ -210,7 +210,11 @@ export function filterTasksForList(
 
   switch (filter) {
     case "pending":
-      result = result.filter(task => task.progress === "needs-action" || task.progress === "in-process");
+      result = result.filter(task => {
+        // A personal task without an explicit progress value still needs action.
+        const progress = task.progress ?? "needs-action";
+        return progress === "needs-action" || progress === "in-process";
+      });
       break;
     case "completed":
       result = result.filter(task => task.progress === "completed");
