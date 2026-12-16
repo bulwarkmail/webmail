@@ -182,6 +182,7 @@ import { useReaderContactCards } from "./use-reader-contact-cards";
 import { useReaderMenus } from "./use-reader-menus";
 import { useReaderConversationFolds } from "./use-reader-conversation-folds";
 import { renderReaderToolbarItems, renderReaderTopToolbar, useReaderToolbarOverflow, type ReaderToolbarProps, type ToolbarCompact } from "./reader-toolbar";
+import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 
 /** What a message from a file can't do: it is in no folder and has no address in the app. */
 const SAVED_FILE_OMIT: readonly MessageActionKey[] = [
@@ -746,6 +747,8 @@ export function EmailViewer({
   // message; the body documents report changes a moment after they happen.
   const [bodySelection, setBodySelection] = useState<{ text: string }>(NO_BODY_SELECTION);
   useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [email?.id]);
+  // A page opened on a message: the plugins start once it is drawn (start-gate.ts).
+  useEffect(() => { if (email && !isLoading) noteMailContentPainted(); }, [email, isLoading]);
   const onBodySelection = useCallback((text: string) => {
     setBodySelection((prev) => (prev.text === text ? prev : (text ? { text } : NO_BODY_SELECTION)));
   }, []);

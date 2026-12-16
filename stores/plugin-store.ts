@@ -15,7 +15,8 @@ import {
   connectSyncedPrefs, forgetSyncedPlugin, stampPluginOn, stampPluginSettings, syncedPluginOn, syncedPluginSettings,
 } from '@/lib/plugin-sandbox/synced-prefs';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
-import { removeAllPluginHooks } from '@/lib/plugin-hooks';
+import { emailHooks, removeAllPluginHooks } from '@/lib/plugin-hooks';
+import { whenPluginsMayStart } from '@/lib/plugin-sandbox/start-gate';
 import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
@@ -555,6 +556,9 @@ export const usePluginStore = create<PluginStoreState>()(
           // initialized then left every plugin off after the sign-in until
           // the next page load. Stay uninitialized so the call that follows
           // the sign-in (plugin-app-events) starts them.
+          // Nothing of the plugins' start (the list from the server, bundles,
+          // checks, frames) before the mail page has drawn its list (start-gate.ts).
+          await whenPluginsMayStart();
           markPluginStart('sync');
           if (await syncServerPlugins(get, set) === 'signed-out') return;
           markPluginStart('synced');
@@ -580,6 +584,11 @@ export const usePluginStore = create<PluginStoreState>()(
           markPluginStart('all-started');
 
           set({ initialized: true });
+          // The list was drawn before the plugins started: those that change
+          // fetched rows (onEmailsFetched) get the rows it shows now.
+          if (emailHooks.onEmailsFetched.size > 0 && typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('plugin:rerender-fetched-emails'));
+          }
           // The remembered pages of a plugin that did not start come down; a
           // running one has a moment more to declare its own. Those starting
           // later settle once they have.

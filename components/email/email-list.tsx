@@ -96,6 +96,7 @@ import { FolderRetentionLine } from "./retention-notice";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
 import { canExport, canPrint } from "@/lib/device-policy";
 import "@/lib/mail-list-motion";
+import { noteMailContentPainted } from "@/lib/plugin-sandbox/start-gate";
 
 interface EmailListProps {
   emails: Email[];
@@ -458,6 +459,8 @@ export function EmailList({
     const timer = setTimeout(() => setSkeletonPlaceKey(placeKey), SWITCH_SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
   }, [switchingPlace, placeKey]);
+  // The first list drawn (rows, or the empty folder) lets the plugins start (start-gate.ts).
+  useEffect(() => { if (!isLoading) noteMailContentPainted(); }, [isLoading]);
   const showSkeleton = isLoading && (emails.length === 0 || (switchingPlace && skeletonPlaceKey === placeKey));
   const showLoadingOverlay = isLoading && emails.length > 0 && !switchingPlace;
 
