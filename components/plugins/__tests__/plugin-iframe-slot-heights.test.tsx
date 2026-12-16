@@ -38,7 +38,7 @@ vi.mock('@/lib/plugin-sandbox/host-bridge', () => ({
 }));
 vi.mock('@/lib/plugin-sandbox/host-theme', () => ({ snapshotHostTheme: () => ({}) }));
 
-import { EMPTY_FIRST_PAINT_MS, PluginIframeSlot } from '../plugin-iframe-slot';
+import { SETTLE_MS, PluginIframeSlot } from '../plugin-iframe-slot';
 
 const reportSize = (height: number) => act(() => {
   (createSlotInstance.mock.calls.at(-1)![0]).onResize(height);
@@ -91,16 +91,41 @@ describe('the height a slot frame starts with', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it.each([
-    ['shorter', 24],
-    ['taller', 120],
-  ])('takes the frame\'s own size at once when it is %s than the reserved one', async (_kind, real) => {
+  it('takes the size of the frame at once when it is taller than the reserved one', async () => {
     rememberSlotSize('p1', 'hash-1', 'email-banner', 'desktop', { height: 64 });
     const { container } = render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
     await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
-    reportSize(real);
-    expect(wrapperOf(container).style.height).toBe(`${real}px`);
+    reportSize(120);
+    expect(wrapperOf(container).style.height).toBe('120px');
     expect(wrapperOf(container)).not.toHaveAttribute('inert');
+  });
+
+  it('keeps the reserved height while a loading first drawing grows to it, without a jump', async () => {
+    // Paperless's page: a loading line first, its list a moment later. With
+    // the reserve given up at once it went 596 > 192 > 176 > 596.
+    rememberSlotSize('p1', 'hash-1', 'email-banner', 'desktop', { height: 300 });
+    const { container } = render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
+    await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
+    vi.useFakeTimers();
+    const seen: string[] = [];
+    for (const h of [192, 176, 300]) {
+      reportSize(h);
+      seen.push(wrapperOf(container).style.height);
+    }
+    expect(seen).toEqual(['300px', '300px', '300px']);
+    // Drawn: a stop for Tab while it keeps the reserved height.
+    expect(wrapperOf(container)).not.toHaveAttribute('inert');
+  });
+
+  it('takes a shorter size once the settle time is over', async () => {
+    rememberSlotSize('p1', 'hash-1', 'email-banner', 'desktop', { height: 64 });
+    const { container } = render(<PluginIframeSlot pluginId="p1" slot="email-banner" />);
+    await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
+    vi.useFakeTimers();
+    reportSize(24);
+    expect(wrapperOf(container).style.height).toBe('64px');
+    act(() => { vi.advanceTimersByTime(SETTLE_MS); });
+    expect(wrapperOf(container).style.height).toBe('24px');
   });
 
   it('keeps the reserved height for content that comes right after an empty first drawing', async () => {
@@ -121,7 +146,7 @@ describe('the height a slot frame starts with', () => {
     await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
     vi.useFakeTimers();
     reportSize(0);
-    act(() => { vi.advanceTimersByTime(EMPTY_FIRST_PAINT_MS); });
+    act(() => { vi.advanceTimersByTime(SETTLE_MS); });
     expect(wrapperOf(container).style.height).toBe('0px');
   });
 

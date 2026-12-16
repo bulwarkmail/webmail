@@ -320,11 +320,12 @@ const FOCUS_ARRIVAL_MS = 100;
 const FRAME_CHECK_MS = 250;
 
 /**
- * A frame whose first drawing is empty while the host keeps a remembered or
- * declared height for it (a plugin that renders nothing until its data is
- * there) keeps that height this long for its content, then takes 0.
+ * A frame that first draws less than the height the host keeps for it (a
+ * plugin that shows nothing, or a loading line, until its data is there)
+ * keeps that height this long for the rest of its content, then takes its
+ * own height.
  */
-export const EMPTY_FIRST_PAINT_MS = 1000;
+export const SETTLE_MS = 1500;
 /** How long a frame's size has to stay the same before the host remembers it. */
 const REMEMBER_AFTER_MS = 400;
 /** How long a plugin has to say whether its slot shows, counted from the question (it may still be starting). */
@@ -356,6 +357,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   useEffect(() => { takeFocusRef.current = takeFocus; }, [takeFocus]);
   // The size the frame reported, once it counts (see onResize below); null until then.
   const [size, setSize] = useState<RememberedSize | null>(null);
+  // The frame has drawn something: a stop for Tab (also while it keeps the reserved height).
+  const [drawn, setDrawn] = useState(false);
   const [floatingDropdown, setFloatingDropdown] = useState<FloatingDropdownState | null>(null);
   const openDropdownRef = useRef<string | null>(null);
   openDropdownRef.current = floatingDropdown?.id ?? null;
@@ -480,11 +483,12 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
     const locale = (globalThis as unknown as { __APP_LOCALE__?: string }).__APP_LOCALE__ ?? 'en';
     let live = true;
     let inst: SandboxInstance | null = null;
-    // The reserved height gives way to the frame's own size as soon as the
-    // frame has drawn: at once, taller or shorter, without animation. An
-    // empty first drawing doesn't count while a height is reserved: it keeps
-    // that height for up to EMPTY_FIRST_PAINT_MS, for content that comes
-    // right after; if none comes, the frame takes 0 then.
+    // The reserved height gives way to the frame's own size, without
+    // animation: at once when the frame is as tall or taller. A frame that
+    // first draws less keeps the reserved height for up to SETTLE_MS, for the
+    // content that usually follows (its data); then it takes its own height
+    // at once. So a remembered height never adds a jump: the frame moves once
+    // at most, where it used to grow from 0.
     let counts = false;
     let latest: RememberedSize = { height: 0 };
     let emptyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -530,14 +534,15 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
           // that took the focus while it showed nothing doesn't count as shown.
           focusRef.current?.observe();
           latest = w !== undefined ? { height: h, width: w } : { height: h };
+          setDrawn(h > 0);
           if (!counts) {
-            if (h === 0 && reserveRef.current.height > 0) {
+            if (h < reserveRef.current.height) {
               emptyTimer ??= setTimeout(() => {
                 emptyTimer = null;
                 if (!live || counts) return;
                 counts = true;
                 apply(latest);
-              }, EMPTY_FIRST_PAINT_MS);
+              }, SETTLE_MS);
               return;
             }
             counts = true;
@@ -669,6 +674,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         remember();
       }
       setSize(null);
+      setDrawn(false);
       if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
       pendingOpenRef.current = null;
       try { inst?.destroy(); } catch { /* ignore */ }
@@ -779,7 +785,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       // focus would vanish. Not visibility: hidden, because the browser stops
       // rendering an isolated frame then, and only its rendering reports a height.
       // A dialog's frame is the dialog's content, and takes the focus as it starts.
-      inert={(!fill && (size?.height ?? 0) === 0 && !takeFocus) || !!failure}
+      inert={(!fill && !drawn && !takeFocus) || !!failure}
       data-plugin-iframe-slot={`${pluginId}:${slot}`}
       data-plugin-iframe-fill={fill || undefined}
       // Another plugin's list never lies over a banner in the reader.
