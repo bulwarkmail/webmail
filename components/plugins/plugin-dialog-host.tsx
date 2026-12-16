@@ -440,7 +440,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           size={phone ? 'lg' : anchor ? 'sm' : undefined}
           disabled={b.disabled || b.busy}
           aria-busy={b.busy || undefined}
-          className={cn('gap-1.5', phone && 'min-w-[7rem] flex-1 px-4')}
+          className={cn('gap-1.5', phone && 'min-w-[7rem] grow basis-auto whitespace-nowrap px-4')}
           onClick={() => pressButton(b.id)}
         >
           {b.busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <FooterIcon name={b.icon} />}
@@ -499,7 +499,8 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     // a phone; the rest is a sheet from the bottom that grows with its
     // content. Either stands on the keyboard.
     const full = custom && !anchor;
-    const phoneButton = 'h-11 min-w-[7rem] flex-1';
+    // As wide as its label and sharing the rest of the row; a label too long for the row puts its button on a line of its own.
+    const phoneButton = 'h-11 min-w-[7rem] grow basis-auto whitespace-nowrap';
     const handle = !full && (
       <div
         {...drag.handlers}
