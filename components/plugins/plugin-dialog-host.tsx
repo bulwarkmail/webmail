@@ -36,9 +36,10 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { iconForName, Loader2, Puzzle, X } from '@/components/icons';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
+import { useDeviceDetection } from '@/hooks/use-media-query';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
 import { PluginDialogMenu } from './plugin-dialog-menu';
-import { FocusGuardEnd, FocusGuardStart, tabbablesIn } from './frame-focus-guards';
+import { FocusGuardEnd, FocusGuardStart } from './frame-focus-guards';
 import { PluginPhoneViewHost } from './plugin-phone-view-host';
 import { cn } from '@/lib/cn';
 import { askInWindow, dialogWindowsAvailable } from '@/lib/desktop/dialog-window';
@@ -77,6 +78,11 @@ function renderMessage(message?: string): React.ReactNode {
 }
 
 export function PluginDialogHost(): React.JSX.Element | null {
+  // The device type plugins see (and the host's phone forms below) comes from the UI store,
+  // which only the mail view kept in step with the window: a page opened straight
+  // into Calendar, Contacts, Files or Settings counted as a desktop on a phone. This
+  // host is on every page.
+  useDeviceDetection();
   const base = useSyncExternalStore(subscribe, head, () => null);
   const top = useSyncExternalStore(subscribe, overlay, () => null);
   const t = useTranslations('plugins.dialog');
@@ -331,7 +337,7 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
       if (current?.kind === 'confirm' || current?.kind === 'alert') return confirmButtonRef.current;
       // A custom dialog: its first host control (the plugin menu), not the focus guard before it.
       const panel = panelRef.current;
-      return panel ? tabbablesIn(panel).find((el) => el.tagName !== 'IFRAME') : undefined;
+      return panel?.querySelector<HTMLElement>('button:not(:disabled)') ?? undefined;
     },
   });
 

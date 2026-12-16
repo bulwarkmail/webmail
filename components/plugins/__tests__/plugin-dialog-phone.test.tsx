@@ -14,12 +14,14 @@ vi.mock('../plugin-iframe-slot', () => ({ PluginIframeSlot: () => <iframe data-t
 import { PluginDialogHost, SHEET_CLOSE_DRAG } from '../plugin-dialog-host';
 import { awaitCustomDialog, awaitDialog, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
 import { useUIStore } from '@/stores/ui-store';
+import { stubViewportWidth } from './viewport';
 
 const anchor = { left: 100, top: 50, right: 124, bottom: 74 };
 
 beforeEach(() => {
   while (head()) resolveHead(null);
   resetDialogLimits();
+  stubViewportWidth(390);
   useUIStore.setState({ isMobile: true, isCompact: false });
 });
 afterEach(() => {
@@ -27,6 +29,7 @@ afterEach(() => {
   while (head()) resolveHead(null);
   useUIStore.setState({ isMobile: false, isCompact: false });
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('a plugin dialog on a phone', () => {
@@ -84,6 +87,7 @@ describe('a plugin dialog on a phone', () => {
   });
 
   it('stays the centred dialog above a phone', () => {
+    stubViewportWidth(768);
     useUIStore.setState({ isMobile: false, isCompact: true });
     render(<PluginDialogHost />);
     act(() => { void awaitCustomDialog({ pluginId: 'paperless', title: 'Save to Paperless', message: '', slot: 'plugin-dialog', width: 900 }); });
@@ -95,6 +99,7 @@ describe('a plugin dialog on a phone', () => {
 
 describe('Tab at the edge of a plugin dialog', () => {
   it('comes back to the first control after the frame, and to the last before it', () => {
+    stubViewportWidth(1280);
     useUIStore.setState({ isMobile: false });
     // jsdom lays nothing out: count every element as drawn.
     vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
@@ -109,5 +114,17 @@ describe('Tab at the edge of a plugin dialog', () => {
     // Shift+Tab out of the first control: the guard before it.
     act(() => { panel.querySelector<HTMLElement>('[data-focus-guard="last"]')!.focus(); });
     expect(document.activeElement).toBe(frame);
+  });
+});
+
+describe('the device type on every page', () => {
+  it('follows the window wherever the dialogs are drawn, not only in the mail view', () => {
+    useUIStore.setState({ isMobile: false, isCompact: false, isDesktop: true });
+    stubViewportWidth(390);
+    render(<PluginDialogHost />);
+    expect(useUIStore.getState().isMobile).toBe(true);
+    // So a plugin's dialog opened in Calendar on a phone is the phone's.
+    act(() => { void awaitCustomDialog({ pluginId: 'ai', title: 'AI assistant', message: '', slot: 'plugin-dialog' }); });
+    expect(screen.getByRole('dialog', { name: 'AI assistant' })).toHaveAttribute('data-plugin-dialog-sheet', 'full');
   });
 });

@@ -25,11 +25,13 @@ import { requestPanel, resetPanelRequests } from '@/lib/plugin-sandbox/panel-req
 import { currentPhoneView, resetPhoneViews } from '@/lib/plugin-sandbox/phone-views';
 import { FRAME_ESCAPE_EVENT } from '@/lib/plugin-sandbox/frame-escape';
 import { useUIStore } from '@/stores/ui-store';
+import { stubViewportWidth } from './viewport';
 
 const lastFrame = () => frames[frames.length - 1];
 
 beforeEach(() => {
   frames.length = 0;
+  stubViewportWidth(390);
   useUIStore.setState({ isMobile: true, isCompact: false });
 });
 afterEach(() => {
@@ -38,6 +40,7 @@ afterEach(() => {
   resetPanelRequests();
   resetPhoneViews();
   useUIStore.setState({ isMobile: false, isCompact: false });
+  vi.unstubAllGlobals();
 });
 
 function App() {
@@ -100,6 +103,7 @@ describe('a side panel on a phone', () => {
   });
 
   it('is not a view above a phone', () => {
+    stubViewportWidth(768);
     useUIStore.setState({ isMobile: false, isCompact: true });
     offerSlots('notes', ['side-panel']);
     render(<App />);
@@ -137,6 +141,7 @@ describe('the phone header\'s ⋮ entries', () => {
   });
 
   it('has none above a phone', () => {
+    stubViewportWidth(1280);
     useUIStore.setState({ isMobile: false });
     offerSlots('notes', ['side-panel']);
     offerSlots('clock', ['navigation-rail-bottom']);
