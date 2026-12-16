@@ -1022,7 +1022,7 @@ export function EmailViewer({
     onSaveToFiles: canSaveToFiles && !downloadsOff ? setSaveToFilesTarget : undefined,
     // The name only matters for a copy, and there are none to save.
     onRename: downloadsOff ? undefined : setRenameTarget,
-    pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} attachment={attachment} className="p-2 rounded-md" />,
+    pluginMenu: (attachment: EffectiveAttachment) => <AttachmentPluginMenu emailId={email?.id} email={email} attachment={attachment} className="p-2 rounded-md" />,
     renderItem: (attachment: EffectiveAttachment, tile: (drag: AttachmentDragProps) => React.ReactNode) => (
       <DraggableAttachmentChip attachment={attachment} client={blobClient} accountId={blobAccountId} sourceAccountId={messageSource?.clientAccountId} sourceJmapAccountId={blobAccountId ?? messageSource?.accountId} enabled={!downloadsOff} downloadName={resolveAttachmentName(attachment)}>
         {(dragProps) => (<>
