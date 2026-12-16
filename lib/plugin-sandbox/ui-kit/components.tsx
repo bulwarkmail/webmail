@@ -888,24 +888,33 @@ export function Row({ gap = 2, wrap = true, justify = 'start', align, grow = fal
   );
 }
 
-/** Body text. `preLine` keeps the line breaks of the text (an address, a note) and wraps the rest. */
-export function Text({ tone = 'default', size = 'sm', weight = 'normal', truncate = false, preLine = false, children, className }: {
-  tone?: 'default' | 'muted' | 'danger' | 'success'; size?: 'xs' | 'sm' | 'base'; weight?: 'normal' | 'medium' | 'semibold'; truncate?: boolean;
+/**
+ * Body text. `preLine` keeps the line breaks of the text (an address, a
+ * note) and wraps the rest. `inline` makes it a part of a line (a span), so
+ * one line can mix weights and tones: `<Text>Sent <Text inline weight="medium">23:40</Text></Text>`.
+ */
+export function Text({ tone = 'default', size = 'sm', weight = 'normal', truncate = false, preLine = false, inline = false, children, className }: {
+  tone?: 'default' | 'muted' | 'danger' | 'success' | 'warning'; size?: 'xs' | 'sm' | 'base'; weight?: 'normal' | 'medium' | 'semibold'; truncate?: boolean;
   /** Line breaks in the text start a new line. */
-  preLine?: boolean; className?: string;
+  preLine?: boolean;
+  /** Part of a line (a span) instead of a paragraph; inside another Text it takes that one's size unless given its own. */
+  inline?: boolean;
+  className?: string;
 } & Children) {
+  const Tag = inline ? 'span' : 'p';
   return (
-    <p className={cn(
+    <Tag className={cn(
       'bk break-words',
-      { default: 'text-foreground', muted: 'text-muted-foreground', danger: 'text-destructive', success: 'text-success' }[tone],
+      { default: 'text-foreground', muted: 'text-muted-foreground', danger: 'text-destructive', success: 'text-success', warning: 'text-warning' }[tone],
       { xs: 'text-xs', sm: 'text-sm', base: 'text-base' }[size],
       { normal: '', medium: 'font-medium', semibold: 'font-semibold' }[weight],
       truncate && 'truncate',
       preLine && !truncate && 'whitespace-pre-line',
+      inline && truncate && 'inline-block max-w-full align-bottom',
       className,
     )}>
       {children}
-    </p>
+    </Tag>
   );
 }
 
@@ -1127,8 +1136,14 @@ export interface KitListRowProps {
   subtitle?: React.ReactNode;
   /** Short right-hand columns (size, date). */
   meta?: React.ReactNode[];
-  /** FileIcon or Icon; or a file name to use the Files app's icon for it. */
+  /**
+   * An icon name ("calendar", as for Icon), or a node (Icon, FileIcon,
+   * ColorDot). A string with a dot in it is still read as a file name
+   * (kit 4 and before); use `fileName` for that.
+   */
   icon?: React.ReactNode;
+  /** The Files app's icon for this file name (by its extension). */
+  fileName?: string;
   folder?: boolean;
   selected?: boolean;
   /** Shows a select box in front. */
@@ -1143,6 +1158,16 @@ export interface KitListRowProps {
   disabled?: boolean;
 }
 
+/** A row's icon: a named icon, a file's or folder's icon, or the node given. */
+function rowIcon(icon: React.ReactNode, fileName: string | undefined, folder: boolean): React.ReactNode {
+  if (fileName !== undefined) return <FileIcon name={fileName} folder={folder} />;
+  if (typeof icon === 'string') {
+    // Kit 4 and before took a string as a file name: "report.pdf" still is one.
+    return icon.includes('.') ? <FileIcon name={icon} folder={folder} /> : <Icon name={icon} className="text-muted-foreground" />;
+  }
+  return icon ?? (folder ? <FileIcon folder /> : null);
+}
+
 /**
  * A row knows it is in a ListRow: its RowActions show on hover and focus
  * with a mouse, and always on a touch screen or with Large targets on, as
@@ -1155,7 +1180,7 @@ const RowContext = React.createContext<{ inRow: boolean; selected: boolean }>({ 
  * Its height follows the list density (40 px at the default, as the Files
  * row), and on a phone or touch screen it is at least 44 px.
  */
-export function ListRow({ title, subtitle, meta, icon, folder = false, selected = false, checked, onCheck, checkLabel, onClick, onDoubleClick, actions, disabled = false }: KitListRowProps) {
+export function ListRow({ title, subtitle, meta, icon, fileName, folder = false, selected = false, checked, onCheck, checkLabel, onClick, onDoubleClick, actions, disabled = false }: KitListRowProps) {
   const clickable = !!onClick && !disabled;
   const rowContext = React.useMemo(() => ({ inRow: true, selected: selected || checked === true }), [selected, checked]);
   return (
@@ -1188,7 +1213,7 @@ export function ListRow({ title, subtitle, meta, icon, folder = false, selected 
         </span>
       )}
       <span className="flex items-center gap-3 min-w-0 flex-1">
-        {typeof icon === 'string' ? <FileIcon name={icon} folder={folder} /> : icon ?? (folder ? <FileIcon folder /> : null)}
+        {rowIcon(icon, fileName, folder)}
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-start', folder && 'font-medium')}>{title}</span>
           {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}

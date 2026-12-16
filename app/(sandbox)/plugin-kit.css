@@ -15,6 +15,7 @@
 @source "../../lib/plugin-sandbox/ui-kit";
 @source "../../components/ui/button.tsx";
 @source "../../components/ui/input.tsx";
+@source "../../components/ui/tag-input.tsx";
 @source "../../components/files/file-icons.tsx";
 
 

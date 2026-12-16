@@ -20,6 +20,9 @@ interface TagInputProps {
   id?: string;
   invalid?: boolean;
   disabled?: boolean;
+  /** At most this many entries; what is typed past it is not added. */
+  max?: number;
+  'aria-label'?: string;
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
   'aria-required'?: boolean;
@@ -33,14 +36,14 @@ interface TagInputProps {
  * split. Backspace in the empty field takes the last tag off.
  */
 export function TagInput({
-  value, onChange, placeholder, validate, normalize, onError, removeLabel, id, invalid, disabled, className,
-  'aria-labelledby': labelledBy, 'aria-describedby': describedBy, 'aria-required': required,
+  value, onChange, placeholder, validate, normalize, onError, removeLabel, id, invalid, disabled, max, className,
+  'aria-label': ariaLabel, 'aria-labelledby': labelledBy, 'aria-describedby': describedBy, 'aria-required': required,
 }: TagInputProps) {
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   const add = (raw: string): boolean => {
-    const parts = raw.split(/[,;\n]+/).map((p) => (normalize ? normalize(p) : p.trim())).filter(Boolean);
+    const parts = raw.split(/[,;\n]+/).map((p) => (normalize ? normalize(p.trim()) : p.trim())).filter(Boolean);
     if (parts.length === 0) {
       onError?.(null);
       return true;
@@ -52,6 +55,7 @@ export function TagInput({
         onError?.(problem);
         return false;
       }
+      if (max !== undefined && next.length >= max) break;
       if (!next.includes(part)) next.push(part);
     }
     onError?.(null);
@@ -68,7 +72,7 @@ export function TagInput({
     <div
       onClick={() => { if (!disabled) inputRef.current?.focus(); }}
       className={cn(
-        'flex w-full min-h-10 flex-wrap items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 transition-colors duration-200 pointer-coarse:min-h-11',
+        'flex w-full min-h-10 flex-wrap items-center gap-1.5 rounded-md border bg-background px-2 py-1.5 transition-colors duration-200 pointer-coarse:min-h-11 large-targets:min-h-11',
         'hover:border-muted-foreground focus-within:border-ring',
         invalid ? 'border-destructive' : 'border-input',
         disabled && 'cursor-not-allowed opacity-50',
@@ -98,6 +102,7 @@ export function TagInput({
         autoComplete="off"
         disabled={disabled}
         value={draft}
+        aria-label={ariaLabel}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
@@ -128,7 +133,7 @@ export function TagInput({
           }
         }}
         onBlur={() => { if (draft.trim() && add(draft)) setDraft(''); }}
-        className="min-w-32 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-muted-foreground pointer-coarse:min-h-8"
+        className="min-w-32 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-muted-foreground pointer-coarse:min-h-8 large-targets:min-h-8"
       />
     </div>
   );

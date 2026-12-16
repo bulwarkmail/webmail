@@ -9,10 +9,10 @@
 import * as React from 'react';
 import { cn } from '@/lib/cn';
 import { Button as AppButton } from '@/components/ui/button';
-import { ChevronDown, Loader2, Send, X } from '@/components/icons';
+import { TagInput as AppTagInput } from '@/components/ui/tag-input';
+import { ChevronDown, Loader2, Send } from '@/components/icons';
 import { Icon } from './components';
 import { kitString } from './kit-strings';
-import { KIT_HIT_AREA } from './kit-shared';
 
 type Children = { children?: React.ReactNode };
 
@@ -150,101 +150,29 @@ export function TagInput({ value, onChange, placeholder, label, validate, normal
   max?: number;
   id?: string;
 }) {
+  // The app's own tag field (components/ui/tag-input.tsx, as in a plugin's
+  // settings), with the message under it that a kit field shows.
   const autoId = React.useId();
   const inputId = id ?? autoId;
   const errorId = `${inputId}-error`;
-  const [draft, setDraft] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  const inputRef = React.useRef<HTMLInputElement>(null);
-
-  const add = (raw: string): boolean => {
-    const parts = raw.split(/[,;\n]+/).map((p) => (normalize ? normalize(p.trim()) : p.trim())).filter(Boolean);
-    if (parts.length === 0) return true;
-    const next = [...value];
-    for (const part of parts) {
-      const problem = validate?.(part);
-      if (problem) {
-        setError(problem);
-        return false;
-      }
-      if (max !== undefined && next.length >= max) break;
-      if (!next.includes(part)) next.push(part);
-    }
-    setError(null);
-    if (next.length !== value.length) onChange(next);
-    return true;
-  };
-
-  const remove = (entry: string) => {
-    onChange(value.filter((v) => v !== entry));
-    inputRef.current?.focus();
-  };
-
   return (
     <div className="bk">
-      <div
-        onClick={() => { if (!disabled) inputRef.current?.focus(); }}
-        className={cn(
-          'flex flex-wrap items-center gap-1.5 w-full min-h-10 rounded-md border bg-background px-2 py-1.5 transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring hover:border-muted-foreground',
-          error ? 'border-destructive' : 'border-input',
-          disabled && 'cursor-not-allowed opacity-50',
-        )}
-      >
-        {value.map((entry) => (
-          <span key={entry} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs text-foreground font-medium max-w-full">
-            <span className="truncate" dir="auto">{entry}</span>
-            {!disabled && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); remove(entry); }}
-                aria-label={kitString('remove_named', { name: entry })}
-                className={cn('text-muted-foreground hover:text-foreground p-0.5 rounded focus:outline-hidden', KIT_HIT_AREA)}
-              >
-                <X className="w-3 h-3" aria-hidden="true" />
-              </button>
-            )}
-          </span>
-        ))}
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="text"
-          dir="auto"
-          autoComplete="off"
-          disabled={disabled}
-          value={draft}
-          aria-label={label}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          placeholder={value.length === 0 ? placeholder : undefined}
-          onChange={(e) => {
-            const text = e.target.value;
-            if (/[,;]/.test(text)) {
-              if (add(text)) setDraft('');
-              else setDraft(text.replace(/[,;]+$/, ''));
-            } else {
-              setDraft(text);
-              if (error) setError(null);
-            }
-          }}
-          onPaste={(e) => {
-            const text = e.clipboardData.getData('text');
-            if (!/[,;\n]/.test(text)) return;
-            e.preventDefault();
-            if (add(draft + text)) setDraft('');
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              if (add(draft)) setDraft('');
-            } else if (e.key === 'Backspace' && draft === '' && value.length > 0) {
-              onChange(value.slice(0, -1));
-            }
-          }}
-          onBlur={() => { if (draft.trim() && add(draft)) setDraft(''); }}
-          className="flex-1 min-w-[8rem] bg-transparent border-0 p-0 text-sm text-foreground placeholder:text-muted-foreground outline-none large-targets:min-h-8"
-        />
-      </div>
+      <AppTagInput
+        id={inputId}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        validate={validate ? (entry) => validate(entry) ?? null : undefined}
+        normalize={normalize}
+        onError={setError}
+        removeLabel={(entry) => kitString('remove_named', { name: entry })}
+        invalid={!!error}
+        disabled={disabled}
+        max={max}
+        aria-label={label}
+        aria-describedby={error ? errorId : undefined}
+      />
       {error && <p id={errorId} className="text-sm text-destructive mt-1" role="alert">{error}</p>}
     </div>
   );

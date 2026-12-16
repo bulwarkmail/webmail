@@ -384,6 +384,52 @@ describe('TagInput', () => {
   });
 });
 
+describe('TagInput is the app\'s own tag field', () => {
+  it('draws the same field as the plugin settings page, with the kit\'s message under it', async () => {
+    const { TagInput: AppTagInput } = await import('@/components/ui/tag-input');
+    const kitField = render(<kit.TagInput value={['a.example']} onChange={() => {}} label="Domains" id="f" />).container;
+    const appField = render(<AppTagInput value={['a.example']} onChange={() => {}} aria-label="Domains" id="f" removeLabel={(e) => `Remove ${e}`} />).container;
+    const field = (root: HTMLElement) => root.querySelector('input')!.parentElement!.outerHTML;
+    expect(field(kitField)).toBe(field(appField));
+  });
+
+  it('stops at max entries', () => {
+    function Harness() {
+      const [value, setValue] = React.useState<string[]>(['a']);
+      return <kit.TagInput value={value} onChange={setValue} label="Words" max={2} />;
+    }
+    render(<Harness />);
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Words' }), { clipboardData: { getData: () => 'b, c, d' } });
+    expect(screen.queryByText('b')).toBeTruthy();
+    expect(screen.queryByText('c')).toBeNull();
+  });
+});
+
+describe('Text: warning tone and inline form', () => {
+  it('puts a part of a line in a span, so one line mixes weights and tones', async () => {
+    const { container } = render(<kit.Text>Sent <kit.Text inline weight="medium" tone="warning">23:40</kit.Text> their time</kit.Text>);
+    const outer = container.firstElementChild!;
+    expect(outer.tagName).toBe('P');
+    const inner = outer.querySelector('span')!;
+    expect(inner.textContent).toBe('23:40');
+    expect(inner.className).toContain('text-warning');
+    expect(rulesFor(await builtKitCss(), 'text-warning')).toContain('--color-warning');
+  });
+});
+
+describe('ListRow icon', () => {
+  it('takes a string as an icon name, a file name under fileName, and a name with a dot as a file name still', () => {
+    const fileIcon = (row: HTMLElement) => row.querySelector('span.inline-flex[aria-hidden="true"]');
+    const named = render(<kit.List><kit.ListRow title="Standup" icon="calendar" /></kit.List>).container;
+    expect(fileIcon(named)).toBeNull();
+    expect(named.querySelector('svg')).toBeTruthy();
+    const byProp = render(<kit.List><kit.ListRow title="Report" fileName="report.pdf" /></kit.List>).container;
+    expect(fileIcon(byProp)).toBeTruthy();
+    const legacy = render(<kit.List><kit.ListRow title="Report" icon="report.pdf" /></kit.List>).container;
+    expect(fileIcon(legacy)).toBeTruthy();
+  });
+});
+
 describe('FileButton', () => {
   it('hands the picked files over', () => {
     const onFiles = vi.fn();
