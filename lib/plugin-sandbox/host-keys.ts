@@ -16,6 +16,25 @@ export const KEYWORD_BADGES_PREFIX = 'plugin-keyword-badges:';
 export const SLOT_NARROWING_PREFIX = 'plugin-slot-narrowing:';
 /** `<prefix><pluginId>`: the actions the plugin set last time, per surface (actions.ts). */
 export const ACTIONS_PREFIX = 'plugin-actions:';
+/** `<prefix><accountId>`: the sender pictures plugins resolved, with the plugins that did (avatar-resolve.ts). */
+export const AVATARS_PREFIX = 'plugin-avatars:';
+
+/** Remove the remembered sender pictures a plugin helped resolve, in every account. */
+function forgetAvatarsOf(pluginId: string): void {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(AVATARS_PREFIX)) keys.push(key);
+  }
+  for (const key of keys) {
+    try {
+      const rec = JSON.parse(localStorage.getItem(key) ?? 'null') as { resolvers?: unknown } | null;
+      if (!rec || !Array.isArray(rec.resolvers) || rec.resolvers.includes(pluginId)) localStorage.removeItem(key);
+    } catch {
+      localStorage.removeItem(key);
+    }
+  }
+}
 
 export function forgetHostKeysOf(pluginId: string): void {
   try {
@@ -27,6 +46,7 @@ export function forgetHostKeysOf(pluginId: string): void {
     localStorage.removeItem(KEYWORD_BADGES_PREFIX + pluginId);
     localStorage.removeItem(SLOT_NARROWING_PREFIX + pluginId);
     localStorage.removeItem(ACTIONS_PREFIX + pluginId);
+    forgetAvatarsOf(pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
   } catch {
     // Storage blocked: nothing was kept.

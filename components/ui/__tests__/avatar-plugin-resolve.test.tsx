@@ -1,0 +1,130 @@
+import { act, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InstalledPlugin } from '@/lib/plugin-types';
+
+vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ devMode: false }) }));
+
+import { Avatar } from '../avatar';
+import { avatarHooks } from '@/lib/plugin-hooks';
+import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
+import { MAX_ENTRIES, pluginAvatarFor, resetAvatarResolve } from '@/lib/plugin-sandbox/avatar-resolve';
+import { AVATARS_PREFIX, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { useAuthStore } from '@/stores/auth-store';
+
+// Plugin avatars (onAvatarResolve, Gravatar and Libravatar): asked while an
+// avatar is shown, asked again when a resolving plugin starts or changes,
+// remembered per account for the next page load.
+
+function plugin(id: string, settings: Record<string, unknown> = {}, extra: Partial<InstalledPlugin> = {}): InstalledPlugin {
+  return {
+    id, name: id, version: '1.5.0', author: 't', description: '', type: 'hook', permissions: [], grantedPermissions: [],
+    entrypoint: 'index.js', enabled: true, status: 'running', settings, managed: true, ...extra,
+  } as InstalledPlugin;
+}
+
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+const src = (container: HTMLElement) => container.querySelector('img')?.getAttribute('src') ?? null;
+
+beforeEach(() => {
+  localStorage.clear();
+  useAuthStore.setState({ activeAccountId: 'acc-1' } as never);
+});
+
+afterEach(() => {
+  avatarHooks.onAvatarResolve.clear();
+  setKnownPlugins([]);
+  resetAvatarResolve();
+});
+
+describe('plugin avatars', () => {
+  it('appear on an avatar drawn before the plugin started', async () => {
+    setKnownPlugins([plugin('gravatar')]);
+    const { container } = render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />);
+    expect(src(container)).toBeNull();
+    const handler = vi.fn(async () => 'https://www.gravatar.com/avatar/zoe');
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    expect(src(container)).toBe('https://www.gravatar.com/avatar/zoe');
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('ask once per address however many avatars show it', async () => {
+    setKnownPlugins([plugin('gravatar')]);
+    const handler = vi.fn(async () => 'https://www.gravatar.com/avatar/zoe');
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    const { container } = render(<div>{[1, 2, 3].map((i) => <Avatar key={i} name="Zoe" email="Zoe@corp.example.net" />)}</div>);
+    await wait(50);
+    expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual(Array(3).fill('https://www.gravatar.com/avatar/zoe'));
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('are drawn from the first render of the next page load, before the plugin starts', async () => {
+    setKnownPlugins([plugin('gravatar')]);
+    avatarHooks.onAvatarResolve.register('gravatar', (async () => 'https://www.gravatar.com/avatar/zoe') as never);
+    await wait(400);
+    render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />).unmount();
+    await wait(2100);
+    expect(localStorage.getItem(AVATARS_PREFIX + 'acc-1')).toContain('gravatar.com/avatar/zoe');
+
+    // A new page: nothing in memory, the plugin has not started.
+    avatarHooks.onAvatarResolve.clear();
+    resetAvatarResolve();
+    setKnownPlugins([plugin('gravatar', {}, { status: 'enabled' })]);
+    const { container } = render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />);
+    expect(src(container)).toBe('https://www.gravatar.com/avatar/zoe');
+    // Another account of this browser has its own.
+    expect(pluginAvatarFor('acc-2', 'zoe@corp.example.net')).toBeNull();
+  });
+
+  it('are not drawn once the plugin is off, and go with the plugin', async () => {
+    setKnownPlugins([plugin('gravatar')]);
+    avatarHooks.onAvatarResolve.register('gravatar', (async () => 'https://www.gravatar.com/avatar/zoe') as never);
+    await wait(400);
+    render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />).unmount();
+    await wait(2100);
+    avatarHooks.onAvatarResolve.clear();
+    resetAvatarResolve();
+    setKnownPlugins([plugin('gravatar', {}, { enabled: false, status: 'installed' })]);
+    const { container } = render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />);
+    expect(src(container)).toBeNull();
+
+    forgetHostKeysOf('gravatar');
+    expect(localStorage.getItem(AVATARS_PREFIX + 'acc-1')).toBeNull();
+  });
+
+  it('are asked again when the plugin\'s settings change, keeping the old picture until the answer', async () => {
+    setKnownPlugins([plugin('gravatar', { size: 80 })]);
+    let size = 80;
+    let release: () => void = () => {};
+    const handler = vi.fn(async () => {
+      if (size !== 80) await new Promise<void>((r) => { release = r; });
+      return `https://www.gravatar.com/avatar/zoe?s=${size}`;
+    });
+    avatarHooks.onAvatarResolve.register('gravatar', handler as never);
+    await wait(400);
+    const { container } = render(<Avatar name="Zoe" email="zoe@corp.example.net" disableFavicon />);
+    await wait(50);
+    expect(src(container)).toBe('https://www.gravatar.com/avatar/zoe?s=80');
+    size = 200;
+    act(() => setKnownPlugins([plugin('gravatar', { size: 200 })]));
+    await wait(400);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(src(container)).toBe('https://www.gravatar.com/avatar/zoe?s=80');
+    release();
+    await wait(20);
+    expect(src(container)).toBe('https://www.gravatar.com/avatar/zoe?s=200');
+  });
+
+  it('keep at most MAX_ENTRIES addresses per account', async () => {
+    setKnownPlugins([plugin('gravatar')]);
+    avatarHooks.onAvatarResolve.register('gravatar', (async (_: unknown, { email }: { email: string }) => `https://g.example/${email}`) as never);
+    await wait(400);
+    const emails = Array.from({ length: MAX_ENTRIES + 5 }, (_, i) => `p${i}@corp.example.net`);
+    const { unmount } = render(<div>{emails.map((e) => <Avatar key={e} email={e} />)}</div>);
+    await wait(100);
+    unmount();
+    expect(pluginAvatarFor('acc-1', emails[0])).toBeNull();
+    expect(pluginAvatarFor('acc-1', emails[MAX_ENTRIES + 4])).toBe(`https://g.example/${emails[MAX_ENTRIES + 4]}`);
+  });
+});

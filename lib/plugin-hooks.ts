@@ -5,6 +5,7 @@ import type { CalendarEventFormView } from './plugin-types';
 import { DEFAULT_TIMEOUT_MS, HookBus } from './plugin-hook-bus';
 import { rowBadgeHandlersChanged } from './plugin-sandbox/row-badges';
 import { senderHandlersChanged } from './plugin-sandbox/sender-resolve';
+import { avatarHandlersChanged } from './plugin-sandbox/avatar-resolve';
 import { linkChecksChanged } from './link-check-changes';
 import { bumpSurfaceSignal } from './plugin-sandbox/surface-signals';
 
@@ -538,8 +539,10 @@ export const sidebarAppHooks = {
 // §7.21 Avatar Hooks
 // Transform hook: handlers receive (currentUrl: string | null, context: { email: string; name?: string })
 // and return a URL string to use as the avatar, or undefined/null to pass through to the next handler.
+// The answers are kept per address (plugin-sandbox/avatar-resolve.ts), which
+// asks again when handlers come or go.
 export const avatarHooks = {
-  onAvatarResolve: new HookBus(),
+  onAvatarResolve: new HookBus(undefined, { onChange: () => avatarHandlersChanged(avatarHooks.onAvatarResolve.pluginIds()) }),
   // Transform hook (#633): handlers receive (current: { name, email } | null,
   // { email: EmailSummary }) and return the sender to show for the message
   // instead of its From, or undefined/null to pass through. Display only.
