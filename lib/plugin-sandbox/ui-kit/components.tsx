@@ -870,16 +870,16 @@ export function Stack({ gap = 3, children, className }: { gap?: Gap; className?:
 }
 
 /** Children side by side. */
-export function Row({ gap = 2, wrap = true, justify = 'start', align = 'center', grow = false, fill = false, children, className }: {
+export function Row({ gap = 2, wrap = true, justify = 'start', align, grow = false, fill = false, children, className }: {
   gap?: Gap; wrap?: boolean; justify?: 'start' | 'end' | 'between'; align?: 'start' | 'center' | 'baseline'; grow?: boolean;
-  /** Children share the width equally, e.g. two Fields side by side; they wrap below 12rem each. */
+  /** Children share the width equally, e.g. two Fields side by side; they wrap below 12rem each, and line up at the top. */
   fill?: boolean; className?: string;
 } & Children) {
   return (
     <div className={cn(
       'bk flex min-w-0', GAP[gap], wrap && 'flex-wrap', grow && 'flex-1', fill && '[&>*]:flex-1 [&>*]:min-w-[12rem]',
       { start: 'justify-start', end: 'justify-end', between: 'justify-between' }[justify],
-      { start: 'items-start', center: 'items-center', baseline: 'items-baseline' }[align],
+      { start: 'items-start', center: 'items-center', baseline: 'items-baseline' }[align ?? (fill ? 'start' : 'center')],
       className,
     )}>
       {children}

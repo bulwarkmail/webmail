@@ -54,7 +54,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const b = this.tagName === 'IFRAME' || this.matches('[data-plugin-iframe-slot]') ? { left: 0, top: 0, right: 900, bottom: 40 }
-      : this.matches('[role="menu"]') ? { left: 0, top: 0, right: 200, bottom: 160 } : { left: 0, top: 0, right: 0, bottom: 0 };
+      : this.matches('[role="menu"]') ? { left: 0, top: 0, right: 200, bottom: 400 } : { left: 0, top: 0, right: 0, bottom: 0 };
     return { ...b, x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top, toJSON: () => b } as DOMRect;
   });
 });
@@ -94,6 +94,8 @@ describe('a kit Menu drawn by the host', () => {
     expect(m.querySelector('[role="separator"]')).not.toBeNull();
     // Lined up with the trigger's end edge, inside the frame's part of the window.
     expect(m.style.visibility).toBe('visible');
+    // As tall as its rows, not capped at a Combobox list's 240 px.
+    expect(parseFloat(m.style.maxHeight)).toBeGreaterThanOrEqual(400);
     expect(parseFloat(m.style.left)).toBeLessThanOrEqual(RECT.left + RECT.width);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Newest first' })));
   });

@@ -110,6 +110,18 @@ describe('touch targets', () => {
   });
 });
 
+describe('Row', () => {
+  it('lines fields up at the top when they share a row, so a hint or an error under one doesn\'t move the other', () => {
+    const { container } = render(<>
+      <kit.Row fill><kit.Field label="A" error="Wrong"><kit.Input /></kit.Field><kit.Field label="B"><kit.Input /></kit.Field></kit.Row>
+      <kit.Row><kit.Button>X</kit.Button></kit.Row>
+    </>);
+    const [fill, plain] = Array.from(container.children) as HTMLElement[];
+    expect(fill.className).toContain('items-start');
+    expect(plain.className).toContain('items-center');
+  });
+});
+
 describe('density', () => {
   it('sizes list rows from the density and the touch row height, not a fixed 40 px', () => {
     render(<>

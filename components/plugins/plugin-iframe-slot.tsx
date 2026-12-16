@@ -322,8 +322,8 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
   dropdownStateRef.current = floatingDropdown;
   // The kit's Menu, drawn by the host (plugin-floating-menu.tsx), and where it may go.
   const [floatingMenu, setFloatingMenu] = useState<FloatingMenuState | null>(null);
-  const placeMenu = useMemo(() => (anchor: FloatingDropdownRect, rows: number) =>
-    placeForFrame(wrapperRef.current, { rect: anchor, options: Array.from({ length: rows }, (_, i) => ({ value: String(i), label: '' })) }), []);
+  const placeMenu = useMemo(() => (anchor: FloatingDropdownRect, rows: number, height: number) =>
+    placeForFrame(wrapperRef.current, { rect: anchor, options: Array.from({ length: rows }, (_, i) => ({ value: String(i), label: '' })) }, Math.min(height, MENU_MAX_HEIGHT)), []);
   // Bumped when an open list has to move (what it must not cover moved).
   const [, setPlacementTick] = useState(0);
   // Whether the user is in the frame. When the focus leaves it, its list closes.
@@ -756,6 +756,8 @@ export interface DropdownPlacement {
 }
 
 export const DROPDOWN_MAX_HEIGHT = 240;
+/** A kit Menu is as tall as its rows, up to this; past it, it scrolls. */
+const MENU_MAX_HEIGHT = 480;
 /** Room for the row naming the plugin and one option; with less the list doesn't open. */
 export const DROPDOWN_MIN_HEIGHT = 64;
 /** The list's border, padding and the row naming the plugin. */
@@ -833,7 +835,7 @@ export function placeFloatingDropdown(
   frame: Pick<Box, 'left' | 'top'>,
   area: Box,
   viewport: { width: number; height: number },
-  limits: { avoid?: Box[]; top?: number; minHeight?: number } = {},
+  limits: { avoid?: Box[]; top?: number; minHeight?: number; maxHeight?: number } = {},
 ): DropdownPlacement | null {
   if (area.right - area.left <= 0 || area.bottom - area.top <= 0) return null;
   const anchorTop = within(frame.top + anchor.top, area.top, area.bottom);
@@ -854,8 +856,8 @@ export function placeFloatingDropdown(
     const upBottom = anchorTop - DROPDOWN_GAP;
     let upStart = Math.max(DROPDOWN_EDGE, limits.top ?? DROPDOWN_EDGE);
     for (const b of blocking) if (b.top < upBottom) upStart = Math.max(upStart, b.bottom + DROPDOWN_GAP);
-    const below = Math.min(DROPDOWN_MAX_HEIGHT, downEnd - downTop);
-    const above = Math.min(DROPDOWN_MAX_HEIGHT, upBottom - upStart);
+    const below = Math.min(limits.maxHeight ?? DROPDOWN_MAX_HEIGHT, downEnd - downTop);
+    const above = Math.min(limits.maxHeight ?? DROPDOWN_MAX_HEIGHT, upBottom - upStart);
     const upward = below < 200 && above > below;
     const maxHeight = upward ? above : below;
     return upward
@@ -887,7 +889,7 @@ export function placeFloatingDropdown(
  * isn't drawn or shows nowhere, or no place keeps clear of the parts the list
  * must not cover with room for two options.
  */
-function placeForFrame(wrapperEl: HTMLElement | null, dropdown: Pick<FloatingDropdownState, 'rect' | 'options'>): DropdownPlacement | null {
+function placeForFrame(wrapperEl: HTMLElement | null, dropdown: Pick<FloatingDropdownState, 'rect' | 'options'>, maxHeight?: number): DropdownPlacement | null {
   if (typeof window === 'undefined') return null;
   const iframe = wrapperEl?.querySelector('iframe') ?? wrapperEl;
   if (!iframe || !isDrawn(iframe)) return null;
@@ -911,6 +913,7 @@ function placeForFrame(wrapperEl: HTMLElement | null, dropdown: Pick<FloatingDro
         .filter((el) => !behindBackdrop || !!layer?.contains(el))
         .map(boxOf),
       minHeight: minListHeight(dropdown.options.length),
+      ...(maxHeight ? { maxHeight: Math.max(maxHeight, DROPDOWN_MAX_HEIGHT) } : {}),
       ...(layer ? { top: area.top } : {}),
     },
   );

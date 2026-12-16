@@ -35,7 +35,7 @@ export interface FloatingMenuState {
 }
 
 /** Where a list for the frame may go (plugin-iframe-slot.tsx placeForFrame), or null. */
-export type PlaceForFrame = (anchor: FloatingDropdownRect, rows: number) => { left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null;
+export type PlaceForFrame = (anchor: FloatingDropdownRect, rows: number, height: number) => { left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null;
 
 /** Below this window width the menu is a sheet from the bottom (the app's phone layout, globals.css `desk`). */
 export const MENU_SHEET_BELOW = 600;
@@ -66,11 +66,14 @@ export function PluginFloatingMenu({ menu, pluginName, layer, place, onSelect, o
     if (sheet) return;
     const node = ref.current;
     if (!node) return;
-    const width = Math.ceil(node.getBoundingClientRect().width);
+    const measured = node.getBoundingClientRect();
+    const width = Math.ceil(measured.width);
+    // Its full height, also when an earlier placement capped it.
+    const height = Math.ceil(Math.max(measured.height, node.scrollHeight));
     const rtl = getComputedStyle(node).direction === 'rtl';
     const atEnd = (menu.align === 'end') !== rtl;
     const anchor: FloatingDropdownRect = { ...menu.rect, left: atEnd ? menu.rect.left + menu.rect.width - width : menu.rect.left, width };
-    const placed = place(anchor, menu.items.filter((i) => i.kind !== 'separator').length);
+    const placed = place(anchor, menu.items.filter((i) => i.kind !== 'separator').length, height);
     if (!placed) {
       dismissRef.current(false);
       return;
