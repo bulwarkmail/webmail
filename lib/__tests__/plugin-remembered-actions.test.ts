@@ -16,7 +16,10 @@ import {
   setActionDispatcher,
   setPluginActions,
   settleRememberedActions,
+  settleRememberedActionsOf,
+  showRememberedActionsOf,
 } from '../plugin-sandbox/actions';
+import type { InstalledPlugin } from '../plugin-types';
 import { ACTIONS_PREFIX, forgetHostKeysOf } from '../plugin-sandbox/host-keys';
 
 const dispatch = vi.fn().mockResolvedValue(undefined);
@@ -126,6 +129,36 @@ describe('remembered actions', () => {
 
     expect(labels('reader-actions')).toEqual([]);
     expect(labels('not-a-surface')).toEqual([]);
+  });
+});
+
+describe('remembered actions on the first render', () => {
+  const plugin = (over: Partial<InstalledPlugin>) => ({ id: 'tasks', name: 'Tasks', enabled: true, status: 'installed', bundleHash: '"H1"', ...over }) as InstalledPlugin;
+
+  it('are drawn when the plugin list is read from storage, before the bundle loads', async () => {
+    await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Make task' }]);
+
+    showRememberedActionsOf([plugin({})]);
+
+    expect(labels('reader-actions')).toEqual(['Make task']);
+  });
+
+  it('are not drawn for a plugin that is off, failed, or has another bundle', async () => {
+    await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Make task' }]);
+    showRememberedActionsOf([plugin({ enabled: false })]);
+    showRememberedActionsOf([plugin({ status: 'error' })]);
+    expect(labels('reader-actions')).toEqual([]);
+    showRememberedActionsOf([plugin({ bundleHash: 'h2' })]);
+    expect(labels('reader-actions')).toEqual([]);
+  });
+
+  it('come down once the plugins have started, for one that is not running', async () => {
+    await firstStart('h1', 'reader-actions', [{ id: 'make', label: 'Make task' }]);
+    showRememberedActionsOf([plugin({})]);
+
+    settleRememberedActionsOf([{ id: 'tasks', status: 'disabled' }]);
+
+    expect(labels('reader-actions')).toEqual([]);
   });
 });
 

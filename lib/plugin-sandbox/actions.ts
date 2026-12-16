@@ -7,6 +7,8 @@ import { slotSpec } from '../plugin-slot-catalog';
 import { isAllowedPluginCombo } from './shortcuts';
 import { MAIL_ACCOUNT_KINDS, type MailAccountKind } from './account-kind';
 import { ACTIONS_PREFIX } from './host-keys';
+import { preloadIcons } from '@/components/icons/named';
+import type { InstalledPlugin } from '../plugin-types';
 
 export interface PluginAction {
   id: string;
@@ -476,6 +478,36 @@ export function settleRememberedActions(pluginId: string): void {
     changed();
   }
   releaseWaiters(pluginId, true);
+}
+
+/** A bundle hash as the server gives it (maybe quoted, any case), as verifyBundle returns it. */
+function normalHash(hash: string | null | undefined): string {
+  return (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
+}
+
+/**
+ * Draws the remembered actions of the plugins that are on, before any of them
+ * starts, for the bundle each is installed with. Called when the plugin list
+ * is read from storage, so the toolbars have them on their first render; the
+ * loader checks the bundle's hash again when the plugin starts.
+ */
+export function showRememberedActionsOf(plugins: readonly InstalledPlugin[]): void {
+  const icons: string[] = [];
+  for (const plugin of plugins) {
+    const hash = normalHash(plugin.bundleHash);
+    if (!plugin.enabled || plugin.status === 'error' || !hash) continue;
+    restoreRememberedActions(plugin.id, plugin.name, hash);
+    for (const actions of registry.get(plugin.id)?.values() ?? []) for (const a of actions) if (a.icon) icons.push(a.icon);
+  }
+  // An icon outside the curated set waits for the whole set: start it now.
+  if (icons.length > 0) void preloadIcons(icons);
+}
+
+/** Once the plugins have started: the remembered actions of one that is not running come down. */
+export function settleRememberedActionsOf(plugins: readonly Pick<InstalledPlugin, 'id' | 'status'>[]): void {
+  for (const plugin of plugins) {
+    if (plugin.status !== 'running' && (rememberedSurfaces.has(plugin.id) || isPluginStarting(plugin.id))) clearPluginActions(plugin.id);
+  }
 }
 
 /** The plugin failed to start: its remembered actions come down and aren't drawn next time. */
