@@ -25,7 +25,7 @@
 // resizing, and when the frame stops showing.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SlotName } from '@/lib/plugin-types';
 import { kitStringFor } from '@/lib/plugin-sandbox/ui-kit/kit-strings';
@@ -38,7 +38,9 @@ import { slotPropsFor } from '@/lib/plugin-sandbox/permissions';
 import { isFillableSlot, isInlineSlot, maxSlotHeight } from '@/lib/plugin-sandbox/slot-layout';
 import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/list-avoid';
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
+import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
 import { useThemeStore } from '@/stores/theme-store';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { ContextMenu, ContextMenuHeader, ContextMenuItem } from '@/components/ui/context-menu';
@@ -75,6 +77,12 @@ interface Props {
    * and it draws no focus ring of its own: the plugin's field draws its own.
    */
   takeFocus?: () => boolean;
+  /**
+   * What else decides the frame's size besides the slot and the layout's
+   * device type (the page of an app-page slot). The host remembers the size
+   * per slot and this, and keeps it for the frame until the frame has drawn.
+   */
+  heightKey?: string;
 }
 
 interface FloatingDropdownState {
@@ -303,8 +311,20 @@ const FOCUS_ARRIVAL_MS = 100;
 /** How often an open list checks that its frame still shows. */
 const FRAME_CHECK_MS = 250;
 
-export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus }: Props) {
+/**
+ * A frame whose first drawing is empty while the host keeps a remembered or
+ * declared height for it (a plugin that renders nothing until its data is
+ * there) keeps that height this long for its content, then takes 0.
+ */
+export const EMPTY_FIRST_PAINT_MS = 1000;
+/** How long a frame's size has to stay the same before the host remembers it. */
+const REMEMBER_AFTER_MS = 400;
+
+export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked = false, minFillHeight, onShownChange, onHeightChange, takeFocus, heightKey }: Props) {
   const fill = fillAsked && isFillableSlot(slot);
+  // The kind of place the frame is in: its size is remembered per kind.
+  const deviceType = useUIStore(pluginDeviceType);
+  const sizeKind = heightKey ? `${deviceType}:${heightKey}` : deviceType;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<SandboxInstance | null>(null);
   const onShownChangeRef = useRef(onShownChange);
@@ -313,8 +333,8 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
   useEffect(() => { onHeightChangeRef.current = onHeightChange; }, [onHeightChange]);
   const takeFocusRef = useRef(takeFocus);
   useEffect(() => { takeFocusRef.current = takeFocus; }, [takeFocus]);
-  const [height, setHeight] = useState<number>(0);
-  const [width, setWidth] = useState<number | undefined>(undefined);
+  // The size the frame reported, once it counts (see onResize below); null until then.
+  const [size, setSize] = useState<RememberedSize | null>(null);
   const [floatingDropdown, setFloatingDropdown] = useState<FloatingDropdownState | null>(null);
   const openDropdownRef = useRef<string | null>(null);
   openDropdownRef.current = floatingDropdown?.id ?? null;
@@ -380,6 +400,25 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     if (show === false) onShownChangeRef.current?.(false);
   }, [show]);
 
+  // The place the frame gets from the first paint until it has drawn: the
+  // size it had the last time here, else the height the plugin declares for
+  // its first run. Only once shouldShow said yes, and never for a frame that
+  // fills its panel.
+  const reserve = useMemo<RememberedSize>(() => {
+    if (show !== true || fill) return { height: 0 };
+    const active = getActivePlugin(pluginId);
+    return rememberedSlotSize(pluginId, active?.bundleHash, slot, sizeKind)
+      ?? { height: active?.slotOffers.find((o) => o.name === slot)?.placeholderHeight ?? 0 };
+  }, [show, fill, pluginId, slot, sizeKind]);
+  const reserveRef = useRef(reserve);
+  reserveRef.current = reserve;
+  const sizeKindRef = useRef(sizeKind);
+  sizeKindRef.current = sizeKind;
+  // A caller that sizes something by the frame (the top banners' share of the window) counts the reserved height.
+  useEffect(() => {
+    if (reserve.height > 0) onHeightChangeRef.current?.(Math.min(reserve.height, maxSlotHeight(slot)));
+  }, [reserve, slot]);
+
   // The latest props, for a frame that starts after they changed.
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -395,6 +434,28 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     const locale = (globalThis as unknown as { __APP_LOCALE__?: string }).__APP_LOCALE__ ?? 'en';
     let live = true;
     let inst: SandboxInstance | null = null;
+    // The reserved height gives way to the frame's own size as soon as the
+    // frame has drawn: at once, taller or shorter, without animation. An
+    // empty first drawing doesn't count while a height is reserved: it keeps
+    // that height for up to EMPTY_FIRST_PAINT_MS, for content that comes
+    // right after; if none comes, the frame takes 0 then.
+    let counts = false;
+    let latest: RememberedSize = { height: 0 };
+    let emptyTimer: ReturnType<typeof setTimeout> | null = null;
+    let rememberTimer: ReturnType<typeof setTimeout> | null = null;
+    const remember = () => {
+      rememberTimer = null;
+      rememberSlotSize(pluginId, active.bundleHash, slot, sizeKindRef.current, latest);
+    };
+    const apply = (next: RememberedSize) => {
+      // With the frame's own height in the same task, so the frame and the
+      // page around it never show a frame between the two.
+      flushSync(() => setSize(next));
+      onHeightChangeRef.current?.(Math.min(next.height, maxSlotHeight(slot)));
+      if (fill) return;
+      if (rememberTimer) clearTimeout(rememberTimer);
+      rememberTimer = setTimeout(remember, REMEMBER_AFTER_MS);
+    };
     void loadHostBridge().then(({ createSlotInstance }) => {
       if (!live) return;
       const created = createSlotInstance({
@@ -408,12 +469,26 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
         fill,
         hostContainer,
         onResize: (h, w) => {
+          if (!live) return;
           // Where the focus is, before the frame takes its new size: a frame
           // that took the focus while it showed nothing doesn't count as shown.
           focusRef.current?.observe();
-          setHeight(h);
-          if (w !== undefined) setWidth(w);
-          onHeightChangeRef.current?.(Math.min(h, maxSlotHeight(slot)));
+          latest = w !== undefined ? { height: h, width: w } : { height: h };
+          if (!counts) {
+            if (h === 0 && reserveRef.current.height > 0) {
+              emptyTimer ??= setTimeout(() => {
+                emptyTimer = null;
+                if (!live || counts) return;
+                counts = true;
+                apply(latest);
+              }, EMPTY_FIRST_PAINT_MS);
+              return;
+            }
+            counts = true;
+            if (emptyTimer) clearTimeout(emptyTimer);
+            emptyTimer = null;
+          }
+          apply(latest);
         },
         onFloatingDropdown: (msg) => {
           // A kit Menu: drawn on the same terms as a list, while the user is in the frame.
@@ -516,6 +591,12 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
     });
     return () => {
       live = false;
+      if (emptyTimer) clearTimeout(emptyTimer);
+      if (rememberTimer) {
+        clearTimeout(rememberTimer);
+        remember();
+      }
+      setSize(null);
       if (pendingOpenRef.current) clearTimeout(pendingOpenRef.current.timer);
       pendingOpenRef.current = null;
       try { inst?.destroy(); } catch { /* ignore */ }
@@ -593,6 +674,9 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
   }, [resolvedTheme, activeThemeId]);
 
   if (show !== true) return null;
+  // The frame's own size once it counts, the reserved one until then.
+  const height = size?.height ?? reserve.height;
+  const width = size ? size.width : reserve.width;
   const wrapper = (
     <div
       ref={wrapperRef}
@@ -604,7 +688,7 @@ export function PluginIframeSlot({ pluginId, slot, extraProps, fill: fillAsked =
       // focus would vanish. Not visibility: hidden, because the browser stops
       // rendering an isolated frame then, and only its rendering reports a height.
       // A dialog's frame is the dialog's content, and takes the focus as it starts.
-      inert={!fill && height === 0 && !takeFocus}
+      inert={!fill && (size?.height ?? 0) === 0 && !takeFocus}
       data-plugin-iframe-slot={`${pluginId}:${slot}`}
       data-plugin-iframe-fill={fill || undefined}
       // Another plugin's list never lies over a banner in the reader.

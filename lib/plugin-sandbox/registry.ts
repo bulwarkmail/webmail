@@ -18,12 +18,19 @@ export interface SlotOffer {
   fill?: boolean;
   /** The panel starts folded until the user or the plugin opens it (panel slots only). */
   startFolded?: boolean;
+  /**
+   * The height the host keeps for the frame until it has drawn, when it has
+   * never been drawn on this device (`slots[name].placeholderHeight`).
+   */
+  placeholderHeight?: number;
 }
 
 export interface ActivePlugin {
   plugin: InstalledPlugin;
   /** Verified bundle source. Reused when spinning up slot iframes. */
   code: string;
+  /** SHA-256 of `code`: what the host remembers about the plugin's frames is kept per bundle. */
+  bundleHash?: string;
   /** For a privileged frame on the plugin origin (protocol.ts). */
   codeSignatures?: BundleSignature[];
   /** Resolved execution tier. Slot iframes must use the SAME tier as the

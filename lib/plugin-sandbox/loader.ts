@@ -27,7 +27,8 @@ import { register as registerActive, deregister as deregisterActive, all as allA
 import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
-import { isFillableSlot } from './slot-layout';
+import { clampSlotHeight, isFillableSlot, isInlineSlot } from './slot-layout';
+import { forgetSlotHeights } from './slot-heights';
 import { clearPluginActions, setActionDispatcher } from './actions';
 import { clearPluginCheckers, setCheckerDispatcher } from './checkers';
 import { clearDayLabels } from './day-labels';
@@ -184,9 +185,10 @@ function writeSlotOffers(pluginId: string, hash: string, slots: InitDoneInfo['sl
   }
 }
 
-/** Forget a plugin's remembered slots (it was removed). */
+/** Forget a plugin's remembered slots and their heights (it was removed). */
 export function forgetSlotOffers(pluginId: string): void {
   try { localStorage.removeItem(SLOT_CACHE_PREFIX + pluginId); } catch { /* ignore */ }
+  forgetSlotHeights(pluginId);
 }
 
 /**
@@ -214,12 +216,15 @@ function permittedOffers(plugin: InstalledPlugin, slots: InitDoneInfo['slots'], 
     if (offer.fill === true && !fill && warn) {
       console.warn(`[plugin-sandbox] Plugin "${plugin.id}": slot "${offer.name}" can't fill its panel; it grows with its content`);
     }
+    // A frame that fills its panel has the panel's height; elsewhere at most the slot's limit.
+    const placeholder = fill || isInlineSlot(offer.name) ? null : clampSlotHeight(offer.placeholderHeight, offer.name);
     out.push({
       name: offer.name,
       order: typeof offer.order === 'number' && Number.isFinite(offer.order) ? offer.order : 100,
       hasShouldShow: offer.hasShouldShow === true,
       ...(fill ? { fill: true } : {}),
       ...(offer.startFolded === true ? { startFolded: true } : {}),
+      ...(placeholder ? { placeholderHeight: placeholder } : {}),
     });
   }
   return out;
@@ -347,7 +352,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
-      registerActive({ plugin, code, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
+      registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
     }
 
     // Wait for the background runtime to evaluate the bundle, register hooks,
@@ -424,6 +429,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     registerActive({
       plugin,
       code,
+      bundleHash: hash,
       codeSignatures,
       tier,
       background: bg,

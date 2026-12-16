@@ -50,7 +50,7 @@ import { EncryptionAtRestConfig, PublicKeyInput } from '@/stores/account-securit
 // ─── Module-scope state ──────────────────────────────────────
 
 interface PluginExports {
-  slots?: Record<string, { component: React.ComponentType<Record<string, unknown>>; shouldShow?: (ctx: unknown) => boolean; order?: number; fill?: boolean; startFolded?: boolean }>;
+  slots?: Record<string, { component: React.ComponentType<Record<string, unknown>>; shouldShow?: (ctx: unknown) => boolean; order?: number; fill?: boolean; startFolded?: boolean; placeholderHeight?: number }>;
   hooks?: Record<string, (...args: unknown[]) => unknown>;
   /**
    * Keyboard shortcut bindings. Each entry's `handler` is registered as a
@@ -1619,7 +1619,7 @@ async function bootBackground(payload: BackgroundInit): Promise<void> {
   }
 
   // Enumerate slot offers.
-  const slotInfo: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean }> = [];
+  const slotInfo: Array<{ name: SlotName; hasShouldShow: boolean; order: number; fill?: boolean; startFolded?: boolean; placeholderHeight?: number }> = [];
   const slots = exports.slots ?? {};
   for (const [name, def] of Object.entries(slots)) {
     if (def && typeof def.component === 'function') {
@@ -1631,6 +1631,8 @@ async function bootBackground(payload: BackgroundInit): Promise<void> {
         ...(def.fill === true && isFillableSlot(name) ? { fill: true } : {}),
         // A panel the user opens when they want it (a chat), not on every message.
         ...(def.startFolded === true && isFillableSlot(name) ? { startFolded: true } : {}),
+        // The height the host keeps for the frame the first time it is drawn (the host clamps it).
+        ...(typeof def.placeholderHeight === 'number' && Number.isFinite(def.placeholderHeight) && def.placeholderHeight > 0 ? { placeholderHeight: def.placeholderHeight } : {}),
       });
     }
   }
@@ -1738,21 +1740,29 @@ async function bootSlot(payload: SlotInit): Promise<void> {
         hostFeatureListeners.delete(bump);
       };
     }, []);
+    // The size the host gets: sent on the first commit, then on every change.
+    const report = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      const h = Math.ceil(rect.height);
+      const w = inline ? Math.ceil(rect.width) : undefined;
+      if (h === lastHeight && (w === undefined || w === lastWidth)) return;
+      lastHeight = h;
+      if (w !== undefined) lastWidth = w;
+      sendToHost({ type: 'slot-resize', height: h, ...(w !== undefined ? { width: w } : {}) });
+    };
+    // The host shows the frame on init-done. It goes out once the first
+    // render is on the page, with its size just before it, so the first
+    // thing the user sees of the frame is the slot as drawn, at its height.
+    React.useLayoutEffect(() => {
+      if (started) return;
+      started = true;
+      if (wrapRef.current && !fill) report(wrapRef.current);
+      sendToHost({ type: 'init-done', hooks: [], slots: [], shortcuts: [] });
+    }, []);
     React.useEffect(() => {
       if (!wrapRef.current || fill) return;
       const el = wrapRef.current;
-      let lastHeight = -1;
-      let lastWidth = -1;
-      const ro = new ResizeObserver(() => {
-        const rect = el.getBoundingClientRect();
-        const h = Math.ceil(rect.height);
-        const w = inline ? Math.ceil(rect.width) : undefined;
-        if (h !== lastHeight || (w !== undefined && w !== lastWidth)) {
-          lastHeight = h;
-          if (w !== undefined) lastWidth = w;
-          sendToHost({ type: 'slot-resize', height: h, ...(w !== undefined ? { width: w } : {}) });
-        }
-      });
+      const ro = new ResizeObserver(() => report(el));
       ro.observe(el);
       return () => ro.disconnect();
     }, []);
@@ -1766,10 +1776,12 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       React.createElement(SlotPropsContext.Provider, { value: props }, React.createElement(Component, props)));
   };
 
+  let started = false;
+  let lastHeight = -1;
+  let lastWidth = -1;
   const reactRoot = renderer.ReactDOM.createRoot(rootEl);
-  reactRoot.render(React.createElement(SlotShell));
   window.addEventListener('keydown', frameEscapeListener(() => sendToHost({ type: 'frame-escape' })));
-  sendToHost({ type: 'init-done', hooks: [], slots: [], shortcuts: [] });
+  reactRoot.render(React.createElement(SlotShell));
 }
 
 // Populated by bootSlot - receives `props-update` messages.

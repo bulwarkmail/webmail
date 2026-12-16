@@ -37,7 +37,8 @@ vi.mock('../plugin-sandbox/shortcuts', () => ({
   registerShortcuts: (...args: unknown[]) => mocks.registerShortcuts(...args),
 }));
 
-import { loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor, setSandboxLocale } from '../plugin-sandbox/loader';
+import { forgetSlotOffers, loadSandboxedPlugin, unloadSandboxedPlugin, setSandboxStoreAccessor, setSandboxLocale } from '../plugin-sandbox/loader';
+import { rememberSlotSize } from '../plugin-sandbox/slot-heights';
 import { get as getActive, offersForSlot } from '../plugin-sandbox/registry';
 
 const CODE = 'export default { activate() {} }';
@@ -574,5 +575,33 @@ describe('slots remembered from the last start', () => {
     fail(new Error('sandbox destroyed'));
     await load;
     expect(lastStatus()).toMatchObject({ status: 'disabled' });
+  });
+});
+
+describe('frame heights', () => {
+  const perms = { permissions: ['ui:email-banner', 'ui:side-panel'], grantedPermissions: ['ui:email-banner', 'ui:side-panel'] } as Partial<InstalledPlugin>;
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.getCode.mockResolvedValue(CODE);
+  });
+
+  it('keeps the height a plugin declares for the first run of a slot, within the limit of the slot, with the bundle it came from', async () => {
+    mocks.createBackgroundInstance.mockImplementation(() => ({ ...fakeBackground(), initPromise: Promise.resolve({ hooks: [], shortcuts: [], slots: [
+      { name: 'email-banner', hasShouldShow: false, order: 100, placeholderHeight: 9000 },
+      { name: 'side-panel', hasShouldShow: false, order: 100, fill: true, placeholderHeight: 300 },
+    ] }) }));
+    await loadSandboxedPlugin(plugin(perms));
+    const entry = getActive('managed-plugin')!;
+    expect(entry.bundleHash).toBe(HASH);
+    expect(entry.slotOffers.find((o) => o.name === 'email-banner')?.placeholderHeight).toBe(400);
+    // A frame that fills its panel has the panel's height.
+    expect(entry.slotOffers.find((o) => o.name === 'side-panel')?.placeholderHeight).toBeUndefined();
+    unloadSandboxedPlugin('managed-plugin');
+  });
+
+  it('forgets the remembered heights with the remembered slots when the plugin is removed', () => {
+    rememberSlotSize('managed-plugin', HASH, 'email-banner', 'desktop', { height: 40 });
+    forgetSlotOffers('managed-plugin');
+    expect(localStorage.getItem('plugin-slot-heights:managed-plugin')).toBeNull();
   });
 });
