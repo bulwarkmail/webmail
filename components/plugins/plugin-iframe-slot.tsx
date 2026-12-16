@@ -562,6 +562,11 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       },
       onResize: (h, w) => {
         if (!live) return;
+        // Hidden by the page around it (a toolbar that put it into More):
+        // the frame lays out at no width and reports sizes that mean
+        // nothing. Measured at those, the toolbar found room again and
+        // showed it, and hid it again.
+        if (hiddenByAncestor(wrapperRef.current)) return;
         // Where the focus is, before the frame takes its new size: a frame
         // that took the focus while it showed nothing doesn't count as shown.
         focusRef.current?.observe();
@@ -1030,6 +1035,14 @@ export function PluginSlotFailure({ pluginId, slot, roomy, onRetry }: { pluginId
       </button>
     </div>
   );
+}
+
+/** Whether an ancestor of the slot's place is taken out of the layout with an inline display: none. */
+function hiddenByAncestor(el: HTMLElement | null): boolean {
+  for (let n = el?.parentElement ?? null; n; n = n.parentElement) {
+    if (n.style.display === 'none') return true;
+  }
+  return false;
 }
 
 /** Whether a slot shows, when that is known before asking the plugin: no offer, a failed plugin, or no shouldShow. */
