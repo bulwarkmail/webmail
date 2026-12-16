@@ -429,7 +429,12 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
 
   useEffect(() => {
     let live = true;
-    const load = () => { void listConnectedAccounts(pluginId).then((list) => { if (live) setAccounts(list); }); };
+    // Only the latest answer counts: a connect and a disconnect in quick succession read twice.
+    let latest = 0;
+    const load = () => {
+      const mine = ++latest;
+      void listConnectedAccounts(pluginId).then((list) => { if (live && mine === latest) setAccounts(list); });
+    };
     load();
     // The plugin's own Connect on this page, or its Disconnect, changes the list.
     const off = subscribeConnectedAccounts((id) => { if (id === pluginId) load(); });
