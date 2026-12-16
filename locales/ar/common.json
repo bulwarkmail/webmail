@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "فتحته الإضافة {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "تجاهل"
+    "dismiss": "تجاهل",
+    "copied": "نُسخ",
+    "copy_failed": "تعذّر النسخ إلى الحافظة. حاول مرة أخرى."
   },
   "command_palette": {
     "title": "لوحة الأوامر",

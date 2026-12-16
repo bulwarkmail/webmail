@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Aperto dal plugin {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Ignora"
+    "dismiss": "Ignora",
+    "copied": "Copiato",
+    "copy_failed": "Impossibile copiare negli appunti. Riprova."
   },
   "command_palette": {
     "title": "Tavolozza comandi",

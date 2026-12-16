@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "由外掛程式 {name} 開啟"
   },
   "plugin_data_surfaces": {
-    "dismiss": "關閉"
+    "dismiss": "關閉",
+    "copied": "已複製",
+    "copy_failed": "無法複製到剪貼簿。請再試一次。"
   },
   "command_palette": {
     "title": "命令面板",

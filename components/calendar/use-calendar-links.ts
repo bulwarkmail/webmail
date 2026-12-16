@@ -13,6 +13,7 @@ import type { ParsedWebcal } from "@/lib/protocol-handlers/webcal";
 import { appPath, buildCalendarPath, calendarEventLinkState, parseCalendarPath, type CalendarDeepLink } from "@/lib/deep-links";
 import { consumePendingDeepLinkEntry, subscribePendingDeepLink } from "@/lib/deep-link-handoff";
 import { useDeepLinkUrl } from "@/hooks/use-deep-link-url";
+import { onOpenEvent } from "@/lib/plugin-sandbox/open-event";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData, useCalendarIdentity } from "@/components/calendar/use-calendar-data";
@@ -119,6 +120,12 @@ export function useCalendarLinks(
   // This app is the one on screen: in the Pro shell its focused tab, outside
   // it the page (and not the standard page the Pro shell is taking over).
   const inFront = isEmbedded ? isFocusedProTab : !proInterfaceActive;
+  // A plugin's api.ui.openEvent opens the event here, as its link would,
+  // while this calendar is the one in front.
+  useEffect(() => {
+    if (!inFront || tasksSurface) return;
+    return onOpenEvent(({ id, accountId }) => applyCalendarDeepLinkRef.current({ kind: 'event', id, accountId }));
+  }, [inFront, tasksSurface]);
   // The phone's full-screen task editor: Tab stays in it and the focus goes
   // back to the button that opened it. Escape is the editor's own (it asks
   // about unsaved changes).

@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Otvorené doplnkom {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Zavrieť"
+    "dismiss": "Zavrieť",
+    "copied": "Skopírované",
+    "copy_failed": "Do schránky sa nepodarilo kopírovať. Skúste to znova."
   },
   "command_palette": {
     "title": "Paleta príkazov",

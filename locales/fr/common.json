@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Ouvert par le plugin {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Ignorer"
+    "dismiss": "Ignorer",
+    "copied": "Copié",
+    "copy_failed": "Impossible de copier dans le presse-papiers. Réessayez."
   },
   "command_palette": {
     "title": "Palette de commandes",

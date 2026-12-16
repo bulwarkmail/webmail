@@ -31,6 +31,8 @@ import { requestPanel } from './panel-requests';
 import { requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
 import { requestOpenEmail } from './open-email';
+import { requestOpenEvent } from './open-event';
+import { doCopyText } from './copy-text';
 import { doUiPrint } from './host-api-print';
 import { doUiOpenFile } from './host-api-file-viewer';
 import { doNotificationsShow } from './host-api-notify';
@@ -423,6 +425,10 @@ export const UI_METHODS: ApiMethods = {
   'ui.openCalendar': { permission: null, run: (plugin, args) => requestCalendarView(plugin, args[0]) },
   // Opening a message shows its content, as reading it does.
   'ui.openEmail': { permission: 'email:read', run: (plugin, args) => requestOpenEmail(plugin, args[0]) },
+  // One of the user's events, in the calendar (in place, or the tab moves to its link).
+  'ui.openEvent': { permission: 'calendar:read', run: (plugin, args) => requestOpenEvent(plugin, args[0]) },
+  // Text on the clipboard right after a click or key press, with the app's "Copied" toast.
+  'ui.copyText': { permission: null, run: (plugin, args) => doCopyText(plugin, args[0]) },
   'ui.setSectionTitle': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSectionTitle(plugin.id, args[0]); } },
   // The button and header of the plugin's side-panel slot beside the mail.
   'ui.setSidePanel': { permission: 'ui:sidebar-widget', run: (plugin, args) => { setSidePanel(plugin.id, args[0]); } },

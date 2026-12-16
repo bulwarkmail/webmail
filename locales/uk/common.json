@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Відкрито плагіном {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Сховати"
+    "dismiss": "Сховати",
+    "copied": "Скопійовано",
+    "copy_failed": "Не вдалося скопіювати в буфер обміну. Спробуйте ще раз."
   },
   "command_palette": {
     "title": "Палітра команд",

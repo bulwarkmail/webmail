@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Atvēra spraudnis {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Aizvērt"
+    "dismiss": "Aizvērt",
+    "copied": "Nokopēts",
+    "copy_failed": "Neizdevās kopēt starpliktuvē. Mēģiniet vēlreiz."
   },
   "command_palette": {
     "title": "Komandu palete",

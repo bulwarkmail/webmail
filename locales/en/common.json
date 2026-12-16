@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Opened by the plugin {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "copied": "Copied",
+    "copy_failed": "Couldn't copy to the clipboard. Try again."
   },
   "command_palette": {
     "title": "Command palette",

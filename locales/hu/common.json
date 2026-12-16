@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "A(z) {name} bővítmény nyitotta meg"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Elvetés"
+    "dismiss": "Elvetés",
+    "copied": "Másolva",
+    "copy_failed": "Nem sikerült a vágólapra másolni. Próbálja újra."
   },
   "command_palette": {
     "title": "Parancspaletta",

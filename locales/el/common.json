@@ -7694,7 +7694,9 @@
     "opened_by_plugin": "Άνοιξε από το πρόσθετο {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Απόρριψη"
+    "dismiss": "Απόρριψη",
+    "copied": "Αντιγράφηκε",
+    "copy_failed": "Δεν ήταν δυνατή η αντιγραφή στο πρόχειρο. Δοκιμάστε ξανά."
   },
   "command_palette": {
     "title": "Παλέτα εντολών",

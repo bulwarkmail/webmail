@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "플러그인 {name}이(가) 열었습니다"
   },
   "plugin_data_surfaces": {
-    "dismiss": "닫기"
+    "dismiss": "닫기",
+    "copied": "복사됨",
+    "copy_failed": "클립보드에 복사하지 못했습니다. 다시 시도하세요."
   },
   "command_palette": {
     "title": "명령 팔레트",

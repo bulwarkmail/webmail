@@ -7697,7 +7697,9 @@
     "opened_by_plugin": "Öppnad av insticksprogrammet {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Stäng"
+    "dismiss": "Stäng",
+    "copied": "Kopierat",
+    "copy_failed": "Det gick inte att kopiera till urklipp. Försök igen."
   },
   "command_palette": {
     "title": "Kommandopalett",

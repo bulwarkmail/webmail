@@ -1257,6 +1257,22 @@ function buildCoreApi(manifest: PluginManifest) {
       openEmail: (email: { id: string; accountId?: string }) =>
         callApi('ui.openEmail', [email]) as Promise<void>,
       /**
+       * Opens one of the user's calendar events (an id from calendar.getEvents),
+       * as a click on it in the calendar does: in place when the calendar is
+       * on screen, else the tab moves to the event. `accountId` names the
+       * JMAP account holding it (a shared calendar). Resolves to false when
+       * the app could not take it yet. Needs calendar:read; at most 10 a minute.
+       */
+      openEvent: (event: string | { id: string; accountId?: string }) =>
+        callApi('ui.openEvent', [event]) as Promise<boolean>,
+      /**
+       * Puts text on the clipboard and shows the app's "Copied" toast, for
+       * a Copy button: only right after the user clicked or pressed a key
+       * (rejects otherwise). Resolves to false when the browser refused (the
+       * toast says so). At most 100,000 characters, 20 a minute.
+       */
+      copyText: (text: string) => callApi('ui.copyText', [text]) as Promise<boolean>,
+      /**
        * The header of this plugin's sidebar section (the host draws it like
        * Folders and Tags), e.g. a translated "Upcoming birthdays". null goes
        * back to the plugin's name. At most 40 characters.

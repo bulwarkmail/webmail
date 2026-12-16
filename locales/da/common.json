@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Åbnet af pluginet {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Afvis"
+    "dismiss": "Afvis",
+    "copied": "Kopieret",
+    "copy_failed": "Kunne ikke kopiere til udklipsholderen. Prøv igen."
   },
   "command_palette": {
     "title": "Kommandopalet",

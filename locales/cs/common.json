@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Otevřeno pluginem {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Zavřít"
+    "dismiss": "Zavřít",
+    "copied": "Zkopírováno",
+    "copy_failed": "Do schránky se nepodařilo kopírovat. Zkuste to znovu."
   },
   "command_palette": {
     "title": "Paleta příkazů",

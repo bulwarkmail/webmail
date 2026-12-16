@@ -7683,7 +7683,9 @@
     "opened_by_plugin": "נפתח על ידי התוסף {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "סגירה"
+    "dismiss": "סגירה",
+    "copied": "הועתק",
+    "copy_failed": "לא ניתן להעתיק ללוח. נסו שוב."
   },
   "command_palette": {
     "title": "לוח פקודות",

@@ -7690,7 +7690,9 @@
     "opened_by_plugin": "Opna av plugin {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Lukk"
+    "dismiss": "Lukk",
+    "copied": "Kopiert",
+    "copy_failed": "Kunne ikkje kopiere til utklippstavla. Prøv igjen."
   },
   "command_palette": {
     "title": "Kommando-palett",

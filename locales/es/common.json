@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Abierto por el complemento {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "copied": "Copiado",
+    "copy_failed": "No se pudo copiar al portapapeles. Inténtalo de nuevo."
   },
   "command_palette": {
     "title": "Paleta de comandos",

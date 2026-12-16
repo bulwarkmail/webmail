@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Geöffnet vom Plugin {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Ausblenden"
+    "dismiss": "Ausblenden",
+    "copied": "Kopiert",
+    "copy_failed": "Konnte nicht in die Zwischenablage kopieren. Versuchen Sie es erneut."
   },
   "command_palette": {
     "title": "Befehlspalette",

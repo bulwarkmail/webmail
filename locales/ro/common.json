@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Deschis de pluginul {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Închide"
+    "dismiss": "Închide",
+    "copied": "Copiat",
+    "copy_failed": "Nu s-a putut copia în clipboard. Încercați din nou."
   },
   "command_palette": {
     "title": "Paleta de comenzi",

@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "プラグイン {name} が開きました"
   },
   "plugin_data_surfaces": {
-    "dismiss": "閉じる"
+    "dismiss": "閉じる",
+    "copied": "コピーしました",
+    "copy_failed": "クリップボードにコピーできませんでした。もう一度お試しください。"
   },
   "command_palette": {
     "title": "コマンドパレット",

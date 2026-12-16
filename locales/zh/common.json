@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "由插件 {name} 打开"
   },
   "plugin_data_surfaces": {
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "copied": "已复制",
+    "copy_failed": "无法复制到剪贴板。请重试。"
   },
   "command_palette": {
     "title": "命令面板",

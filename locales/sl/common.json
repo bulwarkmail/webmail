@@ -7696,7 +7696,9 @@
     "opened_by_plugin": "Odprl vtičnik {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Opusti"
+    "dismiss": "Opusti",
+    "copied": "Kopirano",
+    "copy_failed": "Kopiranje v odložišče ni uspelo. Poskusite znova."
   },
   "command_palette": {
     "title": "Paleta ukazov",

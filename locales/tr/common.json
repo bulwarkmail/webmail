@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "{name} eklentisi tarafından açıldı"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Kapat"
+    "dismiss": "Kapat",
+    "copied": "Kopyalandı",
+    "copy_failed": "Panoya kopyalanamadı. Tekrar deneyin."
   },
   "command_palette": {
     "title": "Komut paleti",

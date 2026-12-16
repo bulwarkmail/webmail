@@ -2876,7 +2876,9 @@
     "opened_by_plugin": "เปิดโดยปลั๊กอิน {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "ปิด"
+    "dismiss": "ปิด",
+    "copied": "คัดลอกแล้ว",
+    "copy_failed": "คัดลอกไปยังคลิปบอร์ดไม่ได้ ลองอีกครั้ง"
   },
   "tour": {
     "step_counter": "ขั้นตอนที่ {current} จาก {total}",

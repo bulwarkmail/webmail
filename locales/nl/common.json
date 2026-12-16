@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Geopend door de plug-in {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Sluiten"
+    "dismiss": "Sluiten",
+    "copied": "Gekopieerd",
+    "copy_failed": "Kopiëren naar het klembord is mislukt. Probeer het opnieuw."
   },
   "command_palette": {
     "title": "Opdrachtenpalet",

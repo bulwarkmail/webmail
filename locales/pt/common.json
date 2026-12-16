@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Aberto pelo plugin {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "copied": "Copiado",
+    "copy_failed": "Não foi possível copiar para a área de transferência. Tente novamente."
   },
   "command_palette": {
     "title": "Paleta de comandos",

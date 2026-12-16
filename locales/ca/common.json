@@ -7682,7 +7682,9 @@
     "opened_by_plugin": "Obert pel connector {name}"
   },
   "plugin_data_surfaces": {
-    "dismiss": "Descarta"
+    "dismiss": "Descarta",
+    "copied": "Copiat",
+    "copy_failed": "No s'ha pogut copiar al porta-retalls. Torna-ho a provar."
   },
   "command_palette": {
     "title": "Paleta d'ordres",
