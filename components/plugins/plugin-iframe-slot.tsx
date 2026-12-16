@@ -997,8 +997,12 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
   const name = installed?.name || getActivePlugin(pluginId)?.plugin.name || pluginId;
   const forced = installed?.forceEnabled === true || forcedByPolicy;
   const chipClass = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground';
+  // On a phone the banner keeps the width: the chip is the plugin mark alone,
+  // with the 44 px hit area of a touch screen, and names the plugin in its
+  // menu, also for a plugin the administrator keeps on.
+  const phone = useUIStore(pluginDeviceType) === 'mobile';
 
-  if (forced) {
+  if (forced && !phone) {
     return (
       <span role="note" className={cn(chipClass, 'm-1 flex-shrink-0')} title={t('from_plugin', { name })} aria-label={t('from_plugin', { name })} data-plugin-banner-source="">
         <Puzzle className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
@@ -1009,7 +1013,7 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
   const chip = (
     <>
       <Puzzle className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-      <span className="hidden max-w-[10rem] truncate sm:inline">{name}</span>
+      {!phone && <span className="hidden max-w-[10rem] truncate sm:inline">{name}</span>}
     </>
   );
   return (
@@ -1019,20 +1023,23 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
         onClick={(e) => (open ? menu.closeContextMenu() : menu.openContextMenuFrom(e.currentTarget, null, 'end'))}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t('plugin_menu', { name })}
+        aria-label={forced ? t('from_plugin', { name }) : t('plugin_menu', { name })}
         title={t('from_plugin', { name })}
-        className={cn(chipClass, 'transition-colors duration-150 hover:bg-muted hover:text-foreground', open && 'bg-muted text-foreground')}
+        className={cn(chipClass, phone && TOUCH_HIT_AREA, 'transition-colors duration-150 hover:bg-muted hover:text-foreground', open && 'bg-muted text-foreground')}
+        data-plugin-banner-chip={phone ? 'icon' : 'name'}
       >
         {chip}
       </button>
       <ContextMenu ref={menu.menuRef} isOpen={open} position={menu.contextMenu.position} onClose={menu.closeContextMenu} label={t('plugin_menu', { name })}>
         <ContextMenuHeader>{t('from_plugin', { name })}</ContextMenuHeader>
-        <ContextMenuItem
-          icon={Power}
-          label={t('turn_off', { name })}
-          destructive
-          onClick={() => { menu.closeContextMenu(); disablePlugin(pluginId); }}
-        />
+        {!forced && (
+          <ContextMenuItem
+            icon={Power}
+            label={t('turn_off', { name })}
+            destructive
+            onClick={() => { menu.closeContextMenu(); disablePlugin(pluginId); }}
+          />
+        )}
       </ContextMenu>
     </div>
   );
