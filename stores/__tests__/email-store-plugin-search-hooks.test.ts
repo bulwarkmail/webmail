@@ -102,4 +102,18 @@ describe('onSearchResults', () => {
     expect(client.getSomeEmails).not.toHaveBeenCalled();
     expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m1']);
   });
+
+  it("shows the results without waiting for a slow plugin, and adds its messages when they come", async () => {
+    vi.mocked(client.searchEmails).mockResolvedValue({ emails: [{ id: 'm1' }], hasMore: false, total: 1 } as never);
+    vi.mocked(client.getSomeEmails).mockResolvedValue([{ id: 'm9' }] as never);
+    let answer!: (ids: string[]) => void;
+    emailHooks.onSearchResults.register('test', () => new Promise<string[]>((resolve) => { answer = resolve; }));
+
+    await useEmailStore.getState().searchEmails(client, 'invoice');
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m1']);
+
+    answer(['m9']);
+    await vi.waitFor(() => expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['m1', 'm9']));
+    expect(useEmailStore.getState().totalEmails).toBe(2);
+  });
 });

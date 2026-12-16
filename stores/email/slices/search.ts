@@ -13,7 +13,8 @@ import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts
 import { beginEmailListRequest, dropPageOnSearchEdit } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient, resolveActionMailboxes } from "@/stores/email/routing";
 import { NO_SELECTION } from "@/stores/email/row-patches";
-import { prepareFetchedRows } from "@/stores/email/scheduled";
+import { LIST_HOOK_BUDGET_MS, prepareFetchedRows } from "@/stores/email/scheduled";
+import { emailStoreIfCreated } from "@/stores/email/store-handle";
 import { acrossAccountsSearchOptions, currentSearchScopeDefault, pluginSearchResultIds, transformSearch, withSnippetBatches } from "@/stores/email/search-helpers";
 import { cancelEmailSearch, forgetProvidedSearchResults, highlightWhenSnippetsArrive, startProvidedSearchResults } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -31,6 +32,8 @@ interface SearchPage {
 interface SearchRun {
   controller: AbortController;
   isCurrentSearch: () => boolean;
+  /** The list still shows this search's results (it may be done). */
+  stillShown: () => boolean;
 }
 
 /** Stops the search still running and starts this one's run. */
@@ -44,6 +47,7 @@ function beginSearchRun(searchAbortController: AbortController | null, get: Stor
     controller,
     isCurrentSearch: () => isCurrentView() && !controller.signal.aborted
       && get().searchAbortController === controller,
+    stillShown: () => isCurrentView() && !controller.signal.aborted,
   };
 }
 
@@ -147,10 +151,21 @@ async function finishSearchPage(
   pluginTerms: { query: string; filters: unknown } | null,
   isCurrentSearch: () => boolean,
   get: StoreGet,
+  stillShown: () => boolean,
 ): Promise<SearchPage | undefined> {
   const { page, accountId } = found;
   if (!isCurrentSearch()) return undefined;
-  const extraIds = pluginTerms ? await pluginSearchResultIds(pluginTerms.query, pluginTerms.filters, page.emails) : [];
+  // Plugins adding results get LIST_HOOK_BUDGET_MS before the results show;
+  // what a slower one adds joins them when it comes.
+  const asked = pluginTerms ? pluginSearchResultIds(pluginTerms.query, pluginTerms.filters, page.emails) : null;
+  let extraIds: string[] = [];
+  if (asked) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const inTime = await Promise.race([asked, new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), LIST_HOOK_BUDGET_MS); })]);
+    clearTimeout(timer);
+    if (inTime) extraIds = inTime;
+    else void asked.then((ids) => addLateSearchResults(client, accountId, ids, stillShown, get)).catch(() => {});
+  }
   if (!isCurrentSearch()) return undefined;
   if (extraIds.length > 0) {
     const newEmails = await resolveActionClient(client).getSomeEmails(extraIds, accountId);
@@ -161,6 +176,23 @@ async function finishSearchPage(
   page.emails = await prepareFetchedRows(page.emails, get);
   if (!isCurrentSearch()) return undefined;
   return page;
+}
+
+/** Messages a plugin added to a search after the results were shown: they join the list if it still shows that search. */
+async function addLateSearchResults(client: IJMAPClient, accountId: string | undefined, ids: string[], stillShown: () => boolean, get: StoreGet): Promise<void> {
+  const store = emailStoreIfCreated();
+  if (!store || ids.length === 0 || !stillShown()) return;
+  const shown = new Set(get().emails.map((e) => e.id));
+  const wanted = ids.filter((id) => !shown.has(id));
+  if (wanted.length === 0) return;
+  const found = await resolveActionClient(client).getSomeEmails(wanted, accountId);
+  const rows = await prepareFetchedRows(found, get);
+  if (!stillShown()) return;
+  store.setState((state) => {
+    const have = new Set(state.emails.map((e) => e.id));
+    const added = rows.filter((e) => !have.has(e.id));
+    return added.length === 0 ? state : { emails: [...state.emails, ...added], totalEmails: state.totalEmails + added.length };
+  });
 }
 
 /** What a failed search leaves: no rows, no plugins' results, no search running. */
@@ -202,7 +234,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     })),
 
     searchEmails: async (client, typedQuery) => {
-      const { controller, isCurrentSearch } = beginSearchRun(get().searchAbortController, get);
+      const { controller, isCurrentSearch, stillShown } = beginSearchRun(get().searchAbortController, get);
       // The rows on screen stay, dimmed, until the results land, as on a folder
       // switch, instead of being torn down for a skeleton and rebuilt a round
       // trip later. What the mail view renders from is written only once the
@@ -233,7 +265,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const terms: SearchTerms = { ...search, advanced: false };
         const found = await findSearchPage(client, view, terms, resolveActionMailboxes, isCurrentSearch);
         if (!found) return;
-        const page = await finishSearchPage(client, found, { query: search.query, filters: view.searchFilters }, isCurrentSearch, get);
+        const page = await finishSearchPage(client, found, { query: search.query, filters: view.searchFilters }, isCurrentSearch, get, stillShown);
         if (!page) return;
         set({
           emails: page.emails,
@@ -262,7 +294,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const view = get();
       const { searchQuery: typedQuery, searchFilters: typedFilters, searchMailboxId, isUnifiedView, selectedKeyword } = view;
       const mailboxes = resolveActionMailboxes();
-      const { controller, isCurrentSearch } = beginSearchRun(view.searchAbortController, get);
+      const { controller, isCurrentSearch, stillShown } = beginSearchRun(view.searchAbortController, get);
       // See searchEmails: the rows stay, the loading state follows the request.
       set({ isLoadingMore: false, searchAbortController: controller });
       afterRequestDispatch(() => {
@@ -299,7 +331,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           ? { page: await emailsByIdAcrossAccounts(buildTagViewAccountClients(client), pluginList), accountId: undefined }
           : await findSearchPage(client, view, terms, () => mailboxes, isCurrentSearch);
         if (!found) return;
-        const page = await finishSearchPage(client, found, pluginList ? null : terms, isCurrentSearch, get);
+        const page = await finishSearchPage(client, found, pluginList ? null : terms, isCurrentSearch, get, stillShown);
         if (!page) return;
         set({
           emails: page.emails,

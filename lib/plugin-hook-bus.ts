@@ -374,6 +374,36 @@ export class HookBus<T extends (...args: any[]) => any> {
     }));
   }
 
+  /**
+   * The transform chain for something the user waits for (a list's first
+   * paint): resolves with the chain's result when it is done within
+   * `budgetMs`, else with what the handlers done so far made of it (the
+   * chain keeps its order) and `late`, the whole chain's result to come.
+   * One slow plugin then holds nothing; its change comes when it is ready.
+   */
+  async transformInTime<V>(initial: V, budgetMs: number, ...rest: unknown[]): Promise<{ value: V; late: Promise<V> | null }> {
+    if (this.handlers.length === 0) return { value: initial, late: null };
+    let soFar = initial;
+    let done = false;
+    const chain = (async () => {
+      for (const { pluginId, handler } of this.handlers) {
+        if (pluginErrorTracker.isDisabled(pluginId)) continue;
+        try {
+          const result = await withTimeout(pluginId, handler(soFar, ...rest), this.timeoutMs);
+          if (result !== undefined && result !== false) soFar = result as V;
+        } catch (err) {
+          pluginErrorTracker.record(pluginId, err);
+        }
+      }
+      done = true;
+      return soFar;
+    })();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([chain, new Promise<void>((resolve) => { timer = setTimeout(resolve, budgetMs); })]);
+    clearTimeout(timer);
+    return done ? { value: soFar, late: null } : { value: soFar, late: chain };
+  }
+
   /** Fire handlers as transforms - each receives the output of the previous */
   async transform<V>(initial: V, ...rest: unknown[]): Promise<V> {
     let value = initial;
