@@ -21,7 +21,7 @@ import type { EmailReadView } from '../plugin-types';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { pluginHasPermission } from './permissions';
 import { runPluginAction } from './actions';
-import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
+import { messageAsks, surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { bumpSurfaceSignal, subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
 
 export interface ReaderNoticeAction {
@@ -125,7 +125,7 @@ export function readerMessageKey(emailId: string, accountId?: string | null): st
 const answers = new Map<string, Map<string, PluginReaderNotice[]>>();
 const dismissed = new Set<string>();
 const snapshots = new Map<string, readonly DrawnReaderNotice[]>();
-const inflight = new Set<string>();
+const asks = messageAsks();
 const listeners = new Set<() => void>();
 /** Plugins that gave notices through the API (they count as using the surface). */
 const apiUsers = new Set<string>();
@@ -221,26 +221,21 @@ export function readerNoticesFor(key: string): readonly DrawnReaderNotice[] {
 /**
  * Ask the plugins for one message's notices. Each answer is drawn as it
  * comes; a plugin that throws or runs out of time keeps its last answer.
- * Nothing when no plugin listens or the message is being asked already.
+ * Nothing when no plugin listens. While the message is being asked, the new
+ * ask waits for that one and then goes out with the message as it is then:
+ * on a phone the reader asks first with the list's copy of the message and
+ * again a moment later with its headers and body, which the plugins need.
  */
 export function askReaderNotices(key: string, view: () => EmailReadView): void {
-  if (emailHooks.onReaderNotices.size === 0 || inflight.has(key)) return;
-  inflight.add(key);
-  const asked = emailHooks.onReaderNotices.collect([] as PluginReaderNotice[], { email: view() });
-  let left = asked.length;
-  if (left === 0) inflight.delete(key);
-  for (const { pluginId, answer } of asked) {
-    void answer.then((given) => {
+  if (emailHooks.onReaderNotices.size === 0) return;
+  asks.ask(key, () => emailHooks.onReaderNotices.collect([] as PluginReaderNotice[], { email: view() }).map(({ pluginId, answer }) =>
+    answer.then((given) => {
       if (given && mayDraw(pluginId)) {
         let notices: PluginReaderNotice[] = [];
         try { notices = checkReaderNotices(given.value); } catch { /* not a list: none */ }
         remember(key, pluginId, notices);
       }
-    }).finally(() => {
-      left -= 1;
-      if (left === 0) inflight.delete(key);
-    });
-  }
+    })));
 }
 
 /** `api.ui.setReaderNotices(email, notices)`: replace what the plugin shows for one message. */
@@ -318,6 +313,6 @@ export function resetReaderNotices(): void {
   answers.clear();
   dismissed.clear();
   snapshots.clear();
-  inflight.clear();
+  asks.clear();
   apiUsers.clear();
 }

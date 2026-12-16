@@ -127,16 +127,34 @@ describe('reader notices: asked per message, drawn by the host', () => {
     expect(readerNoticesFor(key)).toHaveLength(0);
   });
 
-  it('asks once per message while an answer is on its way', async () => {
+  it('holds asks while an answer is on its way and then asks once more with the newest view', async () => {
     activate('p1', ['email:read', 'ui:email-banner']);
-    const handler = vi.fn(() => [{ id: 'n', title: 'Hi' }]);
+    const handler = vi.fn((_: unknown, { email: view }: { email: { subject: string } }) => [{ id: 'n', title: view.subject }]);
     const d = emailHooks.onReaderNotices.register('p1', handler);
     const key = readerMessageKey('m1');
     askReaderNotices(key, () => emailToReadView(email));
-    askReaderNotices(key, () => emailToReadView(email));
+    askReaderNotices(key, () => emailToReadView({ ...email, subject: 'second' }));
+    askReaderNotices(key, () => emailToReadView({ ...email, subject: 'third' }));
     await flush();
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(readerNoticesFor(key).map((n) => n.title)).toEqual(['Hi']);
+    await flush();
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(readerNoticesFor(key).map((n) => n.title)).toEqual(['third']);
+    d.dispose();
+  });
+
+  it('shows the notice of a plugin that needs the headers when they come while the first ask runs (phone reader)', async () => {
+    activate('p1', ['email:read', 'ui:email-banner']);
+    // The list's copy has no headers; the plugin answers it after a while.
+    const d = emailHooks.onReaderNotices.register('p1', async (_: unknown, { email: view }: { email: { headers?: Record<string, string> } }) => {
+      await new Promise((r) => setTimeout(r, 20));
+      return view.headers?.Date ? [{ id: 'tz', title: 'Sent at 23:40 their time' }] : [];
+    });
+    const listCopy = { ...email, bodyValues: undefined, textBody: undefined } as unknown as Email;
+    const full = { ...email, headers: { Date: 'Mon, 1 Dec 2026 23:40:00 -0500' } } as unknown as Email;
+    const { rerender } = render(<PluginReaderNotices email={listCopy} />);
+    rerender(<PluginReaderNotices email={full} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+    expect(screen.getByText('Sent at 23:40 their time')).toBeTruthy();
     d.dispose();
   });
 });

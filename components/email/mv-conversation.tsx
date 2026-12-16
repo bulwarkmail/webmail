@@ -34,6 +34,7 @@ import { ImportanceChip } from "./importance-chip";
 import { SenderNameLine } from "./sender-name-line";
 import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { ConversationEmailBody, type ConversationAttachmentHandler } from "./thread-conversation-view";
+import { PluginReaderNotices, useReaderNoticesWanted } from "./plugin-reader-notices";
 import { useConversationExternalContent } from "./use-conversation-external-content";
 import { useMarkReadWhenShown } from "@/hooks/use-mark-read-when-shown";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
@@ -239,6 +240,7 @@ export function MvExpandedConversationCard({
   const [showDetails, setShowDetails] = useState(false);
   const client = useAuthStore((state) => state.client);
   const hasDetailsSlotOffers = usePluginSlotOffers('email-details-section').length > 0;
+  const noticesWanted = useReaderNoticesWanted();
   const pluginEmailView = useMemo(
     () => (showDetails && hasDetailsSlotOffers
       ? { ...emailToReadView(email), ...readability(!blobSource || blobSource.client === client) }
@@ -377,6 +379,7 @@ export function MvExpandedConversationCard({
           />
         </div>
       )}
+      {noticesWanted && <PluginReaderNotices email={email} padding={compact ? "px-4" : "ps-[80px] pe-6"} />}
       {hasBody ? (
         <ConversationEmailBody
           email={email}

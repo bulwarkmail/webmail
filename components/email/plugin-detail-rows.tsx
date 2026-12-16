@@ -36,11 +36,14 @@ export function usePluginDetailGroups(email: Email, wanted: boolean): readonly D
   const key = readerMessageKey(email.id, email.sourceAccountId);
   const groups = useSyncExternalStore(subscribeDetailRows, () => (wanted ? detailGroupsFor(key) : EMPTY), () => EMPTY);
   const version = useSyncExternalStore(subscribeDetailRows, detailRowsVersion, () => 0);
+  // The headers and body come a moment after the list's copy of the message:
+  // the plugins that read them are asked again then.
+  const bodyReady = !!email.bodyValues;
   const latest = useRef(email);
   useEffect(() => { latest.current = email; });
   useEffect(() => {
     if (wanted) askDetailRows(key, () => emailToReadView(latest.current));
-  }, [key, version, wanted]);
+  }, [key, version, wanted, bodyReady]);
   return groups;
 }
 
