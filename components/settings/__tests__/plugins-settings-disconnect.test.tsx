@@ -9,10 +9,15 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key, useLo
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ demoMode: false }) }));
 vi.mock('@/components/plugins/plugin-iframe-slot', () => ({ PluginIframeSlot: () => null }));
 
-const forget = vi.hoisted(() => ({ resolve: null as null | ((ok: boolean) => void) }));
+const forget = vi.hoisted(() => ({
+  resolve: null as null | ((ok: boolean) => void),
+  accounts: [{ credentialId: 'nc', label: 'Nextcloud', origin: 'https://cloud.example', username: 'alice', connected: true }] as unknown[],
+  changed: null as null | ((pluginId: string) => void),
+}));
 vi.mock('@/lib/plugin-sandbox/connect-dialog', () => ({
-  listConnectedAccounts: async () => [{ credentialId: 'nc', label: 'Nextcloud', origin: 'https://cloud.example', username: 'alice', connected: true }],
+  listConnectedAccounts: async () => forget.accounts,
   forgetCredentials: () => new Promise<boolean>((resolve) => { forget.resolve = resolve; }),
+  subscribeConnectedAccounts: (fn: (pluginId: string) => void) => { forget.changed = fn; return () => { forget.changed = null; }; },
 }));
 
 import { PluginSettingsPage } from '../plugins-settings';
@@ -40,5 +45,18 @@ describe('Disconnect of a connected account', () => {
 
     await act(async () => { forget.resolve?.(true); });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'disconnect' })).toBeNull());
+  });
+
+  it('shows an account the plugin connected from its own part of the page, without a reload', async () => {
+    forget.accounts = [];
+    usePolicyStore.setState({ loaded: true, isFeatureEnabled: () => true, isPluginForceEnabled: () => false } as never);
+    usePluginStore.setState({ plugins: [plugin], initialized: true, initializePlugins: vi.fn() } as never);
+    render(<PluginSettingsPage pluginId="nextcloud" />);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByRole('button', { name: 'disconnect' })).toBeNull();
+
+    forget.accounts = [{ credentialId: 'nc', label: 'Nextcloud', origin: 'https://cloud.example', username: 'alice', connected: true }];
+    await act(async () => { forget.changed?.('nextcloud'); });
+    expect(await screen.findByRole('button', { name: 'disconnect' })).toBeInTheDocument();
   });
 });
