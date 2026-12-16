@@ -343,7 +343,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       title: `Remove "${entry.name}"?`,
       // A plugin's settings and stored keys go with it; a theme has neither.
       message: kind === 'plugin'
-        ? 'It is removed for every user, with the versions kept on this server. Its settings and stored keys are deleted. This cannot be undone.'
+        ? 'It is removed for every user, with the versions kept on this server. Its settings, stored keys and the accounts users connected for it are deleted, and what it stored for users goes when they next open Bulwark. To keep all of that, turn it off instead. This cannot be undone.'
         : 'It is removed for every user, with the versions kept on this server. This cannot be undone.',
       confirmText: 'Remove',
       cancelText: 'Cancel',
