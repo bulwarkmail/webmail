@@ -5,12 +5,14 @@
 // sets while it is in front; elsewhere the tab moves to the event's link
 // (/calendar/event/<id>), which the calendar opens when it comes up. Only the
 // calendar's own event page: a plugin can never send the tab anywhere else.
+// And only right after the user clicked or typed in the plugin.
 
 import type { InstalledPlugin } from '../plugin-types';
 import { buildCalendarPath } from '../deep-links';
 import { readId, readObject, withinRate } from './host-api-input';
 import { pluginHasPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
+import { actedRecently } from './user-actions';
 
 const METHOD = 'ui.openEvent';
 
@@ -47,6 +49,11 @@ export function requestOpenEvent(plugin: InstalledPlugin, input: unknown): boole
   if (!handler && !canNavigateInApp()) return false;
   if (!withinRate('open-event', plugin.id, EVENT_OPENS_PER_MINUTE)) {
     throw new Error(`${METHOD}: at most ${EVENT_OPENS_PER_MINUTE} a minute`);
+  }
+  // It takes the user away from what they are doing (a draft, a message):
+  // only as the answer to their click or key in this plugin.
+  if (!actedRecently(plugin.id)) {
+    throw new Error(`${METHOD}: only right after the user clicks or types in the plugin (its frame, action, notice, row or shortcut)`);
   }
   if (handler) {
     handler(accountId ? { id, accountId } : { id });

@@ -27,11 +27,13 @@ describe('api.ui.openEvent', () => {
   afterEach(() => {
     off();
     resetOpenEvent();
+    resetUserActions();
   });
 
   it('opens the event in the calendar on screen', async () => {
     const opened: unknown[] = [];
     const stop = onOpenEvent((event) => { opened.push(event); });
+    noteUserAction('agenda1');
     await expect(dispatchApiCall(plugin('agenda1', ['calendar:read']), 'ui.openEvent', [{ id: 'ev1', accountId: 'shared' }])).resolves.toBe(true);
     await expect(dispatchApiCall(plugin('agenda1', ['calendar:read']), 'ui.openEvent', ['ev2'])).resolves.toBe(true);
     expect(opened).toEqual([{ id: 'ev1', accountId: 'shared' }, { id: 'ev2' }]);
@@ -40,8 +42,20 @@ describe('api.ui.openEvent', () => {
   });
 
   it('moves the tab to the event\'s link elsewhere, and only there', async () => {
+    noteUserAction('agenda2');
     await expect(dispatchApiCall(plugin('agenda2', ['calendar:read']), 'ui.openEvent', [{ id: 'a/b?c', accountId: 'acc' }])).resolves.toBe(true);
     expect(navigated).toEqual(['/calendar/event/a%2Fb%3Fc?account=acc']);
+  });
+
+  it('waits for a click or key in the plugin, so it never pulls the user from a draft on its own', async () => {
+    const opened: unknown[] = [];
+    const stop = onOpenEvent((event) => { opened.push(event); });
+    noteUserAction('another-plugin');
+    await expect(dispatchApiCall(plugin('agenda5', ['calendar:read']), 'ui.openEvent', ['ev1'])).rejects.toThrow(/clicks or types in the plugin/);
+    stop();
+    await expect(dispatchApiCall(plugin('agenda5', ['calendar:read']), 'ui.openEvent', ['ev1'])).rejects.toThrow(/clicks or types in the plugin/);
+    expect(opened).toEqual([]);
+    expect(navigated).toEqual([]);
   });
 
   it('needs calendar:read and an id', async () => {
@@ -53,6 +67,7 @@ describe('api.ui.openEvent', () => {
 
   it('stops a plugin that keeps pulling the tab away', async () => {
     const p = plugin('agenda4', ['calendar:read']);
+    noteUserAction('agenda4');
     for (let i = 0; i < 10; i++) await dispatchApiCall(p, 'ui.openEvent', [`e${i}`]);
     await expect(dispatchApiCall(p, 'ui.openEvent', ['e11'])).rejects.toThrow(/a minute/);
   });
