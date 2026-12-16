@@ -22,7 +22,7 @@ vi.mock('@/hooks/use-plugin-slot-offers', () => ({ usePluginSlotOffers: () => []
 const observed: Array<{ el: Element; fire: () => void }> = [];
 class FakeResizeObserver {
   constructor(private cb: (entries: unknown[]) => void) {}
-  observe(el: Element) { observed.push({ el, fire: () => this.cb([{ contentRect: { width: 800 } }]) }); }
+  observe(el: Element) { observed.push({ el, fire: () => this.cb([{ target: el, contentRect: { width: 800 } }]) }); }
   unobserve() {}
   disconnect() {}
 }
@@ -61,6 +61,16 @@ describe('reader toolbar with a plugin frame', () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       });
       expect(items().some((item) => item.style.display === 'none')).toBe(true);
+
+      // Hidden into More, the frame reports 0 px. That is the toolbar's own
+      // doing: measuring again showed the frame, which hid it again, a few
+      // hundred times over twenty messages.
+      const reads = scrollWidth.mock.calls.length;
+      await act(async () => {
+        entry!.fire();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+      expect(scrollWidth.mock.calls.length).toBe(reads);
     } finally {
       scrollWidth.mockRestore();
       clientWidth.mockRestore();

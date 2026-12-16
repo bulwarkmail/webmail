@@ -13,6 +13,8 @@ const { setActionDispatcher } = await import('@/lib/plugin-sandbox/actions');
 const sections = await import('@/lib/plugin-sandbox/sidebar-sections');
 const { forgetHostKeysOf } = await import('@/lib/plugin-sandbox/host-keys');
 const { PluginSidebarSections } = await import('../plugin-sidebar-sections');
+const { useAccountStore } = await import('@/stores/account-store');
+const { clearPluginStorageForAccount } = await import('@/lib/plugin-sandbox/storage-scope');
 
 function plugin(id: string, permissions = ['ui:sidebar-widget']): InstalledPlugin {
   return {
@@ -43,6 +45,8 @@ const SECTION = {
 let clicks: unknown[][];
 beforeEach(() => {
   localStorage.clear();
+  // Remembered rows are kept for the account signed in.
+  useAccountStore.setState({ activeAccountId: 'acc-1' });
   clicks = [];
   setActionDispatcher(async (...args) => { clicks.push(args); });
 });
@@ -112,6 +116,22 @@ describe('sidebar section rows', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the last rows for the account signed in only, and drops them when it signs out', async () => {
+    const p = plugin('birthdays');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ title: 'Birthdays', rows: [{ id: 'a', label: 'Ada Lovelace' }] }]);
+    registry.deregister('birthdays');
+    expect(sections.rememberedSidebarSectionOf(p)?.rows[0].label).toBe('Ada Lovelace');
+    // Someone else at this browser: nothing.
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    expect(sections.rememberedSidebarSectionOf(p)).toBeNull();
+    // The first account signs out: its rows go.
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    clearPluginStorageForAccount('acc-1');
+    expect(sections.rememberedSidebarSectionOf(p)).toBeNull();
+    expect(Object.keys(localStorage).filter((k) => k.includes('birthdays') && k.includes('rows'))).toEqual([]);
   });
 
   it('needs ui:sidebar-widget, checks the shape and drops a stopped plugin\'s section', async () => {

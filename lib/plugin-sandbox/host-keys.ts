@@ -1,6 +1,7 @@
 // Keys the host keeps in localStorage about a plugin outside the plugin's own
 // `plugin:<id>:` prefix: how the user left its sidebar section and side panel.
-// Uninstalling a plugin removes them (forgetHostKeysOf).
+// Uninstalling a plugin removes them (forgetHostKeysOf), and the host's own
+// records under the prefix (`plugin:<id>:!<name>:@<account>:`).
 
 /** `<prefix><pluginId>` = "1" while the plugin's sidebar section is folded. */
 export const SIDEBAR_SECTION_COLLAPSED_PREFIX = 'plugin-sidebar-section-collapsed:';
@@ -48,6 +49,14 @@ export function forgetHostKeysOf(pluginId: string): void {
     localStorage.removeItem(ACTIONS_PREFIX + pluginId);
     forgetAvatarsOf(pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
+    // The host's records kept per account (account-records.ts, storage-scope.ts hostOnlyPluginKey).
+    const hostOnly = `plugin:${pluginId}:!`;
+    const doomed: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(hostOnly)) doomed.push(key);
+    }
+    for (const key of doomed) localStorage.removeItem(key);
   } catch {
     // Storage blocked: nothing was kept.
   }

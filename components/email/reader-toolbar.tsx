@@ -278,7 +278,11 @@ export function useReaderToolbarOverflow({
 
     // A plugin's frame in the row gets its width some time after it mounts
     // and changes it when it likes, without a change to the row's children.
-    const slotObserver = new ResizeObserver(() => {
+    // Only a frame that is shown counts: the toolbar hiding it into More
+    // takes its size to 0, and measuring again showed it, and so on, a few
+    // hundred times over twenty messages.
+    const slotObserver = new ResizeObserver((entries) => {
+      if (entries.every((entry) => (entry.target as HTMLElement).closest<HTMLElement>('[data-overflow-item]')?.style.display === 'none')) return;
       measuredToolbarRef.current.clear();
       scheduleCalculate();
     });

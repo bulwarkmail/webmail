@@ -1,0 +1,1 @@
+{ "id": "pg-notice", "name": "Guard notice", "version": "1.0.0", "author": "Perf guard", "description": "Perf guard fixture: a reader notice the host draws.", "type": "ui-extension", "permissions": ["email:read", "ui:email-banner"], "entrypoint": "index.js" }

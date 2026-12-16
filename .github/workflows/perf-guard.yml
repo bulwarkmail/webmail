@@ -2,8 +2,12 @@ name: "CI: Perf guard"
 
 # Render passes, component renders and JMAP requests per open / search /
 # folder switch, against a production build with the dev mock's
-# benchmark-sized corpus (scripts/perf-guard). Counts, not timings: they do
-# not drift with runner load, so a failure means the code does more work.
+# benchmark-sized corpus (scripts/perf-guard), and on a second server with
+# the fixture plugins what installed plugins cost: frames started per open,
+# switch and composer, size changes after a frame's first paint, the list
+# not waiting for a slow list hook (plugin-guard.spec.ts). Counts, not
+# timings: they do not drift with runner load, so a failure means the code
+# does more work.
 
 on:
   # Branches get their run from the pull request, so they don't run twice.

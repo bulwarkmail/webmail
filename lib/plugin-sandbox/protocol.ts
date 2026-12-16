@@ -92,6 +92,12 @@ export interface SlotInit extends SignedCode {
    * controls at the bottom (a chat input). Only for panel slots.
    */
   fill?: boolean;
+  /**
+   * Started ahead of need into the host's lot of kept frames
+   * (frame-keeper.ts prewarmFrame): the bundle runs, the component doesn't
+   * mount until a `props-update` with `remount`.
+   */
+  parked?: boolean;
   /** Same bundle code as the background instance. */
   code: string;
   /**
@@ -215,6 +221,15 @@ export interface SlotResizeMsg {
  */
 export interface FrameEscapeMsg { type: 'frame-escape'; }
 
+/**
+ * A background frame has run the bundle: its hook handlers (and shortcuts as
+ * `shortcut:<id>`) can be called from now, while activate() may still run.
+ */
+export interface HooksDeclaredMsg { type: 'hooks-declared'; hooks: string[]; }
+
+/** A kept frame has drawn the props of `props-update` number `seq` (its size went out just before). */
+export interface PropsDrawnMsg { type: 'props-drawn'; seq: number; }
+
 /** The plugin's slot component threw while rendering; the frame draws nothing. */
 export interface SlotErrorMsg { type: 'slot-error'; error: string; }
 
@@ -326,6 +341,8 @@ export type SandboxToHost =
   | SlotResizeMsg
   | FrameEscapeMsg
   | SlotErrorMsg
+  | PropsDrawnMsg
+  | HooksDeclaredMsg
   | ThemeAppliedMsg
   | SlotShouldShowResultMsg
   | FloatingDropdownOpenMsg
@@ -390,7 +407,18 @@ export interface ConfigChangeMsg { type: 'config-change'; config: Record<string,
 /** Host → sandbox: a Bulwark feature that replaces plugins was turned on or off. */
 export interface HostChangeMsg { type: 'host-change'; features: HostFeaturesView; }
 
-export interface PropsUpdateMsg { type: 'props-update'; props: Record<string, unknown>; }
+/**
+ * New props for a slot frame. With `remount`, a kept frame taken back for a
+ * new place (frame-keeper.ts): the component mounts afresh with these props,
+ * and the frame answers `props-drawn` with the same number once it has.
+ */
+export interface PropsUpdateMsg { type: 'props-update'; props: Record<string, unknown>; remount?: number; }
+
+/**
+ * A slot frame goes into the host's lot of kept frames: the runtime unmounts
+ * the component and drops its props until a `props-update` with `remount`.
+ */
+export interface SlotParkMsg { type: 'slot-park'; }
 
 export interface SlotShouldShowMsg {
   type: 'slot-should-show';
@@ -454,6 +482,7 @@ export type HostToSandbox =
   | ConfigChangeMsg
   | HostChangeMsg
   | PropsUpdateMsg
+  | SlotParkMsg
   | SlotShouldShowMsg
   | FloatingDropdownSelectMsg
   | FloatingDropdownHighlightMsg

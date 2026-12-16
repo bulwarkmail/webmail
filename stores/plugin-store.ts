@@ -41,6 +41,9 @@ import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/
 import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
 import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
+import { STARTS_AT_ONCE, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
+import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -203,6 +206,35 @@ function pluginRuntime(): Promise<PluginRuntime> {
     throw error;
   });
   return runtimeLoading;
+}
+
+/** How long plugins needed only around a message wait for an idle moment after the others started. */
+export const ON_DEMAND_IDLE_TIMEOUT_MS = 3000;
+
+/**
+ * When the plugins needed only around a message start: as soon as one is
+ * open (or opens), else at the first idle moment, at most
+ * ON_DEMAND_IDLE_TIMEOUT_MS after the others started.
+ */
+function whenNeeded(): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    let unsubscribe: (() => void) | null = null;
+    const go = () => {
+      if (done) return;
+      done = true;
+      unsubscribe?.();
+      resolve();
+    };
+    void import('@/stores/email-store').then(({ useEmailStore }) => {
+      if (done) return;
+      if (useEmailStore.getState().selectedEmail) return go();
+      unsubscribe = useEmailStore.subscribe((s) => { if (s.selectedEmail) go(); });
+    }).catch(() => {});
+    const ric = (globalThis as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(go, { timeout: ON_DEMAND_IDLE_TIMEOUT_MS });
+    else setTimeout(go, ON_DEMAND_IDLE_TIMEOUT_MS);
+  });
 }
 
 async function loadPlugin(plugin: InstalledPlugin): Promise<void> {
@@ -523,7 +555,9 @@ export const usePluginStore = create<PluginStoreState>()(
           // initialized then left every plugin off after the sign-in until
           // the next page load. Stay uninitialized so the call that follows
           // the sign-in (plugin-app-events) starts them.
+          markPluginStart('sync');
           if (await syncServerPlugins(get, set) === 'signed-out') return;
+          markPluginStart('synced');
 
           // Load all enabled plugins in parallel. Sequential `await` made one
           // hung/slow plugin block every subsequent one; loadSandboxedPlugin
@@ -533,15 +567,45 @@ export const usePluginStore = create<PluginStoreState>()(
           // admin may have revoked its approval or turned user plugins off.
           const allowed = await Promise.all(enabledPlugins.map(p =>
             p.managed ? true : userPluginMayRun(p, get, set, { request: false })));
-          await Promise.allSettled(enabledPlugins.filter((_, i) => allowed[i]).map(plugin => loadPlugin(plugin)));
+          markPluginStart('allowed');
+          // Plugins with a part on every page first, then the others the app
+          // needs from the start, a few at a time; plugins needed only around
+          // a message when one opens or the page is idle (start-order.ts).
+          const startable = enabledPlugins.filter((_, i) => allowed[i]);
+          const need = new Map(startable.map((p) => [p.id, startNeed(p)]));
+          const now = [...startable.filter((p) => need.get(p.id) === 'page'), ...startable.filter((p) => need.get(p.id) === 'app')];
+          const later = new Set(startable.filter((p) => need.get(p.id) === 'demand').map((p) => p.id));
+          const atOnce = pluginDeviceType(useUIStore.getState()) === 'mobile' ? Math.ceil(STARTS_AT_ONCE / 2) : STARTS_AT_ONCE;
+          await startPlugins(now, (plugin) => loadPlugin(plugin), atOnce);
+          markPluginStart('all-started');
 
           set({ initialized: true });
           // The remembered pages of a plugin that did not start come down; a
-          // running one has a moment more to declare its own.
-          settleRememberedPages(get().plugins);
-          settleRememberedSidebarSections(get().plugins);
-          settleRememberedKeywordBadges(get().plugins);
-          settleRememberedActionsOf(get().plugins);
+          // running one has a moment more to declare its own. Those starting
+          // later settle once they have.
+          const settle = (ids: (id: string) => boolean) => {
+            const plugins = get().plugins.filter((p) => ids(p.id));
+            settleRememberedPages(plugins);
+            settleRememberedSidebarSections(plugins);
+            settleRememberedKeywordBadges(plugins);
+            settleRememberedActionsOf(plugins);
+          };
+          settle((id) => !later.has(id));
+          // Then, when the page is idle, the frames a message and a composer
+          // will likely want start into the lot of kept frames (prewarm.ts).
+          const prewarm = () => { void import('@/lib/plugin-sandbox/prewarm').then((m) => m.prewarmFrames()).catch(() => {}); };
+          if (later.size > 0) {
+            void whenNeeded().then(async () => {
+              markPluginStart('on-demand');
+              const plugins = get().plugins.filter((p) => later.has(p.id) && p.enabled && p.status !== 'error');
+              await startPlugins(plugins, (plugin) => loadPlugin(plugin), atOnce);
+              markPluginStart('on-demand-started');
+              settle((id) => later.has(id));
+              prewarm();
+            });
+          } else {
+            prewarm();
+          }
 
           // After the start, which doesn't wait for anyone to answer. A plugin runs without
           // the keystore until then, and starts again to see what it was given.
@@ -886,6 +950,7 @@ async function syncServerPlugins(
 ): Promise<'signed-out' | void> {
   try {
     const res = await fetchServerPluginList();
+    markPluginStart('list');
     if (res.status === 401) return 'signed-out';
     if (!res.ok) {
       set({ serverPluginsSynced: false });
@@ -907,7 +972,9 @@ async function syncServerPlugins(
     // most of a second. A storage error counts as "none cached" (#636).
     const cachedIds = new Set(await pluginStorage.codeIds().catch(() => [] as string[]));
 
+    markPluginStart('cached-ids');
     const outcomes = await fetchServerBundles(serverPlugins, get, cachedIds);
+    markPluginStart('bundles');
 
     for (const outcome of outcomes) {
       if (!outcome) continue;

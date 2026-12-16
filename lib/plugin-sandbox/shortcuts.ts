@@ -14,6 +14,7 @@ import { isEditableEventTarget, shortcutKey } from '@/lib/keyboard';
 import type { SandboxInstance } from './host-bridge';
 import type { InstalledPlugin } from '../plugin-types';
 import { shortcutContextFor } from './app-context';
+import { noteUserAction } from './user-actions';
 
 interface Binding {
   pluginId: string;
@@ -160,6 +161,7 @@ export function registerShortcuts(
       label: sc.label,
       category: sc.category,
       invoke: async () => {
+        noteUserAction(instance.pluginId);
         try {
           await instance.invokeHook(`shortcut:${sc.id}`, plugin ? [shortcutContextFor(plugin)] : []);
         } catch {

@@ -976,3 +976,46 @@ describe('a plugin an admin installed, and the certificates on this computer', (
     expect(plugin.managed).toBe(true);
   });
 });
+
+describe('the order plugins start in', () => {
+  const server = (id: string) => ({
+    id, name: id, version: '1.0.0', author: 'admin', description: '', type: 'hook',
+    permissions: [], entrypoint: 'index.js', forceEnabled: true, bundleHash: `hash-${id}`,
+  });
+  beforeEach(async () => {
+    localStorage.clear();
+    mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ plugins: [server('reader'), server('rows')], themes: [] }) });
+    vi.mocked(pluginStorage.codeIds).mockResolvedValue(['reader', 'rows']);
+    mocks.downloadManagedBundle.mockResolvedValue('code');
+    // Their last start: 'reader' draws only a banner and listens to messages opening.
+    const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+    localStorage.setItem('plugin-slot-offers:reader', JSON.stringify({ hash: 'hash-reader', slots: [{ name: 'email-banner', order: 100, hasShouldShow: false }] }));
+    rememberDeclaredHooks({ id: 'reader', version: '1.0.0' }, 'hash-reader', ['onEmailOpen']);
+    localStorage.setItem('plugin-slot-offers:rows', JSON.stringify({ hash: 'hash-rows', slots: [{ name: 'sidebar-section', order: 100, hasShouldShow: false }] }));
+    rememberDeclaredHooks({ id: 'rows', version: '1.0.0' }, 'hash-rows', []);
+  });
+
+  it('starts a plugin needed only around a message after the others, as soon as a message opens', async () => {
+    const { loadPlugin } = await import('@/lib/plugin-loader');
+    const { useEmailStore } = await import('@/stores/email-store');
+    vi.stubGlobal('requestIdleCallback', undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await usePluginStore.getState().initializePlugins();
+      const started = () => vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id);
+      expect(started()).toEqual(['rows']);
+      useEmailStore.setState({ selectedEmail: { id: 'm1' } as never });
+      await vi.waitFor(() => expect(started()).toEqual(['rows', 'reader']));
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      useEmailStore.setState({ selectedEmail: null });
+    }
+  });
+
+  it('starts it at the latest when the page is idle', async () => {
+    const { loadPlugin } = await import('@/lib/plugin-loader');
+    await usePluginStore.getState().initializePlugins();
+    await vi.waitFor(() => expect(vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id)).toEqual(['rows', 'reader']), { timeout: 5000 });
+  });
+});

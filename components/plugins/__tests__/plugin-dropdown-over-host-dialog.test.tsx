@@ -20,6 +20,7 @@ vi.mock('next-intl', () => ({
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Webmail' }) }));
 
 const plugins = new Map<string, InstalledPlugin>();
+const NO_OFFERS: never[] = [];
 vi.mock('@/lib/plugin-sandbox/registry', () => ({
   // The phone panel views beside the dialogs ask which plugins offer panels: none here.
   subscribe: () => () => {},
@@ -37,6 +38,9 @@ vi.mock('@/lib/plugin-sandbox/registry', () => ({
       ],
     };
   },
+  // The page's other slots (the dialog's frame is its own) offer nothing here.
+  offersForSlot: () => NO_OFFERS,
+  subscribe: () => () => {},
 }));
 
 type DropdownMsg = Record<string, unknown>;

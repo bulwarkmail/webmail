@@ -128,3 +128,25 @@ describe('a slot that fails to render', () => {
     expect(onSlotError).toHaveBeenCalledWith('boom');
   });
 });
+
+
+describe('hooks of a background frame', () => {
+  it('can be called once the frame has run the bundle, before activate() is done', async () => {
+    const bg = createBackgroundInstance({ plugin: plugin(), code: '', locale: 'en', tier: 'untrusted' });
+    instances.push(bg);
+    const posted = vi.spyOn(bg.iframe.contentWindow!, 'postMessage');
+    post(bg.iframe.contentWindow, { type: 'sandbox-ready' });
+    const call = bg.invokeHook('onNewEmailReceived', [{ id: 'm1' }]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(posted.mock.calls.map(([m]) => (m as { type: string }).type)).not.toContain('hook-invoke');
+    expect(bg.hooksReady).toBe(false);
+    // The bundle ran; activate() still runs (no init-done).
+    post(bg.iframe.contentWindow, { type: 'hooks-declared', hooks: ['onNewEmailReceived'] });
+    await expect(bg.hooksDeclared).resolves.toEqual(['onNewEmailReceived']);
+    expect(bg.hooksReady).toBe(true);
+    await vi.waitFor(() => expect(posted.mock.calls.map(([m]) => m as { type: string; hookName?: string })).toContainEqual(expect.objectContaining({ type: 'hook-invoke', hookName: 'onNewEmailReceived' })));
+    const id = (posted.mock.calls.map(([m]) => m as { type: string; id?: string }).find((m) => m.type === 'hook-invoke'))!.id;
+    post(bg.iframe.contentWindow, { type: 'hook-result', id, ok: true, result: null });
+    await expect(call).resolves.toBeNull();
+  });
+});

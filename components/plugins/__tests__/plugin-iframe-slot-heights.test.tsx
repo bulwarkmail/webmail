@@ -166,3 +166,23 @@ describe('the height a slot frame starts with', () => {
     expect(wrapperOf(container).style.height).toBe('90px');
   });
 });
+
+
+describe('a slot frame hidden by the page around it', () => {
+  it('keeps its last size while an ancestor is display: none, and takes new sizes once shown', async () => {
+    // A toolbar that puts the frame into More hides its item with display: none.
+    // The frame then lays out at no width and reports sizes that mean nothing;
+    // taken over, the toolbar found room again and showed it, and hid it again.
+    const { container } = render(<div data-item=""><PluginIframeSlot pluginId="p1" slot="email-banner" /></div>);
+    await waitFor(() => expect(createSlotInstance).toHaveBeenCalled());
+    reportSize(32);
+    expect(wrapperOf(container).style.height).toBe('32px');
+    const item = container.querySelector('[data-item]') as HTMLElement;
+    item.style.display = 'none';
+    reportSize(9);
+    expect(wrapperOf(container).style.height).toBe('32px');
+    item.style.display = '';
+    reportSize(40);
+    expect(wrapperOf(container).style.height).toBe('40px');
+  });
+});

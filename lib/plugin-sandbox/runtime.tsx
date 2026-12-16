@@ -324,16 +324,27 @@ const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 
  */
 export const ACTIVITY_REPORT_MS = 15_000;
 
-let reportActivity: (() => void) | null = null;
+let reportActivity: ((what: null | 'acted') => void) | null = null;
 let lastActivityReport = -Infinity;
+let lastActedReport = -Infinity;
+/** A click or a key: the user acted in this frame, which lets the plugin open a full-screen panel on a phone (user-actions.ts). */
+const ACTED_EVENTS = new Set(['pointerdown', 'keydown']);
+/** At most one report of acting this often. */
+export const ACTED_REPORT_MS = 1000;
 
 function onUserInput(event: Event): void {
   // A plugin can dispatch events, but not trusted ones.
   if (!event.isTrusted || !reportActivity) return;
   const at = Date.now();
+  if (ACTED_EVENTS.has(event.type) && at - lastActedReport >= ACTED_REPORT_MS) {
+    lastActedReport = at;
+    lastActivityReport = at;
+    reportActivity('acted');
+    return;
+  }
   if (at - lastActivityReport < ACTIVITY_REPORT_MS) return;
   lastActivityReport = at;
-  reportActivity();
+  reportActivity(null);
 }
 
 /**
@@ -348,8 +359,8 @@ function openActivityPort(): MessagePort | null {
   if (typeof MessageChannel === 'undefined') return null;
   const channel = new MessageChannel();
   const post = channel.port1.postMessage.bind(channel.port1);
-  reportActivity = () => {
-    try { post(null); } catch { /* host gone */ }
+  reportActivity = (what) => {
+    try { post(what); } catch { /* host gone */ }
   };
   return channel.port2;
 }
@@ -1858,6 +1869,11 @@ async function bootBackground(payload: BackgroundInit): Promise<void> {
     });
   }
 
+  // The handlers can be called from here on: the host registers them now,
+  // so an event while activate() still runs (it may wait for the network)
+  // isn't missed.
+  sendToHost({ type: 'hooks-declared', hooks: hookNames });
+
   // Side effects.
   if (typeof exports.activate === 'function') {
     await Promise.resolve(exports.activate(api));
@@ -1912,25 +1928,42 @@ async function bootSlot(payload: SlotInit): Promise<void> {
   }
 
   // A trivial pub/sub so host-pushed `props-update` messages re-render the
-  // slot tree without tearing down the iframe.
-  const propsListeners = new Set<(p: Record<string, unknown>) => void>();
-  slotPropsUpdater = (next) => {
-    currentProps = decodeCallbacks(next) as Record<string, unknown>;
-    for (const l of propsListeners) {
-      try { l(currentProps); } catch { /* ignore */ }
+  // slot tree without tearing down the iframe. A frame the host keeps for
+  // later (frame-keeper.ts) is parked: the component unmounts and its props
+  // go. Taken back, it mounts afresh (`remount`), so nothing of the place it
+  // was in before, its props or the component's own state, carries over.
+  // The view is kept here, so a message that lands between the first render
+  // and the effect that listens is not lost.
+  interface SlotView { props: Record<string, unknown>; mounted: boolean; seq: number }
+  // A frame started ahead of need waits unmounted until it is taken.
+  let shellView: SlotView = payload.parked === true ? { props: {}, mounted: false, seq: 0 } : { props: currentProps, mounted: true, seq: 0 };
+  const viewListeners = new Set<(view: SlotView) => void>();
+  const setShellView = (next: SlotView) => {
+    shellView = next;
+    for (const l of viewListeners) {
+      try { l(next); } catch { /* ignore */ }
     }
+  };
+  slotPropsUpdater = (next, remount) => {
+    currentProps = decodeCallbacks(next) as Record<string, unknown>;
+    setShellView(remount === undefined ? { ...shellView, props: currentProps } : { props: currentProps, mounted: true, seq: remount });
+  };
+  slotParker = () => {
+    currentProps = {};
+    setShellView({ ...shellView, props: currentProps, mounted: false });
   };
 
   const SlotShell = () => {
     const wrapRef = React.useRef<HTMLDivElement>(null);
-    const [props, setProps] = React.useState(currentProps);
+    const [view, setView] = React.useState<SlotView>(shellView);
+    const props = view.props;
     const [, setSettingsVersion] = React.useState(0);
     React.useEffect(() => {
-      propsListeners.add(setProps);
+      viewListeners.add(setView);
       // An update can land between the first render and this effect; the
       // props it replaced carry callbacks the host has already dropped.
-      setProps(currentProps);
-      return () => { propsListeners.delete(setProps); };
+      setView(shellView);
+      return () => { viewListeners.delete(setView); };
     }, []);
     // Re-render the slot when its settings change, so a component that reads
     // api.plugin.settings while rendering shows the new values.
@@ -1946,11 +1979,11 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       };
     }, []);
     // The size the host gets: sent on the first commit, then on every change.
-    const report = (el: HTMLElement) => {
+    const report = (el: HTMLElement, always = false) => {
       const rect = el.getBoundingClientRect();
       const h = Math.ceil(rect.height);
       const w = inline ? Math.ceil(rect.width) : undefined;
-      if (h === lastHeight && (w === undefined || w === lastWidth)) return;
+      if (!always && h === lastHeight && (w === undefined || w === lastWidth)) return;
       lastHeight = h;
       if (w !== undefined) lastWidth = w;
       // The frame is as tall as the slot: what pokes out of it (a touch
@@ -1969,6 +2002,13 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       if (wrapRef.current && !fill) report(wrapRef.current);
       sendToHost({ type: 'init-done', hooks: [], slots: [], shortcuts: [] });
     }, []);
+    // Taken back from the host's lot: the size of the new drawing, then word
+    // that it is on the page, so the host shows the frame with it.
+    React.useLayoutEffect(() => {
+      if (view.seq === 0 || !view.mounted) return;
+      if (wrapRef.current && !fill) report(wrapRef.current, true);
+      sendToHost({ type: 'props-drawn', seq: view.seq });
+    }, [view.seq, view.mounted]);
     React.useEffect(() => {
       if (!wrapRef.current || fill) return;
       const el = wrapRef.current;
@@ -1984,8 +2024,10 @@ async function bootSlot(payload: SlotInit): Promise<void> {
       // flow-root: the margins of the slot's first and last parts count in its height.
       : fill ? { height: '100%' } : { display: 'flow-root' };
     return React.createElement('div', { ref: wrapRef, style },
-      React.createElement(SlotPropsContext.Provider, { value: props },
-        React.createElement(SlotErrorBoundary, null, React.createElement(Component, props))));
+      view.mounted
+        ? React.createElement(SlotPropsContext.Provider, { value: props },
+          React.createElement(SlotErrorBoundary, { key: view.seq }, React.createElement(Component, props)))
+        : null);
   };
 
   // An error while the slot renders: the slot draws nothing, and the host
@@ -2010,7 +2052,9 @@ async function bootSlot(payload: SlotInit): Promise<void> {
 }
 
 // Populated by bootSlot - receives `props-update` messages.
-let slotPropsUpdater: ((next: Record<string, unknown>) => void) | null = null;
+let slotPropsUpdater: ((next: Record<string, unknown>, remount?: number) => void) | null = null;
+/** Populated by bootSlot - receives `slot-park`. */
+let slotParker: (() => void) | null = null;
 /** The last props-update that arrived before bootSlot was ready for it. */
 let propsBeforeBoot: Record<string, unknown> | null = null;
 
@@ -2174,8 +2218,12 @@ function handleHostMessage(ev: MessageEvent): void {
       break;
 
     case 'props-update':
-      if (slotPropsUpdater) slotPropsUpdater(msg.props ?? {});
+      if (slotPropsUpdater) slotPropsUpdater(msg.props ?? {}, typeof msg.remount === 'number' ? msg.remount : undefined);
       else if (mode === 'slot') propsBeforeBoot = msg.props ?? {};
+      break;
+
+    case 'slot-park':
+      slotParker?.();
       break;
 
     case 'stream-chunk': {

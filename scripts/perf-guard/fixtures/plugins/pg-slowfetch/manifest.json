@@ -1,0 +1,1 @@
+{ "id": "pg-slowfetch", "name": "Guard slow list hook", "version": "1.0.0", "author": "Perf guard", "description": "Perf guard fixture: onEmailsFetched that takes 20 s.", "type": "ui-extension", "permissions": ["email:read", "email:render-takeover"], "entrypoint": "index.js" }

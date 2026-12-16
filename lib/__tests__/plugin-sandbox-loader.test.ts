@@ -67,6 +67,9 @@ function plugin(overrides: Partial<InstalledPlugin> = {}): InstalledPlugin {
 function fakeBackground() {
   const bg = {
     initPromise: Promise.resolve({ hooks: [], slots: [], shortcuts: [] }) as Promise<unknown>,
+    // The frame has run the bundle (hooks-declared); the hooks come with init here.
+    hooksDeclared: Promise.resolve([] as string[]),
+    hooksReady: true,
     invokeHook: vi.fn(),
     closed: false,
     destroy: vi.fn(() => { bg.closed = true; }),

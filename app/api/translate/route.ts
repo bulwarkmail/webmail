@@ -10,6 +10,7 @@ import { readJsonBody } from '@/lib/api/json-body';
 import { loggableError } from '@/lib/oauth/answer-summary';
 import { getStore } from '@/lib/shared-store';
 import { baseLanguage as baseLang, detectLanguage } from '@/lib/language-detect';
+import { cachedLibreLanguages, cacheLibreLanguages } from '@/lib/translate-language-cache';
 
 // The translation service of this server. The host's api.translate (the
 // `translate` plugin permission) calls it without naming a provider; the
@@ -43,7 +44,7 @@ const MAX_CHARS = 5000;
 const TIMEOUT_MS = 25000;
 
 /** Calls per user: a burst limit and an hourly one. */
-export const TRANSLATE_LIMITS = [
+const TRANSLATE_LIMITS = [
   { name: 'minute', max: 30, windowMs: 60_000 },
   { name: 'hour', max: 300, windowMs: 60 * 60_000 },
 ] as const;
@@ -263,11 +264,11 @@ async function translateLibre(
 // ─── LibreTranslate's languages ──────────────────────────────
 
 const LANGUAGES_TTL_MS = 60 * 60_000;
-let libreLanguages: { at: number; endpoint: string; codes: string[] } | null = null;
 
 async function libreLanguageCodes(): Promise<string[]> {
   const endpoint = (process.env.LIBRETRANSLATE_URL ?? '').replace(/\/+$/, '');
   if (!endpoint) return [];
+  const libreLanguages = cachedLibreLanguages();
   if (libreLanguages && libreLanguages.endpoint === endpoint && Date.now() - libreLanguages.at < LANGUAGES_TTL_MS) {
     return libreLanguages.codes;
   }
@@ -279,18 +280,13 @@ async function libreLanguageCodes(): Promise<string[]> {
     const codes = res.ok && Array.isArray(data)
       ? data.map((l) => (typeof l?.code === 'string' ? l.code : '')).filter(Boolean)
       : [];
-    if (codes.length) libreLanguages = { at: Date.now(), endpoint, codes };
+    if (codes.length) cacheLibreLanguages({ at: Date.now(), endpoint, codes });
     return codes;
   } catch {
     return [];
   } finally {
     clearTimeout(timeout);
   }
-}
-
-/** Forget the cached LibreTranslate languages (tests). */
-export function resetTranslateLanguageCache(): void {
-  libreLanguages = null;
 }
 
 // ─── Route ────────────────────────────────────────────────────

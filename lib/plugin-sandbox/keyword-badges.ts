@@ -13,6 +13,7 @@ import { preloadIcons } from '@/components/icons/named';
 import { pluginGone, surfaceIcon, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { get as getActive, subscribe as subscribeActive } from './registry';
 import { KEYWORD_BADGES_PREFIX } from './host-keys';
+import { readAccountRecord, writeAccountRecord } from './account-records';
 
 export interface KeywordBadge {
   /** The JMAP keyword, e.g. "$einvoice"; matched without regard to case. */
@@ -106,10 +107,7 @@ export function setKeywordBadges(plugin: PluginKey, badges: KeywordBadge[]): voi
   rememberedOnly.delete(plugin.id);
   clearTimeout(graceTimers.get(plugin.id));
   graceTimers.delete(plugin.id);
-  try {
-    if (badges.length === 0) localStorage.removeItem(KEYWORD_BADGES_PREFIX + plugin.id);
-    else localStorage.setItem(KEYWORD_BADGES_PREFIX + plugin.id, JSON.stringify({ ...bundleOf(plugin), badges }));
-  } catch { /* storage blocked: the next load waits for the plugin */ }
+  writeAccountRecord(plugin.id, 'keyword-badges', badges.length === 0 ? null : JSON.stringify({ ...bundleOf(plugin), badges }));
   if (badges.length === 0 && !registry.has(plugin.id)) return;
   put(plugin.id, badges);
 }
@@ -117,7 +115,7 @@ export function setKeywordBadges(plugin: PluginKey, badges: KeywordBadge[]): voi
 /** The badges this bundle of the plugin declared last time, checked again. */
 export function rememberedKeywordBadgesOf(plugin: PluginKey): KeywordBadge[] {
   try {
-    const raw = localStorage.getItem(KEYWORD_BADGES_PREFIX + plugin.id);
+    const raw = readAccountRecord(plugin.id, 'keyword-badges', KEYWORD_BADGES_PREFIX + plugin.id);
     if (!raw) return [];
     const rec = JSON.parse(raw) as { hash?: unknown; version?: unknown; badges?: unknown };
     const want = bundleOf(plugin);

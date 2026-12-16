@@ -7,6 +7,8 @@ import { slotSpec } from '../plugin-slot-catalog';
 import { isAllowedPluginCombo } from './shortcuts';
 import { MAIL_ACCOUNT_KINDS, type MailAccountKind } from './account-kind';
 import { ACTIONS_PREFIX } from './host-keys';
+import { readAccountRecord, writeAccountRecord } from './account-records';
+import { noteUserAction } from './user-actions';
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
 
@@ -443,7 +445,7 @@ const pendingWrites = new Set<string>();
 
 function readRemembered(pluginId: string): { hash: string; surfaces: Record<string, unknown> } | null {
   try {
-    const raw = localStorage.getItem(ACTIONS_PREFIX + pluginId);
+    const raw = readAccountRecord(pluginId, 'actions', ACTIONS_PREFIX + pluginId);
     if (!raw) return null;
     const rec = JSON.parse(raw) as { hash?: unknown; surfaces?: unknown };
     if (typeof rec.hash !== 'string' || !rec.surfaces || typeof rec.surfaces !== 'object' || Array.isArray(rec.surfaces)) return null;
@@ -465,12 +467,7 @@ function scheduleRemember(pluginId: string): void {
     for (const [surface, actions] of registry.get(pluginId) ?? []) {
       surfaces[surface] = actions.map(({ pluginId: _p, pluginName: _n, remembered: _r, ...action }) => action);
     }
-    try {
-      if (Object.keys(surfaces).length === 0) localStorage.removeItem(ACTIONS_PREFIX + pluginId);
-      else localStorage.setItem(ACTIONS_PREFIX + pluginId, JSON.stringify({ hash, surfaces }));
-    } catch {
-      // Storage blocked or full: the next start waits for the plugin.
-    }
+    writeAccountRecord(pluginId, 'actions', Object.keys(surfaces).length === 0 ? null : JSON.stringify({ hash, surfaces }));
   });
 }
 
@@ -562,6 +559,7 @@ export function dropRememberedActions(pluginId: string): void {
 /** Forget what a plugin set last time (it was removed, or its bundle changed). */
 export function forgetRememberedActions(pluginId: string): void {
   try { localStorage.removeItem(ACTIONS_PREFIX + pluginId); } catch { /* ignore */ }
+  writeAccountRecord(pluginId, 'actions', null);
 }
 
 // ─── Clicks before the plugin is up ───────────────────────────
@@ -718,6 +716,8 @@ export async function runAction(action: RegisteredAction, surface: string, conte
 
 /** A click on something a plugin gave as data elsewhere (a search result's entry). */
 export async function runPluginAction(pluginId: string, surface: string, actionId: string, context: Record<string, unknown>): Promise<void> {
+  // The user clicked something of the plugin's: it may open its panel on a phone now.
+  noteUserAction(pluginId);
   if (!dispatcher) return;
   await dispatcher(pluginId, surface, actionId, context);
 }

@@ -10,6 +10,9 @@
  * - TranslateError with one of TRANSLATE_ERROR_CODES (api.translate.text):
  *   `not_configured` (no translation service on this server: "ask your
  *   administrator"), `rate_limited`, `too_long`, `empty`, `timeout`, `failed`.
+ * - UserActionRequiredError / `user_action_required` (api.ui.openPanel,
+ *   togglePanel, openDialog on a phone): it would cover the whole screen and
+ *   the user didn't just act on the plugin (user-actions.ts).
  */
 
 export const SEND_UNCONFIRMED_CODE = 'send_unconfirmed';
@@ -21,6 +24,7 @@ export type TranslateErrorCode = (typeof TRANSLATE_ERROR_CODES)[number];
 const CODES: Record<string, readonly string[]> = {
   SendUnconfirmedError: [SEND_UNCONFIRMED_CODE],
   TranslateError: TRANSLATE_ERROR_CODES,
+  UserActionRequiredError: ['user_action_required'],
 };
 
 /** An api.translate failure the plugin tells apart by `code`. */
