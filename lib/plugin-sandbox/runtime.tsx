@@ -1853,6 +1853,11 @@ async function bootBackground(payload: BackgroundInit): Promise<void> {
     });
   }
 
+  // The handlers can be called from here on: the host registers them now,
+  // so an event while activate() still runs (it may wait for the network)
+  // isn't missed.
+  sendToHost({ type: 'hooks-declared', hooks: hookNames });
+
   // Side effects.
   if (typeof exports.activate === 'function') {
     await Promise.resolve(exports.activate(api));

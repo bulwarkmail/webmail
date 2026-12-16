@@ -365,6 +365,12 @@ export class SandboxInstance {
   private readonly toastLifetime = new AbortController();
   /** The frame has answered init-done: its hooks and slots are in place. */
   private initialized = false;
+  /** The frame has run the bundle (hooks-declared): its hooks can be called, activate() may still run. */
+  private hooksCallable = false;
+  /** The hooks the frame declared, once it has run the bundle. */
+  readonly hooksDeclared: Promise<string[]>;
+  private resolveHooks!: (hooks: string[]) => void;
+  private rejectHooks!: (err: Error) => void;
 
   private pendingHookInvokes = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private pendingShouldShow = new Map<string, (show: boolean) => void>();
@@ -421,6 +427,11 @@ export class SandboxInstance {
     });
     // Nobody waits on a slot frame's init; its rejection is not an error.
     this.initPromise.catch(() => {});
+    this.hooksDeclared = new Promise<string[]>((res, rej) => {
+      this.resolveHooks = res;
+      this.rejectHooks = rej;
+    });
+    this.hooksDeclared.catch(() => {});
 
     this.iframe = document.createElement('iframe');
     // Privileged tier: allow-same-origin in BOTH dev and prod, so the iframe
@@ -596,8 +607,16 @@ export class SandboxInstance {
         this.resolveReady();
         return;
 
+      case 'hooks-declared':
+        if (this.mode !== 'background' || this.hooksCallable) return;
+        this.hooksCallable = true;
+        this.resolveHooks(Array.isArray(msg.hooks) ? msg.hooks.filter((h): h is string => typeof h === 'string') : []);
+        return;
+
       case 'init-done':
         this.initialized = true;
+        this.hooksCallable = true;
+        this.resolveHooks(msg.hooks ?? []);
         if (this.mode === 'slot' && !this.parked) this.iframe.style.visibility = '';
         this.resolveInit({ hooks: msg.hooks, slots: msg.slots, shortcuts: msg.shortcuts ?? [] });
         return;
@@ -625,6 +644,7 @@ export class SandboxInstance {
         // slot frame's init, so say it here or it fails without a trace.
         if (this.mode === 'slot') console.error(`[plugin-sandbox] "${this.pluginId}" slot failed to start: ${msg.error}`);
         this.rejectInit(new Error(msg.error));
+        this.rejectHooks(new Error(msg.error));
         return;
 
       case 'api-request': {
@@ -763,13 +783,19 @@ export class SandboxInstance {
 
   // ─── Public ─────────────────────────────────────────────────
 
+  /** Whether the frame's hook handlers can be called now (it has run the bundle). */
+  get hooksReady(): boolean {
+    return this.hooksCallable && !this.destroyed;
+  }
+
   /** Dispatch a hook handler inside the sandbox; resolves with its return value. */
   invokeHook(hookName: string, args: unknown[]): Promise<unknown> {
     if (this.destroyed) return Promise.reject(new Error('sandbox destroyed'));
     // A plugin offering remembered slots is in the registry before its frame
     // has booted; a click on one of its actions waits for it (a message
-    // posted before init is lost).
-    if (!this.initialized) return this.initPromise.then(() => this.invokeHook(hookName, args));
+    // posted before the frame has run the bundle is lost). Its activate()
+    // may still be running.
+    if (!this.hooksCallable) return this.hooksDeclared.then(() => this.invokeHook(hookName, args));
     const id = uid();
     const p = new Promise<unknown>((resolve, reject) => {
       // The bus gives up on a slow handler, but the entry used to stay here
@@ -1003,6 +1029,7 @@ export class SandboxInstance {
     closeEventStreamsOf(this);
     // Whoever waits for init (the loader, calls held back below) stops waiting.
     this.rejectInit(new Error('sandbox destroyed'));
+    this.rejectHooks(new Error('sandbox destroyed'));
     liveInstances.delete(this);
     window.removeEventListener('message', this.listener);
     this.activityPort?.close();

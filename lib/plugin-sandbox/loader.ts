@@ -46,7 +46,8 @@ import { closePluginEventStreams } from './event-streams';
 import { cancelConnectFor } from './connect-dialog';
 import { isHookHandedOver } from './host-features';
 import { hookArgsFor, hookResultFor } from './hook-payload';
-import { rememberDeclaredHooks } from '../plugin-send-guards';
+import { rememberDeclaredHooks, rememberedHooks } from '../plugin-send-guards';
+import { HOOK_CATALOG } from '../plugin-hook-catalog';
 import type { SlotName } from '../plugin-types';
 import { PLUGIN_SERVER_REFUSED_ERROR, PLUGIN_SIGNATURE_UNCHECKED_ERROR, PLUGIN_SIGNING_KEY_CHANGED_ERROR, PLUGIN_SIGNING_KEY_GONE_ERROR } from '../plugin-types';
 import { PLUGIN_REFUSED_ERROR, pluginAllowed } from '../outgoing-hosts';
@@ -321,6 +322,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
   }
 
   let background: ReturnType<typeof createBackgroundInstance> | null = null;
+  let wiring: HookWiring | null = null;
   try {
     // Decide the execution tier BEFORE creating any iframe. A refused privileged
     // request is a hard error (never silently downgraded to null-origin).
@@ -360,10 +362,23 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       tier,
     });
 
+    // The plugin's hooks, from the moment its frame exists: those its last
+    // start with this bundle declared at once, then those the frame declares
+    // as soon as it has run the bundle, before activate() is done (wireHooks).
+    wiring = wireHooks(plugin, background);
+    wiring.wire(rememberedHooks({ ...plugin, bundleHash: hash }) ?? [], true);
+    const wiringNow = wiring;
+    const bgNow = background;
+    void background.hooksDeclared.then((names) => {
+      if (bgNow.closed) return;
+      wiringNow.wire(names, false);
+      wiringNow.keepOnly(names);
+    }, () => {});
+
     restoreRememberedActions(plugin.id, plugin.name, hash);
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
-      registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: [] });
+      registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: wiring.disposables });
     }
 
     // Wait for the background runtime to evaluate the bundle, register hooks,
@@ -376,53 +391,15 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     );
     markPluginStart(`init-done:${plugin.id}`);
     if (startsCancelled.has(plugin.id)) {
+      wiring.disposeAll();
       stopCancelledStart(plugin.id, bg);
       return;
     }
 
-    // Wire hook proxies: every hookName the plugin registered gets a HookBus
-    // entry whose handler dispatches into the sandbox. `shortcut:<id>` hooks
-    // are dispatched by the keyboard module separately and don't have a bus.
-    // A hook hands the plugin data or a say in what the host sends, so it
-    // needs the same manifest permission as the matching API call.
-    const hookDisposables: Disposable[] = [];
-    let openHandler: ((...args: unknown[]) => unknown) | null = null;
-    for (const hookName of info.hooks) {
-      if (hookName.startsWith('shortcut:')) continue;
-      // Not a bus: the host calls it directly for clicks on this plugin's own
-      // actions (see setActionDispatcher below).
-      if (hookName === 'onAction') continue;
-      const bus = HOOK_BUSES[hookName];
-      if (!bus) {
-        console.warn(`[plugin-sandbox] Plugin "${plugin.id}" registered unknown hook "${hookName}"`);
-        continue;
-      }
-      if (!mayRegisterHook(plugin, hookName)) {
-        console.warn(`[plugin-sandbox] Plugin "${plugin.id}" lacks the permission for hook "${hookName}"; not registered`);
-        continue;
-      }
-      // The bus records a failure once; recording it here too made the
-      // three-strikes breaker trip on the second error.
-      // While Bulwark does a retired plugin's job itself, that plugin's
-      // hook is skipped: copies older than the release that steps back on
-      // its own would ask twice (host-features.ts). Asked per call, so
-      // turning the core switch off gives the plugin its hook back.
-      // Parts of the arguments that need another permission are cut per
-      // plugin (hook-payload.ts). A hook whose calls carry data of two kinds
-      // (a reminder of an event or of a task) hands each call only to a
-      // plugin with its permission.
-      const pluginId = plugin.id;
-      const proxy = (...args: unknown[]) => (
-        isHookHandedOver(pluginId, hookName) || !mayReceiveHookCall(plugin, hookName, args)
-          ? undefined
-          : Promise.resolve(bg.invokeHook(hookName, hookArgsFor(plugin, hookName, args)))
-            .then((result) => hookResultFor(plugin, hookName, args, result))
-      );
-      hookDisposables.push(bus.register(plugin.id, proxy as (...a: unknown[]) => unknown));
-      if (hookName === 'onEmailOpen') openHandler = proxy;
-      // Watched only once a plugin listens (mail-accounts-events.ts).
-      if (hookName === 'onMailAccountsChange') watchMailAccounts();
-    }
+    // Hooks: those the frame declared (wired as soon as it ran the bundle).
+    wiring.wire(info.hooks, false);
+    wiring.keepOnly(info.hooks);
+    const hookDisposables = wiring.disposables;
 
     // Install plugin-declared keyboard shortcuts. A shortcut sees every
     // key press outside text fields, so it needs ui:keyboard like the hooks.
@@ -456,13 +433,17 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
 
     // onEmailOpen fires when a message is selected. A plugin that starts
     // while one is already open (page load on a message URL, a plugin turned
-    // on later) would otherwise not see it until the next one.
+    // on later) would otherwise not see it until the next one; one whose hook
+    // was already wired when it opened has it (queued until the frame ran).
+    const openHandler = wiring.openHandler();
     const openEmail = openHandler ? useEmailStore.getState().selectedEmail : null;
-    if (openHandler && openEmail) {
+    if (openHandler && openEmail && !wiring.sawOpen(openEmail.id)) {
       Promise.resolve(openHandler(emailToReadView(openEmail))).catch((err) => pluginErrorTracker.record(plugin.id, err));
     }
     console.info(`[plugin-sandbox] "${plugin.id}" activated (hooks=${info.hooks.length}, slots=${info.slots.length})`);
   } catch (err) {
+    // The hooks wired for this start go with it.
+    wiring?.disposeAll();
     // Turned off while it was starting: unload has set the status.
     if (background?.closed && getActive(plugin.id)?.background !== background) return;
     if (startsCancelled.has(plugin.id)) {
@@ -495,6 +476,125 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
     if (shown) registerActive({ ...shown, hookDisposables: [], failed: msg });
   }
 }
+
+// ─── Hooks of a starting plugin ───────────────────────────────
+
+/** How long a call of an observer hook waits for a starting plugin's frame before it is dropped. */
+const QUEUED_HOOK_MS = 30_000;
+
+interface HookWiring {
+  /** Register proxies for these hooks (those already wired stay). `early`: from the last start, quietly. */
+  wire(names: readonly string[], early: boolean): void;
+  /** Take down the proxies of hooks not in `names`. */
+  keepOnly(names: readonly string[]): void;
+  /** Live list of the proxies' disposables, for the registry entry. */
+  disposables: Disposable[];
+  disposeAll(): void;
+  /** The onEmailOpen proxy, if wired. */
+  openHandler(): ((...args: unknown[]) => unknown) | null;
+  /** Whether onEmailOpen was called for this message since the hook was wired. */
+  sawOpen(emailId: string): boolean;
+}
+
+/**
+ * A plugin's hooks on the host's buses, from the moment its background frame
+ * exists. Hooks used to be registered when the frame said init-done, after
+ * activate() resolved, so a plugin that waited for anything in activate()
+ * missed what happened meanwhile (new mail, a reply-all right after the
+ * start). Now the loader wires the hooks the last start with this bundle
+ * declared at once, and the ones the frame declares as soon as it has run
+ * the bundle (hooks-declared, before activate() is done).
+ *
+ * A call that comes before the frame can take it: an observer is queued and
+ * delivered once it can (dropped after QUEUED_HOOK_MS); an intercept or a
+ * takeover waits for it within the hook's own time limit, so the plugin
+ * still gets its say; a transform goes on without it (a starting plugin
+ * never holds a list or a message).
+ */
+function wireHooks(plugin: InstalledPlugin, bg: ReturnType<typeof createBackgroundInstance>): HookWiring {
+  const wired = new Map<string, Disposable>();
+  const disposables: Disposable[] = [];
+  const opened = new Set<string>();
+  let openProxy: ((...args: unknown[]) => unknown) | null = null;
+  const pluginId = plugin.id;
+  const drop = (name: string) => {
+    const d = wired.get(name);
+    if (!d) return;
+    wired.delete(name);
+    const i = disposables.indexOf(d);
+    if (i >= 0) disposables.splice(i, 1);
+    try { d.dispose(); } catch { /* gone */ }
+    if (name === 'onEmailOpen') openProxy = null;
+  };
+  return {
+    disposables,
+    wire(names, early) {
+      for (const hookName of names) {
+        if (wired.has(hookName) || hookName.startsWith('shortcut:')) continue;
+        // Not a bus: the host calls it directly for clicks on this plugin's own
+        // actions (see setActionDispatcher below).
+        if (hookName === 'onAction') continue;
+        const bus = HOOK_BUSES[hookName];
+        if (!bus) {
+          if (!early) console.warn(`[plugin-sandbox] Plugin "${pluginId}" registered unknown hook "${hookName}"`);
+          continue;
+        }
+        if (!mayRegisterHook(plugin, hookName)) {
+          if (!early) console.warn(`[plugin-sandbox] Plugin "${pluginId}" lacks the permission for hook "${hookName}"; not registered`);
+          continue;
+        }
+        const kind = (HOOK_CATALOG as Record<string, { kind?: string } | undefined>)[hookName]?.kind;
+        // The bus records a failure once; recording it here too made the
+        // three-strikes breaker trip on the second error.
+        // While Bulwark does a retired plugin's job itself, that plugin's
+        // hook is skipped: copies older than the release that steps back on
+        // its own would ask twice (host-features.ts). Asked per call, so
+        // turning the core switch off gives the plugin its hook back.
+        // Parts of the arguments that need another permission are cut per
+        // plugin (hook-payload.ts). A hook whose calls carry data of two kinds
+        // (a reminder of an event or of a task) hands each call only to a
+        // plugin with its permission.
+        const deliver = (args: unknown[]) => Promise.resolve(bg.invokeHook(hookName, hookArgsFor(plugin, hookName, args)))
+          .then((result) => hookResultFor(plugin, hookName, args, result));
+        const proxy = (...args: unknown[]) => {
+          if (isHookHandedOver(pluginId, hookName) || !mayReceiveHookCall(plugin, hookName, args)) return undefined;
+          if (hookName === 'onEmailOpen') {
+            const id = (args[0] as { id?: unknown } | null)?.id;
+            if (typeof id === 'string') opened.add(id);
+          }
+          if (bg.hooksReady || kind === 'intercept' || kind === 'takeover') return deliver(args);
+          if (kind === 'transform') return undefined;
+          // An observer: delivered once the frame can take it.
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          void Promise.race([
+            bg.hooksDeclared.then(() => true),
+            new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), QUEUED_HOOK_MS); }),
+          ]).then((ready) => {
+            clearTimeout(timer);
+            if (ready && wired.has(hookName)) return deliver(args);
+          }).catch((err) => pluginErrorTracker.record(pluginId, err));
+          return undefined;
+        };
+        const d = bus.register(pluginId, proxy as (...a: unknown[]) => unknown);
+        wired.set(hookName, d);
+        disposables.push(d);
+        if (hookName === 'onEmailOpen') openProxy = proxy;
+        // Watched only once a plugin listens (mail-accounts-events.ts).
+        if (hookName === 'onMailAccountsChange') watchMailAccounts();
+      }
+    },
+    keepOnly(names) {
+      const keep = new Set(names);
+      for (const name of [...wired.keys()]) if (!keep.has(name)) drop(name);
+    },
+    disposeAll() {
+      for (const name of [...wired.keys()]) drop(name);
+    },
+    openHandler: () => openProxy,
+    sawOpen: (emailId) => opened.has(emailId),
+  };
+}
+
 
 // ─── Action clicks ────────────────────────────────────────────
 

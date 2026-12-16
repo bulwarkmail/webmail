@@ -221,6 +221,12 @@ export interface SlotResizeMsg {
  */
 export interface FrameEscapeMsg { type: 'frame-escape'; }
 
+/**
+ * A background frame has run the bundle: its hook handlers (and shortcuts as
+ * `shortcut:<id>`) can be called from now, while activate() may still run.
+ */
+export interface HooksDeclaredMsg { type: 'hooks-declared'; hooks: string[]; }
+
 /** A kept frame has drawn the props of `props-update` number `seq` (its size went out just before). */
 export interface PropsDrawnMsg { type: 'props-drawn'; seq: number; }
 
@@ -336,6 +342,7 @@ export type SandboxToHost =
   | FrameEscapeMsg
   | SlotErrorMsg
   | PropsDrawnMsg
+  | HooksDeclaredMsg
   | ThemeAppliedMsg
   | SlotShouldShowResultMsg
   | FloatingDropdownOpenMsg
