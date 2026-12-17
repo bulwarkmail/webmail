@@ -322,16 +322,15 @@ export class CalendarSteps {
    * calendar from the persisted selection.
    */
   async getAllCalendarsWithFailures(options?: { background?: boolean }): Promise<{ calendars: Calendar[]; failedAccountIds: string[] }> {
-    const allCalendars: Calendar[] = [];
-    const failedAccountIds: string[] = [];
     const primaryId = this.c.api.getCalendarsAccountId();
-    const accountIds = this.#getCalendarCapableAccountIds();
+    const accountIds = this.#getCalendarCapableAccountIds()
+      .filter((accountId) => accountId === primaryId || !this.calendarAccessDenied.has(accountId));
 
     let davComponentsPromise: Promise<Record<string, CalendarComponentType[]> | undefined> | undefined;
 
-    for (const accountId of accountIds) {
+    // Per account: its calendars, or null when a shared account failed.
+    const perAccount = await this.#acrossAccounts(accountIds, async (accountId): Promise<Calendar[] | null> => {
       const isPrimary = accountId === primaryId;
-      if (!isPrimary && this.calendarAccessDenied.has(accountId)) continue;
       const account = this.c.accounts[accountId];
 
       try {
@@ -347,14 +346,14 @@ export class CalendarSteps {
           // Shared accounts are probed on suspicion (see
           // getCalendarCapableAccountIds); one that grants no calendar access
           // has no calendars to lose.
-          if (!isPrimary && isAccountAccessDenial(error?.type)) continue;
+          if (!isPrimary && isAccountAccessDenial(error?.type)) return [];
           throw new Error(error?.description || error?.type || "Calendar/get failed");
         }
 
         const rawCalendars = (result.list || []) as Calendar[];
         const cachedDavComponents = await davComponentsPromise;
         const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, rawCalendars, cachedDavComponents);
-        const calendars = rawCalendars.map((cal) => ({
+        return rawCalendars.map((cal) => ({
           ...cal,
           id: isPrimary ? cal.id : scopedId(accountId, cal.id),
           originalId: cal.id,
@@ -363,15 +362,20 @@ export class CalendarSteps {
           isShared: !isPrimary,
           isTasksOnly: tasksOnly.has(cal.id),
         }));
-        allCalendars.push(...calendars);
       } catch (error) {
         if (isPrimary) throw error;
         console.error(`Failed to fetch calendars for account ${accountId}:`, error);
-        failedAccountIds.push(accountId);
+        return null;
       }
-    }
+    });
 
-    return { calendars: allCalendars, failedAccountIds };
+    const calendars: Calendar[] = [];
+    const failedAccountIds: string[] = [];
+    perAccount.forEach((list, i) => {
+      if (list) calendars.push(...list);
+      else failedAccountIds.push(accountIds[i]);
+    });
+    return { calendars, failedAccountIds };
   }
   async createCalendar(calendar: Partial<Calendar>, targetAccountId?: string, options?: CreateCalendarOptions): Promise<Calendar> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
@@ -757,14 +761,14 @@ export class CalendarSteps {
     limit?: number,
     options?: CalendarQueryOptions,
   ): Promise<CalendarEvent[]> {
-    const allEvents: CalendarEvent[] = [];
     const primaryId = this.c.api.getCalendarsAccountId();
     const only = options?.accountIds ? new Set(options.accountIds) : null;
-    const accountIds = this.#getCalendarCapableAccountIds().filter((id) => !only || only.has(id));
+    const accountIds = this.#getCalendarCapableAccountIds()
+      .filter((id) => !only || only.has(id))
+      .filter((id) => id === primaryId || !this.calendarAccessDenied.has(id));
 
-    for (const accountId of accountIds) {
+    const perAccount = await this.#acrossAccounts(accountIds, async (accountId): Promise<CalendarEvent[]> => {
       const isPrimary = accountId === primaryId;
-      if (!isPrimary && this.calendarAccessDenied.has(accountId)) continue;
       const account = this.c.accounts[accountId];
       throwIfAborted(options?.signal);
 
@@ -777,9 +781,9 @@ export class CalendarSteps {
         // left out of the result.
         if (isPrimary || isAbortError(error)) throw error;
         console.error(`Failed to query calendar events for account ${accountId}:`, error);
-        continue;
+        return [];
       }
-      allEvents.push(...events.map((event) => ({
+      return events.map((event) => ({
         ...event,
         id: isPrimary ? event.id : scopedId(accountId, event.id),
         originalId: event.id,
@@ -788,10 +792,38 @@ export class CalendarSteps {
         accountId,
         accountName: account?.name || (isPrimary ? this.c.username : accountId),
         isShared: !isPrimary,
-      })));
-    }
+      }));
+    });
 
-    return allEvents;
+    return perAccount.flat();
+  }
+  /**
+   * `task` for every account, a few accounts at a time, with the answers in
+   * the accounts' order. One account after the other kept the calendar on
+   * "Loading..." for a round trip or three per shared account each time it
+   * opened. Half of maxConcurrentRequests leaves room for the message list and
+   * push requests, as getAllMailboxes does (#1409). Once a task throws, no
+   * further account is started, and the first error is the caller's once the
+   * accounts under way have answered: nothing is sent for the call after it
+   * settled.
+   */
+  async #acrossAccounts<T>(accountIds: readonly string[], task: (accountId: string) => Promise<T>): Promise<T[]> {
+    const answers = new Array<T>(accountIds.length);
+    let next = 0;
+    const errors: unknown[] = [];
+    const width = Math.min(accountIds.length, Math.max(1, Math.floor(this.c.api.getMaxConcurrentRequests() / 2)));
+    await Promise.all(Array.from({ length: width }, async () => {
+      while (!errors.length && next < accountIds.length) {
+        const index = next++;
+        try {
+          answers[index] = await task(accountIds[index]);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    }));
+    if (errors.length) throw errors[0];
+    return answers;
   }
   async queryCalendarEvents(
     filter: CalendarEventFilter,
