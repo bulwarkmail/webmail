@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 import os from 'os';
 import path from 'path';
 
+// Every test file runs in a fresh process that loads jsdom, React and the
+// icon pack again. Node's compile cache keeps their compiled code on disk, so
+// only the first file of a run pays for parsing them.
+process.env.NODE_COMPILE_CACHE ??= path.join(os.tmpdir(), 'bulwark-node-compile-cache');
+
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -22,8 +27,12 @@ export default defineConfig({
     fsModuleCachePath: path.join(os.tmpdir(), 'bulwark-vitest-cache'),
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, './') },
+      // Node loads date-fns' ESM build as about 300 separate files, which
+      // takes close to a second in every test file that reaches it. The
+      // CommonJS build is the same code and loads in a few milliseconds.
+      { find: /^date-fns$/, replacement: path.resolve(__dirname, 'node_modules/date-fns/index.cjs') },
+    ],
   },
 });
