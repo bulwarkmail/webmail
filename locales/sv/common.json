@@ -9250,5 +9250,12 @@
       "save": "Spara",
       "save_note": "Användarna får ändringen inom 15 minuter"
     }
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Tid",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: tid",
+    "invalid": "Ange ett datum som {example}."
   }
 }

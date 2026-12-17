@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
 import { Button } from '@/components/ui/button';
+import { DateTimeField } from '@/components/ui/date-time-field';
 import { RichTextEditor } from '@/components/email/rich-text-editor';
 import { VacationFiltersError, useVacationStore, type VacationForwardSettings } from '@/stores/vacation-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -81,12 +82,7 @@ function utcToLocalDatetime(utcIso: string, timeZone: string): string {
   return `${w.year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
 }
 
-const DATE_FIELD =
-  'max-w-full px-3 py-1.5 text-sm rounded-md bg-muted border border-border text-foreground focus:outline-hidden transition-colors duration-150 hover:border-muted-foreground';
-
-// The latest moment the date fields offer: a later year has no room in the
-// four digits a stored date has.
-const DATE_INPUT_MAX = '9999-12-31T23:59';
+const DATE_FIELD = 'bg-muted border-border transition-colors duration-150 hover:border-muted-foreground';
 
 /**
  * The moment a date field holds: '' when it is empty, null when it holds none
@@ -153,25 +149,9 @@ export function VacationSettings() {
   // arrive or change after the fields were filled (settings sync): the text
   // is read in the zone it was written in, then rewritten for the new zone.
   const [inputZone, setInputZone] = useState(timeZone);
-  // A field the browser holds half filled in (a date without its time) reads
-  // as empty, without an event when it was empty before: told apart here, so
-  // it does not pass for "no date", which leaves that end of the period open.
+  // A time without its date, or text that is no date: told apart from an
+  // empty field, which leaves that end of the period open.
   const [halfFilled, setHalfFilled] = useState({ from: false, to: false });
-  const fromRef = useRef<HTMLInputElement>(null);
-  const toRef = useRef<HTMLInputElement>(null);
-  // An empty date field that isn't being edited is a text field with a
-  // placeholder in words: the browser's own date field shows its raw pattern
-  // ("dd.mm.yyyy --:--") there, whatever the app's date format.
-  const [dateEditing, setDateEditing] = useState<'from' | 'to' | null>(null);
-  const dateFieldType = (field: 'from' | 'to') =>
-    dateEditing === field || halfFilled[field] || (field === 'from' ? fromInput : toInput) ? 'datetime-local' : 'text';
-  useEffect(() => {
-    if (!dateEditing) return;
-    const input = (dateEditing === 'from' ? fromRef : toRef).current;
-    // Opens the browser's picker after a click; a Tab into the field has no
-    // user activation and just leaves the field focused for typing.
-    try { input?.showPicker?.(); } catch { /* not allowed without a click */ }
-  }, [dateEditing]);
   const localFromDate = fieldMoment(fromInput, fromDate, inputZone);
   const localToDate = fieldMoment(toInput, toDate, inputZone);
   useEffect(() => {
@@ -301,14 +281,13 @@ export function VacationSettings() {
     setBodyEdited(true);
   };
 
-  // Reads a date field as the browser holds it, half filled in or not.
-  const readDateField = (field: 'from' | 'to', input: HTMLInputElement) => {
+  const changeDate = (field: 'from' | 'to') => (value: string) => {
     touched.current = true;
     saveDelay.current = SAVE_AFTER_TYPING;
-    (field === 'from' ? setFromInput : setToInput)(input.value);
-    const half = input.validity.badInput;
-    setHalfFilled((current) => (current[field] === half ? current : { ...current, [field]: half }));
+    (field === 'from' ? setFromInput : setToInput)(value);
   };
+  const markHalfFilled = (field: 'from' | 'to') => (half: boolean) =>
+    setHalfFilled((current) => (current[field] === half ? current : { ...current, [field]: half }));
 
   // Who gets the auto-reply as a save stores it: everyone, or the senders
   // from (or not from) the account's domains as they are now. The domains
@@ -434,12 +413,6 @@ export function VacationSettings() {
 
   const handleSave = async () => {
     if (!client) return;
-    // Half filled in without a single event: only the field itself knows.
-    const half = { from: !!fromRef.current?.validity.badInput, to: !!toRef.current?.validity.badInput };
-    if (half.from || half.to) {
-      setHalfFilled(half);
-      return;
-    }
     if (hasBlockingError) return;
 
     const { sanitizedHtml, textBody } = payload;
@@ -582,19 +555,18 @@ export function VacationSettings() {
           label={tx('from_label')}
           description={tx('from_description')}
         >
-          <input
-            ref={fromRef}
-            type={dateFieldType('from')}
-            max={dateFieldType('from') === 'datetime-local' ? DATE_INPUT_MAX : undefined}
+          <DateTimeField
             value={fromInput}
-            placeholder={tx('from_placeholder')}
-            onFocus={() => setDateEditing('from')}
-            onChange={(e) => readDateField('from', e.currentTarget)}
-            onBlur={(e) => { readDateField('from', e.currentTarget); setDateEditing(null); }}
+            defaultTime="00:00"
+            datePlaceholder={tx('from_placeholder')}
+            onChange={changeDate('from')}
+            onIncompleteChange={markHalfFilled('from')}
             aria-label={tx('from_label')}
             aria-invalid={!!fromError}
             aria-describedby={fromError ? 'vacation-from-error' : undefined}
-            className={cn(DATE_FIELD, fromError && 'border-destructive hover:border-destructive')}
+            className="justify-end"
+            dateClassName={cn(DATE_FIELD, fromError && 'border-destructive hover:border-destructive')}
+            timeClassName={cn(DATE_FIELD, fromError && 'border-destructive hover:border-destructive')}
           />
         </SettingItem>
         <FieldMessage id="vacation-from-error" text={fromError} />
@@ -603,19 +575,18 @@ export function VacationSettings() {
           label={tx('until_label')}
           description={tx('until_description')}
         >
-          <input
-            ref={toRef}
-            type={dateFieldType('to')}
-            max={dateFieldType('to') === 'datetime-local' ? DATE_INPUT_MAX : undefined}
+          <DateTimeField
             value={toInput}
-            placeholder={tx('until_placeholder')}
-            onFocus={() => setDateEditing('to')}
-            onChange={(e) => readDateField('to', e.currentTarget)}
-            onBlur={(e) => { readDateField('to', e.currentTarget); setDateEditing(null); }}
+            defaultTime="23:59"
+            datePlaceholder={tx('until_placeholder')}
+            onChange={changeDate('to')}
+            onIncompleteChange={markHalfFilled('to')}
             aria-label={tx('until_label')}
             aria-invalid={!!toError}
             aria-describedby={toError ? 'vacation-to-error' : undefined}
-            className={cn(DATE_FIELD, toError && 'border-destructive hover:border-destructive')}
+            className="justify-end"
+            dateClassName={cn(DATE_FIELD, toError && 'border-destructive hover:border-destructive')}
+            timeClassName={cn(DATE_FIELD, toError && 'border-destructive hover:border-destructive')}
           />
         </SettingItem>
         <FieldMessage id="vacation-to-error" text={toError} />

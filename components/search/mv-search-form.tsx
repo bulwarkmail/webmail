@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
 import { cn } from "@/lib/cn";
+import { DateField } from "@/components/ui/date-field";
 
 interface MvSearchFormProps {
   filters: SearchFilters;
@@ -15,6 +16,7 @@ interface MvSearchFormProps {
   folderSelect?: ReactNode;
 }
 
+const DATE_FIELD = "min-w-0 rounded-none border-0 border-b border-border bg-transparent focus-within:ring-0 focus-within:border-b-2 focus-within:border-primary";
 const FIELD = "w-full h-8 bg-transparent border-0 border-b border-border px-0 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-b-2 focus:border-primary";
 
 /**
@@ -84,8 +86,8 @@ export function MvSearchForm({ filters, onChange, onSearch, onClear, folderSelec
       ))}
       {row(t("date_within"), (
         <span className="grid grid-cols-2 gap-4">
-          <input type="date" aria-label={t("date_after")} className={FIELD} value={filters.dateAfter} onChange={(e) => onChange({ dateAfter: e.target.value })} />
-          <input type="date" aria-label={t("date_before")} className={FIELD} value={filters.dateBefore} onChange={(e) => onChange({ dateBefore: e.target.value })} />
+          <DateField aria-label={t("date_after")} className={DATE_FIELD} inputClassName="h-8 px-0" value={filters.dateAfter} onChange={(dateAfter) => onChange({ dateAfter })} />
+          <DateField aria-label={t("date_before")} className={DATE_FIELD} inputClassName="h-8 px-0" value={filters.dateBefore} onChange={(dateBefore) => onChange({ dateBefore })} />
         </span>
       ))}
       {folderSelect && row(t("search_in"), folderSelect)}

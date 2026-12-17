@@ -9235,5 +9235,12 @@
       "save": "Desa",
       "save_note": "Els usuaris reben el canvi en 15 minuts"
     }
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Hora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: hora",
+    "invalid": "Introduïu una data com {example}."
   }
 }

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
+import { DateField } from "@/components/ui/date-field";
 import { X, Trash2, Pencil, Repeat, Bell, Flag, Subtask, Mail, ExternalLink, CalendarDue } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { parseISO } from "date-fns";
@@ -304,6 +305,11 @@ function useTaskActions(form: TaskForm) {
 
   const handleSave = async () => {
     if (!title.trim()) return;
+    const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
+    if (due && !due.checkValidity()) {
+      due.focus();
+      return;
+    }
     setSaving(true);
     try {
       if ((await onSave(taskChanges(form))) !== false) onClose();
@@ -411,12 +417,14 @@ function TaskDates({ form }: { form: TaskForm }) {
           {t("tasks.due_date")}
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <DateField
             id={`${id}-due`}
-            type="date"
+            labelId={`${id}-due-label`}
+            pickerLabel={t("tasks.due_date")}
             value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+            onChange={setDueDate}
+            className="w-[10.5rem]"
+            inputClassName="py-1.5"
           />
           {dueDate && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">

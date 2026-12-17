@@ -9235,5 +9235,12 @@
       "save": "保存",
       "save_note": "ユーザーには15分以内に反映されます"
     }
+  },
+  "date_field": {
+    "date": "日付",
+    "time": "時刻",
+    "date_of": "{field}: 日付",
+    "time_of": "{field}: 時刻",
+    "invalid": "{example} のように日付を入力してください。"
   }
 }

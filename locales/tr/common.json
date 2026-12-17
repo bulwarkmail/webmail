@@ -9235,5 +9235,12 @@
       "save": "Kaydet",
       "save_note": "Kullanıcılar değişikliği 15 dakika içinde alır"
     }
+  },
+  "date_field": {
+    "date": "Tarih",
+    "time": "Saat",
+    "date_of": "{field}: tarih",
+    "time_of": "{field}: saat",
+    "invalid": "{example} gibi bir tarih girin."
   }
 }

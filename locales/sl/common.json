@@ -9249,5 +9249,12 @@
       "save": "Shrani",
       "save_note": "Uporabniki dobijo spremembo v 15 minutah"
     }
+  },
+  "date_field": {
+    "date": "Datum",
+    "time": "Čas",
+    "date_of": "{field}: datum",
+    "time_of": "{field}: čas",
+    "invalid": "Vnesite datum, na primer {example}."
   }
 }

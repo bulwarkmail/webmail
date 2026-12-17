@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } fro
 import { useLocale, useTranslations } from "next-intl";
 import { sortFolderTree } from "@/lib/move-menu";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, ChevronDown, ChevronRight, Folder, Forward, MailOpen, Plus, SlidersHorizontal, Star, Tag, Trash2, X, type AppIcon } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
@@ -147,8 +148,6 @@ function toPeriodInput(boundary: string | undefined): string {
   return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
 }
 
-const PERIOD_INPUT_MAX = "9999-12-31T23:59";
-
 function fromPeriodInput(value: string, saved: string | undefined): string | null | undefined {
   if (!value) return undefined;
   if (saved !== undefined && value === toPeriodInput(saved)) return saved;
@@ -258,8 +257,6 @@ export function RuleEditor({
   const [periodEnd, setPeriodEnd] = useState(toPeriodInput(start?.activeUntil));
   // Rarely changed: open when the rule already uses one of them.
   const [moreOpen, setMoreOpen] = useState(hadPeriod || !(start?.enabled ?? true));
-  const periodStartRef = useRef<HTMLInputElement>(null);
-  const periodEndRef = useRef<HTMLInputElement>(null);
   const firstValueRef = useRef<HTMLInputElement>(null);
   const addActionRef = useRef<HTMLSelectElement>(null);
   const focusAfterPick = useRef<"value" | "add" | null>(null);
@@ -363,7 +360,8 @@ export function RuleEditor({
   }, [validConditions, checklist, folderLabel, t, tEditor, tagName]);
 
   const [showErrors, setShowErrors] = useState(false);
-  const [halfFilledPeriod, setHalfFilledPeriod] = useState(false);
+  const [periodIncomplete, setPeriodIncomplete] = useState({ start: false, end: false });
+  const halfFilledPeriod = periodIncomplete.start || periodIncomplete.end;
   const activeFrom = periodOn ? fromPeriodInput(periodStart, start?.activeFrom) : undefined;
   const activeUntil = periodOn ? fromPeriodInput(periodEnd, start?.activeUntil) : undefined;
   const problem = checklistProblem(resolvedChecklist);
@@ -447,13 +445,10 @@ export function RuleEditor({
   const actionInvalid = (key: ChecklistKey) => !!shownError(errors.actions) && problem === key;
 
   const handleSave = async () => {
-    const halfFilled = periodOn &&
-      (!!periodStartRef.current?.validity.badInput || !!periodEndRef.current?.validity.badInput);
-    setHalfFilledPeriod(halfFilled);
-    if (halfFilled || hasErrors) {
+    if (hasErrors) {
       setShowErrors(true);
       // A wrong date sits under More options: open it so the field can be seen.
-      if (halfFilled || errors.period) setMoreOpen(true);
+      if (errors.period) setMoreOpen(true);
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>('[data-rule-error="true"]')?.focus();
       });
@@ -1028,8 +1023,7 @@ export function RuleEditor({
               <ChevronDown className={cn("w-4 h-4 transition-transform", moreOpen && "rotate-180")} aria-hidden="true" />
               {tEditor("more_options")}
             </button>
-            {moreOpen && (
-              <div id="rule-more-options" className="space-y-3 ps-5">
+            <div id="rule-more-options" hidden={!moreOpen} className="space-y-3 ps-5">
                 <label className="flex items-center gap-2.5 text-sm text-foreground cursor-pointer">
                   <input
                     type="checkbox"
@@ -1054,28 +1048,28 @@ export function RuleEditor({
                     {periodOn && (
                       <div className="mt-2 ms-6 space-y-2">
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             {t("period_start")}
-                            <input
-                              ref={periodStartRef}
-                              type="datetime-local"
-                              max={PERIOD_INPUT_MAX}
+                            <DateTimeField
+                              aria-label={t("period_start")}
                               value={periodStart}
-                              onChange={(e) => { setPeriodStart(e.target.value); setHalfFilledPeriod(false); }}
-                              className={fieldClass}
+                              defaultTime="00:00"
+                              onChange={setPeriodStart}
+                              onIncompleteChange={(start) => setPeriodIncomplete((was) => ({ ...was, start }))}
+                              className="text-foreground"
                             />
-                          </label>
-                          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             {t("period_end")}
-                            <input
-                              ref={periodEndRef}
-                              type="datetime-local"
-                              max={PERIOD_INPUT_MAX}
+                            <DateTimeField
+                              aria-label={t("period_end")}
                               value={periodEnd}
-                              onChange={(e) => { setPeriodEnd(e.target.value); setHalfFilledPeriod(false); }}
-                              className={fieldClass}
+                              defaultTime="23:59"
+                              onChange={setPeriodEnd}
+                              onIncompleteChange={(end) => setPeriodIncomplete((was) => ({ ...was, end }))}
+                              className="text-foreground"
                             />
-                          </label>
+                          </div>
                         </div>
                         <p className="text-xs text-muted-foreground">{t("period_hint")}</p>
                         <FieldError text={shownError(errors.period)} />
@@ -1094,7 +1088,6 @@ export function RuleEditor({
                   {tEditor("skip_rule")}
                 </label>
               </div>
-            )}
           </section>
         </div>
       </Dialog>

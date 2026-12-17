@@ -962,7 +962,7 @@ describe('CalendarApp control names', () => {
     renderApp();
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
     expect(screen.getByRole('button', { name: 'close' })).toBeInTheDocument();
-    expect(screen.getByLabelText('tasks.due_date')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('tasks.due_date').tagName).toBe('INPUT');
     expect(screen.getByLabelText('tasks.priority').tagName).toBe('SELECT');
     expect(screen.getByLabelText('tasks.quick_add_placeholder')).toBeInTheDocument();
   });

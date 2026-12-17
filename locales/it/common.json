@@ -9235,5 +9235,12 @@
       "save": "Salva",
       "save_note": "Gli utenti ricevono la modifica entro 15 minuti"
     }
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Ora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: ora",
+    "invalid": "Inserisci una data come {example}."
   }
 }

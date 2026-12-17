@@ -9235,5 +9235,12 @@
       "save": "Enregistrer",
       "save_note": "Les utilisateurs reçoivent la modification sous 15 minutes"
     }
+  },
+  "date_field": {
+    "date": "Date",
+    "time": "Heure",
+    "date_of": "{field}: date",
+    "time_of": "{field}: heure",
+    "invalid": "Saisissez une date comme {example}."
   }
 }

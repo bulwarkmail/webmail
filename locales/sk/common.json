@@ -9235,5 +9235,12 @@
       "save": "Uložiť",
       "save_note": "Používatelia dostanú zmenu do 15 minút"
     }
+  },
+  "date_field": {
+    "date": "Dátum",
+    "time": "Čas",
+    "date_of": "{field}: dátum",
+    "time_of": "{field}: čas",
+    "invalid": "Zadajte dátum v tvare {example}."
   }
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { inputClass } from '@/components/admin/config-items';
+import { DateField } from '@/components/ui/date-field';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { DiscoveryCase } from '@/lib/admin/discovery-case';
 
@@ -143,8 +144,8 @@ export function DiscoveryCases() {
               {item.custodians.map(value => <option key={value}>{value}</option>)}
             </select></label>}
             {(scope === 'group' || scope === 'domain') && <label>Target<input name="value" maxLength={256} required className={inputClass} /></label>}
-            <label>From<input type="date" name="from" className={inputClass} /></label>
-            <label>Through<input type="date" name="through" className={inputClass} /></label>
+            <div>From<DateField aria-label="From" name="from" /></div>
+            <div>Through<DateField aria-label="Through" name="through" /></div>
             {['user', 'case'].includes(scope) && !item.custodians.length
               ? <p>Add a custodian before drafting this request.</p> : <Button type="submit">Save request draft</Button>}
           </form>}

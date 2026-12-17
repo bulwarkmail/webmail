@@ -9235,5 +9235,12 @@
       "save": "Salvare",
       "save_note": "Utilizatorii primesc modificarea în cel mult 15 minute"
     }
+  },
+  "date_field": {
+    "date": "Data",
+    "time": "Ora",
+    "date_of": "{field}: data",
+    "time_of": "{field}: ora",
+    "invalid": "Introduceți o dată precum {example}."
   }
 }

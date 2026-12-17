@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
@@ -47,7 +47,9 @@ it('reads a time the browser zone skips at its DST change on the clock of the us
   fireEvent.click(screen.getByRole('button', { name: 'more_options' }));
   fireEvent.click(screen.getByLabelText('period_toggle'));
   // 02:30 on 29 March does not exist in Berlin; in New York it is 02:30 EDT.
-  fireEvent.change(screen.getByLabelText('period_end'), { target: { value: '2026-03-29T02:30' } });
+  const end = within(screen.getByRole('group', { name: 'period_end' }));
+  fireEvent.change(end.getByLabelText('date_of'), { target: { value: '2026-03-29' } });
+  fireEvent.change(end.getByLabelText('time_of'), { target: { value: '02:30' } });
   fireEvent.click(screen.getByText('save'));
   expect(onSave).toHaveBeenCalledTimes(1);
   expect((onSave.mock.calls[0][0] as FilterRule).activeUntil).toBe('2026-03-29T06:30:00.000Z');

@@ -124,8 +124,9 @@ describe('saving an edited rule on the settings page', () => {
     // 1 Oct 05:14 - 07:14 in Berlin; then the start goes to 2 Oct 05:14 and
     // the end is cleared in the picker.
     const dialog = openSettings(rule({ activeFrom: '2026-10-01T03:14:00.000Z', activeUntil: '2026-10-01T05:14:00.000Z' }));
-    fireEvent.change(dialog.getByLabelText('period_start'), { target: { value: '2026-10-02T05:14' } });
-    fireEvent.change(dialog.getByLabelText('period_end'), { target: { value: '' } });
+    const part = (field: string, which: string) => within(dialog.getByRole('group', { name: field })).getByLabelText(which);
+    fireEvent.change(part('period_start', 'date_of'), { target: { value: '2026-10-02' } });
+    fireEvent.change(part('period_end', 'date_of'), { target: { value: '' } });
     const { stored, script } = await saveAndReadBack(dialog);
 
     expect(stored.activeFrom).toBe('2026-10-02T03:14:00.000Z');
