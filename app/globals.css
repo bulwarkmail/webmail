@@ -335,6 +335,23 @@ optgroup {
   }
 }
 
+/* The page lists of admin and settings scroll on their own next to the page.
+   Their thumb shows only while the pointer or focus is in the list, so a long
+   page doesn't get a second scrollbar beside its own (#2192). Only where a
+   pointer can hover, so touch screens keep theirs. This uses scrollbar-color,
+   not ::-webkit-scrollbar-thumb: Chromium doesn't repaint the latter when
+   only the list's :hover changes. */
+@media (hover: hover) {
+  :root:not([data-native-scrollbars="on"]) [data-page-list] {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  :root:not([data-native-scrollbars="on"]) [data-page-list]:is(:hover, :focus-within) {
+    scrollbar-color: var(--color-border) transparent;
+  }
+}
+
 /* Enhanced Email Content Styling */
 
 .email-content-wrapper {

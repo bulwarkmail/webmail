@@ -402,7 +402,7 @@ export function AdminShell({ authenticated, isStalwartAutoLogin, configReadOnly,
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto py-2">
+          <div className="flex-1 overflow-y-auto py-2" data-page-list="">
             <div className="px-3 pb-1 pt-1">{searchBox}</div>
             <nav ref={navRef} className="space-y-0.5 px-2" aria-label={tShell('admin_pages')}>
               {groups.length === 0 && noResults}
