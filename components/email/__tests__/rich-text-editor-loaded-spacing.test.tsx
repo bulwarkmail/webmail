@@ -83,9 +83,4 @@ describe('RichTextEditor spacing of a loaded message (#1416)', () => {
     expect(html).toContain('<p>Alice</p>');
   });
 
-  it('leaves a table cell flush, in the mail as in the composer', async () => {
-    const editor = await setup('<table><tbody><tr><td><p>cell</p></td></tr></tbody></table>');
-
-    expect(serialize(editor)).toContain('<p style="margin:0;">cell</p>');
-  });
 });

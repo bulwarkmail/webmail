@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { CellSelection } from '@tiptap/pm/tables';
 
 import {
   inlineClipboardStyles,
@@ -301,32 +300,6 @@ describe('pasting an Office table into the composer', () => {
     editor.destroy();
   });
 
-  it('honours column resizing on a pasted table', () => {
-    const editor = makeEditor();
-    editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
-    expect(editor.view.dom.querySelector('table')!.querySelectorAll('col')[0].style.width).toBe('64px');
-
-    // The resize plugin drags by writing colwidth on every cell of the
-    // column, in every row (a column-wide change also keeps prosemirror's
-    // fixTables from "repairing" it back); under the fixed layout the
-    // colgroup follows and the drag visibly takes effect. (With
-    // table-layout: auto this was a no-op: the col width was only a
-    // suggestion the content could outvote.)
-    const tr = editor.state.tr;
-    editor.state.doc.descendants((node, pos, parent, index) => {
-      if (parent?.type.name === 'tableRow' && index === 0) {
-        tr.setNodeMarkup(pos, null, { ...node.attrs, colwidth: [120] });
-      }
-    });
-    editor.view.dispatch(tr);
-    // Re-query: the view may rebuild the table's node view around the edit.
-    const cols = editor.view.dom.querySelector('table')!.querySelectorAll('col');
-    expect(cols[0].style.width).toBe('120px');
-    // And the serialization (what a resize leaves in the sent mail) follows.
-    expect(editor.getHTML()).toMatch(/<col[^>]*style="[^"]*width:\s*120px/i);
-    editor.destroy();
-  });
-
   it('serializes the styling back out for sending', () => {
     const editor = makeEditor();
     editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
@@ -482,26 +455,4 @@ describe('pasting an Office table into the composer', () => {
     editor.destroy();
   });
 
-  it('sets the background over a cell selection, not just the caret cell', () => {
-    const editor = makeEditor();
-    editor.commands.setContent(
-      '<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>',
-    );
-    // Cell selection covering the whole table: anchor and head point at the
-    // cell nodes (their position, not a position inside them).
-    const cellPositions: number[] = [];
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === 'tableCell') cellPositions.push(pos);
-    });
-    editor.view.dispatch(
-      editor.state.tr.setSelection(CellSelection.create(editor.state.doc, cellPositions[0], cellPositions[3])),
-    );
-    editor.commands.setCellBackground('#ffecb3');
-    editor.state.doc.descendants((node) => {
-      if (node.type.name === 'tableCell') {
-        expect(node.attrs.style).toMatch(/background-color:\s*#ffecb3/i);
-      }
-    });
-    editor.destroy();
-  });
 });

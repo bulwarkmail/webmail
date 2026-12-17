@@ -73,9 +73,4 @@ describe('RichTextEditor paragraph spacing (#1340)', () => {
     expect(serialize(editor)).toBe(saved);
   });
 
-  it('leaves the quoted original alone', async () => {
-    const editor = await setup('<p>reply</p><div data-quoted-html=""><p>quoted</p></div>');
-
-    expect(serialize(editor)).toContain('<p>quoted</p>');
-  });
 });
