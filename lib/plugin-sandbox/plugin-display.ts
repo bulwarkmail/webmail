@@ -50,6 +50,11 @@ export function usePluginDisplayName(pluginId: string | undefined): string | und
   useLocaleStore((s) => s.locale);
   const plugin = usePluginStore((s) => (pluginId ? s.plugins.find((p) => p.id === pluginId) : undefined));
   if (!pluginId) return undefined;
-  const named = plugin ?? getActivePlugin(pluginId)?.plugin;
-  return named ? displayName(named) : undefined;
+  // Never throws: the line that says a plugin's slot failed asks here too.
+  try {
+    const named = plugin ?? getActivePlugin(pluginId)?.plugin;
+    return named ? displayName(named) : undefined;
+  } catch {
+    return plugin?.name;
+  }
 }
