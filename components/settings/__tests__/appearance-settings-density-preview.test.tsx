@@ -25,12 +25,6 @@ beforeEach(() => {
 });
 
 describe('appearance settings density sample', () => {
-  it('shows the preview line at Normal while Show preview is on', () => {
-    useSettingsStore.setState({ density: 'regular', showPreview: true });
-    const { queryByText } = render(<AppearanceSettings />);
-    expect(queryByText(PREVIEW_TEXT)).not.toBeNull();
-  });
-
   it('leaves the preview line out while Show preview is off', () => {
     useSettingsStore.setState({ density: 'regular', showPreview: false });
     const { getByText, queryByText } = render(<AppearanceSettings />);
@@ -55,9 +49,10 @@ describe('appearance settings density sample', () => {
     expect(sample.querySelector('.rounded-full.bg-muted')).toBeNull();
   });
 
-  it('draws the sample avatars at Normal', () => {
+  it('draws the sample with avatars and the preview line at Normal while Show preview is on', () => {
     useSettingsStore.setState({ density: 'regular', showPreview: true });
-    const { getByText } = render(<AppearanceSettings />);
+    const { getByText, queryByText } = render(<AppearanceSettings />);
+    expect(queryByText(PREVIEW_TEXT)).not.toBeNull();
     const sample = getByText('Alice Johnson').closest('.overflow-hidden')!;
     expect(sample.querySelectorAll('.rounded-full.bg-muted')).toHaveLength(3);
   });

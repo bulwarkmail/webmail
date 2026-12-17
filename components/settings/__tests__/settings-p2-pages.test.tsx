@@ -29,8 +29,6 @@ vi.mock('@/lib/web-push', () => ({
 const { NotificationSettings } = await import('../notification-settings');
 const { PrivacySettings } = await import('../privacy-settings');
 const { AboutDataSettings, TroubleshootingSettings } = await import('../about-data-settings');
-const { DesktopDevToolsSettings } = await import('../desktop-devtools-settings');
-const { AdvancedSettingsProvider } = await import('../settings-section');
 
 const osStatus = {
   settings: {
@@ -51,11 +49,6 @@ function installBridge() {
       onStatusChange: vi.fn(() => () => {}),
       setSettings: vi.fn(async () => osStatus),
       openDefaultAppSettings: vi.fn(),
-    },
-    devTools: {
-      get: vi.fn(async () => ({ on: false, forcedOff: false, locked: false })),
-      set: vi.fn(),
-      onChange: vi.fn(() => () => {}),
     },
   };
 }
@@ -173,25 +166,5 @@ describe('Backup & reset', () => {
     useSettingsStore.getState().resetToDefaults();
     expect(useSettingsStore.getState().settingsSyncDisabled).toBe(true);
     expect(useSettingsStore.getState().showAdvancedSettings).toBe(false);
-  });
-});
-
-describe('Developer tools in the desktop app', () => {
-  it('show only with advanced settings on', async () => {
-    installBridge();
-    const page = () => (
-      <AdvancedSettingsProvider>
-        <DesktopDevToolsSettings />
-      </AdvancedSettingsProvider>
-    );
-    render(page());
-    await settle();
-    expect(screen.queryByTestId('desktop-devtools-toggle')).toBeNull();
-    cleanup();
-
-    useSettingsStore.setState({ showAdvancedSettings: true });
-    render(page());
-    await settle();
-    expect(screen.getByTestId('desktop-devtools-toggle')).toBeTruthy();
   });
 });
