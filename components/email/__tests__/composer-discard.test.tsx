@@ -295,6 +295,7 @@ describe('composer Discard button', () => {
     fireEvent.click(screen.getByText('discard'));
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDiscardDraft).not.toHaveBeenCalled();
   });
 });
