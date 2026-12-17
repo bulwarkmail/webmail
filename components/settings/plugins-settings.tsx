@@ -21,6 +21,7 @@ import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginUploadsAllowedByDesktopPolicy, useDesktopPolicy } from '@/lib/desktop/policy';
 import { OrgLockedNote } from './org-locked-note';
 import { lookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
+import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
 import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
@@ -39,9 +40,10 @@ function openPluginPage(pluginId: string) {
 }
 
 /** A plugin's own translations for its texts in the app's language; text without an entry as written. */
-function usePluginTranslate(plugin: Pick<InstalledPlugin, 'locales'> | undefined): Translate {
+function usePluginTranslate(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash' | 'locales'> | undefined): Translate {
   const locale = useLocale();
-  return (text: string) => (plugin?.locales ? lookup(plugin.locales, locale, text) ?? text : text);
+  const tables = plugin ? localesOf(plugin) : undefined;
+  return (text: string) => (tables ? lookup(tables, locale, text) ?? text : text);
 }
 
 /** Why a plugin doesn't run, in the app's language, or null. */
@@ -206,7 +208,7 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
   const translate = usePluginTranslate(plugin);
   const { toggle, forced, ready } = usePluginSwitch();
   const errorText = usePluginErrorText(plugin);
-  const name = pluginName(plugin, locale);
+  const name = pluginName({ name: plugin.name, locales: localesOf(plugin) }, locale);
   const isForced = forced(plugin);
   const denied = !plugin.managed && plugin.approvalStatus === 'denied';
   const awaiting = !plugin.managed && plugin.approvalStatus === 'pending';
@@ -284,7 +286,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
     ) : null;
   }
 
-  const name = pluginName(plugin, locale);
+  const name = pluginName({ name: plugin.name, locales: localesOf(plugin) }, locale);
   const isForced = forced(plugin);
   const isManaged = Boolean(plugin.managed);
   const denied = !isManaged && plugin.approvalStatus === 'denied';
@@ -451,6 +453,8 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
     setBusy(account.credentialId);
     let done = false;
     try {
+      // A plugin that starts only when needed hears the disconnect too.
+      await usePluginStore.getState().startForHook(pluginId, 'onDisconnect');
       done = await forgetCredentials(pluginId, account.credentialId);
     } finally {
       setBusy(null);

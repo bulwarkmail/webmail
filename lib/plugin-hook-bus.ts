@@ -406,7 +406,17 @@ export class HookBus<T extends (...args: any[]) => any> {
 
   /** Fire handlers as transforms - each receives the output of the previous */
   async transform<V>(initial: V, ...rest: unknown[]): Promise<V> {
+    return (await this.transformOutcome(initial, ...rest)).value;
+  }
+
+  /**
+   * Like `transform`, and says which plugins' handlers threw or ran out of
+   * time (their part of the value is missing): a caller that took something
+   * out for a handler to put back can keep the old one for those.
+   */
+  async transformOutcome<V>(initial: V, ...rest: unknown[]): Promise<{ value: V; failed: string[] }> {
     let value = initial;
+    const failed: string[] = [];
     for (const { pluginId, handler } of this.handlers) {
       if (pluginErrorTracker.isDisabled(pluginId)) continue;
       try {
@@ -416,8 +426,9 @@ export class HookBus<T extends (...args: any[]) => any> {
         }
       } catch (err) {
         pluginErrorTracker.record(pluginId, err);
+        if (!failed.includes(pluginId)) failed.push(pluginId);
       }
     }
-    return value;
+    return { value, failed };
   }
 }

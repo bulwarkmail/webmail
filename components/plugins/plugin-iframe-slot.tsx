@@ -40,7 +40,7 @@ import { LIST_AVOID_ATTRIBUTE, READER_BANNER_SLOTS } from '@/lib/plugin-sandbox/
 import { snapshotHostTheme } from '@/lib/plugin-sandbox/host-theme';
 import { rememberedSlotSize, rememberSlotSize, type RememberedSize } from '@/lib/plugin-sandbox/slot-heights';
 import { keepKey, parkFrame, takeFrame } from '@/lib/plugin-sandbox/frame-keeper';
-import { afterPaint, queueBackgroundStart, queueFrameStart, waitsForPaint } from '@/lib/plugin-sandbox/frame-start-queue';
+import { afterNextPaint, afterPaint, queueBackgroundStart, queueFrameStart, waitsForPaint } from '@/lib/plugin-sandbox/frame-start-queue';
 import { answerForMessage, likelyShown, rememberAnswerForMessage, rememberShouldShow } from '@/lib/plugin-sandbox/should-show-memory';
 
 /** The message a slot's props are about, if any. */
@@ -749,10 +749,12 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
         sentPropsRef.current = propsRef.current;
         kept.reuse(propsRef.current, callbacks).then(drawn, failed);
       };
-      // On a desktop the props go at once, so the frame draws with the body
-      // (it stays hidden until it has drawn). On phones and tablets, where a
-      // frame's render held the body by seconds, after the page has painted.
-      if (aroundContent && !takeFocusRef.current && deviceType !== 'desktop') cancelStart = afterPaint(reuse);
+      // The props go once the body has painted: on a desktop right after
+      // that paint (the frame draws a frame later; sent before it, the
+      // frame's render held the body by some 40 ms), on phones and tablets,
+      // where a frame's render held the body by seconds, at the next idle
+      // moment. A frame the user opened takes them at once.
+      if (aroundContent && !takeFocusRef.current) cancelStart = deviceType === 'desktop' ? afterNextPaint(reuse) : afterPaint(reuse);
       else reuse();
       started(kept, shown);
     } else {

@@ -58,6 +58,7 @@ import { useRestriction } from '@/hooks/use-restriction';
 import { PluginIframeSlot } from '@/components/plugins/plugin-iframe-slot';
 import { offersForSlot as pluginOffersForSlot, subscribe as pluginRegistrySubscribe, get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { lookup as pluginLookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
+import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { AdvancedSettingsProvider, AdvancedSettingsSwitch, SectionNav, scrollToSettingsSection } from '@/components/settings/settings-section';
 import { appPath, buildSettingsPath, parseSettingsPath, parseSettingsSection } from '@/lib/deep-links';
 import { consumePendingDeepLink, subscribePendingDeepLink } from '@/lib/deep-link-handoff';
@@ -336,7 +337,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   const pluginTabLabel = (pluginId: string): string => {
     const active = getActivePlugin(pluginId);
     const installed = active?.plugin ?? usePluginStore.getState().plugins.find((p) => p.id === pluginId);
-    return (installed && pluginName(installed, locale)) || pluginId;
+    return (installed && pluginName({ name: installed.name, locales: localesOf(installed) }, locale)) || pluginId;
   };
   // Consume the one-shot deep-link key so a section gear only steers this one
   // open, never the persisted default for future Settings-button clicks.
@@ -436,19 +437,22 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
     }
     if (installedPlugins.length) {
       // A plugin's texts as its page shows them: in the app's language when its locales have them.
-      const tr = (p: (typeof installedPlugins)[number], text: string | undefined) => (text && p.locales ? pluginLookup(p.locales, locale, text) ?? text : text ?? '');
+      const tr = (p: (typeof installedPlugins)[number], text: string | undefined) => {
+        const tables = text ? localesOf(p) : undefined;
+        return (text && tables ? pluginLookup(tables, locale, text) ?? text : text ?? '');
+      };
       const haystackText = installedPlugins.map((p) => {
         const fieldText = p.settingsSchema
           ? Object.values(p.settingsSchema)
               .map((s) => `${tr(p, s.label)} ${tr(p, s.description)}`)
               .join(' ')
           : '';
-        return `${pluginName(p, locale)} ${tr(p, p.description)} ${p.author} ${fieldText}`;
+        return `${pluginName({ name: p.name, locales: localesOf(p) }, locale)} ${tr(p, p.description)} ${p.author} ${fieldText}`;
       }).join(' ');
       haystacks.addons = `${haystacks.addons ?? ''} ${haystackText}`.toLowerCase();
       const pluginSubs: SubResult[] = installedPlugins.flatMap((p) => {
         // Each opens the plugin's page, where its name heads the page and its fields are rows.
-        const items: SubResult[] = [{ label: pluginName(p, locale), description: tr(p, p.description), keywords: p.author, pluginId: p.id }];
+        const items: SubResult[] = [{ label: pluginName({ name: p.name, locales: localesOf(p) }, locale), description: tr(p, p.description), keywords: p.author, pluginId: p.id }];
         if (p.settingsSchema) {
           for (const schema of Object.values(p.settingsSchema)) {
             items.push({
@@ -790,7 +794,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       .filter((plugin) => !pluginPageIds.has(plugin.id) && !pluginSectionIds.has(plugin.id))
       .map((plugin): TabDef => ({
         id: `plugin:${plugin.id}` as PluginTabId,
-        label: pluginName(plugin, locale),
+        label: pluginName({ name: plugin.name, locales: localesOf(plugin) }, locale),
         icon: Puzzle,
         group: 'apps',
         sub: true,

@@ -17,6 +17,7 @@ import {
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { removeAllPluginHooks } from '@/lib/plugin-hooks';
 import { pluginStartWait } from '@/lib/plugin-sandbox/start-gate';
+import { keepLocales } from '@/lib/plugin-sandbox/plugin-locales';
 import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
@@ -45,7 +46,7 @@ import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
-import { STARTS_AT_ONCE, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
+import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 
 let pluginInitializationPromise: Promise<void> | null = null;
@@ -94,6 +95,12 @@ interface PluginStoreState {
    * removes it and what the host keeps for it.
    */
   uninstallPlugin: (id: string) => Promise<void>;
+  /**
+   * Start a plugin that is turned on but hasn't started yet (one started on
+   * demand, or still waiting for the mail list) so it hears `hook`, if it
+   * registered it the last time it ran. Resolves once it can.
+   */
+  startForHook: (id: string, hook: string) => Promise<void>;
   enablePlugin: (id: string) => Promise<void>;
   disablePlugin: (id: string) => void;
   updatePluginSettings: (id: string, settings: Record<string, unknown>) => void;
@@ -379,6 +386,14 @@ export const usePluginStore = create<PluginStoreState>()(
         };
       },
 
+      startForHook: async (id: string, hook: string) => {
+        if (getActivePlugin(id)) return;
+        const plugin = get().plugins.find(p => p.id === id);
+        if (!plugin || !plugin.enabled || plugin.status === 'error') return;
+        if (!rememberedHooks(plugin)?.includes(hook)) return;
+        await loadPlugin(plugin).catch(() => {});
+      },
+
       uninstallPlugin: async (id: string) => {
         const plugin = get().plugins.find(p => p.id === id);
         if (!plugin) return;
@@ -582,7 +597,11 @@ export const usePluginStore = create<PluginStoreState>()(
           // a message when one opens or the page is idle (start-order.ts).
           const startable = enabledPlugins.filter((_, i) => allowed[i]);
           const need = new Map(startable.map((p) => [p.id, startNeed(p)]));
-          const now = [...startable.filter((p) => need.get(p.id) === 'page'), ...startable.filter((p) => need.get(p.id) === 'app')];
+          const now = [
+            ...startable.filter((p) => need.get(p.id) === 'page'),
+            ...byNoticesLately(startable.filter((p) => need.get(p.id) === 'reader')),
+            ...startable.filter((p) => need.get(p.id) === 'app'),
+          ];
           const later = new Set(startable.filter((p) => need.get(p.id) === 'demand').map((p) => p.id));
           const atOnce = pluginDeviceType(useUIStore.getState()) === 'mobile' ? Math.ceil(STARTS_AT_ONCE / 2) : STARTS_AT_ONCE;
           await startPlugins(now, (plugin) => loadPlugin(plugin), atOnce);
@@ -645,15 +664,21 @@ export const usePluginStore = create<PluginStoreState>()(
     {
       name: 'plugin-storage',
       storage: batchedLocalStorage(),
+      // A plugin's translations are kept apart (plugin-locales.ts): with them
+      // the list was some 2 MB, parsed before the mail list was drawn.
       partialize: (state) => ({
-        plugins: state.plugins.map(p => ({
-          ...p,
-          // Reset runtime state on persist
-          status: p.enabled ? 'enabled' : 'installed',
-          error: undefined,
-          // A signature this page couldn't check is checked again at the next start.
-          signatureUnchecked: undefined,
-        })),
+        plugins: state.plugins.map((plugin) => {
+          keepLocales(plugin);
+          const { locales: _locales, ...p } = plugin;
+          return {
+            ...p,
+            // Reset runtime state on persist
+            status: p.enabled ? 'enabled' : 'installed',
+            error: undefined,
+            // A signature this page couldn't check is checked again at the next start.
+            signatureUnchecked: undefined,
+          };
+        }),
       }),
       onRehydrateStorage: () => {
         return (state) => {

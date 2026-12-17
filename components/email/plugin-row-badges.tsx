@@ -20,13 +20,16 @@ import { TONE_TEXT_CLASS, type PluginTone } from "@/lib/plugin-sandbox/surface-d
 // The catalogue's name for the keyword badges (lib/plugin-slot-catalog.ts).
 const surface = 'keyword-badges';
 
-/** A keyword badge's look per tone: the text stays readable, the tone tints border and fill. */
-const TONE_BADGE_CLASS: Record<PluginTone, string> = {
-  neutral: "border-border bg-muted text-muted-foreground",
-  info: "border-info/40 bg-info/10 text-foreground",
-  success: "border-success/40 bg-success/10 text-foreground",
-  warning: "border-warning/50 bg-warning/10 text-foreground",
-  danger: "border-destructive/40 bg-destructive/10 text-destructive",
+/**
+ * A keyword badge as the kit's Badge draws it: small text with a dot in its
+ * tone (or its icon in the tone), no box around it.
+ */
+const TONE_DOT_CLASS: Record<PluginTone, string> = {
+  neutral: "",
+  info: "bg-info",
+  success: "bg-success",
+  warning: "bg-warning",
+  danger: "bg-destructive",
 };
 
 // Badges plugins add to a message-list row through onEmailListItemRender.
@@ -209,10 +212,15 @@ export function PluginRowBadges({ email, className }: { email: Email; className?
             data-plugin-row-badge={badge.key}
             data-plugin-keyword-badge={badge.keyword}
             data-plugin-surface={surface}
-            className={cn(TAG_LOZENGE_CLASS, "max-w-[8rem] truncate border", Icon && "gap-0.5", TONE_BADGE_CLASS[badge.tone])}
+            className={cn(
+              "inline-flex items-center gap-1 max-w-[8rem] text-xs font-medium whitespace-nowrap",
+              badge.tone === "neutral" ? "text-muted-foreground" : "text-foreground",
+            )}
           >
-            {Icon && <Icon className={cn("w-3 h-3 flex-shrink-0", badge.tone !== "neutral" && TONE_TEXT_CLASS[badge.tone])} aria-hidden data-badge-icon={badge.icon} />}
-            {Icon ? (badge.label ? <span className="truncate">{badge.label}</span> : null) : badge.label}
+            {Icon
+              ? <Icon className={cn("w-3 h-3 flex-shrink-0", TONE_TEXT_CLASS[badge.tone])} aria-hidden data-badge-icon={badge.icon} />
+              : badge.tone !== "neutral" && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT_CLASS[badge.tone])} data-badge-dot="" />}
+            {badge.label ? <span className="truncate">{badge.label}</span> : null}
           </span>
         );
       })}

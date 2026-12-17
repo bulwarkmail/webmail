@@ -87,3 +87,24 @@ describe('slots on phones and tablets', () => {
     }
   });
 });
+
+// The docs list five old frame slots as deprecated; the catalog said so for one.
+describe('deprecated slots', () => {
+  it('name the host-drawn surface that replaces each, and nothing else is deprecated', () => {
+    const replaced = Object.fromEntries(Object.entries(SLOT_CATALOG)
+      .filter(([, spec]) => 'replacedBy' in spec && spec.replacedBy)
+      .map(([name, spec]) => [name, (spec as { replacedBy: string }).replacedBy]));
+    expect(replaced).toEqual({
+      'toolbar-actions': 'reader-actions',
+      'context-menu-email': 'message-row-actions',
+      'attachment-actions': 'attachment-menu',
+      'composer-toolbar': 'composer-toolbar-actions',
+      'composer-attachment-source': 'composer-attach-menu',
+    });
+    for (const [name, by] of Object.entries(replaced)) {
+      expect(SLOT_CATALOG[name as keyof typeof SLOT_CATALOG].kind, name).toBe('frame');
+      expect(SLOT_CATALOG[by as keyof typeof SLOT_CATALOG].kind, by).toBe('action');
+      expect(SLOT_CATALOG[name as keyof typeof SLOT_CATALOG].where, name).toMatch(/deprecated/);
+    }
+  });
+});

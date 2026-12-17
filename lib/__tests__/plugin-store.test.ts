@@ -853,7 +853,10 @@ describe('saving the plugin list', () => {
 
       vi.advanceTimersByTime(PLUGIN_PERSIST_DELAY_MS);
       expect(writes(setItem)).toHaveLength(1);
-      expect(JSON.parse(writes(setItem)[0][1]).state.plugins[0]).toMatchObject({ id: 'test-plugin', status: 'enabled', locales: { de: { hello: 'Hallo' } } });
+      expect(JSON.parse(writes(setItem)[0][1]).state.plugins[0]).toMatchObject({ id: 'test-plugin', status: 'enabled' });
+      // The translations are kept apart (plugin-locales.ts), not in the list parsed at start.
+      expect(JSON.parse(writes(setItem)[0][1]).state.plugins[0]).not.toHaveProperty('locales');
+      expect(JSON.parse(localStorage.getItem('plugin-locales:test-plugin') ?? '{}').locales).toEqual({ de: { hello: 'Hallo' } });
 
       // The status is not stored, so the text is the same: nothing to write.
       usePluginStore.getState().setPluginStatus('test-plugin', 'error', 'boom');
@@ -1022,9 +1025,10 @@ describe('the order plugins start in', () => {
     mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ plugins: [server('reader'), server('rows')], themes: [] }) });
     vi.mocked(pluginStorage.codeIds).mockResolvedValue(['reader', 'rows']);
     mocks.downloadManagedBundle.mockResolvedValue('code');
-    // Their last start: 'reader' draws only a banner and listens to messages opening.
+    // Their last start: 'reader' draws only a line in the composer and listens to messages
+    // opening (a plugin that draws in the reader starts right after the list).
     const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
-    localStorage.setItem('plugin-slot-offers:reader', JSON.stringify({ hash: 'hash-reader', slots: [{ name: 'email-banner', order: 100, hasShouldShow: false }] }));
+    localStorage.setItem('plugin-slot-offers:reader', JSON.stringify({ hash: 'hash-reader', slots: [{ name: 'composer-below-body', order: 100, hasShouldShow: false }] }));
     rememberDeclaredHooks({ id: 'reader', version: '1.0.0' }, 'hash-reader', ['onEmailOpen']);
     localStorage.setItem('plugin-slot-offers:rows', JSON.stringify({ hash: 'hash-rows', slots: [{ name: 'sidebar-section', order: 100, hasShouldShow: false }] }));
     rememberDeclaredHooks({ id: 'rows', version: '1.0.0' }, 'hash-rows', []);
@@ -1088,5 +1092,38 @@ describe('settings sync', () => {
     } finally {
       setPluginSyncAccount(() => null);
     }
+  });
+});
+// A plugin started on demand (only reader or composer parts) wasn't running
+// when the user disconnected one of its accounts in Settings, and never heard
+// onDisconnect: what it made on the other service stayed.
+describe('a disconnect for a plugin that has not started yet', () => {
+  beforeEach(() => {
+    resetStore();
+    localStorage.clear();
+  });
+
+  it('starts it first when it registered onDisconnect last time', async () => {
+    const { loadPlugin } = await import('@/lib/plugin-loader');
+    const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+    const plugin = mockPlugin({ id: 'immich', enabled: true, status: 'enabled', bundleHash: 'hash-immich' });
+    usePluginStore.setState({ plugins: [plugin] });
+    rememberDeclaredHooks(plugin, 'hash-immich', ['onDisconnect']);
+    await usePluginStore.getState().startForHook('immich', 'onDisconnect');
+    expect(vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id)).toContain('immich');
+  });
+
+  it('leaves alone one that is off or never listened', async () => {
+    const { loadPlugin } = await import('@/lib/plugin-loader');
+    const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+    const off = mockPlugin({ id: 'off', enabled: false, status: 'installed', bundleHash: 'hash-off' });
+    const deaf = mockPlugin({ id: 'deaf', enabled: true, status: 'enabled', bundleHash: 'hash-deaf' });
+    usePluginStore.setState({ plugins: [off, deaf] });
+    rememberDeclaredHooks(off, 'hash-off', ['onDisconnect']);
+    rememberDeclaredHooks(deaf, 'hash-deaf', ['onAppReady']);
+    vi.mocked(loadPlugin).mockClear();
+    await usePluginStore.getState().startForHook('off', 'onDisconnect');
+    await usePluginStore.getState().startForHook('deaf', 'onDisconnect');
+    expect(loadPlugin).not.toHaveBeenCalled();
   });
 });

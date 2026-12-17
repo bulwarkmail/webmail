@@ -45,6 +45,8 @@ describe('Disconnect of a connected account', () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('aria-busy', 'true');
 
+    // A plugin that hasn't started is started first (it isn't here), then the credential goes.
+    await waitFor(() => expect(forget.resolve).not.toBeNull());
     await act(async () => { forget.resolve?.(true); });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'disconnect' })).toBeNull());
   });

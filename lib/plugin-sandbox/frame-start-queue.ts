@@ -163,6 +163,20 @@ export function afterPaint(fn: () => void): () => void {
   return () => { cancelled = true; };
 }
 
+/**
+ * Run `fn` right after the next paint, without waiting for an idle moment:
+ * a kept frame taken back on a desktop draws one frame after the body
+ * (the body's paint comes first, the frame's render no longer holds it).
+ * Returns a cancel.
+ */
+export function afterNextPaint(fn: () => void): () => void {
+  let cancelled = false;
+  const run = () => { if (!cancelled) fn(); };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0));
+  else setTimeout(run, 0);
+  return () => { cancelled = true; };
+}
+
 /** Slots drawn around a message, an event, a contact or a file: their frames wait for the page around them. */
 const AROUND_CONTENT = new Set(['reader', 'composer', 'calendar', 'contacts', 'files']);
 

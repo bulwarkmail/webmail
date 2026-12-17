@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import type { EmailStore, PendingUndoSend, ScheduledSubmissionMetadata } from "@/stores/email/types";
 import { emailStoreIfCreated } from "@/stores/email/store-handle";
+import { captureEmailListRequest } from "@/stores/email/list-requests";
 
 export const VIRTUAL_SCHEDULED_MAILBOX_ID = '__scheduled__';
 
@@ -86,10 +87,16 @@ export const LIST_HOOK_BUDGET_MS = 300;
  * row then does so a moment after the list appears.
  */
 export async function prepareFetchedRows(emails: Email[], get: () => EmailStore): Promise<Email[]> {
+  // A late answer is for this list: once the user went to another folder or
+  // search (a newer list request), it is dropped, also when they come back
+  // to rows that look the same; their next fetch asks the plugins again.
+  const stillThisList = captureEmailListRequest();
   const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
   const rows = annotateScheduledEmails(value, get().scheduledSubmissionByEmailId);
   if (late) {
-    void late.then((final) => replaceLateRows(rows, annotateScheduledEmails(final, get().scheduledSubmissionByEmailId)));
+    void late.then((final) => {
+      if (stillThisList()) replaceLateRows(rows, annotateScheduledEmails(final, get().scheduledSubmissionByEmailId));
+    });
   }
   return rows;
 }
