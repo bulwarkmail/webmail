@@ -55,13 +55,9 @@ describe('the short event form', () => {
     expect(select('show_as')).toBeNull();
   });
 
-  it.each([
-    ['shown as free', { freeBusyStatus: 'free' }],
-    ['private', { privacy: 'private' }],
-    ['tentative', { status: 'tentative' }],
-    ['in its own colour', { color: '#ff0000' }],
-  ] as const)('opens with More options shown for an event %s', (_label, extra) => {
-    render(<EventModal event={event(extra as Partial<CalendarEvent>)} startInEditMode calendars={[own]} onSave={vi.fn()} onClose={vi.fn()} />);
+  // Which fields count is usesMoreOptions' job, below.
+  it('opens with More options shown for an event that uses one of them', () => {
+    render(<EventModal event={event({ freeBusyStatus: 'free' })} startInEditMode calendars={[own]} onSave={vi.fn()} onClose={vi.fn()} />);
     expect(more()).toHaveAttribute('aria-expanded', 'true');
     expect(select('show_as')).not.toBeNull();
   });

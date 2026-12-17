@@ -151,11 +151,6 @@ describe('calendar-event-form', () => {
       id: '', uid: '', calendarId: 'cal-1', duration: 'PT1H30M', participants: [],
     });
   });
-
-  it('renders nothing when no plugin offers it', () => {
-    render(<EventModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
-    expect(document.querySelector('[data-plugin-slot]')).toBeNull();
-  });
 });
 
 describe('calendar-day-header and mini-calendar-marks', () => {

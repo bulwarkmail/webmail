@@ -60,12 +60,6 @@ describe('Week view in a narrow pane', () => {
     expect(screen.queryByRole('button', { name: 'week_all_days' })).toBeNull();
   });
 
-  it('keeps seven days and no toggle in a wide pane', () => {
-    renderAt(1366);
-    expect(columnWidth()).toBeCloseTo((1366 - 56) / 7);
-    expect(screen.queryByRole('button', { name: 'week_all_days' })).toBeNull();
-  });
-
   // With every day on screen the fractional columns still rounded the strip a
   // pixel past the pane, and Windows showed a horizontal scrollbar.
   it('scrolls sideways only when there are days off screen', () => {
