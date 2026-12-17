@@ -43,6 +43,7 @@ import type { AppSidePanelContext, AppSidePanelViewName } from '@/lib/plugin-san
 import { cn } from '@/lib/cn';
 import { useFrameEscape } from './use-frame-escape';
 import { useShownPluginIds } from './use-shown-offers';
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 
 const NO_OFFERS: readonly { pluginId: string; hasShouldShow: boolean }[] = [];
 
@@ -103,7 +104,7 @@ export function panelShortcutOf(pluginIds: string[]): string | null {
 
 /** The panel's name for screen readers: its plugins' names, else "Plugin panel". */
 export function panelLabelOf(pluginIds: string[], fallback: string): string {
-  const names = pluginIds.map((id) => getActivePlugin(id)?.plugin.name).filter((n): n is string => !!n);
+  const names = pluginIds.map((id) => displayNameById(id)).filter((n): n is string => !!n);
   return names.length ? names.join(', ') : fallback;
 }
 

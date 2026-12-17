@@ -9,13 +9,13 @@
 
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { requestPanel, type PanelSlot } from '@/lib/plugin-sandbox/panel-requests';
-import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { ContextMenuItem } from '@/components/ui/context-menu';
 import { PanelRight } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { useShownPluginIds } from './use-shown-offers';
 import { noteViewOpener } from './plugin-phone-view';
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 
 const NO_OFFERS: readonly { pluginId: string; hasShouldShow: boolean }[] = [];
 
@@ -49,7 +49,7 @@ export function PluginPanelOpenEntries({ slot, props, variant, onRan, onOpen, co
     if (onOpen) onOpen(pluginId);
     else requestPanel(pluginId, slot, 'open', composerId ? { composerId } : undefined);
   };
-  const nameOf = (pluginId: string) => getActivePlugin(pluginId)?.plugin.name ?? pluginId;
+  const nameOf = (pluginId: string) => displayNameById(pluginId) ?? pluginId;
   if (variant === 'menu') {
     return (
       <>

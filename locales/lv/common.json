@@ -7143,6 +7143,8 @@
       "toast_removed": "Spraudnis {name} ir noņemts",
       "toast_forced": "Jūsu administrators patur spraudni {name} ieslēgtu",
       "toast_approval_requested": "Spraudnis {name} gaida jūsu administratora apstiprinājumu",
+      "toast_approved": "Administrators apstiprināja {name}. Ieslēdziet to, lai lietotu.",
+      "toast_approved_turn_on": "Ieslēgt",
       "empty_title": "Vēl nav spraudņu",
       "empty_admin": "Jūsu administrators nav pievienojis nevienu spraudni.",
       "empty_uploads": "Lai sāktu, instalējiet spraudni no ZIP faila.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "No spraudņa {name}",
+      "together_title": "Vai sūtīt šo vēstuli?",
+      "together_send": "Sūtīt",
       "ok": "Labi",
       "submit": "Nosūtīt",
       "confirm": "Apstiprināt",

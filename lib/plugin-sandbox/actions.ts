@@ -11,6 +11,7 @@ import { readAccountRecord, writeAccountRecord } from './account-records';
 import { noteUserAction } from './user-actions';
 import { preloadIcons } from '@/components/icons/named';
 import type { InstalledPlugin } from '../plugin-types';
+import { displayName } from './plugin-display';
 
 export interface PluginAction {
   id: string;
@@ -536,7 +537,7 @@ export function showRememberedActionsOf(plugins: readonly InstalledPlugin[]): vo
   for (const plugin of plugins) {
     const hash = normalHash(plugin.bundleHash);
     if (!plugin.enabled || plugin.status === 'error' || !hash) continue;
-    restoreRememberedActions(plugin.id, plugin.name, hash);
+    restoreRememberedActions(plugin.id, displayName(plugin), hash);
     for (const actions of registry.get(plugin.id)?.values() ?? []) for (const a of actions) if (a.icon) icons.push(a.icon);
   }
   // An icon outside the curated set waits for the whole set: start it now.

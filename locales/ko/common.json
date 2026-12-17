@@ -7143,6 +7143,8 @@
       "toast_removed": "{name}을(를) 삭제했어요",
       "toast_forced": "관리자가 {name}을(를) 항상 켜 두도록 설정했어요",
       "toast_approval_requested": "{name}이(가) 관리자의 승인을 기다리고 있어요",
+      "toast_approved": "관리자가 {name}을(를) 승인했습니다. 사용하려면 켜세요.",
+      "toast_approved_turn_on": "켜기",
       "empty_title": "아직 플러그인이 없어요",
       "empty_admin": "관리자가 추가한 플러그인이 없어요.",
       "empty_uploads": "ZIP 파일에서 플러그인을 설치해 시작해 보세요.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "플러그인 {name}에서",
+      "together_title": "이 메시지를 보낼까요?",
+      "together_send": "보내기",
       "ok": "확인",
       "submit": "제출",
       "confirm": "확인",

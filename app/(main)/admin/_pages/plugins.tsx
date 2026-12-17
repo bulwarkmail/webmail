@@ -26,6 +26,38 @@ import { pluginTypeLabel } from './plugin-type-label';
 import { useExtensionIcons } from './use-extension-icons';
 import { useAdminNavText } from '@/components/admin/admin-nav-text';
 import { PluginSigningNotices, usePluginSigningStatus } from './plugin-signing-notices';
+import { useTranslations } from 'next-intl';
+import { usePromiseDialog } from '@/hooks/use-promise-dialog';
+import { anyGrants, describeReachAdded, readGrants, type Grants } from '@/lib/admin/extension-grants';
+import { permissionKey, visiblePermissions } from '@/lib/plugin-sandbox/permission-text';
+
+/** What an uploaded package asks for, before it is saved (POST /api/admin/plugins with `review`). */
+interface UploadReview {
+  name: string;
+  version: string;
+  /** Set for an upload over an installed plugin: only what it adds is listed. */
+  installedVersion?: string;
+  added: Grants;
+}
+
+/** The permissions and reach an upload asks for, as rows. */
+function UploadGrants({ added, firstInstall }: { added: Grants; firstInstall: boolean }) {
+  const t = useTranslations('plugins.permissions');
+  const perms = visiblePermissions(added.permissions);
+  return (
+    <ul className="mt-3 space-y-2 text-sm" data-testid="upload-review-grants">
+      {perms.map((perm) => (
+        <li key={perm} data-permission={perm}>
+          <span className="font-medium text-foreground">{t(`${permissionKey(perm)}.title`)}</span>
+          {HIGH_RISK_PERMISSIONS.has(perm) && <span className="ms-2 text-xs text-muted-foreground">{t('high_risk')}</span>}
+        </li>
+      ))}
+      {describeReachAdded(added, firstInstall).map((line) => (
+        <li key={line} className="text-foreground [overflow-wrap:anywhere]">{line}</li>
+      ))}
+    </ul>
+  );
+}
 
 export function PluginsPage() {
   const nav = useAdminNavText();
@@ -49,6 +81,8 @@ export function PluginsPage() {
   const [savingPolicy, setSavingPolicy] = useState(false);
   const iconFor = useExtensionIcons();
   const { dialogProps: confirmProps, confirm } = useConfirmDialog();
+  const reviewDialog = usePromiseDialog<UploadReview, boolean>(false);
+  const review = reviewDialog.request;
   const { status: signingStatus, reload: reloadSigning } = usePluginSigningStatus();
 
   // A policy that can't be loaded leaves the defaults.
@@ -88,10 +122,30 @@ export function PluginsPage() {
     if (!file) return;
     setUploading(true);
     setMessage(null);
-    const formData = new FormData();
-    formData.append('file', file);
+    const send = (review: boolean) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (review) formData.append('review', '1');
+      return apiFetch('/api/admin/plugins', { method: 'POST', body: formData });
+    };
     try {
-      const res = await apiFetch('/api/admin/plugins', { method: 'POST', body: formData });
+      // What it asks for, or adds to the installed version: shown first, and
+      // installed only once confirmed, as a user's update asks only for what is new.
+      const asked = await send(true);
+      const question = await asked.json();
+      if (!asked.ok) {
+        setMessage({ type: 'error', text: question.error || 'Upload failed' });
+        return;
+      }
+      const review = question.review as { name: string; version: string; installedVersion?: string; added: unknown } | undefined;
+      const added = review ? readGrants(review.added) : null;
+      if (review && added && anyGrants(added)) {
+        const ok = await reviewDialog.open({ name: review.name, version: review.version, ...(review.installedVersion ? { installedVersion: review.installedVersion } : {}), added });
+        reviewDialog.close();
+        // Cancelled: nothing was saved.
+        if (!ok) return;
+      }
+      const res = await send(false);
       const data = await res.json();
       if (res.ok) {
         const warnings = data.warnings?.length ? ` (${data.warnings.length} warning${data.warnings.length === 1 ? '' : 's'})` : '';
@@ -102,7 +156,12 @@ export function PluginsPage() {
           setSavedPolicy((prev) => ({ ...prev, features: { ...prev.features, pluginsEnabled: true } }));
           void fetchPolicy();
         }
-        setMessage({ type: 'success', text: `"${data.plugin.name}" installed${warnings}.${turnOnNote(outcome)}` });
+        setMessage({
+          type: 'success',
+          text: data.updated
+            ? `"${data.plugin.name}" updated to ${data.plugin.version}${warnings}.${turnOnNote(outcome)}`
+            : `"${data.plugin.name}" installed${warnings}.${turnOnNote(outcome)}`,
+        });
         await fetchPlugins();
       } else {
         setMessage({ type: 'error', text: data.error || 'Upload failed' });
@@ -144,6 +203,17 @@ export function PluginsPage() {
 
 
       <ConfirmDialog {...confirmProps} />
+      <ConfirmDialog
+        isOpen={review !== null}
+        onClose={reviewDialog.close}
+        onConfirm={() => reviewDialog.answer(true)}
+        title={review?.installedVersion ? `Update "${review.name}" to ${review.version}?` : `Install "${review?.name ?? ''}" ${review?.version ?? ''}?`}
+        message={review?.installedVersion
+          ? `It may do more than ${review.installedVersion}, the installed version. What it adds:`
+          : 'It runs for every user of this Bulwark once it is on. It asks for:'}
+        details={review ? <UploadGrants added={review.added} firstInstall={!review.installedVersion} /> : null}
+        confirmText={review?.installedVersion ? 'Update' : 'Install'}
+      />
 
       <div className="space-y-10">
         <SettingsSection id="policy" title={nav.section('plugins', 'policy')} description="Whether plugins run for users at all, and what users may install themselves.">

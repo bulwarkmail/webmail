@@ -66,6 +66,8 @@ export interface ExtensionEntry {
   configSchema?: Record<string, ConfigField>;
   /** The plugin's own translations, for the labels of its settings. */
   locales?: Record<string, Record<string, string>>;
+  /** Plugins: the accounts it lets users connect (manifest credentials). */
+  credentials?: Record<string, { scope?: string; label?: string; revoke?: unknown }>;
 }
 
 type Kind = 'plugin' | 'theme';
@@ -360,6 +362,7 @@ export function ExtensionDetailPage({ kind, id }: Props) {
       // A plugin's settings and stored keys go with it; a theme has neither.
       message: kind === 'plugin'
         ? 'It is removed for every user, with the versions kept on this server. Its settings, stored keys and the accounts users connected for it are deleted, and what it stored for users goes when they next open Bulwark. To keep all of that, turn it off instead. This cannot be undone.'
+          + connectedAccountsNote(entry)
         : 'It is removed for every user, with the versions kept on this server. This cannot be undone.',
       confirmText: 'Remove',
       cancelText: 'Cancel',
@@ -600,4 +603,21 @@ function PluginAdminSection({ pluginId }: { pluginId: string }) {
       <PluginIframeSlot pluginId={pluginId} slot="admin-plugin-page" />
     </SettingsSection>
   );
+}
+
+/**
+ * What the Remove question adds for a plugin users connect accounts of other
+ * services to: a key or app password they made there for it stays valid on
+ * that service unless the plugin says how to revoke it (credentials' revoke,
+ * lib/plugin-secrets/revoke.ts), and then only for the servers that answer.
+ */
+export function connectedAccountsNote(entry: { credentials?: unknown }): string {
+  const specs = Object.values((entry.credentials && typeof entry.credentials === 'object' ? entry.credentials : {}) as Record<string, { scope?: unknown; label?: unknown; revoke?: unknown }>)
+    .filter((c) => c?.scope === 'user');
+  if (specs.length === 0) return '';
+  const services = [...new Set(specs.map((c) => (typeof c.label === 'string' && c.label ? c.label : 'the other service')))].join(', ');
+  const revoked = specs.every((c) => !!c.revoke);
+  return revoked
+    ? ` Bulwark asks ${services} to revoke the app passwords and keys users created there for it. Any it can't reach stay valid on ${services}, and users have to revoke them there. Turning it off keeps them working.`
+    : ` App passwords and keys users created on ${services} for it stay valid there: users have to revoke them on ${services}. Turning it off instead keeps their accounts.`;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lookup, interpolate, localeChain, tablesFor, textDirection } from '../plugin-sandbox/plugin-i18n';
+import { lookup, interpolate, localeChain, pluginDescription, pluginName, tablesFor, textDirection } from '../plugin-sandbox/plugin-i18n';
 
 const tables = {
   en: { hello: 'Hello {name}', only_en: 'English only' },
@@ -51,5 +51,34 @@ describe('textDirection', () => {
     expect(textDirection('he-IL')).toBe('rtl');
     expect(textDirection('fa')).toBe('rtl');
     expect(textDirection('de-CH')).toBe('ltr');
+  });
+});
+
+describe('a plugin\'s name and description', () => {
+  const plugin = {
+    name: 'Package tracking',
+    description: 'Finds tracking numbers in your mail.',
+    locales: {
+      en: { 'plugin.name': 'Package tracking' },
+      de: { 'plugin.name': 'Sendungsverfolgung', 'plugin.description': 'Findet Sendungsnummern in Ihren Mails.' },
+      fr: { 'Package tracking': 'Suivi de colis' },
+    },
+  };
+
+  it('come from the plugin.name and plugin.description keys in the app\'s language', () => {
+    expect(pluginName(plugin, 'de')).toBe('Sendungsverfolgung');
+    expect(pluginName(plugin, 'de-AT')).toBe('Sendungsverfolgung');
+    expect(pluginDescription(plugin, 'de')).toBe('Findet Sendungsnummern in Ihren Mails.');
+  });
+
+  it('still use an entry under the English name', () => {
+    expect(pluginName(plugin, 'fr')).toBe('Suivi de colis');
+  });
+
+  it('fall back to the manifest\'s text', () => {
+    expect(pluginName(plugin, 'ja')).toBe('Package tracking');
+    expect(pluginDescription(plugin, 'fr')).toBe('Finds tracking numbers in your mail.');
+    expect(pluginName({ name: 'Plain' }, 'de')).toBe('Plain');
+    expect(pluginDescription({ description: 'Plain text' }, 'de')).toBe('Plain text');
   });
 });

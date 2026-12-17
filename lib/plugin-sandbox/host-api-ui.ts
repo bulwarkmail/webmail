@@ -38,6 +38,7 @@ import { doCopyText } from './copy-text';
 import { doUiPrint } from './host-api-print';
 import { doUiOpenFile } from './host-api-file-viewer';
 import { doNotificationsShow } from './host-api-notify';
+import { displayName } from './plugin-display';
 
 // ─── Files the plugin made (not the user's files or attachments) ─────
 
@@ -143,7 +144,7 @@ function confirmDialog(plugin: InstalledPlugin, args: unknown[]): Promise<boolea
   const request = {
     pluginId: plugin.id,
     kind: 'confirm' as const,
-    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Confirm'),
+    title: typeof opts.title === 'string' ? opts.title : (displayName(plugin) || 'Confirm'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
@@ -159,7 +160,7 @@ async function alertDialog(plugin: InstalledPlugin, args: unknown[]): Promise<vo
   const request = {
     pluginId: plugin.id,
     kind: 'alert' as const,
-    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Notice'),
+    title: typeof opts.title === 'string' ? opts.title : (displayName(plugin) || 'Notice'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     ...structuredParts(plugin, opts, 'ui.alert'),
@@ -217,7 +218,7 @@ function promptDialog(plugin: InstalledPlugin, args: unknown[], context?: ApiCal
   return awaitPrompt({
     pluginId: plugin.id,
     kind: 'prompt',
-    title: typeof opts.title === 'string' ? opts.title : (plugin.name ?? 'Enter details'),
+    title: typeof opts.title === 'string' ? opts.title : (displayName(plugin) || 'Enter details'),
     message: typeof opts.message === 'string' ? opts.message : '',
     confirmLabel: typeof opts.confirmLabel === 'string' ? opts.confirmLabel : undefined,
     cancelLabel: typeof opts.cancelLabel === 'string' ? opts.cancelLabel : undefined,
@@ -265,7 +266,7 @@ async function customDialog(plugin: InstalledPlugin, args: unknown[], context: A
   if (!anchor.anchor && opensFullScreen() && !(await actedRecentlyOrSoon(plugin.id))) throw new UserActionRequiredError('ui.openDialog');
   return awaitCustomDialog({
     pluginId: plugin.id,
-    title: typeof dialogOpts.title === 'string' ? dialogOpts.title : (plugin.name ?? ''),
+    title: typeof dialogOpts.title === 'string' ? dialogOpts.title : displayName(plugin),
     message: '',
     slot: dialogOpts.slot,
     extraProps: (dialogOpts.extraProps && typeof dialogOpts.extraProps === 'object') ? dialogOpts.extraProps : {},
@@ -329,7 +330,7 @@ function setActions(plugin: InstalledPlugin, args: unknown[]): void {
   if (actions.some((a) => a.protects) && !pluginHasPermission(plugin, 'crypto:full') && !pluginHasPermission(plugin, 'email:raw-send')) {
     throw new Error('protects needs the crypto:full or email:raw-send permission');
   }
-  setPluginActions(plugin.id, plugin.name, surface, actions);
+  setPluginActions(plugin.id, displayName(plugin), surface, actions);
 }
 
 /**
@@ -412,17 +413,17 @@ export const UI_METHODS: ApiMethods = {
   'ui.setActionState': { permission: null, run: (plugin, args) => setActionStateFor(plugin, args) },
   // Ask the rows again for onEmailListItemRender badges (rate limited).
   'ui.refreshRowBadges': { permission: null, run: () => { refreshRowBadges(); } },
-  'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, plugin.name, checkListFilters(args[0])); } },
-  'ui.setDayLabels': { permission: 'ui:calendar-action', run: (plugin, args) => { setDayLabels(plugin.id, plugin.name, checkDayLabels(args[0])); } },
+  'ui.setListFilters': { permission: 'ui:message-list', run: (plugin, args) => { setPluginListFilters(plugin.id, displayName(plugin), checkListFilters(args[0])); } },
+  'ui.setDayLabels': { permission: 'ui:calendar-action', run: (plugin, args) => { setDayLabels(plugin.id, displayName(plugin), checkDayLabels(args[0])); } },
   // A print style the user may pick for printouts: sanitised CSS and a
   // plain-text letterhead, applied only to printouts and only when picked.
-  'ui.registerPrintTheme': { permission: null, run: (plugin, args) => registerPrintTheme(plugin.id, plugin.name, args[0]) },
+  'ui.registerPrintTheme': { permission: null, run: (plugin, args) => registerPrintTheme(plugin.id, displayName(plugin), args[0]) },
   'ui.unregisterPrintTheme': { permission: null, run: (plugin, args) => { unregisterPrintTheme(plugin.id, args[0]); } },
   'ui.setPages': {
     permission: 'ui:app-page',
     run: (plugin, args) => {
       const pages = checkPages(args[0]);
-      setPluginPages(plugin.id, plugin.name, pages);
+      setPluginPages(plugin.id, displayName(plugin), pages);
       // Drawn from the first render at the next page load (remembered-pages.ts).
       rememberPages(plugin, pages);
     },

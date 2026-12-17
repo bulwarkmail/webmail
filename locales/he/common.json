@@ -7144,6 +7144,8 @@
       "toast_removed": "{name} הוסר",
       "toast_forced": "מנהל המערכת משאיר את {name} פועל",
       "toast_approval_requested": "{name} ממתין לאישור מנהל המערכת",
+      "toast_approved": "המנהל אישר את {name}. הפעל אותו כדי להשתמש בו.",
+      "toast_approved_turn_on": "הפעלה",
       "empty_title": "אין עדיין תוספים",
       "empty_admin": "מנהל המערכת לא הוסיף תוספים.",
       "empty_uploads": "כדי להתחיל, התקינו תוסף מקובץ ZIP.",
@@ -7511,6 +7513,8 @@
     },
     "dialog": {
       "from_plugin": "מהתוסף {name}",
+      "together_title": "לשלוח את ההודעה הזו?",
+      "together_send": "שליחה",
       "ok": "אישור",
       "submit": "שליחה",
       "confirm": "אישור",

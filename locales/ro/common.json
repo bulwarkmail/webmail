@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} a fost eliminat",
       "toast_forced": "Administratorul dvs. menține {name} activat",
       "toast_approval_requested": "{name} așteaptă aprobarea administratorului",
+      "toast_approved": "Administratorul a aprobat {name}. Pornește-l ca să-l folosești.",
+      "toast_approved_turn_on": "Pornește",
       "empty_title": "Niciun plugin încă",
       "empty_admin": "Administratorul dvs. nu a adăugat niciun plugin.",
       "empty_uploads": "Pentru a începe, instalați un plugin dintr-un fișier ZIP.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "De la pluginul {name}",
+      "together_title": "Trimiți acest mesaj?",
+      "together_send": "Trimite",
       "ok": "OK",
       "submit": "Trimite",
       "confirm": "Confirmă",

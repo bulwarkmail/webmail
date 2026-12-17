@@ -14,6 +14,7 @@ import { surfaceId, surfaceLink, surfaceText, surfaceTone, type PluginTone } fro
 import { subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
 import { AskRounds } from './ask-rounds';
 import { onForgetPluginAccount } from './storage-scope';
+import { displayName } from './plugin-display';
 
 /** The blocks of the details panel a group may go under. */
 export const DETAIL_CATEGORIES = ['recipients_routing', 'authentication_security', 'identifiers_threading', 'message_properties', 'mailing_list'] as const;
@@ -124,7 +125,7 @@ export function detailGroupsFor(key: string): readonly DrawnDetailGroup[] {
   for (const [pluginId, groups] of answers.get(key) ?? []) {
     const entry = getActive(pluginId);
     if (!entry) continue;
-    for (const g of groups) out.push({ ...g, pluginId, pluginName: entry.plugin.name, key: `${pluginId}:${g.id}` });
+    for (const g of groups) out.push({ ...g, pluginId, pluginName: displayName(entry.plugin), key: `${pluginId}:${g.id}` });
   }
   const snapshot = out.length === 0 ? EMPTY : Object.freeze(out);
   snapshots.set(key, snapshot);

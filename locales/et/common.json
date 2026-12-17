@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} eemaldati",
       "toast_forced": "Sinu administraator hoiab {name} sisse lülitatuna",
       "toast_approval_requested": "{name} ootab administraatori heakskiitu",
+      "toast_approved": "Administraator kinnitas {name}. Lülita see sisse, et seda kasutada.",
+      "toast_approved_turn_on": "Lülita sisse",
       "empty_title": "Pistikprogramme pole veel",
       "empty_admin": "Sinu administraator pole ühtegi pistikprogrammi lisanud.",
       "empty_uploads": "Alustamiseks paigalda pistikprogramm ZIP-failist.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Pistikprogrammilt {name}",
+      "together_title": "Kas saata see kiri?",
+      "together_send": "Saada",
       "ok": "OK",
       "submit": "Saada",
       "confirm": "Kinnita",

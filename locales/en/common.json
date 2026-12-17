@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} was removed",
       "toast_forced": "Your administrator keeps {name} turned on",
       "toast_approval_requested": "{name} is waiting for approval by your administrator",
+      "toast_approved": "Your administrator approved {name}. Turn it on to use it.",
+      "toast_approved_turn_on": "Turn on",
       "empty_title": "No plugins yet",
       "empty_admin": "Your administrator has not added any plugins.",
       "empty_uploads": "Install a plugin from a ZIP file to get started.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "From the plugin {name}",
+      "together_title": "Send this message?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Submit",
       "confirm": "Confirm",

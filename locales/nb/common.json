@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} er fjernet",
       "toast_forced": "Administratoren din holder {name} slått på",
       "toast_approval_requested": "{name} venter på godkjenning fra administratoren din",
+      "toast_approved": "Administratoren har godkjent {name}. Slå det på for å bruke det.",
+      "toast_approved_turn_on": "Slå på",
       "empty_title": "Ingen tillegg ennå",
       "empty_admin": "Administratoren din har ikke lagt til noen tillegg.",
       "empty_uploads": "Installer et tillegg fra en ZIP-fil for å komme i gang.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Fra tillegget {name}",
+      "together_title": "Sende denne meldingen?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Send",
       "confirm": "Bekreft",

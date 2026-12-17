@@ -48,6 +48,7 @@ import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
+import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -365,7 +366,7 @@ export const usePluginStore = create<PluginStoreState>()(
         let leftOff = false;
         if (existing.enabled) {
           if (asked.length > 0) {
-            const accepted = await requestConsent(plugin.id, plugin.name, asked, {
+            const accepted = await requestConsent(plugin.id, displayName(plugin), asked, {
               httpOrigins: plugin.httpOrigins,
               apiPostPaths: plugin.apiPostPaths,
             }, { updatedTo: plugin.version });
@@ -442,7 +443,7 @@ export const usePluginStore = create<PluginStoreState>()(
           .filter((p): p is Permission => !!p)
           .filter((p) => !implicit.has(p) && !granted.has(p));
         if (missing.length > 0 && !plugin.managed) {
-          const accepted = await requestConsent(plugin.id, plugin.name, missing as Permission[], {
+          const accepted = await requestConsent(plugin.id, displayName(plugin), missing as Permission[], {
             httpOrigins: plugin.httpOrigins,
             apiPostPaths: plugin.apiPostPaths,
           });
@@ -792,7 +793,7 @@ async function askManagedKeystore(
 ): Promise<boolean> {
   if (!plugin.managed || !plugin.permissions?.includes('keystore') || !keystoreCouldReach(plugin)) return false;
   if (plugin.grantedPermissions?.includes('keystore') || plugin.declinedPermissions?.includes('keystore')) return false;
-  const accepted = await requestConsent(plugin.id, plugin.name, ['keystore' as Permission]);
+  const accepted = await requestConsent(plugin.id, displayName(plugin), ['keystore' as Permission]);
   const field = accepted ? 'grantedPermissions' : 'declinedPermissions';
   set(state => ({
     plugins: state.plugins.map(p => (p.id === plugin.id ? { ...p, [field]: [...new Set([...(p[field] ?? []), 'keystore'])] } : p)),
@@ -1512,9 +1513,50 @@ export async function forgetPluginsOnDevice(): Promise<void> {
   forgetAllPluginHostKeys();
 }
 
+/**
+ * A plugin the user installed waits for an administrator's approval. The
+ * answer used to reach the browser only when the user flipped the switch
+ * again: the list said "Waiting for approval" after the approval, through
+ * reloads. Now each policy refresh (tab back in view, at most once a minute,
+ * and every 15 minutes) asks the server about the plugins still waiting, and
+ * an approval clears the line and says so, with Turn on (the consent for its
+ * permissions comes with that click). A denial shows as one.
+ */
+export async function refreshPendingApprovals(): Promise<void> {
+  const waiting = usePluginStore.getState().plugins.filter((p) => !p.managed && p.approvalStatus === 'pending' && p.approvalHash);
+  for (const plugin of waiting) {
+    const status = (await checkServerApproval(plugin.id, plugin.approvalHash as string))?.status;
+    if (status !== 'approved' && status !== 'denied') continue;
+    usePluginStore.setState((state) => ({
+      plugins: state.plugins.map((p) => {
+        if (p.id !== plugin.id || p.approvalHash !== plugin.approvalHash) return p;
+        return status === 'approved'
+          ? { ...p, approvalStatus: 'approved', status: p.enabled ? p.status : 'disabled', error: undefined }
+          : { ...p, approvalStatus: 'denied', status: 'error', error: 'approval-denied' };
+      }),
+    }));
+    if (status !== 'approved') continue;
+    const [{ toast }, { messagesFor }, { getByPath }] = await Promise.all([
+      import('@/stores/toast-store'), import('@/lib/plugin-sandbox/host-api-app'), import('@/lib/settings-search'),
+    ]);
+    const messages = await messagesFor(getEffectiveLocale());
+    const say = (key: string) => {
+      const value = getByPath(messages, `plugins.settings.${key}`);
+      return typeof value === 'string' ? value.replace('{name}', displayName(plugin)) : key;
+    };
+    toast.info(say('toast_approved'), {
+      action: { label: say('toast_approved_turn_on'), onClick: () => { void usePluginStore.getState().enablePlugin(plugin.id); } },
+    });
+  }
+}
+
 // Send guards the admin requires hold sends while they aren't running
 // (lib/plugin-send-guards.ts). No plugins run in Lite.
 if (!IS_LITE) {
+  usePolicyStore.subscribe((state, previous) => {
+    // A policy fetch has landed: the moment to look, as often as the policy is looked at.
+    if (previous.fetching && !state.fetching) void refreshPendingApprovals();
+  });
   setSendGuardSource({
     snapshot: () => {
       const state = usePluginStore.getState();

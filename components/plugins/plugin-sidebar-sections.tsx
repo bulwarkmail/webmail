@@ -15,7 +15,6 @@ import { TONE_TEXT_CLASS } from '@/lib/plugin-sandbox/surface-data';
 import { SidebarRow, getIconClass } from '@/components/layout/sidebar/sidebar-row';
 import { SECTION_HEADER_BUTTON_CLASS, SidebarSectionHeader } from '@/components/layout/sidebar/section-header';
 import { IconButton } from '@/components/ui/icon-button';
-import { usePluginStore } from '@/stores/plugin-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCvdColor } from '@/hooks/use-cvd-color';
@@ -24,6 +23,7 @@ import { sanitizeColor } from '@/lib/calendar-event-color';
 import { cn } from '@/lib/cn';
 import { FOLDER_CHEVRON_SLOT, FOLDER_ROW_PX_BASE } from '@/components/boot-skeleton/mail-skeleton';
 import { PluginIframeSlot } from './plugin-iframe-slot';
+import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 const STORAGE_PREFIX = SIDEBAR_SECTION_COLLAPSED_PREFIX;
 // The empty line starts where the rows' labels do: the row's 2px start
@@ -61,8 +61,8 @@ function useCollapsed(pluginId: string): [boolean, () => void] {
 /** The header's name: what the plugin set, else its name (also before it runs). */
 function usePluginSectionName(pluginId: string, given?: string): string {
   const title = useSyncExternalStore(subscribeSectionTitles, () => sectionTitle(pluginId), () => undefined);
-  const storedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
-  return given || title || getActivePlugin(pluginId)?.plugin.name || storedName || pluginId;
+  const storedName = usePluginDisplayName(pluginId);
+  return given || title || storedName || pluginId;
 }
 
 function PluginSidebarSection({ pluginId, extraProps }: { pluginId: string; extraProps: Record<string, unknown> }) {

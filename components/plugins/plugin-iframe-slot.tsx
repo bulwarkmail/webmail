@@ -48,6 +48,16 @@ function messageIdOf(props: Record<string, unknown>): string | undefined {
   const id = (props.email as { id?: unknown } | null | undefined)?.id;
   return typeof id === 'string' ? id : undefined;
 }
+
+/**
+ * The place a shouldShow answer is remembered for: the slot, and for a slot
+ * drawn once per category (email-details-section) the category too, or the
+ * categories' answers overwrite each other and the last no hides the row the
+ * plugin said yes to.
+ */
+function answerPlaceOf(slot: string, props: Record<string, unknown>): string {
+  return 'category' in props ? `${slot}#${String(props.category ?? '')}` : slot;
+}
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -58,6 +68,8 @@ import { AlertCircle, Check, Power, Puzzle } from '@/components/icons';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { PluginFloatingMenu, type FloatingMenuState } from './plugin-floating-menu';
+import { displayName, displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 interface Props {
   pluginId: string;
@@ -357,7 +369,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // The frame's name for screen readers: the plugin and what the slot is
   // ("Parcels: Message banner"), in the user's language.
   const tFrames = useTranslations('plugin_frames');
-  const installedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
+  const installedName = usePluginDisplayName(pluginId);
   const pluginName = installedName || activeName(pluginId) || pluginId;
   const purpose = slotPurposeKey(slot);
   const frameTitle = purpose ? tFrames('frame_name', { name: pluginName, what: tFrames(purpose) }) : pluginName;
@@ -470,8 +482,9 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       .then((s) => {
         if (cancelled) return;
         answered();
-        rememberShouldShow(pluginId, active.bundleHash, slot, sizeKindRef.current, s);
-        rememberAnswerForMessage(pluginId, active.bundleHash, slot, sizeKindRef.current, messageIdOf(props), s);
+        const place = answerPlaceOf(slot, props);
+        rememberShouldShow(pluginId, active.bundleHash, place, sizeKindRef.current, s);
+        rememberAnswerForMessage(pluginId, active.bundleHash, place, sizeKindRef.current, messageIdOf(props), s);
         setShow(s);
       })
       .catch((err: unknown) => {
@@ -488,7 +501,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // comes or goes after it), and the plugin is asked again behind it.
   const activeNow = getActivePlugin(pluginId);
   const knownForMessage = activeNow && !activeNow.failed && activeNow.slotOffers.some((o) => o.name === slot && o.hasShouldShow)
-    ? answerForMessage(pluginId, activeNow.bundleHash, slot, sizeKind, messageIdOf(props))
+    ? answerForMessage(pluginId, activeNow.bundleHash, answerPlaceOf(slot, props), sizeKind, messageIdOf(props))
     : undefined;
   const decided = knownForMessage ?? show;
 
@@ -502,8 +515,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   const likely = useMemo(() => {
     if (decided !== null || fill) return false;
     const active = getActivePlugin(pluginId);
-    return !!active && !active.failed && likelyShown(pluginId, active.bundleHash, slot, sizeKind);
-  }, [decided, fill, pluginId, slot, sizeKind]);
+    return !!active && !active.failed && likelyShown(pluginId, active.bundleHash, answerPlaceOf(slot, props), sizeKind);
+  }, [decided, fill, pluginId, slot, sizeKind, props]);
   const mountable = decided === true || likely;
 
   // The place the frame gets from the first paint until it has drawn: the
@@ -940,7 +953,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       {floatingDropdown && (
         <FloatingDropdownPortal
           dropdown={floatingDropdown}
-          pluginName={getActivePlugin(pluginId)?.plugin.name || pluginId}
+          pluginName={displayNameById(pluginId) || pluginId}
           wrapperEl={wrapperRef.current}
           onSelect={(option) => {
             instanceRef.current?.sendFloatingDropdownEvent({
@@ -973,7 +986,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       {floatingMenu && (
         <PluginFloatingMenu
           menu={floatingMenu}
-          pluginName={getActivePlugin(pluginId)?.plugin.name || pluginId}
+          pluginName={displayNameById(pluginId) || pluginId}
           layer={wrapperRef.current?.closest<HTMLElement>('[data-plugin-dialog-layer]') ?? document.body}
           place={placeMenu}
           onSelect={(itemId) => closeMenu({ type: 'floating-menu-select', id: floatingMenu.id, itemId }, true)}
@@ -1039,7 +1052,7 @@ class SlotBoundary extends React.Component<{ pluginId: string; slot: SlotName; r
  */
 export function PluginSlotFailure({ pluginId, slot, roomy, onRetry }: { pluginId: string; slot: SlotName; roomy: boolean; onRetry: () => void }) {
   const t = useTranslations('plugin_frames');
-  const installedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
+  const installedName = usePluginDisplayName(pluginId);
   const name = installedName || activeName(pluginId) || pluginId;
   const text = t('could_not_show', { name });
   if (isInlineSlot(slot)) {
@@ -1099,7 +1112,7 @@ function initialShow(pluginId: string, slot: SlotName): boolean | null {
 /** The running plugin's name; none when the registry can't say (this line is drawn when things broke). */
 function activeName(pluginId: string): string | undefined {
   try {
-    return getActivePlugin(pluginId)?.plugin.name;
+    return displayNameById(pluginId);
   } catch {
     return undefined;
   }
@@ -1135,7 +1148,7 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const menu = useContextMenu<null>();
   const open = menu.contextMenu.isOpen;
-  const name = installed?.name || getActivePlugin(pluginId)?.plugin.name || pluginId;
+  const name = (installed && displayName(installed)) || displayNameById(pluginId) || pluginId;
   const forced = installed?.forceEnabled === true || forcedByPolicy;
   const chipClass = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground';
   // On a phone the banner keeps the width: the chip is the plugin mark alone,

@@ -103,6 +103,28 @@ function signatureOf(ids: readonly string[]): string | null {
   return parts.join(',');
 }
 
+/**
+ * The resolving plugins' presence: id and version of each, or null when one
+ * is missing from the list or turned off. A plugin that is on but stopped for
+ * a moment (restarting with new settings, or a start that failed) is present:
+ * its pictures stay until it answers again.
+ */
+function presenceOf(ids: readonly string[]): string | null {
+  const plugins = knownPlugins();
+  const parts: string[] = [];
+  for (const id of [...ids].sort()) {
+    const p = plugins.find((x) => x.id === id);
+    if (!p || !p.enabled) return null;
+    parts.push(`${id}@${p.version}`);
+  }
+  return parts.join(',');
+}
+
+/** A signature without its settings hashes (see signatureOf), to compare with presenceOf. */
+function presenceIn(sig: string): string {
+  return sig.split(',').map((part) => part.replace(/#[^,]*$/, '')).join(',');
+}
+
 function keyOf(account: string, email: string): string {
   return `${account}\u0000${email}`;
 }
@@ -137,20 +159,26 @@ function load(account: string): AccountRecord | null {
   } catch {
     rec = null;
   }
-  // Plugins turned off, removed, updated or set up differently since. Before
-  // the plugin list is read this can't be told: the record waits (pluginAvatarFor).
-  if (rec && knownPluginsRead() && handlerIds.length === 0 && !valid(rec)) rec = null;
+  // Plugins turned off, removed or updated since. Before the plugin list is
+  // read this can't be told: the record waits (pluginAvatarFor). Set up
+  // differently: the pictures show and are asked for again.
+  if (rec && knownPluginsRead() && handlerIds.length === 0) {
+    if (!valid(rec)) rec = null;
+    else if (signatureOf(rec.resolvers) !== rec.sig) for (const email of rec.entries.keys()) rec.stale.add(email);
+  }
   records.set(account, rec);
   return rec;
 }
 
 /**
  * Whether a remembered record may still be drawn: its plugins are installed,
- * on, and as they were in the list this browser keeps. With no plugin in that
- * list, none is.
+ * on, and in the version that gave it, as the list this browser keeps says.
+ * With no plugin in that list, none is. Settings that changed don't take the
+ * pictures away: they are asked for again (recheck, load).
  */
 function valid(rec: AccountRecord): boolean {
-  return signatureOf(rec.resolvers) === rec.sig;
+  const present = presenceOf(rec.resolvers);
+  return present !== null && present === presenceIn(rec.sig);
 }
 
 function save(account: string): void {
@@ -292,10 +320,15 @@ function recheck(): void {
       continue;
     }
     // No plugin answers now: keep the pictures only while their plugins are
-    // on and unchanged (they are starting, or restarting).
-    if (knownPluginsRead() && !valid(rec)) {
+    // installed, on and in the same version (they are starting, or restarting:
+    // a restart stops the plugin and its handler for a moment). Set up
+    // differently, they are asked for again once a plugin answers.
+    if (!knownPluginsRead()) continue;
+    if (!valid(rec)) {
       drop(account);
       changed = true;
+    } else if (signatureOf(rec.resolvers) !== rec.sig) {
+      for (const email of rec.entries.keys()) rec.stale.add(email);
     }
   }
   if (changed) notify();

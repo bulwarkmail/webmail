@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} wurde entfernt",
       "toast_forced": "Ihr Administrator lässt {name} eingeschaltet",
       "toast_approval_requested": "{name} wartet auf die Freigabe durch Ihren Administrator",
+      "toast_approved": "Ihr Administrator hat {name} freigegeben. Schalten Sie es ein, um es zu nutzen.",
+      "toast_approved_turn_on": "Einschalten",
       "empty_title": "Noch keine Plugins",
       "empty_admin": "Ihr Administrator hat keine Plugins hinzugefügt.",
       "empty_uploads": "Installieren Sie zum Start ein Plugin aus einer ZIP-Datei.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Vom Plugin {name}",
+      "together_title": "Diese Nachricht senden?",
+      "together_send": "Senden",
       "ok": "OK",
       "submit": "Senden",
       "confirm": "Bestätigen",
