@@ -114,7 +114,6 @@ import {
   removeVaultPrf,
   rotateVaultKey,
   sealDraft,
-  SealingCodeMissingError,
   sealLocal,
   setVaultPauseForTests,
   upgradeVaultSealing,
@@ -420,7 +419,6 @@ describe('a PIN change on this build', () => {
     }
     expect(await readVault()).toEqual(vault);
     expect(await openSealedDrafts(await importLockKey(oldRaw))).toEqual([{ subject: 'X-Wing, before' }]);
-    expect(SealingCodeMissingError).toBeDefined();
   });
 
   it('leaves a row no key opens, and one of a format it doesn\'t know, where they are', async () => {
