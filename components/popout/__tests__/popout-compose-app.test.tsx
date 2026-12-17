@@ -862,6 +862,8 @@ describe('a send held for undo', () => {
       let finish!: () => void;
       await replyFromWindow(1.2, () => new Promise<void>(resolve => { finish = resolve; }));
       await until(() => expect(markEmailKeyword).toHaveBeenCalledTimes(1), 7000);
+      // Past the moment a window with nothing to write goes.
+      await advance(1500);
       expect(closeSelf).not.toHaveBeenCalled();
       await act(async () => { finish(); });
       await until(() => expect(closeSelf).toHaveBeenCalled(), 3000);
