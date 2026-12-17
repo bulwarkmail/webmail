@@ -131,6 +131,16 @@ describe('the last account on a server', () => {
   });
 });
 
+describe('sign-out', () => {
+  it('clears what the desktop app shows outside its windows', async () => {
+    const clearSurfaces = vi.fn();
+    window.bulwarkDesktop = { version: 1, platform: 'win32', os: { clearSurfaces } } as never;
+    const { purgeSignedOutData } = await import('@/lib/sign-out-cleanup');
+    purgeSignedOutData();
+    expect(clearSurfaces).toHaveBeenCalled();
+  }, 60_000);
+});
+
 describe('a plain http account in the desktop build', () => {
   async function client(serverUrl: string) {
     const { JMAPClient } = await import('@/lib/jmap/client');
