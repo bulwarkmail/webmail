@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { SchedulingTimeline, useSchedulingAvailable } from '../scheduling-assistant';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -73,8 +73,18 @@ function layOut() {
   vi.spyOn(hours, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 480, width: 480, top: 0, bottom: 200, height: 200, x: 0, y: 0, toJSON: () => ({}) });
 }
 
+/** Lets the answers come in (a real macrotask), then runs the timeline's 250 ms lookup pause out on the fake clock. */
+const answers = () => new Promise((resolve) => setImmediate(resolve));
+// Each step in its own act(), so React renders and runs the effects that start the next.
+async function settle() {
+  await act(answers);
+  await act(() => vi.advanceTimersByTimeAsync(250));
+  await act(answers);
+}
+
 describe('SchedulingTimeline', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     useSettingsStore.setState({ timeZone: 'Europe/Berlin', calendarWorkingDays: [1, 2, 3, 4, 5], calendarDayStartHour: 9, calendarDayEndHour: 17, timeFormat: '24h' });
     useCalendarStore.setState({ calendars: [] } as never);
   });
@@ -93,7 +103,8 @@ describe('SchedulingTimeline', () => {
     });
     useAuthStore.setState({ client } as never);
     show();
-    await waitFor(() => expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known'));
+    await settle();
+    expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known');
 
     expect(screen.getByTestId('scheduling-timeline-hours').getAttribute('data-range-from')).toBe(String(9 * 60));
     expect(screen.getByTestId('scheduling-timeline-hours').getAttribute('data-range-to')).toBe(String(17 * 60));
@@ -118,7 +129,8 @@ describe('SchedulingTimeline', () => {
     // 14:00-15:00 in Berlin.
     const { onPick } = show({ attendees: [PEOPLE[0], PEOPLE[2]], start: new Date('2026-11-05T13:00:00Z'), end: new Date('2026-11-05T14:00:00Z') });
 
-    const line = await screen.findByTestId('scheduling-timeline-busy');
+    await settle();
+    const line = screen.getByTestId('scheduling-timeline-busy');
     expect(line.textContent).toBe('person_busy:{"name":"Bob","time":"14:30 – 15:30"}');
     expect(screen.getAllByTestId('scheduling-timeline-busy')).toHaveLength(1);
     // The free hours closest to 14:00, not the first ones of the day (a tie
@@ -133,7 +145,8 @@ describe('SchedulingTimeline', () => {
     const { client } = fakeClient({ bob: [busy('2026-11-05T14:00:00Z', '2026-11-05T15:00:00Z')] });
     useAuthStore.setState({ client } as never);
     show({ attendees: [PEOPLE[0]] });
-    expect(await screen.findByTestId('scheduling-timeline-all-free')).toHaveTextContent('all_free');
+    await settle();
+    expect(screen.getByTestId('scheduling-timeline-all-free')).toHaveTextContent('all_free');
     expect(screen.queryByTestId('scheduling-timeline-busy')).toBeNull();
   });
 
@@ -141,7 +154,8 @@ describe('SchedulingTimeline', () => {
     const { client } = fakeClient({ bob: [busy('2026-11-05T14:00:00Z', '2026-11-05T15:00:00Z')] });
     useAuthStore.setState({ client } as never);
     const { onPick } = show({ attendees: [PEOPLE[0]] });
-    await waitFor(() => expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known'));
+    await settle();
+    expect(row('bob@example.org').getAttribute('data-row-state')).toBe('known');
     layOut();
 
     // A click at 14:05 puts the start at 14:00, keeping the hour.
@@ -172,16 +186,17 @@ describe('SchedulingTimeline', () => {
   });
 
   it('finds the next free time when the day has none', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-02T08:00:00Z'));
     // Bob is busy all of Thursday's working hours.
     const { client } = fakeClient({ bob: [busy('2026-11-05T08:00:00Z', '2026-11-05T16:00:00Z')] });
     useAuthStore.setState({ client } as never);
     const { onPick } = show({ attendees: [PEOPLE[0]] });
-    await screen.findByTestId('scheduling-timeline-none');
+    await settle();
+    expect(screen.getByTestId('scheduling-timeline-none')).toBeInTheDocument();
     expect(document.querySelectorAll('[data-free-start]')).toHaveLength(0);
     fireEvent.click(screen.getByTestId('scheduling-timeline-find-next'));
-    await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(onPick).toHaveBeenCalledTimes(1);
     // The first free hour after that day: Friday morning.
     const picked = onPick.mock.calls[0][0] as { start: Date; end: Date };
     expect(picked.start.toISOString().startsWith('2026-11-06')).toBe(true);
@@ -189,12 +204,12 @@ describe('SchedulingTimeline', () => {
   });
 
   it('leaves the event where it is when the people changed before the next free time was found', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-02T08:00:00Z'));
     const { client } = fakeClient({ bob: [busy('2026-11-05T08:00:00Z', '2026-11-05T16:00:00Z')] });
     useAuthStore.setState({ client } as never);
     const { onPick, rerender } = show({ attendees: [PEOPLE[0]] });
-    await screen.findByTestId('scheduling-timeline-none');
+    await settle();
+    expect(screen.getByTestId('scheduling-timeline-none')).toBeInTheDocument();
     // The search answers only when let go.
     const lookUp = client.getPrincipalsAvailability.bind(client);
     let release: () => void = () => {};
@@ -206,17 +221,17 @@ describe('SchedulingTimeline', () => {
     fireEvent.click(screen.getByTestId('scheduling-timeline-find-next'));
     rerender(createElement(SchedulingTimeline, { attendees: [PEOPLE[1]], start: START, end: END, onPick }));
     release();
-    await new Promise((r) => setTimeout(r, 50));
+    await settle();
     expect(onPick).not.toHaveBeenCalled();
   });
 
   it('offers the search again on a day left and come back to while it searched', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-02T08:00:00Z'));
     const { client } = fakeClient({ bob: [busy('2026-11-05T08:00:00Z', '2026-11-05T16:00:00Z')] });
     useAuthStore.setState({ client } as never);
     const { onPick, rerender } = show({ attendees: [PEOPLE[0]] });
-    await screen.findByTestId('scheduling-timeline-none');
+    await settle();
+    expect(screen.getByTestId('scheduling-timeline-none')).toBeInTheDocument();
     const lookUp = client.getPrincipalsAvailability.bind(client);
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -228,10 +243,11 @@ describe('SchedulingTimeline', () => {
     const nextDay = (d: Date) => new Date(d.getTime() + 24 * 60 * 60 * 1000);
     rerender(createElement(SchedulingTimeline, { attendees: [PEOPLE[0]], start: nextDay(START), end: nextDay(END), onPick }));
     release();
-    await new Promise((r) => setTimeout(r, 50));
+    await settle();
     (client as unknown as { getPrincipalsAvailability: typeof lookUp }).getPrincipalsAvailability = lookUp;
     rerender(createElement(SchedulingTimeline, { attendees: [PEOPLE[0]], start: START, end: END, onPick }));
-    expect(await screen.findByTestId('scheduling-timeline-find-next')).toBeTruthy();
+    await settle();
+    expect(screen.getByTestId('scheduling-timeline-find-next')).toBeTruthy();
     expect(onPick).not.toHaveBeenCalled();
   });
 
@@ -239,7 +255,8 @@ describe('SchedulingTimeline', () => {
     const { client, calls } = fakeClient({}, { mayGetAvailability: false });
     useAuthStore.setState({ client } as never);
     show({ attendees: [PEOPLE[0]] });
-    expect(await screen.findByText('unavailable_on_server')).toBeInTheDocument();
+    await settle();
+    expect(screen.getByText('unavailable_on_server')).toBeInTheDocument();
     expect(screen.queryByTestId('scheduling-timeline-grid')).toBeNull();
     expect(calls).toHaveLength(0);
   });
