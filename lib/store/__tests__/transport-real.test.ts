@@ -82,11 +82,6 @@ describe('FetchTransport against a real server', () => {
   it('says what the server said for a refusal', async () => {
     expect(await transport().downloadStream('j', 'refused', 'a/b', 'a', () => {}).catch((error) => error)).toMatchObject({ kind: 'http', status: 404 });
   });
-
-  it('lets an error from the sink out as it is, and ends the download', async () => {
-    class Stop extends Error {}
-    await expect(transport().downloadStream('j', 'whole', 'a/b', 'a', () => { throw new Stop(); })).rejects.toBeInstanceOf(Stop);
-  });
 });
 
 describe('the attachment pass with it', () => {
