@@ -484,6 +484,58 @@ describe('ChatInput', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onSend).toHaveBeenCalledTimes(1);
   });
+
+  it('lets the plugin take a key first: a prevented Enter (a picked suggestion) does not send', () => {
+    const onSend = vi.fn();
+    const seen: string[] = [];
+    render(
+      <kit.ChatInput
+        value="/sum" onChange={() => {}} onSend={onSend} label="Ask"
+        onKeyDown={(e) => { seen.push(e.key); if (e.key === 'Enter') e.preventDefault(); }}
+        fieldProps={{ 'aria-activedescendant': 'opt-1', 'aria-controls': 'list', title: 'Enter sends', onClick: 'x', style: 'color:red' }}
+      />,
+    );
+    const box = screen.getByRole('textbox', { name: 'Ask' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(seen).toEqual(['ArrowDown', 'Enter']);
+    expect(onSend).not.toHaveBeenCalled();
+    // aria, data and title reach the field; nothing else does.
+    expect(box.getAttribute('aria-activedescendant')).toBe('opt-1');
+    expect(box.getAttribute('aria-controls')).toBe('list');
+    expect(box.getAttribute('title')).toBe('Enter sends');
+    expect(box.getAttribute('style') ?? '').not.toContain('red');
+  });
+
+  it('turns the send button into Stop while busy when the plugin can stop', () => {
+    const onStop = vi.fn();
+    const { rerender } = render(<kit.ChatInput value="" onChange={() => {}} onSend={() => {}} busy onStop={onStop} label="Ask" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    rerender(<kit.ChatInput value="" onChange={() => {}} onSend={() => {}} onStop={onStop} label="Ask" />);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+    g.__PLUGIN_LOCALE__ = 'de';
+    rerender(<kit.ChatInput value="" onChange={() => {}} onSend={() => {}} busy onStop={onStop} label="Ask" />);
+    expect(screen.getByRole('button', { name: 'Stopp' })).toBeTruthy();
+  });
+
+  it('is as high as its placeholder while empty, so a long one wraps instead of being cut', () => {
+    // jsdom has no layout: scrollHeight follows the text the field holds.
+    const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'scrollHeight');
+    Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get(this: HTMLTextAreaElement) { return this.value.length > 20 ? 60 : 20; },
+    });
+    try {
+      render(<kit.ChatInput value="" onChange={() => {}} onSend={() => {}} label="Ask" placeholder="Fragen Sie etwas zu dieser Nachricht oder zu Ihrem Postfach" />);
+      const box = screen.getByRole('textbox', { name: 'Ask' }) as HTMLTextAreaElement;
+      expect(box.style.height).toBe('60px');
+      expect(box.value).toBe('');
+    } finally {
+      if (desc) Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', desc);
+    }
+  });
 });
 
 describe('DateField and TimeField', () => {

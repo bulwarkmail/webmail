@@ -1,6 +1,5 @@
 // A small language guess from text, without sending it anywhere. Used by the
-// translation route (MyMemory needs a source language) and by the plugin API
-// (api.translate.detect, EmailReadView.detectedLanguage), so a plugin can tell
+// plugin API (api.translate.detect, EmailReadView.detectedLanguage), so a plugin can tell
 // a message in the reader's own language from a foreign one before anything
 // leaves the browser.
 //

@@ -73,7 +73,7 @@ vi.mock('@/lib/plugin-sandbox/bundle-fetch', () => ({
 
 import { register as registerActive, deregister as deregisterActive, get as getActive } from '@/lib/plugin-sandbox/registry';
 // Import after mocks
-import { usePluginStore, PLUGIN_PERSIST_DELAY_MS } from '@/stores/plugin-store';
+import { usePluginStore, PLUGIN_PERSIST_DELAY_MS, startsOnceForUninstall } from '@/stores/plugin-store';
 import { pluginStorage } from '@/lib/plugin-storage';
 import { deactivatePlugin, forgetSlotOffers } from '@/lib/plugin-loader';
 import { purgeSignedOutData } from '@/lib/sign-out-cleanup';
@@ -169,13 +169,23 @@ describe('usePluginStore', () => {
       const order: string[] = [];
       vi.mocked(loadPlugin).mockImplementationOnce(async (p) => { order.push(`load:${p.enabled}`); });
       lifecycle.runUninstallHook.mockImplementationOnce(async () => { order.push('hook'); });
+      const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+      // Only one whose last run registered an onUninstall, and that wasn't
+      // switched off for failing, gets the extra run.
+      for (const id of ['test-plugin', 'never-allowed', 'failed-before']) {
+        rememberDeclaredHooks({ id, version: '1.0.0' }, 'h', ['onUninstall']);
+      }
       usePluginStore.setState({ plugins: [
         mockPlugin({ permissions: ['email:read'], grantedPermissions: ['email:read'] }),
         mockPlugin({ id: 'never-allowed', permissions: ['email:read'] }),
+        mockPlugin({ id: 'no-hook', permissions: ['email:read'], grantedPermissions: ['email:read'] }),
+        mockPlugin({ id: 'failed-before', permissions: ['email:read'], grantedPermissions: ['email:read'], status: 'error', error: 'auto-disabled' }),
       ] });
+      expect(usePluginStore.getState().plugins.map((p) => [p.id, startsOnceForUninstall(p)])).toEqual([
+        ['test-plugin', true], ['never-allowed', false], ['no-hook', false], ['failed-before', false],
+      ]);
 
-      await usePluginStore.getState().uninstallPlugin('test-plugin');
-      await usePluginStore.getState().uninstallPlugin('never-allowed');
+      for (const id of ['test-plugin', 'never-allowed', 'no-hook', 'failed-before']) await usePluginStore.getState().uninstallPlugin(id);
 
       expect(order).toEqual(['load:true', 'hook']);
       expect(loadPlugin).toHaveBeenCalledTimes(1);
@@ -270,6 +280,14 @@ describe('usePluginStore', () => {
       await usePluginStore.getState().initializePlugins();
       localStorage.setItem('plugin:managed-plugin:@acc1:k', '1');
       expect(lifecycle.onGone).toBeTypeOf('function');
+      lifecycle.onGone!(['managed-plugin', 'never-installed']);
+      // One answer isn't enough: a registry the server failed to read once said so too.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(usePluginStore.getState().plugins.some((p) => p.id === 'managed-plugin')).toBe(true);
+      expect(lifecycle.runUninstallHook).not.toHaveBeenCalledWith('managed-plugin', 'admin');
+      // The next answer, a refresh later.
+      const seen = JSON.parse(localStorage.getItem('plugin-gone-seen') ?? '{}') as Record<string, number>;
+      localStorage.setItem('plugin-gone-seen', JSON.stringify(Object.fromEntries(Object.entries(seen).map(([id, at]) => [id, at - 2 * 60_000]))));
       lifecycle.onGone!(['managed-plugin', 'never-installed']);
       await vi.waitFor(() => expect(usePluginStore.getState().plugins.some((p) => p.id === 'managed-plugin')).toBe(false));
       expect(lifecycle.runUninstallHook).toHaveBeenCalledWith('managed-plugin', 'admin');
@@ -762,6 +780,8 @@ describe('plugins the admin removed', () => {
     localStorage.setItem('plugin:gone:@acct:notes', '"secret"');
     usePluginStore.setState({ plugins: [mockPlugin({ id: 'gone', managed: true })] });
     mocks.apiFetch.mockImplementation(async () => new Response(JSON.stringify({ plugins: [], themes: [] })));
+    // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
+    localStorage.setItem('plugin-gone-seen', JSON.stringify({ gone: Date.now() - 2 * 60_000 }));
 
     await usePluginStore.getState().initializePlugins();
 
@@ -769,6 +789,21 @@ describe('plugins the admin removed', () => {
     expect(localStorage.getItem('plugin:gone:@acct:notes')).toBeNull();
     expect(pluginStorage.deletePreview).toHaveBeenCalledWith('gone');
     expect(forgetSlotOffers).toHaveBeenCalledWith('gone');
+  });
+
+  it('keep everything when only one list lacks them', async () => {
+    resetStore();
+    localStorage.setItem('server-managed-plugin-ids', JSON.stringify(['gone']));
+    localStorage.setItem('plugin:gone:@acct:notes', '"secret"');
+    usePluginStore.setState({ plugins: [mockPlugin({ id: 'gone', managed: true })] });
+    mocks.apiFetch.mockImplementation(async () => new Response(JSON.stringify({ plugins: [], themes: [] })));
+
+    await usePluginStore.getState().initializePlugins();
+
+    expect(usePluginStore.getState().plugins.some((p) => p.id === 'gone')).toBe(true);
+    expect(localStorage.getItem('plugin:gone:@acct:notes')).toBe('"secret"');
+    // Still the server's, for the next list to decide.
+    expect(JSON.parse(localStorage.getItem('server-managed-plugin-ids') ?? '[]')).toContain('gone');
   });
 });
 
@@ -1017,5 +1052,41 @@ describe('the order plugins start in', () => {
     const { loadPlugin } = await import('@/lib/plugin-loader');
     await usePluginStore.getState().initializePlugins();
     await vi.waitFor(() => expect(vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id)).toEqual(['rows', 'reader']), { timeout: 5000 });
+  });
+});
+
+describe('settings sync', () => {
+  // A user's `secret` setting (an API key typed into a plugin's settings)
+  // went up with Settings Sync like any other value, to the server and to
+  // every browser the account signs in on.
+  it("keeps a plugin's secret settings in this browser", async () => {
+    const { exportPluginSync, importPluginSync, setPluginSyncAccount } = await import('@/lib/plugin-sandbox/synced-prefs');
+    const { pluginSyncKey } = await import('@/lib/plugin-sync');
+    localStorage.clear();
+    setPluginSyncAccount(() => 'acc-sync');
+    try {
+      usePluginStore.setState({
+        plugins: [mockPlugin({
+          id: 'keyed',
+          settingsSchema: {
+            apiKey: { type: 'secret', label: 'API key', default: '' },
+            zone: { type: 'string', label: 'Zone', default: '' },
+          } as InstalledPlugin['settingsSchema'],
+        })],
+      });
+      usePluginStore.getState().updatePluginSettings('keyed', { apiKey: 'sk-live-123', zone: 'Europe/Berlin' });
+
+      const sent = JSON.stringify(exportPluginSync('acc-sync'));
+      expect(sent).toContain('Europe/Berlin');
+      expect(sent).not.toContain('sk-live-123');
+
+      // Another browser (or an older version) sends settings with a secret in them.
+      importPluginSync('acc-sync', {
+        [pluginSyncKey.settings('keyed')]: { at: Date.now() + 60_000, v: { zone: 'Asia/Tokyo', apiKey: 'from-elsewhere' } },
+      });
+      expect(usePluginStore.getState().plugins[0].settings).toEqual({ zone: 'Asia/Tokyo', apiKey: 'sk-live-123' });
+    } finally {
+      setPluginSyncAccount(() => null);
+    }
   });
 });

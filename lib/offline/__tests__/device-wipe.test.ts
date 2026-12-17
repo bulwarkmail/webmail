@@ -268,13 +268,24 @@ describe('wipe on the next connect', () => {
     expect(wipeState.consumeWipeNote()).toEqual({ unsent: 0 });
   });
 
-  it('deletes S/MIME and OpenPGP keys by name, plugin data and handoffs, keeping the plugins themselves', async () => {
+  it('deletes S/MIME and OpenPGP keys by name, plugin data, the plugins themselves and handoffs', async () => {
     for (const name of ['smime-plugin-store', 'bulwark-openpgp', 'made-by-some-plugin']) await openDb(name);
-    const { fileStorage } = await import('@/lib/plugin-storage');
+    const { fileStorage, pluginStorage } = await import('@/lib/plugin-storage');
     const clearFiles = vi.spyOn(fileStorage, 'clearFiles').mockResolvedValue();
+    const deleteCode = vi.spyOn(pluginStorage, 'deleteCode').mockResolvedValue();
+    vi.spyOn(pluginStorage, 'codeIds').mockResolvedValue(['managed', 'left-behind']);
     const { pluginStoragePrefix } = await import('@/lib/plugin-sandbox/storage-scope');
     localStorage.setItem(`${pluginStoragePrefix('notes', ALICE)}note`, 'mine');
     localStorage.setItem('notification-center', '[{"title":"From Eve"}]');
+    // What the plugin system remembers outside api.storage: the sender
+    // pictures (the account's correspondents), and what only says how a
+    // plugin looked last time.
+    const remembered = [
+      `plugin-avatars:${ALICE}`, 'plugin-slot-heights:managed', 'plugin-should-show:managed', 'plugin-slot-offers:managed',
+      'plugin-pages:managed', 'plugin-declared-hooks:managed', 'plugin-sidebar-calendar-colors', 'bulwark:sieve-removed-plugins',
+      'server-managed-plugin-ids', 'plugin-side-panel-open',
+    ];
+    for (const key of remembered) localStorage.setItem(key, '{"x":"eve@example.org"}');
     const { usePluginStore } = await import('@/stores/plugin-store');
     usePluginStore.setState({ plugins: [{ id: 'managed', managed: true, settings: { apiKey: 'k' } }] as never });
     const handoffs = await import('@/lib/launch-handoff');
@@ -287,7 +298,9 @@ describe('wipe on the next connect', () => {
     for (const name of ['smime-plugin-store', 'bulwark-openpgp', 'made-by-some-plugin']) expect(left).not.toContain(name);
     expect(localStorage.getItem(`${pluginStoragePrefix('notes', ALICE)}note`)).toBeNull();
     expect(localStorage.getItem('notification-center') ?? '[]').toBe('[]');
-    expect(usePluginStore.getState().plugins[0].settings).toEqual({});
+    expect(remembered.filter((key) => localStorage.getItem(key) !== null)).toEqual([]);
+    expect(usePluginStore.getState().plugins).toEqual([]);
+    expect(deleteCode.mock.calls.map(([id]) => id).sort()).toEqual(['left-behind', 'managed']);
     expect(clearFiles).toHaveBeenCalled();
     expect(clearHandoffs).toHaveBeenCalled();
   });

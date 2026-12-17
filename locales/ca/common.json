@@ -8972,6 +8972,14 @@
     "reset_done": "Ajustos de {name} restablerts",
     "remove": "Treu el connector"
   },
+  "plugin_safety": {
+    "section_title": "Regles de {id}",
+    "section_description": "Afegides per un connector que no està instal·lat aquí. Encara s'apliquen al teu correu.",
+    "section_remove": "Elimina",
+    "section_removed": "Regles de {id} eliminades",
+    "notice_label": "{title}, de {plugin}",
+    "uninstall_starts_once": "{name} està desactivat. S'inicia un cop més, amb els permisos que li vas donar, per treure el que va configurar al teu compte."
+  },
   "impersonation": {
     "return_notice": "Has obert {mailbox} mitjançant una suplantació.",
     "return_button": "Torna al meu compte"

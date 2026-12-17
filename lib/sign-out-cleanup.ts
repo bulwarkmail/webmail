@@ -51,6 +51,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // provider's answer no tab took yet.
   'plugin-oauth-states',
   'plugin-oauth-callback',
+  // Colours of the account's calendars a plugin's sidebar agenda showed.
+  'plugin-sidebar-calendar-colors',
   // The global search's last scope and when sender icons were last refreshed.
   'global-search',
   'favicon-refresh',

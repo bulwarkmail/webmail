@@ -235,12 +235,24 @@ function parseRegistry<T>(kind: RegistryKind, data: Buffer | null, fallback: () 
 }
 
 /**
- * Read a registry. A store outage serves the last copy this replica read
- * (config reads keep the last good copy, plan §6); with none it throws.
+ * Read a registry. A registry that isn't there is an empty one. One that
+ * can't be read (a store outage, a file the system won't open right now, a
+ * document that doesn't parse) is never taken for empty: that would tell
+ * every open browser that the admin removed every plugin, and each would
+ * delete their data. It serves the last copy this process read (config reads
+ * keep the last good copy, plan §6), else throws StoreUnavailableError, so
+ * a route answers 503.
  */
 async function readRegistry<T>(kind: RegistryKind, fallback: () => T): Promise<T> {
   const g = registryGlobals();
   const docs = docsFor(kind);
+  const unreadable = (error: unknown): T => {
+    logger.warn(`Failed to read the ${kind} registry`, { error: error instanceof Error ? error.message : 'Unknown error' });
+    const last = g.lastGood.get(kind);
+    if (last !== undefined) return JSON.parse(last) as T;
+    if (isStoreUnavailable(error)) throw error;
+    throw new StoreUnavailableError(`The ${kind} registry can't be read`, { cause: error });
+  };
   let data: Buffer | null;
   let stamp: string | null = null;
   try {
@@ -251,18 +263,26 @@ async function readRegistry<T>(kind: RegistryKind, fallback: () => T): Promise<T
     }
     data = (await docs.get(REGISTRY_ID))?.data ?? null;
   } catch (error) {
-    if (isStoreUnavailable(error)) {
-      const last = g.lastGood.get(kind);
-      if (last !== undefined) return JSON.parse(last) as T;
-      throw error;
-    }
-    logger.warn(`Failed to read the ${kind} registry`, { error: error instanceof Error ? error.message : 'Unknown error' });
-    return fallback();
+    return unreadable(error);
   }
-  const registry = parseRegistry(kind, data, fallback);
-  if (isSharedMode()) g.lastGood.set(kind, serialize(registry));
-  // The stamp was read before the data: a write in between pairs the old
-  // stamp with the new data, which the next read (new stamp) parses again.
+  let registry: T;
+  if (!data) {
+    registry = fallback();
+  } else {
+    try {
+      registryParseCount[kind]++;
+      registry = JSON.parse(data.toString('utf-8')) as T;
+    } catch (error) {
+      return unreadable(error);
+    }
+    const list = (registry as Record<string, unknown> | null)?.[kind];
+    if (!Array.isArray(list)) return unreadable(new Error(`no ${kind} list`));
+  }
+  g.lastGood.set(kind, serialize(registry));
+  // Kept only for a document that was there and parsed: an error is never
+  // kept, and a missing registry is asked for again. The stamp was read
+  // before the data: a write in between pairs the old stamp with the new
+  // data, which the next read (new stamp) parses again.
   if (stamp === null || data === null) {
     g.parsed.delete(kind);
     return registry;

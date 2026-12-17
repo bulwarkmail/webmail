@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { usePluginStore } from '@/stores/plugin-store';
+import { startsOnceForUninstall, usePluginStore } from '@/stores/plugin-store';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useConfig } from '@/hooks/use-config';
 import { SettingsSection, SettingItem, ToggleSwitch } from './settings-section';
@@ -22,7 +22,7 @@ import { PLUGIN_POLICY_REFUSED_ERROR, pluginUploadsAllowedByDesktopPolicy, useDe
 import { OrgLockedNote } from './org-locked-note';
 import { lookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
 import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
-import { forgetCredentials, listConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
+import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
 import { forwardApprovals, revokeForwardApproval } from '@/lib/plugin-sandbox/forward-approvals';
 import { pluginFieldGroups, type Translate } from './plugin-fields';
 
@@ -261,6 +261,7 @@ function useHasSettingsSection(pluginId: string): boolean {
 export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
   const t = useTranslations('plugins.settings');
   const tPage = useTranslations('plugin_page');
+  const tSafety = useTranslations('plugin_safety');
   const locale = useLocale();
   const plugin = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId));
   const updatePluginSettings = usePluginStore((s) => s.updatePluginSettings);
@@ -400,7 +401,10 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
           setConfirm(null);
         }}
         title={confirm === 'reset' ? tPage('reset_title', { name }) : t('remove_title', { name })}
-        message={confirm === 'reset' ? tPage('reset_message') : t('remove_message')}
+        message={confirm === 'reset'
+          ? tPage('reset_message')
+          // One that is off starts once more for its onUninstall: the user hears it first.
+          : startsOnceForUninstall(plugin) ? `${t('remove_message')} ${tSafety('uninstall_starts_once', { name })}` : t('remove_message')}
         confirmText={confirm === 'reset' ? tPage('reset_button') : t('remove_confirm')}
         variant={confirm === 'remove' ? 'destructive' : undefined}
       />
@@ -429,8 +433,16 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
 
   useEffect(() => {
     let live = true;
-    void listConnectedAccounts(pluginId).then((list) => { if (live) setAccounts(list); });
-    return () => { live = false; };
+    // Only the latest answer counts: a connect and a disconnect in quick succession read twice.
+    let latest = 0;
+    const load = () => {
+      const mine = ++latest;
+      void listConnectedAccounts(pluginId).then((list) => { if (live && mine === latest) setAccounts(list); });
+    };
+    load();
+    // The plugin's own Connect on this page, or its Disconnect, changes the list.
+    const off = subscribeConnectedAccounts((id) => { if (id === pluginId) load(); });
+    return () => { live = false; off(); };
   }, [pluginId]);
 
   if (!accounts || accounts.length === 0) return null;

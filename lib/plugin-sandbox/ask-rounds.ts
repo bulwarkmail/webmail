@@ -18,7 +18,15 @@ export class AskRounds {
   /** message key → the view for the round after it. */
   private readonly again = new Map<string, () => EmailReadView>();
 
-  constructor(private readonly bus: AnyBus, private readonly take: (key: string, pluginId: string, given: Answer) => void) {}
+  /**
+   * `extra`: more of the hook's context, read when a round starts
+   * (onReaderNotices gets the device type the reader is laid out for).
+   */
+  constructor(
+    private readonly bus: AnyBus,
+    private readonly take: (key: string, pluginId: string, given: Answer) => void,
+    private readonly extra?: () => Record<string, unknown>,
+  ) {}
 
   ask(key: string, view: () => EmailReadView): void {
     if (this.bus.size === 0) return;
@@ -30,7 +38,7 @@ export class AskRounds {
       this.again.set(key, view);
       return;
     }
-    const round = this.bus.collect([] as unknown[], { email: view() });
+    const round = this.bus.collect([] as unknown[], { ...this.extra?.(), email: view() });
     let left = round.length;
     if (left === 0) return;
     this.running.set(key, new Set(round.map((a) => a.pluginId)));

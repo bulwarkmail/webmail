@@ -6,6 +6,7 @@ import { actionIcon } from '@/components/plugins/plugin-actions';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
 import { SIDEBAR_SECTION_COLLAPSED_PREFIX } from '@/lib/plugin-sandbox/host-keys';
+import { onForgetPluginAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { rowBadgeText, sidebarSections, subscribeSidebarSections, type DrawnSidebarSection, type SidebarSectionRow } from '@/lib/plugin-sandbox/sidebar-sections';
 import { runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { whenPluginRunning } from '@/lib/plugin-sandbox/when-running';
@@ -249,6 +250,14 @@ function requestCalendars(client: NonNullable<ReturnType<typeof useAuthStore.get
 const DOT_COLORS_KEY = 'plugin-sidebar-calendar-colors';
 const MAX_DOT_COLORS = 50;
 let dotColors: Record<string, string> | null = null;
+
+// The colours name the account's calendars: they go with a sign-out (and
+// with every full one through lib/sign-out-cleanup.ts, where this module
+// may not be loaded).
+onForgetPluginAccount(() => {
+  dotColors = null;
+  try { localStorage.removeItem(DOT_COLORS_KEY); } catch { /* nothing kept */ }
+});
 
 function dotColorsNow(): Record<string, string> {
   if (dotColors) return dotColors;

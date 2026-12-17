@@ -8972,6 +8972,14 @@
     "reset_done": "Indstillingerne for {name} er nulstillet",
     "remove": "Fjern plugin"
   },
+  "plugin_safety": {
+    "section_title": "Regler fra {id}",
+    "section_description": "Tilføjet af et plugin, der ikke er installeret her. De gælder stadig for din post.",
+    "section_remove": "Fjern",
+    "section_removed": "Regler fra {id} fjernet",
+    "notice_label": "{title}, fra {plugin}",
+    "uninstall_starts_once": "{name} er slået fra. Det starter én gang til med de tilladelser, du gav det, for at fjerne det, det har sat op på din konto."
+  },
   "impersonation": {
     "return_notice": "Du har åbnet {mailbox} via impersonering.",
     "return_button": "Tilbage til min konto"

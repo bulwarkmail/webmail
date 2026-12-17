@@ -159,6 +159,32 @@ describe('reader notices: asked per message, drawn by the host', () => {
     d.dispose();
   });
 
+  it('tells the plugin the device the reader is laid out for, and asks again when it changes', async () => {
+    activate('p1', ['email:read', 'ui:email-banner']);
+    const seen: string[] = [];
+    // A notice only on phones, where the plugin's side panel isn't beside the message.
+    const d = emailHooks.onReaderNotices.register('p1', (_: unknown, { deviceType }: { deviceType: string }) => {
+      seen.push(deviceType);
+      return deviceType === 'mobile' ? [{ id: 'ask', title: 'Ask about this message' }] : [];
+    });
+    const { useUIStore } = await import('@/stores/ui-store');
+    const before = useUIStore.getState();
+    act(() => { useUIStore.setState({ isMobile: false, isCompact: false }); });
+    try {
+      render(<PluginReaderNotices email={email} />);
+      await flush();
+      expect(seen).toEqual(['desktop']);
+      expect(screen.queryByText('Ask about this message')).toBeNull();
+      act(() => { useUIStore.setState({ isMobile: true, isCompact: true }); });
+      await flush();
+      expect(seen).toEqual(['desktop', 'mobile']);
+      expect(screen.getByText('Ask about this message')).toBeTruthy();
+    } finally {
+      act(() => { useUIStore.setState({ isMobile: before.isMobile, isCompact: before.isCompact }); });
+      d.dispose();
+    }
+  });
+
   it('asks a plugin that started while an answer was on its way once that answer is in', async () => {
     activate('p1', ['email:read', 'ui:email-banner']);
     activate('p2', ['email:read', 'ui:email-banner']);

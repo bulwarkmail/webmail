@@ -8986,6 +8986,14 @@
     "reset_done": "Nastavitve za {name} so ponastavljene",
     "remove": "Odstrani vtičnik"
   },
+  "plugin_safety": {
+    "section_title": "Pravila iz {id}",
+    "section_description": "Dodal jih je vtičnik, ki tu ni nameščen. Še vedno veljajo za vašo pošto.",
+    "section_remove": "Odstrani",
+    "section_removed": "Pravila iz {id} odstranjena",
+    "notice_label": "{title}, od {plugin}",
+    "uninstall_starts_once": "{name} je izklopljen. Še enkrat se zažene, z dovoljenji, ki ste mu jih dali, da odstrani, kar je nastavil v vašem računu."
+  },
   "impersonation": {
     "return_notice": "Poštni predal {mailbox} ste odprli z vstopom v imenu uporabnika.",
     "return_button": "Vrni se v moj račun"

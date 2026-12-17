@@ -8980,6 +8980,14 @@
     "reset_done": "รีเซ็ตการตั้งค่าของ {name} แล้ว",
     "remove": "ลบปลั๊กอิน"
   },
+  "plugin_safety": {
+    "section_title": "กฎจาก {id}",
+    "section_description": "เพิ่มโดยปลั๊กอินที่ไม่ได้ติดตั้งที่นี่ และยังคงทำงานกับอีเมลของคุณ",
+    "section_remove": "ลบ",
+    "section_removed": "ลบกฎจาก {id} แล้ว",
+    "notice_label": "{title} จาก {plugin}",
+    "uninstall_starts_once": "{name} ปิดอยู่ จะเริ่มทำงานอีกครั้งด้วยสิทธิ์ที่คุณให้ไว้ เพื่อลบสิ่งที่ตั้งค่าไว้ในบัญชีของคุณ"
+  },
   "impersonation": {
     "return_notice": "คุณเปิด {mailbox} ผ่านการสวมสิทธิ์ผู้ใช้",
     "return_button": "กลับไปที่บัญชีของฉัน"

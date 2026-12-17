@@ -13,6 +13,7 @@ import { pluginHasPermission } from './permissions';
 import { surfaceId, surfaceLink, surfaceText, surfaceTone, type PluginTone } from './surface-data';
 import { subscribeSurfaceSignals, surfaceSignalVersion } from './surface-signals';
 import { AskRounds } from './ask-rounds';
+import { onForgetPluginAccount } from './storage-scope';
 
 /** The blocks of the details panel a group may go under. */
 export const DETAIL_CATEGORIES = ['recipients_routing', 'authentication_security', 'identifiers_threading', 'message_properties', 'mailing_list'] as const;
@@ -157,6 +158,14 @@ const rounds = new AskRounds(emailHooks.onEmailDetailRows, (key, pluginId, given
   const entry = getActive(pluginId);
   // Drawn in the details panel, as the email-details-section slot is.
   if (given && entry && pluginHasPermission(entry.plugin, 'ui:email-details')) remember(key, pluginId, checkDetailGroups(given.value));
+});
+
+// What plugins said about the account's messages goes with a sign-out, as
+// the reader notices do (reader-notices.ts).
+onForgetPluginAccount(() => {
+  if (answers.size === 0) return;
+  answers.clear();
+  changed();
 });
 
 let watching = false;

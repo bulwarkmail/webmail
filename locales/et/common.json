@@ -8972,6 +8972,14 @@
     "reset_done": "Pistikprogrammi {name} sätted lähtestati",
     "remove": "Eemalda pistikprogramm"
   },
+  "plugin_safety": {
+    "section_title": "Reeglid: {id}",
+    "section_description": "Lisas lisandmoodul, mida siin pole paigaldatud. Need kehtivad endiselt sinu kirjadele.",
+    "section_remove": "Eemalda",
+    "section_removed": "Reeglid eemaldatud: {id}",
+    "notice_label": "{title}, allikas: {plugin}",
+    "uninstall_starts_once": "{name} on välja lülitatud. See käivitub veel korra sinu antud õigustega, et eemaldada, mida see sinu kontol seadistas."
+  },
   "impersonation": {
     "return_notice": "Avasid postkasti {mailbox} kasutaja asendamise kaudu.",
     "return_button": "Tagasi minu kontole"

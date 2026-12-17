@@ -5,6 +5,7 @@
 
 import type { SettingFieldSchema, SettingOption, SettingValueMatch } from './plugin-types';
 import { looksLikeEmailAddress } from './validation';
+import { MAX_PATTERN_LENGTH, compilePluginPattern, type PluginPattern } from './plugin-pattern';
 
 /** A field of either form; the admin's may leave out `default`. */
 export type PluginField = Omit<SettingFieldSchema, 'default'> & { default?: unknown };
@@ -15,7 +16,6 @@ export const LIST_ITEM_KINDS = ['text', 'email', 'domain'] as const;
 /** Most entries a list keeps, and the longest entry. */
 export const MAX_LIST_ENTRIES = 500;
 export const MAX_LIST_ENTRY_LENGTH = 500;
-const MAX_PATTERN_LENGTH = 500;
 
 /** The options of a select field as value and label (the label is the value when none is given). */
 export function selectOptions(field: Pick<PluginField, 'options'>): { value: string; label: string }[] {
@@ -119,14 +119,13 @@ export function listValue(field: Pick<PluginField, 'items'>, value: unknown): st
   return out;
 }
 
-/** The field's pattern as a full-match expression, or null when it has none or it doesn't compile. */
-export function fieldPattern(field: Pick<PluginField, 'pattern'>): RegExp | null {
-  if (typeof field.pattern !== 'string' || !field.pattern || field.pattern.length > MAX_PATTERN_LENGTH) return null;
-  try {
-    return new RegExp(`^(?:${field.pattern})$`, 'u');
-  } catch {
-    return null;
-  }
+/**
+ * The field's pattern as a whole-text test, or null when it has none or it
+ * can't be used. The pattern comes from the plugin: it runs in linear time
+ * (lib/plugin-pattern.ts), never on the native backtracking engine.
+ */
+export function fieldPattern(field: Pick<PluginField, 'pattern'>): PluginPattern | null {
+  return compilePluginPattern(field.pattern);
 }
 
 /** Why a value can't be saved. The form words it (plugin_fields.error_*). */
@@ -191,6 +190,24 @@ export function fieldProblem(field: PluginField, value: unknown): FieldProblem |
   }
 }
 
+/**
+ * `settings` without the values of the schema's `secret` fields: what may
+ * leave this browser through Settings Sync. A user's secret (an API key, a
+ * password for a service the plugin talks to) stays in the browser it was
+ * typed in.
+ */
+export function settingsWithoutSecrets(
+  schema: Record<string, Pick<PluginField, 'type'>> | undefined,
+  settings: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!schema) return settings;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (schema[key]?.type !== 'secret') out[key] = value;
+  }
+  return out;
+}
+
 /** A number field's typed text as a number (a decimal comma is taken), or null. */
 export function parseNumber(text: string): number | null {
   const trimmed = text.trim();
@@ -244,7 +261,7 @@ export function checkFieldExtras(f: Record<string, unknown>, where: string, keys
   if (f.pattern !== undefined) {
     if (type !== 'string' && type !== 'list') errors.push(`${where}.pattern is for string and list fields`);
     else if (typeof f.pattern !== 'string' || !f.pattern || f.pattern.length > MAX_PATTERN_LENGTH) errors.push(`${where}.pattern must be a regular expression of at most ${MAX_PATTERN_LENGTH} characters`);
-    else if (!fieldPattern({ pattern: f.pattern })) errors.push(`${where}.pattern is not a valid regular expression`);
+    else if (!fieldPattern({ pattern: f.pattern })) errors.push(`${where}.pattern is not a valid regular expression, or uses a backreference, lookaround or a repeat over 1000, which field patterns don't support`);
     else out.pattern = f.pattern;
   }
   if (f.help !== undefined) {

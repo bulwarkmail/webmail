@@ -25,6 +25,7 @@ import { checkManagedShape, downloadManagedBundle, type ShapeCheck, type Uncheck
 import { parseStatement, statementMismatch } from '@/lib/plugin-sandbox/bundle-statement';
 import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { coerceSetting, effectiveSettings } from '@/lib/plugin-settings';
+import { settingsWithoutSecrets } from '@/lib/plugin-setting-fields';
 import { usePolicyStore } from '@/stores/policy-store';
 import { apiFetch } from '@/lib/browser-navigation';
 import { fetchServerPluginList } from '@/lib/server-plugin-list';
@@ -34,14 +35,15 @@ import type { Permission } from '@/lib/plugin-types';
 import { IS_LITE } from '@/lib/lite';
 import { PLUGIN_POLICY_REFUSED_ERROR, onDesktopPolicyChange, pluginAllowedByDesktopPolicy, pluginMayRunByDesktopPolicy, pluginUploadsAllowedByDesktopPolicy } from '@/lib/desktop/policy';
 import { onFullSignOut } from '@/lib/sign-out-cleanup';
-import { forgetDeclaredHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
+import { forgetDeclaredHooks, rememberedHooks, setSendGuardSource } from '@/lib/plugin-send-guards';
 import { dropRememberedPages } from '@/lib/plugin-sandbox/pages';
 import { forgetRememberedPages, settleRememberedPages, showRememberedPagesOf } from '@/lib/plugin-sandbox/remembered-pages';
 import { settleRememberedSidebarSections, showRememberedSidebarSectionsOf } from '@/lib/plugin-sandbox/sidebar-sections';
 import { settleRememberedKeywordBadges, showRememberedKeywordBadgesOf } from '@/lib/plugin-sandbox/keyword-badges';
 import { settleRememberedActionsOf, showRememberedActionsOf } from '@/lib/plugin-sandbox/actions';
 import { errorMessage } from '@/lib/error-message';
-import { forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
+import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
@@ -195,8 +197,8 @@ function pluginRuntime(): Promise<PluginRuntime> {
     // policy refresh the server says so, and the plugin gets its onUninstall
     // before it goes, as on a removal the next start would find.
     loaded.watchServerRemovals?.(
-      () => usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id),
-      (ids) => { void removeGoneServerPlugins(ids); },
+      runningServerPluginIds,
+      (ids) => { void removeGoneServerPlugins(ids, runningServerPluginIds()); },
       stopServerPlugins,
     );
     loaded.setSandboxLocale(getEffectiveLocale());
@@ -305,7 +307,7 @@ export const usePluginStore = create<PluginStoreState>()(
           managed: false,
           forceEnabled: false,
           adminApproved: false, // Requires admin approval before it can be enabled
-          settings: existing?.settings ?? syncedPluginSettings(manifest.id) ?? {},
+          settings: existing?.settings ?? settingsWithoutSecrets(manifest.settingsSchema, syncedPluginSettings(manifest.id) ?? {}),
           settingsSchema: manifest.settingsSchema,
           ...(manifest.locales ? { locales: manifest.locales } : {}),
           ...(bundleHash ? { bundleHash } : {}),
@@ -386,7 +388,8 @@ export const usePluginStore = create<PluginStoreState>()(
         // The plugin cleans up what it put into the account while it still
         // has its permissions; the hook's budget bounds the wait. One the
         // user turned off starts for it, with the permissions they gave it,
-        // so it can also revoke what it made on other servers.
+        // so it can also revoke what it made on other servers: only one that
+        // has an onUninstall and didn't fail (startsOnceForUninstall).
         if (!getActivePlugin(id) && await mayStartForUninstall(plugin, get, set)) {
           await loadPlugin({ ...plugin, enabled: true }).catch(() => {});
         }
@@ -483,8 +486,9 @@ export const usePluginStore = create<PluginStoreState>()(
         }
         const updated = { ...plugin, settings: { ...plugin.settings, ...accepted } };
         set({ plugins: plugins.map(p => (p.id === id ? updated : p)) });
-        // They follow the account to the user's other browsers (#1327).
-        stampPluginSettings(id, updated.settings);
+        // They follow the account to the user's other browsers (#1327),
+        // all but its secrets, which stay in this browser.
+        stampPluginSettings(id, settingsWithoutSecrets(updated.settingsSchema, updated.settings));
         // The subscription at the end of this file passes it on to the
         // running plugin.
       },
@@ -936,9 +940,17 @@ function markServerManagedPlugins(plugins: InstalledPlugin[]): InstalledPlugin[]
   );
 }
 
-/** The administrator removed these plugins while the app was open. */
-async function removeGoneServerPlugins(ids: string[]): Promise<void> {
-  for (const id of ids) {
+/** The administrator's plugins running on this page: the ones a removal check asks about. */
+function runningServerPluginIds(): string[] {
+  return usePluginStore.getState().plugins.filter(p => p.managed && getActivePlugin(p.id)).map(p => p.id);
+}
+
+/**
+ * The administrator removed these plugins while the app was open: `asked`
+ * were asked about. Only once a second answer says so (lib/plugin-gone.ts).
+ */
+async function removeGoneServerPlugins(ids: string[], asked: string[]): Promise<void> {
+  for (const id of confirmGone(asked, ids)) {
     const plugin = usePluginStore.getState().plugins.find(p => p.id === id);
     if (!plugin?.managed) continue;
     await runtime?.runUninstallHook?.(id, 'admin').catch(() => {});
@@ -1034,8 +1046,10 @@ async function syncServerPlugins(
     // Ensure no duplicate IDs remain after sync.
     set(state => ({ plugins: dedupeInstalledPlugins(state.plugins) }));
 
-    // Remove plugins that were previously server-managed but no longer on the server
-    const staleIds = [...prevServerIds].filter(id => !serverPluginIds.has(id));
+    // Remove plugins that were previously server-managed but no longer on the
+    // server, once a second list says so too (lib/plugin-gone.ts).
+    const missing = [...prevServerIds].filter(id => !serverPluginIds.has(id));
+    const staleIds = confirmGone(prevServerIds, missing);
     if (staleIds.length > 0) {
       // The admin removed them: same cleanup as an uninstall, so their data
       // doesn't come back if the admin installs the plugin again.
@@ -1046,8 +1060,9 @@ async function syncServerPlugins(
       }));
     }
 
-    // Persist current server plugin IDs for future cleanup
-    setServerManagedPluginIds(serverPluginIds);
+    // Persist current server plugin IDs for future cleanup, with those that
+    // wait for a second list.
+    setServerManagedPluginIds(new Set([...serverPluginIds, ...missing.filter(id => !staleIds.includes(id))]));
     // A bundle that couldn't be fetched leaves its plugin out: not in full.
     set({ serverPluginsSynced: outcomes.every((outcome) => outcome !== null) });
   } catch {
@@ -1225,7 +1240,7 @@ function newServerPlugin(sp: ServerPluginInfo, shape: ShapeCheck): InstalledPlug
     status: on ? 'enabled' : 'installed',
     ...(synced !== undefined ? { chosen: true } : on && !sp.forceEnabled ? { autoEnabled: true } : {}),
     adminApproved: true, // Server-managed plugins are always approved
-    settings: syncedPluginSettings(sp.id) ?? {},
+    settings: settingsWithoutSecrets(sp.settingsSchema, syncedPluginSettings(sp.id) ?? {}),
     ...serverMeta(sp, shape),
   };
 }
@@ -1298,19 +1313,29 @@ async function checkServerApproval(pluginId: string, bundleHash: string): Promis
 }
 
 /**
- * Whether a user's plugin that isn't running may start once more, for its
- * onUninstall: it ran before (the user allowed what it asks for) and nothing
- * stops it now (device policy, the admin's approval, user plugins allowed).
+ * Whether a user's plugin that isn't running starts once more when it is
+ * removed, for its onUninstall: the last time it ran it registered one, with
+ * every permission it asks for granted, and it wasn't switched off for failing
+ * (the circuit breaker, a refusal). Nothing more than it last ran with: the
+ * same permissions, and only while device policy and the admin still let it
+ * run (mayStartForUninstall). The removal question says so (plugins-settings).
  */
+export function startsOnceForUninstall(plugin: InstalledPlugin): boolean {
+  if (plugin.managed || getActivePlugin(plugin.id) || plugin.status === 'error') return false;
+  if (!pluginMayRunByDesktopPolicy(plugin)) return false;
+  if (!rememberedHooks(plugin)?.includes('onUninstall')) return false;
+  const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
+  const granted = new Set(plugin.grantedPermissions ?? []);
+  return (plugin.permissions ?? []).every((perm) => implicit.has(perm) || granted.has(perm));
+}
+
+/** {@link startsOnceForUninstall}, and the admin's approval and the policy still let it run. */
 async function mayStartForUninstall(
   plugin: InstalledPlugin,
   get: () => PluginStoreState,
   set: (partial: Partial<PluginStoreState> | ((state: PluginStoreState) => Partial<PluginStoreState>)) => void,
 ): Promise<boolean> {
-  if (plugin.managed || !pluginMayRunByDesktopPolicy(plugin)) return false;
-  const implicit = new Set<string>(IMPLICIT_PERMISSIONS);
-  const granted = new Set(plugin.grantedPermissions ?? []);
-  if (!(plugin.permissions ?? []).every((perm) => implicit.has(perm) || granted.has(perm))) return false;
+  if (!startsOnceForUninstall(plugin)) return false;
   return userPluginMayRun(plugin, get, set, { request: false });
 }
 
@@ -1447,6 +1472,21 @@ onFullSignOut(() => {
   });
 });
 
+/**
+ * A wipe of the whole device: no plugin keeps running, listed, or stored
+ * here. The admin's plugins come back from the server at the next sign-in;
+ * the user's own are gone, as everything else of theirs is.
+ */
+export async function forgetPluginsOnDevice(): Promise<void> {
+  const { plugins } = usePluginStore.getState();
+  for (const plugin of plugins) deactivatePlugin(plugin.id);
+  usePluginStore.setState({ plugins: [], initialized: false, serverPluginsSynced: false });
+  const ids = new Set([...plugins.map((plugin) => plugin.id), ...await pluginStorage.codeIds().catch(() => [] as string[])]);
+  await Promise.all([...ids].flatMap((id) => [pluginStorage.deleteCode(id).catch(() => {}), pluginStorage.deletePreview(id).catch(() => {})]));
+  // Last: dropping the list above writes the ids it removed (plugin-section-owners.ts).
+  forgetAllPluginHostKeys();
+}
+
 // Send guards the admin requires hold sends while they aren't running
 // (lib/plugin-send-guards.ts). No plugins run in Lite.
 if (!IS_LITE) {
@@ -1494,8 +1534,8 @@ export function whenPluginsStarted(timeoutMs = 20_000): Promise<void> {
 }
 
 // The list for code that shouldn't import this store (lib/plugin-sandbox/known-plugins.ts).
-setKnownPlugins(usePluginStore.getState().plugins);
-usePluginStore.subscribe((state) => setKnownPlugins(state.plugins));
+setKnownPlugins(usePluginStore.getState().plugins, false);
+usePluginStore.subscribe((state) => setKnownPlugins(state.plugins, state.initialized && state.serverPluginsSynced));
 
 // ─── Plugin sync (#1327) ──────────────────────────────────────
 // Whether an admin's plugin is on and each plugin's settings follow the
@@ -1532,8 +1572,13 @@ function applySyncedSettings(id: string, settings: Record<string, unknown>): voi
   if (!plugin) return;
   const schema = plugin.settingsSchema ?? {};
   const accepted: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(settings)) {
+  // A secret never comes from another browser (an older version sent them):
+  // the one typed here stays.
+  for (const [key, value] of Object.entries(settingsWithoutSecrets(schema, settings))) {
     accepted[key] = schema[key] ? coerceSetting(schema[key], value) : value;
+  }
+  for (const [key, value] of Object.entries(plugin.settings ?? {})) {
+    if (schema[key]?.type === 'secret') accepted[key] = value;
   }
   if (JSON.stringify(accepted) === JSON.stringify(plugin.settings)) return;
   usePluginStore.setState((state) => ({
@@ -1546,7 +1591,7 @@ connectSyncedPrefs({
   pluginState: (id) => {
     const plugin = usePluginStore.getState().plugins.find((p) => p.id === id);
     return plugin
-      ? { managed: !!plugin.managed, enabled: plugin.enabled, chosen: !!plugin.chosen, settings: plugin.settings ?? {} }
+      ? { managed: !!plugin.managed, enabled: plugin.enabled, chosen: !!plugin.chosen, settings: settingsWithoutSecrets(plugin.settingsSchema, plugin.settings ?? {}) }
       : null;
   },
   applyOn: applySyncedOn,

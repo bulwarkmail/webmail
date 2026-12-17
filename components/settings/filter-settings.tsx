@@ -2,7 +2,7 @@
 
 import { MoveButtons } from "@/components/ui/move-buttons";
 import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
-import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsSection, ToggleSwitch, useAdvancedVisibility } from "./settings-section";
 import { SettingsLinkRow, goToSettings } from "./privacy-settings";
@@ -33,6 +33,7 @@ import { useManagedAccountStore } from "@/stores/managed-account-store";
 import { runRuleOnScope, type ApplyScope } from "@/lib/filters/rule-scope";
 import { resolveMailboxRuleTarget } from "@/lib/filters/quick-rule-target";
 import { localizeMailboxName } from "@/lib/mailbox-label";
+import { knownPlugins, knownPluginsComplete, subscribeKnownPlugins } from "@/lib/plugin-sandbox/known-plugins";
 import { Plus, GripVertical, Loader2, ArrowRight } from "@/components/icons";
 
 function isReadonlyRule(r: FilterRule): boolean {
@@ -169,6 +170,7 @@ function ScriptView({ title, note, script, onEdit, onClose }: {
 export function FilterSettings() {
   const t = useTranslations("settings.filters");
   const tNotifications = useTranslations("notifications");
+  const tSafety = useTranslations("plugin_safety");
   // The raw script editor is for people who asked for the advanced settings;
   // a search result shows it once. It follows the switch itself too, so it
   // stays hidden outside a settings page.
@@ -193,6 +195,8 @@ export function FilterSettings() {
     vacationScriptName,
     vacationForward,
     serverRules,
+    pluginSections,
+    removePluginSection,
     sieveCapabilities,
     selectAccount,
     saveFilters,
@@ -342,6 +346,52 @@ export function FilterSettings() {
       });
     },
     [client, deleteRule, saveFilters, tNotifications]
+  );
+
+  // Sections a plugin added to the script run on the user's mail like any
+  // rule. Those of a plugin this browser doesn't have (removed, or never
+  // installed here) have nobody to keep them up to date: each shows as one
+  // row that can be removed. Only once the plugin list is complete, so an
+  // admin's plugin that hasn't arrived yet never looks like a stray.
+  const installedPlugins = useSyncExternalStore(
+    subscribeKnownPlugins,
+    () => (knownPluginsComplete() ? knownPlugins() : null),
+    () => null,
+  );
+  const orphanSections = useMemo(
+    () => (installedPlugins ? pluginSections.filter((section) => !installedPlugins.some((p) => p.id === section.id)) : []),
+    [installedPlugins, pluginSections],
+  );
+
+  const handleRemoveSection = useCallback(
+    async (id: string) => {
+      const section = useFilterStore.getState().pluginSections.find((s) => s.id === id);
+      if (!section || !client) return;
+      const before = useFilterStore.getState().pluginSections;
+      removePluginSection(id);
+      try {
+        await saveFilters(client);
+      } catch {
+        useFilterStore.setState({ pluginSections: before });
+        toast.error(tNotifications("filters_save_failed"));
+        return;
+      }
+      toast.success(tSafety("section_removed", { id }), {
+        action: {
+          label: tNotifications("rule_undo"),
+          onClick: () => {
+            const current = useFilterStore.getState().pluginSections;
+            if (current.some((s) => s.id === id)) return;
+            useFilterStore.setState({ pluginSections: [...current, section] });
+            saveFilters(client).catch(() => {
+              useFilterStore.setState({ pluginSections: current });
+              toast.error(tNotifications("filters_save_failed"));
+            });
+          },
+        },
+      });
+    },
+    [client, removePluginSection, saveFilters, tNotifications, tSafety]
   );
 
   // A rule only sees new mail. Its dialog offers to sort what is already in
@@ -543,11 +593,11 @@ export function FilterSettings() {
           <p className="text-sm text-amber-600 dark:text-amber-400">{t("forward_limit", { count: redirectLimit })}</p>
         )}
 
-        {!isOpaque && rules.length === 0 && !serverRules && (
+        {!isOpaque && rules.length === 0 && !serverRules && orphanSections.length === 0 && (
           <p className="text-sm text-muted-foreground py-2">{t("no_rules")}</p>
         )}
 
-        {!isOpaque && (rules.length > 0 || !!serverRules) && (
+        {!isOpaque && (rules.length > 0 || !!serverRules || orphanSections.length > 0) && (
           <ul className="border-t border-border" aria-label={t("rule_list")}>
             {rules.map((rule, index) => {
               const readonly = isReadonlyRule(rule);
@@ -638,6 +688,29 @@ export function FilterSettings() {
                 </Button>
               </li>
             )}
+
+            {orphanSections.map((section) => (
+              <li key={section.id} className="flex items-center gap-3 py-3 border-b border-border" data-testid="plugin-section" data-section-id={section.id}>
+                {anyEditable && <span className="w-4 flex-shrink-0 max-sm:hidden" aria-hidden="true" />}
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 text-start rounded-sm"
+                  onClick={() => setScriptView({ title: tSafety("section_title", { id: section.id }), note: tSafety("section_description"), script: section.text, editable: false })}
+                >
+                  <span className="block text-sm font-medium text-foreground truncate" dir="auto">{tSafety("section_title", { id: section.id })}</span>
+                  <span className="block text-sm text-muted-foreground">{tSafety("section_description")}</span>
+                </button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-shrink-0"
+                  disabled={isSaving}
+                  onClick={() => void handleRemoveSection(section.id)}
+                >
+                  {tSafety("section_remove")}
+                </Button>
+              </li>
+            ))}
           </ul>
         )}
 

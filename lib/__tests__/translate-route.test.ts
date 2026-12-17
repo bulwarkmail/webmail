@@ -54,23 +54,22 @@ describe('translate route authentication (#903)', () => {
   });
 
   it('keeps validating the body once a session is present', async () => {
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
     getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
 
     const { status } = await callRoute({ text: '   ', target: 'en' });
+    delete process.env.LIBRETRANSLATE_URL;
 
     expect(status).toBe(400);
   });
 
-  it('translates through MyMemory for an authenticated caller', async () => {
+  it('translates through the administrator\'s LibreTranslate for an authenticated caller', async () => {
+    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
     getStalwartCredentials.mockResolvedValue({ serverUrl: 'https://mail.example.com', authHeader: 'Basic x' });
-    fetchSpy.mockResolvedValue(
-      new Response(
-        JSON.stringify({ responseStatus: 200, responseData: { translatedText: 'Hello world' } }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    );
+    fetchSpy.mockResolvedValue(Response.json({ translatedText: 'Hello world' }));
 
     const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en', source: 'de' });
+    delete process.env.LIBRETRANSLATE_URL;
 
     expect(status).toBe(200);
     expect(body.translatedText).toBe('Hello world');
@@ -117,6 +116,30 @@ describe('translate route provider and limits', () => {
     await callRoute({ text: 'Hallo Welt', target: 'en' });
 
     expect(calledHosts()).toEqual(['translate.corp.example']);
+  });
+
+  // MyMemory, the public service this route used when nothing was set up,
+  // is gone: the user's consent names the service the administrator set up.
+  it.each([
+    ['nothing is set up', {}, undefined],
+    ['nothing is set up and an old plugin asks for MyMemory', {}, 'mymemory'],
+    ['the administrator still names MyMemory', { TRANSLATION_PROVIDER: 'mymemory' }, undefined],
+    ['MyMemory is named next to a LibreTranslate', { TRANSLATION_PROVIDER: 'mymemory', LIBRETRANSLATE_URL: 'https://translate.corp.example' }, 'mymemory'],
+  ])('sends nothing anywhere and answers not_configured when %s', async (_label, env, provider) => {
+    Object.assign(process.env, env);
+
+    const { status, body } = await callRoute({ text: 'Hallo Welt', target: 'en', ...(provider ? { provider } : {}) });
+
+    expect(status).toBe(503);
+    expect(body.code).toBe('not_configured');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('says on GET that nothing is set up', async () => {
+    const { GET } = await import('@/app/api/translate/route');
+    const res = (await GET(mockRequest(undefined) as Parameters<typeof GET>[0])) as unknown as { json: () => Promise<Record<string, unknown>> };
+    expect(await res.json()).toEqual({ provider: null, languages: [] });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('answers not_configured when translation is off', async () => {

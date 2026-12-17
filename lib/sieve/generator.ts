@@ -19,6 +19,7 @@ import {
   VACATION_COMMENT,
   escapeSieveString,
   isConditionField,
+  singleLine,
 } from '@/lib/sieve/strings';
 import { KEYWORD_PREFIX } from '@/lib/thread-utils';
 
@@ -56,9 +57,9 @@ function toValueList(value: string | string[]): string[] {
 // so existing scripts and tests stay byte-identical.
 function formatStringArg(values: string[], transform: (s: string) => string = (s) => s): string {
   if (values.length === 1) {
-    return `"${escapeSieveString(transform(values[0]))}"`;
+    return `"${escapeSieveString(singleLine(transform(values[0])))}"`;
   }
-  return `[${values.map((v) => `"${escapeSieveString(transform(v))}"`).join(', ')}]`;
+  return `[${values.map((v) => `"${escapeSieveString(singleLine(transform(v)))}"`).join(', ')}]`;
 }
 
 function generateCondition(condition: FilterCondition): string {
@@ -157,10 +158,10 @@ function matchTest(test: string, target: string, comparator: FilterComparator, v
 const FLAG_ACTIONS = new Set<FilterAction['type']>(['mark_read', 'star', 'add_label']);
 
 function fileintoTarget(action: FilterAction, useMailboxId: boolean): string {
-  const path = `"${escapeSieveString(action.value || '')}"`;
+  const path = `"${escapeSieveString(singleLine(action.value || ''))}"`;
   // RFC 9042: the path is the fallback when the id no longer exists.
   return useMailboxId && action.mailboxId
-    ? `:mailboxid "${escapeSieveString(action.mailboxId)}" ${path}`
+    ? `:mailboxid "${escapeSieveString(singleLine(action.mailboxId))}" ${path}`
     : path;
 }
 
@@ -178,13 +179,13 @@ function generateActions(actions: FilterAction[], useMailboxId: boolean): string
       case 'copy':
         return `fileinto :copy ${fileintoTarget(action, useMailboxId)};`;
       case 'forward':
-        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(action.value || '')}";`;
+        return `redirect ${action.keepCopy ? ':copy ' : ''}"${escapeSieveString(singleLine(action.value || ''))}";`;
       case 'mark_read':
         return `addflag "${escapeSieveString(SEEN_FLAG)}";`;
       case 'star':
         return `addflag "${escapeSieveString(FLAGGED_FLAG)}";`;
       case 'add_label':
-        return `addflag "${KEYWORD_PREFIX}${escapeSieveString(action.value || '')}";`;
+        return `addflag "${KEYWORD_PREFIX}${escapeSieveString(singleLine(action.value || ''))}";`;
       case 'discard':
         return 'discard;';
       case 'reject':
@@ -441,7 +442,7 @@ function vacationIncludeLines(
   const lines = ['', VACATION_COMMENT];
   // Stalwart 1.2 counts "managed" as included only through a literal name
   // without :global, as written here.
-  const include = `include :personal :optional "${escapeSieveString(scriptName)}";`;
+  const include = `include :personal :optional "${escapeSieveString(singleLine(scriptName))}";`;
   if (!audience) {
     lines.push(include);
     return lines;
@@ -450,7 +451,7 @@ function vacationIncludeLines(
   // goes to the envelope sender, so that is the address to judge: a From
   // header can name a colleague on mail from anywhere, and the reply
   // meant for colleagues would go to whoever sent it.
-  const domains = audience.domains.map(d => `"${escapeSieveString(d)}"`).join(', ');
+  const domains = audience.domains.map(d => `"${escapeSieveString(singleLine(d))}"`).join(', ');
   const senders = `${audience.only === 'external' ? 'not ' : ''}envelope :domain :is "from" [${domains}]`;
   if (audiencePeriod?.length) {
     const during = audiencePeriod.length === 1 ? audiencePeriod[0] : `allof(${audiencePeriod.join(', ')})`;
@@ -469,7 +470,7 @@ function vacationForwardLines(forward: VacationForward, period: string[], spamGu
   const tests = [...period, ...(spamGuard ? [SPAM_GUARD] : [])];
   const condition = tests.length === 0 ? 'true' : tests.length === 1 ? tests[0] : `allof(${tests.join(', ')})`;
   const lines = ['', VACATION_FORWARD_MARKER, `if ${condition} {`];
-  lines.push(`    redirect ${forward.keepCopy ? ':copy ' : ''}"${escapeSieveString(forward.to)}";`);
+  lines.push(`    redirect ${forward.keepCopy ? ':copy ' : ''}"${escapeSieveString(singleLine(forward.to))}";`);
   // Without a copy kept here, no rule below may file it either.
   if (!forward.keepCopy) lines.push('    stop;');
   lines.push('}');
@@ -623,7 +624,7 @@ export function generateScript(
     lines.push(VACATION_COMMENT);
     const vacationParts: string[] = [];
     if (vacation.subject) {
-      vacationParts.push(`:subject "${escapeSieveString(vacation.subject)}"`);
+      vacationParts.push(`:subject "${escapeSieveString(singleLine(vacation.subject))}"`);
     }
     vacationParts.push(`"${escapeSieveString(vacation.textBody || '')}"`);
     lines.push(`vacation ${vacationParts.join(' ')};`);

@@ -91,6 +91,8 @@ interface FilterStore {
   addRule: (rule: FilterRule) => void;
   updateRule: (ruleId: string, updates: Partial<FilterRule>) => void;
   deleteRule: (ruleId: string) => void;
+  /** Take a kept plugin section out of the script; the next save writes it without. */
+  removePluginSection: (id: string) => void;
   reorderRules: (ruleIds: string[]) => void;
   toggleRule: (ruleId: string) => void;
   setRawScript: (content: string) => void;
@@ -398,6 +400,10 @@ export const useFilterStore = create<FilterStore>()((set, get) => ({
       }),
     }));
     emitRuleChange(ruleId, 'updated');
+  },
+
+  removePluginSection: (id) => {
+    set((state) => ({ pluginSections: state.pluginSections.filter((section) => section.id !== id) }));
   },
 
   deleteRule: (ruleId) => {

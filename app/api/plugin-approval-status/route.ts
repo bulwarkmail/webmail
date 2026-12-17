@@ -19,6 +19,7 @@ import { ExtensionPackageError, packageHash, readPluginPackage } from '@/lib/ext
 import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
 import { isApprovalBundleHash, isApprovalPluginId } from '@/lib/admin/extension-id';
 import { internalServerError } from '@/lib/api/responses';
+import { readBodyCapped } from '@/lib/security/capped-body';
 
 /**
  * GET /api/plugin-approval-status?pluginId=X&bundleHash=Y
@@ -98,8 +99,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Plugin approval requests are turned off' }, { status: 403 });
     }
 
-    // formData() buffers the whole body; refuse what can't be a package first.
-    if (Number(request.headers.get('content-length') ?? 0) > MAX_UPLOAD_BYTES) {
+    // formData() buffers the whole body, and a chunked request names no
+    // length: read at most what a package can be, then parse that.
+    const body = await readBodyCapped(request, MAX_UPLOAD_BYTES);
+    if (!body) {
       return NextResponse.json({ error: 'Plugin package too large' }, { status: 413 });
     }
 
@@ -108,12 +111,17 @@ export async function POST(request: NextRequest) {
     // the hash the server computed, not to anything the client claims.
     let file: File | null = null;
     try {
-      const form = await request.formData();
+      const form = await new Response(body, {
+        headers: { 'content-type': request.headers.get('content-type') ?? '' },
+      }).formData();
       const value = form.get('file');
       file = value instanceof File ? value : null;
     } catch { /* not multipart */ }
     if (!file) {
       return NextResponse.json({ error: 'Send the plugin ZIP as "file"' }, { status: 400 });
+    }
+    if (file.size > MAX_PLUGIN_SIZE) {
+      return NextResponse.json({ error: 'Plugin package too large' }, { status: 413 });
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
 
