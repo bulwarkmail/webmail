@@ -100,6 +100,9 @@ export const LITE_API_STRING_ALLOWLIST = [
   // loaded plugins and the plugins settings tab; pluginsEnabled is pinned off.
   "/api/plugin-proxy",
   "/api/plugin-secrets",
+  // lib/plugin-sandbox/host-api-translate.ts - api.translate, only called by a
+  // loaded plugin with the translate permission; pluginsEnabled is pinned off.
+  "/api/translate",
   // lib/plugin-sandbox/assistant/k.ts - api.admin.hasSession(), only called
   // by a loaded plugin; a 404 reads as "no admin session".
   "/api/admin/session",
