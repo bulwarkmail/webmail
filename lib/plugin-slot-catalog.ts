@@ -48,6 +48,11 @@ export interface SlotSpec {
   actions?: true;
   /** Where it appears. */
   where: string;
+  /**
+   * Deprecated: the slot to use instead. A frame slot whose job a host-drawn
+   * surface now does; it keeps working for older plugins.
+   */
+  replacedBy?: string;
   /** What becomes of it on a phone. */
   phone: SlotDeviceForm;
   /** What becomes of it on a tablet held upright (the compact desktop); sideways it is a desktop. */
@@ -100,8 +105,8 @@ const SLOTS = {
   'message-list-empty': S('mail-list', 'frame', ['ui:message-list'], { mailboxId: null, mailboxRole: null, searching: null }, 'in an empty message list, below the "no messages" text'),
   'message-row-actions': S('mail-list', 'action', ['ui:message-list'], { emailId: 'email:read', accountId: 'email:read' }, 'hover buttons on a message row (the first two; none in a row narrower than 20rem), and all of them in its right-click menu (the row menu on phones); the click\'s `accountId` names the message\'s account when it is not the user\'s own (a team or shared mailbox)', true),
   'message-bulk-actions': S('mail-list', 'action', ['ui:message-list'], { emailIds: 'email:read' }, 'buttons in the toolbar shown while messages are selected, in the room its own buttons leave; those that don\'t fit are at the end of its ⋮ menu', true),
-  'context-menu-email': S('mail-list', 'frame', ['ui:context-menu'], {}, 'the right-click menu of a message'),
-  'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar; deprecated, reader-actions replaces it: at most 15rem wide, and hidden where the toolbar has no room for it (on phones the top bar of a single message; a phone conversation has none)', true),
+  'context-menu-email': S('mail-list', 'frame', ['ui:context-menu'], {}, 'the right-click menu of a message (deprecated: message-row-actions)'),
+  'toolbar-actions': S('mail-list', 'frame', ['ui:toolbar'], {}, 'the message toolbar (deprecated: reader-actions); at most 15rem wide, and hidden where the toolbar has no room for it (on phones the top bar of a single message; a phone conversation has none)', true),
   'keyword-badges': S('mail-list', 'data', ['ui:message-list'], {}, 'badges on message-list rows whose message has a keyword, declared once with api.ui.setKeywordBadges (keyword, label or icon, tone, title) and drawn next to the subject like the onEmailListItemRender badges, without a call into the plugin per row; tones, not colours; up to 3 badges per row together with the hook\'s; kept for the next page load and drawn from its first render; in every list layout, phones included'),
   'search-results': S('mail-list', 'data', ['email:read'], { query: 'email:read' }, 'entries a plugin returns from onProvideSearchResults, in a block above a search\'s message list; a click opens the message an entry names, any other reaches the plugin as onAction with the entry\'s key as actionId'),
 
@@ -117,17 +122,17 @@ const SLOTS = {
   'email-detail-sidebar': S('reader', 'frame', ['ui:email-details'], { email: 'email:read', selection: 'email:read', listSelection: 'email:read', focusRequest: null, deviceType: null, hostShowsTitle: null }, 'a side panel next to the open message (on a phone an entry per plugin in the reader\'s More panel and each conversation message\'s ⋮, which opens it as a full-screen view); `selection` is the text selected in the message as the user changes it ({ text }); `listSelection` names the messages ticked in the list when two or more are ({ emails: [{ id, accountId }], total }, at most 50, else null); `focusRequest` counts up when the plugin opened the panel with api.ui.openPanel'),
   'email-details-section': S('reader', 'frame', ['ui:email-details'], { email: 'email:read', category: null }, 'a section in the message details'),
   'email-details-rows': S('reader', 'data', ['ui:email-details'], {}, 'label and value rows in the message details, from the onEmailDetailRows hook, drawn like the panel\'s own rows (a value in a tone, in the monospace face, or as a link the user\'s link checks open); a group with a `category` goes under that block ("recipients_routing", "authentication_security", "identifiers_threading", "message_properties", "mailing_list"), one without at the bottom under its `title`; at most 3 groups of 20 rows per plugin; in the single reader\'s details and in every message of a phone conversation (its ⋮ menu, Show details), where the label stands over the value'),
-  'attachment-actions': S('reader', 'frame', ['email:read'], { attachment: null }, 'buttons on each attachment, in the single reader and in every message of a conversation', true),
+  'attachment-actions': S('reader', 'frame', ['email:read'], { attachment: null }, 'buttons on each attachment, in the single reader and in every message of a conversation (deprecated: attachment-menu)', true),
   'reader-selection-menu': S('reader', 'action', ['ui:context-menu', 'ui:toolbar'], { emailId: 'email:read', selection: 'email:read' }, 'entries in the right-click menu on selected text in a message (without plugin entries the browser\'s own menu stays; on a touch screen a Selection actions button at the bottom opens it once text is selected); the click\'s selection is { text }'),
   'attachment-menu': S('reader', 'action', ['email:read'], { emailId: 'email:read', accountId: 'email:read', blobId: 'email:read', name: 'email:read', type: 'email:read', size: 'email:read' }, 'entries in each attachment\'s menu (for example "Save to Nextcloud"); the click\'s `accountId` names the message\'s account when it is not the user\'s own (a team or shared mailbox), as on message-row-actions'),
 
   // ─── Composer ──────────────────────────────────────────────
-  'composer-toolbar': S('composer', 'frame', ['ui:composer-toolbar'], { insertText: 'compose:open', getSelectedText: 'email:send', composerId: null }, 'the composer\'s plugin row under its tools row, for controls that need their own UI (a button belongs in composer-toolbar-actions)', true),
+  'composer-toolbar': S('composer', 'frame', ['ui:composer-toolbar'], { insertText: 'compose:open', getSelectedText: 'email:send', composerId: null }, 'the composer\'s plugin row under its tools row, for controls that need their own UI (deprecated: a button belongs in composer-toolbar-actions)', true),
   'composer-above-body': S('composer', 'frame', ['ui:composer-toolbar', 'ui:composer-sidebar'], { draft: 'email:send', selection: 'compose:read', insertText: 'compose:open', getSelectedText: 'email:send', composerId: null }, 'between the subject and the message text'),
   'composer-below-body': S('composer', 'frame', ['ui:composer-toolbar', 'ui:composer-sidebar'], { draft: 'email:send', selection: 'compose:read', insertText: 'compose:open', getSelectedText: 'email:send', composerId: null }, 'below the message text, above the attachments'),
   'composer-sidebar': S('composer', 'frame', ['ui:composer-sidebar'], { draft: 'email:send', selection: 'compose:read', composerId: null, focusRequest: null, deviceType: null, hostShowsTitle: null }, 'a panel left of the composer (on a phone an entry per plugin in the composer\'s Options menu, which opens it as a full-screen view); `selection` is the selected text of the message as the user changes it ({ text, empty }); `focusRequest` counts up when the plugin opened the panel with api.ui.openPanel'),
   'composer-sidebar-right': S('composer', 'frame', ['ui:composer-sidebar'], { draft: 'email:send', selection: 'compose:read', composerId: null, focusRequest: null, deviceType: null, hostShowsTitle: null }, 'a panel right of the composer, with the same props as composer-sidebar'),
-  'composer-attachment-source': S('composer', 'frame', ['ui:composer-toolbar', 'ui:composer-sidebar'], { onAttach: null, insertText: 'compose:open', composerId: null }, 'the composer\'s plugin row, next to composer-toolbar, as a source of files (older plugins; an entry in the Attach menu, composer-attach-menu, with api.composer.attach looks like the app\'s own)', true),
+  'composer-attachment-source': S('composer', 'frame', ['ui:composer-toolbar', 'ui:composer-sidebar'], { onAttach: null, insertText: 'compose:open', composerId: null }, 'the composer\'s plugin row, next to composer-toolbar, as a source of files (deprecated, older plugins; an entry in the Attach menu, composer-attach-menu, with api.composer.attach looks like the app\'s own)', true),
   'composer-send-menu': S('composer', 'action', ['ui:composer-toolbar'], { draft: 'email:send', composerId: null }, 'entries in the menu next to Send'),
   'composer-attach-menu': S('composer', 'action', ['ui:composer-toolbar'], { composerId: null }, 'entries in the Attach menu (for example "From Nextcloud"); the click\'s composerId lets api.composer.attach add files'),
   'composer-options-menu': S('composer', 'action', ['ui:composer-toolbar'], { composerId: null }, 'entries in the composer\'s Options menu'),
@@ -264,9 +269,26 @@ export const SLOT_DEVICES: { readonly [K in CatalogSlotName]: DeviceForms } = {
   'admin-plugin-page': D(['mounted', 'the plugin\'s page in the admin dashboard, one column'], AS_DESKTOP),
 };
 
+/** Old frame slots and the host-drawn surfaces that do their job (the docs list them as deprecated). */
+const REPLACED_BY: Partial<Record<CatalogSlotName, CatalogSlotName>> = {
+  'toolbar-actions': 'reader-actions',
+  'context-menu-email': 'message-row-actions',
+  'attachment-actions': 'attachment-menu',
+  'composer-toolbar': 'composer-toolbar-actions',
+  'composer-attachment-source': 'composer-attach-menu',
+};
+
 export const SLOT_CATALOG = Object.fromEntries(
-  Object.entries(SLOTS).map(([name, spec]) => [name, { ...spec, ...SLOT_DEVICES[name as CatalogSlotName] }]),
-) as { readonly [K in CatalogSlotName]: (typeof SLOTS)[K] & DeviceForms };
+  Object.entries(SLOTS).map(([name, spec]) => {
+    const replacedBy = REPLACED_BY[name as CatalogSlotName];
+    return [name, { ...spec, ...SLOT_DEVICES[name as CatalogSlotName], ...(replacedBy ? { replacedBy } : {}) }];
+  }),
+) as { readonly [K in CatalogSlotName]: (typeof SLOTS)[K] & DeviceForms & { replacedBy?: CatalogSlotName } };
+
+/** The slot to use instead of a deprecated one, or null. */
+export function slotReplacement(name: string): string | null {
+  return slotSpec(name)?.replacedBy ?? null;
+}
 
 export function slotSpec(name: string): SlotSpec | null {
   return Object.prototype.hasOwnProperty.call(SLOT_CATALOG, name)
