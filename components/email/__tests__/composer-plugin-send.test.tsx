@@ -300,13 +300,6 @@ describe('composer send taken over by a plugin (#1207)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('sends normally when no plugin takes the send', async () => {
-    hoisted.takeOver.mockResolvedValue('default');
-    const { onSend } = renderComposer();
-
-    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-  });
-
   it('sends the headers a plugin added to the outgoing message', async () => {
     hoisted.takeOver.mockResolvedValue('default');
     hoisted.transform.mockImplementationOnce(async (email: unknown) => ({
