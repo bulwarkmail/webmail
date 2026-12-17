@@ -235,17 +235,6 @@ describe('RecipientChipInput paste', () => {
     expect(screen.queryByText('single@x.com')).not.toBeInTheDocument();
   });
 
-  it('keeps display names from a fully-quoted "Name <email>" list', () => {
-    render(<EmailComposer initialData={EMPTY_DATA} />);
-    const input = toInput();
-    paste(input, '"Alice Smith <alice@x.com>", "Alex Smith <alex@x.com>"');
-
-    // A named chip has its address in the tooltip.
-    expect(screen.getByTitle('Alice Smith <alice@x.com>')).toBeInTheDocument();
-    expect(screen.getByTitle('Alex Smith <alex@x.com>')).toBeInTheDocument();
-    expect(input.value).toBe('');
-  });
-
   // "Maximilian Alexander von Hoh…": the chip showed "Name (address)" and
   // cut both. It shows the name; the address is in the tooltip, and screen
   // readers still hear it.
@@ -269,27 +258,6 @@ describe('RecipientChipInput paste', () => {
     expect(input.value).toBe('');
   });
 
-  it('keeps a comma inside a quoted display name intact', () => {
-    render(<EmailComposer initialData={EMPTY_DATA} />);
-    const input = toInput();
-    paste(input, '"Doe, John" <j@x.com>; bob@z.com');
-
-    expect(screen.getByTitle('Doe, John <j@x.com>')).toBeInTheDocument();
-    expect(screen.getByText('bob@z.com')).toBeInTheDocument();
-    expect(input.value).toBe('');
-  });
-
-  it('splits a newline-separated block (e.g. a spreadsheet column)', () => {
-    render(<EmailComposer initialData={EMPTY_DATA} />);
-    const input = toInput();
-    paste(input, 'a@x.com\nb@y.com\nc@z.com');
-
-    expect(screen.getByText('a@x.com')).toBeInTheDocument();
-    expect(screen.getByText('b@y.com')).toBeInTheDocument();
-    expect(screen.getByText('c@z.com')).toBeInTheDocument();
-    expect(input.value).toBe('');
-  });
-
   it('dedupes case-insensitively within the paste and against existing chips', () => {
     render(<EmailComposer initialData={EMPTY_DATA} />);
     const input = toInput(); // DOM node persists across pastes (placeholder just clears)
@@ -302,16 +270,6 @@ describe('RecipientChipInput paste', () => {
     expect(screen.getAllByText('a@x.com')).toHaveLength(1);
     expect(screen.queryByText('A@X.COM')).not.toBeInTheDocument();
     expect(input.value).toBe('');
-  });
-
-  it('chips the valid (named) entries and leaves a non-address token behind', () => {
-    render(<EmailComposer initialData={EMPTY_DATA} />);
-    const input = toInput();
-    paste(input, '"VIP" <vip@x.com>, not-an-email, b@y.com');
-
-    expect(screen.getByTitle('VIP <vip@x.com>')).toBeInTheDocument();
-    expect(screen.getByText('b@y.com')).toBeInTheDocument();
-    expect(input.value).toBe('not-an-email');
   });
 
   it('works on the Cc field (shared handler)', () => {

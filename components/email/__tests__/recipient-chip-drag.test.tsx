@@ -282,7 +282,7 @@ describe('RecipientChipInput drag and drop', () => {
     const toContainer = allContainers.find(el => el.querySelector('[draggable]')) as HTMLElement;
     const ccContainer = allContainers.find(el => el !== toContainer) as HTMLElement;
 
-    if (!ccContainer) return;
+    expect(ccContainer).toBeTruthy();
 
     const dt = new MockDataTransfer();
     dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'alice@example.com' }, fromField: 'to' }));
@@ -302,7 +302,8 @@ describe('RecipientChipInput drag and drop', () => {
     const toContainer = allContainers.find(el => el.querySelector('[draggable]')) as HTMLElement;
     const ccContainer = allContainers.find(el => el !== toContainer) as HTMLElement;
 
-    if (!toContainer || !ccContainer) return;
+    expect(toContainer).toBeTruthy();
+    expect(ccContainer).toBeTruthy();
 
     const dt = new MockDataTransfer();
     dt.setData('application/x-recipient-chip', JSON.stringify({ recipient: { email: 'alice@example.com' }, fromField: 'to' }));
