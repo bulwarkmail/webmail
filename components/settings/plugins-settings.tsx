@@ -453,6 +453,8 @@ function ConnectedAccounts({ pluginId }: { pluginId: string }) {
     setBusy(account.credentialId);
     let done = false;
     try {
+      // A plugin that starts only when needed hears the disconnect too.
+      await usePluginStore.getState().startForHook(pluginId, 'onDisconnect');
       done = await forgetCredentials(pluginId, account.credentialId);
     } finally {
       setBusy(null);

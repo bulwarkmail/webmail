@@ -95,6 +95,12 @@ interface PluginStoreState {
    * removes it and what the host keeps for it.
    */
   uninstallPlugin: (id: string) => Promise<void>;
+  /**
+   * Start a plugin that is turned on but hasn't started yet (one started on
+   * demand, or still waiting for the mail list) so it hears `hook`, if it
+   * registered it the last time it ran. Resolves once it can.
+   */
+  startForHook: (id: string, hook: string) => Promise<void>;
   enablePlugin: (id: string) => Promise<void>;
   disablePlugin: (id: string) => void;
   updatePluginSettings: (id: string, settings: Record<string, unknown>) => void;
@@ -378,6 +384,14 @@ export const usePluginStore = create<PluginStoreState>()(
           success: true, warnings: result.warnings, approvalStatus: plugin.approvalStatus, name: plugin.name, version: plugin.version,
           updatedFrom: existing.version, ...(leftOff ? { updateLeftOff: true } : {}),
         };
+      },
+
+      startForHook: async (id: string, hook: string) => {
+        if (getActivePlugin(id)) return;
+        const plugin = get().plugins.find(p => p.id === id);
+        if (!plugin || !plugin.enabled || plugin.status === 'error') return;
+        if (!rememberedHooks(plugin)?.includes(hook)) return;
+        await loadPlugin(plugin).catch(() => {});
       },
 
       uninstallPlugin: async (id: string) => {

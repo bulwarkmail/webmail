@@ -1094,3 +1094,36 @@ describe('settings sync', () => {
     }
   });
 });
+// A plugin started on demand (only reader or composer parts) wasn't running
+// when the user disconnected one of its accounts in Settings, and never heard
+// onDisconnect: what it made on the other service stayed.
+describe('a disconnect for a plugin that has not started yet', () => {
+  beforeEach(() => {
+    resetStore();
+    localStorage.clear();
+  });
+
+  it('starts it first when it registered onDisconnect last time', async () => {
+    const { loadPlugin } = await import('@/lib/plugin-loader');
+    const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+    const plugin = mockPlugin({ id: 'immich', enabled: true, status: 'enabled', bundleHash: 'hash-immich' });
+    usePluginStore.setState({ plugins: [plugin] });
+    rememberDeclaredHooks(plugin, 'hash-immich', ['onDisconnect']);
+    await usePluginStore.getState().startForHook('immich', 'onDisconnect');
+    expect(vi.mocked(loadPlugin).mock.calls.map(([p]) => p.id)).toContain('immich');
+  });
+
+  it('leaves alone one that is off or never listened', async () => {
+    const { loadPlugin } = await import('@/lib/plugin-loader');
+    const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
+    const off = mockPlugin({ id: 'off', enabled: false, status: 'installed', bundleHash: 'hash-off' });
+    const deaf = mockPlugin({ id: 'deaf', enabled: true, status: 'enabled', bundleHash: 'hash-deaf' });
+    usePluginStore.setState({ plugins: [off, deaf] });
+    rememberDeclaredHooks(off, 'hash-off', ['onDisconnect']);
+    rememberDeclaredHooks(deaf, 'hash-deaf', ['onAppReady']);
+    vi.mocked(loadPlugin).mockClear();
+    await usePluginStore.getState().startForHook('off', 'onDisconnect');
+    await usePluginStore.getState().startForHook('deaf', 'onDisconnect');
+    expect(loadPlugin).not.toHaveBeenCalled();
+  });
+});
