@@ -21,6 +21,9 @@ vi.mock('@/lib/store/client/purge', async () => {
   };
 });
 
+// The app lock's PIN key in 1,000 rounds: the vault tests check the real count.
+vi.mock('@/lib/app-lock/crypto', async (original) => ({ ...(await original<typeof import('@/lib/app-lock/crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
+
 // A store and a full sign-out in each test: slow on a machine doing other work.
 vi.setConfig({ testTimeout: 60_000 });
 
