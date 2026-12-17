@@ -19,9 +19,42 @@ import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 export const USER_ACTION_MS = 5000;
 
 const lastAction = new Map<string, number>();
+/** Checks waiting for a frame's word that the user acted (actedRecentlyOrSoon). */
+const waiting = new Map<string, Set<() => void>>();
 
 export function noteUserAction(pluginId: string): void {
   lastAction.set(pluginId, Date.now());
+  const waiters = waiting.get(pluginId);
+  if (waiters) {
+    waiting.delete(pluginId);
+    for (const wake of waiters) wake();
+  }
+}
+
+/**
+ * How long a check waits for the frame's word that the user acted. A tap in
+ * a plugin's frame sends that word on the frame's activity port, and the
+ * plugin's call the tap caused (ui.openDialog) comes on another channel:
+ * the call can arrive first, by a few milliseconds.
+ */
+export const ACTION_REPORT_GRACE_MS = 400;
+
+/**
+ * actedRecently, after giving a report of the user's action that is on its
+ * way a moment to arrive. Without it the first tap on a plugin's button that
+ * opens a full-screen dialog on a phone was refused, and only a second tap
+ * worked.
+ */
+export async function actedRecentlyOrSoon(pluginId: string, graceMs = ACTION_REPORT_GRACE_MS): Promise<boolean> {
+  if (actedRecently(pluginId)) return true;
+  await new Promise<void>((resolve) => {
+    const waiters = waiting.get(pluginId) ?? new Set<() => void>();
+    const wake = () => { clearTimeout(timer); waiters.delete(wake); resolve(); };
+    const timer = setTimeout(wake, graceMs);
+    waiters.add(wake);
+    waiting.set(pluginId, waiters);
+  });
+  return actedRecently(pluginId);
 }
 
 /** Whether the user acted on this plugin within USER_ACTION_MS, with the page's activation still on. */
@@ -51,4 +84,5 @@ export class UserActionRequiredError extends Error {
 /** Test helper. */
 export function resetUserActions(): void {
   lastAction.clear();
+  waiting.clear();
 }

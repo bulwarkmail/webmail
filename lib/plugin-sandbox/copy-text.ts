@@ -14,7 +14,7 @@ import { getByPath } from '../settings-search';
 import { detectBrowserLocale } from '@/i18n/detect-locale';
 import { messagesFor } from './host-api-app';
 import { withinRate } from './host-api-input';
-import { actedRecently } from './user-actions';
+import { actedRecentlyOrSoon } from './user-actions';
 
 const METHOD = 'ui.copyText';
 /** The most text one copy takes. */
@@ -43,7 +43,7 @@ export async function doCopyText(plugin: InstalledPlugin, text: unknown): Promis
   if (!withinRate('copy-text', plugin.id, COPIES_PER_MINUTE)) {
     throw new Error(`${METHOD}: at most ${COPIES_PER_MINUTE} a minute`);
   }
-  if (!actedRecently(plugin.id)) {
+  if (!(await actedRecentlyOrSoon(plugin.id))) {
     throw new Error(`${METHOD}: only right after the user clicks or types in the plugin (its frame, action, notice, row or shortcut)`);
   }
   try {
