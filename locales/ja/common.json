@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} を削除しました",
       "toast_forced": "{name} は管理者によって常にオンになっています",
       "toast_approval_requested": "{name} は管理者の承認を待っています",
+      "toast_approved": "管理者が {name} を承認しました。使うにはオンにしてください。",
+      "toast_approved_turn_on": "オンにする",
       "empty_title": "プラグインはまだありません",
       "empty_admin": "管理者はまだプラグインを追加していません。",
       "empty_uploads": "ZIP ファイルからプラグインをインストールして始めましょう。",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "プラグイン {name} から",
+      "together_title": "このメッセージを送信しますか？",
+      "together_send": "送信",
       "ok": "OK",
       "submit": "送信",
       "confirm": "確認",

@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} foi removido",
       "toast_forced": "Seu administrador mantém {name} ativado",
       "toast_approval_requested": "{name} está aguardando a aprovação do seu administrador",
+      "toast_approved": "O administrador aprovou {name}. Ative-o para o usar.",
+      "toast_approved_turn_on": "Ativar",
       "empty_title": "Nenhum plugin ainda",
       "empty_admin": "Seu administrador não adicionou nenhum plugin.",
       "empty_uploads": "Instale um plugin a partir de um arquivo ZIP para começar.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Do plugin {name}",
+      "together_title": "Enviar esta mensagem?",
+      "together_send": "Enviar",
       "ok": "OK",
       "submit": "Enviar",
       "confirm": "Confirmar",

@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} 已移除",
       "toast_forced": "管理员要求 {name} 保持开启",
       "toast_approval_requested": "{name} 正在等待管理员批准",
+      "toast_approved": "管理员已批准 {name}。打开即可使用。",
+      "toast_approved_turn_on": "打开",
       "empty_title": "暂无插件",
       "empty_admin": "管理员尚未添加任何插件。",
       "empty_uploads": "从 ZIP 文件安装插件即可开始使用。",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "来自插件 {name}",
+      "together_title": "发送这封邮件？",
+      "together_send": "发送",
       "ok": "确定",
       "submit": "提交",
       "confirm": "确认",

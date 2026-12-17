@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} eklentisi kaldırıldı",
       "toast_forced": "Yöneticiniz {name} eklentisini açık tutuyor",
       "toast_approval_requested": "{name} eklentisi yöneticinizin onayını bekliyor",
+      "toast_approved": "Yöneticiniz {name} eklentisini onayladı. Kullanmak için açın.",
+      "toast_approved_turn_on": "Aç",
       "empty_title": "Henüz eklenti yok",
       "empty_admin": "Yöneticiniz henüz eklenti eklemedi.",
       "empty_uploads": "Başlamak için bir ZIP dosyasından eklenti yükleyin.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "{name} eklentisinden",
+      "together_title": "Bu ileti gönderilsin mi?",
+      "together_send": "Gönder",
       "ok": "Tamam",
       "submit": "Gönder",
       "confirm": "Onayla",

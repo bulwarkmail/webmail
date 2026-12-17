@@ -103,6 +103,21 @@ describe('a toast a plugin asks for', () => {
     expect(shown.replace(TEXT, '')).toContain('Helpful plugin');
   });
 
+  it('names the plugin in the app\'s language when its translations have the name', async () => {
+    const p = { ...plugin('Package tracking'), locales: { de: { 'plugin.name': 'Sendungsverfolgung' } } } as InstalledPlugin;
+    usePluginStore.setState({ plugins: [p] } as never);
+    const g = globalThis as unknown as { __APP_LOCALE__?: string };
+    const before = g.__APP_LOCALE__;
+    g.__APP_LOCALE__ = 'de';
+    try {
+      await dispatchApiCall(p, 'toast.info', ['Zugestellt']);
+    } finally {
+      g.__APP_LOCALE__ = before;
+    }
+    expect(useToastStore.getState().toasts[0]).toMatchObject({ pluginId: p.id, pluginName: 'Sendungsverfolgung' });
+    expect(drawn().sources).toEqual([expect.stringContaining('Sendungsverfolgung')]);
+  });
+
   it('names the plugin on a progress toast', async () => {
     const p = plugin();
     const frame = new AbortController();

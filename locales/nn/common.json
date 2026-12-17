@@ -7151,6 +7151,8 @@
       "toast_removed": "{name} vart fjerna",
       "toast_forced": "Administratoren din held {name} slått på",
       "toast_approval_requested": "{name} ventar på godkjenning frå administratoren din",
+      "toast_approved": "Administratoren har godkjent {name}. Slå det på for å bruke det.",
+      "toast_approved_turn_on": "Slå på",
       "empty_title": "Ingen programtillegg enno",
       "empty_admin": "Administratoren din har ikkje lagt til nokon programtillegg.",
       "empty_uploads": "Installer eit programtillegg frå ei ZIP-fil for å kome i gang.",
@@ -7518,6 +7520,8 @@
     },
     "dialog": {
       "from_plugin": "Frå plugin {name}",
+      "together_title": "Senda denne meldinga?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Stadfest",
       "confirm": "Stadfest",

@@ -7143,6 +7143,8 @@
       "toast_removed": "Bővítmény eltávolítva: {name}",
       "toast_forced": "A rendszergazda bekapcsolva tartja ezt a bővítményt: {name}",
       "toast_approval_requested": "Rendszergazdai jóváhagyásra vár: {name}",
+      "toast_approved": "A rendszergazda jóváhagyta ezt: {name}. Kapcsold be a használatához.",
+      "toast_approved_turn_on": "Bekapcsolás",
       "empty_title": "Még nincsenek bővítmények",
       "empty_admin": "A rendszergazda még nem adott hozzá bővítményt.",
       "empty_uploads": "Kezdésként telepíts egy bővítményt ZIP-fájlból.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "A(z) {name} bővítménytől",
+      "together_title": "Elküldöd ezt az üzenetet?",
+      "together_send": "Küldés",
       "ok": "OK",
       "submit": "Küldés",
       "confirm": "Megerősítés",

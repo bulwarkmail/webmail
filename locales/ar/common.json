@@ -7143,6 +7143,8 @@
       "toast_removed": "تمت إزالة {name}",
       "toast_forced": "يُبقي المسؤول {name} مفعّلة",
       "toast_approval_requested": "{name} بانتظار موافقة المسؤول",
+      "toast_approved": "وافق المسؤول على {name}. شغّله لتستخدمه.",
+      "toast_approved_turn_on": "تشغيل",
       "empty_title": "لا توجد إضافات بعد",
       "empty_admin": "لم يُضف المسؤول أي إضافات.",
       "empty_uploads": "ثبّت إضافة من ملف ZIP للبدء.",
@@ -7510,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "من الإضافة {name}",
+      "together_title": "إرسال هذه الرسالة؟",
+      "together_send": "إرسال",
       "ok": "حسنًا",
       "submit": "إرسال",
       "confirm": "تأكيد",

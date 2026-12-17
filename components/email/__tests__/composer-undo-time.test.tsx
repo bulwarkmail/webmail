@@ -160,7 +160,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
     onRecipientChipsChange: { transform: async (chips: unknown) => chips },
     onDraftChange: { emit: () => {} },
     onBeforeDraftAutoSave: { transform: async (draft: unknown) => draft },
-    onBeforeEmailSend: { size: 1, intercept: async () => true, interceptOutcome: hoisted.interceptOutcome },
+    onBeforeEmailSend: { size: 1, intercept: async () => true, interceptOutcome: hoisted.interceptOutcome, interceptOutcomeTogether: hoisted.interceptOutcome },
     onComposeSend: { takeOver: hoisted.takeOver },
     onTransformOutgoingEmail: { transform: hoisted.transform },
   },
