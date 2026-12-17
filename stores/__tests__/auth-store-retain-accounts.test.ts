@@ -29,8 +29,10 @@ vi.mock('@/lib/jmap/client', () => {
 });
 vi.mock('@/lib/stalwart/principal', () => ({ fetchPrincipalDisplayName: async () => null }));
 
-let auth: typeof import('../auth-store').useAuthStore;
-let accounts: typeof import('../account-store').useAccountStore;
+import { useAuthStore as auth } from '../auth-store';
+import { useAccountStore as accounts } from '../account-store';
+import * as nav from '@/lib/browser-navigation';
+import { clients as connectedClients, refusedAtConnect } from '../auth/connected-clients';
 let requests: Array<{ url: string; method: string }>;
 const redirect = vi.fn();
 
@@ -51,9 +53,8 @@ function seed(entries: AccountEntry[]) {
   accounts.setState({ accounts: entries, activeAccountId: entries[0]?.id ?? null, defaultAccountId: entries[0]?.id ?? null });
 }
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.restoreAllMocks();
-  vi.resetModules();
   localStorage.clear();
   sessionStorage.clear();
   window.history.pushState({}, '', '/en/mail');
@@ -70,13 +71,12 @@ beforeEach(async () => {
     if (method === 'DELETE') return Response.json({});
     return Response.json({}, { status: 401 });
   }));
-  ({ useAuthStore: auth } = await import('../auth-store'));
-  ({ useAccountStore: accounts } = await import('../account-store'));
-  const nav = await import('@/lib/browser-navigation');
+  connectedClients.clear();
+  refusedAtConnect.clear();
   vi.spyOn(nav, 'replaceWindowLocation').mockImplementation(redirect);
   seed([]);
   auth.setState({ isAuthenticated: false, client: null, activeAccountId: null, error: null });
-}, 60_000);
+});
 
 afterEach(() => {
   for (const client of auth.getState().getAllConnectedClients().values()) client.disconnect();
