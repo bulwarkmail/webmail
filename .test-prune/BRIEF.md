@@ -32,6 +32,31 @@ the rest is test code.
   server, no full `tsc`, no full lint. Lint the files you changed with
   `npx eslint <files>`.
 
+## What earlier packages ran into
+
+- The machine is busy (load average 30 and more), so whole-file timings are
+  noisy. Compare per-test times from `--reporter=verbose` where you can, and
+  treat a run that ends without any test results as a dead run to repeat.
+- Vitest's module cache lives in the temp directory and other agents' runs
+  clear it, which shows up as ENOENT while a file loads. Give your runs their
+  own: `export TMPDIR=/tmp/prune-NN && mkdir -p "$TMPDIR"` before every
+  vitest call, and delete that folder when you are done.
+- The pre-commit hook runs a full `tsc` and runs out of memory here. Commit
+  with `--no-verify`, and make sure the changed test files still run and
+  `npx eslint` passes on them. CI runs the full typecheck after the merge.
+- The base branch moves while you work because other packages get merged
+  into it. Don't rebase or merge it; your files are yours alone.
+- A test that waits one `setTimeout(0)` tick for work that goes through
+  WebCrypto or a dynamic import is flaky under load. Where you see that in a
+  file you are changing anyway, wait for the observable effect instead.
+- What paid off: product timers (autosave, undo windows, debounces, retries)
+  moved onto fake timers; `getAllByRole('button', { name })` over a big tree
+  replaced by a query that only looks at the elements that can match; a big
+  component drawn once per file where the tests only read it; real key
+  derivation run with a low round count through a test-only mock while one
+  test still asserts the production value; a fake server that answered 404
+  for a document the code retries on.
+
 ## The list
 
 `chunk-NN.tsv` has one row per file: path, lines, number of tests, test time
@@ -64,6 +89,22 @@ Remove a test when one of these holds:
   behaviour of the language or a library.
 - It is skipped or `todo` and nothing says when it comes back; an empty
   `describe`; helper code no test uses.
+- It tests something that needs no test: trivial code (a getter, a
+  pass-through, a default prop), copy (a string from the locale file shows
+  up, a label reads X), styling (a class name, a colour, a spacing or size
+  value is on an element), a config value, a rename, or what the type checker
+  already catches (a function exists, a field has a type, an export is there).
+- It repeats the implementation: the expected value is computed the way the
+  code computes it, or the test asserts each internal call in order instead
+  of the result.
+- It exists for coverage only: it runs a code path and asserts nothing a
+  user or caller would notice.
+
+The owner's rule for this repo is one test per behaviour, and tests only
+where they earn their place: a bug that could come back, logic with branches
+or edge cases, security, data, money. Hold every test against that. Where
+five tests check one behaviour with different inputs that take the same
+branch, keep the one or two that cover the branches.
 
 When you are not sure a test can fail, try it: break the code it claims to
 test (flip the condition, return early) and run the file. A test that stays
@@ -77,6 +118,9 @@ Keep, also when small or odd-looking:
   A test vector is not a repeat of another vector.
 - Repo-wide guards that read many files on purpose (translations complete,
   icon consistency, CSS oracles, workflow checks).
+- Accessibility tests that check what assistive technology gets: roles,
+  names, focus order, contrast, live regions. A class-name check is styling;
+  a contrast or focus check is not.
 - Anything you could not show to be useless. In doubt, keep.
 
 A test that is weak but covers something that matters gets repaired rather
@@ -117,8 +161,9 @@ Rules for this half:
   that it fails when the behaviour is broken.
 - Don't raise timeouts and don't skip tests to make a file faster.
 - Measure each file before and after on this machine, three runs each, and
-  keep the median. Leave a change out when it does not make the file at
-  least 20% faster.
+  keep the median. Keep a change when it makes the file at least 20%
+  faster or saves a second or more of its CI test time; otherwise leave it
+  out.
 - If the slowness is in product code (a real 2 s delay that should be
   injectable, say), make the smallest change that lets the test control it
   and say so in your report.
