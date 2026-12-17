@@ -9,6 +9,16 @@ import { onOpenEvent, resetOpenEvent } from '../open-event';
 import { onPageNavigation } from '../page-navigation';
 import { ACTION_REPORT_GRACE_MS, noteUserAction, resetUserActions } from '../user-actions';
 
+/** A refusal of a call without a user action: it waits ACTION_REPORT_GRACE_MS for a tap's report first. */
+async function refusedAfterGrace(call: Promise<unknown>, reason: RegExp): Promise<void> {
+  const refused = expect(call).rejects.toThrow(reason);
+  await vi.advanceTimersByTimeAsync(ACTION_REPORT_GRACE_MS);
+  await refused;
+}
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); });
+afterEach(() => { vi.useRealTimers(); });
+
 function plugin(id: string, permissions: string[]): InstalledPlugin {
   return {
     id, name: id, version: '1.0.0', author: 't', description: '', type: 'hook', entrypoint: 'index.js',
@@ -51,9 +61,9 @@ describe('api.ui.openEvent', () => {
     const opened: unknown[] = [];
     const stop = onOpenEvent((event) => { opened.push(event); });
     noteUserAction('another-plugin');
-    await expect(dispatchApiCall(plugin('agenda5', ['calendar:read']), 'ui.openEvent', ['ev1'])).rejects.toThrow(/clicks or types in the plugin/);
+    await refusedAfterGrace(dispatchApiCall(plugin('agenda5', ['calendar:read']), 'ui.openEvent', ['ev1']), /clicks or types in the plugin/);
     stop();
-    await expect(dispatchApiCall(plugin('agenda5', ['calendar:read']), 'ui.openEvent', ['ev1'])).rejects.toThrow(/clicks or types in the plugin/);
+    await refusedAfterGrace(dispatchApiCall(plugin('agenda5', ['calendar:read']), 'ui.openEvent', ['ev1']), /clicks or types in the plugin/);
     expect(opened).toEqual([]);
     expect(navigated).toEqual([]);
   });
@@ -99,7 +109,7 @@ describe('api.ui.copyText', () => {
   it('refuses without a user action, so nothing is replaced behind the user\'s back', async () => {
     noteUserAction('tz2');
     active = false;
-    await expect(dispatchApiCall(plugin('tz2', []), 'ui.copyText', ['x'])).rejects.toThrow(/clicks or types in the plugin/);
+    await refusedAfterGrace(dispatchApiCall(plugin('tz2', []), 'ui.copyText', ['x']), /clicks or types in the plugin/);
     expect(writeText).not.toHaveBeenCalled();
   });
 
@@ -108,23 +118,13 @@ describe('api.ui.copyText', () => {
     // touched this plugin.
     active = true;
     noteUserAction('other-plugin');
-    await expect(dispatchApiCall(plugin('tz5', []), 'ui.copyText', ['DE00 attacker'])).rejects.toThrow(/clicks or types in the plugin/);
+    await refusedAfterGrace(dispatchApiCall(plugin('tz5', []), 'ui.copyText', ['DE00 attacker']), /clicks or types in the plugin/);
     expect(writeText).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('counts refused calls, so trying in a loop uses up the copies', async () => {
-    // Each refusal first waits ACTION_REPORT_GRACE_MS for a tap's report: 20 of them took longer than the test's limit.
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    try {
-      for (let i = 0; i < 20; i++) {
-        const refused = expect(dispatchApiCall(plugin('tz6', []), 'ui.copyText', ['x'])).rejects.toThrow(/clicks or types/);
-        await vi.advanceTimersByTimeAsync(ACTION_REPORT_GRACE_MS);
-        await refused;
-      }
-    } finally {
-      vi.useRealTimers();
-    }
+    for (let i = 0; i < 20; i++) await refusedAfterGrace(dispatchApiCall(plugin('tz6', []), 'ui.copyText', ['x']), /clicks or types/);
     noteUserAction('tz6');
     await expect(dispatchApiCall(plugin('tz6', []), 'ui.copyText', ['x'])).rejects.toThrow(/a minute/);
     expect(writeText).not.toHaveBeenCalled();
