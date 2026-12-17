@@ -20,6 +20,7 @@
 
 import type { RegisteredAction } from '@/lib/plugin-sandbox/actions';
 import type { InstalledPlugin } from '@/lib/plugin-types';
+import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 
 export const OPTIONS_SURFACE = 'composer-options-menu';
 
@@ -44,7 +45,7 @@ export function draftProtection(
   starting: readonly InstalledPlugin[] = [],
 ): Protection {
   const loading = starting.find(canSign);
-  if (loading) return { protected: true, reason: 'unknown', pluginName: loading.name };
+  if (loading) return { protected: true, reason: 'unknown', pluginName: displayName(loading) };
   const signers = new Map(running.filter(canSign).map((p) => [p.id, p]));
   const speaks = new Set<string>();
   for (const a of options) {
@@ -54,7 +55,7 @@ export function draftProtection(
     if (a.checked) return { protected: true, reason: kind, pluginName: a.pluginName };
   }
   for (const plugin of signers.values()) {
-    if (!speaks.has(plugin.id)) return { protected: true, reason: 'unknown', pluginName: plugin.name };
+    if (!speaks.has(plugin.id)) return { protected: true, reason: 'unknown', pluginName: displayName(plugin) };
   }
   return { protected: false };
 }

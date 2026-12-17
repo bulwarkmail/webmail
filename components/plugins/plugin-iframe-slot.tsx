@@ -58,6 +58,8 @@ import { AlertCircle, Check, Power, Puzzle } from '@/components/icons';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { PluginFloatingMenu, type FloatingMenuState } from './plugin-floating-menu';
+import { displayName, displayNameById } from '@/lib/plugin-sandbox/plugin-display';
+import { usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 interface Props {
   pluginId: string;
@@ -357,7 +359,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // The frame's name for screen readers: the plugin and what the slot is
   // ("Parcels: Message banner"), in the user's language.
   const tFrames = useTranslations('plugin_frames');
-  const installedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
+  const installedName = usePluginDisplayName(pluginId);
   const pluginName = installedName || activeName(pluginId) || pluginId;
   const purpose = slotPurposeKey(slot);
   const frameTitle = purpose ? tFrames('frame_name', { name: pluginName, what: tFrames(purpose) }) : pluginName;
@@ -940,7 +942,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       {floatingDropdown && (
         <FloatingDropdownPortal
           dropdown={floatingDropdown}
-          pluginName={getActivePlugin(pluginId)?.plugin.name || pluginId}
+          pluginName={displayNameById(pluginId) || pluginId}
           wrapperEl={wrapperRef.current}
           onSelect={(option) => {
             instanceRef.current?.sendFloatingDropdownEvent({
@@ -973,7 +975,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       {floatingMenu && (
         <PluginFloatingMenu
           menu={floatingMenu}
-          pluginName={getActivePlugin(pluginId)?.plugin.name || pluginId}
+          pluginName={displayNameById(pluginId) || pluginId}
           layer={wrapperRef.current?.closest<HTMLElement>('[data-plugin-dialog-layer]') ?? document.body}
           place={placeMenu}
           onSelect={(itemId) => closeMenu({ type: 'floating-menu-select', id: floatingMenu.id, itemId }, true)}
@@ -1039,7 +1041,7 @@ class SlotBoundary extends React.Component<{ pluginId: string; slot: SlotName; r
  */
 export function PluginSlotFailure({ pluginId, slot, roomy, onRetry }: { pluginId: string; slot: SlotName; roomy: boolean; onRetry: () => void }) {
   const t = useTranslations('plugin_frames');
-  const installedName = usePluginStore((s) => s.plugins.find((p) => p.id === pluginId)?.name);
+  const installedName = usePluginDisplayName(pluginId);
   const name = installedName || activeName(pluginId) || pluginId;
   const text = t('could_not_show', { name });
   if (isInlineSlot(slot)) {
@@ -1099,7 +1101,7 @@ function initialShow(pluginId: string, slot: SlotName): boolean | null {
 /** The running plugin's name; none when the registry can't say (this line is drawn when things broke). */
 function activeName(pluginId: string): string | undefined {
   try {
-    return getActivePlugin(pluginId)?.plugin.name;
+    return displayNameById(pluginId);
   } catch {
     return undefined;
   }
@@ -1135,7 +1137,7 @@ function TopBannerControl({ pluginId }: { pluginId: string }) {
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const menu = useContextMenu<null>();
   const open = menu.contextMenu.isOpen;
-  const name = installed?.name || getActivePlugin(pluginId)?.plugin.name || pluginId;
+  const name = (installed && displayName(installed)) || displayNameById(pluginId) || pluginId;
   const forced = installed?.forceEnabled === true || forcedByPolicy;
   const chipClass = 'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground';
   // On a phone the banner keeps the width: the chip is the plugin mark alone,

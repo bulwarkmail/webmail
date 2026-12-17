@@ -48,6 +48,7 @@ import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
 import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
+import { displayName } from '@/lib/plugin-sandbox/plugin-display';
 
 let pluginInitializationPromise: Promise<void> | null = null;
 // Plugins being turned on or off because another device did (#1327): not a change made here.
@@ -365,7 +366,7 @@ export const usePluginStore = create<PluginStoreState>()(
         let leftOff = false;
         if (existing.enabled) {
           if (asked.length > 0) {
-            const accepted = await requestConsent(plugin.id, plugin.name, asked, {
+            const accepted = await requestConsent(plugin.id, displayName(plugin), asked, {
               httpOrigins: plugin.httpOrigins,
               apiPostPaths: plugin.apiPostPaths,
             }, { updatedTo: plugin.version });
@@ -442,7 +443,7 @@ export const usePluginStore = create<PluginStoreState>()(
           .filter((p): p is Permission => !!p)
           .filter((p) => !implicit.has(p) && !granted.has(p));
         if (missing.length > 0 && !plugin.managed) {
-          const accepted = await requestConsent(plugin.id, plugin.name, missing as Permission[], {
+          const accepted = await requestConsent(plugin.id, displayName(plugin), missing as Permission[], {
             httpOrigins: plugin.httpOrigins,
             apiPostPaths: plugin.apiPostPaths,
           });
@@ -792,7 +793,7 @@ async function askManagedKeystore(
 ): Promise<boolean> {
   if (!plugin.managed || !plugin.permissions?.includes('keystore') || !keystoreCouldReach(plugin)) return false;
   if (plugin.grantedPermissions?.includes('keystore') || plugin.declinedPermissions?.includes('keystore')) return false;
-  const accepted = await requestConsent(plugin.id, plugin.name, ['keystore' as Permission]);
+  const accepted = await requestConsent(plugin.id, displayName(plugin), ['keystore' as Permission]);
   const field = accepted ? 'grantedPermissions' : 'declinedPermissions';
   set(state => ({
     plugins: state.plugins.map(p => (p.id === plugin.id ? { ...p, [field]: [...new Set([...(p[field] ?? []), 'keystore'])] } : p)),

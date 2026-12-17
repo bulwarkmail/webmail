@@ -13,13 +13,13 @@ import { Puzzle } from '@/components/icons';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { onPanelRequest } from '@/lib/plugin-sandbox/panel-requests';
 import { closePhoneView, currentPhoneView, openPhoneView, subscribePhoneView } from '@/lib/plugin-sandbox/phone-views';
-import { get as getActivePlugin } from '@/lib/plugin-sandbox/registry';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useAppSidePanelDialogEntry } from './app-side-panel';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import { noteViewOpener, PluginPhoneView } from './plugin-phone-view';
 import { usePluginSidePanelEntries } from './plugin-side-panels';
 import { useShownPluginIds } from './use-shown-offers';
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 
 const NO_PROPS: Record<string, unknown> = {};
 const NO_OFFERS: readonly { pluginId: string; hasShouldShow: boolean }[] = [];
@@ -121,7 +121,7 @@ export function PluginPhoneMenuEntries({ onRan }: { onRan: () => void }) {
         <ContextMenuItem
           key={`rail:${pluginId}`}
           icon={Puzzle}
-          label={getActivePlugin(pluginId)?.plugin.name ?? pluginId}
+          label={displayNameById(pluginId) ?? pluginId}
           testId={`plugin-phone-entry-navigation-rail-bottom-${pluginId}`}
           onClick={() => { noteViewOpener(null); onRan(); openPhoneView('navigation-rail-bottom', pluginId); }}
         />

@@ -46,6 +46,7 @@ import { askInWindow, dialogWindowsAvailable } from '@/lib/desktop/dialog-window
 import { DialogSurfacePortal, useDialogSurface } from '@/components/ui/dialog-surface';
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import type { SlotName } from '@/lib/plugin-types';
+import { displayNameById, usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
 
 /**
  * How many ** delimiters a message's bold runs use at most (an even number,
@@ -95,7 +96,7 @@ export function PluginDialogHost(): React.JSX.Element | null {
   useEffect(() => {
     const onDisabled = (e: Event) => {
       const id = (e as CustomEvent<{ pluginId: string }>).detail?.pluginId;
-      const name = usePluginStore.getState().plugins.find((p) => p.id === id)?.name ?? id;
+      const name = (id && displayNameById(id)) || id;
       if (id) toast.warning(t('toast_auto_disabled', { name }));
     };
     window.addEventListener('plugin:auto-disabled', onDisabled);
@@ -132,7 +133,7 @@ const TURN_OFF = 'turn-off';
  */
 function PluginDialogWindow({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
-  const pluginName = usePluginStore((s) => s.plugins.find((p) => p.id === current.pluginId)?.name);
+  const pluginName = usePluginDisplayName(current.pluginId);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const [refused, setRefused] = useState(false);
   const name = pluginName ?? current.pluginId;
@@ -217,7 +218,7 @@ export function readDialogButtons(value: unknown): DialogButtonSpec[] {
 function PluginDialogView({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
   const titleId = useId();
-  const pluginName = usePluginStore((s) => s.plugins.find((p) => p.id === current?.pluginId)?.name);
+  const pluginName = usePluginDisplayName(current?.pluginId);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
   const resolveThis = (result: unknown) => resolveDialog(current.id, result);
 

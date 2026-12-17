@@ -32,7 +32,6 @@ import { PanelLeftClose, PanelLeftOpen, PanelRight, PanelRightClose, PanelRightO
 import { choiceFormat, readStored, widthFormat, writeStored } from "@/hooks/use-persisted-state";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { usePluginSlotOffers } from "@/hooks/use-plugin-slot-offers";
-import { get as getActivePlugin } from "@/lib/plugin-sandbox/registry";
 import { panelShortcutOf } from "@/components/plugins/app-side-panel";
 import { onPanelRequest, type PanelRequest } from "@/lib/plugin-sandbox/panel-requests";
 import { ResizeHandle } from "@/components/layout/resize-handle";
@@ -43,6 +42,7 @@ import { useShownPluginIds } from "@/components/plugins/use-shown-offers";
 import { pluginDeviceType, useUIStore } from "@/stores/ui-store";
 import { cn } from "@/lib/cn";
 import { ComposerToolbarMenuItem } from "./composer-toolbar-menu";
+import { displayNameById } from '@/lib/plugin-sandbox/plugin-display';
 
 /** Width of an open panel until the user drags it. */
 export const COMPOSER_SIDEBAR_WIDTH = 260;
@@ -255,7 +255,7 @@ export function useComposerSidebars(root: HTMLElement | null, composerId: string
 
   // What the panels are called in their Show and Hide buttons: their plugins' names.
   const nameOf = (offers: readonly { pluginId: string }[]) =>
-    offers.map((o) => getActivePlugin(o.pluginId)?.plugin.name).filter((n): n is string => !!n).join(", ") || null;
+    offers.map((o) => displayNameById(o.pluginId)).filter((n): n is string => !!n).join(", ") || null;
   const names: Record<ComposerSidebarSide, string | null> = { left: nameOf(leftOffers), right: nameOf(rightOffers) };
   // Their panel shortcut ("Alt+A"), on the one button that shows and hides
   // the panel: it was only on the plugin's own footer button (compose-p3-12).
@@ -618,7 +618,7 @@ export function ComposerPanelPhoneEntries({ sidebars, leftProps, rightProps, onS
           testId={`composer-panel-entry-${side}-${pluginId}`}
           onSelect={() => { noteViewOpener(null); onSelect(); sidebars.openPhone(side, pluginId); }}
         >
-          {getActivePlugin(pluginId)?.plugin.name ?? pluginId}
+          {displayNameById(pluginId) ?? pluginId}
         </ComposerToolbarMenuItem>
       ))}
     </>

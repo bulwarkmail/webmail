@@ -56,6 +56,7 @@ import { PLUGIN_POLICY_REFUSED_ERROR, pluginMayRunByDesktopPolicy } from '../des
 import { thrownText } from '../error-message';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
 import { markPluginStart } from './perf-marks';
+import { displayName } from './plugin-display';
 
 // ─── Hook-bus lookup (one flat map for name → bus) ────────────
 
@@ -376,7 +377,7 @@ async function startSandboxedPlugin(plugin: InstalledPlugin, retried = false): P
       wiringNow.keepOnly(names);
     }, () => {});
 
-    restoreRememberedActions(plugin.id, plugin.name, hash);
+    restoreRememberedActions(plugin.id, displayName(plugin), hash);
     const remembered = readSlotOffers(plugin.id, hash);
     if (remembered && remembered.length > 0) {
       registerActive({ plugin, code, bundleHash: hash, codeSignatures, tier, background, slotOffers: permittedOffers(plugin, remembered, false), hookDisposables: wiring.disposables });

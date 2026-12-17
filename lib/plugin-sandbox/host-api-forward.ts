@@ -43,6 +43,7 @@ import { messagesFor } from './host-api-app';
 import { approvalAccount, forwardApprovals, saveForwardApprovals } from './forward-approvals';
 import { addressOf, readAddressList, readId, readObject, readString, sessionClient, withinRate } from './host-api-input';
 import { undoDelayUntil } from '@/lib/outgoing/undo-delay';
+import { displayName } from './plugin-display';
 
 /** Most recipients of one forward. */
 export const MAX_FORWARD_RECIPIENTS = 10;
@@ -169,7 +170,7 @@ export async function doEmailForward(
   const approved = new Set(forwardApprovals(plugin.id, account));
   const unknown = [...new Set(addresses.filter((a) => !approved.has(a)))];
   if (unknown.length > 0) {
-    const vars = { plugin: plugin.name || plugin.id, addresses: unknown.join(', '), subject: email.subject || text(messages, 'email_viewer.no_subject') };
+    const vars = { plugin: displayName(plugin) || plugin.id, addresses: unknown.join(', '), subject: email.subject || text(messages, 'email_viewer.no_subject') };
     const allowed = await deps.confirm({
       title: text(messages, 'plugins.forward_approval.title', vars),
       message: text(messages, 'plugins.forward_approval.message', vars),

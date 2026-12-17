@@ -20,7 +20,8 @@ import type { PluginField } from '@/lib/plugin-setting-fields';
 import { PLUGIN_REFUSED_ERROR } from '@/lib/outgoing-hosts';
 import { PLUGIN_POLICY_REFUSED_ERROR, pluginUploadsAllowedByDesktopPolicy, useDesktopPolicy } from '@/lib/desktop/policy';
 import { OrgLockedNote } from './org-locked-note';
-import { lookup, pluginName } from '@/lib/plugin-sandbox/plugin-i18n';
+import { lookup } from '@/lib/plugin-sandbox/plugin-i18n';
+import { displayDescription, displayName } from '@/lib/plugin-sandbox/plugin-display';
 import { localesOf } from '@/lib/plugin-sandbox/plugin-locales';
 import { offersForSlot, subscribe as subscribeToRegistry } from '@/lib/plugin-sandbox/registry';
 import { forgetCredentials, listConnectedAccounts, subscribeConnectedAccounts, type ConnectedAccount } from '@/lib/plugin-sandbox/connect-dialog';
@@ -68,20 +69,20 @@ function usePluginSwitch() {
     toggle: async (plugin: InstalledPlugin) => {
       if (!initialized) return;
       if (plugin.forceEnabled || isPluginForceEnabled(plugin.id)) {
-        toast.info(t('toast_forced', { name: plugin.name }));
+        toast.info(t('toast_forced', { name: displayName(plugin) }));
         return;
       }
       if (plugin.enabled) {
         disablePlugin(plugin.id);
-        toast.info(t('toast_disabled', { name: plugin.name }));
+        toast.info(t('toast_disabled', { name: displayName(plugin) }));
         return;
       }
       await enablePlugin(plugin.id);
       const after = usePluginStore.getState().plugins.find((p) => p.id === plugin.id);
       if (after?.enabled) {
-        toast.success(t('toast_enabled', { name: plugin.name }));
+        toast.success(t('toast_enabled', { name: displayName(plugin) }));
       } else if (after?.error === 'approval-pending') {
-        toast.info(t('toast_approval_requested', { name: plugin.name }));
+        toast.info(t('toast_approval_requested', { name: displayName(plugin) }));
       }
     },
   };
@@ -205,10 +206,10 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
   const t = useTranslations('plugins.settings');
   const tPage = useTranslations('plugin_page');
   const locale = useLocale();
-  const translate = usePluginTranslate(plugin);
   const { toggle, forced, ready } = usePluginSwitch();
   const errorText = usePluginErrorText(plugin);
-  const name = pluginName({ name: plugin.name, locales: localesOf(plugin) }, locale);
+  const name = displayName(plugin, locale);
+  const description = displayDescription(plugin, locale);
   const isForced = forced(plugin);
   const denied = !plugin.managed && plugin.approvalStatus === 'denied';
   const awaiting = !plugin.managed && plugin.approvalStatus === 'pending';
@@ -222,8 +223,8 @@ function PluginRow({ plugin }: { plugin: InstalledPlugin }) {
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">{name}</span>
-          {plugin.description && (
-            <span data-testid="plugin-description" className="mt-1 line-clamp-2 text-xs text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></span>
+          {description && (
+            <span data-testid="plugin-description" className="mt-1 line-clamp-2 text-xs text-muted-foreground"><span dir="auto">{description}</span></span>
           )}
           {/* The switch says on or off; only a problem or a hold gets words of its own. */}
           {plugin.status === 'error' || errorText ? (
@@ -286,7 +287,8 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
     ) : null;
   }
 
-  const name = pluginName({ name: plugin.name, locales: localesOf(plugin) }, locale);
+  const name = displayName(plugin, locale);
+  const description = displayDescription(plugin, locale);
   const isForced = forced(plugin);
   const isManaged = Boolean(plugin.managed);
   const denied = !isManaged && plugin.approvalStatus === 'denied';
@@ -314,7 +316,7 @@ export function PluginSettingsPage({ pluginId }: { pluginId: string }) {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-medium text-foreground">{name}</h3>
-            {plugin.description && <p className="mt-1 text-sm text-muted-foreground"><span dir="auto">{translate(plugin.description)}</span></p>}
+            {description && <p className="mt-1 text-sm text-muted-foreground"><span dir="auto">{description}</span></p>}
           </div>
           <div className="pt-0.5">
             <ToggleSwitch
