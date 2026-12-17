@@ -25,6 +25,7 @@ import { effectiveSettings } from '../plugin-settings';
 import { clampSlotHeight, clampSlotWidth, isInlineSlot, MAX_INLINE_SLOT_WIDTH } from './slot-layout';
 import { resolveDateLocale } from '../date-format';
 import { tablesFor } from './plugin-i18n';
+import { localesOf } from './plugin-locales';
 import { getEffectiveTimeZone } from '../timezone';
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { reportFrameActivity } from '@/lib/session-policy/frame-activity';
@@ -877,7 +878,7 @@ export class SandboxInstance {
   setLocale(locale: string, regional?: RegionalSnapshot): void {
     if (this.destroyed) return;
     const next = regional ?? snapshotRegionalSettings(locale);
-    const locales = tablesFor(this.plugin.locales, locale);
+    const locales = tablesFor(localesOf(this.plugin), locale);
     // Before init the frame is not listening yet and the message was lost:
     // a frame started during the change booted in the old language.
     if (this.pendingInit) {
@@ -1119,7 +1120,7 @@ export function createBackgroundInstance(opts: BackgroundOptions): SandboxInstan
       version: opts.plugin.version,
       permissions: opts.plugin.permissions,
       settings: effectiveSettings(opts.plugin),
-      locales: tablesFor(opts.plugin.locales, opts.locale),
+      locales: tablesFor(localesOf(opts.plugin), opts.locale),
       httpOrigins: opts.plugin.httpOrigins,
     },
     code: opts.code,
@@ -1149,7 +1150,7 @@ export function createSlotInstance(opts: SlotOptions): SandboxInstance {
       version: opts.plugin.version,
       permissions: opts.plugin.permissions,
       settings: effectiveSettings(opts.plugin),
-      locales: tablesFor(opts.plugin.locales, opts.locale),
+      locales: tablesFor(localesOf(opts.plugin), opts.locale),
       httpOrigins: opts.plugin.httpOrigins,
     },
     extraProps: opts.extraProps,

@@ -78,6 +78,8 @@ export function forgetHostKeysOf(pluginId: string): void {
     localStorage.removeItem(KEYWORD_BADGES_PREFIX + pluginId);
     localStorage.removeItem(SLOT_NARROWING_PREFIX + pluginId);
     localStorage.removeItem(ACTIONS_PREFIX + pluginId);
+    // The plugin's translations (plugin-locales.ts).
+    localStorage.removeItem('plugin-locales:' + pluginId);
     forgetAvatarsOf(pluginId);
     if (localStorage.getItem(SIDE_PANEL_OPEN_KEY) === pluginId) localStorage.removeItem(SIDE_PANEL_OPEN_KEY);
     // The host's records kept per account (account-records.ts, storage-scope.ts hostOnlyPluginKey).

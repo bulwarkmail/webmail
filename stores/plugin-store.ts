@@ -17,6 +17,7 @@ import {
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { removeAllPluginHooks } from '@/lib/plugin-hooks';
 import { pluginStartWait } from '@/lib/plugin-sandbox/start-gate';
+import { keepLocales } from '@/lib/plugin-sandbox/plugin-locales';
 import { requestConsent } from '@/lib/plugin-sandbox/consent';
 import { keystoreCouldReach } from '@/lib/plugin-sandbox/host-api-keystore';
 import type { ValidatedPluginManifest } from '@/lib/extension-package';
@@ -649,15 +650,21 @@ export const usePluginStore = create<PluginStoreState>()(
     {
       name: 'plugin-storage',
       storage: batchedLocalStorage(),
+      // A plugin's translations are kept apart (plugin-locales.ts): with them
+      // the list was some 2 MB, parsed before the mail list was drawn.
       partialize: (state) => ({
-        plugins: state.plugins.map(p => ({
-          ...p,
-          // Reset runtime state on persist
-          status: p.enabled ? 'enabled' : 'installed',
-          error: undefined,
-          // A signature this page couldn't check is checked again at the next start.
-          signatureUnchecked: undefined,
-        })),
+        plugins: state.plugins.map((plugin) => {
+          keepLocales(plugin);
+          const { locales: _locales, ...p } = plugin;
+          return {
+            ...p,
+            // Reset runtime state on persist
+            status: p.enabled ? 'enabled' : 'installed',
+            error: undefined,
+            // A signature this page couldn't check is checked again at the next start.
+            signatureUnchecked: undefined,
+          };
+        }),
       }),
       onRehydrateStorage: () => {
         return (state) => {
