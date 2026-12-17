@@ -48,10 +48,9 @@ jobs:
       - name: Run test suite
         env:
           SHARD: ${{ matrix.shard }}
-        # forks + a small worker count keeps the load-sensitive component tests
-        # from timing out on the shared runners; the longer per-test timeout
-        # covers the jsdom-heavy suites.
-        run: npx vitest run --pool=forks --maxWorkers=2 --testTimeout=15000 --shard="$SHARD/4"
+        # One worker per core of the runner. The longer per-test timeout covers
+        # the jsdom-heavy suites when all four are busy.
+        run: npx vitest run --pool=forks --maxWorkers=4 --testTimeout=15000 --shard="$SHARD/4"
 
   # The pre-commit hook lints only staged files and never runs on fork PRs,
   # so this is the one place the whole tree is checked.
