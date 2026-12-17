@@ -265,6 +265,31 @@ export async function forgetPluginForAllUsers(pluginId: string): Promise<number>
   return accounts;
 }
 
+/**
+ * Every account users connected for a plugin that still holds its secret,
+ * for revoking them on their servers before forgetPluginForAllUsers deletes
+ * them (revoke.ts). Read only; a document that doesn't decrypt is skipped.
+ */
+export async function connectedAccountsOfPlugin(pluginId: string): Promise<{ credentialId: string; credential: StoredCredential }[]> {
+  const docs = collection();
+  const out: { credentialId: string; credential: StoredCredential }[] = [];
+  for (const id of await docs.list()) {
+    try {
+      const stored = await docs.get(id);
+      if (!stored?.data) continue;
+      const payload = decryptPayload(stored.data.toString('utf8'), 'plugin-secrets');
+      if (!payload || typeof payload.u !== 'string' || payload.u !== id) continue;
+      const data = (payload.d && typeof payload.d === 'object' ? payload.d : {}) as VaultData;
+      for (const [credentialId, credential] of Object.entries(data[pluginId] ?? {})) {
+        if (credential?.secret) out.push({ credentialId, credential });
+      }
+    } catch (error) {
+      if (isStoreUnavailable(error)) throw error;
+    }
+  }
+  return out;
+}
+
 /** Everything this user connected, for every plugin. */
 export async function deleteAllUserCredentials(user: VaultUser): Promise<void> {
   await collection().delete(userKey(user));

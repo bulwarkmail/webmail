@@ -14,6 +14,7 @@ import { invalidateFrameOriginsCache } from '@/lib/admin/csp-frame-origins';
 import { cleanUpDeletedPlugin } from '@/lib/admin/extension-cleanup';
 import { getPluginConfig, sealPluginSecrets } from '@/lib/admin/plugin-config';
 import { grantsAdded, grantsOf, withSealedSettings } from '@/lib/admin/extension-grants';
+import type { CredentialSpec } from '@/lib/plugin-secrets/credentials';
 import { keptVersions, listHistory } from '@/lib/admin/extension-history';
 import { ExtensionPackageError, readPluginPackage, suspiciousCode } from '@/lib/extension-package';
 import { MAX_PLUGIN_SIZE } from '@/lib/plugin-types';
@@ -262,11 +263,13 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Missing plugin id' }, { status: 400 });
     }
 
+    // Read first: its manifest says how to revoke what users connected for it.
+    const entry = await getPlugin(id);
     const removed = await removePlugin(id);
     if (!removed) {
       return NextResponse.json({ error: 'Plugin not found' }, { status: 404 });
     }
-    await cleanUpDeletedPlugin(id);
+    await cleanUpDeletedPlugin(id, { credentials: (entry as { credentials?: Record<string, CredentialSpec> } | null)?.credentials });
 
     invalidateFrameOriginsCache();
     await auditLog('plugin.delete', { id }, ip);
