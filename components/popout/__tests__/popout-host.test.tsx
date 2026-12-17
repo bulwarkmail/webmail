@@ -29,14 +29,19 @@ let client: { createDraft: ReturnType<typeof vi.fn>; deleteEmail: ReturnType<typ
 let lockRequests: string[];
 
 // Rounds, not one long wait: a message and its answer are two hops, and a busy
-// machine can run a single timer before the second hop is even queued.
+// machine can run a single timer before the second hop is even queued. On
+// fake time the rounds move the clock on instead.
 const settle = async (ms = 10) => {
   for (let round = 0; round < 5; round++) {
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, ms));
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+      else await new Promise((resolve) => setTimeout(resolve, ms));
     });
   }
 };
+
+/** Fake time, for the tests that wait out a hold or a debounce; none of them seals a session. */
+const fakeTime = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
 
 /** Web Locks with one holder per name, as a browser has. */
 function stubLocks() {
@@ -87,6 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   popout.close();
   delete window.bulwarkDesktop;
   useAuthStore.setState(original.auth);
@@ -335,6 +341,7 @@ describe('PopoutHost', () => {
   // compose-p2-13: the Scheduled count kept a pop-out's undo-held send
   // until the page was reloaded, since nothing reports the release.
   it('asks for the Scheduled count again once a send held in a pop-out has gone', async () => {
+    fakeTime();
     const refreshScheduledMetadata = vi.fn(async () => {});
     useEmailStore.setState({ refreshScheduledMetadata: refreshScheduledMetadata as never });
     render(<PopoutHost />);
@@ -350,6 +357,7 @@ describe('PopoutHost', () => {
   });
 
   it('flags the original after a pop-out closes, except when the send was undone', async () => {
+    fakeTime();
     const markEmailKeyword = vi.fn(async () => {});
     useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
     render(<PopoutHost />);
@@ -377,6 +385,7 @@ describe('PopoutHost', () => {
   // review-composer-2 finding 3: a main window without the sending login
   // can't write the flag, and says so in its answer.
   it('takes the answered flag on only with a client for the logins the send names', async () => {
+    fakeTime();
     const markEmailKeyword = vi.fn(async () => {});
     useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
     render(<PopoutHost />);
@@ -552,6 +561,7 @@ describe('PopoutHost', () => {
   });
 
   it('refreshes the list and counts when a pop-out changed mail, once for a burst', async () => {
+    fakeTime();
     render(<PopoutHost />);
     await settle();
     popout.post({ type: 'mail-changed', accountId: 'alice' });
@@ -562,6 +572,7 @@ describe('PopoutHost', () => {
   });
 
   it('tells pop-outs when its own list changed, since no push reports that to them', async () => {
+    fakeTime();
     render(<PopoutHost />);
     await settle();
     act(() => useEmailStore.setState({ emails: [{ id: 'x' } as never] }));
@@ -783,6 +794,7 @@ describe('a move a message window made', () => {
 });
 
 it('cancels the same pop-out hold after the sending login reconnects', async () => {
+  fakeTime();
   const markEmailKeyword = vi.fn(async () => {});
   useEmailStore.setState({ markEmailKeyword, noteUndoHold: vi.fn() });
   render(<PopoutHost />);
