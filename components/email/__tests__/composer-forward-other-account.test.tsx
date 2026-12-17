@@ -168,7 +168,7 @@ vi.mock('@/lib/plugin-hooks', () => ({
       get size() { return draftHook.enabled ? 1 : 0; },
       interceptWithValue: async (draft: AlmostSavedDraft) => ({ allowed: true, value: draftHook.transform(draft) }),
     },
-    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed' },
+    onBeforeEmailSend: { intercept: async () => true, interceptOutcome: async () => 'allowed', interceptOutcomeTogether: async () => 'allowed' },
     onComposeSend: { takeOver: async () => 'default' },
     onTransformOutgoingEmail: { transform: async (email: unknown) => email },
   },
