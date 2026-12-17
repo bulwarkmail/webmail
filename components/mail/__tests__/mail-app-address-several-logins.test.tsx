@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useInsertionEffect } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
@@ -19,7 +19,13 @@ import { clearPendingDeepLinks } from '@/lib/deep-link-handoff';
 // nothing and reads nothing: through the active login the id can be another
 // message or conversation. An address that names its login opens as usual.
 //
-// Harness of mail-app-pro-address-cold-load.test.tsx.
+// A message address can also be reached by a move within the app, not a full
+// load: a plugin page's api.ui.openEmail (a search plugin's "Open in Mail")
+// or any router.push to /mail/message/<id>?account=<login>. Next renders the
+// mail page before it writes the new address, from an insertion effect of the
+// same commit (HistoryUpdater). The first render saw the plugin page's
+// address, without the link's query, so with several logins signed in the
+// message was refused as naming no login.
 
 vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
   const Component = lazy(async () => ({ default: await load() }));
@@ -71,6 +77,7 @@ let getThreadEmails: ReturnType<typeof vi.fn>;
 const originalAccounts = useAccountStore.getState().accounts;
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
@@ -106,19 +113,39 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   useAccountStore.setState({ accounts: originalAccounts });
   window.history.replaceState(null, '', '/');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
+/** Lets the page act on the address: what it reads and opens is settled well within this. */
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300); });
+
 async function load(segments: string[], search = '') {
   window.history.replaceState(null, '', `/mail/${segments.join('/')}${search}`);
   render(<MailApp linkSegments={segments} />);
   await screen.findByText('message list', {}, { timeout: 5000 });
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+  await settle();
 }
 const refusals = () => useToastStore.getState().toasts.filter((toast) => toast.title === 'account_routing.link_names_no_account');
+
+/** Next's HistoryUpdater: writes the address the router moved to once the commit is under way. */
+function AddressBar({ href }: { href: string }) {
+  useInsertionEffect(() => {
+    window.history.pushState(null, '', href);
+  }, [href]);
+  return null;
+}
+
+/** Moves from a plugin page to a mail address as the router does. */
+async function moveInApp(segments: string[], search = '') {
+  window.history.replaceState(null, '', '/apps/search/results');
+  render(<><MailApp linkSegments={segments} /><AddressBar href={`/mail/${segments.join('/')}${search}`} /></>);
+  await screen.findByText('message list', {}, { timeout: 5000 });
+  await settle();
+}
 
 describe('an address in the standard layout while two logins are signed in', () => {
   it('opens no message when it names no login, and says why', async () => {
@@ -165,5 +192,35 @@ describe('an address in the standard layout with one login signed in', () => {
     await load(['thread', THREAD]);
     expect(getThreadEmails).toHaveBeenCalledWith(THREAD, undefined);
     expect(refusals()).toHaveLength(0);
+  });
+});
+
+describe('a message address reached from a plugin page while two logins are signed in', () => {
+  it('opens the message of the login it names, though the first render saw the plugin page\'s address', async () => {
+    await moveInApp(['message', ID], '?account=login-a');
+    expect(refusals()).toHaveLength(0);
+    expect(getEmail).toHaveBeenCalled();
+    expect(getEmail.mock.calls[0][0]).toBe(ID);
+  });
+
+  it('opens a conversation of the login it names', async () => {
+    await moveInApp(['thread', THREAD], '?account=login-a');
+    expect(refusals()).toHaveLength(0);
+    expect(getThreadEmails).toHaveBeenCalled();
+  });
+
+  it('still refuses an address that names no login', async () => {
+    await moveInApp(['message', ID]);
+    expect(getEmail).not.toHaveBeenCalled();
+    expect(refusals()).toHaveLength(1);
+  });
+
+  it('takes nothing from the plugin page\'s own query', async () => {
+    window.history.replaceState(null, '', '/apps/search/results?account=login-a');
+    render(<><MailApp linkSegments={['message', ID]} /><AddressBar href={`/mail/message/${ID}`} /></>);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+    await settle();
+    expect(getEmail).not.toHaveBeenCalled();
+    expect(refusals()).toHaveLength(1);
   });
 });

@@ -10,16 +10,23 @@ import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
-import { resetOpenEmail } from '@/lib/plugin-sandbox/open-email';
+import { dispatchApiCall } from '@/lib/plugin-sandbox/host-api';
+import { onOpenEmail, resetOpenEmail } from '@/lib/plugin-sandbox/open-email';
 import { openMailLink, resetMailLinks } from '@/lib/desktop/mail-links';
 import { EmbeddedContext } from '@/hooks/use-is-embedded';
 import { useProTabStore } from '@/stores/pro-tab-store';
+import type { InstalledPlugin } from '@/lib/plugin-types';
 
+// Opening a message by its id on the mail page.
+//
+// api.ui.openEmail: the message opens in the reader as a click on a search
+// result entry naming it does, a group account's through the login that reads
+// it; one its account does not have is refused.
+//
 // A link to a message that names no owner account means the login's own
 // account (a new-mail notification, a permalink, a search hit in the standard
 // layout). It must open that message whatever folder is listed: here a team
 // mailbox's Inbox is on screen and holds a message with the same id.
-// The harness is the one of mail-app-plugin-open-email.test.tsx.
 
 vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
   const Component = lazy(async () => ({ default: await load() }));
@@ -72,10 +79,14 @@ const groupMessage = {
 } as unknown as Email;
 
 let client: Record<string, unknown>;
+const plugin = {
+  id: 'p1', name: 'Plugin One', version: '1.0.0', author: '', description: '', type: 'hook',
+  permissions: ['email:read'], entrypoint: 'index.js', enabled: true, status: 'running', settings: {}, managed: true,
+} as InstalledPlugin;
 
 /** The group account has `eaaaaab`, the own account nothing. */
-const getEmail = vi.fn(async (id: string, accountId?: string) =>
-  id === 'eaaaaab' && accountId === 'ce' ? { ...groupMessage } : null);
+const groupOnly = async (id: string, accountId?: string) => (id === 'eaaaaab' && accountId === 'ce' ? { ...groupMessage } : null);
+const getEmail = vi.fn(groupOnly);
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
@@ -85,7 +96,7 @@ beforeEach(() => {
   useToastStore.setState({ toasts: [] });
   clearAllHooks();
   resetOpenEmail();
-  getEmail.mockClear();
+  getEmail.mockReset().mockImplementation(groupOnly);
   client = {
     getAccountId: () => 'cf', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
@@ -111,8 +122,50 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe('a plugin opening a message', () => {
+  it('opens a group account\'s message in the reader, stamped with its login and account', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+
+    await act(async () => {
+      await expect(dispatchApiCall(plugin, 'ui.openEmail', [{ id: 'eaaaaab', accountId: 'ce' }])).resolves.toBeUndefined();
+    });
+
+    expect(getEmail).toHaveBeenCalledWith('eaaaaab', 'ce', { throwOnError: true });
+    expect(useEmailStore.getState().selectedEmail).toMatchObject({ id: 'eaaaaab', sourceClientAccountId: 'login-a', sourceAccountId: 'ce' });
+  });
+
+  it('refuses a message the account does not have and leaves the reader as it was', async () => {
+    render(<MailApp />);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+
+    await act(async () => {
+      await expect(dispatchApiCall(plugin, 'ui.openEmail', [{ id: 'nope' }])).rejects.toThrow(/no message "nope"/);
+    });
+
+    expect(getEmail).toHaveBeenCalledWith('nope', 'cf', { throwOnError: true });
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+  });
+
+  it('leaves it to the Pro shell when it is a hidden tab of it', async () => {
+    const shell = vi.fn(async () => 'opened' as const);
+    onOpenEmail(shell);
+    render(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
+    await screen.findByText('message list', {}, { timeout: 5000 });
+
+    await act(async () => {
+      await dispatchApiCall(plugin, 'ui.openEmail', [{ id: 'eaaaaab', accountId: 'ce' }]);
+    });
+
+    expect(shell).toHaveBeenCalledWith({ id: 'eaaaaab', sourceClientAccountId: 'login-a', sourceAccountId: 'ce' });
+    expect(getEmail).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().selectedEmail).toBeNull();
+  });
 });
 
 const ownMessage = { ...groupMessage, subject: 'OWN private note' } as unknown as Email;
@@ -127,12 +180,13 @@ describe('a link to an own message while a team folder lists a message with the 
   });
 
   it('opens the own message, not the listed one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
     await screen.findByText('message list', {}, { timeout: 5000 });
 
     await act(async () => {
       openMailLink({ kind: 'message', id: 'eaaaaab' }, undefined, () => {});
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await vi.advanceTimersByTimeAsync(50);
     });
 
     const calls = getEmail.mock.calls.filter(([id]) => id === 'eaaaaab');
@@ -143,12 +197,13 @@ describe('a link to an own message while a team folder lists a message with the 
 
   // Control: a link that names the team account still opens the team's message.
   it('opens the team message when the link names the team account', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
     await screen.findByText('message list', {}, { timeout: 5000 });
 
     await act(async () => {
       openMailLink({ kind: 'message', id: 'eaaaaab', ownerAccountId: 'ce' }, undefined, () => {});
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await vi.advanceTimersByTimeAsync(50);
     });
 
     expect(useEmailStore.getState().selectedEmail?.subject).toBe('TEAM customer order');
@@ -157,12 +212,13 @@ describe('a link to an own message while a team folder lists a message with the 
   it('the list moves to the own folder that holds it, not the team folder with that folder id', async () => {
     // The team's Inbox listed first: its server id is the own Inbox's.
     useEmailStore.setState({ mailboxes: [folders[1], folders[0]] } as never);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
     await screen.findByText('message list', {}, { timeout: 5000 });
 
     await act(async () => {
       openMailLink({ kind: 'message', id: 'eaaaaab' }, undefined, () => {});
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await vi.advanceTimersByTimeAsync(50);
     });
 
     expect(useEmailStore.getState().selectedMailbox).toBe('a');
@@ -171,12 +227,13 @@ describe('a link to an own message while a team folder lists a message with the 
 
   it('a link to a conversation opens its newest message in the own account', async () => {
     client.getThreadEmails = vi.fn(async () => [{ ...ownMessage }]);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
     await screen.findByText('message list', {}, { timeout: 5000 });
 
     await act(async () => {
       openMailLink({ kind: 'thread', id: 'c' }, undefined, () => {});
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await vi.advanceTimersByTimeAsync(50);
     });
 
     const calls = getEmail.mock.calls.filter(([id]) => id === 'eaaaaab');
@@ -187,12 +244,13 @@ describe('a link to an own message while a team folder lists a message with the 
 
   it('in the Pro shell, the message tab names the login, so it reads the own message', async () => {
     const before = useProTabStore.getState().tabs.length;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<EmbeddedContext.Provider value><MailApp /></EmbeddedContext.Provider>);
     await screen.findByText('message list', {}, { timeout: 5000 });
 
     await act(async () => {
       openMailLink({ kind: 'message', id: 'eaaaaab' }, undefined, () => {});
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await vi.advanceTimersByTimeAsync(50);
     });
 
     const tabs = useProTabStore.getState().tabs;

@@ -108,6 +108,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -115,10 +116,11 @@ afterEach(() => {
 describe('the mail page around the reader\'s Next and Previous', () => {
   it('draws nothing when the list\'s rows change but both still exist', async () => {
     let pageCommits = 0;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<Profiler id="mail" onRender={() => { pageCommits++; }}><MailApp /></Profiler>);
     await screen.findByText('reading open', {}, { timeout: 5000 });
     // Let the mount settle (late effects, the folder list).
-    await new Promise((r) => setTimeout(r, 300));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(viewer.next).toBeTypeOf('function');
     expect(viewer.prev).toBeTypeOf('function');
     const before = { pageCommits, viewer: viewer.renders };
@@ -136,9 +138,10 @@ describe('the mail page around the reader\'s Next and Previous', () => {
   });
 
   it('draws again when Next goes away', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
     await screen.findByText('reading open', {}, { timeout: 5000 });
-    await new Promise((r) => setTimeout(r, 300));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(viewer.next).toBeTypeOf('function');
 
     // A date group folds `c` away: the open message is the last row.
@@ -152,9 +155,10 @@ describe('the mail page around the reader\'s Next and Previous', () => {
     const results = [message('x', 8), message('y', 7)];
     useEmailStore.setState({ emails: results, listRows: results.map(row), listRowsEmails: results } as never);
     let pageCommits = 0;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<Profiler id="mail" onRender={() => { pageCommits++; }}><MailApp /></Profiler>);
     await screen.findByText('reading open', {}, { timeout: 5000 });
-    await new Promise((r) => setTimeout(r, 300));
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(viewer.next).toBeUndefined();
     const before = { pageCommits, viewer: viewer.renders };
 
