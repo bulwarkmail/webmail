@@ -21,6 +21,17 @@ import { slotSpec } from '@/lib/plugin-slot-catalog';
 export const FRAMES_AT_ONCE = 3;
 /** On a phone, where each start takes several times as long. */
 export const FRAMES_AT_ONCE_PHONE = 2;
+/**
+ * Where the browser can't move a frame without reloading it (no
+ * Element.moveBefore: Safari, Firefox before 144) no frame is kept or started
+ * ahead of need, so every open starts all of the message's frames: twice as
+ * many at once, so they are up no later than when they all started together.
+ */
+export const NO_KEEPING_FACTOR = 2;
+
+function framesKept(): boolean {
+  return typeof Element !== 'undefined' && typeof (Element.prototype as unknown as { moveBefore?: unknown }).moveBefore === 'function';
+}
 /** The next frame starts after this even when the earlier ones aren't up yet. */
 export const STEP_MS = 1500;
 /** Longest wait for an idle moment before frames start anyway. */
@@ -79,7 +90,8 @@ function watchInput(): void {
 
 function pump(): void {
   waiting.sort(byPlace);
-  const limit = pluginDeviceType(useUIStore.getState()) === 'mobile' ? FRAMES_AT_ONCE_PHONE : FRAMES_AT_ONCE;
+  const limit = (pluginDeviceType(useUIStore.getState()) === 'mobile' ? FRAMES_AT_ONCE_PHONE : FRAMES_AT_ONCE)
+    * (framesKept() ? 1 : NO_KEEPING_FACTOR);
   while (waiting.length > 0 && running < limit) {
     const job = waiting[0];
     // Background work waits for an empty queue and goes alone, and not

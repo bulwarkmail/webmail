@@ -3,8 +3,14 @@
  * the order of their places, a few at a time, so they don't hold the main
  * thread while a message body renders.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { FRAMES_AT_ONCE, queueBackgroundStart, queueFrameStart, waitingFrameStarts } from '../plugin-sandbox/frame-start-queue';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { FRAMES_AT_ONCE, NO_KEEPING_FACTOR, queueBackgroundStart, queueFrameStart, waitingFrameStarts } from '../plugin-sandbox/frame-start-queue';
+
+// A browser that keeps frames (Element.moveBefore); jsdom has none.
+type WithMove = { moveBefore?: (node: Node, child: Node | null) => void };
+const proto = Element.prototype as unknown as WithMove;
+beforeEach(() => { proto.moveBefore = function (this: Element, node: Node, child: Node | null) { this.insertBefore(node, child); }; });
+afterEach(() => { delete proto.moveBefore; });
 
 const places: HTMLElement[] = [];
 function place(): HTMLElement {
@@ -56,6 +62,18 @@ describe('starting plugin slot frames', () => {
     expect(started).toHaveLength(FRAMES_AT_ONCE);
     ups[0].resolve();
     await vi.waitFor(() => expect(started).toHaveLength(FRAMES_AT_ONCE + 1));
+  });
+
+  // Without moveBefore every open starts all of the message's frames, as before the queue.
+  it(`starts ${FRAMES_AT_ONCE * NO_KEEPING_FACTOR} at once where the browser can't keep frames`, async () => {
+    delete proto.moveBefore;
+    const ups = Array.from({ length: FRAMES_AT_ONCE * NO_KEEPING_FACTOR + 1 }, () => deferred());
+    const started: number[] = [];
+    ups.forEach((d, i) => cancels.push(queueFrameStart(place(), () => { started.push(i); return d.promise; })));
+    await vi.waitFor(() => expect(started).toHaveLength(FRAMES_AT_ONCE * NO_KEEPING_FACTOR));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(started).toHaveLength(FRAMES_AT_ONCE * NO_KEEPING_FACTOR);
+    for (const d of ups) d.resolve();
   });
 
   it('never starts a frame whose place went before its turn, and frees the turn of one that did', async () => {
