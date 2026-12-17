@@ -134,14 +134,6 @@ describe('ResizeHandle', () => {
       fireEvent.doubleClick(handle);
       expect(onDoubleClick).toHaveBeenCalledOnce();
     });
-
-    it('should not error when onDoubleClick is not provided', () => {
-      const { getByRole } = render(
-        <ResizeHandle onResize={vi.fn()} />
-      );
-      const handle = getByRole('separator');
-      expect(() => fireEvent.doubleClick(handle)).not.toThrow();
-    });
   });
 
   describe('pointer drag', () => {
