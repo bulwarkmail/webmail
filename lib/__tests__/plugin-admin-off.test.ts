@@ -108,6 +108,8 @@ describe('a plugin the administrator turned off', () => {
 
   it('a removed plugin still goes with its data, also the slots it offered when the runtime never loaded', async () => {
     localStorage.setItem('plugin-slot-offers:notes', '{"hash":"h","slots":[]}');
+    // The list a refresh earlier lacked it too: one list alone isn't enough (lib/plugin-gone.ts).
+    localStorage.setItem('plugin-gone-seen', JSON.stringify({ notes: Date.now() - 2 * 60_000 }));
     serve([]);
     await usePluginStore.getState().initializePlugins();
     expect(usePluginStore.getState().plugins).toEqual([]);

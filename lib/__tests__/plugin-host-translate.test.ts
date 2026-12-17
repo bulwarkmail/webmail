@@ -167,7 +167,11 @@ describe('message language in the email view', () => {
 
   it('leaves both out when the mail says nothing and has no body', () => {
     const view = emailToReadView(base as unknown as Email);
-    expect(view).not.toHaveProperty('language');
-    expect(view).not.toHaveProperty('detectedLanguage');
+    expect(view.language).toBeUndefined();
+    expect(view.detectedLanguage).toBeUndefined();
+    // What a plugin gets (the view goes to frames as JSON): neither field.
+    const posted = JSON.parse(JSON.stringify(view));
+    expect(posted).not.toHaveProperty('language');
+    expect(posted).not.toHaveProperty('detectedLanguage');
   });
 });
