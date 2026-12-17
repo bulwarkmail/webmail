@@ -1,0 +1,92 @@
+file	lines	tests	test_ms_on_ci	slow_tests(ms:name)
+lib/__tests__/import-marks-unverified.test.ts	180	8	29	
+lib/__tests__/instance-details-gates.test.ts	143	6	21	
+lib/__tests__/instance-details.test.ts	61	3	4	
+lib/__tests__/internal-jmap-url.test.ts	136	10	29	
+lib/__tests__/ios-input-zoom.test.ts	70	9	6	
+lib/__tests__/ios-viewport-heal.test.ts	103	6	144	
+lib/__tests__/jitsi-plugin.test.ts	238	15	20	
+lib/__tests__/jmap-all-calendars-failures.test.ts	114	6	56	
+lib/__tests__/jmap-archive-results.test.ts	133	14	57	
+lib/__tests__/jmap-archived-items.test.ts	133	9	64	
+lib/__tests__/jmap-blob-copy.test.ts	55	3	15	
+lib/__tests__/jmap-blob-get.test.ts	214	9	34	
+lib/__tests__/jmap-bulk-delete-results.test.ts	79	9	27	
+lib/__tests__/jmap-bulwark-metadata.test.ts	162	11	1041	1003:treats a dropped connection as unsupported and leaves the account alone afterwards
+lib/__tests__/jmap-calendar-access.test.ts	207	10	46	
+lib/__tests__/jmap-calendar-batch-failures.test.ts	170	6	31	
+lib/__tests__/jmap-calendar-capability.test.ts	98	6	18	
+lib/__tests__/jmap-calendar-default-alerts.test.ts	35	1	9	
+lib/__tests__/jmap-calendar-get-properties.test.ts	236	19	1404	1349:loads a server-expanded range with the series context of its occurrences on Stalwart 0.16
+lib/__tests__/jmap-calendar-query-range.test.ts	657	40	106	
+lib/__tests__/jmap-calendar-scheduling.test.ts	109	5	15	
+lib/__tests__/jmap-calendar-synthetic-ids.test.ts	230	8	31	
+lib/__tests__/jmap-calendar-task-progress.test.ts	200	6	23	
+lib/__tests__/jmap-calendar-tasks.test.ts	468	32	83	
+lib/__tests__/jmap-client-extensions.test.ts	838	46	85	
+lib/__tests__/jmap-client-poll-batching.test.ts	78	1	16	
+lib/__tests__/jmap-client-resilience.test.ts	1144	59	4147	1014:retries once on transient network error | 1012:throws with throwOnError when the network fails | 1008:throws on persistent network error after retry | 1008:answers null by default for a failed request, as before
+lib/__tests__/jmap-client-resume.test.ts	363	16	43	
+lib/__tests__/jmap-connections-reset.test.ts	130	5	1282	1212:a send under way fails as "may have sent", at once, and isn't sent again
+lib/__tests__/jmap-contact-client.test.ts	841	61	5067	1008:should return empty array on network error | 1005:should throw on network error when throwOnError is set | 1003:should return empty array on network error | 1002:should return null on network error | 1002:should return empty array on network error
+lib/__tests__/jmap-contacts-capability.test.ts	98	6	16	
+lib/__tests__/jmap-create-calendar-caldav.test.ts	150	5	20	
+lib/__tests__/jmap-create-mailbox-errors.test.ts	127	13	37	
+lib/__tests__/jmap-cross-account-move.test.ts	76	5	15	
+lib/__tests__/jmap-delayed-send-limit.test.ts	50	4	8	
+lib/__tests__/jmap-delete-mailbox-errors.test.ts	77	10	34	
+lib/__tests__/jmap-draft-lifecycle.test.ts	395	17	43	
+lib/__tests__/jmap-email-set-failures.test.ts	151	8	40	
+lib/__tests__/jmap-empty-mailbox.test.ts	289	12	77	
+lib/__tests__/jmap-error-reporting.test.ts	58	4	21	
+lib/__tests__/jmap-error.test.ts	60	6	9	
+lib/__tests__/jmap-file-capability.test.ts	76	4	13	
+lib/__tests__/jmap-file-share.test.ts	112	5	13	
+lib/__tests__/jmap-filenode-client.test.ts	295	14	34	
+lib/__tests__/jmap-filenode-writes.test.ts	474	26	30	
+lib/__tests__/jmap-first-touch-ordering.test.ts	142	3	31	
+lib/__tests__/jmap-get-all-calendars-caldav-dedup.test.ts	179	4	38	
+lib/__tests__/jmap-identity-client.test.ts	367	23	1039	1007:should return empty array on network error
+lib/__tests__/jmap-imip-message-id.test.ts	106	3	21	
+lib/__tests__/jmap-keyword-account.test.ts	341	34	48	
+lib/__tests__/jmap-keyword-discovery.test.ts	378	16	1041	1003:keeps what it found when a page fails, and calls the scan incomplete
+lib/__tests__/jmap-keyword-pointer.test.ts	358	20	66	
+lib/__tests__/jmap-label-headers.test.ts	72	2	12	
+lib/__tests__/jmap-list-draft-threads.test.ts	122	6	27	
+lib/__tests__/jmap-list-order.test.ts	377	16	1093	1047:lets a failed first page probe again
+lib/__tests__/jmap-list-thread-counts.test.ts	72	2	31	
+lib/__tests__/jmap-lite-credentials.test.ts	198	6	1441	
+lib/__tests__/jmap-mail-transfer.test.ts	76	5	16	
+lib/__tests__/jmap-mailbox-account.test.ts	103	4	16	
+lib/__tests__/jmap-mailbox-pagination.test.ts	235	18	26	
+lib/__tests__/jmap-mark-read-paging.test.ts	60	3	15	
+lib/__tests__/jmap-message-priority.test.ts	123	8	18	
+lib/__tests__/jmap-metadata-requests.test.ts	262	5	236	
+lib/__tests__/jmap-method-errors.test.ts	81	7	37	
+lib/__tests__/jmap-parse-email-blob.test.ts	46	3	14	
+lib/__tests__/jmap-passthrough.test.ts	126	9	16	
+lib/__tests__/jmap-phishing-report-send.test.ts	89	3	18	
+lib/__tests__/jmap-principals-paging.test.ts	215	9	28	
+lib/__tests__/jmap-recipient-mailboxes.test.ts	146	5	24	
+lib/__tests__/jmap-request-limits.test.ts	381	26	429	
+lib/__tests__/jmap-scheduled-smime-detection.test.ts	85	17	9	
+lib/__tests__/jmap-send-envelope.test.ts	227	10	55	
+lib/__tests__/jmap-send-group-account.test.ts	236	15	42	
+lib/__tests__/jmap-send-rejected-recipients.test.ts	395	21	48	
+lib/__tests__/jmap-send-sender-address.test.ts	97	4	28	
+lib/__tests__/jmap-send-threading.test.ts	559	17	43	
+lib/__tests__/jmap-session-redirect-401.test.ts	83	3	18	
+lib/__tests__/jmap-session-shape.test.ts	49	7	17	
+lib/__tests__/jmap-share-batch.test.ts	236	14	17	
+lib/__tests__/jmap-shared-account-capabilities.test.ts	156	7	32	
+lib/__tests__/jmap-sieve-deactivate.test.ts	18	1	12	
+lib/__tests__/jmap-submission-cleanup.test.ts	1524	75	2187	1004:reports a reschedule as unconfirmed when the replacement and its read-back both lost their answers | 1003:never rejects when the server is unreachable
+lib/__tests__/jmap-tasks-only-calendars.test.ts	129	6	32	
+lib/__tests__/jmap-thread-newest.test.ts	50	2	13	
+lib/__tests__/jmap-truncated-body.test.ts	197	5	1040	1009:getEmail keeps the truncated value if the refetch fails
+lib/__tests__/jmap-update-mailbox-errors.test.ts	50	12	91	
+lib/__tests__/jmap-update-mailboxes.test.ts	96	3	24	
+lib/__tests__/jmap-upload-inactivity.test.ts	213	22	35	
+lib/__tests__/jmap-vacation-capability.test.ts	43	2	14	
+lib/__tests__/keyboard.test.ts	154	14	18	
+lib/__tests__/keyword-discovery.test.ts	172	26	18	

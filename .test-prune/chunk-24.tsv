@@ -1,0 +1,108 @@
+file	lines	tests	test_ms_on_ci	slow_tests(ms:name)
+stores/__tests__/account-security-inbuxa.test.ts	158	15	80	
+stores/__tests__/account-security-inflight.test.ts	38	1	6	
+stores/__tests__/account-security-plugin-hooks.test.ts	147	6	56	
+stores/__tests__/account-security-store.test.ts	724	42	12054	2006:sets isStalwart=true when the account has the urn:stalwart:jmap capability | 2004:recognises the forbidden method error Stalwart actually sends and stays quiet | 2004:combines primary name with enabled aliases and exposes quota/roles | 2003:swallows forbidden errors (non-admins cannot read their own Account) without setting error | 2003:records non-forbidden errors | 2003:reads the name from AccountSettings when x:Account/get is forbidden for this user
+stores/__tests__/account-security-switch.test.ts	81	1	19	
+stores/__tests__/account-store-colors.test.ts	68	3	16	
+stores/__tests__/account-store-rehydrate.test.ts	97	5	13	
+stores/__tests__/account-store-root-and-mounted-server.test.ts	74	6	10	
+stores/__tests__/account-store-same-host-two-servers.test.ts	109	9	14	
+stores/__tests__/account-store-wait-connected.test.ts	69	5	11	
+stores/__tests__/apply-preferred-identity.test.ts	161	12	22	
+stores/__tests__/auth-store-account-limit.test.ts	116	4	28	
+stores/__tests__/auth-store-account-refused.test.ts	100	1	20	
+stores/__tests__/auth-store-add-account-features.test.ts	130	4	44	
+stores/__tests__/auth-store-add-account-identities.test.ts	83	2	40	
+stores/__tests__/auth-store-archive-restore.test.ts	149	6	96	
+stores/__tests__/auth-store-browser-session.test.ts	273	34	214	
+stores/__tests__/auth-store-cookies-to-clear.test.ts	79	5	1642	1401:blocks adoption while the DELETE keeps failing, and tries it first
+stores/__tests__/auth-store-desktop-handoff.test.ts	66	3	117	
+stores/__tests__/auth-store-device-wipe.test.ts	397	26	2328	1195:with mail kept here checks for a wipe before it reads the local copy
+stores/__tests__/auth-store-display-name.test.ts	115	7	42	
+stores/__tests__/auth-store-entry-points.test.ts	333	16	356	
+stores/__tests__/auth-store-expiry-saves-drafts.test.ts	78	2	1362	1305:flushes the composers before it signs out
+stores/__tests__/auth-store-keep-local.test.ts	254	17	3665	1895:keeps the data through a run of 502s from a proxy
+stores/__tests__/auth-store-lite.test.ts	622	31	546	
+stores/__tests__/auth-store-local-copy.test.ts	215	10	550	
+stores/__tests__/auth-store-login-first-data.test.ts	75	1	25	
+stores/__tests__/auth-store-login-hint.test.ts	29	2	21	
+stores/__tests__/auth-store-login-in-place-lite.test.ts	18	1	5	
+stores/__tests__/auth-store-login-precheck.test.ts	133	7	209	
+stores/__tests__/auth-store-login-session-write.test.ts	82	2	148	
+stores/__tests__/auth-store-logout-hooks.test.ts	195	16	47	
+stores/__tests__/auth-store-logout-next-not-restored.test.ts	87	1	53	
+stores/__tests__/auth-store-logout-orphan.test.ts	88	1	34	
+stores/__tests__/auth-store-logout-rate-limit.test.ts	68	1	22	
+stores/__tests__/auth-store-logout-sync.test.ts	79	1	2434	2430:after signing out of A, settings edits made in B are synced
+stores/__tests__/auth-store-logout.test.ts	291	7	92	
+stores/__tests__/auth-store-plugin-hooks.test.ts	72	4	120	
+stores/__tests__/auth-store-provider-logout.test.ts	533	24	391	
+stores/__tests__/auth-store-provider-remember-me.test.ts	76	2	30	
+stores/__tests__/auth-store-push-signout.test.ts	97	8	135	
+stores/__tests__/auth-store-reconnect-login-lost.test.ts	78	2	16	
+stores/__tests__/auth-store-redirect-after-login.test.ts	29	3	15	
+stores/__tests__/auth-store-refresh-per-account.test.ts	230	3	2154	1471:refreshes the background account's own slot and hands its client its own token
+stores/__tests__/auth-store-reload-signed-out.test.ts	72	2	29	
+stores/__tests__/auth-store-reload-totp.test.ts	82	2	16	
+stores/__tests__/auth-store-remove-viewed-account.test.ts	127	4	25	
+stores/__tests__/auth-store-restore-evict-token.test.ts	52	1	21	
+stores/__tests__/auth-store-restore-fallback-settings.test.ts	68	1	80	
+stores/__tests__/auth-store-restore-impersonated.test.ts	73	2	18	
+stores/__tests__/auth-store-restore-outage.test.ts	81	5	188	
+stores/__tests__/auth-store-restore-rate-limited.test.ts	74	1	15	
+stores/__tests__/auth-store-restore-session-too-old.test.ts	94	3	28	
+stores/__tests__/auth-store-retain-accounts.test.ts	330	22	2352	1450:keeps an expired background account mail and outbox on the device while another stays signed in
+stores/__tests__/auth-store-server-too-old.test.ts	74	5	29	
+stores/__tests__/auth-store-session-expiry-calendar-view.test.ts	118	4	143	
+stores/__tests__/auth-store-shared-session.test.ts	354	20	19494	3115:says so and signs nobody out when the cookie is refused too | 3112:comes through the locked cookie path once no main window is left | 3109:forces a renewal only when the cookie holds the refused token | 3027:restores from the cookies when no main window is open, without forcing a renewal | 3020:never evicts on a refused cookie either | 3015:never evicts: a login without "remember me" and no main window stays in the list
+stores/__tests__/auth-store-sign-in-other-tab.test.ts	123	4	35	
+stores/__tests__/auth-store-sign-in-slot-taken.test.ts	166	4	143	
+stores/__tests__/auth-store-sign-in-target-removed.test.ts	110	3	32	
+stores/__tests__/auth-store-signout-gate.test.ts	52	3	30	
+stores/__tests__/auth-store-slot-pre-check.test.ts	146	6	1035	
+stores/__tests__/auth-store-switch-connect-fails.test.ts	91	2	200	
+stores/__tests__/auth-store-switch-guard.test.ts	98	9	16	
+stores/__tests__/auth-store-switch-race.test.ts	117	2	94	
+stores/__tests__/auth-store-sync.test.ts	162	9	12	
+stores/__tests__/auth-store-token-renewal-timeout.test.ts	118	2	1311	1261:lets go of the lock after its time, and counts as an outage
+stores/__tests__/auth-store-totp-refused.test.ts	117	5	107	
+stores/__tests__/auth-store-unregistered-session.test.ts	52	2	11	
+stores/__tests__/calendar-hidden-sync.test.ts	135	4	80	
+stores/__tests__/calendar-notification-store.test.ts	68	8	9	
+stores/__tests__/calendar-selection-after-fetch.test.ts	245	18	28	
+stores/__tests__/calendar-store-account-reload.test.ts	122	6	21	
+stores/__tests__/calendar-store-create-recurring-event.test.ts	83	2	16	
+stores/__tests__/calendar-store-delegate-rsvp.test.ts	98	4	10	
+stores/__tests__/calendar-store-event-hooks.test.ts	414	25	35	
+stores/__tests__/calendar-store-namespacing.test.ts	94	9	10	
+stores/__tests__/calendar-store-offline-occurrence.test.ts	248	10	148	
+stores/__tests__/calendar-store-shared-create.test.ts	100	5	17	
+stores/__tests__/calendar-store-shared-update.test.ts	49	1	13	
+stores/__tests__/calendar-store-sort-order.test.ts	150	8	16	
+stores/__tests__/calendar-store-synthetic-ids.test.ts	1147	72	79	
+stores/__tests__/calendar-store-tabs.test.ts	67	4	11	
+stores/__tests__/calendar-store-task-kinds.test.ts	143	8	13	
+stores/__tests__/calendar-store-view-hooks.test.ts	156	8	45	
+stores/__tests__/calendar-subscription-owner.test.ts	91	5	28	
+stores/__tests__/calendar-subscription-refresh-tabs.test.ts	50	2	10	
+stores/__tests__/calendar-subscription-refresh.test.ts	120	5	18	
+stores/__tests__/calendar-subscription-sync.test.ts	112	5	13	
+stores/__tests__/contact-calendar-fetch-after-switch.test.ts	123	3	13	
+stores/__tests__/contact-sort-name.test.ts	57	7	33	
+stores/__tests__/contact-store-aggregate-race.test.ts	80	3	8	
+stores/__tests__/contact-store-collected-addresses.test.ts	164	9	45	
+stores/__tests__/contact-store-group-login.test.ts	86	5	41	
+stores/__tests__/contact-store-group-stale-members.test.ts	91	4	35	
+stores/__tests__/contact-store-hooks.test.ts	395	22	85	
+stores/__tests__/contact-store-keyword-rename-login.test.ts	98	6	57	
+stores/__tests__/contact-store-merge-import.test.ts	153	9	49	
+stores/__tests__/contact-store-recent-recipients.test.ts	32	1	35	
+stores/__tests__/contact-store-related-cleanup.test.ts	159	10	54	
+stores/__tests__/contact-store-shared-sent-recipients.test.ts	181	10	54	
+stores/__tests__/contact-store.test.ts	1723	131	109	
+stores/__tests__/destroys-on-delete.test.ts	37	14	8	
+stores/__tests__/email-archive.test.ts	140	3	11	
+stores/__tests__/email-batch-namesakes.test.ts	162	7	23	
+stores/__tests__/email-selection-cross-account.test.ts	103	5	22	
+stores/__tests__/email-selection.test.ts	302	30	20	
