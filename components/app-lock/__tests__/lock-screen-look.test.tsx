@@ -11,6 +11,11 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { AccountEntry } from '@/stores/account-store';
 
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
+// The vault's real PBKDF2 at a test's cost: the screen doesn't care how many rounds a PIN takes.
+vi.mock('@/lib/app-lock/crypto', async (original) => ({
+  ...(await original<typeof import('@/lib/app-lock/crypto')>()),
+  PBKDF2_ITERATIONS: 1_000,
+}));
 
 const helloState = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/app-lock/controller', async (original) => ({
