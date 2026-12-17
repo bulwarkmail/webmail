@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
-import { pluginAvatarFor } from '../avatar-resolve';
+import { avatarHandlersChanged, pluginAvatarFor } from '../avatar-resolve';
 import { setKnownPlugins } from '../known-plugins';
 import { AVATARS_PREFIX } from '../host-keys';
 
@@ -46,5 +46,32 @@ describe('remembered sender pictures', () => {
     remember('acc-2');
     setKnownPlugins([gravatar], false);
     expect(pluginAvatarFor('acc-2', 'zoe@corp.example.net')).toBe(PICTURE);
+  });
+
+  // e2e gravatar/libravatar: the picture was drawn with the row after a
+  // reload, then gone for a second while the plugin restarted (stopped, its
+  // handler away), then back once it answered. The test saw it gone.
+  it('stay while their plugin restarts, and while it starts with other settings', () => {
+    remember('acc-3');
+    setKnownPlugins([gravatar], false);
+    expect(pluginAvatarFor('acc-3', 'zoe@corp.example.net')).toBe(PICTURE);
+    avatarHandlersChanged(['gravatar']);
+    // Stopped for a restart: status disabled, no handler.
+    setKnownPlugins([{ ...gravatar, status: 'disabled' }], false);
+    avatarHandlersChanged([]);
+    expect(pluginAvatarFor('acc-3', 'zoe@corp.example.net')).toBe(PICTURE);
+    setKnownPlugins([{ ...gravatar, status: 'enabled', settings: { size: 160 } }], false);
+    expect(pluginAvatarFor('acc-3', 'zoe@corp.example.net')).toBe(PICTURE);
+  });
+
+  it('go when their plugin is turned off or updated', () => {
+    remember('acc-4');
+    setKnownPlugins([gravatar], false);
+    expect(pluginAvatarFor('acc-4', 'zoe@corp.example.net')).toBe(PICTURE);
+    setKnownPlugins([{ ...gravatar, enabled: false, status: 'disabled' }], false);
+    expect(pluginAvatarFor('acc-4', 'zoe@corp.example.net')).toBeNull();
+    remember('acc-5');
+    setKnownPlugins([{ ...gravatar, version: '1.6.0' }], false);
+    expect(pluginAvatarFor('acc-5', 'zoe@corp.example.net')).toBeNull();
   });
 });
