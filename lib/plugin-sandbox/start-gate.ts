@@ -12,6 +12,8 @@
 // at once. The wait ends after MAX_WAIT_MS whatever happens, so a list that
 // never loads doesn't keep the plugins off.
 
+import { locales } from '@/i18n/routing';
+
 /** The longest the plugins wait for the mail page's content. */
 export const MAX_WAIT_MS = 10_000;
 /** Longest wait for an idle moment once the content is drawn. */
@@ -22,6 +24,18 @@ let painted = false;
 /** Drawn and idle since: nothing to wait for any more. */
 let open = false;
 const waiting: Array<() => void> = [];
+
+/**
+ * Whether `pathname` is the mail page (`/`, `/mail/…`, each also under a
+ * locale and the base path).
+ */
+export function isMailPath(pathname: string): boolean {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  const rest = base && pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
+  const parts = rest.split('/').filter(Boolean);
+  if (parts.length > 0 && (locales as readonly string[]).includes(parts[0])) parts.shift();
+  return parts.length === 0 || parts[0] === 'mail';
+}
 
 /** The mail page is on its way: the plugins wait for its list or message. */
 export function expectMailContent(): void {

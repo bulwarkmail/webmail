@@ -66,3 +66,13 @@ describe('the plugins on a page load', () => {
     expect(open).toBe(true);
   });
 });
+
+// The provider that starts the plugins after a sign-in or a reload can run
+// before the mail page's segment has mounted; it tells the gate by the route.
+describe('the mail page by its route', () => {
+  it('is the root and /mail, also under a locale', async () => {
+    const { isMailPath } = await import('@/lib/plugin-sandbox/start-gate');
+    for (const path of ['/', '/de', '/en/', '/mail/inbox', '/de/mail/inbox/abc', '/zh-TW/mail']) expect(isMailPath(path), path).toBe(true);
+    for (const path of ['/calendar', '/de/calendar', '/settings/plugins', '/login', '/de/login', '/apps/paperless', '/pro', '/de/pro']) expect(isMailPath(path), path).toBe(false);
+  });
+});
