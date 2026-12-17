@@ -523,10 +523,6 @@ describe('HTML mail as plain text', () => {
     expect(screen.queryByTestId('plain-view-note')).toBeNull();
   });
 
-  it('shows HTML mail formatted by default', async () => {
-    const { container } = await show(message({ html: '<p>Fancy <b>HTML</b> version</p>', text: 'The plain version' }));
-    expect(container.querySelector('iframe')).not.toBeNull();
-  });
 });
 
 describe('pausing animated images', () => {

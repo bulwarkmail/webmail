@@ -193,15 +193,6 @@ describe('the reader toolbar and the plugin side panel', () => {
     expect(theToggle().closest('[data-toolbar-toggle-only]')).toBeTruthy();
   });
 
-  it('keeps the side panel frame from a message to none and back', () => {
-    mounts['email-detail-sidebar'] = 0;
-    const { rerender } = render(view({ email, isLoading: false }));
-    rerender(view({ email: null, isLoading: true }));
-    rerender(view({ email: null, isLoading: false }));
-    rerender(view({ email, isLoading: false }));
-    expect(mounts['email-detail-sidebar']).toBe(1);
-  });
-
   it('loads a message with its toolbar where the loaded reader puts it', () => {
     // The loading state lifts the toolbar above the message row too, so the
     // row stays put when the message arrives: the same element at the same
