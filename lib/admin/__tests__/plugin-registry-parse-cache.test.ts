@@ -71,6 +71,22 @@ describe('the parsed plugin registry', () => {
     expect((await getPlugin('demo'))?.version).toBe('2.0.0');
   });
 
+  // Review M4: a registry that can't be read is never taken for an empty one.
+  it('serves the last good copy for a document that stops parsing, and keeps no error', async () => {
+    const { pluginDocs, getPluginRegistry, registryParseCount } = await modules();
+    await pluginDocs().put('registry.json', JSON.stringify(REGISTRY));
+    expect((await getPluginRegistry()).plugins).toHaveLength(2);
+    await pluginDocs().put('registry.json', '{"plugins": [');
+    expect((await getPluginRegistry()).plugins.map((p) => p.id)).toEqual(['demo', 'other']);
+    // Read again, not served from a cache of the failure.
+    const parsed = registryParseCount.plugins;
+    expect((await getPluginRegistry()).plugins).toHaveLength(2);
+    expect(registryParseCount.plugins).toBe(parsed + 1);
+    // Fixed: the new document is seen.
+    await pluginDocs().put('registry.json', JSON.stringify({ plugins: [ENTRY] }));
+    expect((await getPluginRegistry()).plugins.map((p) => p.id)).toEqual(['demo']);
+  });
+
   it('hands out entries a reader may change without changing the next reader\'s', async () => {
     const { pluginDocs, getPlugin, getPluginRegistry } = await modules();
     await pluginDocs().put('registry.json', JSON.stringify(REGISTRY));

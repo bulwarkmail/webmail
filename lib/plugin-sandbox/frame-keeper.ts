@@ -26,6 +26,7 @@
 // HIDDEN_DROP_MS.
 
 import { get as getActivePlugin, subscribe as subscribeRegistry } from './registry';
+import { onForgetPluginAccount } from './storage-scope';
 import type { SandboxInstance } from './host-bridge';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 
@@ -99,6 +100,10 @@ function watch(): void {
       if (!active || active.failed || active.bundleHash !== kept.bundleHash) drop(kept);
     }
   });
+  // A sign-out (of one account or all) or a wipe: no frame that showed the
+  // account's mail waits for the next one (its realm keeps what the plugin
+  // kept in module scope).
+  onForgetPluginAccount(() => dropKeptFrames());
   document.addEventListener('visibilitychange', () => {
     if (hiddenTimer) clearTimeout(hiddenTimer);
     hiddenTimer = null;

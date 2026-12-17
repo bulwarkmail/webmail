@@ -10,6 +10,8 @@
 // stored, nothing about the message. Removed with the plugin (loader.ts
 // forgetSlotOffers).
 
+import { onForgetPluginAccount } from './storage-scope';
+
 const PREFIX = 'plugin-should-show:';
 /** Answers kept per slot and kind. */
 export const SHOULD_SHOW_HISTORY = 3;
@@ -85,6 +87,8 @@ export function forgetShouldShow(pluginId: string): void {
 /** Messages remembered per page load, the least recently used going first. */
 export const SHOULD_SHOW_MESSAGES = 1000;
 const byMessage = new Map<string, boolean>();
+// Message ids are the account's: gone at sign-out and with a wipe.
+onForgetPluginAccount(() => byMessage.clear());
 
 const messageKey = (pluginId: string, hash: string, slot: string, kind: string, messageId: string) =>
   `${pluginId}\0${hash}\0${slot}\0${kind}\0${messageId}`;
