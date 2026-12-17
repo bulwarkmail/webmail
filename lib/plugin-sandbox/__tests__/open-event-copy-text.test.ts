@@ -7,7 +7,7 @@ vi.mock('@/stores/toast-store', () => ({ toast }));
 import { dispatchApiCall } from '../host-api';
 import { onOpenEvent, resetOpenEvent } from '../open-event';
 import { onPageNavigation } from '../page-navigation';
-import { noteUserAction, resetUserActions } from '../user-actions';
+import { ACTION_REPORT_GRACE_MS, noteUserAction, resetUserActions } from '../user-actions';
 
 function plugin(id: string, permissions: string[]): InstalledPlugin {
   return {
@@ -114,8 +114,16 @@ describe('api.ui.copyText', () => {
   });
 
   it('counts refused calls, so trying in a loop uses up the copies', async () => {
-    for (let i = 0; i < 20; i++) {
-      await expect(dispatchApiCall(plugin('tz6', []), 'ui.copyText', ['x'])).rejects.toThrow(/clicks or types/);
+    // Each refusal first waits ACTION_REPORT_GRACE_MS for a tap's report: 20 of them took longer than the test's limit.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      for (let i = 0; i < 20; i++) {
+        const refused = expect(dispatchApiCall(plugin('tz6', []), 'ui.copyText', ['x'])).rejects.toThrow(/clicks or types/);
+        await vi.advanceTimersByTimeAsync(ACTION_REPORT_GRACE_MS);
+        await refused;
+      }
+    } finally {
+      vi.useRealTimers();
     }
     noteUserAction('tz6');
     await expect(dispatchApiCall(plugin('tz6', []), 'ui.copyText', ['x'])).rejects.toThrow(/a minute/);
