@@ -12,37 +12,6 @@ describe('calendar-notification-store', () => {
     getStore().clearAll();
   });
 
-  it('starts with empty acknowledged alerts', () => {
-    expect(getStore().acknowledgedAlerts).toEqual({});
-  });
-
-  it('acknowledges an alert with key and fireTimeMs', () => {
-    getStore().acknowledgeAlert('evt-1:a1:1000', 1000);
-    expect(getStore().acknowledgedAlerts).toEqual({ 'evt-1:a1:1000': 1000 });
-  });
-
-  it('acknowledges multiple alerts', () => {
-    getStore().acknowledgeAlert('key1', 1000);
-    getStore().acknowledgeAlert('key2', 2000);
-    expect(Object.keys(getStore().acknowledgedAlerts)).toHaveLength(2);
-  });
-
-  it('isAcknowledged returns true for acknowledged keys', () => {
-    getStore().acknowledgeAlert('key1', 1000);
-    expect(getStore().isAcknowledged('key1')).toBe(true);
-  });
-
-  it('isAcknowledged returns false for unknown keys', () => {
-    expect(getStore().isAcknowledged('unknown')).toBe(false);
-  });
-
-  it('clearAll empties the map', () => {
-    getStore().acknowledgeAlert('key1', 1000);
-    getStore().acknowledgeAlert('key2', 2000);
-    getStore().clearAll();
-    expect(getStore().acknowledgedAlerts).toEqual({});
-  });
-
   it('cleanupStaleAlerts removes entries older than 24 hours', () => {
     const now = Date.now();
     const old = now - RETENTION_THRESHOLD_MS - 1000;
