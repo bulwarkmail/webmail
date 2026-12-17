@@ -160,6 +160,8 @@ export default [
       "examples/**",
       "integration/**",
       "scripts/a11y-guard/axe.min.js",
+      // Plugin bundles for the perf guard: CommonJS the sandbox evaluates, like data/admin/plugins.
+      "scripts/perf-guard/fixtures/plugins/**",
       "vendor/**",
     ],
   },
