@@ -15,7 +15,7 @@
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from './storage-scope';
 
-export type AccountRecordName = 'actions' | 'sidebar-rows' | 'keyword-badges' | 'reader-notices';
+export type AccountRecordName = 'actions' | 'sidebar-rows' | 'keyword-badges' | 'reader-notices' | 'slot-narrowing';
 
 function keyOf(pluginId: string, name: AccountRecordName, accountId = useAccountStore.getState().activeAccountId): string | null {
   return accountId ? hostOnlyPluginKey(pluginId, accountId, name) : null;

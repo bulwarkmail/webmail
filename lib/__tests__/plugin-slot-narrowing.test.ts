@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '../plugin-types';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
@@ -7,6 +7,8 @@ import { register, deregister, offersForSlot, subscribe } from '../plugin-sandbo
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { forgetHostKeysOf } from '../plugin-sandbox/host-keys';
 import { offersNow } from '../plugin-sandbox/slot-narrowing';
+import { clearPluginStorageForAccount } from '../plugin-sandbox/storage-scope';
+import { useAccountStore } from '@/stores/account-store';
 
 const plugin = {
   id: 'agenda', name: 'Agenda', version: '1.0.0', author: '', description: '', type: 'hook', entrypoint: 'index.js',
@@ -23,6 +25,10 @@ function activate() {
     ],
   });
 }
+
+beforeEach(() => {
+  useAccountStore.setState({ activeAccountId: 'acc-1' });
+});
 
 afterEach(() => {
   deregister('agenda');
@@ -53,6 +59,25 @@ describe('api.ui.setOfferedSlots', () => {
     expect(offersForSlot('sidebar-section')).toEqual([]);
     forgetHostKeysOf('agenda');
     expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+  });
+
+  // A choice of the account's (where calendar-agenda goes), not of the browser's.
+  it('keeps the choice per account, and drops it with the account at sign-out', async () => {
+    activate();
+    await dispatchApiCall(plugin, 'ui.setOfferedSlots', [['email-detail-sidebar']]);
+    expect(offersNow('agenda', 'sidebar-section')).toBe(false);
+    useAccountStore.setState({ activeAccountId: 'acc-2' });
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    expect(offersNow('agenda', 'sidebar-section')).toBe(false);
+    clearPluginStorageForAccount('acc-1');
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+  });
+
+  it('takes over a choice kept per browser by an older version', () => {
+    localStorage.setItem('plugin-slot-narrowing:agenda', JSON.stringify(['email-detail-sidebar']));
+    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
+    expect(localStorage.getItem('plugin-slot-narrowing:agenda')).toBeNull();
   });
 
   it('only takes away: an undeclared slot does not appear, and a name must be a slot', async () => {
