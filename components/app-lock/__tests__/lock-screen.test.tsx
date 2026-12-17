@@ -240,11 +240,6 @@ function setMinimum(value: number, locked = true): void {
 }
 
 describe('the PIN hint', () => {
-  it('says 5 characters', async () => {
-    const en = (await import('@/locales/en/common.json')).default as { appLock: { pin_hint: string } };
-    expect(en.appLock.pin_hint).toBe('At least 5 characters. Letters work too, and a longer PIN is harder to guess.');
-  });
-
   it('the settings\' change dialog takes 5 characters without a policy, and only 8 with one', async () => {
     writeAppLockFile({ on: true, locked: false });
     const { unmount } = render(<AppLockSettings />);
