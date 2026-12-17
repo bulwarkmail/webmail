@@ -9,6 +9,7 @@ import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { buttonNamed, listRows } from './folder-tab-queries';
 
 vi.mock('@/hooks/use-media-query', () => ({
   useDeviceDetection: () => ({ isMobile: false, isTablet: false, isDesktop: true }),
@@ -101,7 +102,7 @@ async function show() {
   return view;
 }
 function row(id = 'e1') {
-  const result = screen.getAllByRole('button', { name: new RegExp(`Sender ${id}`) }).find(el => el.tagName === 'DIV' && el.hasAttribute('tabindex'));
+  const result = listRows(new RegExp(`Sender ${id}`))[0];
   expect(result).toBeDefined();
   return result!;
 }
@@ -177,7 +178,7 @@ it('can retry a failure after returning to a retained hidden folder tab', async 
 it.each(['failure', 'success'])('settles %s on the owned replacement row after same-context refresh', async outcome => {
   await show(); await open();
   server.set('e1', { ...server.get('e1')!, subject: 'Refreshed subject', keywords: { $seen: false, $flagged: false } });
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
+  fireEvent.click(buttonNamed('common.refresh')); await flush();
   expect(within(row()).getByText('Refreshed subject')).toBeInTheDocument();
   // Refresh does not permit concurrent duplicate writes to this same message.
   await open(); expect(client.markAsRead).toHaveBeenCalledTimes(1);
@@ -268,7 +269,7 @@ it('keeps the Never setting and cancels a scheduled read on unmount', async () =
 });
 
 const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
-const refresh = async () => { fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush(); };
+const refresh = async () => { fireEvent.click(buttonNamed('common.refresh')); await flush(); };
 const page = () => ({ emails: clone([...server.values()]), total: 2, hasMore: false });
 
 it.each(['before', 'after'])('preserves the original delayed-read deadline when Refresh completes %s it', async completion => {
