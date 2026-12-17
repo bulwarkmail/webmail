@@ -104,8 +104,9 @@ describe('launches', () => {
   });
 
   it('a mailto that is not one does nothing', async () => {
-    await run({ type: 'mailto', url: 'mailto:' + '%'.repeat(3) });
-    expect(push).not.toHaveBeenCalledWith('/calendar');
+    await run({ type: 'mailto', url: 'https://example.org/?to=bob@example.org' });
+    expect(session.savePendingMailto).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('a webcal goes to the calendar', async () => {

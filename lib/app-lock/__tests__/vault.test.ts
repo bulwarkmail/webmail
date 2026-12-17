@@ -4,6 +4,9 @@ import { getAccountRecord, openAccountKey, rewrapAccountKey, StoreKeyLayerMissin
 import { importLockKey, keyFromPin, lockLayer, mainProof, open, PBKDF2_ITERATIONS, pinIsObvious, pinLongEnough } from '../crypto';
 import { addVaultHello, rotateVaultKey, createVault, deleteVault, FREE_FAILURES, LONGEST_WAIT_MS, openSealedDrafts, openVaultWithHello, openVaultWithPin, PinBlockedError, pinBlockedUntil, readVault, removeVaultHello, sealDraft, waitAfter, WrongPinError } from '../vault';
 
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
+
 const PIN = 'correct-pin';
 
 function hex(bytes: Uint8Array): string {
@@ -16,10 +19,12 @@ beforeEach(async () => {
 
 describe('the PIN', () => {
   it('uses PBKDF2 with at least 600,000 iterations and a random salt', async () => {
+    const { PBKDF2_ITERATIONS: appIterations } = await vi.importActual<typeof import('../crypto')>('../crypto');
+    expect(appIterations).toBeGreaterThanOrEqual(600_000);
     (await createVault(PIN)).fill(0);
     const first = await readVault();
-    expect(first?.pin.iterations).toBeGreaterThanOrEqual(600_000);
-    expect(PBKDF2_ITERATIONS).toBeGreaterThanOrEqual(600_000);
+    // The count the app sets, which this file lowers.
+    expect(first?.pin.iterations).toBe(PBKDF2_ITERATIONS);
     await deleteVault();
     (await createVault(PIN)).fill(0);
     const second = await readVault();

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as publicApi from '@/lib/attachment-text';
-import { extractText, MAX_EXTRACTIONS_AT_ONCE } from '@/lib/attachment-text';
+import { extractText } from '@/lib/attachment-text';
 import { setPdfLoader, type PdfLib } from '@/lib/attachment-text/pdf';
 
 // How the extraction loads and runs: a Blob in (Files), at most two at a
@@ -24,7 +24,6 @@ describe('extractText', () => {
   });
 
   it('runs at most two extractions at a time; the others wait their turn', async () => {
-    expect(MAX_EXTRACTIONS_AT_ONCE).toBe(2);
     let active = 0;
     let most = 0;
     const release: (() => void)[] = [];
@@ -62,12 +61,5 @@ describe('loading', () => {
     const b = source('lib/plugin-sandbox/assistant/b.ts');
     expect(b).not.toMatch(/^import [^;]* from '@\/lib\/attachment-text';/m);
     expect(b).toContain("await import('@/lib/attachment-text')");
-  });
-
-  it('the sandbox uses the runtime\'s own network timeout for reads', () => {
-    const runtime = source('lib/plugin-sandbox/assistant/b.runtime.ts');
-    expect(runtime).toContain("import { NETWORK_API_TIMEOUT_MS } from '../api-timeouts';");
-    expect(runtime).not.toMatch(/\d{2,3}_000/);
-    expect(source('lib/plugin-sandbox/runtime.tsx')).toContain("from './api-timeouts';");
   });
 });

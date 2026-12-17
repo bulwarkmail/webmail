@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setStoreForTests } from '@/lib/shared-store';
+import { setStoreForTests, StoreUnavailableError, type CollectionOptions } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
 import { separateFakeStore } from './shared-store-fake';
 
@@ -116,5 +116,35 @@ describe('the parsed plugin registry', () => {
       return JSON.stringify(doc);
     });
     expect((await getPlugin('demo'))?.enabled).toBe(false);
+  });
+});
+
+// Registry entries from old builds carry a 16-character bundle hash, which
+// is replaced by the full hash of the stored bundle (or cleared when the
+// bundle is gone). A shared-store hiccup while reading the bundle (#1066)
+// is not "the bundle is gone": clearing the hash then made clients skip the
+// integrity check and dropped the hash from the stored registry for good.
+describe('legacy short bundle hashes', () => {
+  it('keeps the hash when the bundle read hits a store outage', async () => {
+    const store = separateFakeStore(path.join(dir, 'store'));
+    const collection = store.collection.bind(store);
+    let blip = true;
+    store.collection = (name: string, options: CollectionOptions) => {
+      const docs = collection(name, options);
+      return { ...docs, get: (id: string) => (blip && id === 'demo.js' ? Promise.reject(new StoreUnavailableError('blip')) : docs.get(id)) };
+    };
+    setStoreForTests(store);
+    const { pluginDocs } = await import('../extension-store');
+    const { getPluginRegistry } = await import('../plugin-registry');
+    await pluginDocs().put('registry.json', JSON.stringify({ plugins: [{ id: 'demo', bundleHash: 'abcdef0123456789', enabled: true }] }));
+    await pluginDocs().put('demo.js', 'code()');
+
+    const registry = await getPluginRegistry();
+    expect(registry.plugins[0].bundleHash).toBe('abcdef0123456789');
+    blip = false;
+    expect(JSON.parse((await pluginDocs().get('registry.json'))!.data.toString()).plugins[0].bundleHash).toBe('abcdef0123456789');
+
+    // Once the store answers, the hash is fixed.
+    expect((await getPluginRegistry()).plugins[0].bundleHash).toMatch(/^[0-9a-f]{64}$/);
   });
 });

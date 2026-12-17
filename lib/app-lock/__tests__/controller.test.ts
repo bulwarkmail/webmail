@@ -50,8 +50,8 @@ vi.mock('../sealing-code', async (original) => {
 
 const PIN = 'correct-pin';
 
-// Setting a PIN and unlocking each run PBKDF2 at 600,000 rounds: over 5 s on a busy machine.
-vi.setConfig({ testTimeout: 30_000 });
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
 
 class FakeChannel {
   static open = new Set<FakeChannel>();
@@ -499,7 +499,7 @@ describe('a vault from before the X-Wing sealing key', () => {
     expect(localStorage.getItem('contact-storage')).toContain('Secret Person');
     const rows = await vaultStore<unknown[]>('rows', 'readonly', (store) => store.getAll(), `${VAULT_DB}-xwing`);
     expect(rows).toHaveLength(0);
-  }, 20_000);
+  });
 
   it('another window\'s unlock doesn\'t open this tab when a lock comes while it checks', async () => {
     let answer: (status: { locked: boolean; enrolled: boolean; os: string; osEnrolled: boolean }) => void = () => {};
