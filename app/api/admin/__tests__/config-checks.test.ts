@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
 
-// PATCH /api/admin/config checks `adminAccounts`: every entry names an
-// account and one of the configured mail servers.
+// What PATCH /api/admin/config checks before it stores a setting.
 
 vi.mock('@/lib/admin/session', () => ({
   requireAdminAuth: vi.fn(async () => ({ session: { sub: 'admin' } })),
@@ -23,19 +22,14 @@ const OTHER = 'https://other.example.com/jmap';
 let dir: string;
 
 beforeAll(() => {
-  dir = mkdtempSync(path.join(tmpdir(), 'bw-admin-accounts-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'bw-config-checks-'));
   vi.stubEnv('ADMIN_CONFIG_DIR', dir);
+  vi.stubEnv('THEME_FONTS', undefined);
+  vi.stubEnv('TRUSTED_AUTHSERV_IDS', undefined);
 });
 afterAll(() => {
   vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
-});
-beforeEach(async () => {
-  writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
-    jmapServerUrl: MAIL,
-    jmapServers: [{ id: 'other', label: 'Other', url: OTHER }],
-  }));
-  await configManager.load();
 });
 
 async function patch(body: Record<string, unknown>) {
@@ -48,6 +42,17 @@ async function patch(body: Record<string, unknown>) {
 }
 
 describe('saving adminAccounts', () => {
+  // PATCH /api/admin/config checks `adminAccounts`: every entry names an
+  // account and one of the configured mail servers.
+
+  beforeEach(async () => {
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
+      jmapServerUrl: MAIL,
+      jmapServers: [{ id: 'other', label: 'Other', url: OTHER }],
+    }));
+    await configManager.load();
+  });
+
   it('stores trimmed entries with the server URL as configured, without duplicates', async () => {
     const res = await patch({
       adminAccounts: [
@@ -96,5 +101,64 @@ describe('saving adminAccounts', () => {
       adminAccounts: [{ serverUrl: 'https://new.example.com', account: 'alice' }],
     });
     expect(removed.status).toBe(400);
+  });
+});
+
+describe('saving theme fonts', () => {
+  // PATCH /api/admin/config stores the fonts for themes (#1277) as the layout
+  // will use them, and refuses a font it would leave out, naming it.
+
+  beforeEach(async () => {
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({}));
+    await configManager.load();
+  });
+
+  it('stores the fonts, trimmed', async () => {
+    const res = await patch({ themeFonts: [{ family: ' Brand ', src: '/fonts/brand.woff2', weight: '400', style: '' }] });
+    expect(res.status).toBe(200);
+    expect(configManager.get('themeFonts')).toEqual([{ family: 'Brand', src: '/fonts/brand.woff2', weight: '400' }]);
+  });
+
+  it('refuses a font from another host and stores nothing', async () => {
+    const res = await patch({ themeFonts: [{ family: 'Brand', src: 'https://cdn.example.com/brand.woff2' }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('https://cdn.example.com/brand.woff2');
+    expect(configManager.get('themeFonts', [])).toEqual([]);
+  });
+
+  it('refuses a value that is not a list', async () => {
+    expect((await patch({ themeFonts: 'Brand' })).status).toBe(400);
+  });
+
+  it('stores an empty list', async () => {
+    expect((await patch({ themeFonts: [] })).status).toBe(200);
+    expect(configManager.get('themeFonts')).toEqual([]);
+  });
+});
+
+describe('saving trusted mail servers', () => {
+  // PATCH /api/admin/config refuses trusted mail servers that aren't
+  // hostnames: they are matched exactly, so a wildcard would trust nothing.
+
+  beforeEach(async () => {
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({}));
+    await configManager.load();
+  });
+
+  it('stores a list of hostnames', async () => {
+    const res = await patch({ trustedAuthservIds: 'mx.google.com, gateway.example.com' });
+    expect(res.status).toBe(200);
+    expect(configManager.get('trustedAuthservIds')).toBe('mx.google.com, gateway.example.com');
+  });
+
+  it('refuses a wildcard or anything else that is not a hostname, naming it', async () => {
+    const res = await patch({ trustedAuthservIds: 'mx.google.com, *.example.com, mail example' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('*.example.com');
+    expect(configManager.get('trustedAuthservIds', '')).toBe('');
+  });
+
+  it('refuses a value that is not a string', async () => {
+    expect((await patch({ trustedAuthservIds: ['mx.google.com'] })).status).toBe(400);
   });
 });
