@@ -106,7 +106,9 @@ function scrollerOf(el: HTMLElement): HTMLElement | null {
     const overflow = getComputedStyle(p).overflowY;
     if ((overflow === "auto" || overflow === "scroll") && p.scrollHeight > p.clientHeight) return p;
   }
-  return null;
+  // The phone reader scrolls with the page.
+  const page = document.scrollingElement as HTMLElement | null;
+  return page && page.scrollHeight > page.clientHeight ? page : null;
 }
 
 /**
