@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/locales/en/common.json';
 
@@ -26,7 +26,7 @@ vi.mock('@/lib/setup/url-token', () => ({ takeSetupTokenFromUrl: () => '' }));
 
 const { default: SetupWizardPage } = await import('../page');
 
-async function finishWizard() {
+async function finishWizard(beforeFinish?: () => void) {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <SetupWizardPage />
@@ -38,9 +38,14 @@ async function finishWizard() {
   await screen.findByText(en.setup.review.password_title);
   fireEvent.change(screen.getByLabelText(en.setup.review.new_password), { target: { value: 'correct horse battery' } });
   fireEvent.change(screen.getByLabelText(en.setup.review.confirm), { target: { value: 'correct horse battery' } });
+  beforeFinish?.();
   fireEvent.submit(screen.getByRole('button', { name: en.setup.review.finish }).closest('form')!);
-  expect(await screen.findByText(en.setup.done.title)).toBeTruthy();
+  await vi.waitFor(() => screen.getByText(en.setup.done.title));
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('setup wizard when finished', () => {
   it('stays on the finished screen', async () => {
@@ -49,8 +54,9 @@ describe('setup wizard when finished', () => {
     vi.spyOn(window, 'location', 'get').mockReturnValue({
       ...window.location, protocol: 'https:', hostname: 'mail.example.com', assign,
     } as Location);
-    await finishWizard();
-    await new Promise((r) => setTimeout(r, 1800));
+    // From Finish on, its timers run on fake time, well past the old 1.5 seconds.
+    await finishWizard(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: en.setup.done.admin_sign_in }).getAttribute('href')).toBe('/admin/login');
   });
@@ -58,6 +64,7 @@ describe('setup wizard when finished', () => {
   it('opens the dashboard directly when the finish signed the admin in', async () => {
     finishBody.current = { ok: true, signedIn: true };
     await finishWizard();
+    expect(screen.getByText(en.setup.done.title)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: en.setup.done.admin_sign_in })).toBeNull();
     expect(screen.getByRole('link', { name: en.setup.done.open_admin }).getAttribute('href')).toBe('/admin');
   });

@@ -53,6 +53,13 @@ describe('audit log', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('offers every device action in the action filter', async () => {
+    render(<LogsPage />);
+    await screen.findByText('wrong account');
+    const options = [...(screen.getByLabelText('Filter by action') as HTMLSelectElement).options].map((o) => o.value);
+    expect(options).toEqual(expect.arrayContaining(['device.wipe.request', 'device.wipe.confirm', 'device.wipe.cancel', 'device.forget']));
+  });
+
   it('cancels the old request and disables downloads while dates are reversed', async () => {
     request.mockImplementationOnce(() => new Promise<Response>(() => {}));
     render(<LogsPage />);
