@@ -1022,9 +1022,10 @@ describe('the order plugins start in', () => {
     mocks.apiFetch.mockResolvedValue({ ok: true, json: async () => ({ plugins: [server('reader'), server('rows')], themes: [] }) });
     vi.mocked(pluginStorage.codeIds).mockResolvedValue(['reader', 'rows']);
     mocks.downloadManagedBundle.mockResolvedValue('code');
-    // Their last start: 'reader' draws only a banner and listens to messages opening.
+    // Their last start: 'reader' draws only a line in the composer and listens to messages
+    // opening (a plugin that draws in the reader starts right after the list).
     const { rememberDeclaredHooks } = await import('@/lib/plugin-send-guards');
-    localStorage.setItem('plugin-slot-offers:reader', JSON.stringify({ hash: 'hash-reader', slots: [{ name: 'email-banner', order: 100, hasShouldShow: false }] }));
+    localStorage.setItem('plugin-slot-offers:reader', JSON.stringify({ hash: 'hash-reader', slots: [{ name: 'composer-below-body', order: 100, hasShouldShow: false }] }));
     rememberDeclaredHooks({ id: 'reader', version: '1.0.0' }, 'hash-reader', ['onEmailOpen']);
     localStorage.setItem('plugin-slot-offers:rows', JSON.stringify({ hash: 'hash-rows', slots: [{ name: 'sidebar-section', order: 100, hasShouldShow: false }] }));
     rememberDeclaredHooks({ id: 'rows', version: '1.0.0' }, 'hash-rows', []);
