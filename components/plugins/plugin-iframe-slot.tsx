@@ -783,7 +783,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       const drewNothing = !fill && rememberedSlotSize(pluginId, active.bundleHash, slot, sizeKindRef.current)?.height === 0;
       // A part on every page (a sidebar section) waits too: the mail list
       // comes first.
-      if (takeFocusRef.current || fill) void start();
+      // A start that fails shows its line through `started`; nothing more to do here.
+      if (takeFocusRef.current || fill) start().catch(() => {});
       else cancelStart = drewNothing ? queueBackgroundStart(start) : queueFrameStart(hostContainer, start);
     }
     return () => {
