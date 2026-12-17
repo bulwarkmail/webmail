@@ -91,6 +91,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -126,16 +127,19 @@ describe('undo send toast', () => {
 
   // compose-p2-12: once Undo is over the toast says the message went.
   it('turns into "Sent" with View before the server releases the message', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
-    sendDelayedBy(2_500);
+    sendDelayedBy(10_000);
 
     await waitFor(() => expect(undoToast()).toBeDefined());
     const id = undoToast()!.id;
-    await waitFor(() => {
-      const toast = useToastStore.getState().toasts.find((t) => t.id === id);
-      expect(toast?.title).toBe('compose_send.sent');
-      expect(toast?.action?.label).toBe('compose_send.view');
-    }, { timeout: 3000 });
+    const toastNow = () => useToastStore.getState().toasts.find((t) => t.id === id);
+    await act(async () => { await vi.advanceTimersByTimeAsync(8_000); });
+    expect(toastNow()?.title).toBe('email_viewer.sending_in');
+    // Undo ends half a second before the server lets the message go.
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_900); });
+    expect(toastNow()?.title).toBe('compose_send.sent');
+    expect(toastNow()?.action?.label).toBe('compose_send.view');
   });
 
   // compose-23: "Email scheduled for sending" with "Undo send" said neither
