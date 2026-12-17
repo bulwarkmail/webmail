@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import type { Email } from "@/lib/jmap/types";
 import { emailToReadView } from "@/lib/plugin-projection";
@@ -89,6 +89,53 @@ function usePluginReaderNotices(email: Email): readonly DrawnReaderNotice[] {
   return notices;
 }
 
+/** Within this long after the user's click or key, notices that come in may move the text (the user is still arriving). */
+export const SETTLE_AFTER_INPUT_MS = 450;
+
+let lastInput = -Infinity;
+let inputWatched = false;
+function watchInput(): void {
+  if (inputWatched || typeof document === "undefined") return;
+  inputWatched = true;
+  const note = () => { lastInput = performance.now(); };
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, note, { capture: true, passive: true });
+}
+
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+/**
+ * Notices of a message seen before come with its body. Those of a new one
+ * come when the plugins answer, which on a phone is up to two seconds later:
+ * dropped in above the text, they moved what the user was reading. Right
+ * after the click that opened the message they may still push it down (the
+ * user hasn't started reading); later the reader's scroll position moves with
+ * them, so the text stays where it is. The browser does that itself when the
+ * reader is scrolled (scroll anchoring); at the top it doesn't.
+ */
+function useKeepReadingPlace(ref: RefObject<HTMLDivElement | null>, notices: readonly unknown[]): void {
+  const height = useRef(0);
+  useEffect(() => { watchInput(); }, []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const before = height.current;
+    const now = el ? el.offsetHeight : 0;
+    height.current = now;
+    const grew = now - before;
+    if (!el || grew <= 0 || performance.now() - lastInput < SETTLE_AFTER_INPUT_MS) return;
+    const scroller = scrollerOf(el);
+    if (!scroller || scroller.scrollTop !== 0) return;
+    // Only when the notices are above what the user sees of the message.
+    if (el.getBoundingClientRect().top > scroller.getBoundingClientRect().top + scroller.clientHeight) return;
+    scroller.scrollTop = grew;
+  }, [ref, notices]);
+}
+
 /**
  * The block of plugin notices under a message's header, drawn like the
  * reader's own notice blocks. `padding` replaces the side padding.
@@ -97,10 +144,12 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
   const t = useTranslations("plugin_data_surfaces");
   const tSafety = useTranslations("plugin_safety");
   const notices = usePluginReaderNotices(email);
+  const blockRef = useRef<HTMLDivElement>(null);
+  useKeepReadingPlace(blockRef, notices);
   if (notices.length === 0) return null;
   const run = (notice: DrawnReaderNotice, actionId: string) => runReaderNoticeAction(notice, actionId, email.id, email.sourceAccountId);
   return (
-    <div className="border-b border-border bg-muted/30 isolate" data-plugin-reader-notices="" data-plugin-list-avoid="">
+    <div ref={blockRef} className="border-b border-border bg-muted/30 isolate" data-plugin-reader-notices="" data-plugin-list-avoid="">
       <div className={cn(padding, "py-1.5 flex flex-col gap-3")}>
         {notices.map((notice) => {
           const named = notice.icon ? iconForName(notice.icon) : undefined;

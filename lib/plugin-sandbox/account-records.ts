@@ -15,18 +15,22 @@
 import { useAccountStore } from '@/stores/account-store';
 import { hostOnlyPluginKey } from './storage-scope';
 
-export type AccountRecordName = 'actions' | 'sidebar-rows' | 'keyword-badges';
+export type AccountRecordName = 'actions' | 'sidebar-rows' | 'keyword-badges' | 'reader-notices';
 
-function keyOf(pluginId: string, name: AccountRecordName): string | null {
-  const accountId = useAccountStore.getState().activeAccountId;
+function keyOf(pluginId: string, name: AccountRecordName, accountId = useAccountStore.getState().activeAccountId): string | null {
   return accountId ? hostOnlyPluginKey(pluginId, accountId, name) : null;
 }
 
+/** The account signed in now, for a record kept for it later. */
+export function currentRecordAccount(): string | null {
+  return useAccountStore.getState().activeAccountId ?? null;
+}
+
 /** The record for the account signed in now, or null. `legacyKey`: where it used to be kept for everyone; removed. */
-export function readAccountRecord(pluginId: string, name: AccountRecordName, legacyKey?: string): string | null {
+export function readAccountRecord(pluginId: string, name: AccountRecordName, legacyKey?: string, accountId?: string | null): string | null {
   try {
     if (legacyKey) localStorage.removeItem(legacyKey);
-    const key = keyOf(pluginId, name);
+    const key = accountId === undefined ? keyOf(pluginId, name) : keyOf(pluginId, name, accountId);
     return key ? localStorage.getItem(key) : null;
   } catch {
     return null;
@@ -34,8 +38,8 @@ export function readAccountRecord(pluginId: string, name: AccountRecordName, leg
 }
 
 /** Keep (or with null, drop) the record for the account signed in now; nothing when nobody is. */
-export function writeAccountRecord(pluginId: string, name: AccountRecordName, value: string | null): void {
-  const key = keyOf(pluginId, name);
+export function writeAccountRecord(pluginId: string, name: AccountRecordName, value: string | null, accountId?: string | null): void {
+  const key = accountId === undefined ? keyOf(pluginId, name) : keyOf(pluginId, name, accountId);
   if (!key) return;
   try {
     if (value === null) localStorage.removeItem(key);

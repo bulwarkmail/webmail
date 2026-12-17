@@ -11,14 +11,18 @@
 //   the translation, without the host asking.
 //
 // The message shows at once; notices arrive when a plugin answers. The last
-// answer per message is kept in memory, so a message opened again paints its
-// notices at once (and the plugin's new answer then replaces them). A click
+// answer per message is kept in memory, and for the last STORED_MESSAGES
+// messages per plugin also in the account's record (account-records.ts:
+// gone at sign-out, a wipe and with the plugin; bound to the plugin's
+// bundle), so a message opened again, also after a reload, paints its
+// notices with its body (and the plugin's new answer then replaces them). A click
 // on an action reaches the plugin as onAction with surface "reader-notices".
 
 import { emailHooks } from '../plugin-hooks';
 import { preloadIcons } from '@/components/icons/named';
 import type { EmailReadView } from '../plugin-types';
-import { get as getActive, subscribe as subscribeActive } from './registry';
+import { all as allActive, get as getActive, subscribe as subscribeActive } from './registry';
+import { currentRecordAccount, readAccountRecord, writeAccountRecord } from './account-records';
 import { pluginHasPermission } from './permissions';
 import { runPluginAction } from './actions';
 import { surfaceIcon, surfaceId, surfaceText, surfaceTone, type PluginTone } from './surface-data';
@@ -67,6 +71,10 @@ export const MAX_NOTICE_ACTION_LABEL = 40;
 export const DISMISS_ACTION_ID = 'dismiss';
 /** Messages whose answers are kept in memory. */
 const REMEMBERED_MESSAGES = 300;
+/** Messages whose answers are kept per plugin across page loads. */
+export const STORED_MESSAGES = 100;
+/** Answers are written to storage this long after they came, together. */
+export const STORE_DELAY_MS = 1000;
 
 /**
  * Check and copy what a plugin sent. Entries of the wrong shape are left out
@@ -160,7 +168,8 @@ export function readerNoticesVersion(): number {
   return surfaceSignalVersion('reader-notices');
 }
 
-function remember(key: string, pluginId: string, notices: PluginReaderNotice[]): void {
+function remember(key: string, pluginId: string, notices: PluginReaderNotice[], keep = true): void {
+  if (keep) keepForLater(key, pluginId, notices);
   let perPlugin = answers.get(key);
   if (!perPlugin) {
     if (notices.length === 0) return;
@@ -202,6 +211,7 @@ const TONE_RANK: Record<PluginTone, number> = { danger: 0, warning: 1, success: 
 export function readerNoticesFor(key: string): readonly DrawnReaderNotice[] {
   const cached = snapshots.get(key);
   if (cached) return cached;
+  if (!answers.has(key)) restore(key);
   const perPlugin = answers.get(key);
   let out: DrawnReaderNotice[] = [];
   if (perPlugin) {
@@ -276,6 +286,10 @@ export function runReaderNoticeAction(notice: DrawnReaderNotice, actionId: strin
 // keys name JMAP accounts, not logins, so every account's go: the plugins
 // are asked again when a message is opened.
 onForgetPluginAccount(() => {
+  storedCache.clear();
+  pendingStore.clear();
+  restored.clear();
+  if (storeTimer) { clearTimeout(storeTimer); storeTimer = null; }
   if (answers.size === 0 && dismissed.size === 0) return;
   answers.clear();
   dismissed.clear();
@@ -300,6 +314,95 @@ export function clearPluginReaderNotices(pluginId: string): void {
   }
 }
 
+// ─── Kept across page loads ──────────────────────────────────
+
+interface StoredNotices {
+  hash: string;
+  /** [message key, notices], oldest first. */
+  messages: Array<[string, PluginReaderNotice[]]>;
+}
+
+const normalHash = (hash: string | null | undefined) => (hash ?? '').replace(/^"|"$/g, '').trim().toLowerCase();
+/** The parsed record per account and plugin. */
+const storedCache = new Map<string, StoredNotices | null>();
+/** Answers waiting to be written: account and plugin → message key → notices, with the bundle. */
+const pendingStore = new Map<string, { account: string; pluginId: string; hash: string; messages: Map<string, PluginReaderNotice[]> }>();
+const cacheKey = (account: string, pluginId: string) => `${account} ${pluginId}`;
+let storeTimer: ReturnType<typeof setTimeout> | null = null;
+/** Messages already looked up in storage on this page load. */
+const restored = new Set<string>();
+
+function storedOf(account: string, pluginId: string, hash: string): StoredNotices | null {
+  const ck = cacheKey(account, pluginId);
+  if (!storedCache.has(ck)) {
+    let rec: StoredNotices | null = null;
+    try {
+      const raw = readAccountRecord(pluginId, 'reader-notices', undefined, account);
+      const parsed = raw ? JSON.parse(raw) as Partial<StoredNotices> : null;
+      if (parsed && typeof parsed.hash === 'string' && Array.isArray(parsed.messages)) rec = { hash: parsed.hash, messages: parsed.messages };
+    } catch {
+      rec = null;
+    }
+    storedCache.set(ck, rec);
+  }
+  const rec = storedCache.get(ck) ?? null;
+  return rec && rec.hash === hash ? rec : null;
+}
+
+function keepForLater(key: string, pluginId: string, notices: PluginReaderNotice[]): void {
+  const hash = normalHash(getActive(pluginId)?.bundleHash);
+  const account = currentRecordAccount();
+  if (!hash || !account) return;
+  const ck = cacheKey(account, pluginId);
+  let pending = pendingStore.get(ck);
+  if (!pending || pending.hash !== hash) pendingStore.set(ck, pending = { account, pluginId, hash, messages: new Map() });
+  pending.messages.set(key, notices);
+  storeTimer ??= setTimeout(flushStore, STORE_DELAY_MS);
+}
+
+function flushStore(): void {
+  storeTimer = null;
+  for (const [ck, { account, pluginId, hash, messages: fresh }] of pendingStore) {
+    const rec = storedOf(account, pluginId, hash) ?? { hash, messages: [] };
+    const messages = rec.messages.filter(([key]) => !fresh.has(key));
+    for (const [key, notices] of fresh) if (notices.length > 0) messages.push([key, notices]);
+    const next: StoredNotices = { hash, messages: messages.slice(-STORED_MESSAGES) };
+    storedCache.set(ck, next);
+    writeAccountRecord(pluginId, 'reader-notices', next.messages.length === 0 ? null : JSON.stringify(next), account);
+  }
+  pendingStore.clear();
+}
+
+/** What the running plugins said about this message on an earlier page load. */
+function restore(key: string): void {
+  if (restored.has(key)) return;
+  const account = currentRecordAccount();
+  if (!account) return;
+  restored.add(key);
+  if (restored.size > REMEMBERED_MESSAGES) restored.delete(restored.values().next().value as string);
+  for (const entry of allActive()) {
+    if (entry.failed || !pluginHasPermission(entry.plugin, 'ui:email-banner')) continue;
+    const hash = normalHash(entry.bundleHash);
+    const found = hash ? storedOf(account, entry.plugin.id, hash)?.messages.find(([k]) => k === key) : undefined;
+    if (!found) continue;
+    let notices: PluginReaderNotice[] = [];
+    try { notices = checkReaderNotices(found[1]); } catch { continue; }
+    if (notices.length === 0) continue;
+    let perPlugin = answers.get(key);
+    if (!perPlugin) {
+      watchRunning();
+      answers.set(key, perPlugin = new Map());
+    }
+    perPlugin.set(entry.plugin.id, notices);
+  }
+}
+
+/** For tests: write what waits at once. */
+export function flushStoredReaderNotices(): void {
+  if (storeTimer) clearTimeout(storeTimer);
+  flushStore();
+}
+
 let watching = false;
 /**
  * A plugin that is no longer running takes its notices with it. Subscribed
@@ -321,6 +424,10 @@ function watchRunning(): void {
 
 /** Test helper. */
 export function resetReaderNotices(): void {
+  storedCache.clear();
+  pendingStore.clear();
+  restored.clear();
+  if (storeTimer) { clearTimeout(storeTimer); storeTimer = null; }
   answers.clear();
   dismissed.clear();
   snapshots.clear();
