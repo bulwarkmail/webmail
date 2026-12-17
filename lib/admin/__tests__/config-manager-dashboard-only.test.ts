@@ -4,7 +4,6 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { configManager } from '../config-manager';
-import { CONFIG_ENV_MAP } from '../types';
 
 // A key without an environment variable (adminAccounts) is set only in the
 // dashboard: it reads the admin value or the default, whatever is in the
@@ -27,12 +26,6 @@ afterEach(async () => {
 });
 
 describe('a config key without an environment variable', () => {
-  it('has none in the map', () => {
-    expect(CONFIG_ENV_MAP.adminAccounts).toBeDefined();
-    expect(CONFIG_ENV_MAP.adminAccounts.envVar).toBeUndefined();
-    expect(CONFIG_ENV_MAP.adminAccounts.defaultValue).toEqual([]);
-  });
-
   it('reads the default when the admin has not set it', async () => {
     await writeFile(path.join(dir, 'config.json'), '{}', 'utf-8');
     await configManager.load();

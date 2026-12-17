@@ -6,7 +6,7 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 
 // The login page's background has upload slots of its own, with room for a
-// photo (5 MB); the logos keep their 2 MB limit.
+// photo (5 MB; branding-upload-routes.test.ts has the limits).
 
 vi.mock('@/lib/admin/session', () => ({
   requireAdminAuth: async () => ({ payload: { role: 'admin' } }),
@@ -63,15 +63,4 @@ describe('login background upload', () => {
     expect(configManager.get('domainBranding', [])).toEqual([{ host: 'brand.example.com', loginBackgroundLightUrl: url }]);
   });
 
-  it('refuses a background over 5 MB', async () => {
-    const res = await post('loginBackgroundLightUrl', 5 * 1024 * 1024 + 1);
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('5 MB');
-  });
-
-  it('keeps 2 MB for the logos', async () => {
-    const res = await post('loginLogoLightUrl', 4 * 1024 * 1024);
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('2 MB');
-  });
 });
