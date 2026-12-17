@@ -52,3 +52,19 @@ describe('draft view', () => {
     expect(screen.getAllByText('edit_draft')).toHaveLength(1);
   });
 });
+
+// #1903: Mountain View's toolbar greys its buttons but leaves the filled ones
+// (Edit on a draft, Send now on a scheduled message) their own colours.
+describe('filled reader buttons', () => {
+  it('marks Edit on a draft and Send now on a scheduled message as filled', () => {
+    const { unmount } = render(
+      <EmailViewer email={draft} mailboxes={mailboxes} selectedMailbox="drafts" currentMailboxRole="drafts" onEditDraft={vi.fn()} />,
+    );
+    expect(screen.getByTestId('edit-draft')).toHaveAttribute('data-filled');
+    unmount();
+
+    const scheduled = { ...draft, keywords: { $seen: true }, isScheduled: true, scheduledUndoStatus: 'pending' } as unknown as Email;
+    render(<EmailViewer email={scheduled} mailboxes={mailboxes} selectedMailbox="drafts" currentMailboxRole="drafts" />);
+    expect(screen.getByTitle('send_now')).toHaveAttribute('data-filled');
+  });
+});
