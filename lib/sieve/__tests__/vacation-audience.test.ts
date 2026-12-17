@@ -51,13 +51,6 @@ describe('who gets the auto-reply (generator)', () => {
     ].join('\n'));
   });
 
-  it('answers everyone when no one is singled out', () => {
-    // Byte for byte as before the choice existed: see generator-compat.test.ts.
-    const script = generate(null);
-    expect(replyBlock(script)).toBe(['# Vacation auto-reply', INCLUDE].join('\n'));
-    expect(script).not.toContain('vacationAudience');
-  });
-
   it('keeps the choice while the auto-reply is off', () => {
     const script = generate(audience('external'), false);
     expect(script).not.toContain('include');

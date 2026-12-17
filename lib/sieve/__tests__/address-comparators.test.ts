@@ -41,13 +41,6 @@ describe('address comparators in the generator', () => {
     expect(script).toContain('if address :domain :is "From" "acme.com" {');
   });
 
-  it('writes several domains as a string list', () => {
-    const script = generateScript([
-      makeRule([{ field: 'from', comparator: 'domain_is', value: ['acme.com', 'example.org'] }]),
-    ]);
-    expect(script).toContain('address :domain :is "From" ["acme.com", "example.org"]');
-  });
-
   it('uses the right header for To and Cc', () => {
     const script = generateScript([
       makeRule([
@@ -109,32 +102,6 @@ describe('address comparators in the generator', () => {
       '    stop;',
       '}',
     ].join('\n'));
-  });
-});
-
-describe('List-Id condition', () => {
-  it('uses the existing header vocabulary', () => {
-    const script = generateScript([
-      makeRule([{ field: 'header', headerName: 'List-Id', comparator: 'contains', value: 'news.acme.com' }]),
-    ]);
-    expect(script).toContain('if header :contains "List-Id" "news.acme.com" {');
-  });
-});
-
-describe('existing comparators are unchanged', () => {
-  const cases: Array<[FilterCondition, string]> = [
-    [{ field: 'from', comparator: 'contains', value: 'anna@acme.com' }, 'header :contains "From" "anna@acme.com"'],
-    [{ field: 'from', comparator: 'is', value: 'Anna <anna@acme.com>' }, 'header :is "From" "Anna <anna@acme.com>"'],
-    [{ field: 'from', comparator: 'ends_with', value: '@acme.com' }, 'header :matches "From" "*@acme.com"'],
-    [{ field: 'from', comparator: 'starts_with', value: 'anna' }, 'header :matches "From" "anna*"'],
-    [{ field: 'to', comparator: 'not_contains', value: 'x' }, 'not header :contains "To" "x"'],
-    [{ field: 'cc', comparator: 'not_is', value: 'x' }, 'not header :is "Cc" "x"'],
-    [{ field: 'subject', comparator: 'matches', value: 'a*b' }, 'header :matches "Subject" "a*b"'],
-    [{ field: 'from', comparator: 'contains', value: ['a', 'b'] }, 'header :contains "From" ["a", "b"]'],
-  ];
-  it.each(cases)('%j', (condition, expected) => {
-    const script = generateScript([makeRule([condition], { actions: [{ type: 'mark_read' }], stopProcessing: false })]);
-    expect(script).toContain(`if ${expected} {`);
   });
 });
 

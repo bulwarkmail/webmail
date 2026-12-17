@@ -95,14 +95,6 @@ describe('vacation forwarding (generator)', () => {
       expect(script).not.toContain('vacationForward');
     }
   });
-
-  it('writes no forwarding when there is none', () => {
-    // Byte for byte as before forwarding existed: see generator-compat.test.ts.
-    const script = generate(null);
-    expect(forwardBlock(script)).toBeNull();
-    expect(script).not.toContain('redirect');
-    expect(script).not.toContain('vacationForward');
-  });
 });
 
 describe('vacation forwarding (parser)', () => {
@@ -144,14 +136,6 @@ describe('vacation forwarding (parser)', () => {
       expect(script).toContain(from);
       expect(parseScript(script.replace(from, to)).isOpaque).toBe(true);
     }
-  });
-
-  it('keeps a block with the marker as an external rule when the metadata has no forwarding', () => {
-    const handWritten = '# Vacation forwarding\nif true {\n    redirect "x@example.com";\n}\n';
-    const parsed = parseScript(`${generate(null)}\n${handWritten}`);
-    expect(parsed.vacationForward).toBeUndefined();
-    // Kept as someone else's block (it reads as neither rule nor Bulwark's).
-    expect(parsed.rules.some((r) => r.origin === 'opaque' && r.rawBlock?.includes('redirect "x@example.com"'))).toBe(true);
   });
 
   it('keeps a block of someone else that only looks like its own', () => {

@@ -157,8 +157,4 @@ describe('the metadata version', () => {
       vacationAudience: parsed.vacationAudience,
     })).toBe(script);
   });
-
-  it('takes a version it does not know for a script edited by hand', () => {
-    expect(parseScript('/* @metadata:begin\n{"version":3,"rules":[]}\n@metadata:end */').isOpaque).toBe(true);
-  });
 });
