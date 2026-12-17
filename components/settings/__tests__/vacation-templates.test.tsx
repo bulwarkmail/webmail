@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
@@ -46,7 +46,13 @@ const initial = {
   policy: usePolicyStore.getState(),
   timeZone: useSettingsStore.getState().timeZone,
 };
+beforeEach(() => {
+  // The card's save timer and the waits below run on a clock the test moves;
+  // shouldAdvanceTime keeps waitFor and the store's promises going in between.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
 afterEach(() => {
+  vi.useRealTimers();
   useAuthStore.setState(initial.auth, true);
   useVacationStore.setState(initial.vacation, true);
   useIdentityStore.setState(initial.identity, true);
@@ -72,7 +78,7 @@ async function openCard(library: VacationTemplate[], timeZone = 'Europe/Berlin')
 }
 
 /** Long enough for a save that was due to have started. */
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 1100)));
+const settle = () => act(() => vi.advanceTimersByTimeAsync(1100));
 
 describe('out-of-office templates', () => {
   it('shows no picker when the organisation has no templates', async () => {
@@ -101,7 +107,8 @@ describe('out-of-office templates', () => {
     // ICU versions differ in commas, not in the day.
     // The text template goes into the one message editor, line by line.
     expect(editor().value).toMatch(/^<p>I am away until Monday,? 4 January 2027\.<br>Please write to bob@example\.org\.<br>Alice Example<\/p>$/);
-    await waitFor(() => expect(server.client.setVacationResponse).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await settle();
+    await waitFor(() => expect(server.client.setVacationResponse).toHaveBeenCalledTimes(1));
     const sent = server.client.setVacationResponse.mock.calls[0][0] as { subject: string; textBody: string };
     expect(sent.textBody).toMatch(/^I am away until Monday,? 4 January 2027\.\nPlease write to bob@example\.org\.\nAlice Example$/);
     expect(sent.subject).toMatch(/^Away until Monday,? 4 January 2027$/);
@@ -118,7 +125,8 @@ describe('out-of-office templates', () => {
     expect(server.client.setVacationResponse).not.toHaveBeenCalled();
     // An edit afterwards is read on the new clock.
     fireEvent.change(inputs()[0], { target: { value: '2026-12-22T09:00' } });
-    await waitFor(() => expect(server.client.setVacationResponse).toHaveBeenCalled(), { timeout: 3000 });
+    await settle();
+    await waitFor(() => expect(server.client.setVacationResponse).toHaveBeenCalled());
     expect(server.client.setVacationResponse.mock.calls[0][0]).toMatchObject({ fromDate: '2026-12-22T00:00:00.000Z', toDate: '2027-01-03T23:00:00Z' });
   });
 
