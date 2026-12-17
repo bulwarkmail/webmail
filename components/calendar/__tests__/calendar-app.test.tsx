@@ -767,21 +767,9 @@ describe('CalendarApp creating in the month view', () => {
     expect(day.closest('[role="grid"]')!.getAttribute('aria-multiselectable')).toBeNull();
   });
 
-  it('opens the day on a phone tap instead', () => {
-    media.mobile = true;
-    media.desktop = false;
-    phoneLeftOn('month');
-    setUp([], 'month');
-    renderApp();
-    const day = monthCell(/October 15, 2026/)!;
-    fireEvent.click(day);
-    expect(screen.queryByRole('dialog', { name: 'quick_create.aria_label' })).toBeNull();
-    expect(useCalendarStore.getState().viewMode).toBe('day');
-  });
-
   // The synced view is the one the user picks; a look at one day from the
   // phone's month view must not move the other devices to Day (#1953).
-  it('does not take a phone tap into a day as a view picked', () => {
+  it('opens the day on a phone tap instead, without taking it as a view picked', () => {
     media.mobile = true;
     media.desktop = false;
     phoneLeftOn('month');
@@ -789,6 +777,7 @@ describe('CalendarApp creating in the month view', () => {
     const before = readLocalSettingStamps().calendarView;
     renderApp();
     fireEvent.click(monthCell(/October 15, 2026/)!);
+    expect(screen.queryByRole('dialog', { name: 'quick_create.aria_label' })).toBeNull();
     expect(useCalendarStore.getState().viewMode).toBe('day');
     expect(readLocalSettingStamps().calendarView).toBe(before);
   });
@@ -872,20 +861,6 @@ describe('CalendarApp event menu', () => {
     fireEvent.contextMenu(screen.getAllByRole('button', { name: /Standup/ })[0], { clientX: 50, clientY: 50 });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'events.edit' }));
     expect(await screen.findByPlaceholderText('form.title_example')).toHaveValue('Standup');
-  });
-
-  it('keeps the event info popup open when opening its three-dot menu in month view', async () => {
-    renderApp();
-    const card = screen.getAllByRole('button', { name: /Standup/ })[0];
-    fireEvent.click(card);
-    const popup = await screen.findByRole('dialog', { name: 'Standup' });
-    expect(popup).toBeInTheDocument();
-
-    const moreButton = within(popup).getByRole('button', { name: 'toolbar.more' });
-    fireEvent.click(moreButton);
-
-    expect(await screen.findByRole('menuitem', { name: 'events.export_ics' })).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Standup' })).toBeInTheDocument();
   });
 
   it('keeps the event info popup open when copying title from the three-dot menu', async () => {
@@ -1267,7 +1242,8 @@ describe('a webcal link opened on an account without calendars', () => {
     router.push.mockClear();
     const app = renderApp();
     try {
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      const picker = await screen.findByRole('dialog', { name: 'select_account_title' });
+      expect(picker.querySelectorAll('[data-account-option]')).toHaveLength(2);
       expect(router.push).not.toHaveBeenCalledWith('/');
     } finally {
       app.unmount();
