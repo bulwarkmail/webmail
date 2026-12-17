@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { useState } from 'react';
 import { EmailComposer } from '../email-composer';
 import { useAuthStore } from '@/stores/auth-store';
@@ -188,6 +188,9 @@ const DRAFT = {
 
 const flushCloseTimer = () => act(() => new Promise((r) => setTimeout(r, 10)));
 
+/** Runs the autosave, two seconds after the last change, on the fake clock. */
+const autosave = () => act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+
 const requestCloseRef = { current: null } as React.MutableRefObject<((afterClose?: () => void) => void) | null>;
 
 function Host({ onSend, sessionKey = 's1' }: { onSend?: () => Promise<void>; sessionKey?: string }) {
@@ -273,6 +276,9 @@ describe('onComposerOpen / onComposerClose', () => {
 });
 
 describe('onDraftAutoSave', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('fires after the server took the draft, not when the save fails', async () => {
     const saved = vi.fn();
     emailHooks.onDraftAutoSave.register('test', saved);
@@ -284,18 +290,19 @@ describe('onDraftAutoSave', () => {
     try {
       render(<EmailComposer initialData={DRAFT} />);
       fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Lunch?' } });
-      await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
-      await act(async () => {});
+      await autosave();
+      expect(createDraft).toHaveBeenCalledTimes(1);
       expect(saved).not.toHaveBeenCalled();
 
       fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Lunch on Friday?' } });
-      await waitFor(() => expect(saved).toHaveBeenCalledTimes(1), { timeout: 4000 });
+      await autosave();
+      expect(saved).toHaveBeenCalledTimes(1);
       expect(saved).toHaveBeenCalledWith({ draftId: 'draft-7', subject: 'Lunch on Friday?' });
     } finally {
       consoleError.mockRestore();
       useAuthStore.setState({ client: null });
     }
-  }, 15_000);
+  });
 });
 
 describe('onBeforeCompose prefill', () => {
@@ -314,6 +321,9 @@ describe('onBeforeCompose prefill', () => {
 });
 
 describe('onBeforeDraftAutoSave', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
   function withClient(createDraft: ReturnType<typeof vi.fn>) {
     useAuthStore.setState({
       client: { createDraft, getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 } as never,
@@ -328,14 +338,14 @@ describe('onBeforeDraftAutoSave', () => {
     try {
       render(<EmailComposer initialData={DRAFT} />);
       fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Lunch?' } });
-      await waitFor(() => expect(before).toHaveBeenCalled(), { timeout: 4000 });
-      await act(async () => {});
+      await autosave();
 
+      expect(before).toHaveBeenCalled();
       expect(createDraft).not.toHaveBeenCalled();
     } finally {
       useAuthStore.setState({ client: null });
     }
-  }, 15_000);
+  });
 
   it('saves the draft a plugin returns', async () => {
     emailHooks.onBeforeDraftAutoSave.register('test', (draft: { subject: string }) => ({ ...draft, subject: `[x] ${draft.subject}` }));
@@ -344,11 +354,12 @@ describe('onBeforeDraftAutoSave', () => {
     try {
       render(<EmailComposer initialData={DRAFT} />);
       fireEvent.change(screen.getByTestId('composer-subject'), { target: { value: 'Lunch?' } });
-      await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
+      await autosave();
 
+      expect(createDraft).toHaveBeenCalledTimes(1);
       expect(createDraft.mock.calls[0][1]).toBe('[x] Lunch?');
     } finally {
       useAuthStore.setState({ client: null });
     }
-  }, 15_000);
+  });
 });
