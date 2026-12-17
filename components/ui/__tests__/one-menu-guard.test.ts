@@ -17,6 +17,7 @@ const ALLOWED: Record<string, string> = {
   'components/email/rich-text-toolbar.tsx': "the popover those pickers open in",
   'components/email/move-to-dialog.tsx': 'a folder list inside the Move dialog',
   'components/files/import-eml-dialog.tsx': 'a folder list inside the import dialog',
+  'components/plugins/plugin-floating-menu.tsx': "a plugin frame's kit Menu, drawn by the host with the shared menu's panel, rows and keys, placed against the frame and as a sheet on phones; the items come sanitised from the frame",
 };
 
 const ROOT = path.resolve(__dirname, '../../..');
