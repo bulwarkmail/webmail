@@ -118,3 +118,33 @@ describe('plugin sections on a filters save', () => {
     expect(out).toMatch(/^require \[[^\]]*"fileinto"/m);
   });
 });
+
+// The old section was already taken out for the plugin to write again; a
+// handler that threw (or timed out) put nothing back, and its rules went
+// with the save.
+describe('a running plugin whose handler fails on a save', () => {
+  beforeEach(() => {
+    setKnownPlugins([plugin('category-tabs')]);
+  });
+  afterEach(() => {
+    clearAllHooks();
+    pluginErrorTracker.resetAll();
+    setKnownPlugins([]);
+    localStorage.clear();
+  });
+
+  it('keeps its section from before', async () => {
+    filterHooks.onSieveScriptGenerate.register('category-tabs', (() => { throw new Error('boom'); }) as never);
+    const out = await applyScriptTransforms(saved(OLD, HAND_WRITTEN), null);
+    expect(out).toContain('old.example');
+    expect(out.match(/# BEGIN category-tabs/g)).toHaveLength(1);
+    expect(out).toContain('# BEGIN my-archive');
+  });
+
+  it('keeps it only once when another handler after it wrote one', async () => {
+    filterHooks.onSieveScriptGenerate.register('category-tabs', (() => { throw new Error('boom'); }) as never);
+    filterHooks.onSieveScriptGenerate.register('other', ((script: string) => splice(script, NEW)) as never);
+    const out = await applyScriptTransforms(saved(OLD), null);
+    expect(out.match(/# BEGIN category-tabs/g)).toHaveLength(1);
+  });
+});
