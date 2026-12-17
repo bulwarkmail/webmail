@@ -142,6 +142,9 @@ export abstract class SessionConnection {
    */
   protected static readonly REQUEST_TIMEOUT_MS = 30_000;
 
+  /** The pause before the one retry of a request the network dropped. */
+  static NETWORK_RETRY_DELAY_MS = 1_000;
+
   /**
    * How long an access token counts as good after the server last accepted
    * it. The keep-alive ping confirms it every 30s while the page is awake,
@@ -411,7 +414,7 @@ export abstract class SessionConnection {
       // written (a reset, a proxy dropping the response): only a request that
       // changes nothing may be replayed.
       if (!isReplaySafeRequest(init)) throw error;
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise(r => setTimeout(r, SessionConnection.NETWORK_RETRY_DELAY_MS));
       response = await this.timedFetch(url, init, headers, timeoutMs);
     }
 
