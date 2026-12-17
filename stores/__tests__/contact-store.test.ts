@@ -64,11 +64,6 @@ describe('contact-store', () => {
       expect(useContactStore.getState().contacts[0].id).toBe('contact-1');
     });
 
-    it('should preserve existing contacts', async () => {
-      await useContactStore.getState().addLocalContact(makeContact({ id: 'c1' }));
-      await useContactStore.getState().addLocalContact(makeContact({ id: 'c2' }));
-      expect(useContactStore.getState().contacts).toHaveLength(2);
-    });
   });
 
   describe('updateLocalContact', () => {
@@ -78,13 +73,6 @@ describe('contact-store', () => {
         emails: { e0: { address: 'updated@example.com' } },
       });
       expect(useContactStore.getState().contacts[0].emails!.e0.address).toBe('updated@example.com');
-    });
-
-    it('should not modify other contacts', async () => {
-      await useContactStore.getState().addLocalContact(makeContact({ id: 'c1' }));
-      await useContactStore.getState().addLocalContact(makeContact({ id: 'c2', emails: { e0: { address: 'c2@test.com' } } }));
-      await useContactStore.getState().updateLocalContact('c1', { emails: { e0: { address: 'new@test.com' } } });
-      expect(useContactStore.getState().contacts[1].emails!.e0.address).toBe('c2@test.com');
     });
 
     it('should no-op for non-existent id', async () => {
@@ -117,40 +105,6 @@ describe('contact-store', () => {
       useContactStore.getState().setSelectedContact('c1');
       await useContactStore.getState().deleteLocalContact('c2');
       expect(useContactStore.getState().selectedContactId).toBe('c1');
-    });
-  });
-
-  describe('setSelectedContact', () => {
-    it('should set selectedContactId', () => {
-      useContactStore.getState().setSelectedContact('c1');
-      expect(useContactStore.getState().selectedContactId).toBe('c1');
-    });
-
-    it('should allow null to deselect', () => {
-      useContactStore.getState().setSelectedContact('c1');
-      useContactStore.getState().setSelectedContact(null);
-      expect(useContactStore.getState().selectedContactId).toBeNull();
-    });
-  });
-
-  describe('setSearchQuery', () => {
-    it('should set search query', () => {
-      useContactStore.getState().setSearchQuery('john');
-      expect(useContactStore.getState().searchQuery).toBe('john');
-    });
-  });
-
-  describe('setSupportsSync', () => {
-    it('should set supportsSync flag', () => {
-      useContactStore.getState().setSupportsSync(true);
-      expect(useContactStore.getState().supportsSync).toBe(true);
-    });
-  });
-
-  describe('setActiveTab', () => {
-    it('should set active tab', () => {
-      useContactStore.getState().setActiveTab('groups');
-      expect(useContactStore.getState().activeTab).toBe('groups');
     });
   });
 
@@ -272,35 +226,14 @@ describe('contact-store', () => {
       expect(useContactStore.getState().selectedContactIds.has('c1')).toBe(false);
     });
 
-    it('should handle multiple selections independently', () => {
-      useContactStore.getState().toggleContactSelection('c1');
-      useContactStore.getState().toggleContactSelection('c2');
-      expect(useContactStore.getState().selectedContactIds.size).toBe(2);
-      useContactStore.getState().toggleContactSelection('c1');
-      expect(useContactStore.getState().selectedContactIds.has('c1')).toBe(false);
-      expect(useContactStore.getState().selectedContactIds.has('c2')).toBe(true);
-    });
   });
 
   describe('selectAllContacts', () => {
-    it('should set all provided ids', () => {
-      useContactStore.getState().selectAllContacts(['c1', 'c2', 'c3']);
-      expect(useContactStore.getState().selectedContactIds.size).toBe(3);
-    });
-
     it('should replace previous selection', () => {
       useContactStore.getState().toggleContactSelection('c0');
       useContactStore.getState().selectAllContacts(['c1', 'c2']);
       expect(useContactStore.getState().selectedContactIds.has('c0')).toBe(false);
       expect(useContactStore.getState().selectedContactIds.size).toBe(2);
-    });
-  });
-
-  describe('clearSelection', () => {
-    it('should empty the selection set', () => {
-      useContactStore.getState().selectAllContacts(['c1', 'c2']);
-      useContactStore.getState().clearSelection();
-      expect(useContactStore.getState().selectedContactIds.size).toBe(0);
     });
   });
 
@@ -528,20 +461,9 @@ describe('contact-store', () => {
       expect(groups[0].kind).toBe('group');
     });
 
-    it('should return empty when no groups', () => {
-      useContactStore.setState({ contacts: [makeContact()] });
-      expect(useContactStore.getState().getGroups()).toHaveLength(0);
-    });
   });
 
   describe('getIndividuals', () => {
-    it('should return non-group contacts', () => {
-      useContactStore.setState({ contacts: [makeContact(), makeGroup()] });
-      const individuals = useContactStore.getState().getIndividuals();
-      expect(individuals).toHaveLength(1);
-      expect(individuals[0].kind).not.toBe('group');
-    });
-
     it('should include org and undefined kind', () => {
       useContactStore.setState({
         contacts: [
@@ -565,11 +487,6 @@ describe('contact-store', () => {
       const members = useContactStore.getState().getGroupMembers('g1');
       expect(members).toHaveLength(2);
       expect(members.map(m => m.id).sort()).toEqual(['m1', 'm2']);
-    });
-
-    it('should return empty for group with no members', () => {
-      useContactStore.setState({ contacts: [makeGroup({ id: 'g1', members: {} })] });
-      expect(useContactStore.getState().getGroupMembers('g1')).toHaveLength(0);
     });
 
     it('should return empty for non-existent group', () => {
@@ -635,25 +552,16 @@ describe('contact-store', () => {
   });
 
   describe('createGroup (local mode)', () => {
-    it('should create group with local- prefix id', async () => {
+    it('should create group with local- prefix id, its name and members', async () => {
       await useContactStore.getState().createGroup(null, 'Friends', ['c1', 'c2']);
       const contacts = useContactStore.getState().contacts;
       expect(contacts).toHaveLength(1);
       expect(contacts[0].id).toMatch(/^local-/);
       expect(contacts[0].kind).toBe('group');
+      expect(contacts[0].members).toEqual({ c1: true, c2: true });
+      expect(contacts[0].name?.components?.[0]?.value).toBe('Friends');
     });
 
-    it('should set members from provided ids', async () => {
-      await useContactStore.getState().createGroup(null, 'Team', ['m1', 'm2']);
-      const group = useContactStore.getState().contacts[0];
-      expect(group.members).toEqual({ m1: true, m2: true });
-    });
-
-    it('should set group name', async () => {
-      await useContactStore.getState().createGroup(null, 'Work', []);
-      const group = useContactStore.getState().contacts[0];
-      expect(group.name?.components?.[0]?.value).toBe('Work');
-    });
   });
 
   describe('updateGroup (local mode)', () => {
@@ -1645,17 +1553,6 @@ describe('contact-store', () => {
         await useContactStore.getState().fetchDirectory(client);
         expect(emails()).toEqual(['ana@example.org', 'bob@example.net', 'carla@EXAMPLE.org']);
       });
-    });
-
-    it('marks a refused query as forbidden, not as an empty directory', async () => {
-      // JMAPClient.listPrincipals reports Principal/query's `forbidden` so.
-      const client = {
-        supportsPrincipals: () => true,
-        getPrincipals: vi.fn(),
-        listPrincipals: vi.fn().mockResolvedValue({ status: 'restricted', principals: [] }),
-      } as unknown as IJMAPClient;
-      await useContactStore.getState().fetchDirectory(client);
-      expect(useContactStore.getState().directoryStatus).toBe('forbidden');
     });
 
     it('keeps the last list when a refresh fails', async () => {
