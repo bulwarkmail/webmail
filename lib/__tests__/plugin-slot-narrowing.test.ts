@@ -74,10 +74,10 @@ describe('api.ui.setOfferedSlots', () => {
     expect(offersNow('agenda', 'sidebar-section')).toBe(true);
   });
 
-  it('takes over a choice kept per browser by an older version', () => {
-    localStorage.setItem('plugin-slot-narrowing:agenda', JSON.stringify(['email-detail-sidebar']));
-    expect(offersNow('agenda', 'sidebar-section')).toBe(true);
-    expect(localStorage.getItem('plugin-slot-narrowing:agenda')).toBeNull();
+  it('drops a choice an older version kept for the whole browser', () => {
+    localStorage.setItem('plugin-slot-narrowing:older', JSON.stringify(['email-detail-sidebar']));
+    expect(offersNow('older', 'sidebar-section')).toBe(true);
+    expect(localStorage.getItem('plugin-slot-narrowing:older')).toBeNull();
   });
 
   it('only takes away: an undeclared slot does not appear, and a name must be a slot', async () => {
