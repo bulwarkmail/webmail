@@ -48,6 +48,16 @@ function messageIdOf(props: Record<string, unknown>): string | undefined {
   const id = (props.email as { id?: unknown } | null | undefined)?.id;
   return typeof id === 'string' ? id : undefined;
 }
+
+/**
+ * The place a shouldShow answer is remembered for: the slot, and for a slot
+ * drawn once per category (email-details-section) the category too, or the
+ * categories' answers overwrite each other and the last no hides the row the
+ * plugin said yes to.
+ */
+function answerPlaceOf(slot: string, props: Record<string, unknown>): string {
+  return 'category' in props ? `${slot}#${String(props.category ?? '')}` : slot;
+}
 import { useThemeStore } from '@/stores/theme-store';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { usePluginStore } from '@/stores/plugin-store';
@@ -472,8 +482,9 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
       .then((s) => {
         if (cancelled) return;
         answered();
-        rememberShouldShow(pluginId, active.bundleHash, slot, sizeKindRef.current, s);
-        rememberAnswerForMessage(pluginId, active.bundleHash, slot, sizeKindRef.current, messageIdOf(props), s);
+        const place = answerPlaceOf(slot, props);
+        rememberShouldShow(pluginId, active.bundleHash, place, sizeKindRef.current, s);
+        rememberAnswerForMessage(pluginId, active.bundleHash, place, sizeKindRef.current, messageIdOf(props), s);
         setShow(s);
       })
       .catch((err: unknown) => {
@@ -490,7 +501,7 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   // comes or goes after it), and the plugin is asked again behind it.
   const activeNow = getActivePlugin(pluginId);
   const knownForMessage = activeNow && !activeNow.failed && activeNow.slotOffers.some((o) => o.name === slot && o.hasShouldShow)
-    ? answerForMessage(pluginId, activeNow.bundleHash, slot, sizeKind, messageIdOf(props))
+    ? answerForMessage(pluginId, activeNow.bundleHash, answerPlaceOf(slot, props), sizeKind, messageIdOf(props))
     : undefined;
   const decided = knownForMessage ?? show;
 
@@ -504,8 +515,8 @@ function PluginIframeSlotFrame({ pluginId, slot, extraProps, fill: fillAsked = f
   const likely = useMemo(() => {
     if (decided !== null || fill) return false;
     const active = getActivePlugin(pluginId);
-    return !!active && !active.failed && likelyShown(pluginId, active.bundleHash, slot, sizeKind);
-  }, [decided, fill, pluginId, slot, sizeKind]);
+    return !!active && !active.failed && likelyShown(pluginId, active.bundleHash, answerPlaceOf(slot, props), sizeKind);
+  }, [decided, fill, pluginId, slot, sizeKind, props]);
   const mountable = decided === true || likely;
 
   // The place the frame gets from the first paint until it has drawn: the
