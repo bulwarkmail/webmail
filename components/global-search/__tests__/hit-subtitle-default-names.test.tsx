@@ -40,5 +40,7 @@ describe('global search with the server default names', () => {
   it('the previews say the same', () => {
     const { container } = render(<><SearchPreview hit={calendarHit} onOpen={vi.fn()} onClose={vi.fn()} /><SearchPreview hit={contactHit} onOpen={vi.fn()} onClose={vi.fn()} /></>);
     expect(container.textContent).not.toMatch(/Stalwart (Calendar|Address Book)/);
+    expect(container.textContent).toContain('default_calendar · Room 4');
+    expect(container.textContent).toContain('default_address_book · alice@example.org');
   });
 });

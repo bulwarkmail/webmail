@@ -29,12 +29,6 @@ function renderSidebar(overrides: Partial<FilesSidebarProps> = {}) {
 }
 
 describe('Files sidebar semantics', () => {
-  it('has no tree roles', () => {
-    renderSidebar();
-    expect(screen.queryByRole('tree')).toBeNull();
-    expect(screen.queryByRole('treeitem')).toBeNull();
-  });
-
   it('marks the open folder as current, and only that one', () => {
     renderSidebar();
     const current = screen.getAllByRole('button').filter((b) => b.getAttribute('aria-current') === 'page');

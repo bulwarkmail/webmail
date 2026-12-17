@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
@@ -207,14 +207,17 @@ describe('filter rule period (dialog)', () => {
   });
 
   it('previews, and so applies to, only mail received within the period', async () => {
+    // The editor asks for matches 500 ms after the conditions settle.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const previewMatches = vi.fn().mockResolvedValue({ items: [], total: 3, complete: true, inFolder: 1 });
     openModal({ initialRule: rule({ actions: [{ type: 'mark_read' }] }), periodsSupported: true, previewMatches, offerApplyToExisting: true });
     fireEvent.click(toggle());
     fireEvent.change(startInput(), { target: { value: '2026-10-05T08:00' } });
-    await waitFor(() => expect(previewMatches).toHaveBeenLastCalledWith(
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(previewMatches).toHaveBeenLastCalledWith(
       expect.objectContaining({ activeFrom: '2026-10-05T06:00:00.000Z', activeUntil: undefined }),
       expect.anything(),
-    ), { timeout: 3000 });
+    );
     expect(await screen.findByLabelText('apply_to')).toBeInTheDocument();
   });
 });

@@ -123,10 +123,15 @@ describe('the Files page', () => {
     const client = open();
     expect(await screen.findAllByText('notes.txt')).not.toHaveLength(0);
     NODES.push(node('f3', 'added.txt', null, 'b3', 'text/plain'));
+    // The page waits out a burst of push changes (500 ms) before it lists again.
+    vi.useFakeTimers();
     try {
       act(() => emitPushStateChange({ '@type': 'StateChange', changed: { acc: { FileNode: 's2' } } } as never, client as never, 'active'));
-      expect(await screen.findAllByText('added.txt', {}, { timeout: 3000 })).not.toHaveLength(0);
+      act(() => { vi.advanceTimersByTime(500); });
+      vi.useRealTimers();
+      expect(await screen.findAllByText('added.txt')).not.toHaveLength(0);
     } finally {
+      vi.useRealTimers();
       NODES.pop();
     }
   });
