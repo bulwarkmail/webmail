@@ -63,6 +63,7 @@ beforeAll(() => { element.scrollTo = vi.fn(); });
 afterAll(() => { delete element.scrollTo; });
 
 beforeEach(() => {
+  vi.useFakeTimers();
   useEmailStore.setState({
     selectedMailbox: 'inbox', mailboxes: [folder('inbox', 'inbox'), folder('sent', 'sent')],
     isUnifiedView: false, unifiedRole: null, selectedEmailKeys: new Set(),
@@ -76,7 +77,10 @@ beforeEach(() => {
     return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) } as DOMRect;
   });
 });
-afterEach(() => { vi.restoreAllMocks(); useEmailDrag.mockClear(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); useEmailDrag.mockClear(); });
+
+/** Lets the list's frames and tasks run, on the fake clock. */
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 function List({ emails }: { emails: Email[] }) {
   return <EmailList emails={emails} />;
@@ -85,7 +89,7 @@ function List({ emails }: { emails: Email[] }) {
 describe('rows during a folder switch', () => {
   it('stay rows of their own folder, undrawn, until the new rows come', async () => {
     const { rerender } = render(<List emails={INBOX} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     expect(screen.getByText('Sender a')).toBeInTheDocument();
     const drawn = useEmailDrag.mock.calls.length;
 
@@ -98,12 +102,13 @@ describe('rows during a folder switch', () => {
 
     // Sent's rows came: they show their recipients.
     rerender(<List emails={SENT} />);
-    expect(await screen.findByText('Recipient c')).toBeInTheDocument();
+    await wait(50);
+    expect(screen.getByText('Recipient c')).toBeInTheDocument();
   });
 
   it('a tick draws only the row ticked', async () => {
     render(<List emails={INBOX} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     const drawn = useEmailDrag.mock.calls.length;
     act(() => { useEmailStore.setState({ selectedEmailKeys: new Set(['a']) }); });
     // Row a is ticked; the list enters selection mode, so both rows change
@@ -117,7 +122,7 @@ describe('rows during a folder switch', () => {
 
   it('a new view updates the rows on screen instead of replacing them', async () => {
     const { container, rerender } = render(<List emails={INBOX} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     const firstRow = container.querySelector('[data-index="0"] [data-testid="email-list-item"]');
     expect(firstRow?.getAttribute('data-email-id')).toBe('a');
     act(() => { useEmailStore.setState({ selectedMailbox: 'sent' }); });
@@ -125,25 +130,26 @@ describe('rows during a folder switch', () => {
     const after = container.querySelector('[data-index="0"] [data-testid="email-list-item"]');
     expect(after?.getAttribute('data-email-id')).toBe('c');
     expect(after).toBe(firstRow);
-    expect(await screen.findByText('Recipient c')).toBeInTheDocument();
+    await wait(50);
+    expect(screen.getByText('Recipient c')).toBeInTheDocument();
   });
 
   it('a page loaded below leaves the rows on screen undrawn', async () => {
     // Scrolling a large folder loads page after page; each one drew every
     // row on screen again when the rows' folder object was new with it.
     const { rerender } = render(<List emails={INBOX} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    await wait(400);
     useEmailDrag.mockClear();
     const older = { ...makeEmail('y', 'inbox'), receivedAt: '2026-09-01T10:00:00Z' };
     act(() => { rerender(<List emails={[...INBOX, older]} />); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     const drawn = useEmailDrag.mock.calls.map((call) => (call as unknown as [{ email: Email }])[0].email.id);
     expect(drawn.filter((id) => id === 'a' || id === 'b')).toEqual([]);
   });
 
   it('within a view, a new message at the top leaves the other rows as they are', async () => {
     const { container, rerender } = render(<List emails={INBOX} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     const rowA = container.querySelector('[data-email-id="a"]');
     const newest = { ...makeEmail('z', 'inbox'), receivedAt: '2026-10-01T10:00:00Z' };
     rerender(<List emails={[newest, ...INBOX]} />);
@@ -156,11 +162,11 @@ describe('rows during a folder switch', () => {
     const tree = (emails: Email[]) => <Profiler id="list" onRender={() => { commits++; }}><List emails={emails} /></Profiler>;
     const { rerender } = render(tree(INBOX));
     // Past the first draw's extra rows (a frame, then a task), also on a busy machine.
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    await wait(400);
     const more = [makeEmail('d', 'sent'), makeEmail('e', 'sent'), makeEmail('f', 'sent')];
     commits = 0;
     act(() => { rerender(tree(more)); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     expect(commits).toBe(1);
   });
 
@@ -191,14 +197,14 @@ describe('rows drawn again for another folder', () => {
     useSettingsStore.setState({ density: 'regular', showPreview: true } as never);
     const withPreview = (id: string) => ({ ...makeEmail(id, 'inbox'), preview: `A preview of ${id}` });
     const { rerender, container } = render(<List emails={[withPreview('a'), withPreview('b'), withPreview('c')]} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    await wait(400);
     const tops = () => [...container.querySelectorAll<HTMLElement>('[data-index]')]
       .sort((x, y) => Number(x.dataset.index) - Number(y.dataset.index))
       .map((el) => parseFloat(el.style.top));
     expect(tops()).toEqual([0, 100, 200]);
     // Sent: no previews, so a shape the list hasn't measured yet.
     act(() => { rerender(<List emails={[makeEmail('d', 'sent'), makeEmail('e', 'sent'), makeEmail('f', 'sent')]} />); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await wait(50);
     expect(screen.getByText('Mail d')).toBeInTheDocument();
     expect(tops()).toEqual([0, 100, 200]);
   });
@@ -225,12 +231,12 @@ describe('rows drawn again for another folder', () => {
       });
       const newer = (email: Email): Email => ({ ...email, receivedAt: '2026-10-01T10:00:00Z' });
       const { rerender, container } = render(<List emails={[newer(makeEmail('a', 'inbox')), makeEmail('b', 'inbox')]} />);
-      await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+      await wait(400);
       // Sent's c takes a's row; then a list with a first and c after it.
       act(() => { rerender(<List emails={[makeEmail('c', 'sent')]} />); });
-      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      await wait(50);
       act(() => { rerender(<List emails={[newer(makeEmail('a', 'inbox')), makeEmail('c', 'sent')]} />); });
-      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      await wait(50);
 
       const rowOf = (id: string) => container.querySelector(`[data-email-id="${id}"]`)!.closest<HTMLElement>('[data-index]')!;
       expect(rowOf('a').dataset.index).toBe('0');
