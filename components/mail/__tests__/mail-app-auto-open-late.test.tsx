@@ -346,21 +346,6 @@ describe('requests on the plain paths', () => {
   });
 });
 
-describe('a message the store selects that the server no longer has', () => {
-  it('leaves the reader as a click on a gone message does, without a failure', async () => {
-    render(<MailApp />);
-    await screen.findByText('message list', {}, { timeout: 5000 });
-    await act(async () => {
-      useEmailStore.getState().selectEmail(message('gone', 'Gone', false));
-      await new Promise((r) => setTimeout(r, 30));
-    });
-    expect(useEmailStore.getState().selectedEmail).toBeNull();
-    expect(useEmailStore.getState().isLoadingEmail).toBe(false);
-    expect(screen.queryByText('reader_failed')).toBeNull();
-    expect(screen.queryByText('reader: Gone')).toBeNull();
-  });
-});
-
 describe('a body that did not come, with a client that answers as the real one', () => {
   const setOnline = (online: boolean) => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
@@ -400,6 +385,8 @@ describe('a body that did not come, with a client that answers as the real one',
       await mount();
       await storeSelects('gone');
       expect(useEmailStore.getState().selectedEmail).toBeNull();
+      expect(useEmailStore.getState().isLoadingEmail).toBe(false);
+      expect(screen.queryByText('reader: gone')).toBeNull();
       expect(screen.queryByText('reader_failed')).toBeNull();
       expect(screen.queryByText('reader_offline')).toBeNull();
     });
