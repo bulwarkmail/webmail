@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // "Sign in with SSO" on the admin sign-in page leads to the login page with
@@ -65,11 +65,14 @@ afterEach(() => {
 const startedSso = () => fetched.some((url) => url.includes('/api/auth/sso/start')) || sessionStorage.getItem('oauth_state') !== null;
 const ssoButton = () => screen.findByRole('button', { name: /sign_in_sso/ }, { timeout: 10000 });
 
-/** The page has its provider's metadata, and had time to start if it would. */
+/**
+ * The page has its provider's metadata and made up its mind: a start would
+ * have turned the button into its loading state at once.
+ */
 async function settled() {
-  await ssoButton();
-  await waitFor(() => expect(fetched.some((url) => url.includes('/api/auth/oauth/metadata'))).toBe(true), { timeout: 10000 });
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  const button = await ssoButton();
+  await act(async () => {});
+  expect(button).not.toBeDisabled();
 }
 
 describe('the login page asked to start SSO (?sso=1)', () => {
@@ -77,13 +80,13 @@ describe('the login page asked to start SSO (?sso=1)', () => {
     search.current = 'sso=1';
     render(<LoginPage />);
     await waitFor(() => expect(startedSso()).toBe(true), { timeout: 10000 });
-  }, 30_000);
+  });
 
   it('waits for the button on a plain visit (control)', async () => {
     render(<LoginPage />);
     await settled();
     expect(startedSso()).toBe(false);
-  }, 30_000);
+  });
 
   it('stays on the page when the last attempt was a moment ago, so a failed one cannot loop', async () => {
     search.current = 'sso=1';
@@ -91,12 +94,12 @@ describe('the login page asked to start SSO (?sso=1)', () => {
     render(<LoginPage />);
     await settled();
     expect(startedSso()).toBe(false);
-  }, 30_000);
+  });
 
   it('stays on the page when the provider sent the browser back with an error', async () => {
     search.current = 'sso=1&sso_error=access_denied';
     render(<LoginPage />);
     await settled();
     expect(startedSso()).toBe(false);
-  }, 30_000);
+  });
 });
