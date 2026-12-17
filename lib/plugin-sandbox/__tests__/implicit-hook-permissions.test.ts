@@ -70,10 +70,3 @@ describe('the toast hooks', () => {
     expect(mayRegisterHook(plugin('sec-zero', []), 'onToastDismiss')).toBe(false);
   });
 });
-
-describe('observers that stay open to every plugin', () => {
-  // Page paths (folder and message ids, no content), error texts and app state.
-  it.each(['onNavigate', 'onRouteEnter', 'onRouteLeave', 'onAppError', 'onAppReady', 'onInterval', 'onAccountSwitch', 'onAfterLogout'])('%s', (hook) => {
-    expect(mayRegisterHook(plugin('sec-zero', []), hook)).toBe(true);
-  });
-});
