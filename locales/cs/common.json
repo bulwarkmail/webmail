@@ -7143,6 +7143,8 @@
       "toast_removed": "Plugin {name} byl odstraněn",
       "toast_forced": "Váš správce ponechává plugin {name} zapnutý",
       "toast_approval_requested": "Plugin {name} čeká na schválení správcem",
+      "toast_approved": "Správce schválil {name}. Zapněte ho, abyste ho mohli používat.",
+      "toast_approved_turn_on": "Zapnout",
       "empty_title": "Zatím žádné pluginy",
       "empty_admin": "Váš správce zatím nepřidal žádné pluginy.",
       "empty_uploads": "Začněte instalací pluginu ze souboru ZIP.",

@@ -7155,6 +7155,8 @@
       "toast_removed": "{name} đã bị xóa",
       "toast_forced": "Quản trị viên của bạn luôn bật {name}",
       "toast_approval_requested": "{name} đang chờ quản trị viên của bạn phê duyệt",
+      "toast_approved": "Quản trị viên đã duyệt {name}. Bật lên để sử dụng.",
+      "toast_approved_turn_on": "Bật",
       "empty_title": "Chưa có plugin nào",
       "empty_admin": "Quản trị viên của bạn chưa thêm bất kỳ plugin nào.",
       "empty_uploads": "Cài đặt plugin từ tệp ZIP để bắt đầu.",

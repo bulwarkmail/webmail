@@ -7143,6 +7143,8 @@
       "toast_removed": "S'ha eliminat {name}",
       "toast_forced": "L'administrador manté {name} activat",
       "toast_approval_requested": "{name} està pendent de l'aprovació de l'administrador",
+      "toast_approved": "L'administrador ha aprovat {name}. Activa'l per fer-lo servir.",
+      "toast_approved_turn_on": "Activa",
       "empty_title": "Encara no hi ha connectors",
       "empty_admin": "L'administrador no ha afegit cap connector.",
       "empty_uploads": "Per començar, instal·leu un connector des d'un fitxer ZIP.",

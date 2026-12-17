@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} 已移除",
       "toast_forced": "管理員要求 {name} 保持開啟",
       "toast_approval_requested": "{name} 正在等待管理員核准",
+      "toast_approved": "管理員已核准 {name}。開啟即可使用。",
+      "toast_approved_turn_on": "開啟",
       "empty_title": "尚無外掛程式",
       "empty_admin": "管理員尚未新增任何外掛程式。",
       "empty_uploads": "從 ZIP 檔案安裝外掛程式即可開始使用。",

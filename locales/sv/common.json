@@ -7158,6 +7158,8 @@
       "toast_removed": "{name} togs bort",
       "toast_forced": "Din administratör håller {name} påslaget",
       "toast_approval_requested": "{name} väntar på godkännande från din administratör",
+      "toast_approved": "Din administratör har godkänt {name}. Slå på det för att använda det.",
+      "toast_approved_turn_on": "Slå på",
       "empty_title": "Inga insticksprogram än",
       "empty_admin": "Din administratör har inte lagt till några insticksprogram.",
       "empty_uploads": "Installera ett insticksprogram från en ZIP-fil för att komma igång.",

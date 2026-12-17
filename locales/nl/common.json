@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} is verwijderd",
       "toast_forced": "Je beheerder houdt {name} aan",
       "toast_approval_requested": "{name} wacht op goedkeuring door je beheerder",
+      "toast_approved": "Je beheerder heeft {name} goedgekeurd. Zet het aan om het te gebruiken.",
+      "toast_approved_turn_on": "Aanzetten",
       "empty_title": "Nog geen plug-ins",
       "empty_admin": "Je beheerder heeft geen plug-ins toegevoegd.",
       "empty_uploads": "Installeer een plug-in vanuit een ZIP-bestand om te beginnen.",

@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} è stato rimosso",
       "toast_forced": "Il tuo amministratore mantiene attivo {name}",
       "toast_approval_requested": "{name} è in attesa dell'approvazione del tuo amministratore",
+      "toast_approved": "L'amministratore ha approvato {name}. Attivalo per usarlo.",
+      "toast_approved_turn_on": "Attiva",
       "empty_title": "Ancora nessun plugin",
       "empty_admin": "Il tuo amministratore non ha aggiunto alcun plugin.",
       "empty_uploads": "Installa un plugin da un file ZIP per iniziare.",

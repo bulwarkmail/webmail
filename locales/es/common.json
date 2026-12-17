@@ -7143,6 +7143,8 @@
       "toast_removed": "Se eliminó {name}",
       "toast_forced": "Tu administrador mantiene {name} activado",
       "toast_approval_requested": "{name} está pendiente de la aprobación de tu administrador",
+      "toast_approved": "Tu administrador aprobó {name}. Actívalo para usarlo.",
+      "toast_approved_turn_on": "Activar",
       "empty_title": "Aún no hay complementos",
       "empty_admin": "Tu administrador no ha añadido ningún complemento.",
       "empty_uploads": "Instala un complemento desde un archivo ZIP para empezar.",

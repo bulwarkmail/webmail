@@ -7143,6 +7143,8 @@
       "toast_removed": "Usunięto wtyczkę {name}",
       "toast_forced": "Administrator utrzymuje wtyczkę {name} włączoną",
       "toast_approval_requested": "Wtyczka {name} czeka na zatwierdzenie przez administratora",
+      "toast_approved": "Administrator zatwierdził {name}. Włącz, aby z niego korzystać.",
+      "toast_approved_turn_on": "Włącz",
       "empty_title": "Brak wtyczek",
       "empty_admin": "Administrator nie dodał jeszcze żadnych wtyczek.",
       "empty_uploads": "Na początek zainstaluj wtyczkę z pliku ZIP.",

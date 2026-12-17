@@ -7157,6 +7157,8 @@
       "toast_removed": "{name} je odstranjen",
       "toast_forced": "Skrbnik ima {name} stalno vklopljen",
       "toast_approval_requested": "{name} čaka na odobritev skrbnika",
+      "toast_approved": "Skrbnik je odobril {name}. Vklopite ga, da ga boste lahko uporabljali.",
+      "toast_approved_turn_on": "Vklopi",
       "empty_title": "Ni še vtičnikov",
       "empty_admin": "Skrbnik ni dodal nobenega vtičnika.",
       "empty_uploads": "Za začetek namestite vtičnik iz datoteke ZIP.",

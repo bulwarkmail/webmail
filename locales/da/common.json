@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} er fjernet",
       "toast_forced": "Din administrator holder {name} slået til",
       "toast_approval_requested": "{name} venter på godkendelse fra din administrator",
+      "toast_approved": "Din administrator har godkendt {name}. Slå det til for at bruge det.",
+      "toast_approved_turn_on": "Slå til",
       "empty_title": "Ingen plugins endnu",
       "empty_admin": "Din administrator har ikke tilføjet nogen plugins.",
       "empty_uploads": "Installer et plugin fra en ZIP-fil for at komme i gang.",

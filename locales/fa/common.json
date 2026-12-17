@@ -7143,6 +7143,8 @@
       "toast_removed": "{name} حذف شد",
       "toast_forced": "مدیر سیستم {name} را روشن نگه می‌دارد",
       "toast_approval_requested": "{name} در انتظار تأیید مدیر سیستم است",
+      "toast_approved": "مدیر شما {name} را تأیید کرد. برای استفاده روشنش کنید.",
+      "toast_approved_turn_on": "روشن کردن",
       "empty_title": "هنوز افزونه‌ای وجود ندارد",
       "empty_admin": "مدیر سیستم هیچ افزونه‌ای اضافه نکرده است.",
       "empty_uploads": "برای شروع، یک افزونه را از فایل ZIP نصب کنید.",
