@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 
 /**
- * A Pro folder tab and the login it belongs to, beyond
- * pro-folder-tab-login-removed.test.tsx (same harness).
+ * A Pro folder tab and the login it belongs to.
  *
  * A folder dragged from the active login's own folders carries no login in
  * its drag payload (the sidebar writes `accountId: null` for the active
@@ -125,6 +124,25 @@ describe('a Pro folder tab and the active login', () => {
 
     expect(clientB.getEmails).not.toHaveBeenCalled();
     expect(screen.queryByText('B payroll')).toBeNull();
+  });
+
+  // Login b signed out while its tab is open and login a is active: the tab
+  // shows nothing of b's folder any more, and doesn't list a's folder with
+  // the same id in its place.
+  it('a tab of a login that is signed out shows nothing of its folder once the login is gone', async () => {
+    render(<ProFolderTabBody tabId="tab-1" data={{ accountId: b, mailboxId: 'a', title: 'Inbox' }} />);
+    await waitFor(() => expect(screen.getByText('B payroll')).toBeTruthy());
+
+    act(() => {
+      connected.delete(b);
+      useAuthStore.getState().removeAccount(b);
+    });
+
+    expect(screen.queryByText('B payroll')).toBeNull();
+    expect(screen.getByText('not_connected')).toBeTruthy();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(clientA.getEmails).not.toHaveBeenCalled();
+    expect(screen.queryByText('A private note')).toBeNull();
   });
 
   it("a tab that names a login keeps listing that login's folder when another login becomes active", async () => {
