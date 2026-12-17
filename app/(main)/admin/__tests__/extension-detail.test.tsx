@@ -117,6 +117,56 @@ describe('plugin settings with several lines', () => {
   });
 });
 
+describe('what users get from an installed plugin', () => {
+  // Decision 5 (usability 2026-11-04): an admin's plugin is on for every user
+  // by default, users may turn it off unless the admin says "always", and the
+  // page says which of the three applies.
+
+  function serve(entry: Record<string, unknown>) {
+    routes['/api/admin/plugins'] = [{
+      id: 'send-checks', name: 'Send Checks', version: '1.0.0', enabled: true, author: 'x', description: '', type: 'hook',
+      permissions: ['email:send'], ...entry,
+    }];
+  }
+
+  it('says a new install is on for everyone and users can turn it off', async () => {
+    serve({});
+    render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
+    const choice = await screen.findByRole('combobox', { name: 'For users' });
+    expect((choice as HTMLSelectElement).value).toBe('default-on');
+    expect(screen.getByText(/Every user gets it turned on\. Anyone can turn it off/)).toBeTruthy();
+    expect(screen.queryByText('Force on for everyone')).toBeNull();
+  });
+
+  it('shows a forced plugin as "always" and a default-off one as such', async () => {
+    serve({ forceEnabled: true });
+    const { unmount } = render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
+    expect(((await screen.findByRole('combobox', { name: 'For users' })) as HTMLSelectElement).value).toBe('always');
+    unmount();
+    serve({ defaultOff: true });
+    render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
+    expect(((await screen.findByRole('combobox', { name: 'For users' })) as HTMLSelectElement).value).toBe('default-off');
+  });
+
+  it('saves the choice as forceEnabled and defaultOff', async () => {
+    serve({});
+    render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
+    const choice = await screen.findByRole('combobox', { name: 'For users' });
+    fireEvent.change(choice, { target: { value: 'default-off' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saves()).toEqual([
+      expect.objectContaining({ url: '/api/admin/plugins', body: { id: 'send-checks', defaultOff: true } }),
+    ]));
+  });
+
+  it('names permissions in words, not only by id', async () => {
+    serve({});
+    render(<ExtensionDetailPage kind="plugin" id="send-checks" />);
+    // The next-intl mock returns the key.
+    expect(await screen.findByText('email_send.title')).toBeTruthy();
+  });
+});
+
 describe('the remove dialog of an installed extension', () => {
   // Removing a plugin deletes its settings and stored keys on the server. The admin's remove dialog
   // says so; a theme has neither, and its dialog says nothing of them.
