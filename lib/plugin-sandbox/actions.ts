@@ -48,7 +48,7 @@ export interface PluginAction {
   notBadge?: string;
   /**
    * Show only for an event whose meeting link starts with this address
-   * ("https://meet.jit.si/"), or that has any meeting link ("*"). On the
+   * ("https://meet.example.org/"; the plugin names its own service), or that has any meeting link ("*"). On the
    * event surfaces (calendar-event-actions, calendar-event-detail), where the
    * host checks it against the event as shown, without asking the plugin;
    * hidden elsewhere. The link is the event's meeting link field, else a
