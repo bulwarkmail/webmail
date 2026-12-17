@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, waitFor as rtlWaitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DragEvent } from 'react';
 import JSZip from 'jszip';
@@ -23,6 +23,10 @@ vi.mock('@/contexts/drag-drop-context', () => ({
 // Synthetic sessions and message bytes only. Do not mock the JMAP client: URL
 // expansion, owner scoping, Basic/Bearer authentication and blob methods are real.
 // DataTransfer is mocked; this does not verify native browser/desktop dragging.
+// The downloads, ZIP builds and drags here finish in a few milliseconds:
+// look for them that often, not every 50 ms.
+const waitFor: typeof rtlWaitFor = (callback, options) => rtlWaitFor(callback, { interval: 5, ...options });
+
 const MAIL = 'urn:ietf:params:jmap:mail';
 const server = 'https://drag.example.test';
 const authA = `Basic ${btoa('a@example.test:synthetic-password')}`;
