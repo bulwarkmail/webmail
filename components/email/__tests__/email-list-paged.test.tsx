@@ -49,25 +49,21 @@ beforeEach(() => {
 });
 
 describe('paged message list (SR-21)', () => {
-  it('shows 50 rows at a time and pages with Next and Previous', () => {
+  it('shows 50 rows at a time, pages with Next and Previous, and gives each row its place in the whole list', () => {
     render(<EmailList emails={MAILS} />);
     expect(screen.getAllByRole('row')).toHaveLength(50);
     expect(screen.getByRole('row', { name: /Mail 0,/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'pages.next' }));
-    expect(screen.getByRole('row', { name: /Mail 50,/ })).toBeTruthy();
+    // Each row knows its place in the whole list.
+    const row50 = screen.getByRole('row', { name: /Mail 50,/ });
+    expect(row50).toHaveAttribute('aria-posinset', '51');
+    expect(row50).toHaveAttribute('aria-setsize', '120');
     expect(screen.queryByRole('row', { name: /Mail 0,/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'pages.next' }));
     expect(screen.getAllByRole('row')).toHaveLength(20);
     expect(screen.getByRole('button', { name: 'pages.next' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'pages.previous' }));
     expect(screen.getByRole('row', { name: /Mail 50,/ })).toBeTruthy();
-  });
-
-  it('tells each row its place in the whole list', () => {
-    render(<EmailList emails={MAILS} />);
-    fireEvent.click(screen.getByRole('button', { name: 'pages.next' }));
-    expect(screen.getByRole('row', { name: /Mail 50,/ })).toHaveAttribute('aria-posinset', '51');
-    expect(screen.getByRole('row', { name: /Mail 50,/ })).toHaveAttribute('aria-setsize', '120');
   });
 
   it('scrolls endlessly as before without the paged option', () => {
