@@ -14,7 +14,7 @@ import {
 } from '@/lib/plugin-sandbox/reader-notices';
 import { clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { useAccountStore } from '@/stores/account-store';
-import { PluginReaderNotices } from '../plugin-reader-notices';
+import { PluginReaderNotices, SETTLE_AFTER_INPUT_MS } from '../plugin-reader-notices';
 
 vi.mock('@/stores/toast-store', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
@@ -112,12 +112,19 @@ describe('notices of a new message that come after the user started reading', ()
     return scroller;
   }
 
-  it('keep the text where it is', async () => {
+  it('keep the text where it is', () => {
     activate('parcels');
     const scroller = reader();
-    await new Promise((r) => setTimeout(r, 500));
-    act(() => { setReaderNotices('parcels', { id: 'm1' }, [{ id: 'p', title: 'Parcel on its way' }]); });
-    expect(scroller.scrollTop).toBe(60);
+    // The click that opened the message lies further back than the settling time.
+    fireEvent.pointerDown(document.body);
+    const later = performance.now() + SETTLE_AFTER_INPUT_MS + 50;
+    const now = vi.spyOn(performance, 'now').mockReturnValue(later);
+    try {
+      act(() => { setReaderNotices('parcels', { id: 'm1' }, [{ id: 'p', title: 'Parcel on its way' }]); });
+      expect(scroller.scrollTop).toBe(60);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('may still push it down right after the click that opened the message', () => {
