@@ -33,6 +33,7 @@ import { requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
 import { requestOpenEmail } from './open-email';
 import { requestOpenEvent } from './open-event';
+import { isApprovedSignInOrigin } from './connect-dialog';
 import { doCopyText } from './copy-text';
 import { doUiPrint } from './host-api-print';
 import { doUiOpenFile } from './host-api-file-viewer';
@@ -304,7 +305,9 @@ async function openExternalUrl(plugin: InstalledPlugin, args: unknown[]): Promis
   // click in a message; the plugin's own handler isn't asked again, so a
   // link check opens the link after its dialog.
   const href = parsed.toString();
-  const target = linkCheckActive(plugin.id)
+  // Except the sign-in page of the server the user has just approved for this
+  // plugin in the host's Connect dialog: asking again there only gets in the way.
+  const target = linkCheckActive(plugin.id) && !isApprovedSignInOrigin(plugin.id, parsed.origin)
     ? await resolveExternalLink({ href, target: '_blank' }, { skipPluginId: plugin.id })
     : normaliseLinkHref(href);
   // A link to an admin inline app (a chat's direct message) opens that
