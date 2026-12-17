@@ -25,10 +25,14 @@ describe('closing reminders', () => {
   it("doesn't wait for good on a shell that never answers", async () => {
     // Electron leaves getNotifications() pending for ever.
     withRegistration(() => new Promise<Notification[]>(() => {}));
-    const answer = await Promise.race([
-      closeSystemReminders(['a', 'b']).then(() => 'finished'),
-      new Promise((resolve) => setTimeout(() => resolve('hung'), 6_000)),
-    ]);
-    expect(answer).toBe('finished');
-  }, 10_000);
+    vi.useFakeTimers();
+    try {
+      let finished = false;
+      void closeSystemReminders(['a', 'b']).then(() => { finished = true; });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(finished).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
