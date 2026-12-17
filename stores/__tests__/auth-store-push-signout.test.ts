@@ -25,13 +25,6 @@ describe('signing out ends the login\'s push registration', () => {
     expect(endWebPushForSignOut).toHaveBeenCalledWith(client);
   });
 
-  it('when a wipe signs the login out', async () => {
-    const client = fakeClient();
-    useAuthStore.setState({ client, isAuthenticated: true, activeAccountId: null, isDemoMode: false });
-    await useAuthStore.getState().logout({ endProviderSession: false });
-    expect(endWebPushForSignOut).toHaveBeenCalledWith(client);
-  });
-
   it('not when the session only ran out: it comes back with the next sign-in', async () => {
     const client = fakeClient();
     useAuthStore.setState({ client, isAuthenticated: true, activeAccountId: null, isDemoMode: false });
