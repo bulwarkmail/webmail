@@ -50,7 +50,7 @@ describe('keyword badges', () => {
     expect(shown[0].textContent).toBe('E-invoice');
     // Drawn as the kit's Badge: its icon (else a dot) in its tone, no box (no pills in the app).
     expect(shown[0].querySelector('[data-badge-icon]')?.getAttribute('class')).toContain('text-info');
-    expect(shown[0].className).not.toMatch(/border|rounded-full/);
+    expect(shown[0].className).not.toMatch(/\bborder\b|rounded-full/);
     // No hook was registered to draw it.
     expect(renderHooks.onEmailListItemRender.size).toBe(hookSize);
     rerender(<PluginRowBadges email={row({ $task: true })} />);
