@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
+import { useUIStore } from '@/stores/ui-store';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 
 const plugin: InstalledPlugin = {
@@ -110,9 +111,9 @@ describe('a slot frame kept between messages', () => {
     expect(keptFrameCount()).toBe(1);
 
     const second = render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{ email: { id: 'message 2' } }} />);
-    // In its place at once, drawn once the page around it has painted (the body first).
+    // In its place at once, with the new props at once on a desktop (it stays
+    // hidden until it has drawn them, so it shows with the body).
     expect(second.container.querySelector('[data-plugin-iframe-slot]')?.contains(frame.iframe)).toBe(true);
-    expect(frame.reuse).not.toHaveBeenCalled();
     await waitFor(() => expect(frame.reuse).toHaveBeenCalledTimes(1));
     // No new frame: the kept one, in the new place, with the new message.
     expect(createSlotInstance).toHaveBeenCalledTimes(1);
@@ -121,6 +122,21 @@ describe('a slot frame kept between messages', () => {
     expect(keptFrameCount()).toBe(0);
     // And not sent the same props twice.
     expect(frame.updateProps).not.toHaveBeenCalled();
+  });
+
+  // On a phone a frame's render held the body by seconds: the props go once the page has painted.
+  it('gets the new props after the paint on a phone', async () => {
+    useUIStore.setState({ isMobile: true });
+    try {
+      const first = await shownSlot('message 1');
+      const frame = frames[0];
+      first.unmount();
+      render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{ email: { id: 'message 2' } }} />);
+      expect(frame.reuse).not.toHaveBeenCalled();
+      await waitFor(() => expect(frame.reuse).toHaveBeenCalledTimes(1));
+    } finally {
+      useUIStore.setState({ isMobile: false });
+    }
   });
 
   it('keeps the frame of a banner whose shouldShow says no for the next message', async () => {
