@@ -678,7 +678,7 @@ describe('stopped while the file is being finished', () => {
   });
 
   /** Runs a clean-up that waits up to 1.5 s for the job to stop, with that wait on fake timers. */
-  async function pastTheWait(cleanUp: () => Promise<void>) {
+  async function pastTheWait(cleanUp: () => Promise<unknown>) {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const done = cleanUp();
