@@ -6,7 +6,9 @@
   "size changes after first paint": 0,
   "banner place missing at body paint": 0,
   "open: commits": 5,
-  "open: renders": 439,
-  "folder revisit: commits": 2,
-  "folder revisit: renders": 255
+  "open: renders": 437,
+  "folder revisit: commits": 3,
+  "folder revisit: renders": 264,
+  "hooks about the message before its body is drawn": 0,
+  "message bytes to one plugin per open": 92576
 }
