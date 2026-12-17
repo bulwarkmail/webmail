@@ -14,12 +14,19 @@
 // one with a hook on the list, new mail, sending, settings and the rest.
 //
 // Within the plugins that start with the app, those with a part on every
-// page go first, a few at a time (startPlugins).
+// page go first, a few at a time (startPlugins); then those that draw in the
+// reader (a reader slot, reader notices or detail rows), so the first message
+// opened doesn't pay for their start, the ones that gave notices for the most
+// messages lately first; then the rest.
 
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { slotSpec } from '@/lib/plugin-slot-catalog';
 import { rememberedHooks } from '@/lib/plugin-send-guards';
 import { SLOT_OFFERS_PREFIX } from './host-keys';
+import { readAccountRecord } from './account-records';
+
+/** Hooks that draw in the reader: a plugin with one starts right after the list. */
+const READER_HOOKS = new Set(['onReaderNotices', 'onEmailDetailRows']);
 
 /** Slots of these areas are drawn only around a message, an event, a contact or a file. */
 const ON_DEMAND_AREAS = new Set(['reader', 'composer', 'calendar', 'contacts', 'files']);
@@ -44,19 +51,42 @@ function rememberedSlots(plugin: Pick<InstalledPlugin, 'id' | 'bundleHash'>): st
   }
 }
 
-export type StartNeed = 'page' | 'app' | 'demand';
+export type StartNeed = 'page' | 'reader' | 'app' | 'demand';
 
 /**
- * 'page': a part on every page, starts first. 'app': starts with the app.
- * 'demand': starts when a message opens or the page is idle.
+ * 'page': a part on every page, starts first. 'reader': draws in the reader,
+ * starts next. 'app': starts with the app. 'demand': starts when a message
+ * opens or the page is idle.
  */
 export function startNeed(plugin: Pick<InstalledPlugin, 'id' | 'version' | 'bundleHash'>): StartNeed {
   const slots = rememberedSlots(plugin);
   const hooks = rememberedHooks(plugin);
   if (slots === null || hooks === null) return 'app';
   if (slots.some((s) => !ON_DEMAND_AREAS.has(slotSpec(s)?.area ?? ''))) return 'page';
+  if (slots.some((s) => slotSpec(s)?.area === 'reader') || hooks.some((h) => READER_HOOKS.has(h))) return 'reader';
   if (hooks.some((h) => !h.startsWith('shortcut:') && !ON_DEMAND_HOOKS.has(h))) return 'app';
   return 'demand';
+}
+
+/**
+ * How many messages the plugin gave notices for lately, as kept for the
+ * account signed in now (reader-notices.ts), for the same bundle; 0 if none.
+ */
+export function noticeMessagesLately(plugin: Pick<InstalledPlugin, 'id' | 'bundleHash'>): number {
+  try {
+    const raw = readAccountRecord(plugin.id, 'reader-notices');
+    const rec = raw ? JSON.parse(raw) as { hash?: unknown; messages?: unknown } : null;
+    if (!rec || rec.hash !== normalHash(plugin.bundleHash) || !Array.isArray(rec.messages)) return 0;
+    return rec.messages.length;
+  } catch {
+    return 0;
+  }
+}
+
+/** The plugins that draw in the reader, the one that gave notices for the most messages lately first. */
+export function byNoticesLately<T extends Pick<InstalledPlugin, 'id' | 'bundleHash'>>(plugins: readonly T[]): T[] {
+  const count = new Map(plugins.map((p) => [p.id, noticeMessagesLately(p)]));
+  return plugins.map((p, i) => ({ p, i })).sort((a, b) => count.get(b.p.id)! - count.get(a.p.id)! || a.i - b.i).map(({ p }) => p);
 }
 
 /**

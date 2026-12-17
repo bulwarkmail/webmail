@@ -3,7 +3,9 @@
  * needed only around a message start when one opens or the page is idle.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { START_STEP_MS, startNeed, startPlugins } from '../plugin-sandbox/start-order';
+import { START_STEP_MS, byNoticesLately, startNeed, startPlugins } from '../plugin-sandbox/start-order';
+import { useAccountStore } from '@/stores/account-store';
+import { hostOnlyPluginKey } from '../plugin-sandbox/storage-scope';
 import { rememberDeclaredHooks } from '../plugin-send-guards';
 import { SLOT_OFFERS_PREFIX } from '../plugin-sandbox/host-keys';
 
@@ -26,15 +28,36 @@ describe('when a plugin starts', () => {
   });
 
   it('with the app, when it hooks into the list, new mail or sending', () => {
-    lastStart('guard', ['email-banner'], ['onBeforeEmailSend']);
-    lastStart('newmail', ['email-banner'], ['onNewEmailReceived', 'onEmailOpen']);
+    lastStart('guard', ['composer-below-body'], ['onBeforeEmailSend']);
+    lastStart('newmail', [], ['onNewEmailReceived', 'onEmailOpen']);
     expect(startNeed(plugin('guard'))).toBe('app');
     expect(startNeed(plugin('newmail'))).toBe('app');
   });
 
-  it('on demand, when it only draws around a message and listens to its opening', () => {
-    lastStart('banner', ['email-banner', 'composer-below-body', 'calendar-event-detail'], ['onEmailOpen', 'onAction', 'shortcut:go']);
+  it('on demand, when it only draws around a draft or an event and listens to a message opening', () => {
+    lastStart('banner', ['composer-below-body', 'calendar-event-detail'], ['onEmailOpen', 'onAction', 'shortcut:go']);
     expect(startNeed(plugin('banner'))).toBe('demand');
+  });
+
+  // The first message opened after a reload paid for the start of every
+  // plugin that draws in the reader: their notices came 0.6-1.7 s after the
+  // body on a phone.
+  it('right after the list when it draws in the reader', () => {
+    lastStart('slot', ['email-banner'], ['onEmailOpen']);
+    lastStart('notices', [], ['onReaderNotices']);
+    lastStart('rows', [], ['onEmailDetailRows', 'onEmailOpen']);
+    expect(startNeed(plugin('slot'))).toBe('reader');
+    expect(startNeed(plugin('notices'))).toBe('reader');
+    expect(startNeed(plugin('rows'))).toBe('reader');
+  });
+
+  it('among those, the one that gave notices for the most messages lately first', () => {
+    useAccountStore.setState({ activeAccountId: 'acc-1' });
+    const record = (id: string, count: number) => localStorage.setItem(hostOnlyPluginKey(id, 'acc-1', 'reader-notices'),
+      JSON.stringify({ hash: 'h1', messages: Array.from({ length: count }, (_, i) => [`/m${i}`, [{ id: 'n', tone: 'info', title: 't', actions: [] }]]) }));
+    record('few', 1);
+    record('many', 5);
+    expect(byNoticesLately([plugin('none'), plugin('few'), plugin('many')]).map((p) => p.id)).toEqual(['many', 'few', 'none']);
   });
 
   it('with the app again once its bundle changed', () => {

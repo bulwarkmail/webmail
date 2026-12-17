@@ -45,7 +45,7 @@ import { errorMessage } from '@/lib/error-message';
 import { forgetAllPluginHostKeys, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { confirmGone } from '@/lib/plugin-gone';
 import { markPluginStart } from '@/lib/plugin-sandbox/perf-marks';
-import { STARTS_AT_ONCE, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
+import { STARTS_AT_ONCE, byNoticesLately, startNeed, startPlugins } from '@/lib/plugin-sandbox/start-order';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 
 let pluginInitializationPromise: Promise<void> | null = null;
@@ -582,7 +582,11 @@ export const usePluginStore = create<PluginStoreState>()(
           // a message when one opens or the page is idle (start-order.ts).
           const startable = enabledPlugins.filter((_, i) => allowed[i]);
           const need = new Map(startable.map((p) => [p.id, startNeed(p)]));
-          const now = [...startable.filter((p) => need.get(p.id) === 'page'), ...startable.filter((p) => need.get(p.id) === 'app')];
+          const now = [
+            ...startable.filter((p) => need.get(p.id) === 'page'),
+            ...byNoticesLately(startable.filter((p) => need.get(p.id) === 'reader')),
+            ...startable.filter((p) => need.get(p.id) === 'app'),
+          ];
           const later = new Set(startable.filter((p) => need.get(p.id) === 'demand').map((p) => p.id));
           const atOnce = pluginDeviceType(useUIStore.getState()) === 'mobile' ? Math.ceil(STARTS_AT_ONCE / 2) : STARTS_AT_ONCE;
           await startPlugins(now, (plugin) => loadPlugin(plugin), atOnce);
