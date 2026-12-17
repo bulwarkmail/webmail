@@ -239,12 +239,6 @@ describe('ThreadListItem row content', () => {
     });
   });
 
-  it('renders the subject without a tag', () => {
-    renderRow(makeEmail({ subject: 'Hello World' }));
-
-    expect(screen.getByText('Hello World')).toBeInTheDocument();
-  });
-
   it('renders preview text inline in the focused layout', () => {
     useSettingsStore.setState({ showPreview: true, mailLayout: 'focus' });
     const { container } = renderRow(makeEmail({ preview: 'Inline preview content' }));

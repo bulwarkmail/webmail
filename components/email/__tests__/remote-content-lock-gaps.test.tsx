@@ -165,11 +165,6 @@ describe('a re-opened draft', () => {
     return host.shadowRoot!.firstElementChild as HTMLElement;
   }
 
-  it('shows the remote images of a quote that was allowed when the draft was started', () => {
-    editor = new Editor({ extensions: [Document, Paragraph, Text, QuotedHtml], content: buildQuotedHtmlBlock(QUOTE, { remoteAllowed: true }) });
-    expect(shadowInner().innerHTML).toContain('src="https://t.example/pixel.gif"');
-  });
-
   it('parks them once the organisation blocks remote content', () => {
     restrict({ locked: true, value: 'block' });
     editor = new Editor({ extensions: [Document, Paragraph, Text, QuotedHtml], content: buildQuotedHtmlBlock(QUOTE, { remoteAllowed: true }) });

@@ -1,6 +1,6 @@
 import { render, screen, act } from '@testing-library/react';
 import { fireEvent } from '@testing-library/dom';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 
@@ -208,12 +208,13 @@ const type = (input: HTMLInputElement, text: string) =>
   fireEvent.change(input, { target: { value: text } });
 
 /** Lets the 200 ms autocomplete debounce and its async merge run. */
-const settle = () => act(() => new Promise((r) => setTimeout(r, 300)));
+const settle = () => act(() => vi.advanceTimersByTimeAsync(300));
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('recipient autocomplete', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('is a search field, which Bitwarden never offers to fill', () => {
     // data-bwignore only works when the user opted in to it in Bitwarden.
