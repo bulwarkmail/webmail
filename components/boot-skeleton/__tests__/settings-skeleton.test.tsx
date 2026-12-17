@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { SettingsSkeleton, SettingsSkeletonBody } from '../settings-skeleton';
 import { SETTINGS_TAB_IDS } from '@/lib/settings-tabs';
@@ -27,27 +27,49 @@ function mount(html: string) {
 }
 
 afterEach(() => {
-  document.body.innerHTML = '';
   document.documentElement.removeAttribute('data-boot-settings-tab');
   document.documentElement.removeAttribute('data-boot-settings-tabs');
 });
+afterAll(() => {
+  document.body.innerHTML = '';
+});
 
 describe('settings skeleton nav', () => {
-  it('draws a row for every settings page', () => {
-    const root = mount(renderToString(<SettingsSkeleton label="Loading" />));
-    const ids = [...root.querySelectorAll('[data-sk-settings-tab]')].map((el) => el.getAttribute('data-sk-settings-tab'));
-    expect([...ids].sort()).toEqual([...SETTINGS_TAB_IDS].sort());
-  });
+  describe('on the settings page', () => {
+    // One page for these: they only set the boot attributes and read the rows.
+    let root: HTMLElement;
+    beforeAll(() => {
+      root = mount(renderToString(<SettingsSkeleton label="Loading" />));
+    });
 
-  it.each(SETTINGS_TAB_IDS)('highlights only the %s row when that page is open', (tab) => {
-    const root = mount(renderToString(<SettingsSkeleton label="Loading" />));
-    const active = variantSelector('boot-settings-active');
-    document.documentElement.setAttribute('data-boot-settings-tab', tab);
-    const rows = [...root.querySelectorAll<HTMLElement>('[data-sk-settings-tab]')];
-    const matching = rows.filter((row) => row.matches(active)).map((row) => row.getAttribute('data-sk-settings-tab'));
-    expect(matching).toEqual([tab]);
-    const row = rows.find((r) => r.getAttribute('data-sk-settings-tab') === tab)!;
-    expect(row.className).toContain('boot-settings-active:bg-accent');
+    it('draws a row for every settings page', () => {
+      const ids = [...root.querySelectorAll('[data-sk-settings-tab]')].map((el) => el.getAttribute('data-sk-settings-tab'));
+      expect([...ids].sort()).toEqual([...SETTINGS_TAB_IDS].sort());
+    });
+
+    it.each(SETTINGS_TAB_IDS)('highlights only the %s row when that page is open', (tab) => {
+      const active = variantSelector('boot-settings-active');
+      document.documentElement.setAttribute('data-boot-settings-tab', tab);
+      const rows = [...root.querySelectorAll<HTMLElement>('[data-sk-settings-tab]')];
+      const matching = rows.filter((row) => row.matches(active)).map((row) => row.getAttribute('data-sk-settings-tab'));
+      expect(matching).toEqual([tab]);
+      const row = rows.find((r) => r.getAttribute('data-sk-settings-tab') === tab)!;
+      expect(row.className).toContain('boot-settings-active:bg-accent');
+    });
+
+    it('drops the section jump row on pages with one section', () => {
+      const row = root.querySelector<HTMLElement>('.boot-settings-one-section\\:hidden')!;
+      expect(row).not.toBeNull();
+      const oneSection = variantSelector('boot-settings-one-section');
+      document.documentElement.setAttribute('data-boot-settings-tab', 'filters');
+      expect(row.matches(oneSection)).toBe(true);
+      document.documentElement.setAttribute('data-boot-settings-tab', 'appearance');
+      expect(row.matches(oneSection)).toBe(false);
+    });
+
+    it('has the back-to-mail box outside a Pro pane', () => {
+      expect(root.querySelector('.boot-pro\\:hidden')).not.toBeNull();
+    });
   });
 
   it('hides the optional pages the last nav did not list, and shows recovery only when it did', () => {
@@ -71,20 +93,7 @@ describe('settings skeleton nav', () => {
     expect(row('recovery').matches(showsRecovery)).toBe(false);
   });
 
-  it('drops the section jump row on pages with one section', () => {
-    const root = mount(renderToString(<SettingsSkeleton label="Loading" />));
-    const row = root.querySelector<HTMLElement>('.boot-settings-one-section\\:hidden')!;
-    expect(row).not.toBeNull();
-    const oneSection = variantSelector('boot-settings-one-section');
-    document.documentElement.setAttribute('data-boot-settings-tab', 'filters');
-    expect(row.matches(oneSection)).toBe(true);
-    document.documentElement.setAttribute('data-boot-settings-tab', 'appearance');
-    expect(row.matches(oneSection)).toBe(false);
-  });
-
-  it('has the back-to-mail box only outside a Pro pane', () => {
-    const page = mount(renderToString(<SettingsSkeleton label="Loading" />));
-    expect(page.querySelector('.boot-pro\\:hidden')).not.toBeNull();
+  it('has no back-to-mail box inside a Pro pane', () => {
     const pane = mount(renderToString(<SettingsSkeletonBody embedded />));
     expect(pane.querySelector('.boot-pro\\:hidden')).toBeNull();
     // A Pro pane is desktop only: no phone list.
