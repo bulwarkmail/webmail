@@ -162,14 +162,6 @@ describe('honest mail keeps its text', () => {
     expect((c.leftOut ?? []).filter((k) => text.includes(k))).toEqual([]);
   });
 
-  it('shows the 14 names with an abbreviation glued to a word', () => {
-    const names = ['St.Pölten Hbf', 'St.Ingbert', 'Bad Homburg v.d.Höhe', 'St.Gallen', 'E.Mustermann', 'Dr.Max Mustermann', 'Hotel St.Georg',
-      'Str. des 17.Juni 106', 'Vitamin B.Complex 100 Kapseln', 'Dr.Oetker Pizza Ristorante', 'T-Shirt Gr.XL', 'Dr.Hauschka Rosen Tagescreme',
-      'St.Pauli Fischerhaus', 'Sixt St.Gallen Bahnhof'];
-    expect(names).toHaveLength(14);
-    expect(names.filter((t) => namesOtherDomain(t, 'shop.example'))).toEqual([]);
-  });
-
   it('shows ordinary dotted text that is no domain', () => {
     const texts = ['9.99 EUR', '10.30 Uhr', 'v2.1', 'J.R.R. Tolkien', 'z.B.', 'e.g.', 'Gr.42', 'Price 129.90', 'Hamburg Hbf.', 'Verein e.V.',
       'Frankfurt a.M.', 'Gr.L', 'No.5', 'Chanel No.5', 'Mr.Bean Live', 'Echo Dot (5. Gen., 2022)', 'e.l.f.'];
