@@ -56,9 +56,9 @@ describe('plugin sandbox build', () => {
     expect(slotInputs.some((f) => f.includes('node_modules/react-dom/'))).toBe(true);
     expect(slotInputs.some((f) => f.includes('ui-kit/components'))).toBe(true);
     expect(slotFiles.every((n) => byName.get(n)!.bytes < 1_000_000)).toBe(true);
-    // The kit's date fields, colour picker and Markdown load when a plugin
-    // first draws one, not with every slot frame.
-    expect(slotInputs.filter((f) => /ui-kit\/(date-fields|markdown|color-swatches|kit-strings-extra)\.tsx?$/.test(f))).toEqual([]);
+    // The kit's date fields, colour picker and Markdown (17 kB) come with a
+    // slot frame's script: kept lazy there, they split what they share with
+    // it into eight more files. Background frames never load them.
     expect(eagerInputs.filter((f) => /ui-kit\/(date-fields|markdown|color-swatches|kit-strings-extra)\.tsx?$/.test(f))).toEqual([]);
     const allInputs = [...byName.values()].flatMap((o) => Object.keys(o.inputs)).map((f) => f.replace(/\\/g, '/'));
     expect(allInputs.some((f) => f.endsWith('ui-kit/date-fields.tsx'))).toBe(true);
