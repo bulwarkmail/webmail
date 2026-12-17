@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { mockStalwartAccount } from '@/lib/filters/__tests__/sieve-mock';
 import { useAuthStore } from '@/stores/auth-store';
@@ -24,7 +24,13 @@ vi.mock('@/components/email/rich-text-editor', () => ({
 }));
 
 const initial = { auth: useAuthStore.getState(), vacation: useVacationStore.getState() };
+beforeEach(() => {
+  // The card's save timer and the waits below run on a clock the test moves;
+  // shouldAdvanceTime keeps waitFor and the store's promises going in between.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
 afterEach(() => {
+  vi.useRealTimers();
   useAuthStore.setState(initial.auth, true);
   useVacationStore.setState(initial.vacation, true);
 });
@@ -48,11 +54,13 @@ const lastSent = (server: Server) =>
     isEnabled: boolean; subject: string; textBody: string; htmlBody: string | null;
   };
 async function saved(server: Server, count: number) {
+  // Past the pause after typing (SAVE_AFTER_TYPING, 800 ms).
+  await act(() => vi.advanceTimersByTimeAsync(800));
   await waitFor(() => expect(sends(server)).toBe(count), { timeout: 3000 });
   await waitFor(() => expect(useVacationStore.getState().isSaving).toBe(false));
 }
 /** Long enough for a save that was due to have started, twice over. */
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 2500)));
+const settle = () => act(() => vi.advanceTimersByTimeAsync(2500));
 const blank = () => mockStalwartAccount('b', [], ['vacation'], { vacation: { subject: '', textBody: '', htmlBody: null } });
 
 describe('the out-of-office message', () => {

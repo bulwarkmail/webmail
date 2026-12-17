@@ -66,10 +66,14 @@ const initial = {
   managed: useManagedAccountStore.getState(),
 };
 beforeEach(() => {
+  // The card's save timer and the waits below run on a clock the test moves;
+  // shouldAdvanceTime keeps waitFor and the store's promises going in between.
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   toast.error.mockClear();
   toast.success.mockClear();
 });
 afterEach(() => {
+  vi.useRealTimers();
   useAuthStore.setState(initial.auth, true);
   useVacationStore.setState(initial.vacation, true);
   useFilterStore.setState(initial.filter, true);
@@ -92,13 +96,15 @@ const addressInput = () => screen.getByLabelText('forward.to_label') as HTMLInpu
 // The card saves as you go: switches at once, typing once it pauses.
 async function save(server: ReturnType<typeof stalwart>) {
   const before = server.client.setVacationResponse.mock.calls.length;
+  // Past the pause after typing (SAVE_AFTER_TYPING, 800 ms).
+  await act(() => vi.advanceTimersByTimeAsync(800));
   await waitFor(() => expect(server.client.setVacationResponse.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
   await waitFor(() => expect(useVacationStore.getState().isSaving).toBe(false));
   await waitFor(() => expect(saved() || toast.error.mock.calls.length > 0).toBe(true));
 }
 const saved = () => /saved/.test(screen.getByRole('status').textContent ?? '');
 /** Long enough for a save that was due to have started. */
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 1100)));
+const settle = () => act(() => vi.advanceTimersByTimeAsync(1100));
 
 describe('forwarding in the vacation card', () => {
   it('is offered only where the server can run it next to the auto-reply', async () => {
@@ -383,7 +389,8 @@ describe('the vacation period in the card', () => {
     fireEvent.focus(dateField(1));
     fireEvent.change(dateField(1), { target: { value: '' } });
     halfFilledIn(dateField(1), true);
-    expect(await screen.findByText('warnings.invalid_date', undefined, { timeout: 3000 })).toBeInTheDocument();
+    await settle();
+    expect(screen.getByText('warnings.invalid_date')).toBeInTheDocument();
     expect(server.client.setVacationResponse).not.toHaveBeenCalled();
   });
 

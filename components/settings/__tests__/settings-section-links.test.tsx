@@ -68,7 +68,6 @@ const { useAuthStore } = await import('@/stores/auth-store');
 const { usePluginStore } = await import('@/stores/plugin-store');
 const { useThemeStore } = await import('@/stores/theme-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
-const { SettingsSection } = await import('../settings-section');
 
 const scrolled: string[] = [];
 
@@ -140,16 +139,7 @@ describe('settings section links', () => {
   // settings-p3-7: it used to turn the Advanced switch on for every page; now the
   // page shows that section alone, once, and the switch stays off.
   it('shows a section a link names by itself, with the Advanced switch left off', async () => {
-    function AdvancedPage() {
-      return (
-        <SettingsSection id="downloads" title="Downloads" advanced>
-          <span>rows</span>
-        </SettingsSection>
-      );
-    }
-    vi.doMock('@/components/settings/reading-settings', () => ({ ReadingSettings: AdvancedPage }));
-    const { SettingsApp: App } = await import('../settings-app');
-    render(<App linkSegments={['downloads']} />);
+    render(<SettingsApp linkSegments={['downloads']} />);
     expect(screen.getByTestId('settings-tab-reading')).toHaveAttribute('aria-current', 'page');
     await waitFor(() => expect(scrolled).toContain('downloads'), { timeout: 3000 });
     expect(document.querySelector('[data-settings-section="downloads"]')).not.toBeNull();

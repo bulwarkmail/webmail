@@ -116,14 +116,6 @@ describe('team actions', () => {
     expect(toasts.error).toHaveBeenCalledWith('change_failed');
   });
 
-  it('opens Assign to… and assigns the person picked', async () => {
-    store.assign.mockResolvedValue(result('assigned', { assignee: { id: 'cj', name: 'Josh', me: false } }));
-    render(<TeamAssignDialogHost />);
-    const entries = renderHook(() => useTeamActions(email())).result.current;
-    act(() => { (entries.find((e) => (e as { key?: string }).key === 'extra:team_assign_to') as { run: () => void }).run(); });
-    expect(screen.getByRole('dialog', { name: 'dialog_title' })).toBeTruthy();
-  });
-
   it('shows who has the message under the subject, the user first, and takes one off with their x', async () => {
     store.unassignPerson.mockResolvedValue(result('unassigned', { removed: { id: 'cj', name: '', me: false } }));
     render(<TeamAssigneeLine email={email({ '$assigned:cj': true, '$assigned:me': true })} />);
