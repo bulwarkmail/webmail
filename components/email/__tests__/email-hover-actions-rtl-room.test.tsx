@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 import { useSettingsStore } from '@/stores/settings-store';
 import { EmailHoverActions } from '../email-hover-actions';
+import { ThreadListItem } from '../thread-list-item';
+import { groupEmailsByThread } from '@/lib/thread-utils';
 
 vi.mock('@/components/plugins/plugin-actions', () => ({
   PluginActions: () => null,
@@ -13,6 +15,7 @@ vi.mock('@/components/plugins/plugin-actions', () => ({
   useMessageActionTarget: () => ({ accountKind: 'personal', keywords: [] }),
   useRowActionTarget: (target: unknown) => target,
 }));
+vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: {}, isDragging: false }) }));
 
 // mail-p3-10: in Arabic the row's hover actions sit at its left end, which is
 // where a left-aligned English subject is, and hid it on the hovered row. The
@@ -82,8 +85,20 @@ describe('the room a row keeps for its hover actions', () => {
     expect(rule![1]).toMatch(/padding-inline-end:\s*calc\(var\(--row-actions-w/);
   });
 
-  it('marks the text cell of both list rows', () => {
-    const source = readFileSync(path.resolve(__dirname, '../thread-list-item.tsx'), 'utf8');
-    expect(source.match(/role="gridcell"\s+data-row-text=""\s+className=\{cn\('px-3'/g)).toHaveLength(2);
+  it('marks the text cell of both list rows, right under the row', () => {
+    const message = (id: string, minute: number) => ({
+      id, threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true }, size: 1,
+      receivedAt: `2026-01-15T10:${minute}:00Z`, from: [{ name: 'Alice', email: 'alice@example.com' }],
+      subject: 'Quarterly report', preview: 'Hi', hasAttachment: false,
+    }) as unknown as Email;
+    // One message: the single row. Two: the conversation row.
+    for (const emails of [[message('a', 10)], [message('a', 10), message('b', 20)]]) {
+      const { container, unmount } = render(
+        <ThreadListItem thread={groupEmailsByThread(emails)[0]} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />,
+      );
+      const rows = [...container.querySelectorAll('[data-menu-row]')].filter((r) => r.querySelector(':scope > [role="gridcell"][data-row-text]'));
+      expect(rows).toHaveLength(1);
+      unmount();
+    }
   });
 });

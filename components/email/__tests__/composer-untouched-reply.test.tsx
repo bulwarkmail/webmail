@@ -1,5 +1,5 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { EmailComposer } from '../email-composer';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -252,10 +252,19 @@ function renderReply(mode: 'reply' | 'replyAll' | 'forward') {
   return { requestCloseRef, onClose };
 }
 
-const pastAutosave = () => act(async () => { await new Promise((r) => setTimeout(r, 2600)); });
+/** Runs past the autosave, two seconds after the last change, on the fake clock. */
+const pastAutosave = () => act(async () => { await vi.advanceTimersByTimeAsync(2600); });
+
+/** Asks the composer to close and lets the close run to its end. */
+async function close(requestCloseRef: React.MutableRefObject<((afterClose?: () => void) => void) | null>) {
+  act(() => requestCloseRef.current!());
+  await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+}
 
 describe('an untouched reply or forward', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => {
+    vi.useRealTimers();
     useAuthStore.setState({ client: null });
     useSettingsStore.setState({ signaturePosition: 'below_quote' });
     useIdentityStore.setState({ identities: [ME] as Identity[] });
@@ -269,8 +278,8 @@ describe('an untouched reply or forward', () => {
       await pastAutosave();
       expect(createDraft).not.toHaveBeenCalled();
 
-      act(() => requestCloseRef.current!());
-      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      await close(requestCloseRef);
+      expect(onClose).toHaveBeenCalledTimes(1);
       expect(createDraft).not.toHaveBeenCalled();
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
@@ -288,8 +297,8 @@ describe('an untouched reply or forward', () => {
 
     await pastAutosave();
     expect(createDraft).not.toHaveBeenCalled();
-    act(() => requestCloseRef.current!());
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await close(requestCloseRef);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(createDraft).not.toHaveBeenCalled();
   });
 
@@ -300,8 +309,8 @@ describe('an untouched reply or forward', () => {
     const { requestCloseRef, onClose } = renderReply('reply');
 
     await pastAutosave();
-    act(() => requestCloseRef.current!());
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await close(requestCloseRef);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(createDraft).not.toHaveBeenCalled();
   });
 
@@ -310,8 +319,8 @@ describe('an untouched reply or forward', () => {
     const { requestCloseRef, onClose } = renderReply('reply');
     fireEvent.change(screen.getByDisplayValue(/Question/), { target: { value: 'Question, answered' } });
 
-    act(() => requestCloseRef.current!());
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await close(requestCloseRef);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(createDraft).toHaveBeenCalledTimes(1);
   });
 });

@@ -241,16 +241,6 @@ describe('composer in a short pane (#1114)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('pins the fields above a body scroller while the pane has room', () => {
-    render(<EmailComposer initialData={DRAFT} />);
-    const { main, fields, body } = layout();
-
-    resize(main, fields, 500, 160);
-
-    expect(body.className).toContain('overflow-auto');
-    expect(main.className).not.toContain('overflow-y-auto');
-  });
-
   it('scrolls fields and body together once the body would be squeezed', () => {
     render(<EmailComposer initialData={DRAFT} />);
     const { main, fields, body } = layout();

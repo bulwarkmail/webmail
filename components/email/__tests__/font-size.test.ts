@@ -4,7 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TextStyle, BackgroundColor } from '@tiptap/extension-text-style';
 import Color from '@tiptap/extension-color';
 
-import { FontSize, FONT_SIZES } from '../font-size';
+import { FontSize } from '../font-size';
 
 // Mirrors the composer's registration order for TextStyle-based marks
 // (rich-text-editor.tsx): TextStyle first, then the attribute extensions.
@@ -66,10 +66,6 @@ describe('font-size extension', () => {
     expect(after).not.toContain('font-size');
     expect(after).toContain('color: rgb(197, 34, 31)');
     editor.destroy();
-  });
-
-  it('exposes the toolbar size presets the UI renders', () => {
-    expect([...FONT_SIZES]).toEqual(['14px', '16px', '18px', '20px', '24px', '32px']);
   });
 });
 

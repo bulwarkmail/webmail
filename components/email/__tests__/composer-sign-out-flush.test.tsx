@@ -273,10 +273,16 @@ describe('composer flush before an automatic sign-out', () => {
   });
 
   it('autosaves a composer opened with stashed edits', async () => {
-    render(<EmailComposer initialData={{ ...DRAFT, unsaved: true }} onClose={vi.fn()} />);
+    vi.useFakeTimers();
+    try {
+      render(<EmailComposer initialData={{ ...DRAFT, unsaved: true }} onClose={vi.fn()} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
 
-    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
-    expect(createDraft.mock.calls[0][1]).toBe('Half-written');
+      expect(createDraft).toHaveBeenCalledTimes(1);
+      expect(createDraft.mock.calls[0][1]).toBe('Half-written');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('hands nothing back for stashed edits it did not change: the host has them', () => {

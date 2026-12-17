@@ -121,8 +121,7 @@ describe('links elsewhere in a reported message', () => {
     const withList = { ...email, headers: { 'List-Unsubscribe': '<https://phish.example/unsub>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } as Email;
     const { unmount } = render(<EmailViewer email={withList} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" />);
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-    const shown = document.body.textContent?.includes('phish.example') || screen.queryAllByRole('button', { name: /unsubscribe/i }).length > 0;
-    expect(shown).toBe(true);
+    expect(screen.queryAllByRole('button', { name: /unsubscribe/i }).length).toBeGreaterThan(0);
     unmount();
     const reported = { ...withList, keywords: { $seen: true, $phishing: true } } as Email;
     render(<EmailViewer email={reported} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="junk" />);

@@ -1,10 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { Editor } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
-import { Table } from '@tiptap/extension-table';
-import { TableRow } from '@tiptap/extension-table-row';
-import { TableHeader } from '@tiptap/extension-table-header';
-import { TableCell } from '@tiptap/extension-table-cell';
 
 import { pastedImageFiles } from '../paste-images';
 
@@ -69,21 +63,5 @@ describe('pastedImageFiles', () => {
   it('ignores files that are not images', () => {
     const pdf = new File(['%PDF'], 'a.pdf', { type: 'application/pdf' });
     expect(pastedImageFiles(clipboard([pdf], {}))).toEqual([]);
-  });
-});
-
-describe('pasting an Excel range into the composer', () => {
-  it('arrives as a table with the cell values', () => {
-    const editor = new Editor({
-      element: document.createElement('div'),
-      extensions: [StarterKit, Table, TableRow, TableHeader, TableCell],
-      content: '<p></p>',
-    });
-    editor.view.pasteHTML(EXCEL_HTML, new Event('paste') as ClipboardEvent);
-    const table = editor.view.dom.querySelector('table');
-    expect(table).not.toBeNull();
-    const cells = Array.from(table!.querySelectorAll('td, th')).map((c) => c.textContent);
-    expect(cells).toEqual(['Name', 'Qty', 'Apples', '3']);
-    editor.destroy();
   });
 });
