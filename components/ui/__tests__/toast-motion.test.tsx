@@ -39,6 +39,7 @@ afterEach(() => {
 
 describe('one timing scale for every toast motion', () => {
   it('moves, slides off and fades the deck on the same few beats, on one curve', async () => {
+    vi.useFakeTimers();
     const { rerender } = render(show(deck(1, [])));
     await act(async () => {});
     for (const next of [deck(2, [1]), deck(3, [2, 1]), deck(4, [3, 2, 1]), deck(5, [4, 3, 2, 1])]) {
@@ -55,7 +56,7 @@ describe('one timing scale for every toast motion', () => {
     seenTransitions();
     await act(async () => {});
     fireEvent.pointerLeave(document.querySelector('[data-toast-container]')!, { pointerType: 'mouse', clientX: -999, clientY: -999 });
-    await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(700); });
     seenTransitions();
     fireEvent.keyDown(document.querySelector('.toast-item')!, { key: 'Escape' });
     await act(async () => {});

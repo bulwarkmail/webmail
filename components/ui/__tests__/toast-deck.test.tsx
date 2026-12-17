@@ -78,16 +78,21 @@ describe('the undo deck', () => {
   });
 
   it('stays fanned out while a card undone from it slides off under the pointer', async () => {
-    const { rerender } = render(<ToastContainer toasts={[deck(3, [2, 1])]} onClose={vi.fn()} />);
-    await act(async () => {});
-    fireEvent.pointerOver(front(), { pointerType: 'mouse' });
-    rerender(<ToastContainer toasts={[deck(3, [1])]} onClose={vi.fn()} />);
-    await act(async () => {});
-    const leaving = document.querySelector<HTMLElement>('[data-deck-leaving]')!;
-    fireEvent.pointerLeave(document.querySelector('[data-toast-container]')!, { pointerType: 'mouse' });
-    fireEvent.pointerOver(leaving, { pointerType: 'mouse' });
-    await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
-    expect(cardsBehind()[0].dataset.expanded).toBe('true');
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<ToastContainer toasts={[deck(3, [2, 1])]} onClose={vi.fn()} />);
+      await act(async () => {});
+      fireEvent.pointerOver(front(), { pointerType: 'mouse' });
+      rerender(<ToastContainer toasts={[deck(3, [1])]} onClose={vi.fn()} />);
+      await act(async () => {});
+      const leaving = document.querySelector<HTMLElement>('[data-deck-leaving]')!;
+      fireEvent.pointerLeave(document.querySelector('[data-toast-container]')!, { pointerType: 'mouse' });
+      fireEvent.pointerOver(leaving, { pointerType: 'mouse' });
+      await act(async () => { await vi.advanceTimersByTimeAsync(700); });
+      expect(cardsBehind()[0].dataset.expanded).toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('moves the whole deck out at once, so no card shows from behind the front one', async () => {
