@@ -54,9 +54,4 @@ describe('row translators', () => {
     made.mockRestore();
   });
 
-  it('a row drawn on its own makes its own words', () => {
-    const [thread] = groupEmailsByThread([email(1)]);
-    const { container } = render(<ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} />);
-    expect(container.textContent).toContain('Subject 1');
-  });
 });

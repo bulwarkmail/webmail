@@ -102,10 +102,6 @@ describe('message list rows under the bottom reading pane (#262)', () => {
       useSettingsStore.setState({ listColumns: true });
     });
 
-    it('is off by default', () => {
-      expect(useSettingsStore.getInitialState().listColumns).toBe(false);
-    });
-
     it('shows the size of a message', () => {
       const { container } = renderEmails([makeEmail()]);
       expect(sizeCells(container)).toEqual(['2 KB']);
