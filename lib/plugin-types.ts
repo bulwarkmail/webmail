@@ -298,6 +298,8 @@ export const PLUGIN_SIGNING_KEY_GONE_ERROR = 'signing-key-gone';
 export const PLUGIN_SIGNING_KEY_CHANGED_ERROR = 'signing-key-changed';
 
 export interface InstalledPlugin {
+  /** View labels only. Never substitute for JMAP names or Sieve paths. */
+  mailboxLabels?: import('./plugin-mailbox-labels').MailboxLabels;
   /** From the manifest: see PluginManifest.credentials. */
   credentials?: Record<string, CredentialSpec>;
   id: string;

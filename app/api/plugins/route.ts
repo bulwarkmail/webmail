@@ -71,6 +71,11 @@ export async function GET(request: NextRequest) {
       // Plugin-declared i18n tables, so the sandbox can localize plugin
       // strings via api.i18n.t().
       locales: p.locales,
+      // Advertise the opt-in and its non-secret default. Saved settings
+      // still go through the public-config endpoint with its normal checks.
+      ...(!p.damaged && p.permissions.includes('admin:config') && p.configSchema?.mailboxDisplayNamesV1?.type === 'string'
+        ? { mailboxLabelDefault: typeof p.configSchema.mailboxDisplayNamesV1.default === 'string'
+          ? p.configSchema.mailboxDisplayNamesV1.default : '' } : {}),
     }));
     // Installed but not handed out now (turned off, or reaching outside hosts
     // while the no-third-party mode is on): listed as stopped with nothing a

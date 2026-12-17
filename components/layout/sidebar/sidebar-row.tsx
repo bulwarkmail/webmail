@@ -186,6 +186,7 @@ function menuEventAt(element: HTMLElement, point?: { clientX: number; clientY: n
 interface SidebarRowProps {
   icon: ReactNode;
   label: string;
+  originalName?: string;
   /** Progressively shorter renderings of `label`, longest first. The widest one
    *  that fits the row is shown; without this the full label is used. */
   labelCandidates?: string[];
@@ -232,6 +233,7 @@ interface SidebarRowProps {
 export function SidebarRow({
   icon,
   label,
+  originalName,
   labelCandidates,
   depth = 0,
   isSelected = false,
@@ -291,6 +293,7 @@ export function SidebarRow({
   // was (12px in, the centre of the 40px square) and the name and count
   // follow it, so nothing under the pointer moves.
   const railLabels = useContext(RailLabelsContext) && railItem;
+  const hint = originalName ? `${label} (${originalName})` : undefined;
   const [labelRef, shortenedLabel] = useShortenedText(labelCandidates ?? [label]);
   // Touch has no right-click: a long-press opens the same menu (R7), and a
   // ⋮ shows it too.
@@ -411,7 +414,7 @@ export function SidebarRow({
           isVirtual && "cursor-default select-none"
         )}
         // Folded, the name and count are only in the tooltip.
-        title={isCollapsed && !railLabels ? (accessibleName ?? label) : undefined}
+        title={isCollapsed && !railLabels ? (hint ?? accessibleName ?? label) : undefined}
         data-rail-labels={railLabels ? "" : undefined}
       >
         <span className="relative flex items-center justify-center flex-shrink-0 w-4 h-4" data-rail-icon={railItem ? "" : undefined}>
@@ -423,7 +426,7 @@ export function SidebarRow({
               ref={labelRef}
               data-testid="rail-label"
               className="flex-1 min-w-0 truncate"
-              onPointerEnter={(e) => titleIfCut(e.currentTarget, label, shortenedLabel !== label)}
+              onPointerEnter={(e) => titleIfCut(e.currentTarget, hint ?? label, !!hint || shortenedLabel !== label)}
             >
               {shortenedLabel}
             </span>
@@ -458,8 +461,8 @@ export function SidebarRow({
             <span
               ref={labelRef}
               className="flex-1 truncate"
-              title={shortenedLabel !== label ? label : undefined}
-              onPointerEnter={(e) => titleIfCut(e.currentTarget, label, shortenedLabel !== label)}
+              title={hint ?? (shortenedLabel !== label ? label : undefined)}
+              onPointerEnter={(e) => titleIfCut(e.currentTarget, hint ?? label, !!hint || shortenedLabel !== label)}
             >
               {shortenedLabel}
             </span>

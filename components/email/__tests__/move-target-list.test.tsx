@@ -9,6 +9,9 @@ import { MoveFolderList } from '../move-target-list';
 // "Junk Mail" are Sent and Spam, in the user's language), nest subfolders,
 // and get a filter field once they're long.
 
+import { usePluginStore } from '@/stores/plugin-store';
+import { usePolicyStore } from '@/stores/policy-store';
+
 const writable = { mayAddItems: true } as Mailbox['myRights'];
 const box = (id: string, name: string, extra: Partial<Mailbox> = {}) =>
   ({
@@ -33,6 +36,33 @@ const long = [
 afterEach(() => localStorage.clear());
 
 describe('MoveFolderList', () => {
+  it('filters by display name and picks the original id on phones and desktop', () => {
+    const { plugins } = usePluginStore.getState();
+    const { demoFeatureOverrides } = usePolicyStore.getState();
+    usePolicyStore.setState({ demoFeatureOverrides: { ...demoFeatureOverrides, pluginsEnabled: true } });
+    usePluginStore.setState({ plugins: [{
+      id: 'aliases', name: 'Aliases', version: '1', author: 'a', description: '', type: 'ui-extension',
+      entrypoint: 'index.js', managed: true, enabled: true, status: 'running', settings: {},
+      permissions: ['admin:config'], mailboxLabels: [['en', 'Bills', 'Счета']],
+    }] });
+    try {
+      for (const variant of ['panel', 'dialog'] as const) {
+        const onPick = vi.fn();
+        const model = buildMoveMenu([...short, box('b1', 'Bills')], {});
+        const view = render(<MoveFolderList variant={variant} model={model} onPick={onPick} alwaysFilter noRecent />);
+        const input = view.container.querySelector('input')!;
+        fireEvent.change(input, { target: { value: 'Счета' } });
+        fireEvent.click(screen.getByText('Счета'));
+        expect(onPick).toHaveBeenCalledWith('b1');
+        expect(model.nodes.find(n => n.id === 'b1')?.name).toBe('Bills');
+        view.unmount();
+      }
+    } finally {
+      usePluginStore.setState({ plugins });
+      usePolicyStore.setState({ demoFeatureOverrides });
+    }
+  });
+
   it('shows the localized folder names and moves on a pick', () => {
     const onPick = vi.fn();
     render(<MoveFolderList model={buildMoveMenu(short, { currentMailboxId: 'inbox' })} onPick={onPick} />);
