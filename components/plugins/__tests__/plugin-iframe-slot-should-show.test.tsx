@@ -113,12 +113,21 @@ describe('a slot that drew nothing the last time', () => {
     hasShouldShow = false;
     rememberSlotSize('empty', 'hash-1', 'email-banner', 'desktop', { height: 0 });
     rememberSlotSize('drawn', 'hash-1', 'email-banner', 'desktop', { height: 40 });
-    // The empty one comes first on the page.
-    render(<>
-      <PluginIframeSlot pluginId="empty" slot="email-banner" />
-      <PluginIframeSlot pluginId="drawn" slot="email-banner" />
-    </>);
-    await waitFor(() => expect(started).toHaveLength(2), { timeout: 5000 });
-    expect(started).toEqual(['drawn', 'empty']);
+    // The queue's timers on fake time: the empty one's turn comes once the
+    // drawn one is up, or after the queue's step at the latest.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      // The empty one comes first on the page.
+      render(<>
+        <PluginIframeSlot pluginId="empty" slot="email-banner" />
+        <PluginIframeSlot pluginId="drawn" slot="email-banner" />
+      </>);
+      for (let step = 0; step < 100 && started.length < 2; step++) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      }
+      expect(started).toEqual(['drawn', 'empty']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
