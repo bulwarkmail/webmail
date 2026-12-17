@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FilterRule } from '@/lib/jmap/sieve-types';
 import { RuleEditor } from '../rule-editor';
@@ -26,11 +26,15 @@ describe('rule dialog layout', () => {
   });
 
   it('keeps Apply to next to Save, out of the scrolling body', async () => {
+    // Apply to comes with the count of matching mail, asked for 500 ms after the conditions settle.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const previewMatches = vi.fn().mockResolvedValue({ items: [], total: 4, complete: true, inFolder: 2 });
     render(
       <RuleEditor rule={rule} mailboxes={[]} previewMatches={previewMatches} offerApplyToExisting applyExistingFolder="Inbox" onSave={vi.fn()} onClose={() => {}} />,
     );
-    const choice = await screen.findByLabelText('apply_to', {}, { timeout: 3000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    vi.useRealTimers();
+    const choice = await screen.findByLabelText('apply_to');
     const footer = screen.getByRole('button', { name: 'save' }).parentElement!;
     expect(footer.contains(choice)).toBe(true);
   });
