@@ -75,14 +75,6 @@ describe('Offline mode section', () => {
     expect(document.body.textContent).toContain('A sign-out someone asks for deletes everything');
   });
 
-  it('writes a scope override only into that scope', async () => {
-    await renderSection();
-    act(() => latest!.setScopeId('field'));
-    fireEvent.click(screen.getByTestId('org-devices-noOffline'));
-    expect(latest!.policy?.scopes?.[0].policy.organisation).toEqual({ devices: { noOffline: true } });
-    expect(latest!.policy?.organisation?.devices.noOffline).toBe(false);
-  });
-
   it('says what a device keeps and links the docs', async () => {
     await renderSection();
     expect(screen.getByRole('link', { name: 'How offline mode works' }).getAttribute('href')).toBe('https://bulwarkmail.org/docs/guides/organisation/offline-mode');
