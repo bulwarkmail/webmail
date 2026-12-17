@@ -853,7 +853,10 @@ describe('saving the plugin list', () => {
 
       vi.advanceTimersByTime(PLUGIN_PERSIST_DELAY_MS);
       expect(writes(setItem)).toHaveLength(1);
-      expect(JSON.parse(writes(setItem)[0][1]).state.plugins[0]).toMatchObject({ id: 'test-plugin', status: 'enabled', locales: { de: { hello: 'Hallo' } } });
+      expect(JSON.parse(writes(setItem)[0][1]).state.plugins[0]).toMatchObject({ id: 'test-plugin', status: 'enabled' });
+      // The translations are kept apart (plugin-locales.ts), not in the list parsed at start.
+      expect(JSON.parse(writes(setItem)[0][1]).state.plugins[0]).not.toHaveProperty('locales');
+      expect(JSON.parse(localStorage.getItem('plugin-locales:test-plugin') ?? '{}').locales).toEqual({ de: { hello: 'Hallo' } });
 
       // The status is not stored, so the text is the same: nothing to write.
       usePluginStore.getState().setPluginStatus('test-plugin', 'error', 'boom');
