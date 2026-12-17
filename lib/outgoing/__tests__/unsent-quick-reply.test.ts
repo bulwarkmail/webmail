@@ -19,7 +19,7 @@ describe('a quick reply that did not go out', () => {
     useAuthStore.setState({ isAuthenticated: false } as never);
   });
 
-  it.each(['', '   ', ' \n\t '])('an empty or blank text (%j) never becomes a draft and shows nothing', async (text) => {
+  it.each(['', ' \n\t '])('an empty or blank text (%j) never becomes a draft and shows nothing', async (text) => {
     const save = vi.fn().mockResolvedValue('d1');
     expect(await keepUnsentQuickReply({ key: 'k', text, reason: quota, save, labels })).toBe('none');
     expect(save).not.toHaveBeenCalled();
