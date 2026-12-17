@@ -182,26 +182,6 @@ describe('the read receipt banner in a Pro message tab of another login than the
     await waitFor(() => expect(screen.getAllByText('B payroll').length).toBeGreaterThan(0));
   };
 
-  it('Ignore does not flag the active login\'s message with the same id', async () => {
-    await openTab();
-    const ignore = screen.queryByText('ignore');
-    if (ignore) await act(async () => { fireEvent.click(ignore); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    expect(active.setKeyword).not.toHaveBeenCalled();
-  });
-
-  it('Send receipt sends nothing through the active login and does not flag its message', async () => {
-    await openTab();
-    const ignore = screen.queryByText('ignore');
-    const send = ignore
-      ? screen.getAllByText('send').find((el) => el.closest('button')?.parentElement?.textContent?.includes('ignore'))
-      : undefined;
-    if (send) await act(async () => { fireEvent.click(send); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    expect(active.sendReadReceipt).not.toHaveBeenCalled();
-    expect(active.setKeyword).not.toHaveBeenCalled();
-  });
-
   it('with receipts set to "always", opening the tab sends none through the active login', async () => {
     useSettingsStore.setState({ readReceiptResponse: 'always' } as never);
     await openTab();

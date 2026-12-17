@@ -1,28 +1,33 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-// A plugin's dialog is a real modal for the keyboard: the focus moves in to
-// the safe choice, Tab can't leave it, and the focus comes back to where it
-// was once the dialog is answered.
+// The host of plugin dialogs with the frame stubbed: the keyboard in its
+// dialogs, Escape, and a question asked over a dialog.
 
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('../plugin-iframe-slot', () => ({ PluginIframeSlot: () => <div data-testid="custom-frame" /> }));
 
 import { PluginDialogHost } from '../plugin-dialog-host';
-import { awaitDialog, awaitPrompt, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
+import { awaitCustomDialog, awaitDialog, awaitPrompt, head, resetDialogLimits, resolveHead } from '@/lib/plugin-sandbox/host-dialog';
 
-let opener: HTMLButtonElement;
 beforeEach(() => {
   while (head()) resolveHead(null);
   resetDialogLimits();
-  opener = document.createElement('button');
-  opener.textContent = 'opener';
-  document.body.appendChild(opener);
-  opener.focus();
 });
-afterEach(() => opener.remove());
 
+// A plugin's dialog is a real modal for the keyboard: the focus moves in to
+// the safe choice, Tab can't leave it, and the focus comes back to where it
+// was once the dialog is answered.
 describe('plugin dialog focus', () => {
+  let opener: HTMLButtonElement;
+  beforeEach(() => {
+    opener = document.createElement('button');
+    opener.textContent = 'opener';
+    document.body.appendChild(opener);
+    opener.focus();
+  });
+  afterEach(() => opener.remove());
+
   it('starts on Cancel for a destructive confirm, keeps Tab inside, and returns the focus', async () => {
     render(<PluginDialogHost />);
     let answer: Promise<boolean>;
@@ -109,5 +114,71 @@ describe('plugin dialog focus', () => {
 
     // The focus guards at the dialog's edges aren't stops of the content.
     expect(screen.getByRole('dialog').querySelector('[tabindex="0"]:not([data-focus-guard])')).toBeNull();
+  });
+});
+
+// Escape in a plugin dialog closes that dialog and nothing else. An event
+// popover or the event form behind it listens for Escape on the window.
+describe('Escape in a plugin dialog', () => {
+  const behind = vi.fn();
+  const onWindowKey = (e: KeyboardEvent) => { if (e.key === 'Escape') behind(); };
+  beforeEach(() => {
+    behind.mockClear();
+    window.addEventListener('keydown', onWindowKey);
+  });
+  afterEach(() => window.removeEventListener('keydown', onWindowKey));
+
+  it('closes a custom dialog without reaching what is behind it', async () => {
+    render(<PluginDialogHost />);
+    let answer: Promise<unknown>;
+    act(() => { answer = awaitCustomDialog({ pluginId: 'p', title: 'Pick', message: '', slot: 'plugin-dialog' }); });
+
+    // What the bridge does for a frame-escape: the key event starts at the frame.
+    await act(async () => { fireEvent.keyDown(screen.getByTestId('custom-frame'), { key: 'Escape' }); });
+
+    await expect(answer!).resolves.toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it('closes a prompt without reaching what is behind it', async () => {
+    render(<PluginDialogHost />);
+    let answer: Promise<unknown>;
+    act(() => { answer = awaitPrompt({ pluginId: 'p', kind: 'prompt', title: 'Name', message: '', fields: [{ name: 'n', label: 'Name' }] }); });
+
+    await act(async () => { fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Escape' }); });
+
+    await expect(answer!).resolves.toBeNull();
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape to the rest of the app once the dialog is gone', async () => {
+    render(<PluginDialogHost />);
+    act(() => { void awaitCustomDialog({ pluginId: 'p', title: 'Pick', message: '', slot: 'plugin-dialog' }); });
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
+    expect(behind).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(behind).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a question on top of a plugin dialog', () => {
+  it('shows both, answers the question, and keeps the plugin dialog open', async () => {
+    render(<PluginDialogHost />);
+    let custom: Promise<unknown>;
+    let question: Promise<boolean>;
+    act(() => { custom = awaitCustomDialog({ pluginId: 'ai', title: 'Assistant', message: '', slot: 'plugin-dialog' }); });
+    act(() => { question = awaitDialog({ pluginId: 'ai', kind: 'confirm', title: 'Discard the text?', message: '' }); });
+
+    expect(screen.getByTestId('custom-frame')).toBeInTheDocument();
+    expect(screen.getByText('Discard the text?')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'confirm' })); });
+
+    await expect(question!).resolves.toBe(true);
+    expect(screen.queryByText('Discard the text?')).toBeNull();
+    expect(screen.getByTestId('custom-frame')).toBeInTheDocument();
+    act(() => resolveHead(null));
+    await expect(custom!).resolves.toBeNull();
   });
 });

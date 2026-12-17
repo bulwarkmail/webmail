@@ -13,6 +13,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { buttonNamed, listRows } from './folder-tab-queries';
 import type { ProFolderTabData } from '@/stores/pro-tab-store';
 
 import { PaneSizeContext } from '@/hooks/use-pane-size';
@@ -86,8 +87,7 @@ const sharedReaderWarning = [
 const flush = async () => { await act(async () => {}); };
 const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 function row(id = 'e1') {
-  return screen.queryAllByRole('button', { name: new RegExp(`Sender ${id}`) })
-    .find(el => el.tagName === 'DIV' && el.hasAttribute('tabindex')) ?? null;
+  return listRows(new RegExp(`Sender ${id}`))[0] ?? null;
 }
 const body = (id = 'e1') => screen.queryByText(`Body ${id}`);
 const data: ProFolderTabData = { accountId: null, mailboxId: 'inbox', title: 'Inbox' };
@@ -187,7 +187,7 @@ it('preserves the existing matching-global-list Delete behavior', async () => {
  stillOpen();checkProtected(before);await act(async()=>removal.resolve());closed();
  const state=useEmailStore.getState();expect(state.emails).toEqual([unrelated]);expect(state.selectedEmail).toBe(unrelated);
  expect(state.selectedEmailKeys).toBe(before.selectedEmailKeys);expect(afterDelete).toHaveBeenCalledTimes(1);expect(undoHistory()).toHaveLength(1);
- fireEvent.click(screen.getByRole('button',{name:'notifications.undo'}));await flush();
+ fireEvent.click(buttonNamed('notifications.undo'));await flush();
  expect(client.restoreEmails).toHaveBeenCalledTimes(1);expect(client.restoreEmails.mock.calls[0][0]).toEqual([{id:'e1',mailboxIds:{inbox:true},seen:false}]);
 });
 
@@ -281,7 +281,7 @@ it.each([false, true])('routes folder-only Trash and actual Undo through the own
   await act(async () => removal.resolve()); closed(); checkProtected(before);
   expect(rememberedTrashOrigin({ id: 'e1' }, scope.scoped)?.id).toBe(shared ? 'team:inbox' : 'inbox');
   expect(afterDelete).toHaveBeenCalledExactlyOnceWith({ emailIds: ['e1'], permanent: false });
-  fireEvent.click(screen.getByRole('button', { name: 'notifications.undo' })); await flush();
+  fireEvent.click(buttonNamed('notifications.undo')); await flush();
   expect(scope.other.restoreEmails).toHaveBeenCalledExactlyOnceWith([{ id: 'e1', mailboxIds: { inbox: true, archive: true }, seen: false }], scope.owner);
   expect(client.restoreEmails).not.toHaveBeenCalled();
   await act(async () => restore.resolve());
@@ -291,7 +291,7 @@ it.each([false, true])('routes folder-only Trash and actual Undo through the own
   expect(server.get('e1')!.mailboxIds).toEqual(memberships);
   expect(server.get('e1')!.keywords.$seen).toBe(false);
   expect(undoHistory()).toHaveLength(0);
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush(); expect(row()).toBeInTheDocument();
+  fireEvent.click(buttonNamed('common.refresh')); await flush(); expect(row()).toBeInTheDocument();
   expect(useEmailStore.getState().emails).toBe(before.emails); expect(useEmailStore.getState().selectedEmail).toBe(before.selectedEmail);
 });
 
@@ -353,7 +353,7 @@ it('trashes a folder-only message as read with the trash-and-read setting, and U
   await show(); await open(); globalAbsent(); await remove();
   expect(client.moveToTrash).toHaveBeenCalledExactlyOnceWith('e1', 'trash', 'owner', true);
   await act(async () => removal.resolve()); closed();
-  fireEvent.click(screen.getByRole('button', { name: 'notifications.undo' })); await flush();
+  fireEvent.click(buttonNamed('notifications.undo')); await flush();
   expect(client.restoreEmails.mock.calls[0][0]).toEqual([{ id: 'e1', mailboxIds: { inbox: true }, seen: false }]);
 });
 
@@ -446,7 +446,7 @@ it('leaves an already dispatched read untouched', async () => {
 it('rejects an older in-flight folder Refresh after successful removal', async () => {
   await show(); await open(); await remove(); const response = { emails: clone([...server.values()]), total: 2, hasMore: false };
   const refresh = deferred<typeof response>(); client.getEmails.mockImplementationOnce(() => refresh.promise);
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
+  fireEvent.click(buttonNamed('common.refresh')); await flush();
   await act(async () => removal.resolve()); closed(); await act(async () => refresh.resolve(response)); closed();
 });
 
@@ -471,7 +471,7 @@ it('restores through the original login after an active-login switch while refre
   const scope = scopedFolder(false); await show(scope.data); await open(); await remove(); await act(async () => removal.resolve());
   const replacement = makeClient('replacement-owner'); clients.push(replacement);
   act(() => useAuthStore.setState({ client: replacement as never, activeAccountId: 'replacement' }));
-  fireEvent.click(screen.getByRole('button', { name: 'notifications.undo' })); await flush();
+  fireEvent.click(buttonNamed('notifications.undo')); await flush();
   expect(scope.other.restoreEmails).toHaveBeenCalledExactlyOnceWith([{ id: 'e1', mailboxIds: { inbox: true }, seen: false }], 'owner');
   await act(async () => restore.resolve());
   expect(replacement.getAllMailboxes).toHaveBeenCalledTimes(1); expect(client.getAllMailboxes).not.toHaveBeenCalled();

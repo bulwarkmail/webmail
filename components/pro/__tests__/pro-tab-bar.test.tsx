@@ -102,14 +102,13 @@ describe('ProTabBar (per-pane strip)', () => {
     const dt = new MockDataTransfer();
     fireEvent.dragStart(calEl, { dataTransfer: dt });
     expect(dt.getData(PRO_TAB_DRAG_MIME)).toBe('cal');
-    // jsdom rects are all-zero, so clientX 0 is not < left+width/2 -> 'after'
-    // is irrelevant here; drop directly with the recorded payload.
-    fireEvent.dragOver(homeEl, { dataTransfer: dt, clientX: 0 });
+    // Over the left half of the first tab: the dragged one goes before it.
+    homeEl.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 36, width: 100, height: 36, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const over = createEvent.dragOver(homeEl, { dataTransfer: dt });
+    Object.defineProperty(over, 'clientX', { value: 10 });
+    fireEvent(homeEl, over);
     fireEvent.drop(homeEl, { dataTransfer: dt });
-    const order = useProTabStore.getState().tabs.map((t) => t.id);
-    expect(order.indexOf('cal')).toBeLessThan(order.indexOf('home-mail') + 2);
-    expect(order).toContain('cal');
-    expect(order).toContain('home-mail');
+    expect(useProTabStore.getState().tabs.filter((t) => t.paneId === 'main').map((t) => t.id)).toEqual(['cal', 'home-mail']);
   });
 
   it('dropping a tab from the other pane onto this strip moves it across panes', () => {

@@ -89,7 +89,22 @@ beforeEach(() => {
 afterEach(() => {
   dropKeptFrames();
   delete proto.moveBefore;
+  vi.useRealTimers();
 });
+
+/**
+ * Starts the frames of every place on the page. They start a few at a time,
+ * each batch after a paint and an idle moment: on fake time, so the batches
+ * don't wait for jsdom's frame clock.
+ */
+async function startFrames(count: number) {
+  for (let step = 0; step < 200 && frames.length < count; step++) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+  }
+  expect(frames.length).toBe(count);
+  await act(async () => {});
+}
+const queueOnFakeTime = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] });
 
 const lot = () => document.querySelector('[data-plugin-frame-lot]');
 
@@ -179,10 +194,10 @@ describe('a slot frame kept between messages', () => {
   });
 
   it(`keeps at most ${KEPT_FRAMES} frames, dropping the one parked first`, async () => {
+    queueOnFakeTime();
     const views = [];
     for (let i = 0; i <= KEPT_FRAMES; i++) views.push(render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{ email: { id: String(i) } }} />));
-    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1), { timeout: 10_000 });
-    await act(async () => {});
+    await startFrames(KEPT_FRAMES + 1);
     for (const v of views) v.unmount();
     expect(keptFrameCount()).toBe(KEPT_FRAMES);
     expect(frames[0].destroy).toHaveBeenCalled();
@@ -192,14 +207,13 @@ describe('a slot frame kept between messages', () => {
   it('drops a spare copy of a kind before the only frame of another kind', async () => {
     // Two open messages of a thread park two frames of this slot; the frame
     // of the other slot was parked first but is the only one of its kind.
+    queueOnFakeTime();
     const footer = render(<PluginIframeSlot pluginId="p1" slot="email-footer" extraProps={{}} />);
-    await waitFor(() => expect(frames.length).toBe(1));
-    await act(async () => {});
+    await startFrames(1);
     footer.unmount();
     const views = [];
     for (let i = 0; i < KEPT_FRAMES; i++) views.push(render(<PluginIframeSlot pluginId="p1" slot="email-banner" extraProps={{}} />));
-    await waitFor(() => expect(frames.length).toBe(KEPT_FRAMES + 1), { timeout: 10_000 });
-    await act(async () => {});
+    await startFrames(KEPT_FRAMES + 1);
     for (const v of views) v.unmount();
     expect(keptFrameCount()).toBe(KEPT_FRAMES);
     expect(frames[0].destroy).not.toHaveBeenCalled();
