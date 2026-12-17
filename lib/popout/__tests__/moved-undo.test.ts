@@ -11,7 +11,15 @@ const bob = { name: 'bob' };
 const t = (key: string) => key;
 const POINTS = [{ id: 'm1', mailboxIds: { inbox: true }, seen: false }];
 
+/** offerMoveUndo from a message window, past its wait for a main window, which never answers here. */
+async function offerWithNoMainWindow(...args: Parameters<typeof offerMoveUndo>): Promise<void> {
+  const offered = offerMoveUndo(...args);
+  await vi.advanceTimersByTimeAsync(500);
+  await offered;
+}
+
 beforeEach(() => {
+  vi.useFakeTimers();
   FakeBroadcastChannel.reset();
   vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
   useAuthStore.setState({
@@ -26,6 +34,7 @@ beforeEach(() => {
 afterEach(() => {
   useAuthStore.setState(original);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe('moved-undo', () => {
@@ -36,15 +45,15 @@ describe('moved-undo', () => {
   });
 
   it('with no main window to take it, the message window keeps the Undo itself', async () => {
-    await offerMoveUndo('archive', alice as never, [{ client: alice as never, points: POINTS }], t, true);
+    await offerWithNoMainWindow('archive', alice as never, [{ client: alice as never, points: POINTS }], t, true);
     // The main window's words (mail-18), not "Email archived".
     expect(useToastStore.getState().toasts.map((toast) => toast.title)).toEqual(['mail_list_extra.archived']);
     expect(undoHistory()).toHaveLength(1);
   });
 
   it('says "Moved to Trash" for a delete with Undo, and "Email deleted" only for one for good', async () => {
-    await offerMoveUndo('delete', alice as never, [{ client: alice as never, points: POINTS }], t, true);
-    await offerMoveUndo('delete', alice as never, null, t, true);
+    await offerWithNoMainWindow('delete', alice as never, [{ client: alice as never, points: POINTS }], t, true);
+    await offerWithNoMainWindow('delete', alice as never, null, t, true);
     expect(useToastStore.getState().toasts.map((toast) => toast.title))
       .toEqual(expect.arrayContaining(['mail_list_extra.moved_to_trash', 'notifications.email_deleted']));
   });
