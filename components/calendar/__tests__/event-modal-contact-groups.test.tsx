@@ -1,15 +1,18 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import { useContactStore } from '@/stores/contact-store';
 import { createDemoContacts } from '@/lib/demo/fixtures/contacts';
 import { createDemoCalendars } from '@/lib/demo/fixtures/calendars';
 
 
-beforeEach(() => useContactStore.setState({
-  contacts: createDemoContacts(), contactsLoaded: true, directoryPrincipals: [], recentRecipients: [],
-}));
+beforeEach(() => {
+  useContactStore.setState({ contacts: createDemoContacts(), contactsLoaded: true, directoryPrincipals: [], recentRecipients: [] });
+  // The attendee field's 200 ms search debounce, on a clock the test moves.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+});
+afterEach(() => vi.useRealTimers());
 
 async function saveAfterSelecting(queries: string | string[], maxParticipants?: number) {
   const onSave = vi.fn().mockResolvedValue(undefined);
@@ -17,11 +20,11 @@ async function saveAfterSelecting(queries: string | string[], maxParticipants?: 
   fireEvent.change(screen.getByPlaceholderText('form.title_example'), { target: { value: 'Issue 1505 synthetic reproduction' } });
   for (const query of typeof queries === 'string' ? [queries] : queries) {
     fireEvent.change(screen.getByPlaceholderText('email_placeholder'), { target: { value: query } });
-    const option = await waitFor(() => within(screen.getByRole('listbox')).getAllByRole('option', { name: new RegExp(query) })[0]);
-    fireEvent.mouseDown(option);
+    act(() => { vi.advanceTimersByTime(200); });
+    fireEvent.mouseDown(within(screen.getByRole('listbox')).getAllByRole('option', { name: new RegExp(query) })[0]);
   }
   fireEvent.click(screen.getByText('form.save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
   return onSave.mock.calls[0];
 }
 

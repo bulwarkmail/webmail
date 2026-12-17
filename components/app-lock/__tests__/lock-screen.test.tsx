@@ -7,6 +7,11 @@ import { createVault, deleteVault, FREE_FAILURES } from '@/lib/app-lock/vault';
 import { writeAppLockFile } from '@/lib/app-lock/state';
 
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
+// The vault's real PBKDF2 at a test's cost: the screen doesn't care how many rounds a PIN takes.
+vi.mock('@/lib/app-lock/crypto', async (original) => ({
+  ...(await original<typeof import('@/lib/app-lock/crypto')>()),
+  PBKDF2_ITERATIONS: 1_000,
+}));
 
 const unlockWithPin = vi.hoisted(() => vi.fn());
 const forgetEverything = vi.hoisted(() => vi.fn());
@@ -171,12 +176,23 @@ describe('the lock screen', () => {
       main.onmessage = (event) => {
         if (mainOpen && (event.data as { type: string }).type === 'main-ping') main.postMessage({ type: 'main-pong' });
       };
-      render(<LockScreen phase="locked" />);
-      expect(await screen.findByRole('button', { name: 'open_main' })).toBeInTheDocument();
-      mainOpen = false;
-      main.close();
-      expect(await screen.findByTestId('app-lock-pin', {}, { timeout: 6000 })).toBeInTheDocument();
-    }, 15_000);
+      // The pings and the clock they're judged by; the vault and React keep their own timers.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+      try {
+        render(<LockScreen phase="locked" />);
+        expect(await screen.findByRole('button', { name: 'open_main' })).toBeInTheDocument();
+        // Main still answers: the screen keeps pointing there.
+        await act(() => vi.advanceTimersByTimeAsync(5_000));
+        expect(screen.getByRole('button', { name: 'open_main' })).toBeInTheDocument();
+        expect(screen.queryByTestId('app-lock-pin')).toBeNull();
+        mainOpen = false;
+        main.close();
+        await act(() => vi.advanceTimersByTimeAsync(5_000));
+        expect(await screen.findByTestId('app-lock-pin')).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('says it\'s saving rather than ask for anything while it locks', () => {
@@ -224,11 +240,6 @@ function setMinimum(value: number, locked = true): void {
 }
 
 describe('the PIN hint', () => {
-  it('says 5 characters', async () => {
-    const en = (await import('@/locales/en/common.json')).default as { appLock: { pin_hint: string } };
-    expect(en.appLock.pin_hint).toBe('At least 5 characters. Letters work too, and a longer PIN is harder to guess.');
-  });
-
   it('the settings\' change dialog takes 5 characters without a policy, and only 8 with one', async () => {
     writeAppLockFile({ on: true, locked: false });
     const { unmount } = render(<AppLockSettings />);

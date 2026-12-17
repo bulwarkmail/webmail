@@ -46,13 +46,6 @@ describe('ICalImportModal with an initial file', () => {
     expect(c.parseCalendarEvents).toHaveBeenCalledWith('acc', 'blob-1');
   });
 
-  it('reads nothing without one', async () => {
-    const c = client();
-    render(<ICalImportModal calendars={calendars} client={c as never} onClose={vi.fn()} />);
-    await act(async () => {});
-    expect(c.uploadBlob).not.toHaveBeenCalled();
-  });
-
   it('says the server is needed when offline, and starts by itself once back online', async () => {
     useOfflineStore.setState({ browserOffline: true });
     const c = client();

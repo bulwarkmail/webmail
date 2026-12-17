@@ -1,8 +1,9 @@
-// The meeting link a calendar plugin sets goes into the event's virtual location: the event
-// popover offers it as a link, "Copy meeting link" copies it, the downloaded .ics holds it and the
-// invitation the user's own address sends carries it to every attendee. So the callback takes a
-// web link only (http or https, one line, at most the field's length) and ignores anything else;
-// jitsi-meet 1.3.1 passes https://meet.jit.si/... .
+// The event form hands a plugin in the calendar-event-actions slot a callback that sets the
+// meeting link (jitsi-meet 1.3.1 calls it with https://meet.jit.si/...). The link goes into the
+// event's virtual location: the event popover offers it as a link, "Copy meeting link" copies it,
+// the downloaded .ics holds it and the invitation the user's own address sends carries it to every
+// attendee. So the callback takes a web link only (http or https, one line, at most the field's
+// length) and ignores anything else.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Calendar } from '@/lib/jmap/types';
@@ -47,7 +48,7 @@ function openForm() {
   return { link, call };
 }
 
-describe('the meeting link a plugin may set', () => {
+describe('the meeting link a plugin sets in the event form', () => {
   it.each([
     ['a script link', 'javascript:alert(document.cookie)'],
     ['a data link', 'data:text/html,<script>alert(1)</script>'],
@@ -68,5 +69,31 @@ describe('the meeting link a plugin may set', () => {
     const { link, call } = openForm();
     call(value);
     expect(link.value).toBe(value);
+  });
+
+  it('ignores an object, a number and nothing, and keeps the link it has', () => {
+    const { link, call } = openForm();
+    call('https://meet.jit.si/planning-123');
+    call({ not: 'a link' });
+    call(42);
+    call(undefined);
+    expect(link.value).toBe('https://meet.jit.si/planning-123');
+  });
+
+  it('ignores a link longer than the field, which cut would no longer be the link', () => {
+    const { link, call } = openForm();
+    call('https://meet.jit.si/planning-123');
+    call(`https://meet.example/${'x'.repeat(10_000)}`);
+    expect(link.value).toBe('https://meet.jit.si/planning-123');
+  });
+
+  it('answers the plugin whether it took the link', () => {
+    openForm();
+    const set = handed.props['calendar-event-actions']!.setVirtualLocation as (value: unknown) => unknown;
+    let answer: unknown;
+    act(() => { answer = set('https://meet.jit.si/planning-123'); });
+    expect(answer).toBe(true);
+    act(() => { answer = set('smb://files.example/share'); });
+    expect(answer).toBe(false);
   });
 });
