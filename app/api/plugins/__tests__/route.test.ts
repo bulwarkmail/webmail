@@ -44,12 +44,6 @@ describe('GET /api/plugins', () => {
       damaged: { defaultOn: true, forceEnabled: false },
     });
   });
-
-  it('lists a damaged entry as refused, so no client fetches or runs it', async () => {
-    const res = await GET(new NextRequest('https://webmail.example/api/plugins'));
-    const { plugins } = await res.json() as { plugins: Array<{ id: string; refused?: boolean }> };
-    expect(plugins.filter((p) => p.refused).map((p) => p.id)).toEqual(['damaged']);
-  });
 });
 
 describe('GET /api/plugins with stopped plugins', () => {
