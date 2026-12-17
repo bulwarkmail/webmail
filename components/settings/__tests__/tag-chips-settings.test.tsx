@@ -17,24 +17,12 @@ afterEach(() => {
 });
 
 describe('tag chips setting in MessageListSettings', () => {
-  it('renders the show_tag_chips toggle switch on by default', () => {
-    render(<MessageListSettings />);
-    const label = screen.getByText('show_tag_chips.label');
-    expect(label).toBeInTheDocument();
-
-    const settingItem = label.closest('[data-search-label="show_tag_chips.label"]');
-    expect(settingItem).not.toBeNull();
-
-    const toggle = settingItem!.querySelector('button[role="switch"]');
-    expect(toggle).not.toBeNull();
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('toggles showTagChips off when clicked', () => {
+  it('is on by default and turns showTagChips off when clicked', () => {
     render(<MessageListSettings />);
     const label = screen.getByText('show_tag_chips.label');
     const settingItem = label.closest('[data-search-label="show_tag_chips.label"]');
     const toggle = settingItem!.querySelector('button[role="switch"]')!;
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
 
     act(() => {
       fireEvent.click(toggle);
