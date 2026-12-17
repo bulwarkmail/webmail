@@ -126,7 +126,7 @@ export function PluginDialogHost(): React.JSX.Element | null {
 /** A confirm or alert, in the desktop app: a window of its own. */
 function inWindow(request: DialogRequest): boolean {
   // A list, a checkbox or a link are drawn in the page; the window takes text and buttons only.
-  const structured = !!(request.items?.length || request.detail || request.checkbox || request.link);
+  const structured = !!(request.items?.length || request.detail || request.checkbox || request.link || request.sections?.length);
   return (request.kind === 'confirm' || request.kind === 'alert') && !structured && dialogWindowsAvailable();
 }
 
@@ -399,7 +399,10 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   const inWindow = surface.mode === 'window';
 
   const name = pluginName ?? current.pluginId;
-  const confirmLabel = current.confirmLabel ?? (current.kind === 'alert' ? t('ok') : current.kind === 'prompt' ? t('submit') : t('confirm'));
+  // Several plugins' confirms during one send, as one dialog (host-dialog.ts gatherConfirms):
+  // the title and buttons are the host's, each section names its plugin.
+  const together = !!current.sections?.length;
+  const confirmLabel = current.confirmLabel ?? (together ? t('together_send') : current.kind === 'alert' ? t('ok') : current.kind === 'prompt' ? t('submit') : t('confirm'));
   const cancelLabel = current.cancelLabel ?? t('cancel');
   const custom = current.kind === 'custom';
   const fill = custom && current.fill === true;
@@ -412,19 +415,39 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   const titleClass = 'max-h-[30vh] overflow-y-auto text-lg font-semibold text-foreground [overflow-wrap:anywhere]';
   // Who is asking, under the title: plugins choose the title and message, so
   // the host names the plugin in a place the plugin can't change.
-  const attribution = (
+  const attribution = together ? null : (
     <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground" data-plugin-dialog-source="">
       <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{t('from_plugin', { name })}</span>
     </p>
   );
+  const sections = together ? (
+    <div className="mb-4 flex flex-col gap-5 text-sm" data-plugin-dialog-sections="">
+      {current.sections!.map((section) => (
+        <section key={section.pluginId} data-plugin-dialog-section={section.pluginId} className="flex flex-col gap-1.5">
+          <p className="flex items-center gap-1 text-xs text-muted-foreground" data-plugin-dialog-source="">
+            <Puzzle className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{t('from_plugin', { name: displayNameById(section.pluginId) ?? section.pluginId })}</span>
+          </p>
+          {section.title && <h3 className="font-medium text-foreground [overflow-wrap:anywhere]">{section.title}</h3>}
+          {section.message && <p className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{renderMessage(section.message)}</p>}
+          {section.items && section.items.length > 0 && (
+            <ul className="flex flex-col gap-1 text-foreground [overflow-wrap:anywhere]">
+              {section.items.map((item, i) => <li key={i}>{item}</li>)}
+            </ul>
+          )}
+          {section.detail && <p className="whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">{section.detail}</p>}
+        </section>
+      ))}
+    </div>
+  ) : null;
   const message = current.message ? (
     <p className="mb-4 whitespace-pre-wrap text-sm text-muted-foreground [overflow-wrap:anywhere]">
       {renderMessage(current.message)}
     </p>
   ) : null;
   // A confirm's or alert's list, second paragraph and link (ui.confirm `items`, `detail`, `link`).
-  const structured = !custom && (current.items?.length || current.detail || current.link) ? (
+  const structured = together ? sections : !custom && (current.items?.length || current.detail || current.link) ? (
     <div className="mb-4 flex flex-col gap-3 text-sm" data-plugin-dialog-structured="">
       {current.items && current.items.length > 0 && (
         <ul className="flex flex-col gap-1 text-foreground [overflow-wrap:anywhere]" data-plugin-dialog-items="">
@@ -570,10 +593,10 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     ) : (
       <div className="flex shrink-0 items-start gap-1 ps-4 pe-1" data-plugin-dialog-header="">
         <div className="min-w-0 flex-1 pe-1 pt-1">
-          <h2 id={titleId} className={titleClass}>{current.title}</h2>
+          <h2 id={titleId} className={titleClass}>{current.title || (together ? t('together_title') : '')}</h2>
           {attribution}
         </div>
-        <PluginDialogMenu name={name} onTurnOff={turnOff} size="touch" />
+        {!together && <PluginDialogMenu name={name} onTurnOff={turnOff} size="touch" />}
       </div>
     );
     const sheetButtonRow = 'flex shrink-0 flex-wrap gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]';
@@ -770,10 +793,10 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
           <>
             <div className="flex shrink-0 items-start gap-1 px-6 pt-6" data-dialog-drag="" data-plugin-dialog-header="">
               <div className="min-w-0 flex-1 pe-2">
-                <h2 id={titleId} className={titleClass}>{current.title}</h2>
+                <h2 id={titleId} className={titleClass}>{current.title || (together ? t('together_title') : '')}</h2>
                 {attribution}
               </div>
-              <PluginDialogMenu name={name} onTurnOff={turnOff} />
+              {!together && <PluginDialogMenu name={name} onTurnOff={turnOff} />}
             </div>
             {/* A long message scrolls here, under the title and over the buttons.
                 The panel itself clips: the focus on a button would scroll the

@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "От плагина {name}",
+      "together_title": "Отправить это письмо?",
+      "together_send": "Отправить",
       "ok": "ОК",
       "submit": "Отправить",
       "confirm": "Подтвердить",

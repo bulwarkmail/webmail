@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "{name} eklentisinden",
+      "together_title": "Bu ileti gönderilsin mi?",
+      "together_send": "Gönder",
       "ok": "Tamam",
       "submit": "Gönder",
       "confirm": "Onayla",

@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "From the plugin {name}",
+      "together_title": "Send this message?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Submit",
       "confirm": "Confirm",

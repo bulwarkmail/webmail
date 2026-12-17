@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "No spraudņa {name}",
+      "together_title": "Vai sūtīt šo vēstuli?",
+      "together_send": "Sūtīt",
       "ok": "Labi",
       "submit": "Nosūtīt",
       "confirm": "Apstiprināt",

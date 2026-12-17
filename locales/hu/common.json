@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "A(z) {name} bővítménytől",
+      "together_title": "Elküldöd ezt az üzenetet?",
+      "together_send": "Küldés",
       "ok": "OK",
       "submit": "Küldés",
       "confirm": "Megerősítés",

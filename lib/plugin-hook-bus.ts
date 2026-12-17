@@ -91,6 +91,13 @@ let dialogGate: HookDialogGate | null = null;
  * so the timer stops while that plugin has a dialog open and starts over with
  * the full budget once the user has answered (#1302).
  */
+/** Holds plugins' confirms during interceptOutcomeTogether (host-dialog.ts gatherConfirms; the loader sets it). */
+export type ConfirmGatherer = (pluginIds: readonly string[], onHeld: () => void) => { waiting(): number; flush(): void; cancel(): void; end(): void };
+let confirmGatherer: ConfirmGatherer | null = null;
+export function setConfirmGatherer(gatherer: ConfirmGatherer | null): void {
+  confirmGatherer = gatherer;
+}
+
 export function setHookDialogGate(gate: HookDialogGate | null): void {
   dialogGate = gate;
 }
@@ -287,6 +294,45 @@ export class HookBus<T extends (...args: any[]) => any> {
       }
     }
     return 'allowed';
+  }
+
+  /**
+   * Like `interceptOutcome`, with the handlers run together, and the plain
+   * confirms they ask held until every handler still running waits on one:
+   * then they show as one dialog (host-dialog.ts gatherConfirms). One message
+   * gets one confirmation however many plugins ask. A handler that says no
+   * or fails answers the held confirms with no. Without a gatherer (tests,
+   * the sandbox not loaded) or with one handler: as interceptOutcome.
+   */
+  async interceptOutcomeTogether(...args: Parameters<T>): Promise<'allowed' | 'vetoed' | 'failed'> {
+    const active = this.handlers.filter(({ pluginId }) => !pluginErrorTracker.isDisabled(pluginId));
+    if (!confirmGatherer || active.length < 2) return this.interceptOutcome(...args);
+    let outcome: 'allowed' | 'vetoed' | 'failed' = 'allowed';
+    let running = active.length;
+    const budget = this.opts.interceptTimeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
+    // Called once a confirm is held and when a handler ends: both after `gathering` is set.
+    const check = () => {
+      if (outcome !== 'allowed') gathering.cancel();
+      else if (gathering.waiting() > 0 && gathering.waiting() >= running) gathering.flush();
+    };
+    const gathering = confirmGatherer(active.map(({ pluginId }) => pluginId), () => queueMicrotask(check));
+    try {
+      await Promise.all(active.map(async ({ pluginId, handler }) => {
+        try {
+          const result = await withTimeout(pluginId, handler(...args), budget);
+          if (result === false && outcome === 'allowed') outcome = 'vetoed';
+        } catch (err) {
+          pluginErrorTracker.record(pluginId, err);
+          if (this.opts.failClosed && outcome === 'allowed') outcome = 'failed';
+        } finally {
+          running -= 1;
+          check();
+        }
+      }));
+    } finally {
+      gathering.end();
+    }
+    return outcome;
   }
 
   /**

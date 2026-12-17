@@ -4058,6 +4058,8 @@
     },
     "dialog": {
       "from_plugin": "จากปลั๊กอิน {name}",
+      "together_title": "ส่งข้อความนี้หรือไม่",
+      "together_send": "ส่ง",
       "ok": "ตกลง",
       "submit": "ส่งข้อมูล",
       "confirm": "ยืนยัน",

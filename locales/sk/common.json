@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Od doplnku {name}",
+      "together_title": "Odoslať túto správu?",
+      "together_send": "Odoslať",
       "ok": "OK",
       "submit": "Odoslať",
       "confirm": "Potvrdiť",

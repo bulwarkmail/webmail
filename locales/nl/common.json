@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Van de plug-in {name}",
+      "together_title": "Dit bericht versturen?",
+      "together_send": "Versturen",
       "ok": "OK",
       "submit": "Versturen",
       "confirm": "Bevestigen",

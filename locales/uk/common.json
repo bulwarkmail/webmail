@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Від плагіна {name}",
+      "together_title": "Надіслати цей лист?",
+      "together_send": "Надіслати",
       "ok": "OK",
       "submit": "Надіслати",
       "confirm": "Підтвердити",

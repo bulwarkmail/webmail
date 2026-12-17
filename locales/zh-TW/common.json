@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "來自外掛程式 {name}",
+      "together_title": "要寄出這封郵件嗎？",
+      "together_send": "寄出",
       "ok": "確定",
       "submit": "送出",
       "confirm": "確認",

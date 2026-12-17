@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "من الإضافة {name}",
+      "together_title": "إرسال هذه الرسالة؟",
+      "together_send": "إرسال",
       "ok": "حسنًا",
       "submit": "إرسال",
       "confirm": "تأكيد",

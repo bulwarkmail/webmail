@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Du plugin {name}",
+      "together_title": "Envoyer ce message ?",
+      "together_send": "Envoyer",
       "ok": "OK",
       "submit": "Envoyer",
       "confirm": "Confirmer",

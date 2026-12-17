@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "از افزونه {name}",
+      "together_title": "این پیام فرستاده شود؟",
+      "together_send": "ارسال",
       "ok": "تأیید",
       "submit": "ارسال",
       "confirm": "تأیید",

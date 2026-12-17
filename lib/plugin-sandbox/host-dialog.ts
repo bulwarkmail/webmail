@@ -107,9 +107,28 @@ export interface DialogRequest {
    * (beside the calling frame, bottoms lined up), else below.
    */
   anchorSide?: PopoverSide;
+  /**
+   * Confirms of several plugins asked during one send, drawn as one dialog
+   * with a section per plugin, each named (gatherConfirms). The dialog's own
+   * title and buttons are the host's; one answer goes to all of them.
+   */
+  sections?: DialogSection[];
   /** Called when the dialog closes with its typed result (see DialogResult). */
   resolve: (result: unknown) => void;
 }
+
+/** One plugin's confirm inside a gathered dialog. */
+export interface DialogSection {
+  pluginId: string;
+  title: string;
+  message: string;
+  items?: string[];
+  detail?: string;
+  danger?: boolean;
+}
+
+/** The host's own id for a gathered dialog (not a plugin's). */
+export const GATHERED_DIALOG_ID = 'host:send-checks';
 
 /**
  * The most a dialog shows of what a plugin hands it. Longer texts are cut,
@@ -287,7 +306,100 @@ export function holdForUser(pluginId: string): () => void {
 
 /** Whether the plugin has a dialog showing or waiting in the queue, or a hold. */
 export function hasDialogFor(pluginId: string): boolean {
-  return userHolds.has(pluginId) || queue.some((d) => d.pluginId === pluginId);
+  return userHolds.has(pluginId) || queue.some((d) => d.pluginId === pluginId || d.sections?.some((x) => x.pluginId === pluginId))
+    || !!gathering?.held.some((h) => h.req.pluginId === pluginId);
+}
+
+// ─── Confirms gathered during a send ──────────────────────────
+//
+// The plugins' send checks (onBeforeEmailSend) ran one after another, and
+// each that asked showed its own dialog: with External Mail Warning and Send
+// Checks on, one message got two confirmations. They now run together
+// (plugin-hook-bus.ts interceptOutcomeTogether), and a plain confirm one of
+// them asks is held here until every check still running is waiting on one;
+// then they show as one dialog, a section per plugin, and one answer goes to
+// all. Alone, a confirm shows as it always did. Alerts, prompts, a confirm
+// with a checkbox or a link, and custom dialogs are not held.
+
+interface Held {
+  req: Omit<DialogRequest, 'id' | 'resolve'>;
+  resolve: (result: boolean) => void;
+}
+
+let gathering: { pluginIds: Set<string>; held: Held[]; onHeld: () => void } | null = null;
+
+export interface ConfirmGathering {
+  /** Plugins waiting on a held confirm. */
+  waiting(): number;
+  /** Show what is held: one plugin's confirm as it is, several as one dialog. */
+  flush(): void;
+  /** Answer what is held with no (the send stopped already). */
+  cancel(): void;
+  /** Stop holding; what is still held is shown. */
+  end(): void;
+}
+
+/**
+ * Hold the plain confirms of `pluginIds` from now until end(). `onHeld` runs
+ * after each one is held. A gathered dialog's title and button words are the
+ * host's (plugin-dialog-host.tsx), unless the plugins' button words agree.
+ */
+export function gatherConfirms(pluginIds: readonly string[], onHeld: () => void): ConfirmGathering {
+  const mine = { pluginIds: new Set(pluginIds), held: [] as Held[], onHeld };
+  gathering = mine;
+  const take = () => {
+    const held = mine.held.splice(0);
+    notify();
+    return held;
+  };
+  const flush = () => {
+    const held = take();
+    if (held.length === 0) return;
+    if (held.length === 1) {
+      const [only] = held;
+      try { enqueueDialog({ ...only.req, resolve: (r) => only.resolve(r === true) }); } catch { only.resolve(false); }
+      return;
+    }
+    const sections: DialogSection[] = held.map(({ req }) => ({
+      pluginId: req.pluginId, title: req.title, message: req.message,
+      ...(req.items?.length ? { items: req.items } : {}),
+      ...(req.detail ? { detail: req.detail } : {}),
+      ...(req.danger ? { danger: true } : {}),
+    }));
+    // The plugins' own button words when they agree ("Send anyway"), else the host's.
+    const labels = new Set(held.map(({ req }) => req.confirmLabel ?? ''));
+    const label = labels.size === 1 && [...labels][0] ? [...labels][0] : undefined;
+    try {
+      enqueueDialog({
+        pluginId: GATHERED_DIALOG_ID, kind: 'confirm', title: '', message: '', ...(label ? { confirmLabel: label } : {}),
+        danger: held.some(({ req }) => req.danger), sections,
+        resolve: (r) => { for (const h of held) h.resolve(r === true); },
+      });
+    } catch {
+      for (const h of held) h.resolve(false);
+    }
+  };
+  return {
+    waiting: () => mine.held.length,
+    flush,
+    cancel: () => { for (const h of take()) h.resolve(false); },
+    end: () => {
+      if (gathering === mine) gathering = null;
+      flush();
+    },
+  };
+}
+
+/** Held instead of shown when it is a plain confirm of a plugin in the running gathering. */
+function hold(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> | null {
+  const g = gathering;
+  if (!g || req.kind !== 'confirm' || !g.pluginIds.has(req.pluginId) || req.checkbox || req.link) return null;
+  if (g.held.some((h) => h.req.pluginId === req.pluginId)) return null;
+  return new Promise<boolean>((resolve) => {
+    g.held.push({ req: withinLimits(req as Omit<DialogRequest, 'id'>), resolve });
+    notify();
+    g.onHeld();
+  });
 }
 
 /**
@@ -317,6 +429,8 @@ export function subscribe(listener: () => void): () => void {
  * call into a boolean Promise the plugin-side `await` can land on.
  */
 export function awaitDialog(req: Omit<DialogRequest, 'id' | 'resolve'>): Promise<boolean> {
+  const held = hold(req);
+  if (held) return held;
   return new Promise<boolean>((resolve) => {
     enqueueDialog({ ...req, resolve: (r) => resolve(r === true) });
   });

@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Dal plugin {name}",
+      "together_title": "Inviare questo messaggio?",
+      "together_send": "Invia",
       "ok": "OK",
       "submit": "Invia",
       "confirm": "Conferma",

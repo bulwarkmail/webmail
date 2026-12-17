@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "来自插件 {name}",
+      "together_title": "发送这封邮件？",
+      "together_send": "发送",
       "ok": "确定",
       "submit": "提交",
       "confirm": "确认",

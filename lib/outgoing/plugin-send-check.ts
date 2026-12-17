@@ -37,7 +37,8 @@ export async function runPluginSendCheck(build: () => OutgoingEmail | Promise<Ou
     return down.some((g) => g.state === 'failed') ? 'guard-failed' : 'guard-loading';
   }
   if (emailHooks.onBeforeEmailSend.size === 0) return 'allowed';
-  return emailHooks.onBeforeEmailSend.interceptOutcome(await build());
+  // Together: several plugins' confirms are one dialog (plugin-hook-bus.ts).
+  return emailHooks.onBeforeEmailSend.interceptOutcomeTogether(await build());
 }
 
 /** The message key in the `send_guards` namespace for a held send, or null. */

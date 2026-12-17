@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "プラグイン {name} から",
+      "together_title": "このメッセージを送信しますか？",
+      "together_send": "送信",
       "ok": "OK",
       "submit": "送信",
       "confirm": "確認",

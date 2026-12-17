@@ -7527,6 +7527,8 @@
     },
     "dialog": {
       "from_plugin": "Från insticksprogrammet {name}",
+      "together_title": "Skicka det här meddelandet?",
+      "together_send": "Skicka",
       "ok": "OK",
       "submit": "Skicka",
       "confirm": "Bekräfta",

@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Fra tillegget {name}",
+      "together_title": "Sende denne meldingen?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Send",
       "confirm": "Bekreft",

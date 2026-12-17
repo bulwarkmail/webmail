@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Vom Plugin {name}",
+      "together_title": "Diese Nachricht senden?",
+      "together_send": "Senden",
       "ok": "OK",
       "submit": "Senden",
       "confirm": "Bestätigen",

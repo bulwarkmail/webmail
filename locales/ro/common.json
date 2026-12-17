@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "De la pluginul {name}",
+      "together_title": "Trimiți acest mesaj?",
+      "together_send": "Trimite",
       "ok": "OK",
       "submit": "Trimite",
       "confirm": "Confirmă",

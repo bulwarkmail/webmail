@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Od wtyczki {name}",
+      "together_title": "Wysłać tę wiadomość?",
+      "together_send": "Wyślij",
       "ok": "OK",
       "submit": "Wyślij",
       "confirm": "Potwierdź",

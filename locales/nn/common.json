@@ -7520,6 +7520,8 @@
     },
     "dialog": {
       "from_plugin": "Frå plugin {name}",
+      "together_title": "Senda denne meldinga?",
+      "together_send": "Send",
       "ok": "OK",
       "submit": "Stadfest",
       "confirm": "Stadfest",

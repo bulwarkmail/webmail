@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Pistikprogrammilt {name}",
+      "together_title": "Kas saata see kiri?",
+      "together_send": "Saada",
       "ok": "OK",
       "submit": "Saada",
       "confirm": "Kinnita",

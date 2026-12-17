@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Del connector {name}",
+      "together_title": "Vols enviar aquest missatge?",
+      "together_send": "Envia",
       "ok": "D'acord",
       "submit": "Envia",
       "confirm": "Confirma",

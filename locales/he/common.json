@@ -7513,6 +7513,8 @@
     },
     "dialog": {
       "from_plugin": "מהתוסף {name}",
+      "together_title": "לשלוח את ההודעה הזו?",
+      "together_send": "שליחה",
       "ok": "אישור",
       "submit": "שליחה",
       "confirm": "אישור",

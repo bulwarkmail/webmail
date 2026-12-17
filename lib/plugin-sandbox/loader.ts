@@ -13,7 +13,7 @@ import {
   messageListTabHooks,
   removeAllPluginHooks,
 } from '../plugin-hooks';
-import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
+import { pluginErrorTracker, setConfirmGatherer, setHookDialogGate } from '../plugin-hook-bus';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
 import { openAnnouncementPending } from '@/stores/email/slices/selection';
@@ -25,7 +25,7 @@ import { resolvePluginTier } from './tier';
 import { privilegedFramePlace } from './frame-origin';
 import { fetchConfig } from '@/hooks/use-config';
 import { register as registerActive, deregister as deregisterActive, all as allActiveEntries, get as getActive, subscribe as subscribeActive, type SlotOffer } from './registry';
-import { cancelForPlugin, hasDialogFor, whenNoDialogFor } from './host-dialog';
+import { cancelForPlugin, gatherConfirms, hasDialogFor, whenNoDialogFor } from './host-dialog';
 import { registerShortcuts } from './shortcuts';
 import { watchMailAccounts } from './mail-accounts-events';
 import { mayOfferSlot, mayReceiveHookCall, mayRegisterHook, pluginHasPermission, slotPropsFor } from './permissions';
@@ -700,6 +700,7 @@ export function unloadSandboxedPlugin(pluginId: string): void {
 
 export function setupSandboxAutoDisable(): void {
   setHookDialogGate({ hasOpenDialog: hasDialogFor, whenDialogsClosed: whenNoDialogFor });
+  setConfirmGatherer(gatherConfirms);
   pluginErrorTracker.setAutoDisableCallback((pluginId) => {
     unloadSandboxedPlugin(pluginId);
     if (storeAccessor?.markAutoDisabled) storeAccessor.markAutoDisabled(pluginId);

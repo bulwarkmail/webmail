@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "플러그인 {name}에서",
+      "together_title": "이 메시지를 보낼까요?",
+      "together_send": "보내기",
       "ok": "확인",
       "submit": "제출",
       "confirm": "확인",

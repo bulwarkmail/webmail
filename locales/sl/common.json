@@ -7526,6 +7526,8 @@
     },
     "dialog": {
       "from_plugin": "Od vtičnika {name}",
+      "together_title": "Želite poslati to sporočilo?",
+      "together_send": "Pošlji",
       "ok": "V redu",
       "submit": "Pošlji",
       "confirm": "Potrdi",

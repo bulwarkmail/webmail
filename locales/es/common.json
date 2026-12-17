@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Del complemento {name}",
+      "together_title": "¿Enviar este mensaje?",
+      "together_send": "Enviar",
       "ok": "Aceptar",
       "submit": "Enviar",
       "confirm": "Confirmar",

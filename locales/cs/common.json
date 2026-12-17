@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "Od pluginu {name}",
+      "together_title": "Odeslat tuto zprávu?",
+      "together_send": "Odeslat",
       "ok": "OK",
       "submit": "Odeslat",
       "confirm": "Potvrdit",

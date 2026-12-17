@@ -7512,6 +7512,8 @@
     },
     "dialog": {
       "from_plugin": "{name} залгаасаас",
+      "together_title": "Энэ захидлыг илгээх үү?",
+      "together_send": "Илгээх",
       "ok": "OK",
       "submit": "Илгээх",
       "confirm": "Баталгаажуулах",
