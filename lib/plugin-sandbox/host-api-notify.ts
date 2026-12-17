@@ -86,8 +86,12 @@ export async function doNotificationsShow(plugin: InstalledPlugin, input: unknow
       // service worker; the toast below still tells the user.
     }
   }
+  // Named in the toast's own source line, and in turn with other plugins' toasts nobody asked for.
   appToast.info(title, {
-    message: body ? `${body} (${source})` : source,
+    ...(body ? { message: body } : {}),
+    pluginId: plugin.id,
+    pluginName: source,
+    unprompted: true,
     ...(action ? { action: { label: action.label, onClick: () => openNotificationLink(action.url) } } : {}),
   });
   return 'toast';

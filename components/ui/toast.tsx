@@ -70,6 +70,13 @@ export interface Toast {
    */
   pluginId?: string;
   pluginName?: string;
+  /**
+   * A plugin's toast that no click or key of the user led to (a reminder, a
+   * notice on start). These come one at a time, and on a phone only while no
+   * other toast is up (stores/toast-store.ts): four of them on a first load
+   * covered the message and the Compose button.
+   */
+  unprompted?: boolean;
   path?: string;
   /**
    * A body of its own in place of the icon, title and message, such as a

@@ -8,6 +8,7 @@ import type { ToastType } from '@/components/ui/toast';
 import type { InstalledPlugin } from '../plugin-types';
 import { oneLine } from './host-api-notify';
 import { displayName } from './plugin-display';
+import { actedRecently } from './user-actions';
 
 const MAX_TOAST_LENGTH = 300;
 /** Longest plugin name a toast shows; the line is cut on screen too. */
@@ -46,7 +47,9 @@ function mayToast(pluginId: string): boolean {
 }
 
 export function showPluginToast(plugin: ToastPlugin, type: ToastType, message: unknown): void {
-  if (mayToast(plugin.id)) toast[type](toastText(message), sourceOf(plugin));
+  if (!mayToast(plugin.id)) return;
+  // One the user didn't ask for by a click or key in the plugin waits its turn (toast-store.ts).
+  toast[type](toastText(message), { ...sourceOf(plugin), ...(actedRecently(plugin.id) ? {} : { unprompted: true }) });
 }
 
 /** Frees the toast and its slot, also when the user closes it. */

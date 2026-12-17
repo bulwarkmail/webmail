@@ -37,6 +37,8 @@ export function FloatingComposeButton({ kind, onCompose }: { kind: FloatingCompo
       title={t("sidebar.compose_hint")}
       data-tour="compose-button"
       data-floating-compose={kind}
+      // Toasts go above it (lib/toast-placement), never over it.
+      data-toast-avoid="bottom"
     >
       <PenSquare className={kind === "phone" ? "h-6 w-6" : "h-5 w-5"} />
       {kind === "phone" && <span className="text-sm font-medium">{t("sidebar.compose")}</span>}
