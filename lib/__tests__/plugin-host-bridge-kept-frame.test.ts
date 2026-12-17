@@ -69,6 +69,23 @@ describe('a parked slot frame', () => {
     await vi.waitFor(() => expect(posted.mock.calls.map(([m]) => m as Sent)).toContainEqual(expect.objectContaining({ type: 'api-response', id: 'r1' })));
   });
 
+  // A parked frame's calls used to pile up without a limit (review L4).
+  it('keeps at most 32 calls waiting and refuses the rest at once, in order', async () => {
+    const inst = await startedSlot();
+    const posted = vi.spyOn(inst.iframe.contentWindow!, 'postMessage');
+    inst.park();
+    for (let i = 0; i < 40; i++) post(inst.iframe.contentWindow, { type: 'api-request', id: `r${i}`, method: 'email.get', args: [] });
+    const answers = () => posted.mock.calls.map(([m]) => m as Sent & { ok?: boolean; error?: string }).filter((m) => m.type === 'api-response');
+    expect(answers().map((m) => m.id)).toEqual(['r32', 'r33', 'r34', 'r35', 'r36', 'r37', 'r38', 'r39']);
+    expect(answers().every((m) => m.ok === false && /parked; at most 32 calls wait/.test(m.error ?? ''))).toBe(true);
+    expect(dispatchApiCall).not.toHaveBeenCalled();
+
+    void inst.reuse({ label: 'next' }, { onResize: vi.fn() });
+    await vi.waitFor(() => expect(dispatchApiCall).toHaveBeenCalledTimes(32));
+    await vi.waitFor(() => expect(answers().filter((m) => m.ok)).toHaveLength(32));
+    expect(answers().filter((m) => m.ok).map((m) => m.id)).toEqual(Array.from({ length: 32 }, (_, i) => `r${i}`));
+  });
+
   it('can no longer call the callbacks of the place it was in', async () => {
     const insert = vi.fn();
     const inst = await startedSlot(vi.fn(), { insert });

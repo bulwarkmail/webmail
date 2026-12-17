@@ -653,7 +653,13 @@ export class SandboxInstance {
       case 'api-request': {
         const { id, method, args } = msg;
         // A kept frame in the lot gets nothing new until it is shown again.
+        // At most MAX_HELD_API_REQUESTS wait; one more is refused at once
+        // (nothing waiting is dropped, so what runs later keeps its order).
         if (this.parked) {
+          if (this.heldApiRequests.length >= MAX_HELD_API_REQUESTS) {
+            this.send({ type: 'api-response', id, ok: false, error: PARKED_QUEUE_FULL });
+            return;
+          }
           this.heldApiRequests.push({ id, method, args });
           return;
         }
@@ -1082,6 +1088,10 @@ function warnDevSandboxOnce(): void {
   console.warn('[plugin-sandbox] next dev runs untrusted plugins same-origin (Next needs it for HMR). '
     + 'They can reach the whole app here; test isolation against a production build.');
 }
+
+/** API calls a kept (parked) frame may have waiting until it is shown again. */
+export const MAX_HELD_API_REQUESTS = 32;
+export const PARKED_QUEUE_FULL = `The plugin's frame is parked; at most ${MAX_HELD_API_REQUESTS} calls wait`;
 
 /** How long the background frame has to answer whether a slot shows, once it has started. */
 export const SHOULD_SHOW_ANSWER_MS = 5000;
