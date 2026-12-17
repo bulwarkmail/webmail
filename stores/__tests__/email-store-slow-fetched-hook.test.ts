@@ -14,6 +14,7 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => {
 import { useEmailStore } from '../email-store';
 import { useSettingsStore } from '../settings-store';
 import { LIST_HOOK_BUDGET_MS } from '../email/scheduled';
+import { beginEmailListRequest } from '../email/list-requests';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import type { Email } from '@/lib/jmap/types';
 
@@ -69,6 +70,17 @@ describe('a slow onEmailsFetched', () => {
     expect(scheduledSubjects()).toEqual(['a +fast', 'hidden +fast']);
     release();
     await vi.waitFor(() => expect(scheduledSubjects()).toEqual(['a +fast +slow']));
+  });
+
+  // The answer is for the list it was asked about: one the user left (and
+  // perhaps came back to) gets its rows from the next fetch.
+  it('drops the late rows once the user went to another list', async () => {
+    fetchUnifiedMock.mockResolvedValue(page('a', 'hidden'));
+    await useEmailStore.getState().fetchUnifiedEmails([], 'inbox');
+    beginEmailListRequest();
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(subjects()).toEqual(['a +fast', 'hidden +fast']);
   });
 
   it('leaves a row alone that changed since it was shown', async () => {
