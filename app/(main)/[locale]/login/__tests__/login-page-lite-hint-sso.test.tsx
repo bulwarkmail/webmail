@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #1860: Lite on Stalwart, opened with ?login_hint= for an account whose
@@ -35,6 +35,20 @@ vi.mock('@/hooks/use-config', () => ({
   }),
 }));
 
+// Every answer the page asks for, so a test can wait for the page to have it.
+const discoveries: Promise<unknown>[] = [];
+vi.mock('@/lib/auth/lite-oauth', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/auth/lite-oauth')>();
+  return {
+    ...real,
+    liteDiscoverOAuth: (...args: Parameters<typeof real.liteDiscoverOAuth>) => {
+      const answer = real.liteDiscoverOAuth(...args);
+      discoveries.push(answer);
+      return answer;
+    },
+  };
+});
+
 const { default: LoginPage } = await import('../page');
 
 /** What Stalwart relays for a domain whose directory is an outside OpenID provider. */
@@ -65,17 +79,25 @@ function serve(document: object) {
       discovered.push(url);
       return new Response(JSON.stringify(document), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
+    // Stalwart's own metadata, which tells its own sign-in from an outside one.
+    if (url.startsWith('https://mail.example.com/.well-known/')) {
+      return new Response(JSON.stringify(OWN), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
     return new Response('not found', { status: 404 });
   }));
 }
 
 beforeEach(() => {
+  // Only the page's pause before it asks Stalwart; the rest runs on real time.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   discovered = [];
+  discoveries.length = 0;
   hint.value = address();
   sessionStorage.clear();
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -85,55 +107,65 @@ afterAll(() => {
 
 const started = () => sessionStorage.getItem('oauth_state') !== null;
 
-/** The page asked Stalwart who signs the account in, and had time to act on it. */
+/** The form turned into the SSO button and the page left it to the user: a start would have disabled it. */
+function notStarted(submit: HTMLElement) {
+  expect(submit).toHaveTextContent('sign_in_sso');
+  expect(submit).not.toBeDisabled();
+  expect(started()).toBe(false);
+}
+
+/**
+ * The page asked Stalwart who signs the account in (after its 600 ms pause
+ * in typing), had the answer and acted on it.
+ */
 async function settled() {
-  await vi.waitFor(() => expect(discovered.length).toBeGreaterThan(0), { timeout: 10000 });
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  await vi.waitFor(async () => {
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(discoveries.length).toBeGreaterThan(0);
+  });
+  await act(async () => {
+    await Promise.all(discoveries);
+  });
+  return screen.getByTestId('login-submit');
 }
 
 describe('Lite: a login_hint for an account at an outside provider', () => {
   it('starts the provider sign-in without a click', async () => {
     serve(PROVIDER);
     render(<LoginPage />);
-    await vi.waitFor(() => expect(started()).toBe(true), { timeout: 10000 });
+    await settled();
+    await vi.waitFor(() => expect(started()).toBe(true));
     expect(discovered[0]).toBe(`https://mail.example.com/api/discover/${encodeURIComponent(hint.value)}`);
-  }, 30_000);
+  });
 
   it('keeps the password form for an account Stalwart signs in itself', async () => {
     serve(OWN);
     render(<LoginPage />);
-    await settled();
+    const submit = await settled();
+    expect(submit).toHaveTextContent('sign_in');
+    expect(submit).not.toHaveTextContent('sign_in_sso');
     expect(started()).toBe(false);
-  }, 30_000);
+  });
 
   it('waits for a click after a sign-out on purpose', async () => {
     sessionStorage.setItem('signed_out', String(Date.now() - 5_000));
     serve(PROVIDER);
     render(<LoginPage />);
-    await settled();
-    expect(started()).toBe(false);
-  }, 30_000);
+    notStarted(await settled());
+  });
 
   it('waits for a click right after the last attempt, so a failed one cannot loop', async () => {
     sessionStorage.setItem('sso_attempted', String(Date.now() - 1_000));
     serve(PROVIDER);
     render(<LoginPage />);
-    await settled();
-    expect(started()).toBe(false);
-  }, 30_000);
+    notStarted(await settled());
+  });
 
   it('waits for a click when the address was typed, not handed over', async () => {
     hint.value = '';
     serve(PROVIDER);
     render(<LoginPage />);
-    const email = await waitFor(() => {
-      const input = document.getElementById('username');
-      if (!input) throw new Error('no address field yet');
-      return input;
-    }, { timeout: 10000 });
-    fireEvent.change(email, { target: { value: address() } });
-    await vi.waitFor(() => expect(discovered.length).toBeGreaterThan(0), { timeout: 10000 });
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(started()).toBe(false);
-  }, 30_000);
+    fireEvent.change(document.getElementById('username')!, { target: { value: address() } });
+    notStarted(await settled());
+  });
 });
