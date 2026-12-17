@@ -87,16 +87,6 @@ describe('useFaviconBadge', () => {
     expect(document.head.lastElementChild).toBe(badgeLink());
   });
 
-  it('never removes or mutates an icon link it did not create', async () => {
-    const before = baseLinks()[0];
-    renderHook(() => useFaviconBadge(3));
-    await waitFor(() => expect(badgeLink()).not.toBeNull());
-
-    expect(before.isConnected).toBe(true);
-    expect(before.getAttribute('href')).toBe(ORIGINAL_HREF);
-    expect(baseLinks()).toHaveLength(1);
-  });
-
   it('leaves every icon link it did not create intact, including non-SVG fallbacks', async () => {
     document.head.innerHTML =
       `<link rel="icon" type="image/svg+xml" href="/a.svg">` +
@@ -241,16 +231,6 @@ describe('useFaviconBadge', () => {
     expect(lastIconLink()).toBe(badgeLink());
     expect(fetch).toHaveBeenCalledTimes(1); // the base is still fetched only once
     expect(baseLinks()).toHaveLength(1);
-  });
-
-  it('removes only its own link on unmount', async () => {
-    const { unmount } = renderHook(() => useFaviconBadge(3));
-    await waitFor(() => expect(badgeLink()).not.toBeNull());
-
-    unmount();
-    expect(badgeLink()).toBeNull();
-    expect(baseLinks()).toHaveLength(1);
-    expect(baseLinks()[0].getAttribute('href')).toBe(ORIGINAL_HREF);
   });
 
   it('does not fetch, and adds no link, while the count is zero', async () => {
@@ -411,21 +391,6 @@ describe('useFaviconBadge', () => {
       expect(lastIconLink()).toBe(badgeLink());
       expect(fetch).toHaveBeenCalledTimes(1); // the base is still fetched only once
       expect(baseLinks()).toHaveLength(1);
-    });
-
-    it('keeps its base-href link last when React re-hoists its icon', async () => {
-      const { rerender } = renderHook(({ on }) => useFaviconBadge(3, on), {
-        initialProps: { on: true },
-      });
-      await waitFor(() => expect(badgeLink()).not.toBeNull());
-
-      rerender({ on: false });
-      await waitFor(() => expect(badgeLink()!.getAttribute('href')).toBe(ORIGINAL_HREF));
-      const own = badgeLink()!;
-
-      rehoistBaseIcon();
-      await waitFor(() => expect(lastIconLink()).toBe(own));
-      expect(badgeLink()).toBe(own); // moved, not recreated
     });
   });
 

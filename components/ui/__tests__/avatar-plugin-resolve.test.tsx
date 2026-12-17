@@ -7,7 +7,7 @@ vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ devMode: false }) }))
 import { Avatar } from '../avatar';
 import { avatarHooks } from '@/lib/plugin-hooks';
 import { setKnownPlugins } from '@/lib/plugin-sandbox/known-plugins';
-import { MAX_ENTRIES, pluginAvatarFor, resetAvatarResolve } from '@/lib/plugin-sandbox/avatar-resolve';
+import { MAX_ENTRIES, pluginAvatarFor, resetAvatarResolve, watchAvatar } from '@/lib/plugin-sandbox/avatar-resolve';
 import { AVATARS_PREFIX, forgetHostKeysOf } from '@/lib/plugin-sandbox/host-keys';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -22,10 +22,12 @@ function plugin(id: string, settings: Record<string, unknown> = {}, extra: Parti
   } as InstalledPlugin;
 }
 
-const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+// The settle delay and the delayed write to storage run on fake timers.
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const src = (container: HTMLElement) => container.querySelector('img')?.getAttribute('src') ?? null;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   localStorage.clear();
   useAuthStore.setState({ activeAccountId: 'acc-1' } as never);
 });
@@ -34,6 +36,7 @@ afterEach(() => {
   avatarHooks.onAvatarResolve.clear();
   setKnownPlugins([]);
   resetAvatarResolve();
+  vi.useRealTimers();
 });
 
 describe('plugin avatars', () => {
@@ -121,9 +124,10 @@ describe('plugin avatars', () => {
     avatarHooks.onAvatarResolve.register('gravatar', (async (_: unknown, { email }: { email: string }) => `https://g.example/${email}`) as never);
     await wait(400);
     const emails = Array.from({ length: MAX_ENTRIES + 5 }, (_, i) => `p${i}@corp.example.net`);
-    const { unmount } = render(<div>{emails.map((e) => <Avatar key={e} email={e} />)}</div>);
+    // What each avatar on screen does (usePluginAvatar), without drawing 505 of them.
+    const shown = emails.map((e) => watchAvatar('acc-1', e));
     await wait(100);
-    unmount();
+    shown.forEach((gone) => gone());
     expect(pluginAvatarFor('acc-1', emails[0])).toBeNull();
     expect(pluginAvatarFor('acc-1', emails[MAX_ENTRIES + 4])).toBe(`https://g.example/${emails[MAX_ENTRIES + 4]}`);
   });

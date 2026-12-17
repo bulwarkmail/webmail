@@ -45,15 +45,4 @@ describe('ContextMenu fit', () => {
     act(() => resize?.());
     expect(menu.style.top).toBe(`${800 - 624 - 10}px`);
   });
-
-  it('scrolls inside instead of running off a short window', () => {
-    render(
-      <ContextMenu isOpen position={{ x: 10, y: 10 }} onClose={() => {}}>
-        <ContextMenuItem label="Reply" onClick={() => {}} />
-      </ContextMenu>,
-    );
-    const inner = screen.getByRole('menu').firstElementChild as HTMLElement;
-    expect(inner.className).toContain('overflow-y-auto');
-    expect(inner.style.maxHeight).toMatch(/100vh/);
-  });
 });

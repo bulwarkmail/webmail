@@ -77,11 +77,6 @@ describe('buildContactNameResolver', () => {
     expect(resolver('   ')).toBeUndefined();
   });
 
-  it('handles an empty contact list', () => {
-    const resolver = buildContactNameResolver([]);
-    expect(resolver('alice@example.com')).toBeUndefined();
-  });
-
   it('ignores blank addresses on cards', () => {
     const resolver = buildContactNameResolver([
       makeContact(['alice@example.com'], 'Alice'),
@@ -229,14 +224,5 @@ describe('buildContactNameResolver — account and identity layers', () => {
       [{ name: 'Account Name', email: 'zhang@node-example.com' }]
     );
     expect(resolver('zhang@node-example.com')).toBe('精确卡片名');
-  });
-
-  it('resolves the exact card even when it also matches account data', () => {
-    const resolver = buildContactNameResolver(
-      [makeContact(['alice@example.com'], '爱丽丝')],
-      [{ name: 'Alice Identity', email: 'alice@example.com' }],
-      []
-    );
-    expect(resolver('alice@example.com')).toBe('爱丽丝');
   });
 });

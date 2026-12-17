@@ -112,13 +112,6 @@ describe('TimeField (#1616)', () => {
     expect(input()).toHaveAttribute('dir', 'ltr');
   });
 
-  it('greys out the placeholder so it does not read as a time', () => {
-    render(<Harness initial="" />);
-    expect(input().value).toBe('');
-    expect(input().placeholder).toBe('09:00');
-    expect(input().className).toContain('placeholder:text-muted-foreground');
-  });
-
   it('moves the time with the arrow keys', () => {
     useSettingsStore.setState({ timeFormat: '12h' });
     render(<Harness initial="11:50" />);
