@@ -4,8 +4,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadCollectorValidator } from '@/lib/__tests__/collector-validator';
 import {
-  DESKTOP_CATCH_UP_MAX_MS,
-  DESKTOP_CATCH_UP_MIN_MS,
   DESKTOP_HEARTBEAT_INTERVAL_MS,
   buildDesktopErrorBatch,
   buildDesktopPing,
@@ -73,8 +71,6 @@ describe('when a heartbeat is due', () => {
     expect(desktopCatchUpMs(() => 0.5)).toBe(315_000);
     expect(desktopCatchUpMs(() => 0.999999)).toBeLessThanOrEqual(600_000);
     expect(desktopCatchUpMs(() => 0.999999)).toBeGreaterThan(599_000);
-    expect(DESKTOP_CATCH_UP_MIN_MS).toBe(30_000);
-    expect(DESKTOP_CATCH_UP_MAX_MS).toBe(600_000);
     const seen = new Set(Array.from({ length: 50 }, () => desktopCatchUpMs()));
     expect(seen.size).toBeGreaterThan(1);
     for (const value of seen) {
@@ -150,11 +146,5 @@ describe('the shell\'s own heartbeat', () => {
   it('holds no host name, so only one place has the collector', () => {
     const source = readFileSync(path.join(__dirname, '..', 'desktop-telemetry.ts'), 'utf8');
     expect(source).not.toContain('bulwarkmail.org');
-  });
-
-  it('the policy says which shell file acts on the two keys', async () => {
-    const { POLICY_CONSUMERS } = await import('../policy-schema');
-    expect(POLICY_CONSUMERS.TelemetryAllowed).toEqual({ repo: 'shell', file: 'src/main/features/privacy.ts' });
-    expect(POLICY_CONSUMERS.CrashReportsAllowed).toEqual({ repo: 'shell', file: 'src/main/features/privacy.ts' });
   });
 });

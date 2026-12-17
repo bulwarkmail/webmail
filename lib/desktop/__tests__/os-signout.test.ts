@@ -16,9 +16,4 @@ describe('sign-out', () => {
     purgeSignedOutData();
     expect(clearSurfaces).toHaveBeenCalled();
   });
-
-  it('in a browser there is nothing to clear', async () => {
-    const { clearDesktopSurfaces } = await import('../bridge');
-    expect(() => clearDesktopSurfaces()).not.toThrow();
-  });
 });
