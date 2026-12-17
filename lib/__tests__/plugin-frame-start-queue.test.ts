@@ -1,4 +1,4 @@
-﻿/**
+/**
  * New plugin slot frames start after the page around them has painted, in
  * the order of their places, a few at a time, so they don't hold the main
  * thread while a message body renders.

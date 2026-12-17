@@ -1,4 +1,4 @@
-﻿// When new plugin slot frames start. A frame's start (its document, the
+// When new plugin slot frames start. A frame's start (its document, the
 // runtime and kit parsed, the plugin's bundle run, the first render) holds
 // the main thread for 100 ms to 1 s, and frames share the page's thread. Ten
 // of them started in the commit that drew a message used to take the thread
