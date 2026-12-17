@@ -187,6 +187,18 @@ describe('sidebar rows: calendar colours, group headings, tooltips', () => {
     useCalendarStore.setState({ calendars: [] } as never);
   });
 
+  it('draws the dot of a calendar without a colour in the blue the calendar shows it in', async () => {
+    const { useCalendarStore } = await import('@/stores/calendar-store');
+    useCalendarStore.setState({ calendars: [{ id: 'cal-plain', name: 'Calendar' }] } as never);
+    const p = plugin('agenda-plain');
+    activate(p);
+    await dispatchApiCall(p, 'ui.setSidebarSection', [{ rows: [{ id: 'a', label: 'Standup', calendarId: 'cal-plain' }] }]);
+    render(<PluginSidebarSections mailboxId={null} />);
+    const dots = [...document.querySelectorAll('[data-plugin-sidebar-dot] > span')].map((el) => (el as HTMLElement).style.backgroundColor);
+    expect(dots).toEqual(['rgb(59, 130, 246)']);
+    useCalendarStore.setState({ calendars: [] } as never);
+  });
+
   it('puts a heading over each run of rows of one group', async () => {
     const p = plugin('agenda2');
     activate(p);

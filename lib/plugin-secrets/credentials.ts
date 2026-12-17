@@ -116,6 +116,35 @@ export function credentialOrigin(value: unknown): string | null {
 }
 
 /**
+ * Why an address an admin enters for a credential's server (a config field
+ * named as `originKey`) can't be used, or null when it can or the field is
+ * no credential's server. The proxy uses only what credentialOrigin accepts
+ * and otherwise treats the credential as missing, so the plugin would tell
+ * its users that the administrator hasn't set it up.
+ */
+export function credentialOriginProblem(
+  credentials: Record<string, CredentialSpec> | undefined,
+  key: string,
+  value: unknown,
+): string | null {
+  if (!credentials || typeof value !== 'string' || !value.trim()) return null;
+  if (!Object.values(credentials).some((c) => c?.scope === 'admin' && c.originKey === key)) return null;
+  const trimmed = value.trim();
+  if (credentialOrigin(trimmed)) return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return 'Enter the whole address, starting with https://.';
+  }
+  if (url.username || url.password) return 'Leave the user name and password out of the address.';
+  if (url.protocol === 'http:') {
+    return `Bulwark reaches this server only over https. For a server on your own network without https, add ${url.origin} to PLUGIN_PROXY_PRIVATE_ORIGINS in the webmail's environment and restart the webmail.`;
+  }
+  return 'Enter an address that starts with https://.';
+}
+
+/**
  * Origins on the admin's own network the proxy may reach although they are
  * private addresses (a Nextcloud on the LAN). Comma separated, from
  * PLUGIN_PROXY_PRIVATE_ORIGINS. Everything else must resolve to a public

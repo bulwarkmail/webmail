@@ -28,11 +28,12 @@ import { setSectionTitle } from './section-titles';
 import { setSidePanel } from './side-panels';
 import { closeNotice, showNotice } from './notices';
 import { requestPanel } from './panel-requests';
-import { actedRecently, opensFullScreen, UserActionRequiredError } from './user-actions';
+import { actedRecentlyOrSoon, opensFullScreen, UserActionRequiredError } from './user-actions';
 import { requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
 import { requestOpenEmail } from './open-email';
 import { requestOpenEvent } from './open-event';
+import { isApprovedSignInOrigin } from './connect-dialog';
 import { doCopyText } from './copy-text';
 import { doUiPrint } from './host-api-print';
 import { doUiOpenFile } from './host-api-file-viewer';
@@ -253,7 +254,7 @@ function dialogAnchor(asked: unknown, frame: Element | undefined): { anchor?: An
  * 'plugin-dialog' SlotName / host-dialog.ts comments for why this exists (a
  * small toolbar/row slot can't show a large custom UI).
  */
-function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCallContext | undefined): Promise<unknown> {
+async function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCallContext | undefined): Promise<unknown> {
   const dialogOpts = (args[0] ?? {}) as { title?: unknown; slot?: string; extraProps?: Record<string, unknown>; width?: number; fill?: boolean; anchor?: unknown };
   if (!dialogOpts.slot || typeof dialogOpts.slot !== 'string') {
     throw new Error('ui.openDialog requires a "slot" name');
@@ -261,7 +262,7 @@ function customDialog(plugin: InstalledPlugin, args: unknown[], context: ApiCall
   const anchor = dialogAnchor(dialogOpts.anchor, context?.frame === 'slot' ? context.frameElement : undefined);
   // On a phone a dialog without a place beside something covers the whole
   // screen: only right after the user acted on the plugin.
-  if (!anchor.anchor && opensFullScreen() && !actedRecently(plugin.id)) throw new UserActionRequiredError('ui.openDialog');
+  if (!anchor.anchor && opensFullScreen() && !(await actedRecentlyOrSoon(plugin.id))) throw new UserActionRequiredError('ui.openDialog');
   return awaitCustomDialog({
     pluginId: plugin.id,
     title: typeof dialogOpts.title === 'string' ? dialogOpts.title : (plugin.name ?? ''),
@@ -304,7 +305,9 @@ async function openExternalUrl(plugin: InstalledPlugin, args: unknown[]): Promis
   // click in a message; the plugin's own handler isn't asked again, so a
   // link check opens the link after its dialog.
   const href = parsed.toString();
-  const target = linkCheckActive(plugin.id)
+  // Except the sign-in page of the server the user has just approved for this
+  // plugin in the host's Connect dialog: asking again there only gets in the way.
+  const target = linkCheckActive(plugin.id) && !isApprovedSignInOrigin(plugin.id, parsed.origin)
     ? await resolveExternalLink({ href, target: '_blank' }, { skipPluginId: plugin.id })
     : normaliseLinkHref(href);
   // A link to an admin inline app (a chat's direct message) opens that
@@ -350,11 +353,11 @@ function setActionStateFor(plugin: InstalledPlugin, args: unknown[]): void {
   setComposerActionState(plugin.id, surface, actionId, composerId, state);
 }
 
-function setPanel(plugin: InstalledPlugin, args: unknown[]): unknown {
+async function setPanel(plugin: InstalledPlugin, args: unknown[]): Promise<unknown> {
   const slot = args[0];
   if (typeof slot !== 'string' || !mayOfferSlot(plugin, slot)) throw new Error(`Plugin "${plugin.id}" may not open the panel "${String(slot)}"`);
   // On a phone the panel covers the whole screen: only right after the user acted on the plugin.
-  if (args[1] !== 'close' && opensFullScreen() && !actedRecently(plugin.id)) {
+  if (args[1] !== 'close' && opensFullScreen() && !(await actedRecentlyOrSoon(plugin.id))) {
     throw new UserActionRequiredError(args[1] === 'open' ? 'ui.openPanel' : 'ui.togglePanel');
   }
   return requestPanel(plugin.id, slot, args[1], args[2]);

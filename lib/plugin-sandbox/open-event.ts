@@ -12,7 +12,7 @@ import { buildCalendarPath } from '../deep-links';
 import { readId, readObject, withinRate } from './host-api-input';
 import { pluginHasPermission } from './permissions';
 import { canNavigateInApp, navigateInApp } from './page-navigation';
-import { actedRecently } from './user-actions';
+import { actedRecentlyOrSoon } from './user-actions';
 
 const METHOD = 'ui.openEvent';
 
@@ -38,7 +38,7 @@ export function onOpenEvent(handler: OpenEventHandler): () => void {
  * could (the app's router is not up yet), or an error the plugin sees. An
  * event the calendar can't find shows the calendar's own "not found" note.
  */
-export function requestOpenEvent(plugin: InstalledPlugin, input: unknown): boolean {
+export async function requestOpenEvent(plugin: InstalledPlugin, input: unknown): Promise<boolean> {
   if (!pluginHasPermission(plugin, 'calendar:read')) {
     throw new Error(`Plugin "${plugin.id}" lacks permission "calendar:read"`);
   }
@@ -52,7 +52,7 @@ export function requestOpenEvent(plugin: InstalledPlugin, input: unknown): boole
   }
   // It takes the user away from what they are doing (a draft, a message):
   // only as the answer to their click or key in this plugin.
-  if (!actedRecently(plugin.id)) {
+  if (!(await actedRecentlyOrSoon(plugin.id))) {
     throw new Error(`${METHOD}: only right after the user clicks or types in the plugin (its frame, action, notice, row or shortcut)`);
   }
   if (handler) {

@@ -214,9 +214,13 @@ function SidebarRowGroup({ heading, children }: { heading?: string; children: Re
  */
 function CalendarDot({ calendarId, color }: { calendarId?: string; color?: number }) {
   const paint = useCvdColor();
-  const fromCalendar = useCalendarStore((s) => (calendarId === undefined
-    ? undefined
-    : s.calendars.find((c) => c.id === calendarId || c.originalId === calendarId)?.color));
+  // A calendar without a colour of its own is drawn in the calendar views'
+  // default blue (sanitizeColor's fallback), so its dot is that blue too.
+  const fromCalendar = useCalendarStore((s) => {
+    if (calendarId === undefined) return undefined;
+    const calendar = s.calendars.find((c) => c.id === calendarId || c.originalId === calendarId);
+    return calendar ? sanitizeColor(calendar.color) : undefined;
+  });
   const loaded = useCalendarStore((s) => s.calendars.length > 0);
   const client = useAuthStore((s) => s.client);
   useEffect(() => {

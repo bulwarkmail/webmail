@@ -76,6 +76,20 @@ export class ConnectBusyError extends Error {
   }
 }
 
+// Servers the user approved in the host's dialog for a plugin's sign-in flow
+// (mode `signin`), per plugin: the plugin opens that server's sign-in page
+// next, and other plugins' link checks needn't ask about it again.
+const SIGN_IN_APPROVAL_MS = 15 * 60_000;
+const approvedSignIns = new Map<string, { origin: string; until: number }>();
+
+/** Whether the user approved `origin` for `pluginId`'s sign-in in the host's dialog in the last 15 minutes. */
+export function isApprovedSignInOrigin(pluginId: string, origin: string, now = Date.now()): boolean {
+  const entry = approvedSignIns.get(pluginId);
+  if (!entry) return false;
+  if (entry.until < now) { approvedSignIns.delete(pluginId); return false; }
+  return entry.origin === origin;
+}
+
 /** Ask the user to connect an account. One request at a time, app-wide. */
 export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): Promise<ConnectResult> {
   if (current) return Promise.reject(new ConnectBusyError());
@@ -86,6 +100,11 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
       resolve: (result) => {
         current = null;
         notify();
+        if (input.mode === 'signin' && result.origin) {
+          let origin: string | null = null;
+          try { origin = new URL(result.origin).origin; } catch { /* not an address */ }
+          if (origin) approvedSignIns.set(input.pluginId, { origin, until: Date.now() + SIGN_IN_APPROVAL_MS });
+        }
         if (result.connected) accountsChanged(input.pluginId);
         resolve(result);
       },
@@ -96,6 +115,7 @@ export function requestConnect(input: Omit<ConnectRequest, 'id' | 'resolve'>): P
 
 /** Close an open request of this plugin (it was turned off or removed). */
 export function cancelConnectFor(pluginId: string): void {
+  approvedSignIns.delete(pluginId);
   if (current?.pluginId === pluginId) current.resolve({ connected: false });
 }
 

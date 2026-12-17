@@ -58,6 +58,7 @@ import { readSelection as readEditorSelection, replaceTextareaRange } from "@/li
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
 import { actionsForComposer, runAction } from "@/lib/plugin-sandbox/actions";
 import { matchesCombo } from "@/lib/plugin-sandbox/shortcuts";
+import { noteUserAction } from "@/lib/plugin-sandbox/user-actions";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { generateUUID } from "@/lib/uuid";
@@ -2441,6 +2442,10 @@ export function EmailComposer({
         const stopProgress = onUploadProgress(fileId, reportProgress);
 
         try {
+          // The user just attached this file: a plugin that asks about it
+          // (Nextcloud's offer for a large file) may open its dialog, which
+          // covers the whole screen on a phone. Not for files handed in.
+          if (!opts?.handedIn) for (const id of emailHooks.onBeforeBlobUpload.pluginIds?.() ?? []) noteUserAction(id);
           const transformed = await emailHooks.onBeforeBlobUpload.transform<unknown>(fileId);
 
           // A handler can offload the file elsewhere and hand back replacement

@@ -9,7 +9,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { UI_METHODS } from '../plugin-sandbox/host-api-ui';
 import { onPanelRequest, resetPanelRequests } from '../plugin-sandbox/panel-requests';
 import { runPluginAction, setActionDispatcher } from '../plugin-sandbox/actions';
-import { USER_ACTION_MS, noteUserAction, resetUserActions } from '../plugin-sandbox/user-actions';
+import { ACTION_REPORT_GRACE_MS, USER_ACTION_MS, noteUserAction, resetUserActions } from '../plugin-sandbox/user-actions';
 import { apiErrorFields } from '../plugin-sandbox/api-errors';
 import { useUIStore } from '@/stores/ui-store';
 import { createSlotInstance } from '../plugin-sandbox/host-bridge';
@@ -36,18 +36,18 @@ afterEach(() => {
 });
 
 describe('a plugin opening its panel on a phone', () => {
-  it('is refused when the user did nothing with the plugin, with a code the plugin can check', () => {
+  it('is refused when the user did nothing with the plugin, with a code the plugin can check', async () => {
     phone(true);
     let thrown: unknown;
-    try { setPanel('open'); } catch (err) { thrown = err; }
+    try { await setPanel('open'); } catch (err) { thrown = err; }
     expect(thrown).toBeInstanceOf(Error);
     expect(apiErrorFields(thrown)).toMatchObject({ errorName: 'UserActionRequiredError', errorCode: 'user_action_required' });
-    expect(() => setPanel('toggle')).toThrow(/whole screen/);
+    await expect(setPanel('toggle')).rejects.toThrow(/whole screen/);
   });
 
   it('works right after a click on one of its actions', async () => {
     phone(true);
-    setActionDispatcher(async () => { expect(setPanel('open')).toBe(true); });
+    setActionDispatcher(async () => { expect(await setPanel('open')).toBe(true); });
     await runPluginAction('notes', 'reader-actions', 'open-notes', {});
     expect.assertions(1);
   });
@@ -60,37 +60,47 @@ describe('a plugin opening its panel on a phone', () => {
     // Activity alone (a scroll) doesn't count.
     channel.port1.postMessage(null);
     await new Promise((r) => setTimeout(r, 20));
-    expect(() => setPanel('open')).toThrow(/whole screen/);
+    await expect(setPanel('open')).rejects.toThrow(/whole screen/);
     channel.port1.postMessage('acted');
-    await vi.waitFor(() => expect(setPanel('open')).toBe(true));
+    await vi.waitFor(async () => expect(await setPanel('open')).toBe(true));
     frame.destroy();
     channel.port1.close();
   });
 
-  it('works right after a click in one of its frames, and no longer after the window', () => {
+  it('works right after a click in one of its frames, and no longer after the window', async () => {
     vi.useFakeTimers();
     phone(true);
     noteUserAction('notes');
-    expect(setPanel('open')).toBe(true);
+    expect(await setPanel('open')).toBe(true);
     vi.advanceTimersByTime(USER_ACTION_MS + 1);
-    expect(() => setPanel('open')).toThrow(/whole screen/);
+    const refused = expect(setPanel('open')).rejects.toThrow(/whole screen/);
+    await vi.advanceTimersByTimeAsync(ACTION_REPORT_GRACE_MS + 1);
+    await refused;
   });
 
-  it("is refused when the page has no user activation, whatever the plugin's frame said", () => {
+  it("waits a moment for the frame's report of the tap that made the plugin ask, which can come second", async () => {
+    phone(true);
+    // The plugin's call arrives first; the runtime's word about the tap a few milliseconds later.
+    const opening = setPanel('open');
+    setTimeout(() => noteUserAction('notes'), 30);
+    expect(await opening).toBe(true);
+  });
+
+  it("is refused when the page has no user activation, whatever the plugin's frame said", async () => {
     phone(true);
     noteUserAction('notes');
     activation = { isActive: false };
-    expect(() => setPanel('open')).toThrow(/whole screen/);
+    await expect(setPanel('open')).rejects.toThrow(/whole screen/);
   });
 
-  it('may always close it', () => {
+  it('may always close it', async () => {
     phone(true);
-    expect(setPanel('close')).toBe(false);
+    expect(await setPanel('close')).toBe(false);
   });
 
-  it('is not limited on a desktop', () => {
+  it('is not limited on a desktop', async () => {
     phone(false);
-    expect(setPanel('open')).toBe(true);
+    expect(await setPanel('open')).toBe(true);
   });
 
   it("refuses a custom dialog that would cover the phone's screen", async () => {
