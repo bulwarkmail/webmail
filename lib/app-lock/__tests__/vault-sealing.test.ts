@@ -128,6 +128,9 @@ import { setVaultLockDeadlineForTests, VaultBusyError } from '../vault-lock';
 import { installFakeLocks } from './fake-locks';
 import * as before from './fixtures/vault-before-xwing';
 
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
+
 const PIN = 'correct-pin';
 const XWING_DB = `${VAULT_DB}-xwing`;
 const PURPOSE = 'bulwark-app-lock-seal-v2';

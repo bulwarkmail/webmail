@@ -9,6 +9,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { preloadSealing } from '../sealing-code';
 import { createVault, deleteVault, openVaultWithPin, readVault, rotateVaultKey } from '../vault';
 
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
+
 const PIN = 'correct-pin';
 const NEW_PIN = 'changed-pin-77';
 
