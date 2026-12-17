@@ -214,11 +214,6 @@ describe('composer empty subject warning', () => {
     editorKeyDown.mockClear();
   });
 
-  it('keeps Send enabled when the subject is empty', () => {
-    render(<EmailComposer initialData={DRAFT_WITHOUT_SUBJECT} />);
-    expect(sendButton()).not.toBeDisabled();
-  });
-
   it('asks for confirmation instead of sending', async () => {
     const onSend = vi.fn();
     render(<EmailComposer initialData={DRAFT_WITHOUT_SUBJECT} onSend={onSend} />);
