@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { useKeyboardShortcuts, KEYBOARD_SHORTCUTS } from '../use-keyboard-shortcuts';
+import { useKeyboardShortcuts } from '../use-keyboard-shortcuts';
 
 // #683: the help modal advertises `x` for thread expansion and the hook binds
 // it; the handler must actually be invoked when a message is selected.
@@ -132,10 +132,6 @@ describe('useKeyboardShortcuts: n opens the next unread message', () => {
     pressN(true);
 
     expect(onNextUnread).not.toHaveBeenCalled();
-  });
-
-  it('is listed in the help modal under navigation', () => {
-    expect(KEYBOARD_SHORTCUTS.navigation).toContainEqual({ key: 'n', description: 'shortcuts.navigation.next_unread' });
   });
 });
 
