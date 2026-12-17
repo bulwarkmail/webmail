@@ -41,7 +41,7 @@ const sources = ['app', 'components', 'contexts', 'hooks', 'lib', 'stores'].flat
  * bus handed to the rounds that ask it per message (ask-rounds.ts).
  */
 function isFired(hookName: string, groupName: string): boolean {
-  const re = new RegExp(`\\b${groupName}\\.${hookName}\\s*\\.(emit|emitSync|emitTo|intercept|interceptOutcome|interceptWithValue|transform|transformInTime|takeOver|collect)\\b`);
+  const re = new RegExp(`\\b${groupName}\\.${hookName}\\s*\\.(emit|emitSync|emitTo|intercept|interceptOutcome|interceptWithValue|transform|transformInTime|transformOutcome|takeOver|collect)\\b`);
   const rounds = new RegExp(`new AskRounds\\(\\s*${groupName}\\.${hookName}\\b`);
   return re.test(sources) || rounds.test(sources);
 }

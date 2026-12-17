@@ -30,7 +30,7 @@ function notify(): void {
 let accountWatched = false;
 /** Another account's choice applies once it is the signed-in one. */
 function watchAccount(): void {
-  if (accountWatched) return;
+  if (accountWatched || typeof useAccountStore.subscribe !== 'function') return;
   accountWatched = true;
   useAccountStore.subscribe((state, prev) => {
     if (state.activeAccountId !== prev.activeAccountId) notify();
