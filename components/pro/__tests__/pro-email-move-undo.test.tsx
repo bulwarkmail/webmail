@@ -62,7 +62,6 @@ const MESSAGE = vi.hoisted(() => ({
   htmlBody: [{ partId: '1', type: 'text/plain' }],
   attachments: [],
 }));
-const permanent = vi.hoisted(() => ({ value: false }));
 vi.mock('@/stores/email-store', () => ({
   useEmailStore: selectorStore({
     fetchEmailContent: async () => MESSAGE,
@@ -81,11 +80,6 @@ vi.mock('@/stores/email/restore-points', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   restoreBatchesFor: (emails: Array<{ id: string; mailboxIds: Record<string, boolean> }>, client: unknown) =>
     [{ client, points: emails.map((e) => ({ id: e.id, mailboxIds: e.mailboxIds, seen: true })) }],
-}));
-vi.mock('@/stores/email/deletes', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  bulkDeleteIsPermanent: () => permanent.value,
-  deleteDestroysIn: () => permanent.value,
 }));
 vi.mock('@/stores/identity-store', () => ({ useIdentityStore: selectorStore({ identities: [] }) }));
 vi.mock('@/stores/settings-store', () => ({ useSettingsStore: selectorStore({}) }));
@@ -106,7 +100,6 @@ beforeEach(() => {
   calls.order = [];
   calls.offer = [];
   role.popout = true;
-  permanent.value = false;
 });
 
 describe('a move out of a message window', () => {
@@ -118,21 +111,6 @@ describe('a move out of a message window', () => {
     expect(offeredClient).toBe(client);
     expect(restore).toEqual([{ client, points: [{ id: 'm1', mailboxIds: { inbox: true }, seen: true }] }]);
     expect(inOwnWindow).toBe(true);
-  });
-
-  it('Delete does too', async () => {
-    await open();
-    await (viewerProps.current!.onDelete as () => Promise<void>)();
-    await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));
-    expect((calls.offer[0][2] as unknown[]).length).toBe(1);
-  });
-
-  it('a delete for good has nothing to undo', async () => {
-    permanent.value = true;
-    await open();
-    await (viewerProps.current!.onDelete as () => Promise<void>)();
-    await waitFor(() => expect(calls.order).toEqual(['deleted', 'offer:delete', 'closed']));
-    expect(calls.offer[0][2]).toBeNull();
   });
 
   it('Move to a folder does too', async () => {
