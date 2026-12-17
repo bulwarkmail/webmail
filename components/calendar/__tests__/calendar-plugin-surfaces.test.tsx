@@ -103,6 +103,8 @@ describe('calendar-event-detail', () => {
     render(<EventModal event={existing} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
 
     expect(framePropsOf(screen.getByTestId('plugin-frame-calendar-event-detail')).event).toMatchObject({ id: 'e1', title: 'Planning' });
+    // Toasts keep clear of the view's buttons (pim-p2-19).
+    expect(screen.getByText('events.edit').closest('[data-toast-avoid="bottom"]')).not.toBeNull();
 
     fireEvent.click(screen.getByText('events.edit'));
     expect(screen.queryByTestId('plugin-frame-calendar-event-detail')).toBeNull();

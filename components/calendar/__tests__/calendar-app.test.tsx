@@ -940,6 +940,10 @@ describe('CalendarApp control names', () => {
     expect(screen.getByLabelText('tasks.due_date')).toHaveAttribute('type', 'date');
     expect(screen.getByLabelText('tasks.priority').tagName).toBe('SELECT');
     expect(screen.getByLabelText('tasks.quick_add_placeholder')).toBeInTheDocument();
+    // Toasts stand beside the panel, or above its buttons (pim-p2-19).
+    const save = screen.getByRole('button', { name: 'tasks.save' });
+    expect(save.closest('[data-end-sheet]')).not.toBeNull();
+    expect(save.closest('[data-toast-avoid="bottom"]')).not.toBeNull();
   });
 
   it('reads an all-day event as all day, not as midnight to 23:00', () => {
