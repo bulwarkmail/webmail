@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   vitest:
-    name: Vitest (${{ matrix.shard }}/4)
+    name: Vitest (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Most of a run is per-file overhead (imports and jsdom setup), not test
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,7 +50,34 @@ jobs:
           SHARD: ${{ matrix.shard }}
         # One worker per core of the runner. The longer per-test timeout covers
         # the jsdom-heavy suites when all four are busy.
-        run: npx vitest run --pool=forks --maxWorkers=4 --testTimeout=15000 --shard="$SHARD/4"
+        run: npx vitest run --pool=forks --maxWorkers=4 --testTimeout=15000 --shard="$SHARD/8"
+
+  # Temporary: the same shard with 2, 3 and 4 workers, to pick the count.
+  worker-probe:
+    name: Worker probe (${{ matrix.workers }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run one shard
+        env:
+          WORKERS: ${{ matrix.workers }}
+        run: nproc && free -m && npx vitest run --pool=forks --maxWorkers="$WORKERS" --testTimeout=15000 --shard=3/8
 
   # The pre-commit hook lints only staged files and never runs on fork PRs,
   # so this is the one place the whole tree is checked.
