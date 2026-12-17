@@ -46,6 +46,9 @@ const viewer = (email: Email, extra: Record<string, unknown> = {}) => (
   <EmailViewer email={email} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" {...extra} />
 );
 
+/** Runs the reader's 300 ms "loading is slow" timer (fake timers on). */
+const slowLoad = () => act(() => { vi.advanceTimersByTime(300); });
+
 beforeEach(() => clearAllHooks());
 afterEach(() => { cleanup(); act(() => { resetActions(); setActionDispatcher(null); }); });
 
@@ -94,9 +97,16 @@ describe('generic quick-reply composer actions', () => {
 
   it('unregisters the handle when quick reply is hidden by a slow load', async () => {
     const { id, view } = await quickComposer();
-    view.rerender(viewer(textEmail(), { isLoading: true }));
-    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
-    expect(composerHandle(id)).toBeNull();
+    vi.useFakeTimers();
+    try {
+      view.rerender(viewer(textEmail(), { isLoading: true }));
+      expect(screen.getByRole('textbox')).toBeInTheDocument();
+      slowLoad();
+      expect(screen.queryByRole('textbox')).toBeNull();
+      expect(composerHandle(id)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('gives a new message its own capability instead of reusing the previous id', async () => {
@@ -115,11 +125,17 @@ describe('switching messages', () => {
   it('keeps the loaded message on screen while the next one loads, until loading is slow', async () => {
     const view = render(viewer(textEmail()));
     expect(await screen.findByText('Hello there')).toBeInTheDocument();
-    view.rerender(viewer(textEmail(), { isLoading: true }));
-    // No skeleton for a quick load: the body and the quick reply stay.
-    expect(screen.getByText('Hello there')).toBeInTheDocument();
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Hello there')).toBeNull());
+    vi.useFakeTimers();
+    try {
+      view.rerender(viewer(textEmail(), { isLoading: true }));
+      // No skeleton for a quick load: the body and the quick reply stay.
+      expect(screen.getByText('Hello there')).toBeInTheDocument();
+      expect(screen.getByRole('textbox')).toBeInTheDocument();
+      slowLoad();
+      expect(screen.queryByText('Hello there')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
     view.rerender(viewer(textEmail('e2')));
     expect(await screen.findByText('Hello there')).toBeInTheDocument();
   });
