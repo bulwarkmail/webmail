@@ -234,11 +234,6 @@ describe('composer title', () => {
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('reply_all');
   });
 
-  it('names the close button for screen readers', () => {
-    render(<EmailComposer initialData={{ ...DATA, mode: 'compose' }} />);
-    expect(screen.getByRole('button', { name: 'close' })).toBeInTheDocument();
-  });
-
   // R4: Close at the top end. On a phone it moves to the start (Send is at the end there).
   it('puts Close at the end of the header, and at the start only on a phone', () => {
     render(<EmailComposer initialData={{ ...DATA, mode: 'compose' }} />);

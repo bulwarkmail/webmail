@@ -25,21 +25,7 @@ describe('ContactSidebarPanel', () => {
     });
   });
 
-  it('shows Edit button when contact is known and onEditContact is provided', () => {
-    render(
-      <ContactSidebarPanel
-        email="alice@example.com"
-        contact={contact}
-        onClose={vi.fn()}
-        onEditContact={vi.fn()}
-      />,
-    );
-    // useTranslations mock returns the key, so we look for the common.edit key
-    expect(screen.getByTitle('contact_sidebar.action_edit_title')).toBeInTheDocument();
-    expect(screen.getByText('edit')).toBeInTheDocument();
-  });
-
-  it('calls onEditContact when Edit button is clicked', () => {
+  it('shows an Edit button for a known contact and calls onEditContact on click', () => {
     const onEditContact = vi.fn();
     render(
       <ContactSidebarPanel
@@ -49,6 +35,8 @@ describe('ContactSidebarPanel', () => {
         onEditContact={onEditContact}
       />,
     );
+    // useTranslations mock returns the key, so we look for the common.edit key
+    expect(screen.getByText('edit')).toBeInTheDocument();
     fireEvent.click(screen.getByTitle('contact_sidebar.action_edit_title'));
     expect(onEditContact).toHaveBeenCalledOnce();
   });
