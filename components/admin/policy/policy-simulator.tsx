@@ -246,7 +246,8 @@ export function PolicySimulator({ current, proposed, featureLabels = {} }: {
           {filtering ? 'Nothing changes for this user.' : 'Everything is at Bulwark\'s defaults.'}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border">
+        // relative: the caption and the "(changes)" marks are sr-only, so absolute, and only a positioned box inside the page's scroller holds them. Left free, they stretch the window at the foot of this long page, and the whole admin layout scrolls away (#2192).
+        <div className="relative overflow-x-auto rounded-md border border-border">
           <table className="w-full text-sm" data-testid="policy-simulation-table">
             <caption className="sr-only">Effective settings for {targetText(target)}</caption>
             <thead className="bg-muted/50 text-xs text-muted-foreground">
