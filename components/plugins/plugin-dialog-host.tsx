@@ -47,6 +47,12 @@ import { DialogSurfacePortal, useDialogSurface } from '@/components/ui/dialog-su
 import { PluginIframeSlot } from './plugin-iframe-slot';
 import type { SlotName } from '@/lib/plugin-types';
 import { displayNameById, usePluginDisplayName } from '@/lib/plugin-sandbox/plugin-display';
+import { Spinner } from '@/components/ui/spinner';
+
+/** How long a custom dialog's body stays empty before the spinner shows: a quick frame comes without one. */
+const FRAME_WAIT_SPINNER_MS = 150;
+/** The body's height while the frame starts, so the sheet doesn't open as a title bar and then jump. */
+const FRAME_WAIT_MIN_HEIGHT = 160;
 
 /**
  * How many ** delimiters a message's bold runs use at most (an even number,
@@ -217,6 +223,7 @@ export function readDialogButtons(value: unknown): DialogButtonSpec[] {
  */
 function PluginDialogView({ current, layer }: { current: DialogRequest; layer: 'only' | 'below' | 'above' }): React.JSX.Element | null {
   const t = useTranslations('plugins.dialog');
+  const tCommon = useTranslations('common');
   const titleId = useId();
   const pluginName = usePluginDisplayName(current?.pluginId);
   const disablePlugin = usePluginStore((s) => s.disablePlugin);
@@ -259,6 +266,21 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
   // A confirm's or alert's checkbox; the answer then carries its state.
   const [checked, setChecked] = useState(false);
   useEffect(() => { setChecked(current?.checkbox?.checked === true); }, [current]);
+
+  // A custom dialog's frame stays hidden until it has drawn (plugin-iframe-slot.tsx).
+  // Meanwhile the body shows the app's spinner, after a moment, at a height
+  // that keeps the sheet from jumping when the content comes.
+  // Settled: the frame has drawn, or it failed and the slot shows its line.
+  const [frameSettled, setFrameSettled] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
+  const frameSettles = useCallback(() => setFrameSettled(true), []);
+  useEffect(() => {
+    setFrameSettled(false);
+    setSlowStart(false);
+    if (current?.kind !== 'custom') return;
+    const timer = setTimeout(() => setSlowStart(true), FRAME_WAIT_SPINNER_MS);
+    return () => clearTimeout(timer);
+  }, [current?.id, current?.kind]);
   const answer = (yes: boolean) => (current?.checkbox ? { confirmed: yes, checked } : yes);
 
   // What the plugin's validator said about the prompt's values, and whether it is still checking.
@@ -457,13 +479,25 @@ function PluginDialogView({ current, layer }: { current: DialogRequest; layer: '
     </div>
   );
   const frame = (
-    <PluginIframeSlot
-      pluginId={current.pluginId}
-      slot={(current.slot ?? 'plugin-dialog') as SlotName}
-      extraProps={customProps}
-      fill={fill}
-      takeFocus={frameTakesFocus}
-    />
+    <div
+      className={cn('relative', fill && 'flex min-h-0 flex-1 flex-col')}
+      style={frameSettled ? undefined : { minHeight: FRAME_WAIT_MIN_HEIGHT }}
+      aria-busy={frameSettled ? undefined : true}
+    >
+      <PluginIframeSlot
+        pluginId={current.pluginId}
+        slot={(current.slot ?? 'plugin-dialog') as SlotName}
+        extraProps={customProps}
+        fill={fill}
+        takeFocus={frameTakesFocus}
+        onShownChange={frameSettles}
+      />
+      {!frameSettled && slowStart && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center" data-plugin-dialog-waiting="">
+          <Spinner label={tCommon('loading')} />
+        </div>
+      )}
+    </div>
   );
 
   // A prompt's fields, its validator's message and the password note.
