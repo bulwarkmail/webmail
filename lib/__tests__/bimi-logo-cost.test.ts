@@ -12,8 +12,9 @@
  * order, not on durations; the 15 s below is only how long the test waits before it calls a drawing
  * "still running".
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
+import { drawDeadline } from '@/lib/bimi/draw';
 import { checkSvg, rasterize } from '@/lib/bimi/svg';
 
 const HEAD = '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"><title>Brand</title>';
@@ -86,6 +87,11 @@ describe('the check of a self-published logo', () => {
 });
 
 describe('drawing a logo', () => {
+  // Shorter than the 2 s in production, which the test would wait out.
+  const deadline = drawDeadline.ms;
+  beforeAll(() => { drawDeadline.ms = 500; });
+  afterAll(() => { drawDeadline.ms = deadline; });
+
   it('gives up on a logo that draws for a long time, and file reads go on meanwhile', async () => {
     const events: string[] = [];
     const drawings = [1, 2, 3, 4].map((n) => Promise.race([
