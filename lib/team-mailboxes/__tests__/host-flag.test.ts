@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_POLICY } from '@/lib/admin/types';
 import { useAuthStore } from '@/stores/auth-store';
