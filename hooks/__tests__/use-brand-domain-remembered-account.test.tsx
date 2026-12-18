@@ -7,9 +7,10 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Identity } from '@/lib/jmap/types';
 import { parseAuthenticationResults } from '@/lib/email-headers';
-
-// Each case loads the hook and its stores afresh, as a page load does; that takes a while.
-vi.setConfig({ testTimeout: 30_000 });
+import { useReceiptAnswers } from '@/lib/receipt-answers';
+import { useAuthStore } from '@/stores/auth-store';
+import { useEmailStore } from '@/stores/email-store';
+import { useBrandDomain } from '../use-brand-domain';
 
 const STORED = 'bulwark-receipt-checked';
 const PASS = 'mx.example.org; dkim=pass header.d=airline.example; spf=pass smtp.mailfrom=bounce@airline.example; dmarc=pass header.from=airline.example';
@@ -22,38 +23,30 @@ const row = (blobId: string, extra: Partial<Email> = {}) => ({
 const opened = (blobId: string, onReceipt: boolean, extra: Partial<Email> = {}) => row(blobId, { authenticationResultsOnReceipt: onReceipt, ...extra });
 const stored = () => JSON.parse(window.localStorage.getItem(STORED) ?? '[]') as string[];
 
-async function load() {
-  const [{ useBrandDomain }, { useAuthStore }, { useEmailStore }] = await Promise.all([
-    import('../use-brand-domain'), import('@/stores/auth-store'), import('@/stores/email-store'),
-  ]);
-  useAuthStore.setState({ identities: [{ id: 'i1', name: 'Alice', email: 'alice@example.org' } as unknown as Identity] });
-  const logo = (email: Email) => renderHook(() => useBrandDomain(email)).result.current;
-  return { logo, useAuthStore, useEmailStore, useBrandDomain };
-}
+const logo = (email: Email) => renderHook(() => useBrandDomain(email)).result.current;
 
 beforeEach(() => {
   window.localStorage.clear();
-  vi.resetModules();
+  useReceiptAnswers.setState({ known: new Set() });
+  useAuthStore.setState({ identities: [{ id: 'i1', name: 'Alice', email: 'alice@example.org' } as unknown as Identity], activeAccountId: null });
+  useEmailStore.setState({ viewingAccountId: null });
 });
 
 describe('answers per login and account', () => {
-  it('lends nothing to a row of another login with the same blob id', async () => {
-    const { logo } = await load();
+  it('lends nothing to a row of another login with the same blob id', () => {
     logo(opened('E-AAEBAQ', true));
     expect(logo(row('E-AAEBAQ'))).toBe('airline.example');
     // Another signed-in login's row, as a list that mixes accounts stamps it.
     expect(logo(row('E-AAEBAQ', { sourceClientAccountId: 'second-login', sourceAccountId: 'acc-2' }))).toBeUndefined();
   });
 
-  it('lends nothing to a row of another account of the same login', async () => {
-    const { logo } = await load();
+  it('lends nothing to a row of another account of the same login', () => {
     logo(opened('E-1', true, { sourceClientAccountId: 'login-a', sourceAccountId: 'acc-1' }));
     expect(logo(row('E-1', { sourceClientAccountId: 'login-a', sourceAccountId: 'acc-1' }))).toBe('airline.example');
     expect(logo(row('E-1', { sourceClientAccountId: 'login-a', sourceAccountId: 'shared-9' }))).toBeUndefined();
   });
 
-  it('looks a row that names no login up under the login on screen', async () => {
-    const { logo, useAuthStore, useEmailStore, useBrandDomain } = await load();
+  it('looks a row that names no login up under the login on screen', () => {
     useAuthStore.setState({ activeAccountId: 'login-a' });
     const reader = renderHook(({ email }) => useBrandDomain(email), { initialProps: { email: opened('E-2', true) } });
     // Another login is opened while the message is still on screen.
@@ -65,8 +58,7 @@ describe('answers per login and account', () => {
     expect(logo(row('E-2'))).toBe('airline.example');
   });
 
-  it('stores the login, the account, the blob id and the size of a message that passed, nothing else', async () => {
-    const { logo } = await load();
+  it('stores the login, the account, the blob id and the size of a message that passed, nothing else', () => {
     logo(opened('Gbbb', true, { sourceClientAccountId: 'login-a', sourceAccountId: 'acc-1', subject: 'Your flight', preview: 'secret' } as Partial<Email>));
     logo(opened('Gccc', false, { sourceClientAccountId: 'login-a', sourceAccountId: 'acc-1' }));
     expect(stored()).toEqual(['login-a|acc-1|Gbbb|1200']);
@@ -74,8 +66,7 @@ describe('answers per login and account', () => {
 });
 
 describe('what a tab writes', () => {
-  it('does not write its old answers back after another tab emptied the storage', async () => {
-    const { logo } = await load();
+  it('does not write its old answers back after another tab emptied the storage', () => {
     logo(opened('Gold', true));
     // Another tab's full sign-out or lock empties the storage.
     window.localStorage.removeItem(STORED);
@@ -85,8 +76,7 @@ describe('what a tab writes', () => {
     expect(stored().join(' ')).toContain('Gnew');
   });
 
-  it('keeps what another tab stored in the meantime', async () => {
-    const { logo } = await load();
+  it('keeps what another tab stored in the meantime', () => {
     window.localStorage.setItem(STORED, JSON.stringify(['login-x||Gother|5']));
     logo(opened('Gmine', true));
     expect(stored()).toEqual(['login-x||Gother|5', '||Gmine|1200']);
@@ -94,6 +84,9 @@ describe('what a tab writes', () => {
 });
 
 describe('what removes the stored answers', () => {
+  // A tab that never loaded the answers: fresh modules, without the hook's.
+  beforeEach(() => { vi.resetModules(); });
+
   it('a full sign-out, also in a tab that never loaded them, and the wipe of one account', async () => {
     window.localStorage.setItem(STORED, JSON.stringify(['login-a|acc-1|Gbbb|1200']));
     const { purgeSignedOutData, ACCOUNT_STORAGE_KEYS } = await import('@/lib/sign-out-cleanup');

@@ -78,7 +78,7 @@ afterEach(() => {
   pages.resetPages();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  useSettingsStore.setState({ sidebarApps: [] });
+  useSettingsStore.setState({ sidebarApps: [], showAccessibilityButton: false } as never);
   useSidebarAppFramesStore.setState({ frames: [], shown: null, badges: {} });
   document.documentElement.dir = '';
 });
@@ -308,5 +308,30 @@ describe('a menu opened beside an element', () => {
     document.documentElement.dir = 'rtl';
     // The rail at the right edge: the menu ends a gap before the button.
     expect(place(952, 100, 800, true)).toMatchObject({ x: 744, y: 304 });
+  });
+});
+
+// The markup of each state of the rail and the phone's tab bar, so a rework of
+// how the rail is built can't change what is on screen.
+const states: Array<[string, Record<string, unknown>, () => void]> = [
+  ['the collapsed rail', { collapsed: true }, () => {}],
+  ['the expanded rail', { collapsed: false }, () => {}],
+  ['the collapsed rail with More open', { collapsed: true }, () => { room = 240; }],
+  ['the rail with storage and a count', { collapsed: true, quota: { used: 600, total: 1000 } }, () => {
+    useSettingsStore.setState({ showAccessibilityButton: true } as never);
+  }],
+  ['the rail in a settings page', { collapsed: true }, () => { pathname = '/settings/general'; }],
+  ['the phone tab bar', { orientation: 'horizontal' }, () => {}],
+  ['the phone tab bar in the calendar', { orientation: 'horizontal' }, () => { pathname = '/calendar'; }],
+];
+
+describe("the navigation rail's markup", () => {
+  it.each(states)('%s', (_name, props, setUp) => {
+    setUp();
+    const { container } = render(<NavigationRail {...props} />);
+    act(() => pages.setPluginPageBadge('crm', 'calls', 2));
+    if (more()) fireEvent.click(more()!);
+    expect(container.innerHTML).toMatchSnapshot();
+    expect(Array.from(document.querySelectorAll('[role="menu"]')).map((menu) => menu.outerHTML)).toMatchSnapshot();
   });
 });

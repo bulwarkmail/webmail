@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -78,6 +78,8 @@ function renderContacts(selected: string[] = []) {
 
 describe('Contacts delete confirms', () => {
   afterEach(() => {
+    // Unmount first: signed out, the page would draw its whole loading skeleton.
+    cleanup();
     act(() => {
       useAuthStore.setState({ isAuthenticated: false, client: null });
       useContactStore.setState({ contacts: [], selectedContactId: null, selectedContactIds: new Set() });

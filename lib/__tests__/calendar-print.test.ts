@@ -6,7 +6,7 @@ import {
   monthCellCapacity,
   printHourRange,
 } from '../calendar-print';
-import { buildWeekSegments, type CalendarWeekSegment } from '../calendar-utils';
+import type { CalendarWeekSegment } from '../calendar-utils';
 import type { CalendarEvent, CalendarTask } from '@/lib/jmap/types';
 
 function event(id: string, start: string, duration: string, allDay = false): CalendarEvent {
@@ -108,14 +108,5 @@ describe('formatPrintTimeZone', () => {
 
   it('falls back to the id for a zone Intl does not know', () => {
     expect(formatPrintTimeZone('Mars/Olympus', 'en')).toBe('Mars/Olympus');
-  });
-});
-
-// Keep the packed segments the month print gets in line with the screen's.
-describe('month print input', () => {
-  it('uses the same lanes as the month view', () => {
-    const week = Array.from({ length: 7 }, (_, i) => new Date(2026, 9, 26 + i));
-    const segments = buildWeekSegments([event('a', '2026-10-27T00:00:00', 'P2D', true), event('b', '2026-10-27T10:00:00', 'PT1H')], week);
-    expect(segments.map((s) => [s.event.id, s.startIndex, s.span, s.row])).toEqual([['a', 1, 2, 0], ['b', 1, 1, 1]]);
   });
 });

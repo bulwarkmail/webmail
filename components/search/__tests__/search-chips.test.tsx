@@ -31,8 +31,6 @@ describe('SearchChips', () => {
     expect(screen.getByText('no_tags')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /remove_filter/ }));
     expect(onRemoveFilter).toHaveBeenCalledWith('untagged');
-    // The list resets a removed filter to its default.
-    expect(DEFAULT_SEARCH_FILTERS.untagged).toBe(false);
   });
 
   it('shows no No tags chip while the filter is off', () => {

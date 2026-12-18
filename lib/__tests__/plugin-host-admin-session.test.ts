@@ -5,9 +5,8 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
 import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 import { ADMIN_PAGE_OPENS_PER_MINUTE, ADMIN_SESSION_CHECKS_PER_MINUTE } from '../plugin-sandbox/assistant/k.types';
 
@@ -46,7 +45,6 @@ afterEach(() => {
 
 describe('api.admin.hasSession', () => {
   it('needs admin:config', async () => {
-    expect(PERM_PER_METHOD['admin.hasSession']).toBe('admin:config');
     await expect(dispatchApiCall(plugin(['email:read']), 'admin.hasSession', [])).rejects.toThrow(/lacks permission "admin:config"/);
     expect(fetched).toEqual([]);
   });
@@ -89,7 +87,6 @@ describe('api.admin.hasSession', () => {
 
 describe('api.admin.openConfigPage', () => {
   it('needs admin:config', async () => {
-    expect(PERM_PER_METHOD['admin.openConfigPage']).toBe('admin:config');
     await expect(dispatchApiCall(plugin([]), 'admin.openConfigPage', [])).rejects.toThrow(/lacks permission "admin:config"/);
     expect(opened).toEqual([]);
   });
@@ -126,10 +123,6 @@ describe('api.admin.openConfigPage', () => {
 });
 
 describe('area k in the plugin api', () => {
-  it('announces itself in api.host.features', () => {
-    expect(snapshotHostFeatures(ASSISTANT)).toMatchObject({ adminSession: true });
-  });
-
   it('adds its calls next to the admin config ones, and sends no arguments', async () => {
     const calls: unknown[][] = [];
     const api = withAssistantRuntime({ admin: { getAllConfig: () => 'core' } }, async (method, args) => { calls.push([method, args]); return true; });

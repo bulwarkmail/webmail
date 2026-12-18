@@ -80,6 +80,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   client.disconnect();
   useAuthStore.setState(original.auth);
@@ -98,6 +99,15 @@ function mount(props: Partial<Props>) {
 }
 
 const subjectField = () => screen.getByPlaceholderText(en.email_composer.subject_placeholder);
+
+/**
+ * Runs the autosave, which waits two seconds after the last change, on a fake
+ * clock started before that change; the rest of the test runs on real time.
+ */
+async function autosave() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+  vi.useRealTimers();
+}
 
 function target(shown = true): ComposerPopOut & { handed: ComposerDraftData[]; cancelled: number } {
   const handed: ComposerDraftData[] = [];
@@ -266,8 +276,10 @@ describe('a composer that is all its window shows', () => {
     rejectSave = true;
     const rescueDraft = vi.fn(() => true);
     mount({ ownWindow: { rescueDraft } });
+    vi.useFakeTimers();
     fireEvent.change(subjectField(), { target: { value: 'Server down' } });
-    await waitFor(() => expect(creations).toHaveLength(1), { timeout: 4000 });
+    await autosave();
+    expect(creations).toHaveLength(1);
     await waitFor(() => expect(unload().defaultPrevented).toBe(true));
     expect(rescueDraft).not.toHaveBeenCalled();
   });
@@ -286,8 +298,10 @@ describe('a composer that is all its window shows', () => {
     deferSave = true;
     const rescueDraft = vi.fn(() => true);
     mount({ ownWindow: { rescueDraft } });
+    vi.useFakeTimers();
     fireEvent.change(subjectField(), { target: { value: 'Saving' } });
-    await waitFor(() => expect(creations).toHaveLength(1), { timeout: 4000 });
+    await autosave();
+    expect(creations).toHaveLength(1);
     expect(unload().defaultPrevented).toBe(true);
     expect(rescueDraft).not.toHaveBeenCalled();
     finishSave?.();
@@ -317,8 +331,10 @@ describe('a composer that is all its window shows', () => {
   });
 
   it('saves text handed in unsaved by itself, untouched', async () => {
+    vi.useFakeTimers();
     mount({ ownWindow: {}, initialData: { ...DRAFT, subject: 'Autosaved after the move', unsaved: true } });
-    await waitFor(() => expect(creations.map((draft) => draft.subject)).toEqual(['Autosaved after the move']), { timeout: 4000 });
+    await autosave();
+    expect(creations.map((draft) => draft.subject)).toEqual(['Autosaved after the move']);
   });
 
   it('keeps the draft to itself when a plugin has a say in what is saved', async () => {
@@ -357,8 +373,10 @@ describe('a composer that is all its window shows', () => {
   it('does not ask again, or save again, once the autosave has it', async () => {
     const onDraftSaved = vi.fn();
     mount({ ownWindow: { onDraftSaved } });
+    vi.useFakeTimers();
     fireEvent.change(subjectField(), { target: { value: 'Autosaved' } });
-    await waitFor(() => expect(creations).toHaveLength(1), { timeout: 4000 });
+    await autosave();
+    expect(creations).toHaveLength(1);
     await waitFor(() => expect(onDraftSaved).toHaveBeenCalled());
     // Says where it lives: a reload after a crash has only the address to go by.
     expect(onDraftSaved.mock.calls[0][1]).toEqual(expect.objectContaining({ localAccountId: expect.anything() }));
@@ -396,8 +414,10 @@ describe('back online', () => {
     mount({});
     onLine = false;
     act(() => { window.dispatchEvent(new Event('offline')); });
+    vi.useFakeTimers();
     fireEvent.change(subjectField(), { target: { value: 'Written on a train' } });
-    await waitFor(() => expect(creations).toHaveLength(1), { timeout: 4000 });
+    await autosave();
+    expect(creations).toHaveLength(1);
 
     rejectSave = false;
     onLine = true;

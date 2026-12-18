@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setTimeout as realSleep } from 'node:timers/promises';
 import { NextRequest } from 'next/server';
 import { replicaId, setStoreForTests } from '@/lib/shared-store';
 import { resetLocalStoreForTests } from '@/lib/shared-store/local';
@@ -50,7 +49,7 @@ beforeEach(() => {
   vi.stubEnv('BULWARK_TELEMETRY', '');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(new Date('2026-10-31T12:00:00.000Z'));
-  store = separateDiskStore();
+  store = countingDocCalls(separateDiskStore());
   setStoreForTests(store);
   sent.mockClear();
   log.info.mockClear();
@@ -89,9 +88,31 @@ async function otherReplicaLeads(ms: number) {
   }
 }
 
-/** Let a heartbeat a timer set off finish its real file I/O, so "not sent" means it. */
+/** Document calls still running; the telemetry and version-check state go through them. */
+let docCallsInFlight = 0;
+
+function countingDocCalls(target: SeparateDiskStore): SeparateDiskStore {
+  const collection = target.collection.bind(target);
+  target.collection = (name, options) => {
+    const docs = collection(name, options);
+    const counted = <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => {
+      docCallsInFlight++;
+      return call(...args).finally(() => { docCallsInFlight--; });
+    };
+    return { ...docs, get: counted(docs.get), put: counted(docs.put), update: counted(docs.update), delete: counted(docs.delete), list: counted(docs.list) };
+  };
+  return target;
+}
+
+/**
+ * Let a heartbeat a timer set off finish its real file I/O, so "not sent"
+ * means it: done once no document call has run for a few event-loop turns.
+ */
 async function ioSettles() {
-  await realSleep(200);
+  for (let quiet = 0; quiet < 5;) {
+    await new Promise((resolve) => setImmediate(resolve));
+    quiet = docCallsInFlight === 0 ? quiet + 1 : 0;
+  }
 }
 
 /** The heartbeat the timer set off does real I/O before it sends. */

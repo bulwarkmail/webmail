@@ -88,14 +88,6 @@ describe('email link new-tab behaviour (integration)', () => {
       const link = findLink(doc, 'mailto:');
       expect(link!.getAttribute('target')).toBeNull();
     });
-
-    it('handles a mixed body: http gets a new tab, mailto does not', () => {
-      const doc = renderIframeHtml(
-        'See <a href="https://docs.example.com">docs</a> or mail <a href="mailto:hi@example.com">us</a>.',
-      );
-      expect(findLink(doc, 'docs.example.com')!.getAttribute('target')).toBe('_blank');
-      expect(findLink(doc, 'mailto:')!.getAttribute('target')).toBeNull();
-    });
   });
 });
 

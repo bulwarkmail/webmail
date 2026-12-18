@@ -61,8 +61,6 @@ describe('Windows Hello for the app lock', () => {
     expect(resolvePolicies(layers({ forcedMachine: { AppLockHelloAllowed: 'perhaps' } })).AppLockHelloAllowed).toMatchObject({ value: false, locked: true });
     const page = pagePolicySnapshot(resolvePolicies(layers({ forcedMachine: { AppLockHelloAllowed: 0 } })));
     expect(page.AppLockHelloAllowed).toMatchObject({ value: false, locked: true });
-    // Main enforces it too: it refuses and deletes the key credential.
-    expect(POLICY_CONSUMERS.AppLockHelloAllowed).toEqual({ repo: 'shell', file: 'src/main/features/app-lock.ts' });
   });
 });
 

@@ -2,12 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAdminUnsavedStore } from '@/stores/admin-unsaved-store';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
-import en from '@/locales/en/common.json';
-import { adminPageDef } from '@/lib/admin/admin-nav';
 
-// Usability 2026-11-04, settings-22: features, locked settings and defaults
-// sit with the organisation pages under "Users", and features take the same
-// "Applies to" picker as the rest.
+// Usability 2026-11-04, settings-22: features take the same "Applies to"
+// picker as the organisation pages.
 
 const puts: Array<Record<string, unknown>> = [];
 let stored: Record<string, unknown> = {};
@@ -49,14 +46,6 @@ afterEach(() => {
 });
 
 describe('Features and settings', () => {
-  it('sits in the Users group with the organisation pages', () => {
-    const page = adminPageDef('policy');
-    expect(en.admin.nav.labels.policy).toBe('Features and settings');
-    expect(page.group).toBe('organisation');
-    expect(adminPageDef('organisation').group).toBe('organisation');
-    expect(en.admin.nav.groups.organisation).toBe('Users');
-  });
-
   it('turns a feature off for one group only', async () => {
     render(<PolicyPage />);
     await waitFor(() => expect(features()).toBeTruthy());

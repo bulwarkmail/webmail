@@ -105,10 +105,8 @@ describe('parseTnef', () => {
     record(w, LVL_MESSAGE, attMAPIProps, [...mapi]);
     record(w, LVL_MESSAGE, attMAPIProps, [...mapi]);
 
-    const start = performance.now();
-    const r = parseTnef(w.build());
-    expect(performance.now() - start).toBeLessThan(100);
-    expect(r).toEqual({ body: null, htmlBody: null, attachments: [] });
+    // A loop over 2^32 values would never finish and time the test out.
+    expect(parseTnef(w.build())).toEqual({ body: null, htmlBody: null, attachments: [] });
   });
 });
 

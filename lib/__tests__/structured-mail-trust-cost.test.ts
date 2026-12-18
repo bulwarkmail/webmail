@@ -36,9 +36,15 @@ function best(run: () => void): number {
 function growthFactor(run: (n: number) => void, start: number, cap: number): number {
   let n = start;
   while (n * 8 <= cap && best(() => run(n)) < 20) n *= 2;
-  const small = best(() => run(n));
-  const large = best(() => run(n * 4));
-  return (large + 1) / (small + 1);
+  // Another worker taking the core mid-measurement makes one reading too high, never too low,
+  // so the lowest of up to three readings counts. Quadratic work reads about 16 every time.
+  let factor = Infinity;
+  for (let attempt = 0; attempt < 3 && factor >= 6; attempt++) {
+    const small = best(() => run(n));
+    const large = best(() => run(n * 4));
+    factor = Math.min(factor, (large + 1) / (small + 1));
+  }
+  return factor;
 }
 
 /** `n` is the number of repeats; the largest body any case builds is about 250 KB. */

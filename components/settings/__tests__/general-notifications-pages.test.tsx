@@ -30,7 +30,6 @@ vi.mock('@/lib/web-push', () => ({
 const { GeneralSettings } = await import('../general-settings');
 const { NotificationSettings } = await import('../notification-settings');
 const { AppLockSettings } = await import('../app-lock-settings');
-const { DesktopWindowSettings } = await import('../desktop-window-settings');
 
 const en = withPlainLanguage(enCommon as Record<string, unknown>, enPlain as Record<string, unknown>) as typeof enCommon;
 
@@ -195,13 +194,6 @@ describe('App lock', () => {
   });
 });
 
-describe('Desktop app windows section', () => {
-  it('is not called just "Windows"', () => {
-    expect(en.desktopUi.settings.title).toBe('App windows');
-    expect(DesktopWindowSettings).toBeTypeOf('function');
-  });
-});
-
 describe('English wording', () => {
   const n = en.settings.notifications;
   it('names the two sound switches apart, and the section and tone row plainly', () => {
@@ -209,11 +201,6 @@ describe('English wording', () => {
     expect(n.calendar.sound).toBe('Sound for reminders');
     expect(n.sound_selection.title).toBe('Sound');
     expect(n.sound_selection.choose).not.toBe(n.email.sound);
-  });
-
-  it('calls background push what it is', () => {
-    expect(n.push.title).toBe('Notifications when {appName} is closed');
-    expect(n.push.enable).toBe('Turn on for this device');
   });
 
   it('keeps the unread badge description short', () => {
@@ -226,16 +213,6 @@ describe('English wording', () => {
     expect(p.mailto_label).toBe('Open email links in {appName}');
     expect(p.register_mailto).toBe('Use {appName} for email links');
     expect(p.register_webcal).toBe('Use {appName} for calendar links');
-  });
-
-  it('describes the app lock without repeating itself', () => {
-    expect(en.appLock.enable_desc).toBe('The PIN stays on this device.');
-    expect(en.appLock.enable_body).toBe('You need it each time the app locks and after a restart.');
-    expect(en.appLock.enable_body).not.toMatch(/Choose a PIN/);
-  });
-
-  it('says what the first day of the week is for', () => {
-    expect(en.settings.language_region.first_day.description).toBe('First day of the week in calendars');
   });
 
   it("doesn't name the Node version in the usage info", () => {

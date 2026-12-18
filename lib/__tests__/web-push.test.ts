@@ -8,6 +8,7 @@ import {
   buildEmailPushConfig,
   disableWebPush,
   dropAllWebPushRegistrations,
+  EMAIL_PUSH_PROPERTIES,
   enableWebPush,
   endWebPushForSignOut,
   isWebPushEnabled,
@@ -1469,11 +1470,6 @@ describe('enableWebPush delivery filter (emailPush)', () => {
 // "in Inbox" one, so mail a Sieve rule files into any other folder never
 // reaches the push subscription.
 describe('buildEmailPushConfig inbox-only mode', () => {
-  it('keeps current behaviour when inboxOnly is false', async () => {
-    const client = makeClient([], { emailPushCapability: true });
-    expect(await buildEmailPushConfig(client, false)).toEqual(EXPECTED_EMAIL_PUSH);
-  });
-
   it('requires the message to be in each account Inbox when inboxOnly is true', async () => {
     const client = makeClient([], { emailPushCapability: true });
 
@@ -2069,5 +2065,15 @@ describe('enableWebPushForAccounts', () => {
     expect(result.enabled).toEqual([]);
     expect(result.failed.map(f => f.accountId)).toEqual(['a', 'b']);
     expect(second.createPushSubscription).not.toHaveBeenCalled();
+  });
+});
+
+// The emailPush subscription goes through the push service: it may carry
+// ids only. With from, subject or preview here, they would reach the push
+// service around the device policy "Push without sender and subject",
+// whose text the server holds back in app/api/push/preview.
+describe('EMAIL_PUSH_PROPERTIES', () => {
+  it('stays id and threadId', () => {
+    expect([...EMAIL_PUSH_PROPERTIES]).toEqual(['id', 'threadId']);
   });
 });

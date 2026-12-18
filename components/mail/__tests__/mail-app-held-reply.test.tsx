@@ -177,6 +177,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -295,6 +296,7 @@ describe('a quick reply saved as a draft after the reader moved on', () => {
 
 describe('a quick reply once the server has it', () => {
   it('shows no scheduled clock, counts in its row, and leaves Scheduled once its time has come', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<MailApp />);
     const reader = await screen.findByTestId('reader', {}, { timeout: 5000 });
     await waitFor(() => expect(reader).toHaveTextContent('m0,m1'));
@@ -310,8 +312,9 @@ describe('a quick reply once the server has it', () => {
     fireEvent.click(screen.getByRole('button', { name: 'quick send' }));
     await waitFor(() => expect(reader).toHaveTextContent('m0,m1,sent-1'));
     // The read-back two seconds later finds the server copy.
-    await waitFor(() => expect(client.getThread).toHaveBeenCalled(), { timeout: 4000 });
-    await waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get(threadKeyFor(row('m1', 30)))).toBe(3), { timeout: 4000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    await waitFor(() => expect(client.getThread).toHaveBeenCalled());
+    await waitFor(() => expect(useEmailStore.getState().threadEmailCounts.get(threadKeyFor(row('m1', 30)))).toBe(3));
     expect(screen.getByTestId('reader-scheduled')).toHaveTextContent(/^$/);
 
     // The Undo window is over and the send time has passed, but the server
@@ -324,7 +327,7 @@ describe('a quick reply once the server has it', () => {
       } as never);
     });
     await waitFor(() => expect(screen.getByTestId('sidebar-counts')).toHaveTextContent('scheduled 0'));
-  }, 15_000);
+  });
 });
 
 it('removes the echo and stops the reply clock even if the draft restore has no answer', async () => {

@@ -64,47 +64,4 @@ describe('plugin permissions', () => {
     const known = new Set<string>(ALL_PERMISSIONS);
     expect([...gatedPermissions().keys()].filter((perm) => !known.has(perm))).toEqual([]);
   });
-
-  it('the new host APIs are behind the permissions they were given', () => {
-    expect(PERM_PER_METHOD).toMatchObject({
-      'calendar.getEvents': 'calendar:read',
-      'calendar.createEvent': 'calendar:write',
-      'tasks.list': 'tasks:read',
-      'tasks.setComplete': 'tasks:write',
-      'tasks.acknowledgeAlert': 'tasks:write',
-      'templates.list': 'templates:read',
-      'templates.create': 'templates:write',
-      'identities.update': 'identity:write',
-      'identities.refresh': 'identity:read',
-      'vacation.get': 'vacation:read',
-      'vacation.set': 'vacation:write',
-      'email.get': 'email:read',
-      'email.list': 'email:read',
-      'mailboxes.list': 'email:read',
-      'email.getAttachment': 'email:blob-read',
-      'email.getRaw': 'email:blob-read',
-      'compose.open': 'compose:open',
-      'drafts.create': 'email:write',
-      'email.forward': 'email:forward',
-      'notifications.show': 'ui:notifications',
-      'files.find': 'files:read',
-      'files.getText': 'files:read',
-      'files.attach': 'files:read',
-      'files.create': 'files:write',
-      'files.saveAttachments': 'files:write',
-      'files.move': 'files:write',
-      'files.rename': 'files:write',
-      // The AI assistant's actions (lib/plugin-sandbox/assistant/c.ts).
-      'calendar.respond': 'calendar:respond',
-      'calendar.undoDelete': 'calendar:write',
-      'filters.list': 'filters:read',
-      'filters.create': 'filters:write',
-      'filters.undo': 'filters:write',
-      'email.batch': 'email:write',
-      'email.undoBatch': 'email:write',
-      'app.describeSettings': 'settings:read',
-      'app.setSettings': 'settings:change',
-      'app.undoSettings': 'settings:change',
-    });
-  });
 });

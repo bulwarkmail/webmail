@@ -8,9 +8,6 @@ import { createConfig } from '@/lib/__tests__/fixtures/config';
 // refresh on its own: without a cross-window lock a stale refresh can end in
 // `Replay` on Stalwart 1.0, which revokes the grant.
 
-// Going on without a main window waits out its answer, 3 s on a timer that a busy machine stretches.
-vi.setConfig({ testTimeout: 30_000 });
-
 const made: Array<{ header: string; refresh?: () => Promise<string | null> }> = [];
 
 vi.mock('@/lib/jmap/client', () => {
@@ -87,6 +84,14 @@ const session = (id: string, authHeader = 'Bearer main-token', authMode = 'oauth
   accountId: id, serverUrl: 'https://mail.example.test', username: `${id}@example.test`, authMode, authHeader,
 });
 
+/** Without a main window to answer, runs the clock past the wait for its answer. */
+async function noMainWindowAnswers<T>(pending: Promise<T>): Promise<T> {
+  let settled = false;
+  void pending.then(() => { settled = true; }, () => { settled = true; });
+  while (!settled) await vi.advanceTimersByTimeAsync(500);
+  return pending;
+}
+
 const tokenCalls = () => fetched.filter((call) => call.url.includes('/api/auth/token'));
 const sessionCalls = () => fetched.filter((call) => call.url.includes('/api/auth/session'));
 
@@ -156,7 +161,7 @@ describe('startSharedSession', () => {
 
   it('never evicts: a login without "remember me" and no main window stays in the list', async () => {
     useAccountStore.setState({ accounts: [account('alice', 0, { rememberMe: false, authMode: 'basic' })] });
-    await expect(useAuthStore.getState().startSharedSession()).resolves.toBe('no-session');
+    await expect(noMainWindowAnswers(useAuthStore.getState().startSharedSession())).resolves.toBe('no-session');
     expect(useAccountStore.getState().accounts.map((a) => a.id)).toEqual(['alice']);
     expect(sessionCalls().filter((call) => call.method === 'DELETE')).toEqual([]);
     expect(tokenCalls().filter((call) => call.method === 'DELETE')).toEqual([]);
@@ -164,12 +169,12 @@ describe('startSharedSession', () => {
 
   it('never evicts on a refused cookie either', async () => {
     tokenAnswers.push(new Response('{}', { status: 401 }));
-    await expect(useAuthStore.getState().startSharedSession()).resolves.toBe('no-session');
+    await expect(noMainWindowAnswers(useAuthStore.getState().startSharedSession())).resolves.toBe('no-session');
     expect(useAccountStore.getState().accounts.map((a) => a.id)).toEqual(['alice']);
   });
 
   it('restores from the cookies when no main window is open, without forcing a renewal', async () => {
-    await expect(useAuthStore.getState().startSharedSession()).resolves.toBe('ready');
+    await expect(noMainWindowAnswers(useAuthStore.getState().startSharedSession())).resolves.toBe('ready');
     expect(useAuthStore.getState().client?.getAuthHeader()).toBe('Bearer cookie-token');
     const [call] = tokenCalls();
     expect(call.url).not.toContain('force=true');
@@ -227,7 +232,7 @@ describe('a token the server refused in a pop-out', () => {
     const locks = { request: vi.fn((_name: string, _options: object, callback: (lock: unknown) => Promise<unknown>) => callback({})) };
     Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
     try {
-      await expect(refresh()).resolves.toBe('cookie-token');
+      await expect(noMainWindowAnswers(refresh())).resolves.toBe('cookie-token');
     } finally {
       Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true });
     }
@@ -240,7 +245,7 @@ describe('a token the server refused in a pop-out', () => {
     main?.close();
     main = null;
     tokenAnswers.push(new Response(JSON.stringify({ access_token: 'main-token', expires_in: 3600 }), { status: 200 }));
-    await expect(refresh()).resolves.toBe('cookie-token');
+    await expect(noMainWindowAnswers(refresh())).resolves.toBe('cookie-token');
     expect(tokenCalls().map((call) => call.url.includes('force=true'))).toEqual([false, true]);
   });
 
@@ -251,7 +256,7 @@ describe('a token the server refused in a pop-out', () => {
     tokenAnswers.push(new Response('{}', { status: 401 }));
     const ended = vi.fn();
     window.addEventListener(SHARED_SESSION_ENDED_EVENT, ended);
-    await expect(refresh()).resolves.toBeNull();
+    await expect(noMainWindowAnswers(refresh())).resolves.toBeNull();
     window.removeEventListener(SHARED_SESSION_ENDED_EVENT, ended);
     expect(ended).toHaveBeenCalledTimes(1);
     expect(useAccountStore.getState().accounts).toHaveLength(1);

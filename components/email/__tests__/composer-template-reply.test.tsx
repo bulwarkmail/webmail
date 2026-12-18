@@ -329,8 +329,10 @@ describe('applying a template to a reply (#911)', () => {
     }
 
     // compose-18: Save as template opened an editor with nine fields.
-    it('asks for a name only, starting from the subject, and saves the message', async () => {
+    // compose-p2-15: the dialog closed with no sign the template was kept.
+    it('asks for a name only, starting from the subject, saves the message and says "Template saved"', async () => {
       useTemplateStore.setState({ templates: [] });
+      toastSuccess.calls = [];
       await openReply();
       const subject = (screen.getByTestId('composer-subject') as HTMLInputElement).value;
       const dialog = await openNameDialog();
@@ -344,33 +346,18 @@ describe('applying a template to a reply (#911)', () => {
       await waitFor(() => expect(useTemplateStore.getState().templates).toHaveLength(1));
       expect(useTemplateStore.getState().templates[0]).toMatchObject({ name: 'Quick answer', subject, isHTML: true });
       expect(screen.queryByTestId('quick-save-template')).not.toBeInTheDocument();
+      expect(toastSuccess.calls).toContainEqual(['template_saved']);
     });
 
-    // compose-p2-15: the dialog closed with no sign the template was kept.
-    it('says "Template saved"', async () => {
-      useTemplateStore.setState({ templates: [] });
-      toastSuccess.calls = [];
-      await openReply();
-      const dialog = await openNameDialog();
-      fireEvent.change(within(dialog).getByLabelText('template_name'), { target: { value: 'Quick answer' } });
-      fireEvent.click(within(dialog).getByText('save'));
-      await waitFor(() => expect(toastSuccess.calls).toContainEqual(['template_saved']));
-    });
-
-    it('carries the name over into the full editor', async () => {
+    it('carries the name over into the full editor and marks a rich text draft as HTML', async () => {
       await openReply();
       const dialog = await openNameDialog();
       fireEvent.change(within(dialog).getByLabelText('template_name'), { target: { value: 'Quick answer' } });
       fireEvent.click(within(dialog).getByText('template_edit_details'));
 
       await waitFor(() => expect(savedForm.initialData).toMatchObject({ name: 'Quick answer' }));
-    });
-
-    it('marks a rich text draft as HTML', async () => {
-      await openReply();
-      const data = await openSaveAsTemplate();
-      expect(data.body).toContain('<');
-      expect(data.isHTML).toBe(true);
+      expect(savedForm.initialData!.body).toContain('<');
+      expect(savedForm.initialData!.isHTML).toBe(true);
     });
 
     it('leaves a plain text draft as plain text', async () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #1819: automatic SSO went quiet in a tab for good after one round trip, and
@@ -59,11 +59,14 @@ afterEach(() => {
 const startedSso = () => fetched.some((url) => url.includes('/api/auth/sso/start'));
 const ssoButton = () => screen.findByRole('button', { name: /sign_in_sso/ }, { timeout: 10000 });
 
-/** The page has its provider's metadata, and had time to redirect if it would. */
+/**
+ * The page has its provider's metadata and made up its mind: a start would
+ * have turned the button into its loading state at once.
+ */
 async function settled() {
-  await ssoButton();
-  await waitFor(() => expect(fetched.some((url) => url.includes('/api/auth/oauth/metadata'))).toBe(true), { timeout: 10000 });
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  const button = await ssoButton();
+  await act(async () => {});
+  expect(button).not.toBeDisabled();
 }
 
 describe('automatic SSO in a tab that used it before', () => {
@@ -71,25 +74,25 @@ describe('automatic SSO in a tab that used it before', () => {
     sessionStorage.setItem('sso_attempted', String(Date.now() - 60_000));
     render(<LoginPage />);
     await waitFor(() => expect(startedSso()).toBe(true), { timeout: 10000 });
-  }, 30_000);
+  });
 
   it('stays on the page when the last attempt was a moment ago, so it cannot loop', async () => {
     sessionStorage.setItem('sso_attempted', String(Date.now() - 1_000));
     render(<LoginPage />);
     await settled();
     expect(startedSso()).toBe(false);
-  }, 30_000);
+  });
 
   it('stays on the page right after a sign-out', async () => {
     sessionStorage.setItem('signed_out', String(Date.now() - 5_000));
     render(<LoginPage />);
     await settled();
     expect(startedSso()).toBe(false);
-  }, 30_000);
+  });
 
   it('starts on a visit long after a sign-out that left through another site', async () => {
     sessionStorage.setItem('signed_out', String(Date.now() - 30 * 60_000));
     render(<LoginPage />);
     await waitFor(() => expect(startedSso()).toBe(true), { timeout: 10000 });
-  }, 30_000);
+  });
 });

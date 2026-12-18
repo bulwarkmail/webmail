@@ -109,15 +109,6 @@ describe('translate route provider and limits', () => {
     expect(calledHosts()).toEqual(['translate.corp.example']);
   });
 
-  it('picks the admin\'s LibreTranslate when the caller names no provider', async () => {
-    process.env.LIBRETRANSLATE_URL = 'https://translate.corp.example';
-    fetchSpy.mockResolvedValue(Response.json({ translatedText: 'Hello world' }));
-
-    await callRoute({ text: 'Hallo Welt', target: 'en' });
-
-    expect(calledHosts()).toEqual(['translate.corp.example']);
-  });
-
   // MyMemory, the public service this route used when nothing was set up,
   // is gone: the user's consent names the service the administrator set up.
   it.each([

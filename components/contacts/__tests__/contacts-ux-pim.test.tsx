@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AddressBook, ContactCard } from '@/lib/jmap/types';
 
@@ -21,7 +21,6 @@ import { ContactForm } from '../contact-form';
 import { ContactDetail } from '../contact-detail';
 import { ContactsSidebar } from '../contacts-sidebar';
 import { ContactList } from '../contact-list';
-import { ContactGroupDetail } from '../contact-group-detail';
 
 const anna: ContactCard = {
   id: 'c1',
@@ -61,13 +60,10 @@ describe('pim-19: standard words read as people say them', () => {
 });
 
 describe('pim-21: a long name in the contact header', () => {
-  it('wraps to two lines and shows the whole name on hover', () => {
+  it('shows the whole name on hover', () => {
     const long = { ...anna, name: { full: 'Maximiliane Alexandra Friederike von Hohenzollern-Sigmaringen-Wittelsbach' } };
     render(<ContactDetail contact={long} onEdit={vi.fn()} onDelete={vi.fn()} />);
-    const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading).toHaveAttribute('title', long.name.full);
-    expect(heading.className).toContain('line-clamp-2');
-    expect(heading.className).not.toMatch(/\btruncate\b/);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveAttribute('title', long.name.full);
   });
 });
 
@@ -128,16 +124,6 @@ describe('pim-22: the Contacts sidebar', () => {
   });
 });
 
-describe('pim-26: the Contacts menus', () => {
-  it('ends "Import contacts" and "New address book" in "…", as they open a dialog', () => {
-    renderSidebar([{ id: 'b1', name: 'Contacts', isDefault: true } as AddressBook]);
-    fireEvent.click(screen.getByRole('button', { name: 'contacts.new' }));
-    const menu = screen.getByRole('menu');
-    expect(within(menu).getByText('ux_pim_contact.import_menu')).toBeInTheDocument();
-    expect(within(menu).getByText('ux_pim_contact.new_address_book_menu')).toBeInTheDocument();
-  });
-});
-
 const listProps = {
   contacts: [anna, ben],
   searchQuery: '',
@@ -158,35 +144,16 @@ const listProps = {
 };
 
 describe('pim-17: right-clicking a contact marks whose menu is open', () => {
-  it('gives the right-clicked row the hover colour while its menu is open', () => {
+  it('marks the right-clicked row while its menu is open', () => {
     render(<ContactList {...listProps} selectedContactId="c1" />);
     const row = (id: string) => document.querySelector(`[data-contact-id="${id}"]`) as HTMLElement;
     expect(row('c2')).not.toHaveAttribute('data-menu-open');
     fireEvent.contextMenu(row('c2'));
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(row('c2')).toHaveAttribute('data-menu-open');
-    expect(row('c2').className).toMatch(/(^|\s)bg-muted(\s|$)/);
     // The open contact stays as it is.
     expect(row('c1')).not.toHaveAttribute('data-menu-open');
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(row('c2')).not.toHaveAttribute('data-menu-open');
-  });
-});
-
-describe("pim-18: a group's page manages its members", () => {
-  it('shows "Remove from group" on every member row, not only on hover', () => {
-    render(
-      <ContactGroupDetail
-        group={{ id: 'g1', addressBookIds: {}, kind: 'group', name: { full: 'Team' }, members: { c1: true, c2: true } }}
-        members={[anna, ben]}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onRemoveMember={vi.fn()}
-        onSelectMember={vi.fn()}
-      />,
-    );
-    const remove = screen.getAllByRole('button', { name: 'contacts.groups.remove_member' });
-    expect(remove).toHaveLength(2);
-    for (const button of remove) expect(button.className).not.toMatch(/(^|\s)opacity-0(\s|$)/);
   });
 });

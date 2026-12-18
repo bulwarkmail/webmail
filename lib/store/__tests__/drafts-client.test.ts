@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
+import { SessionConnection } from '@/lib/jmap/core/session';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import { DEFAULT_SCOPE } from '../area';
@@ -300,7 +301,14 @@ describe('a file attached offline', () => {
     const hooks = { skipNetwork: () => false, answer: async () => null, record: () => {}, noteNetwork: () => {}, serverGone: async () => true, blob: async () => null, recordBlob: () => {}, holdUpload };
     setOfflineHooks(hooks as never);
     online = false;
-    await expect(client.uploadBlob(new File(['x'], 'x.txt'), { noHold: true })).rejects.toThrow();
+    // The client tries a failed upload once more, after a second.
+    const retryDelay = SessionConnection.NETWORK_RETRY_DELAY_MS;
+    SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
+    try {
+      await expect(client.uploadBlob(new File(['x'], 'x.txt'), { noHold: true })).rejects.toThrow();
+    } finally {
+      SessionConnection.NETWORK_RETRY_DELAY_MS = retryDelay;
+    }
     expect(holdUpload).not.toHaveBeenCalled();
   });
 });

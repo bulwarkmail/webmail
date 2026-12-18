@@ -12,6 +12,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { buttonNamed, listRows } from './folder-tab-queries';
 import type { ProFolderTabData } from '@/stores/pro-tab-store';
 import { ProTabFocusContext } from '@/hooks/use-pane-context';
 
@@ -82,8 +83,7 @@ const sharedReaderWarning = [
 const flush = async () => { await act(async () => {}); };
 const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 function row(id = 'e1') {
-  return screen.queryAllByRole('button', { name: new RegExp(`Sender ${id}`) })
-    .find(el => el.tagName === 'DIV' && el.hasAttribute('tabindex')) ?? null;
+  return listRows(new RegExp(`Sender ${id}`))[0] ?? null;
 }
 const body = (id = 'e1') => screen.queryByText(`Body ${id}`);
 const data: ProFolderTabData = { accountId: null, mailboxId: 'inbox', title: 'Inbox' };
@@ -92,7 +92,7 @@ async function show(folder = data) {
 }
 async function open(id = 'e1') { fireEvent.click(row(id)!); await flush(); expect(body(id)).toBeInTheDocument(); }
 async function move(destination = 'dest') {
-  const trigger = screen.getByRole('button', { name: 'move_to' });
+  const trigger = buttonNamed('move_to');
   expect(trigger).toBeEnabled(); fireEvent.click(trigger); await flush();
   const target = screen.getAllByTestId(`move-to:${destination}`)[0];
   expect(target).toBeEnabled(); fireEvent.click(target); await flush();
@@ -167,7 +167,7 @@ it('retains refreshed fields and the original read deadline on rejection, then p
   await show(); await open(); await advance(1000); await move();
   expect(client.moveEmail).toHaveBeenCalledTimes(1); stillOpen();
   server.get('e1')!.subject = 'Refreshed subject'; server.get('e1')!.preview = 'Fresh preview';
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
+  fireEvent.click(buttonNamed('common.refresh')); await flush();
   await act(async () => removal.reject(new Error('move refused')));
   stillOpen(); globalAbsent(); expect(screen.getByText('Refreshed subject')).toBeInTheDocument();
   expect(useToastStore.getState().toasts.filter(t => t.type === 'error').map(t => t.title)).toEqual(['move_failed']);
@@ -219,7 +219,7 @@ it('honors source removal rights and excludes a destination without add rights',
   const boxes = clone(folders); boxes[0].myRights.mayRemoveItems = false; boxes[1].myRights.mayAddItems = false;
   useEmailStore.setState({ mailboxes: boxes }); await show(); await open();
   await move(); stillOpen(); expect(client.moveEmail).not.toHaveBeenCalled(); expect(undoHistory()).toHaveLength(0);
-  fireEvent.click(screen.getByRole('button', { name: 'move_to' })); await flush();
+  fireEvent.click(buttonNamed('move_to')); await flush();
   expect(screen.queryByTestId('move-to:archive')).not.toBeInTheDocument();
 });
 
@@ -330,7 +330,7 @@ it.each(['other-login', 'shared'] as const)('offers only the owning account dest
   act(() => useEmailStore.setState(s.shared
     ? { mailboxes: [...clone(folders), ...s.boxes, unique, foreign] }
     : { accountMailboxes: { other: [...s.boxes, unique, foreign] } }));
-  await show(s.folder); await open(); fireEvent.click(screen.getByRole('button', { name: 'move_to' })); await flush();
+  await show(s.folder); await open(); fireEvent.click(buttonNamed('move_to')); await flush();
   expect(screen.getByTestId(`move-to:${unique.id}`)).toBeEnabled();
   expect(screen.queryByTestId('move-account:foreign')).not.toBeInTheDocument(); expect(screen.queryByTestId('move-to:foreign:dest')).not.toBeInTheDocument();
   if (s.shared) expect(screen.queryByTestId('move-to:dest')).not.toBeInTheDocument();
@@ -438,6 +438,6 @@ it('ignores an older in-flight folder Refresh after successful removal', async (
   await show(); await open(); await move();
   const response = { emails: clone([...server.values()]), total: 2, hasMore: false }; const refresh = deferred<typeof response>();
   client.getEmails.mockImplementationOnce(() => refresh.promise);
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
+  fireEvent.click(buttonNamed('common.refresh')); await flush();
   await act(async () => removal.resolve()); closed(); await act(async () => refresh.resolve(response)); closed();
 });

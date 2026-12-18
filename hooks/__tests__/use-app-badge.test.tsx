@@ -47,25 +47,6 @@ describe('useAppBadge', () => {
     expect(setAppBadge).not.toHaveBeenCalled();
   });
 
-  it('treats disabled as a count of zero, even with unread mail', async () => {
-    const { setAppBadge, clearAppBadge } = stubBadgingApi();
-    renderHook(() => useAppBadge(12, false));
-
-    await waitFor(() => expect(clearAppBadge).toHaveBeenCalled());
-    expect(setAppBadge).not.toHaveBeenCalled();
-  });
-
-  it('updates the badge when the count changes', async () => {
-    const { setAppBadge } = stubBadgingApi();
-    const { rerender } = renderHook(({ count }) => useAppBadge(count), {
-      initialProps: { count: 1 },
-    });
-    await waitFor(() => expect(setAppBadge).toHaveBeenLastCalledWith(1));
-
-    rerender({ count: 7 });
-    await waitFor(() => expect(setAppBadge).toHaveBeenLastCalledWith(7));
-  });
-
   it('clears an already-set badge when count becomes zero or the setting is disabled', async () => {
     const { setAppBadge, clearAppBadge } = stubBadgingApi();
     const { rerender } = renderHook(

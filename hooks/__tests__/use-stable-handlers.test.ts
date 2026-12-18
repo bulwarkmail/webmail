@@ -22,11 +22,6 @@ describe('useStableHandlers', () => {
     expect(second).toHaveBeenCalledWith('e1');
   });
 
-  it('passes arguments through and hands back the return value', () => {
-    const { result } = renderHook(() => useStableHandlers({ add: (a: number, b: number) => a + b }));
-    expect(result.current.add(2, 3)).toBe(5);
-  });
-
   it('leaves an absent handler absent, and follows it when it appears or goes away', () => {
     const onDelete = vi.fn();
     const { result, rerender } = renderHook(

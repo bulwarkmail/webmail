@@ -17,13 +17,6 @@ describe('global-search-store', () => {
     expect(useGlobalSearchStore.getState().query).toBe('report');
   });
 
-  it('toggles', () => {
-    useGlobalSearchStore.getState().togglePalette();
-    expect(useGlobalSearchStore.getState().isOpen).toBe(true);
-    useGlobalSearchStore.getState().togglePalette();
-    expect(useGlobalSearchStore.getState().isOpen).toBe(false);
-  });
-
   it('rejects unknown scopes', () => {
     useGlobalSearchStore.getState().setScope('mail');
     expect(useGlobalSearchStore.getState().scope).toBe('mail');

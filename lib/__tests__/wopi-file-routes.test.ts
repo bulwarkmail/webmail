@@ -37,7 +37,7 @@ vi.mock('@/lib/stalwart/jmap-api', () => ({
 
 import { POST as launch } from '@/app/api/wopi/launch/route';
 import { GET as checkFileInfo } from '@/app/api/wopi/files/[fileId]/route';
-import { POST as putFile } from '@/app/api/wopi/files/[fileId]/contents/route';
+import { GET as getFile, POST as putFile } from '@/app/api/wopi/files/[fileId]/contents/route';
 import { getStalwartCredentials } from '@/lib/stalwart/credentials';
 import { getWopiActions } from '@/lib/wopi/discovery';
 import { fetchJmapServer } from '@/lib/stalwart/server-fetch';
@@ -367,3 +367,83 @@ function mintEditableToken(accountId: string, fileId: string, uploadAccountId?: 
   const { token } = mintWopiToken(payload);
   return { documentId, token: `access_token=${encodeURIComponent(token)}` };
 }
+
+// The node as Stalwart reports it to the user it is shared with, from its
+// owner's account (#1094).
+describe('WOPI on a file shared with the user (#1094)', () => {
+  const OWN = 'c';
+  const OWNER = 'd';
+
+  // The shared node as Stalwart reports it to the user it is shared with.
+  let shared: { id: string; name: string; '@type': string; mediaType: string; blobId: string; size: number; modified: string; myRights: Record<string, boolean> };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    shared = {
+      id: 'b', name: 'new-file.docx', '@type': 'File', mediaType: DOCX, blobId: 'Gshared', size: 10, modified: '2026-09-26T20:00:00Z',
+      myRights: { mayRead: true, mayRename: true, mayModifyContent: true },
+    };
+    (getStalwartCredentials as Mock).mockResolvedValue({
+      serverUrl: 'https://mail.example.com',
+      authHeader: 'Basic dXNlcjpwYXNz',
+      username: 'user@example.com',
+      trusted: true,
+      slot: 0,
+      hasSessionCookie: true,
+    });
+    (getWopiActions as Mock).mockResolvedValue({ edit: { docx: OFFICE }, view: {} });
+    (fetchJmapSession as Mock).mockResolvedValue({
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': OWN, 'urn:ietf:params:jmap:filenode': OWN },
+      accounts: { [OWN]: { isPersonal: true }, [OWNER]: { isPersonal: false } },
+    });
+    (postJmap as Mock).mockImplementation(async (_url: string, _auth: string, body: string) => {
+      const { methodCalls } = JSON.parse(body) as { methodCalls: [string, Record<string, unknown>, string][] };
+      const methodResponses = methodCalls.map(([method, args, callId]) => {
+        const inOwner = args.accountId === OWNER;
+        if (method === 'FileNode/get') {
+          const ids = args.ids as string[];
+          const found = inOwner && ids.includes(shared.id);
+          return [method, { accountId: args.accountId, list: found ? [shared] : [], notFound: found ? [] : ids }, callId];
+        }
+        return ['error', { type: 'unknownMethod' }, callId];
+      });
+      return new Response(JSON.stringify({ methodResponses }), { status: 200 });
+    });
+    (fetchJmapServer as Mock).mockImplementation(async () => new Response('DOCX-BYTES', { status: 200, headers: { 'Content-Length': '10' } }));
+  });
+
+  async function openShared() {
+    const res = await launch(request('/api/wopi/launch', { body: { fileId: 'b', accountId: OWNER } }));
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    return { data, ...editorCall(data) };
+  }
+
+  it('describes a file shared read-only so ONLYOFFICE opens it without a warning (#1187)', async () => {
+    shared.myRights.mayModifyContent = false;
+    const { data, documentId, token } = await openShared();
+    expect(data.readOnly).toBe(true);
+
+    const info = await checkFileInfo(request(`/api/wopi/files/${documentId}?${token}`), params(documentId));
+    expect(await info.json()).toMatchObject({ UserCanWrite: false, UserCanReview: true, SupportsReviewing: false });
+  });
+
+  it('GetFile reads the blob through the owner account', async () => {
+    const { documentId, token } = await openShared();
+    (fetchJmapServer as Mock).mockClear();
+    const res = await getFile(request(`/api/wopi/files/${documentId}/contents?${token}`), params(documentId));
+    expect(res.status).toBe(200);
+    expect((fetchJmapServer as Mock).mock.calls[0][0]).toContain(`/jmap/download/${OWNER}/Gshared/`);
+  });
+
+  it('shares one editor session with the owner opening the same file', async () => {
+    const { documentId } = await openShared();
+    // The owner's own files account is the one the node lives in.
+    (fetchJmapSession as Mock).mockResolvedValue({
+      primaryAccounts: { 'urn:ietf:params:jmap:filenode': OWNER },
+      accounts: { [OWNER]: { isPersonal: true } },
+    });
+    const res = await launch(request('/api/wopi/launch', { body: { fileId: 'b' } }));
+    expect(editorCall(await res.json()).documentId).toBe(documentId);
+  });
+});

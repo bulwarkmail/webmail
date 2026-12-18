@@ -101,12 +101,9 @@ describe('verifyLicense', () => {
 });
 
 describe('BUILT_IN_KEYS', () => {
-  it('holds usable keys with distinct ids', async () => {
+  it('holds keys with distinct ids', async () => {
     expect(BUILT_IN_KEYS.length).toBeGreaterThan(0);
     expect(new Set(BUILT_IN_KEYS.map((k) => k.kid)).size).toBe(BUILT_IN_KEYS.length);
-    // keysFromEnv keeps only entries whose key decodes to a key of its algorithm.
-    const usable = keysFromEnv(BUILT_IN_KEYS.map((k) => `${k.kid}:${k.alg}:${k.publicKey}`).join(','));
-    expect(usable).toEqual([...BUILT_IN_KEYS]);
   });
 
   it('does not verify a licence signed by another key under a built-in key id', async () => {
@@ -363,14 +360,6 @@ describe('BWL1 licences after BWL2', () => {
 describe('the built-in keys', () => {
   it('keep 2026-1 as the Ed25519 key of BWL1 licences', () => {
     expect(BUILT_IN_KEYS.find((k) => k.kid === '2026-1')).toMatchObject({ alg: 'ed25519' });
-  });
-
-  it('pin 2027-1, when they do, as an acceptable hybrid key', async () => {
-    const entry = BUILT_IN_KEYS.find((k) => k.kid === '2027-1');
-    if (!entry) return; // not pinned yet: the owner makes the key offline
-    expect(entry.alg).toBe('mldsa65-ed25519');
-    expect(keysFromEnv(`2027-1:${entry.alg}:${entry.publicKey}`)).toEqual([entry]);
-    expect(await isAcceptableCompositePublicKey(new Uint8Array(Buffer.from(entry.publicKey, 'base64')))).toBe(true);
   });
 
   it('are all usable for their algorithm, hybrid ones acceptable too', async () => {

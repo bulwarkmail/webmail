@@ -12,6 +12,7 @@ import { useToastStore } from '@/stores/toast-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { clearUndoHistory, undoHistory } from '@/lib/undo-history';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { buttonNamed, listRows } from './folder-tab-queries';
 import type { ProFolderTabData } from '@/stores/pro-tab-store';
 
 vi.mock('@/hooks/use-media-query', () => ({
@@ -79,8 +80,7 @@ const sharedReaderWarning = [
 const flush = async () => { await act(async () => {}); };
 const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 function row(id = 'e1') {
-  return screen.queryAllByRole('button', { name: new RegExp(`Sender ${id}`) })
-    .find(el => el.tagName === 'DIV' && el.hasAttribute('tabindex')) ?? null;
+  return listRows(new RegExp(`Sender ${id}`))[0] ?? null;
 }
 const body = (id = 'e1') => screen.queryByText(`Body ${id}`);
 const data: ProFolderTabData = { accountId: null, mailboxId: 'inbox', title: 'Inbox' };
@@ -137,7 +137,7 @@ it('keeps refreshed row fields and the original read deadline when Archive rejec
   await show(); await open(); await advance(1000); await archive();
   const refreshed = server.get('e1')!;
   refreshed.subject = 'Refreshed subject'; refreshed.preview = 'Fresh preview'; refreshed.keywords.custom = true;
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
+  fireEvent.click(buttonNamed('common.refresh')); await flush();
   await act(async () => removal.reject(new Error('move refused')));
   stillOpen(); globalAbsent(); expect(screen.getByText('Refreshed subject')).toBeInTheDocument();
   expect(screen.getByText('Fresh preview')).toBeInTheDocument();
@@ -192,7 +192,7 @@ it('does not allow an older in-flight Refresh to reinsert a successfully archive
   await show(); await open(); await advance(1000); await archive();
   const response = { emails: clone([...server.values()]), total: 2, hasMore: false };
   const refresh = deferred<typeof response>(); client.getEmails.mockImplementationOnce(() => refresh.promise);
-  fireEvent.click(screen.getByRole('button', { name: 'common.refresh' })); await flush();
+  fireEvent.click(buttonNamed('common.refresh')); await flush();
   await act(async () => removal.resolve()); closed(); await act(async () => refresh.resolve(response)); closed();
   await advance(10_000); expect(client.markAsRead).not.toHaveBeenCalled(); globalAbsent();
 });

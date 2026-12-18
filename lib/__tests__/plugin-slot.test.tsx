@@ -35,14 +35,6 @@ describe('PluginSlot', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('renders null when the slot has no offers at all', () => {
-    // slot entry doesn't exist in the registry
-    const { container } = render(
-      React.createElement(PluginSlot, { name: 'toolbar-actions' })
-    );
-    expect(container.innerHTML).toBe('');
-  });
-
   it('renders an iframe slot per offer', () => {
     mockOffers['email-footer'] = [{ pluginId: 'test' }];
     const { getByText } = render(

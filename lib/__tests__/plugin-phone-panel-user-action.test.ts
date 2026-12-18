@@ -21,6 +21,17 @@ const plugin: InstalledPlugin = {
 const setPanel = (mode: string) => UI_METHODS['ui.setPanel'].run(plugin, ['app-side-panel', mode], undefined);
 const phone = (on: boolean) => useUIStore.setState({ isMobile: on, isCompact: false });
 
+/** A refusal comes once the host has waited a moment for a late report of the tap: on fake timers. */
+async function refusedOnFakeTimers(started: unknown, message: RegExp): Promise<unknown> {
+  const call = Promise.resolve(started);
+  const outcome = call.then(() => null, (err: unknown) => err);
+  await vi.advanceTimersByTimeAsync(ACTION_REPORT_GRACE_MS + 1);
+  const err = await outcome;
+  expect(err).toBeInstanceOf(Error);
+  expect((err as Error).message).toMatch(message);
+  return err;
+}
+
 let activation: { isActive: boolean } | undefined;
 beforeEach(() => {
   resetUserActions();
@@ -37,12 +48,11 @@ afterEach(() => {
 
 describe('a plugin opening its panel on a phone', () => {
   it('is refused when the user did nothing with the plugin, with a code the plugin can check', async () => {
+    vi.useFakeTimers();
     phone(true);
-    let thrown: unknown;
-    try { await setPanel('open'); } catch (err) { thrown = err; }
-    expect(thrown).toBeInstanceOf(Error);
+    const thrown = await refusedOnFakeTimers(setPanel('open'), /whole screen/);
     expect(apiErrorFields(thrown)).toMatchObject({ errorName: 'UserActionRequiredError', errorCode: 'user_action_required' });
-    await expect(setPanel('toggle')).rejects.toThrow(/whole screen/);
+    await refusedOnFakeTimers(setPanel('toggle'), /whole screen/);
   });
 
   it('works right after a click on one of its actions', async () => {
@@ -87,10 +97,11 @@ describe('a plugin opening its panel on a phone', () => {
   });
 
   it("is refused when the page has no user activation, whatever the plugin's frame said", async () => {
+    vi.useFakeTimers();
     phone(true);
     noteUserAction('notes');
     activation = { isActive: false };
-    await expect(setPanel('open')).rejects.toThrow(/whole screen/);
+    await refusedOnFakeTimers(setPanel('open'), /whole screen/);
   });
 
   it('may always close it', async () => {
@@ -104,7 +115,8 @@ describe('a plugin opening its panel on a phone', () => {
   });
 
   it("refuses a custom dialog that would cover the phone's screen", async () => {
+    vi.useFakeTimers();
     phone(true);
-    await expect(Promise.resolve().then(() => UI_METHODS['ui.openDialog'].run(plugin, [{ slot: 'plugin-dialog' }], undefined))).rejects.toThrow(/ui.openDialog.*whole screen/);
+    await refusedOnFakeTimers(Promise.resolve().then(() => UI_METHODS['ui.openDialog'].run(plugin, [{ slot: 'plugin-dialog' }], undefined)), /ui.openDialog.*whole screen/);
   });
 });

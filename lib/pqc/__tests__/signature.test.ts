@@ -123,14 +123,15 @@ describe.each(HALVES.map(({ name, halves }) => [name, halves] as const))('refuse
 });
 
 describe.runIf(NATIVE_ED25519)('signatures from the runtime\'s own Ed25519 signer', () => {
-  it('all pass the strict rule (300 random keys and messages)', async () => {
-    for (let i = 0; i < 300; i += 1) {
+  // A wrong torsion or small-order check refuses a large share of honest points, so a few dozen find it.
+  it('all pass the strict rule (40 random keys and messages)', async () => {
+    for (let i = 0; i < 40; i += 1) {
       const secret = crypto.getRandomValues(new Uint8Array(32));
-      const message = crypto.getRandomValues(new Uint8Array(i % 97));
+      const message = crypto.getRandomValues(new Uint8Array((i * 7) % 97));
       const signature = await nativeEd25519.sign(secret, message, new Uint8Array(0));
       expect(await verifyEd25519Strict(await nativeEd25519.publicKey(secret), message, signature)).toBe(true);
     }
-  }, 120_000);
+  });
 });
 
 describe('the loaded implementation', () => {

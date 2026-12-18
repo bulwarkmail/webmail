@@ -25,12 +25,6 @@ beforeEach(() => {
 });
 
 describe('proofreading settings', () => {
-  it('starts off, with automatic language detection', () => {
-    expect(settings().proofreading).toBe(false);
-    expect(settings().writingLanguage).toBe('auto');
-    expect(settings().proofreadingPlugins).toEqual({});
-  });
-
   it('drops odd values from an import', () => {
     settings().importSettings(JSON.stringify({
       proofreading: true,

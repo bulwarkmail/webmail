@@ -5,7 +5,7 @@ import { localDedupe, messageIdOf } from '@/lib/mail-import/dedupe';
 import { durationWords, importHours } from '@/lib/mail-import/estimate';
 import { rangeBacking, registerPstFile, openSync, readSync } from '@/lib/mail-import/pst/shims/fs';
 import { maildirSource, mboxSource, type ImportItem, type MaildirFile, type SourceOptions } from '@/lib/mail-import/sources';
-import { isOstFile, LOCAL_FILE_UNAVAILABLE, LocalFile, toImportFile } from '@/lib/desktop/local-import';
+import { isOstFile, LOCAL_FILE_UNAVAILABLE, LocalFile } from '@/lib/desktop/local-import';
 import { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient, UploadedEmailImport } from '@/lib/jmap/client-interface';
 import type { Mailbox } from '@/lib/jmap/types';
@@ -543,10 +543,6 @@ describe('a file read from disk through the shell', () => {
     expect(await isOstFile(Object.assign(header('SO'), { name: 'renamed.pst' }))).toBe(true);
     expect(await isOstFile(Object.assign(header('SM'), { name: 'real.pst' }))).toBe(false);
     expect(await isOstFile(new File(['From - x'], 'Inbox'))).toBe(false);
-  });
-
-  it('toImportFile carries the kind and the folder', () => {
-    expect(toImportFile(grant)).toMatchObject({ format: 'mbox', folder: ['Inbox'] });
   });
 });
 

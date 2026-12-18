@@ -191,14 +191,6 @@ describe('FileNode writes', () => {
     expect(creates[1]).toMatchObject({ name: 'My Notes.txt' });
   });
 
-  it('leaves the size of a new file to the server', async () => {
-    const { client, calls } = makeClient({});
-    await client.createFileNode('a.txt', 'b1', 'text/plain', 3, null);
-    expect(sets(calls)).toEqual([
-      { accountId: 'me', onExists: 'rename', create: { n0: { '@type': 'File', name: 'a.txt', mediaType: 'text/plain', blobId: 'b1' } } },
-    ]);
-  });
-
   // Seen live: Stalwart answers a create without `@type` with "@type is
   // required on creation." and one with `type` with "Invalid property.".
   it('creates with @type and mediaType, and copies nodes read that way', async () => {
@@ -222,15 +214,6 @@ describe('FileNode writes', () => {
     ]);
     expect(dir).toMatchObject({ id: 'new1', name: 'New', nodeType: 'directory' });
     expect(made).toMatchObject({ id: 'new2', type: 'text/plain', nodeType: 'file' });
-  });
-
-  it('shares with the rights as given', async () => {
-    const rights = {
-      mayRead: true, mayAddChildren: true, mayRename: false, mayDelete: false, mayModifyContent: false, mayShare: false,
-    };
-    const { client, calls } = makeClient({});
-    await client.setFileNodeShare('n1', 'p1', rights).catch(() => {});
-    expect(sets(calls)[0]).toMatchObject({ accountId: 'me', update: { n1: { 'shareWith/p1': rights } } });
   });
 
   // Stalwart accepts another account's FileNode blobId

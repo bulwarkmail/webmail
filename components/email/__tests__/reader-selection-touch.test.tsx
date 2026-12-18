@@ -34,14 +34,19 @@ function select(doc: Document, el: Element) {
   doc.dispatchEvent(new Event('selectionchange'));
 }
 
+/** Lets the selection settle: the menu waits this long after the last change. */
+const settle = () => act(() => vi.advanceTimersByTimeAsync(BODY_SELECTION_DELAY_MS + 50));
+
 let coarse = true;
 beforeEach(() => {
+  vi.useFakeTimers();
   coarse = true;
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') ? coarse : false, media: query, addEventListener() {}, removeEventListener() {} }));
   setPluginActions('ai', 'AI', 'reader-selection-menu', [{ id: 'explain', label: 'Explain' }]);
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   resetActions();
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
@@ -55,7 +60,7 @@ describe('the selection menu on a touch screen', () => {
     try {
       act(() => select(doc, doc.querySelector('p')!));
       expect(screen.queryByRole('button', { name: 'selection_actions' })).toBeNull();
-      await act(async () => { await new Promise((r) => setTimeout(r, BODY_SELECTION_DELAY_MS + 50)); });
+      await settle();
       const button = screen.getByRole('button', { name: 'selection_actions' });
 
       fireEvent.click(button);
@@ -73,7 +78,7 @@ describe('the selection menu on a touch screen', () => {
     const stop = watchBodySelection(doc, iframe, { emailId: 'e1', onContextMenu: () => true });
     try {
       act(() => select(doc, doc.querySelector('p')!));
-      await act(async () => { await new Promise((r) => setTimeout(r, BODY_SELECTION_DELAY_MS + 50)); });
+      await settle();
       expect(screen.queryByRole('button', { name: 'selection_actions' })).toBeNull();
     } finally {
       stop();
@@ -87,7 +92,7 @@ describe('the selection menu on a touch screen', () => {
     const stop = watchBodySelection(doc, iframe, { emailId: 'e1', onContextMenu: () => true });
     try {
       act(() => select(doc, doc.querySelector('p')!));
-      await act(async () => { await new Promise((r) => setTimeout(r, BODY_SELECTION_DELAY_MS + 50)); });
+      await settle();
       expect(screen.queryByRole('button', { name: 'selection_actions' })).toBeNull();
     } finally {
       stop();

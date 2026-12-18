@@ -59,12 +59,19 @@ function startingFrame() {
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
+// The loader hashes the bundle with WebCrypto before it makes the frame, which
+// takes as long as the machine lets it: wait for the frame, not for a tick.
+const frameStarted = async () => {
+  await vi.waitFor(() => expect(mocks.createBackgroundInstance).toHaveBeenCalled());
+  await flush();
+};
 
 beforeEach(() => {
   delivered = [];
   localStorage.clear();
   setSandboxStoreAccessor({ setPluginStatus: () => {} });
   mocks.getCode.mockReset().mockResolvedValue(CODE);
+  mocks.createBackgroundInstance.mockReset();
   vi.spyOn(console, 'info').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -77,7 +84,7 @@ describe('hooks of a plugin that is still starting', () => {
     const frame = startingFrame();
     mocks.createBackgroundInstance.mockReturnValue(frame.bg);
     const started = loadSandboxedPlugin(plugin);
-    await flush();
+    await frameStarted();
     frame.declare(['onNewEmailReceived']);
     await flush();
     // activate() hasn't returned: new mail still reaches the plugin.
@@ -92,7 +99,7 @@ describe('hooks of a plugin that is still starting', () => {
     const frame = startingFrame();
     mocks.createBackgroundInstance.mockReturnValue(frame.bg);
     const started = loadSandboxedPlugin(plugin);
-    await flush();
+    await frameStarted();
 
     // Before the frame has even run the bundle.
     await emailHooks.onNewEmailReceived.emit({ id: 'm1' });
@@ -117,7 +124,7 @@ describe('hooks of a plugin that is still starting', () => {
     const frame = startingFrame();
     mocks.createBackgroundInstance.mockReturnValue(frame.bg);
     const started = loadSandboxedPlugin(plugin);
-    await flush();
+    await frameStarted();
     frame.declare([]);
     await flush();
     await emailHooks.onNewEmailReceived.emit({ id: 'm1' });

@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { slotPropsFor, mayOfferSlot } from '@/lib/plugin-sandbox/permissions';
-import { PANEL_SLOTS, onPanelRequest, requestPanel, resetPanelRequests } from '@/lib/plugin-sandbox/panel-requests';
-import { isFillableSlot } from '@/lib/plugin-sandbox/slot-layout';
-import { ALL_PERMISSIONS, type InstalledPlugin, type Permission } from '@/lib/plugin-types';
-import { slotSpec } from '@/lib/plugin-slot-catalog';
+import { onPanelRequest, requestPanel, resetPanelRequests } from '@/lib/plugin-sandbox/panel-requests';
+import type { InstalledPlugin, Permission } from '@/lib/plugin-types';
 import { assistantFeatures } from '@/lib/plugin-sandbox/assistant';
 import { runPluginAction } from '@/lib/plugin-sandbox/actions';
 import { deregister, register, type ActivePlugin } from '@/lib/plugin-sandbox/registry';
@@ -33,14 +31,9 @@ const context = {
 afterEach(() => resetPanelRequests());
 
 describe('app-side-panel', () => {
-  it('is a slot of its own permission, fillable, and a panel plugins can open', () => {
-    expect(ALL_PERMISSIONS).toContain('ui:side-panel');
-    expect(slotSpec('app-side-panel')?.permissions).toEqual(['ui:side-panel']);
+  it('is a slot of its own permission', () => {
     expect(mayOfferSlot(plugin(['ui:side-panel']), 'app-side-panel')).toBe(true);
     expect(mayOfferSlot(plugin(['ui:email-details']), 'app-side-panel')).toBe(false);
-    expect(isFillableSlot('app-side-panel')).toBe(true);
-    expect(PANEL_SLOTS).toContain('app-side-panel');
-    expect(assistantFeatures().sidePanel).toBe(true);
   });
 
   it('gives the plugin only the parts of the context it has permissions for', () => {

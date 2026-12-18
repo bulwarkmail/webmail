@@ -77,13 +77,6 @@ describe('root layout generateViewport - theme color (#671)', () => {
     expect((await generateViewport()).themeColor).toBe('#ffffff');
   });
 
-  it('keeps the viewport sizing fields intact', async () => {
-    const viewport = await generateViewport();
-    expect(viewport.width).toBe('device-width');
-    expect(viewport.initialScale).toBe(1);
-    expect(viewport.viewportFit).toBe('cover');
-  });
-
   it('lets iOS choose the status bar while retaining install metadata in both editions', async () => {
     withConfig({ appName: 'Test Mail' });
     for (const lite of [false, true]) {

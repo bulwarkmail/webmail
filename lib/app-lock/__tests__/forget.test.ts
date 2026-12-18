@@ -19,6 +19,8 @@ vi.mock('@/lib/store/client/purge', async () => {
   };
 });
 vi.mock('@/lib/offline/device-wipe', () => ({ forgetDeviceRows: async () => { events.push('rows'); } }));
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
 
 import { getAccountRecord, listAccountRecords, openAccountKey } from '@/lib/store/client/keys';
 import { enableAppLock, forgetEverything, lockEverywhere, resetAppLockForTests, setLeaveForTests, setReloadForTests } from '../controller';
@@ -81,13 +83,25 @@ describe('forgetting the PIN', () => {
   it('a server that hangs leaves nothing behind: no registry, no keys, no vault, no lock', async () => {
     logoutAll.mockImplementation(() => new Promise(() => {}));
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
-    expect(await forgetEverything()).toBe(true);
+    // The waits for the logout and for the cookies, on a fake clock.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let settled = false;
+    const forgetting = forgetEverything().finally(() => { settled = true; });
+    try {
+      for (let second = 0; second < 60 && !settled; second += 1) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await forgetting).toBe(true);
     expect(left).toBe(1);
     expect(localStorage.getItem('account-registry')).toBeNull();
     expect(await listAccountRecords()).toEqual([]);
     expect(await readVault()).toBeNull();
     expect(readAppLockFile().on).toBe(false);
-  }, 30_000);
+  });
 
   it('removes the registry and the keys first, lifts the lock last, and only then logs out', async () => {
     logoutAll.mockImplementation(async () => {

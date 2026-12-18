@@ -1,12 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiFetch = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
+import { readLocalSettingStamps } from '../settings-sync';
 import { useSettingsStore } from '../settings-store';
 import { useTemplateStore } from '../template-store';
 import { useCalendarStore } from '../calendar-store';
+import { useLocaleStore } from '../locale-store';
+import { useAccountStore } from '../account-store';
+import { noteSignedOutChoice, signedOutChoices } from '@/lib/signed-out-choices';
+import { DEFAULT_SEARCH_FILTERS, sanitizeSavedSearches, type SavedSearch } from '@/lib/jmap/search-utils';
+
+// Each describe sets the server up as it needs; what one leaves in storage
+// (stamps, the owner of the settings on screen) must not reach the next.
+beforeEach(() => {
+  localStorage.clear();
+});
 
 describe('settings sync debounce', () => {
   beforeEach(() => {
@@ -35,56 +46,6 @@ describe('settings sync debounce', () => {
       serverUrl: 'https://mail-a.example.com',
       settings: { sendDelaySeconds: 10 },
     });
-  });
-
-  it('defaults pushNotifyInboxOnly to false and round-trips it through the sync payload', async () => {
-    const settings = useSettingsStore.getState();
-    expect(settings.pushNotifyInboxOnly).toBe(false);
-
-    settings.enableSync('a@example.com', 'https://mail-a.example.com');
-    settings.updateSetting('pushNotifyInboxOnly', true);
-
-    await useSettingsStore.getState().flushSync();
-
-    const request = apiFetch.mock.calls[0][1] as RequestInit;
-    expect(JSON.parse(request.body as string)).toMatchObject({
-      settings: { pushNotifyInboxOnly: true },
-    });
-  });
-
-  it('defaults the signature auto-insert toggles and the separator to on and exports them', () => {
-    const settings = useSettingsStore.getState();
-    expect(settings.signatureNewMailEnabled).toBe(true);
-    expect(settings.signatureReplyForwardEnabled).toBe(true);
-    expect(settings.signatureSeparatorEnabled).toBe(true);
-
-    const exported = JSON.parse(settings.exportSettings()) as Record<string, unknown>;
-    expect(exported).toMatchObject({
-      signatureNewMailEnabled: true,
-      signatureReplyForwardEnabled: true,
-      signatureSeparatorEnabled: true,
-    });
-  });
-
-  it('keeps inserting the signature for users whose saved settings predate the toggles', async () => {
-    useSettingsStore.getState().resetToDefaults();
-    // Saved by a build without the toggles: the keys are missing.
-    localStorage.setItem('settings-storage', JSON.stringify({
-      state: { signaturePosition: 'below_quote', signatureSeparatorEnabled: true },
-      version: 12,
-    }));
-    await useSettingsStore.persist.rehydrate();
-    expect(useSettingsStore.getState().signatureNewMailEnabled).toBe(true);
-    expect(useSettingsStore.getState().signatureReplyForwardEnabled).toBe(true);
-
-    // A server copy written by such a build has no toggles either.
-    useSettingsStore.getState().importSettings(
-      JSON.stringify({ signaturePosition: 'above_quote' }),
-      { serverAccountId: 'a@example.com' },
-    );
-    expect(useSettingsStore.getState().signatureNewMailEnabled).toBe(true);
-    expect(useSettingsStore.getState().signatureReplyForwardEnabled).toBe(true);
-    localStorage.removeItem('settings-storage');
   });
 
   it('does not rewrite a pending account snapshot after another account becomes active', async () => {
@@ -207,20 +168,6 @@ describe('template sync (#825)', () => {
     expect(useTemplateStore.getState().templates).toHaveLength(1);
   });
 
-  it('round-trips templates through exportSettings', () => {
-    useTemplateStore.getState().addTemplate({
-      name: 'Exported',
-      subject: 'S',
-      body: 'B',
-      category: '',
-      isFavorite: false,
-    });
-
-    const exported = JSON.parse(useSettingsStore.getState().exportSettings());
-    expect(exported.templates).toHaveLength(1);
-    expect(exported.templates[0].name).toBe('Exported');
-    expect(exported.deletedTemplateIds).toEqual({});
-  });
 });
 
 describe('template push after a server load', () => {
@@ -446,5 +393,495 @@ describe('calendar subscription sync', () => {
     await useSettingsStore.getState().flushSync();
 
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+// Settings > Calendar > Default view is the calendar store's view; it goes to
+// the user's other devices with the synced settings (#1953).
+describe('calendar view sync', () => {
+  const USER = 'a@example.com';
+  const SERVER = 'https://mail-a.example.com';
+
+  function serverReturns(settings: Record<string, unknown> | null) {
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+      new Response(JSON.stringify(init?.method === 'POST' ? { ok: true } : { settings }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+  }
+
+  function pushes() {
+    return apiFetch.mock.calls
+      .map((call) => call[1] as RequestInit | undefined)
+      .filter((init) => init?.method === 'POST')
+      .map((init) => JSON.parse(init!.body as string));
+  }
+
+  beforeEach(() => {
+    apiFetch.mockReset();
+    serverReturns(null);
+    useSettingsStore.getState().disableSync();
+    useSettingsStore.setState({ settingsSyncDisabled: false });
+    useCalendarStore.setState({ viewMode: 'month' });
+  });
+
+  it('pushes the view the user picks, with a change time', async () => {
+    useSettingsStore.getState().enableSync(USER, SERVER);
+    await useSettingsStore.getState().flushSync();
+    apiFetch.mockClear();
+
+    useCalendarStore.getState().setViewMode('week');
+    await useSettingsStore.getState().flushSync();
+
+    const [push] = pushes();
+    expect(push.settings.calendarView).toBe('week');
+    expect(push.settings.settingsModifiedAt.calendarView).toBeGreaterThan(0);
+  });
+
+  it('shows the view a server load brings, on a device that had another one', async () => {
+    serverReturns({ calendarView: 'week' });
+
+    await useSettingsStore.getState().loadFromServer(USER, SERVER);
+
+    expect(useCalendarStore.getState().viewMode).toBe('week');
+  });
+
+  it('keeps the view when the server sends one this build does not know', async () => {
+    useCalendarStore.setState({ viewMode: 'day' });
+    serverReturns({ calendarView: 'year' });
+
+    await useSettingsStore.getState().loadFromServer(USER, SERVER);
+
+    expect(useCalendarStore.getState().viewMode).toBe('day');
+  });
+
+  it('does not count a view a server load brings as a change made here', async () => {
+    serverReturns({ calendarView: 'agenda', settingsModifiedAt: { calendarView: 1000 } });
+
+    await useSettingsStore.getState().loadFromServer(USER, SERVER);
+
+    expect(useCalendarStore.getState().viewMode).toBe('agenda');
+    expect(readLocalSettingStamps().calendarView).toBe(1000);
+  });
+});
+
+// An export file or a server copy is JSON from outside this page: a name
+// every object has (toString, constructor, __proto__) is no setting.
+
+describe('importing a settings blob', () => {
+  it('takes only the settings, not names every object has', () => {
+    const ok = useSettingsStore.getState().importSettings('{"toString":"x","constructor":1,"__proto__":{"polluted":true},"showPreview":false}');
+    expect(ok).toBe(true);
+    const state = useSettingsStore.getState() as unknown as Record<string, unknown>;
+    expect(state.showPreview).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(state, 'toString')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(state, 'constructor')).toBe(false);
+    expect(state.polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(state)).toBe(Object.prototype);
+  });
+});
+
+// An account whose stored settings predate the merged mailbox.
+const STORED = { enableUnifiedMailbox: false, unifiedCrossAccount: false, enableCrossAllView: false, sendDelaySeconds: 30 };
+
+function serverAnswers(settings: Record<string, unknown>) {
+  apiFetch.mockResolvedValue(new Response(JSON.stringify({ settings }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  }));
+}
+
+describe('views spanning every account across an account switch', () => {
+  afterEach(() => {
+    useAccountStore.setState({ accounts: [] });
+  });
+
+  beforeEach(() => {
+    apiFetch.mockReset();
+    useSettingsStore.getState().disableSync();
+    useSettingsStore.setState({
+      enableUnifiedMailbox: true,
+      unifiedCrossAccount: true,
+      enableCrossAllView: true,
+      sendDelaySeconds: 0,
+    });
+    // What an earlier load left, not changes made on this device.
+    localStorage.removeItem('settings-sync-stamps');
+  });
+
+  it('keeps the device\'s merged-mailbox choice when another of its logins loads its settings', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'a' }, { id: 'b' }] as never });
+    serverAnswers(STORED);
+
+    await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
+
+    const s = useSettingsStore.getState();
+    expect(s.enableUnifiedMailbox).toBe(true);
+    expect(s.unifiedCrossAccount).toBe(true);
+    expect(s.enableCrossAllView).toBe(true);
+    // Everything else still follows the account.
+    expect(s.sendDelaySeconds).toBe(30);
+  });
+
+  it('keeps them when the switch starts from the other account\'s settings', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'a' }, { id: 'b' }] as never });
+    // The settings on screen are account a's; b's copy does not name the views at all.
+    window.localStorage.setItem('settings-sync-owner', 'a@example.com@mail-a.example.com');
+    serverAnswers({ sendDelaySeconds: 30 });
+
+    await useSettingsStore.getState().loadFromServer('b@example.com', 'https://mail-b.example.com');
+
+    const s = useSettingsStore.getState();
+    expect(s.enableUnifiedMailbox).toBe(true);
+    expect(s.unifiedCrossAccount).toBe(true);
+    expect(s.sendDelaySeconds).toBe(30);
+  });
+
+  it('takes them from the server on a device\'s first login', async () => {
+    useAccountStore.setState({ accounts: [{ id: 'a' }] as never });
+    serverAnswers(STORED);
+
+    await useSettingsStore.getState().loadFromServer('a@example.com', 'https://mail-a.example.com');
+
+    expect(useSettingsStore.getState().enableUnifiedMailbox).toBe(false);
+    expect(useSettingsStore.getState().unifiedCrossAccount).toBe(false);
+  });
+});
+
+describe('one browser, several people', () => {
+  // #1185: settings-storage is one store for the whole browser. After signing
+  // out of A, an account B without server settings showed A's tags, templates
+  // and preferences, and the next push wrote them into B's server file.
+
+  const A = { username: 'a@example.com', serverUrl: 'https://mail.example.com' };
+  const B = { username: 'b@example.com', serverUrl: 'https://mail.example.com' };
+  const SECRET_TAG = { id: 'customer-x', label: 'Customer X', color: 'red' };
+
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+  /** Server files by username; a missing entry means "no settings yet". */
+  let serverFiles: Record<string, unknown> = {};
+  let failLoads = false;
+
+  function posted(): Array<{ username: string; settings: Record<string, unknown> }> {
+    return apiFetch.mock.calls
+      .filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string));
+  }
+
+  async function signIn(account: typeof A) {
+    const settings = useSettingsStore.getState();
+    await settings.loadFromServer(account.username, account.serverUrl).finally(() => {
+      useSettingsStore.getState().enableSync(account.username, account.serverUrl);
+    });
+  }
+
+  async function signOut() {
+    await useSettingsStore.getState().flushSync();
+    useSettingsStore.getState().disableSync();
+    useSettingsStore.getState().forgetSyncedSettings();
+  }
+
+  /** Signed in as A, with a custom tag and a template that reached A's file. */
+  async function setUpAccountA() {
+    serverFiles[A.username] = { emailKeywords: [SECRET_TAG], fontSize: 'large' };
+    await signIn(A);
+    useTemplateStore.getState().addTemplate({
+      name: 'A only', subject: '', body: '', category: '', isFavorite: false,
+    });
+    await useSettingsStore.getState().flushSync();
+    expect(useSettingsStore.getState().emailKeywords).toEqual([SECRET_TAG]);
+  }
+
+  beforeEach(async () => {
+    localStorage.clear();
+    serverFiles = {};
+    failLoads = false;
+    apiFetch.mockReset();
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return json({ ok: true });
+      if (failLoads) return json({ error: 'boom' }, 500);
+      const username = (init?.headers as Record<string, string>)['x-settings-username'];
+      return json({ settings: serverFiles[username] ?? null });
+    });
+    useSettingsStore.getState().disableSync();
+    useSettingsStore.getState().resetToDefaults();
+    // The reset is the test's clean slate, not a change made on this device.
+    localStorage.removeItem('settings-sync-stamps');
+    useTemplateStore.setState({ templates: [], recentTemplateIds: [], deletedTemplateIds: {} });
+  });
+
+  describe('switching people in one browser (#1185)', () => {
+    it('starts the next account from defaults after a sign-out', async () => {
+      await setUpAccountA();
+      await signOut();
+
+      expect(useSettingsStore.getState().emailKeywords).not.toContainEqual(SECRET_TAG);
+      expect(useTemplateStore.getState().templates).toEqual([]);
+
+      apiFetch.mockClear();
+      await signIn(B);
+      useSettingsStore.getState().updateSetting('sendDelaySeconds', 10);
+      await useSettingsStore.getState().flushSync();
+
+      const pushes = posted();
+      expect(pushes.map((p) => p.username)).toEqual([B.username]);
+      expect(pushes[0].settings.emailKeywords).not.toContainEqual(SECRET_TAG);
+      expect(pushes[0].settings.templates).toEqual([]);
+      expect(pushes[0].settings.fontSize).toBe('medium');
+    });
+
+    it("drops A's state when B signs in without a sign-out in between", async () => {
+      await setUpAccountA();
+      useSettingsStore.getState().disableSync(); // e.g. the session expired
+
+      apiFetch.mockClear();
+      await signIn(B);
+      useSettingsStore.getState().updateSetting('sendDelaySeconds', 10);
+      await useSettingsStore.getState().flushSync();
+
+      expect(useSettingsStore.getState().emailKeywords).not.toContainEqual(SECRET_TAG);
+      const pushes = posted();
+      expect(pushes.map((p) => p.username)).toEqual([B.username]);
+      expect(pushes[0].settings.emailKeywords).not.toContainEqual(SECRET_TAG);
+      expect(pushes[0].settings.templates).toEqual([]);
+    });
+
+    it("does not merge A's templates into B's server file", async () => {
+      await setUpAccountA();
+      useSettingsStore.getState().disableSync();
+      serverFiles[B.username] = { fontSize: 'small', templates: [], deletedTemplateIds: {} };
+
+      apiFetch.mockClear();
+      await signIn(B);
+      await useSettingsStore.getState().flushSync();
+
+      expect(useTemplateStore.getState().templates).toEqual([]);
+      expect(useSettingsStore.getState().emailKeywords).not.toContainEqual(SECRET_TAG);
+      expect(useSettingsStore.getState().fontSize).toBe('small');
+      expect(posted()).toEqual([]);
+    });
+
+    it("keeps sync off when B's settings cannot be loaded over A's", async () => {
+      await setUpAccountA();
+      useSettingsStore.getState().disableSync();
+      failLoads = true;
+
+      apiFetch.mockClear();
+      await signIn(B);
+      useSettingsStore.getState().updateSetting('sendDelaySeconds', 10);
+      await useSettingsStore.getState().flushSync();
+
+      expect(useSettingsStore.getState().emailKeywords).not.toContainEqual(SECRET_TAG);
+      expect(posted()).toEqual([]);
+    });
+
+    it('lets the same account pick up where it left off', async () => {
+      await setUpAccountA();
+      useSettingsStore.getState().disableSync();
+      failLoads = true;
+
+      await signIn(A);
+      useSettingsStore.getState().updateSetting('sendDelaySeconds', 10);
+      await useSettingsStore.getState().flushSync();
+
+      expect(useSettingsStore.getState().emailKeywords).toEqual([SECRET_TAG]);
+      expect(posted().at(-1)?.username).toBe(A.username);
+    });
+  });
+
+  describe('settings that never reached a server', () => {
+    it('lets the first synced sign-in adopt the device settings', async () => {
+      useSettingsStore.getState().addKeyword(SECRET_TAG);
+
+      await signIn(A);
+      expect(useSettingsStore.getState().emailKeywords).toContainEqual(SECRET_TAG);
+      useSettingsStore.getState().updateSetting('sendDelaySeconds', 10);
+      await useSettingsStore.getState().flushSync();
+      expect(posted()[0].settings.emailKeywords).toContainEqual(SECRET_TAG);
+
+      // From here on they live in A's file, so a sign-out may drop them.
+      await signOut();
+      expect(useSettingsStore.getState().emailKeywords).not.toContainEqual(SECRET_TAG);
+    });
+
+    it('keeps them on sign-out when sync was never used', () => {
+      useSettingsStore.getState().addKeyword(SECRET_TAG);
+      useSettingsStore.getState().forgetSyncedSettings();
+      expect(useSettingsStore.getState().emailKeywords).toContainEqual(SECRET_TAG);
+    });
+
+    it('keeps them on sign-out when the user opted out of sync', async () => {
+      await setUpAccountA();
+      useSettingsStore.setState({ settingsSyncDisabled: true });
+      await signOut();
+      expect(useSettingsStore.getState().emailKeywords).toEqual([SECRET_TAG]);
+    });
+
+    it('keeps device-only settings through the reset', async () => {
+      useSettingsStore.setState({ proInterface: true });
+      await setUpAccountA();
+      await signOut();
+      expect(useSettingsStore.getState().proInterface).toBe(true);
+    });
+  });
+
+  describe('choices made on the sign-in page', () => {
+    // The visitor needed larger text and German to read the form. Signing in
+    // as B on a device A last used without signing out starts from defaults,
+    // and that must not take their own choices with it.
+    async function chooseOnSignInPage() {
+      useSettingsStore.getState().updateSetting('fontSize', 'xx-large');
+      useSettingsStore.getState().updateSetting('underlineLinks', true);
+      noteSignedOutChoice('fontSize', 'underlineLinks');
+      useLocaleStore.getState().setLocale('de');
+      noteSignedOutChoice('locale');
+    }
+
+    it("keeps them when B signs in over A's settings, and still drops A's", async () => {
+      await setUpAccountA();
+      useSettingsStore.getState().disableSync(); // e.g. the session expired
+      await chooseOnSignInPage();
+
+      serverFiles[B.username] = { fontSize: 'small', underlineLinks: false, locale: 'fr' };
+      await signIn(B);
+
+      const state = useSettingsStore.getState();
+      expect(state.fontSize).toBe('xx-large');
+      expect(state.underlineLinks).toBe(true);
+      expect(useLocaleStore.getState().locale).toBe('de');
+      expect(state.emailKeywords).not.toContainEqual(SECRET_TAG);
+      // Taken over: the next sign-in of someone else starts clean again.
+      expect(signedOutChoices()).toEqual([]);
+    });
+
+    it('keeps them for a new account without server settings', async () => {
+      await setUpAccountA();
+      useSettingsStore.getState().disableSync();
+      await chooseOnSignInPage();
+
+      await signIn(B);
+
+      expect(useSettingsStore.getState().fontSize).toBe('xx-large');
+      expect(useSettingsStore.getState().emailKeywords).not.toContainEqual(SECRET_TAG);
+    });
+
+    it('keeps them after a regular sign-out too', async () => {
+      await setUpAccountA();
+      await signOut();
+      await chooseOnSignInPage();
+
+      serverFiles[B.username] = { fontSize: 'small' };
+      await signIn(B);
+
+      expect(useSettingsStore.getState().fontSize).toBe('xx-large');
+    });
+  });
+});
+
+describe('saved searches', () => {
+  // #1827: saved searches live in the synced settings, one list per login. The
+  // search text can be private, so a login's server copy carries only its own
+  // list, and a rename or delete made in one browser reaches the others.
+
+  const A = { username: 'a@example.com', serverUrl: 'https://mail.example.com' };
+  const LOGIN_A = 'a@example.com@mail.example.com';
+  const LOGIN_B = 'b@example.com@mail.example.com';
+
+  const { pluginFilter: _plugin, ...filters } = DEFAULT_SEARCH_FILTERS;
+  const saved = (id: string, name: string, query = 'invoice'): SavedSearch =>
+    ({ id, name, query, mailboxId: '', filters: { ...filters, hasAttachment: true } });
+
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  function lastPush(): Record<string, unknown> | undefined {
+    const posts = apiFetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+    const last = posts.at(-1);
+    return last ? JSON.parse((last[1] as RequestInit).body as string).settings : undefined;
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    apiFetch.mockReset();
+    apiFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return json({ ok: true });
+      return json({ settings: null });
+    });
+    useSettingsStore.getState().disableSync();
+    useSettingsStore.getState().resetToDefaults();
+    useSettingsStore.setState({ savedSearches: {} });
+    localStorage.removeItem('settings-sync-stamps');
+  });
+
+  describe('saved searches in the settings sync (#1827)', () => {
+    it("sends only the signed-in login's saved searches to its server", async () => {
+      await useSettingsStore.getState().loadFromServer(A.username, A.serverUrl);
+      useSettingsStore.getState().enableSync(A.username, A.serverUrl);
+      useSettingsStore.getState().updateSetting('savedSearches', {
+        [LOGIN_A]: [saved('1', 'Invoices')],
+        [LOGIN_B]: [saved('2', 'Private', 'doctor')],
+      }, { internal: true });
+      await useSettingsStore.getState().flushSync();
+
+      expect(lastPush()?.savedSearches).toEqual({ [LOGIN_A]: [saved('1', 'Invoices')] });
+    });
+
+    it("a server load replaces that login's list, so a rename or delete arrives, and keeps the others", () => {
+      useSettingsStore.setState({
+        savedSearches: {
+          [LOGIN_A]: [saved('1', 'Invoices'), saved('3', 'Old')],
+          [LOGIN_B]: [saved('2', 'Private')],
+        },
+      });
+      // Renamed and deleted in another browser after this one last changed them.
+      useSettingsStore.getState().importSettings(
+        JSON.stringify({
+          savedSearches: { [LOGIN_A]: [saved('1', 'Bills')], [LOGIN_B]: [] },
+          settingsModifiedAt: { savedSearches: Date.now() + 60_000 },
+        }),
+        { serverAccountId: LOGIN_A },
+      );
+
+      expect(useSettingsStore.getState().savedSearches).toEqual({
+        [LOGIN_A]: [saved('1', 'Bills')],
+        [LOGIN_B]: [saved('2', 'Private')],
+      });
+    });
+  });
+
+  describe('sanitizeSavedSearches', () => {
+    it('keeps well-formed entries and fills missing filter fields with defaults', () => {
+      const entry = { id: '1', name: '  Invoices ', query: 'invoice', mailboxId: 'inbox', filters: { isUnread: true } };
+      expect(sanitizeSavedSearches({ [LOGIN_A]: [entry] })).toEqual({
+        [LOGIN_A]: [{ id: '1', name: 'Invoices', query: 'invoice', mailboxId: 'inbox', filters: { ...filters, isUnread: true } }],
+      });
+    });
+
+    it('drops entries with a plugin filter, no criteria, a blank name or a repeated id', () => {
+      const ok = saved('1', 'Invoices');
+      const result = sanitizeSavedSearches({
+        [LOGIN_A]: [
+          ok,
+          { ...saved('2', 'Plugin'), filters: { ...filters, pluginFilter: { pluginId: 'x', label: 'x', filter: {} } } },
+          { ...saved('3', 'Empty'), query: ' ', filters },
+          saved('4', '   '),
+          saved('1', 'Copy'),
+          'not an entry',
+        ],
+      });
+      expect(result).toEqual({ [LOGIN_A]: [ok] });
+    });
+
+    it('replaces filter values of the wrong type with the defaults', () => {
+      const entry = { ...saved('1', 'Invoices'), filters: { ...filters, from: 42, isUnread: 'yes', hasAttachment: true } };
+      expect(sanitizeSavedSearches({ [LOGIN_A]: [entry] })[LOGIN_A][0].filters).toEqual({ ...filters, hasAttachment: true });
+    });
+
+    it('ignores a value that is not a per-login record', () => {
+      expect(sanitizeSavedSearches([saved('1', 'Invoices')])).toEqual({});
+      expect(sanitizeSavedSearches({ [LOGIN_A]: 'x' })).toEqual({});
+    });
   });
 });

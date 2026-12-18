@@ -147,10 +147,6 @@ describe('attachmentVars (extension split)', () => {
 });
 
 describe('uniqueFilename (drag-out bundle dedupe, #1039)', () => {
-  it('returns the bare name when free', () => {
-    expect(uniqueFilename(new Set(), 'mail', '.eml', 'abc')).toBe('mail.eml');
-  });
-
   it('falls back to the tag, then a counter', () => {
     const used = new Set(['mail.eml']);
     expect(uniqueFilename(used, 'mail', '.eml', 'abc')).toBe('mail [abc].eml');

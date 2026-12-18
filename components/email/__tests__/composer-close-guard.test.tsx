@@ -261,6 +261,11 @@ function renderWithCloseRef(props: Record<string, unknown> = {}) {
 
 beforeEach(resetAnnouncerForTests);
 
+/** Moves the fake clock, letting the saves it starts settle. */
+async function advance(ms: number) {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+}
+
 describe('composer close guard with a follow-up', () => {
   const savingClient = (createDraft = vi.fn().mockResolvedValue('draft-9')) => {
     useAuthStore.setState({
@@ -269,6 +274,7 @@ describe('composer close guard with a follow-up', () => {
     return createDraft;
   };
   afterEach(() => {
+    vi.useRealTimers();
     useAuthStore.setState({ client: null });
   });
 
@@ -409,27 +415,32 @@ describe('composer close guard with a follow-up', () => {
   });
 
   it('closes without saving again once autosave has stored every change', async () => {
+    vi.useFakeTimers();
     const createDraft = savingClient();
     const { requestCloseRef, afterClose } = renderWithCloseRef();
-    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
-    await act(async () => {});
+    await advance(2500);
+    expect(createDraft).toHaveBeenCalledTimes(1);
 
     act(() => requestCloseRef.current!(afterClose));
 
-    await waitFor(() => expect(afterClose).toHaveBeenCalledTimes(1));
+    await advance(0);
+    expect(afterClose).toHaveBeenCalledTimes(1);
     expect(createDraft).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('close_draft_title')).not.toBeInTheDocument();
   });
 
   it('saves the edits made since the last autosave when it closes', async () => {
+    vi.useFakeTimers();
     const createDraft = savingClient();
     const { requestCloseRef, afterClose } = renderWithCloseRef();
-    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    await advance(2500);
+    expect(createDraft).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Half-written more and more' } });
 
     act(() => requestCloseRef.current!(afterClose));
 
-    await waitFor(() => expect(afterClose).toHaveBeenCalledTimes(1));
+    await advance(0);
+    expect(afterClose).toHaveBeenCalledTimes(1);
     expect(createDraft).toHaveBeenCalledTimes(2);
     expect(createDraft.mock.calls[1][1]).toBe('Half-written more and more');
     expect(screen.queryByText('close_draft_title')).not.toBeInTheDocument();
@@ -457,28 +468,35 @@ describe('composer close guard with a follow-up', () => {
 
   // compose-19: the keys people bring from other mail apps.
   it('saves the draft on Ctrl+S, and keeps the browser from saving the page', async () => {
+    vi.useFakeTimers();
     const createDraft = savingClient();
     renderWithCloseRef();
     const subject = screen.getByDisplayValue('Half-written more');
     expect(fireEvent.keyDown(subject, { key: 's', ctrlKey: true })).toBe(false);
-    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+    await advance(0);
+    expect(createDraft).toHaveBeenCalledTimes(1);
 
     // Nothing new to save: it still says so.
-    await waitFor(() => expect(screen.getByTestId('composer-save-status')).toHaveAttribute('data-status', 'idle'), { timeout: 4000 });
+    await advance(2500);
+    expect(screen.getByTestId('composer-save-status')).toHaveAttribute('data-status', 'idle');
     fireEvent.keyDown(subject, { key: 's', ctrlKey: true });
-    await waitFor(() => expect(screen.getByTestId('composer-save-status')).toHaveAttribute('data-status', 'saved'));
+    await advance(0);
+    expect(screen.getByTestId('composer-save-status')).toHaveAttribute('data-status', 'saved');
     expect(createDraft).toHaveBeenCalledTimes(1);
   });
 
   it('shows Cc on Ctrl+Shift+C and Bcc on Ctrl+Shift+B, and puts the cursor there', async () => {
+    vi.useFakeTimers();
     renderWithCloseRef();
     // A new message puts the cursor in To shortly after it opens; let that pass.
-    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
+    await advance(250);
     const subject = screen.getByDisplayValue('Half-written more');
     expect(fireEvent.keyDown(subject, { key: 'C', ctrlKey: true, shiftKey: true })).toBe(false);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'cc_label' })));
+    await advance(0);
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'cc_label' }));
     expect(fireEvent.keyDown(subject, { key: 'B', ctrlKey: true, shiftKey: true })).toBe(false);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'bcc_label' })));
+    await advance(0);
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'bcc_label' }));
   });
 
   it('closes straight through when there is nothing to lose', async () => {
@@ -497,15 +515,18 @@ describe('composer close guard with a follow-up', () => {
   it('tells screen readers the draft was saved when the user closes, not on autosave', async () => {
     const createDraft = savingClient();
     const polite = () => document.getElementById(LIVE_REGION_IDS.polite);
+    vi.useFakeTimers();
     const { requestCloseRef, afterClose } = renderWithCloseRef();
-    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1), { timeout: 4000 });
-    await new Promise((r) => setTimeout(r, 200));
+    await advance(2500);
+    expect(createDraft).toHaveBeenCalledTimes(1);
+    await advance(200);
     expect(polite()?.textContent ?? '').not.toContain('draft_saved');
 
     fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Half-written more and more' } });
     act(() => requestCloseRef.current!(afterClose));
 
-    await waitFor(() => expect(polite()?.textContent).toContain('draft_saved'));
+    await advance(200);
+    expect(polite()?.textContent).toContain('draft_saved');
   });
 
   it('keeps the composer open, says why and drops the follow-up when the save fails', async () => {

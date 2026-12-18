@@ -75,13 +75,15 @@ describe('from the pop-out', () => {
       if (message.type === 'composer-return') post({ type: 'composer-return-ready', returnId: message.returnId });
       if (message.type === 'composer-return-commit') answer = () => post({ type: 'composer-return-answer', returnId: message.returnId, status: 'shown' });
     });
+    vi.useFakeTimers();
     const result = returnComposerToMain(PAYLOAD, 'alice', alive, 30);
     let settled = false;
     void result.then(() => { settled = true; });
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await vi.advanceTimersByTimeAsync(120);
     expect(settled).toBe(false);
     expect(answer).not.toBeNull();
     answer!();
+    await vi.advanceTimersByTimeAsync(0);
     await expect(result).resolves.toBe('shown');
   });
 
@@ -89,10 +91,13 @@ describe('from the pop-out', () => {
     mainWindow((message, post) => {
       if (message.type === 'composer-return') post({ type: 'composer-return-ready', returnId: message.returnId });
     });
+    vi.useFakeTimers();
     let there = true;
     const result = returnComposerToMain(PAYLOAD, 'alice', () => there, 30);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await vi.advanceTimersByTimeAsync(60);
     there = false;
+    // The pop-out looks for the main window once a second.
+    await vi.advanceTimersByTimeAsync(1000);
     await expect(result).resolves.toBe('no-answer');
   });
 });

@@ -28,19 +28,15 @@ afterEach(() => {
 
 const named = (name: string, message: string) => Object.assign(new Error(message), { name });
 
+// Every send path with one error per way the outcome is decided; every error
+// below for one send path.
 const MAY_HAVE_ARRIVED: Array<[string, () => Error]> = [
   ['a dropped connection', () => new TypeError('Failed to fetch')],
-  ['a timeout', () => new RequestTimeoutError(30_000)],
   ['a 502 from a proxy', () => named('GatewayError', 'Request failed: 502 - Bad Gateway')],
-  ['a 504 from a proxy', () => named('GatewayError', 'Request failed: 504 - Gateway Timeout')],
-  ['a 500', () => new Error('Request failed: 500 - Internal Server Error')],
-  ['an answer that is not JSON', () => new Error('Invalid JSON response from server')],
 ];
 
 const NEVER_RAN: Array<[string, () => Error]> = [
   ['a rate limit', () => new RateLimitError(1000, '1')],
-  ['a refused login', () => new CredentialsRefusedError()],
-  ['a refused account', () => new AccountUnavailableError()],
   ['a 400 for the request', () => new Error('Request failed: 400 - {"type":"urn:ietf:params:jmap:error:limit"}')],
 ];
 
@@ -78,10 +74,25 @@ describe.each(SENDS)('%s', (_, sending) => {
     expect(outcome).not.toMatchObject({ name: 'SendUnconfirmedError' });
     expect((outcome as Error).message).toBe(error().message);
   });
+});
 
-  it('fails when the device had no network to send it on', async () => {
-    failSubmission(() => new OfflineUnavailableError());
-    const outcome = await sending(client).catch((e: unknown) => e);
-    expect(outcome).not.toMatchObject({ name: 'SendUnconfirmedError' });
+describe('submitEmail, for every kind of failure', () => {
+  it.each([
+    ['a timeout', () => new RequestTimeoutError(30_000)],
+    ['a 504 from a proxy', () => named('GatewayError', 'Request failed: 504 - Gateway Timeout')],
+    ['a 500', () => new Error('Request failed: 500 - Internal Server Error')],
+    ['an answer that is not JSON', () => new Error('Invalid JSON response from server')],
+  ] as Array<[string, () => Error]>)('is unconfirmed after %s', async (_label, error) => {
+    failSubmission(error);
+    await expect(client.submitEmail('e1', 'q1')).rejects.toMatchObject({ name: 'SendUnconfirmedError' });
+  });
+
+  it.each([
+    ['a refused login', () => new CredentialsRefusedError()],
+    ['a refused account', () => new AccountUnavailableError()],
+    ['no network on the device', () => new OfflineUnavailableError()],
+  ] as Array<[string, () => Error]>)('fails with %s', async (_label, error) => {
+    failSubmission(error);
+    await expect(client.submitEmail('e1', 'q1')).rejects.toMatchObject({ name: error().name });
   });
 });

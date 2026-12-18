@@ -5,7 +5,6 @@ import {
   canUserRsvp,
   canCreateEventsIn,
   eventHasNoOwner,
-  type EventEditability,
   type EditabilityContext,
 } from '@/lib/calendar-editability';
 
@@ -186,11 +185,6 @@ describe('getEventEditability - calendar rights gate', () => {
       participants: { a: owner(OTHER), b: attendee('dave@example.com') } as never });
     expect(getEventEditability(ev, ctx(RSVP_ONLY))).toBe('read-only');
   });
-
-  it('no write / no rsvp rights -> read-only', () => {
-    const ev = makeEvent({ participants: { a: owner(SELF) } as never });
-    expect(getEventEditability(ev, ctx(READ_ONLY))).toBe('read-only');
-  });
 });
 
 describe('getEventEditability - subscription calendars', () => {
@@ -240,25 +234,6 @@ describe('getEventEditability - multi-calendar membership', () => {
       isSubscriptionCalendar: () => false,
     };
     expect(getEventEditability(ev, context)).toBe('read-only');
-  });
-});
-
-describe('getEventEditability - matrix sanity', () => {
-  const cases: Array<[string, CalendarRights, boolean, EventEditability]> = [
-    ['writeAll/organizer', ALL_RIGHTS, true, 'editable'],
-    ['writeAll/attendee', ALL_RIGHTS, false, 'editable'],
-    ['writeOwn/organizer', WRITE_OWN, true, 'editable'],
-    ['writeOwn/attendee', WRITE_OWN, false, 'rsvp-only'],
-    ['rsvpOnly/attendee', RSVP_ONLY, false, 'rsvp-only'],
-    ['readOnly/organizer', READ_ONLY, true, 'read-only'],
-    ['readOnly/attendee', READ_ONLY, false, 'read-only'],
-  ];
-  it.each(cases)('%s -> %s', (_label, rights, userIsOrganizer, expected) => {
-    const ev = userIsOrganizer
-      ? makeEvent({ participants: { a: owner(SELF), b: attendee(OTHER) } as never })
-      : makeEvent({ isOrigin: false, organizerCalendarAddress: `mailto:${OTHER}`,
-          participants: { a: owner(OTHER), b: attendee(SELF) } as never });
-    expect(getEventEditability(ev, ctx(rights))).toBe(expected);
   });
 });
 

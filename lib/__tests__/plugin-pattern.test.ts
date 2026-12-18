@@ -61,10 +61,8 @@ describe('plugin patterns', () => {
     ['(\\w*)*\\w*\\w*\\w*!', 'w'.repeat(1990)],
     ['(.*a){20}', 'a'.repeat(1990) + 'b'],
   ])('runs %s in linear time', (source, text) => {
-    const pattern = compilePluginPattern(source)!;
-    const start = performance.now();
-    expect(pattern.test(text)).toBe(false);
-    expect(performance.now() - start).toBeLessThan(2000);
+    // On a backtracking engine this runs for hours: the test's timeout fails it.
+    expect(compilePluginPattern(source)!.test(text)).toBe(false);
   });
 
   it('refuses text longer than the cap', () => {

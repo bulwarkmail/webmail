@@ -360,12 +360,11 @@ describe('deleting one message of a conversation (#2124)', () => {
       <ThreadConversationView thread={{ threadId: 't1', emails, latestEmail: emails[0] } as never}
         emails={emails} onBack={() => {}} blobSource={blobSource} onDeleteMessage={vi.fn()} />,
     );
-    const card = container.querySelector<HTMLElement>('[data-conversation-message="m3"]');
-    const menu = card?.querySelector<HTMLElement>('[data-conversation-message-menu]');
-    if (menu) {
-      fireEvent.click(menu);
-      expect(screen.queryByTestId('conversation-message-delete')).not.toBeInTheDocument();
-    }
-    expect(container.querySelector('[data-conversation-message="m1"]')).not.toBeNull();
+    // A draft opens folded: unfold it to reach its ⋮.
+    fireEvent.click(within(container.querySelector<HTMLElement>('[data-thread-email-id="m3"]')!).getByTestId('conversation-draft-label'));
+    const card = container.querySelector<HTMLElement>('[data-conversation-message="m3"]')!;
+    fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
+    expect(screen.getByTestId('conversation-message-print')).toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-message-delete')).not.toBeInTheDocument();
   });
 });

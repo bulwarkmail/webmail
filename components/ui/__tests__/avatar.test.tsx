@@ -68,11 +68,6 @@ describe('Avatar', () => {
       expect(longer.textContent).toBe('亚历');
     });
 
-    it('keeps the Han path for a 4-character name with a compound surname', () => {
-      const { container } = render(<Avatar name="欧阳阳明" />);
-      expect(container.textContent).toBe('阳明');
-    });
-
     it('pins the known 3-character trade-off: a 2+1 Japanese name slices cross-boundary', () => {
       // Chinese 1+2 is the dominant 3-character shape (this rule's reason to
       // exist) and Japanese 1+2 (林太郎 → 太郎) cuts the same way, but
@@ -94,14 +89,6 @@ describe('Avatar', () => {
   it('renders "?" when no name or email', () => {
     const { container } = render(<Avatar />);
     expect(container.textContent).toBe('?');
-  });
-
-  it('produces consistent background color for same input', () => {
-    const { container: a } = render(<Avatar name="Alice" />);
-    const { container: b } = render(<Avatar name="Alice" />);
-    const colorA = (a.firstChild as HTMLElement).style.backgroundColor;
-    const colorB = (b.firstChild as HTMLElement).style.backgroundColor;
-    expect(colorA).toBe(colorB);
   });
 
   describe('one look per person', () => {

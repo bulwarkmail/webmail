@@ -333,11 +333,17 @@ describe('JMAPClient request limits', () => {
         if (call++ === 0) return limitErrorResponse('maxConcurrentRequests');
         return jsonResponse(inboxList);
       }) as never);
+      vi.useFakeTimers();
+      try {
+        const pending = client.getMailboxes();
+        await vi.advanceTimersByTimeAsync(LONGEST_REPLAY_MS);
+        const mailboxes = await pending;
 
-      const mailboxes = await client.getMailboxes();
-
-      expect(call).toBe(2);
-      expect(mailboxes.map(m => m.id)).toEqual(['mb-inbox']);
+        expect(call).toBe(2);
+        expect(mailboxes.map(m => m.id)).toEqual(['mb-inbox']);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('does not replay other limit refusals', async () => {

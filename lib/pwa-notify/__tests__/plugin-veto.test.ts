@@ -1,15 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { hookSpec } from '@/lib/plugin-hook-catalog';
 import { emailHooks } from '@/lib/plugin-hooks';
 import { pluginsMayVeto, vetoHooksRegistered } from '../plugin-veto';
 
 describe('pluginsMayVeto', () => {
-  it('reads the permission off the catalogue, which is email:write for all three today', () => {
-    for (const name of ['onBeforeEmailMove', 'onBeforeEmailArchive', 'onBeforeEmailReadStateChange']) {
-      expect(hookSpec(name)?.permission).toBe('email:write');
-    }
-  });
-
   it('is true for an enabled plugin with that permission', () => {
     expect(pluginsMayVeto([{ enabled: true, permissions: ['email:read', 'email:write'] }])).toBe(true);
   });

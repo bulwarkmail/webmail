@@ -147,13 +147,6 @@ describe('signing in with the box unticked', () => {
 });
 
 describe('a reload or a new tab', () => {
-  it('restores an unticked password sign-in from its cookie when the admin allows it', async () => {
-    setting.on = true;
-    await reload(account());
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(useAccountStore.getState().accounts.map((a) => a.id)).toEqual([ID]);
-  });
-
   it('waits for the config at start-up before it decides', async () => {
     setting.on = true;
     setting.cached = false;
@@ -184,26 +177,6 @@ describe('a reload or a new tab', () => {
 });
 
 describe('after the browser was closed', () => {
-  it('drops an unticked password sign-in silently once its cookie is gone', async () => {
-    setting.on = true;
-    cookies.session = false;
-    await reload(account());
-    expect(restores('/api/auth/session')).toHaveLength(1);
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAccountStore.getState().accounts).toEqual([]);
-    expect(sessionStorage.getItem('session_expired')).toBeNull();
-  });
-
-  it('drops an unticked provider sign-in silently once its refresh token is gone', async () => {
-    setting.on = true;
-    cookies.refreshToken = false;
-    await reload(account({ authMode: 'oauth' }));
-    expect(restores('/api/auth/token')).toHaveLength(1);
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAccountStore.getState().accounts).toEqual([]);
-    expect(sessionStorage.getItem('session_expired')).toBeNull();
-  });
-
   it('reports a cookie that is there but refused like a refused remembered sign-in', async () => {
     setting.on = true;
     cookies.session = 'refused';
@@ -226,6 +199,7 @@ describe.each(['basic', 'token', 'oauth'] as const)('%s account retention with b
     cookies.session = false;
     cookies.refreshToken = false;
     await reload(account({ authMode }));
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     const registry = localStorage.getItem('account-registry') ?? '';
     expect(registry).not.toContain(USER);

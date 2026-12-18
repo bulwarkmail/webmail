@@ -138,10 +138,8 @@ describe('the banners plugins draw in the reader', () => {
     const frames = await framesOf(2);
     act(() => { frames.get('alpha')!.opts.onResize(40); frames.get('beta')!.opts.onResize(60); });
     askFrom(frames, 'alpha', 'email-banner', { left: 0, top: 38, bottom: 40, width: 704, height: 2 });
-    const box = listBox();
-    if (box) expect(overlaps(box, boxes.get('beta:email-banner')!)).toBe(false);
     // Neither below (beta's banner) nor above (the sender): no list, and the frame hears it.
-    expect(box).toBeNull();
+    expect(listBox()).toBeNull();
     expect(frames.get('alpha')!.instance.sendFloatingDropdownEvent).toHaveBeenCalledWith({ type: 'floating-dropdown-dismiss', id: 'alpha-list' });
   });
 
@@ -205,8 +203,6 @@ describe('the reader toolbar', () => {
     const frames = await framesOf(1);
     act(() => frames.get('alpha')!.opts.onResize(34));
     askFrom(frames, 'alpha', 'reader-header', { left: 0, top: 32, bottom: 34, width: 220, height: 2 });
-    const box = listBox();
-    if (box) expect(overlaps(box, boxes.get('toolbar')!)).toBe(false);
-    expect(box).toBeNull();
+    expect(listBox()).toBeNull();
   });
 });

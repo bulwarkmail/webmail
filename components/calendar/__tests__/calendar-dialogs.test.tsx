@@ -56,11 +56,6 @@ describe('calendar dialogs', () => {
 });
 
 describe('import dialog from the keyboard', () => {
-  it('lets the keyboard reach the file drop zone', () => {
-    render(<ICalImportModal calendars={calendars} client={client} onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /select_file/ })).toBeInTheDocument();
-  });
-
   // It focused the hidden file input, which can't take the focus, so the
   // focus stayed on the page behind and Tab walked the calendar.
   it('opens with the focus on the drop zone, or on the address field for a link', () => {

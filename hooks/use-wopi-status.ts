@@ -79,6 +79,13 @@ export function useWopiStatus(enabled: boolean): WopiStatus | null {
   return status;
 }
 
+/** Test helper: forget the kept answer, as a new page load does. */
+export function resetWopiStatusForTests(): void {
+  known = null;
+  pending = null;
+  pendingClient = null;
+}
+
 /** Lowercased extension of a file name, without the dot. */
 export function fileExtension(name: string): string {
   const parts = name.toLowerCase().split(".");

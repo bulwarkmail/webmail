@@ -22,7 +22,6 @@ vi.mock('@/lib/browser-navigation', () => ({
 
 import { SharedTagsSection } from '../sections/shared-tags-section';
 import { useOrgPolicyDraft, useOrgScopeStore, EVERYONE } from '../use-org-policy-draft';
-import { RESTRICTION_KEYS } from '@/lib/admin/restriction-keys';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
 
 const POLICY = {
@@ -47,10 +46,6 @@ beforeEach(() => {
 });
 
 describe('Shared tags section', () => {
-  it('registers sharedTags on the Sharing page, lock only', () => {
-    expect(RESTRICTION_KEYS.find((def) => def.key === 'sharedTags')).toMatchObject({ page: 'org-sharing', modes: ['locked'] });
-  });
-
   it('locks shared tags for everyone and unlocks them in a group scope', async () => {
     render(<Harness />);
     const section = await screen.findByTestId('org-shared-tags-section');

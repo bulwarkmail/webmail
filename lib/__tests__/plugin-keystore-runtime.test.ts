@@ -65,13 +65,6 @@ describe('api.keystore in the sandbox', () => {
     await waitFor(() => expect(g.__pluginApi).toBeDefined());
   }
 
-  it('the flag reaches the plugin, and is not there when the host does not send it', async () => {
-    await boot({ keystore: true });
-    expect(g.__pluginApi!.host.features.keystore).toBe(true);
-    post(hostWindow, { type: 'host-change', features: { externalSenderLabel: false, externalRecipientWarning: false, noThirdPartyTraffic: false } });
-    expect(g.__pluginApi!.host.features.keystore).toBeFalsy();
-  }, 30_000);
-
   it('a list has the ordinary RPC timeout: it never waits on a card', async () => {
     await boot({ keystore: true });
     vi.useFakeTimers();

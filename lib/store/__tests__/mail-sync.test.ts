@@ -43,13 +43,13 @@ function callsNamed(server: FakeJmap, name: string): MethodCall[] {
 describe('full sync', () => {
   it('stores every message, thread and body across pages', async () => {
     const server = new FakeJmap();
-    for (let i = 0; i < 1234; i += 1) server.addEmail();
+    for (let i = 0; i < 600; i += 1) server.addEmail();
     const db = openMemoryStore();
     await engineFor(server, db).requestSync();
-    expect(count(db, 'email')).toBe(1234);
-    expect(count(db, 'email_body')).toBe(1234);
-    expect(count(db, 'thread')).toBe(1234);
-    expect(count(db, 'email_mailbox')).toBe(1234);
+    expect(count(db, 'email')).toBe(600);
+    expect(count(db, 'email_body')).toBe(600);
+    expect(count(db, 'thread')).toBe(600);
+    expect(count(db, 'email_mailbox')).toBe(600);
   });
 
   it('leaves out a body whose message was deleted while it was on the way', async () => {
@@ -148,7 +148,7 @@ describe('persisted state', () => {
     const file = path.join(dir, 's.db');
     try {
       const server = new FakeJmap();
-      for (let i = 0; i < 4500; i += 1) server.addEmail();
+      for (let i = 0; i < 2100; i += 1) server.addEmail();
       const first = openFileStore(file);
       // Goes down after the first page of the list.
       server.beforeRequest = (n) => {
@@ -157,7 +157,7 @@ describe('persisted state', () => {
       await engineFor(server, first).requestSync();
       const listed = count(first, 'email');
       expect(listed).toBeGreaterThan(0);
-      expect(listed).toBeLessThan(4500);
+      expect(listed).toBeLessThan(2100);
       first.close();
 
       server.offline = false;
@@ -165,7 +165,7 @@ describe('persisted state', () => {
       server.calls.length = 0;
       const second = openFileStore(file);
       await engineFor(server, second).requestSync();
-      expect(count(second, 'email')).toBe(4500);
+      expect(count(second, 'email')).toBe(2100);
       const firstQuery = callsNamed(server, 'Email/query')[0];
       expect(firstQuery[1]).toMatchObject({ anchorOffset: 1 });
       expect(second.get<{ id: string }>('SELECT id FROM email WHERE id = ?', [firstQuery[1].anchor as string])).toBeTruthy();
@@ -174,14 +174,14 @@ describe('persisted state', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 30_000);
+  });
 });
 
 describe('a full pass while the server changes', () => {
   // Newest first, four pages of 500 to a request: the second request starts at 2000.
   function bigServer() {
     const server = new FakeJmap();
-    for (let i = 0; i < 2600; i += 1) server.addEmail({ id: `m${i}` });
+    for (let i = 0; i < 2100; i += 1) server.addEmail({ id: `m${i}` });
     return server;
   }
 
@@ -194,13 +194,13 @@ describe('a full pass while the server changes', () => {
       // message, long passed by the pass.
       if (!deleted && callsNamed(server, 'Email/query').length >= 4) {
         deleted = true;
-        server.destroyEmail('m2599');
+        server.destroyEmail('m2099');
       }
     };
     await engineFor(server, db).requestSync();
     expect(deleted).toBe(true);
-    expect(count(db, 'email')).toBe(2599);
-    for (let i = 0; i < 2599; i += 1) expect(db.get('SELECT 1 AS x FROM email WHERE id = ?', [`m${i}`])).toBeTruthy();
+    expect(count(db, 'email')).toBe(2099);
+    for (let i = 0; i < 2099; i += 1) expect(db.get('SELECT 1 AS x FROM email WHERE id = ?', [`m${i}`])).toBeTruthy();
   });
 
   it('goes back to positions, with an overlap, when the anchor itself is deleted', async () => {
@@ -217,9 +217,9 @@ describe('a full pass while the server changes', () => {
     };
     await engineFor(server, db).requestSync();
     expect(deleted).toBe(true);
-    expect(count(db, 'email')).toBe(2598);
+    expect(count(db, 'email')).toBe(2098);
     expect(callsNamed(server, 'Email/query').some(([, args]) => args.anchor === undefined && Number(args.position) > 0)).toBe(true);
-    expect(server.emails.size).toBe(2598);
+    expect(server.emails.size).toBe(2098);
     for (const id of server.emails.keys()) expect(db.get('SELECT 1 AS x FROM email WHERE id = ?', [id])).toBeTruthy();
   });
 

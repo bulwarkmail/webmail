@@ -1,4 +1,4 @@
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -67,12 +67,6 @@ describe('Mountain View rail peek', () => {
   it('keeps the icon rail on a wide window', () => {
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
     expect(screen.queryByText('News')).toBeNull();
-  });
-
-  it('peeks on hover by default', () => {
-    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" mvShell />);
-    fire.mouseEnter(container.firstElementChild!);
-    expect(peek(container)).not.toBeNull();
   });
 
   it('stays collapsed on hover with the setting off', () => {

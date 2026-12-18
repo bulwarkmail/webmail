@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PolicyDefaultsSection } from '@/components/admin/policy/user-settings-policy';
+import { TagDefaults } from '@/components/admin/policy/tag-defaults';
 import { EVERYONE, useOrgScopeStore } from '@/components/admin/org/use-org-policy-draft';
 import { DEFAULT_POLICY, type SettingsPolicy } from '@/lib/admin/types';
 import { otherDefaultKeys } from '@/lib/admin/policy-settings';
@@ -10,19 +11,19 @@ import { otherDefaultKeys } from '@/lib/admin/policy-settings';
 
 let latest: SettingsPolicy;
 
-function Harness({ initial }: { initial: SettingsPolicy }) {
+/** The tags block for the scope picked, or with `section` the whole Defaults section around it. */
+function Harness({ initial, section = false }: { initial: SettingsPolicy; section?: boolean }) {
   const [policy, setPolicy] = useState(initial);
+  const scopeId = useOrgScopeStore((s) => s.scopeId);
   latest = policy;
-  return (
-    <PolicyDefaultsSection
-      policy={policy}
-      onChange={(change) => setPolicy((p) => {
-        const next = change(p);
-        latest = next;
-        return next;
-      })}
-    />
-  );
+  const onChange = (change: (prev: SettingsPolicy) => SettingsPolicy) => setPolicy((p) => {
+    const next = change(p);
+    latest = next;
+    return next;
+  });
+  return section
+    ? <PolicyDefaultsSection policy={policy} onChange={onChange} />
+    : <TagDefaults policy={policy} scopeId={scopeId} onChange={onChange} />;
 }
 
 function policyWith(patch: Partial<SettingsPolicy> = {}): SettingsPolicy {
@@ -45,7 +46,7 @@ beforeEach(() => {
 
 describe('Tags defaults', () => {
   it('sits above Other settings and offers to set default tags when none are set', () => {
-    render(<Harness initial={policyWith()} />);
+    render(<Harness initial={policyWith()} section />);
     const tagsBlock = screen.getByTestId('defaults-tags');
     expect(tagsBlock.compareDocumentPosition(screen.getByText('Other settings')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(block().getByText('Built-in: the seven colour tags')).toBeInTheDocument();
@@ -149,7 +150,7 @@ describe('Tags defaults', () => {
     expect(block().getByText('From Everyone: 2 tags')).toBeInTheDocument();
 
     // Back to Everyone: its own list shows.
-    fireEvent.click(screen.getByRole('button', { name: 'Everyone' }));
+    act(() => useOrgScopeStore.setState({ scopeId: EVERYONE }));
     expect(block().getAllByRole('textbox', { name: 'Tag name' }).map((input) => (input as HTMLInputElement).value)).toEqual(['A', 'B']);
   });
 

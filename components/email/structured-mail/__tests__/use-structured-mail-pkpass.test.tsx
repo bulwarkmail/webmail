@@ -58,10 +58,13 @@ function gate(on: boolean) {
   usePolicyStore.setState((state) => ({ policy: { ...state.policy, features: { ...state.policy.features, structuredMailEnabled: on } } }));
 }
 
-/** Let effects and the airport-table import settle when nothing is expected to show. */
+/**
+ * Let effects run when nothing is expected to show. The hook asks the pass source in the same
+ * effect, before anything it awaits, so a download it should not start has started after one task.
+ */
 async function settle() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 

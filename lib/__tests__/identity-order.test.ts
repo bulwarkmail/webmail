@@ -14,11 +14,6 @@ describe('sortIdentities', () => {
     expect(sortIdentities(fromServer, 'usera@example.org').map((i) => i.id)).toEqual(['usera', 'team']);
   });
 
-  it('keeps the order Stalwart 0.16 sends, which already has the own identity first', () => {
-    const fromServer = [identity('usera', 'usera@example.org'), identity('team', 'team@example.org')];
-    expect(sortIdentities(fromServer, 'USERA@example.org').map((i) => i.id)).toEqual(['usera', 'team']);
-  });
-
   it('prefers the canonical identity over an alias of the same address', () => {
     const fromServer = [identity('alias', 'UserA@example.org', true), identity('canonical', 'usera@example.org')];
     expect(sortIdentities(fromServer, 'usera@example.org').map((i) => i.id)).toEqual(['canonical', 'alias']);

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildNoteEmail } from '../note-format';
 import { emitPushStateChange } from '@/lib/push-events';

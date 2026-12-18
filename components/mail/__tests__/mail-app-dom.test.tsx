@@ -130,6 +130,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   device.isMobile = false;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -177,10 +178,11 @@ const states: Array<[string, () => void]> = [
 
 describe("the mail page's markup", () => {
   it.each(states)('%s', async (_name, setUp) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     setUp();
     const { container } = render(<MailApp />);
     await screen.findByText('message list', {}, { timeout: 5000 });
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(container.innerHTML).toMatchSnapshot();
   });
 });

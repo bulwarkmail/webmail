@@ -54,15 +54,6 @@ describe('stalwartJmap', () => {
     expect(init.headers['Content-Type']).toBe('application/json');
   });
 
-  it('returns methodResponses on success', async () => {
-    const responses = [['x:AccountPassword/get', { list: [{ id: 'singleton' }] }, '0']];
-    mockedFetch.mockResolvedValueOnce(jsonResponse(200, { methodResponses: responses }));
-
-    const result = await stalwartJmap([['x:AccountPassword/get', { accountId: 'a', ids: ['singleton'] }, '0']]);
-
-    expect(result).toEqual(responses);
-  });
-
   it('throws with status and message when the passthrough returns non-OK', async () => {
     mockedFetch.mockResolvedValueOnce(jsonResponse(401, { error: 'Not authenticated' }));
 

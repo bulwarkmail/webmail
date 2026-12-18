@@ -94,11 +94,6 @@ describe('a file leaving the list', () => {
     expect(hidden(file('b.txt'))).toBe(true);
   });
 
-  it('is quick: the copy is gone in a sixth of a second', () => {
-    departFiles(['b.txt']);
-    expect(slides()[0].options.duration).toBeLessThanOrEqual(170);
-  });
-
   it('fades several files away together, none waiting for another', () => {
     departFiles(['a.txt', 'b.txt']);
     expect(slides()).toHaveLength(2);

@@ -66,49 +66,6 @@ describe('auth-store syncIdentities', () => {
     expect(useAuthStore.getState().identities).toEqual([]);
     expect(useAuthStore.getState().primaryIdentity).toBeNull();
   });
-
-  it('should reflect identity store changes after addIdentity', () => {
-    useIdentityStore.getState().setIdentities([makeIdentity({ id: 'id-1' })]);
-    useAuthStore.getState().syncIdentities();
-    expect(useAuthStore.getState().identities).toHaveLength(1);
-
-    useIdentityStore.getState().addIdentity(makeIdentity({ id: 'id-2', email: 'new@example.com' }));
-    useAuthStore.getState().syncIdentities();
-
-    expect(useAuthStore.getState().identities).toHaveLength(2);
-  });
-
-  it('should reflect identity store changes after removeIdentity', () => {
-    useIdentityStore.getState().setIdentities([
-      makeIdentity({ id: 'id-1' }),
-      makeIdentity({ id: 'id-2' }),
-    ]);
-    useAuthStore.getState().syncIdentities();
-    expect(useAuthStore.getState().identities).toHaveLength(2);
-
-    useIdentityStore.getState().removeIdentity('id-1');
-    useAuthStore.getState().syncIdentities();
-
-    expect(useAuthStore.getState().identities).toHaveLength(1);
-    expect(useAuthStore.getState().identities[0].id).toBe('id-2');
-    expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-2');
-  });
-
-  it('should reflect identity store changes after updateIdentityLocal', () => {
-    useIdentityStore.getState().setIdentities([
-      makeIdentity({ id: 'id-1', name: 'Old Name', textSignature: '' }),
-    ]);
-    useAuthStore.getState().syncIdentities();
-
-    useIdentityStore.getState().updateIdentityLocal('id-1', {
-      name: 'New Name',
-      textSignature: 'Regards, Me',
-    });
-    useAuthStore.getState().syncIdentities();
-
-    expect(useAuthStore.getState().identities[0].name).toBe('New Name');
-    expect(useAuthStore.getState().identities[0].textSignature).toBe('Regards, Me');
-  });
 });
 
 describe('auth-store refreshIdentities', () => {

@@ -75,9 +75,18 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   document.querySelectorAll('[data-test-layer]').forEach((el) => el.remove());
 });
+
+/**
+ * The host's own timers (the wait for the focus to arrive, the focus poll, the
+ * check that the frame is still there, the hold after a press) on fake time,
+ * from once the frame has started.
+ */
+const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 const OPTIONS = [
   { value: 'a', label: 'From: Your bank <service@bank.example>' },
@@ -125,17 +134,21 @@ function addToPage(html: string): HTMLElement {
 describe('a frame the user is not in', () => {
   it('draws no list for a frame the user is not in, and tells the frame', async () => {
     const { open, list, elsewhere, dismissed } = await mount();
+    fakeClock();
     act(() => elsewhere.focus());
     open('l1');
     expect(list()).toBeNull();
-    await waitFor(() => dismissed('l1'));
+    await tick(150);
+    dismissed('l1');
     expect(list()).toBeNull();
   });
 
   it('draws no list for a frame that asks before anyone has been in the app', async () => {
     const { open, list, dismissed } = await mount();
+    fakeClock();
     open('l1');
-    await waitFor(() => dismissed('l1'));
+    await tick(150);
+    dismissed('l1');
     expect(list()).toBeNull();
   });
 
@@ -192,21 +205,25 @@ describe('an open list closes when the focus leaves the frame', () => {
 
   it('closes when the focus leaves with no event the app hears', async () => {
     const { open, list, enter } = await mount();
+    fakeClock();
     enter();
     open('l1');
     expect(list()).not.toBeNull();
     // A browser that says nothing when the focus leaves the window from inside a frame.
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    await waitFor(() => expect(list()).toBeNull(), { timeout: 1000 });
+    await tick(1000);
+    expect(list()).toBeNull();
   });
 
   it('closes when the frame is taken out of the page', async () => {
     const { open, list, enter, iframe } = await mount();
+    fakeClock();
     enter();
     open('l1');
     expect(list()).not.toBeNull();
     act(() => iframe.remove());
-    await waitFor(() => expect(list()).toBeNull(), { timeout: 1000 });
+    await tick(1000);
+    expect(list()).toBeNull();
   });
 });
 
@@ -377,6 +394,7 @@ describe('the app\'s menus and popovers', () => {
 describe('a pick with the mouse', () => {
   it('reaches the frame, and the list stays for the next pick', async () => {
     const { open, list, enter, instance } = await mount();
+    fakeClock();
     enter();
     open('l1', { multiple: true });
     const row = screen.getByRole('option', { name: 'Verified sender' });
@@ -384,13 +402,14 @@ describe('a pick with the mouse', () => {
     fireEvent.mouseDown(row);
     fireEvent.click(row);
     expect(instance.sendFloatingDropdownEvent).toHaveBeenCalledWith({ type: 'floating-dropdown-select', id: 'l1', option: OPTIONS[1] });
-    await new Promise((r) => setTimeout(r, 400));
+    await tick(400);
     expect(list()).not.toBeNull();
     expect(instance.sendFloatingDropdownEvent).not.toHaveBeenCalledWith({ type: 'floating-dropdown-dismiss', id: 'l1' });
   });
 
   it('reaches the frame in a browser that moves the focus to the app on the press, and the frame takes it back', async () => {
     const { open, list, enter, instance, iframe, elsewhere } = await mount();
+    fakeClock();
     enter();
     open('l1', { multiple: true });
     const row = screen.getByRole('option', { name: 'Verified sender' });
@@ -402,7 +421,7 @@ describe('a pick with the mouse', () => {
     expect(instance.sendFloatingDropdownEvent).toHaveBeenCalledWith({ type: 'floating-dropdown-select', id: 'l1', option: OPTIONS[1] });
     // The kit puts the focus back into its field after a pick.
     act(() => iframe.focus());
-    await new Promise((r) => setTimeout(r, 400));
+    await tick(400);
     expect(list()).not.toBeNull();
   });
 });

@@ -52,19 +52,13 @@ beforeEach(() => {
 });
 
 describe('AccountSecuritySettings sign-in section', () => {
-  // settings-p2-18: the heading is "Two-step sign-in", the row's own name, not "Two-factor authentication".
-  it('heads two-step sign-in with the name of its row', () => {
-    signIn('basic', false);
-    render(<AccountSecuritySettings />);
-    expect(screen.queryByText('totp.section_title')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'totp.label' })).toBeInTheDocument();
-  });
-
   it('shows password and two-factor to a password sign-in', () => {
     signIn('basic', false);
     render(<AccountSecuritySettings />);
     expect(screen.getByText('password.title')).toBeInTheDocument();
+    // settings-p2-18: the heading is "Two-step sign-in", the row's own name, not "Two-factor authentication".
     expect(screen.getByRole('heading', { name: 'totp.label' })).toBeInTheDocument();
+    expect(screen.queryByText('totp.section_title')).toBeNull();
   });
 
   it('shows them to a password plus TOTP sign-in, which runs on OAuth tokens (#1432)', () => {

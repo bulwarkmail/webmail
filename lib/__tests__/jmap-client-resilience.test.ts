@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
-import { isReplaySafeRequest } from '../jmap/core/session';
+import { SessionConnection, isReplaySafeRequest } from '../jmap/core/session';
 import { RequestTimeoutError } from '../jmap/core/errors';
 
 /**
@@ -118,8 +118,11 @@ describe('JMAPClient resilience', () => {
         .mockResolvedValueOnce(mockFetchResponse(200, echoResponse));
 
       // ping() calls request() which calls authenticatedFetch
-      await expect(client.ping()).resolves.toBeUndefined();
+      const pending = client.ping();
+      const assertion = expect(pending).resolves.toBeUndefined();
       // First call fails, delay, second call succeeds
+      await vi.advanceTimersByTimeAsync(SessionConnection.NETWORK_RETRY_DELAY_MS);
+      await assertion;
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
@@ -130,7 +133,9 @@ describe('JMAPClient resilience', () => {
         .mockRejectedValueOnce(new TypeError('Failed to fetch'))
         .mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
-      await expect(client.ping()).rejects.toThrow('Failed to fetch');
+      const assertion = expect(client.ping()).rejects.toThrow('Failed to fetch');
+      await vi.advanceTimersByTimeAsync(SessionConnection.NETWORK_RETRY_DELAY_MS);
+      await assertion;
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 
@@ -171,13 +176,17 @@ describe('JMAPClient resilience', () => {
     it('answers null by default for a failed request, as before', async () => {
       const client = await createConnectedClient();
       fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
-      await expect(client.getEmail('e1')).resolves.toBeNull();
+      const assertion = expect(client.getEmail('e1')).resolves.toBeNull();
+      await vi.advanceTimersByTimeAsync(SessionConnection.NETWORK_RETRY_DELAY_MS);
+      await assertion;
     });
 
     it('throws with throwOnError when the network fails', async () => {
       const client = await createConnectedClient();
       fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockRejectedValueOnce(new TypeError('Failed to fetch'));
-      await expect(client.getEmail('e1', undefined, { throwOnError: true })).rejects.toThrow('Failed to fetch');
+      const assertion = expect(client.getEmail('e1', undefined, { throwOnError: true })).rejects.toThrow('Failed to fetch');
+      await vi.advanceTimersByTimeAsync(SessionConnection.NETWORK_RETRY_DELAY_MS);
+      await assertion;
     });
 
     it('throws with throwOnError on a server error', async () => {
@@ -1057,30 +1066,6 @@ describe('JMAPClient resilience', () => {
 
       expect(created[0].type).toBe('application/octet-stream');
       spy.mockRestore();
-    });
-
-    it('throws when download URL is not available', async () => {
-      fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, makeSession({ downloadUrl: '' })));
-      const client = new JMAPClient('https://mail.example.com', 'user@test.com', 'pass123');
-      // The client needs to be connected but with an empty downloadUrl
-      // getBlobDownloadUrl will throw before fetch is called
-      await expect(
-        (async () => {
-          // Connect first with valid session, then clear downloadUrl via re-connect with empty
-          await client.connect();
-          liveClients.push(client);
-          resetFetch();
-          // Now reconnect with empty downloadUrl to simulate the issue
-          fetchSpy.mockResolvedValueOnce(mockFetchResponse(200, makeSession({ downloadUrl: '' })));
-          // Force session refresh to pick up empty downloadUrl
-          const echoResponse = { methodResponses: [['Core/echo', { ping: 'pong' }, '0']] };
-          fetchSpy
-            .mockResolvedValueOnce(mockFetchResponse(401))
-            .mockResolvedValueOnce(mockFetchResponse(200, makeSession({ downloadUrl: '' })))
-            .mockResolvedValueOnce(mockFetchResponse(200, echoResponse));
-          try { await client.ping(); } catch { /* ignore */ }
-        })()
-      ).resolves.toBeUndefined();
     });
 
     it('throws on HTTP error response', async () => {

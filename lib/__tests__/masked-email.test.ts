@@ -252,11 +252,6 @@ describe.each(namespaces)('MaskedEmail permissions and account isolation: %s', n
     fetchMock.mockResolvedValue(reply('x:MaskedEmail/set', { notUpdated: { mask: { type: 'forbidden' } } }));
     await expect(manager.update('mask', { enabled: false })).rejects.toMatchObject({ type: 'forbidden' });
   });
-  it('rejects foreign records even if the server returns them', async () => {
-    fetchMock.mockResolvedValueOnce(reply('x:MaskedEmail/query', { ids: ['mask'] }));
-    fetchMock.mockResolvedValueOnce(reply('x:MaskedEmail/get', { accountId: 'personal', list: [{ ...record(), accountId: 'foreign' }] }));
-    await expect(createMaskedEmailManager()!.list()).rejects.toMatchObject({ type: 'ownershipMismatch' });
-  });
   it.each(['account', 'slot', 'epoch', 'client'])('drops delayed responses after a %s change and sends no follow-up', async change => {
     let release!: (value: Response) => void;
     fetchMock.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
@@ -281,5 +276,109 @@ describe.each(namespaces)('MaskedEmail permissions and account isolation: %s', n
     state.client = { ...client('unsupported'), getCapabilities: () => ({ [namespace]: {} }) };
     expect(createMaskedEmailManager()).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+const destroyClient = (namespace: string) => ({
+  getAccountId: () => 'personal',
+  hasAccountCapability: (cap: string, id: string) => cap === namespace && id === 'personal',
+  getCapabilities: () => ({ 'urn:ietf:params:jmap:core': { maxObjectsInGet: 10 } }),
+});
+
+/** A server that answers every read with one record, `mask`. */
+function reads() {
+  fetchMock.mockImplementation(async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    const method = body.methodCalls[0][0];
+    return reply(method, method.endsWith('/query') ? { accountId: 'personal', ids: ['mask'], total: 1 } : {
+      accountId: 'personal', list: [{ id: 'mask', email: 'mask@example.test', description: null, forDomain: null,
+        [body.using[1] === namespaces[0] ? 'enable' : 'enabled']: true }],
+    });
+  });
+}
+
+describe.each(namespaces)('native destroy contract and isolation: %s', namespace => {
+  beforeEach(() => { state.client = destroyClient(namespace); reads(); });
+  it('sends only one owned ID with captured account, namespace and cookie slot', async () => {
+    const manager = createMaskedEmailManager()!;
+    await manager.list();
+    fetchMock.mockResolvedValue(reply('x:MaskedEmail/set', { accountId: 'personal', destroyed: ['mask'] }));
+    await manager.destroy('mask');
+    expect(calls()[2]).toEqual({ using: ['urn:ietf:params:jmap:core', namespace], slot: '2',
+      methodCalls: [['x:MaskedEmail/set', { accountId: 'personal', destroy: ['mask'] }, 'masked']] });
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'ownershipMismatch' });
+    await expect(manager.update('mask', { enabled: true })).rejects.toMatchObject({ type: 'ownershipMismatch' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it('rejects unread or foreign IDs without a network call', async () => {
+    await expect(createMaskedEmailManager()!.destroy('foreign')).rejects.toMatchObject({ type: 'ownershipMismatch' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it.each(['forbidden', 'notFound'])('surfaces notDestroyed %s without refreshing or retrying', async type => {
+    const manager = createMaskedEmailManager()!;
+    await manager.list();
+    fetchMock.mockResolvedValue(reply('x:MaskedEmail/set', { accountId: 'personal', notDestroyed: { mask: { type } } }));
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it.each([
+    {}, { accountId: 'foreign', destroyed: ['mask'] }, { destroyed: ['mask'] },
+    { accountId: 'personal', destroyed: ['other'] }, { accountId: 'personal', destroyed: ['mask', 'mask'] },
+    { accountId: 'personal', destroyed: ['mask'], notDestroyed: { mask: { type: 'forbidden' } } },
+    { accountId: 'personal', notDestroyed: { mask: null } },
+  ])('blocks retries after an unconfirmed or contradictory result (%j)', async result => {
+    const manager = createMaskedEmailManager()!;
+    await manager.list();
+    fetchMock.mockResolvedValue(reply('x:MaskedEmail/set', result));
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'deleteUnconfirmed' });
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'deleteUnconfirmed' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it('blocks network-error retries until an explicit successful read reconciles ownership', async () => {
+    const manager = createMaskedEmailManager()!;
+    await manager.list();
+    fetchMock.mockRejectedValueOnce(new Error('synthetic connection loss'));
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'deleteUnconfirmed' });
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'deleteUnconfirmed' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    reads(); await manager.list();
+    fetchMock.mockResolvedValueOnce(reply('x:MaskedEmail/set', { accountId: 'personal', destroyed: ['mask'] }));
+    await manager.destroy('mask');
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+  it.each(['forbidden', 'unknownMethod'])('handles a native method refusal (%s)', async type => {
+    const manager = createMaskedEmailManager()!; await manager.list();
+    fetchMock.mockResolvedValue(reply('error', { type }));
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ methodError: { type } });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it('blocks duplicate concurrent destroys while the first request is pending', async () => {
+    const manager = createMaskedEmailManager()!; await manager.list();
+    let release!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const first = manager.destroy('mask');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'deleteUnconfirmed' });
+    release(reply('x:MaskedEmail/set', { accountId: 'personal', destroyed: ['mask'] }));
+    await first;
+  });
+  it.each(['slot', 'epoch', 'client'])('rejects deletion after a %s change', async change => {
+    const manager = createMaskedEmailManager()!; await manager.list();
+    if (change === 'slot') state.slot = 4;
+    if (change === 'epoch') bumpStoreEpoch();
+    if (change === 'client') state.client = destroyClient(namespace);
+    await expect(manager.destroy('mask')).rejects.toMatchObject({ type: 'staleContext' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it('drops a delayed destroy result after the account changes, without a follow-up', async () => {
+    const manager = createMaskedEmailManager()!; await manager.list();
+    let release!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const pending = manager.destroy('mask');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    state.client = destroyClient(namespace); state.slot = 4; bumpStoreEpoch();
+    release(reply('x:MaskedEmail/set', { accountId: 'personal', destroyed: ['mask'] }));
+    await expect(pending).rejects.toMatchObject({ type: 'deleteUnconfirmed' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

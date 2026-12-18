@@ -105,6 +105,7 @@ beforeEach(() => {
   } as never);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -160,11 +161,12 @@ describe('onAfterEmailSend', () => {
   });
 
   it('waits out the undo window, and says nothing when the send is undone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const sent = vi.fn();
     emailHooks.onAfterEmailSend.register('test', sent);
     let sendAt = '';
     sendEmail.mockImplementation(async () => {
-      sendAt = new Date(Date.now() + 1500).toISOString();
+      sendAt = new Date(Date.now() + 30_000).toISOString();
       useEmailStore.setState({
         pendingUndoSend: { submissionId: 's3', emailId: 'e3', identityId: 'id-1', sendAt, isSmime: false },
       } as never);
@@ -179,21 +181,23 @@ describe('onAfterEmailSend', () => {
     act(() => { undoToast()!.action!.onClick(); });
     await waitFor(() => expect(cancelUndoSend).toHaveBeenCalled());
 
-    await act(() => new Promise((r) => setTimeout(r, 1800)));
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
     expect(sent).not.toHaveBeenCalled();
-  }, 15_000);
+  });
 
   it('reports a held send once the undo window is over', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const sent = vi.fn();
     emailHooks.onAfterEmailSend.register('test', sent);
     sendEmail.mockImplementation(async () => (
-      { scheduled: true, emailId: 'e4', emailSubmissionId: 's4', sendAt: new Date(Date.now() + 1000).toISOString() }
+      { scheduled: true, emailId: 'e4', emailSubmissionId: 's4', sendAt: new Date(Date.now() + 30_000).toISOString() }
     ));
 
     await sendFromComposer();
     expect(sent).not.toHaveBeenCalled();
 
-    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(sent).toHaveBeenCalledTimes(1);
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ emailId: 'e4', submissionId: 's4', scheduledFor: null }));
-  }, 15_000);
+  });
 });

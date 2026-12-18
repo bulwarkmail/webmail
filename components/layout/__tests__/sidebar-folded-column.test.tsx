@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Mailbox } from '@/lib/jmap/types';
 
@@ -49,7 +49,6 @@ describe('folded folder column (default layout)', () => {
   });
   afterEach(() => {
     cleanup();
-    vi.useRealTimers();
     useUIStore.setState({ sidebarCollapsed: false } as never);
   });
 
@@ -104,27 +103,6 @@ describe('folded folder column (default layout)', () => {
     fireEvent.click(screen.getByTestId('folded-all-folders'));
     fireEvent.pointerDown(screen.getByText('elsewhere'));
     expect(peek()).toBeNull();
-  });
-
-  // The hover shows the names beside the same items; the tree stays All
-  // folders' (sidebar-folded-rail-hover.test.tsx).
-  it('shows the names after the pointer rests on it, not at once, and not with hover opening off', () => {
-    vi.useFakeTimers();
-    const { container } = render(<Sidebar mailboxes={mailboxes} selectedMailbox="inbox" />);
-    const labels = () => container.firstElementChild!.hasAttribute('data-folder-rail-labels');
-    fireEvent.mouseEnter(container.firstElementChild!);
-    expect(labels()).toBe(false);
-    act(() => { vi.advanceTimersByTime(400); });
-    expect(labels()).toBe(true);
-    expect(peek()).toBeNull();
-    fireEvent.mouseLeave(container.firstElementChild!);
-    act(() => { vi.advanceTimersByTime(250); });
-    expect(labels()).toBe(false);
-
-    useSettingsStore.setState({ openOnHover: false } as never);
-    fireEvent.mouseEnter(container.firstElementChild!);
-    act(() => { vi.advanceTimersByTime(400); });
-    expect(labels()).toBe(false);
   });
 });
 

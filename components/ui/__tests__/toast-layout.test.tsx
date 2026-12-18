@@ -24,31 +24,17 @@ describe('toast layout', () => {
     vi.restoreAllMocks();
   });
 
-  it('stacks the newest toast at the bottom, at the end corner', () => {
+  it('stacks the newest toast at the bottom', () => {
     render(<Toasts />);
     act(() => { toast.info('First'); });
     act(() => { toast.info('Second'); });
     const container = toastContainer();
-    expect(container).toHaveClass('flex-col', 'end-5', 'max-sm:inset-x-3');
     expect(container).not.toHaveClass('flex-col-reverse');
-    expect(container.className).not.toMatch(/\bright-5\b/);
     const titles = Array.from(container.querySelectorAll('.toast-item p:first-child')).map((p) => p.textContent);
     expect(titles).toEqual(['First', 'Second']);
   });
 
   // Where it stands above docked boxes and beside panels: toast-placement.test.tsx.
-  it('starts in the bottom end corner, across the bottom on a phone', () => {
-    render(<Toasts />);
-    expect(toastContainer()).toHaveClass('bottom-5', 'end-5', 'max-sm:inset-x-3', 'max-sm:bottom-3');
-  });
-
-  it('names the close button and hides it on a phone', () => {
-    render(<Toasts />);
-    act(() => { toast.success('Saved'); });
-    const close = screen.getByRole('button', { name: 'close' });
-    expect(close).toHaveClass('max-sm:hidden');
-  });
-
   // #1599: in Russian "Send now" and "Undo send" took the whole width and
   // left the text a word per line. The buttons sit in a wrapping row with
   // the text, which keeps a minimum width, so long labels take the next line.

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useHandoffFiles } from '../use-handoff-files';
 import { handOffFiles, takeHandoff } from '@/lib/launch-handoff';
-import { mergeCalendarTexts, mergeVCardTexts } from '@/lib/file-drop/merge-imports';
+import { mergeCalendarTexts } from '@/lib/file-drop/merge-imports';
 
 // pim-p2-10: several .ics or .vcf dropped together go into one import list.
 
@@ -26,11 +26,6 @@ describe('merging calendars and cards', () => {
     expect(merged).toContain('SUMMARY:First');
     expect(merged).toContain('SUMMARY:Second');
     expect(merged.match(/VERSION:2.0/g)).toHaveLength(1);
-  });
-
-  it('puts the cards one after the other', () => {
-    const merged = mergeVCardTexts([vcf('Anna'), vcf('Ben')]);
-    expect(merged.match(/BEGIN:VCARD/g)).toHaveLength(2);
   });
 });
 

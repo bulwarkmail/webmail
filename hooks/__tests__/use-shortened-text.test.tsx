@@ -63,11 +63,6 @@ describe('useShortenedText', () => {
     expect(renderProbe(CANDIDATES)).toBe('Work/../Acme/Sales');
   });
 
-  it('falls back to the shortest candidate when none of them fit', () => {
-    stubMeasurement(40);
-    expect(renderProbe(CANDIDATES)).toBe('Work/.../Sales');
-  });
-
   it('draws a name that fits once, not again for each measurement', () => {
     stubMeasurement(230);
     let renders = 0;

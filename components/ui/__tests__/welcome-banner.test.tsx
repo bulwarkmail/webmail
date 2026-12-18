@@ -99,12 +99,6 @@ describe('WelcomeBanner once per device', () => {
     expect(screen.getByRole('complementary')).toBeInTheDocument();
   });
 
-  it('points at the bar on the left, not a sidebar menu', () => {
-    useSettingsStore.setState({ onboardingCompleted: false });
-    render(<WelcomeBanner />);
-    expect(screen.getByText(/^tip_sidebar_apps /)).toBeInTheDocument();
-  });
-
   it('names only the apps the policy keeps on (#1562)', () => {
     useSettingsStore.setState({ onboardingCompleted: false });
     usePolicyStore.setState({ policy: { ...DEFAULT_POLICY, features: { ...DEFAULT_POLICY.features, calendarEnabled: false } } });

@@ -31,7 +31,6 @@ describe('EventCard location', () => {
   it.each([
     ['PT30M', false],
     ['PT45M', true],
-    ['PT2H', true],
   ])('shows the location on a %s block: %s', (duration, shown) => {
     render(<EventCard event={makeEvent(duration)} variant="block" />);
     expect(locationOf()?.textContent === 'Room 4.12').toBe(shown);

@@ -18,13 +18,18 @@ function html(element: React.ReactElement) {
 
 const classes = (el: Element | null | undefined) => (el?.getAttribute('class') ?? '').split(/\s+/);
 
+// Each frame is thousands of elements: draw it once, the tests only read it.
+let shellPage: HTMLElement | undefined;
+let proPage: HTMLElement | undefined;
+const proSkeleton = () => (proPage ??= html(<ProSkeleton label="Loading" />));
+
 describe('AppShellSkeleton under the Pro interface', () => {
   const page = () =>
-    html(
+    (shellPage ??= html(
       <AppShellSkeleton surface="calendar" label="Loading" active="calendar">
         <div data-testid="calendar-body" />
       </AppShellSkeleton>,
-    );
+    ));
 
   it('draws the Pro frame next to the standard one, swapped by boot-pro-frame', () => {
     const container = page();
@@ -73,7 +78,7 @@ describe('AppShellSkeleton under the Pro interface', () => {
 
 describe('ProSkeleton', () => {
   it('is the Pro frame, or the login card for a signed-out visitor', () => {
-    const container = html(<ProSkeleton label="Loading" />);
+    const container = proSkeleton();
     const pro = container.querySelector('[data-boot-skeleton="pro"]');
     expect(classes(pro)).toContain('boot-out:hidden');
     expect(pro?.querySelector('[data-pro-shell]')).not.toBeNull();
@@ -81,7 +86,7 @@ describe('ProSkeleton', () => {
   });
 
   it('draws every page body in both panes on /pro, where the stored tabs decide', () => {
-    const container = html(<ProSkeleton label="Loading" />);
+    const container = proSkeleton();
     for (const pane of container.querySelectorAll('[data-sk-pro-pane]')) {
       const body = pane.children[1];
       expect([...body.children].map((b) => b.getAttribute('data-sk-pro-body'))).toEqual([
@@ -104,8 +109,7 @@ describe('the Pro CSS picks the stored tabs and pages', () => {
     style.id = 'pro-css';
     style.textContent = css;
     document.head.appendChild(style);
-    container = document.createElement('div');
-    container.innerHTML = renderToString(<ProSkeleton label="Loading" />);
+    container = proSkeleton();
     document.body.appendChild(container);
   });
   afterEach(() => {

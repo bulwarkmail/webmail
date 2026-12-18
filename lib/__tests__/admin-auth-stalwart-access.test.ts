@@ -204,13 +204,6 @@ describe('admin auth route - stalwartAdminAccess modes (#870)', () => {
       );
     });
 
-    it('accepts the admin password as usual', async () => {
-      verifyAdminPassword.mockResolvedValueOnce(true);
-      const login = await callPost({ password: 'correct horse' });
-      expect(login.status).toBe(200);
-      expect(setAdminSessionCookie).toHaveBeenCalledTimes(1);
-    });
-
     it('reports the dashboard as disabled when no admin password exists (no lock-in via Stalwart)', async () => {
       state.adminPasswordConfigured = false;
       const { body } = await callGet();

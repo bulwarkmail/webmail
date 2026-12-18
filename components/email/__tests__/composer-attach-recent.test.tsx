@@ -256,6 +256,11 @@ function client(overrides: Record<string, unknown> = {}) {
 
 const rows = () => screen.queryAllByTestId('composer-recent-file');
 
+/** Runs the composer's first focus, which waits a moment after it opens. */
+async function waitPastFirstFocus() {
+  await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+}
+
 async function openMenu() {
   fireEvent.click(screen.getByTestId('composer-attach-menu'));
   await act(async () => {});
@@ -263,6 +268,7 @@ async function openMenu() {
 
 describe('recent files in the Attach menu', () => {
   afterEach(() => {
+    vi.useRealTimers();
     window.bulwarkDesktop = undefined;
     useAuthStore.setState({ client: null });
     vi.clearAllMocks();
@@ -436,32 +442,35 @@ describe('recent files in the Attach menu', () => {
 
   // desktop-p3-12: a mail link with To filled put the caret in an empty To field.
   it('puts the caret in the body when a new message comes addressed, and in To when it does not', async () => {
+    vi.useFakeTimers();
     useAuthStore.setState({ client: client() as never });
     const addressed = { to: 'sam@example.org', cc: '', bcc: '', subject: 'Hello', body: 'Hi Sam', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', mode: 'compose' as const, draftId: null, plainTextMode: true };
     const first = render(<EmailComposer onClose={vi.fn()} initialData={addressed} />);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+    await waitPastFirstFocus();
     expect((document.activeElement as HTMLElement | null)?.tagName).toBe('TEXTAREA');
     expect((document.activeElement as HTMLTextAreaElement).selectionStart).toBe(0);
     first.unmount();
 
     render(<EmailComposer onClose={vi.fn()} initialData={{ ...addressed, to: '' }} />);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+    await waitPastFirstFocus();
     expect((document.activeElement as HTMLElement | null)?.tagName).toBe('INPUT');
   });
 
   // The To field takes the focus a moment after a new message opens; a click the user made
   // in the composer before that (Subject, Attach) keeps it.
   it('leaves the focus where the user put it before the first focus runs', async () => {
+    vi.useFakeTimers();
     useAuthStore.setState({ client: client() as never });
     render(<EmailComposer onClose={vi.fn()} />);
     const subject = screen.getByTestId('composer-subject');
     subject.focus();
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+    await waitPastFirstFocus();
     expect(document.activeElement).toBe(subject);
   });
 
   // A menu the composer opens (Attach, pickers) lives in a portal outside it; its focus counts too.
   it('leaves the focus in a menu outside the composer before the first focus runs', async () => {
+    vi.useFakeTimers();
     useAuthStore.setState({ client: client() as never });
     render(<EmailComposer onClose={vi.fn()} />);
     const menu = document.createElement('div');
@@ -470,7 +479,7 @@ describe('recent files in the Attach menu', () => {
     menu.appendChild(item);
     document.body.appendChild(menu);
     item.focus();
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+    await waitPastFirstFocus();
     expect(document.activeElement).toBe(item);
     menu.remove();
   });

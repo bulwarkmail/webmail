@@ -8,7 +8,7 @@ import type { FilesRoot } from '@/lib/desktop/types';
 import { FilesSyncEngine, type EngineTiming } from '../engine';
 import { namingFor } from '../names';
 import { parseRecord } from '../state';
-import { FakeDisk, str, text } from './helpers/fake-disk';
+import { FakeDisk } from './helpers/fake-disk';
 import { FakeServer, type FakeServerOptions } from './helpers/fake-server';
 
 const FAST: Partial<EngineTiming> = { localDelayMs: 0, remoteDelayMs: 0, pollMs: 1e9, rescanMs: 1e9, retryMs: [1e9], soonMs: 5, fetchWaitMs: 2000 };
@@ -694,6 +694,3 @@ describe('coverage', () => {
     expect(s.engine.items('a1')[id]).toBe('synced');
   });
 });
-
-void str;
-void text;

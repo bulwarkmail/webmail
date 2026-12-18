@@ -104,10 +104,27 @@ function rig(options: { drive?: boolean; wanted?: string[]; quota?: Record<strin
   return { host, disk, server, snapshot: () => published, controller: () => controller, folderOff, account };
 }
 
+// The engine's short delays, the quota gap and the 50 ms publish run on fake timers.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
 async function settle(host: FilesSyncHost): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  await host.engine.settled();
-  await new Promise((resolve) => setTimeout(resolve, 60));
+  await wait(10);
+  let done = false;
+  void host.engine.settled().then(() => {
+    done = true;
+  });
+  for (let i = 0; !done; i += 1) {
+    if (i > 10_000) throw new Error('the engine never settled');
+    await wait(1);
+  }
+  await wait(60);
 }
 
 describe('the host', () => {
@@ -211,12 +228,12 @@ describe('the host', () => {
       if (request) asked.push(request);
     });
     const kept = r.host.signOutGate('a1');
-    await expect.poll(() => asked.length).toBe(1);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
     expect(asked[0]).toMatchObject({ rootId: 'drive-a1', kind: 'drive', purpose: 'sign-out' });
     answerFlush(asked[0].id, false);
     expect(await kept).toBe(false);
     const gone = r.host.signOutGate('all');
-    await expect.poll(() => asked.length).toBe(2);
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
     answerFlush(asked[1].id, true);
     expect(await gone).toBe(true);
     // Another account's drive isn't asked about.
@@ -234,7 +251,7 @@ describe('the host', () => {
     await settle(r.host);
     r.disk.write('drive-a1', 'last minute.txt', 'up it goes');
     for (const listener of r.disk.flushListeners) listener({ requestId: 'q1', accounts: ['a1'] });
-    await expect.poll(() => r.disk.flushed).toEqual(['q1 working', 'q1']);
+    await vi.waitFor(() => expect(r.disk.flushed).toEqual(['q1 working', 'q1']));
     expect(r.server.content(r.server.find('last minute.txt')!.id)).toBe('up it goes');
     r.host.stop();
   });
@@ -301,7 +318,7 @@ describe('sign-out, wipe and refused logins', () => {
     noteCredentialsRejected('a1', false, 'refused');
     noteCredentialsRejected('a1', true, 'session');
     noteCredentialsRejected('a1', true, 'refused');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await wait(20);
     const disables = r.disk.driveCalls.filter((call) => call.call === 'disable');
     expect(disables.length).toBeGreaterThan(0);
     for (const call of disables) expect(call.args).toEqual(['a1', 'suspended']);
@@ -573,9 +590,9 @@ describe('storage and the drive in Explorer', () => {
     r.host.remoteChanged('a1');
     r.host.remoteChanged('a1');
     r.host.remoteChanged('a1');
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await wait(50);
     expect(r.server.quotaCalls).toBe(1);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await wait(400);
     expect(r.server.quotaCalls).toBe(2);
     expect(r.snapshot().quota).toMatchObject({ used: 2_000_000 });
     r.host.stop();

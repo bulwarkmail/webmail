@@ -146,12 +146,6 @@ describe('addSendersToRule', () => {
 });
 
 describe('collectSenders', () => {
-  it('keeps the display name and lower-cases the address', () => {
-    expect(collectSenders([from('Anna@Acme.com', 'Anna Schmidt')], own)).toEqual([
-      { email: 'anna@acme.com', name: 'Anna Schmidt' },
-    ]);
-  });
-
   it('leaves the name out when the message has none', () => {
     expect(collectSenders([from('anna@acme.com')], own)).toEqual([{ email: 'anna@acme.com' }]);
   });
@@ -315,12 +309,6 @@ describe('applyQuickRule', () => {
     const existing = [rule({ id: 'target', name: 'Newsletters', conditions: [{ field: 'from', comparator: 'address_is', value: ['anna@acme.com', 'bob@acme.com'] }] })];
     const outcome = applyQuickRule(existing, candidate('Anna@Acme.com'));
     expect(outcome).toEqual({ kind: 'covered', rule: existing[0] });
-  });
-
-  it('creates a new rule for a different folder', () => {
-    const existing = [rule({ id: 'target' })];
-    const outcome = applyQuickRule(existing, candidate('bob@acme.com', 'mb-other'));
-    expect(outcome.kind).toBe('created');
   });
 
   it('does not merge across condition kinds, multi-condition rules, disabled or external rules', () => {

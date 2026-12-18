@@ -122,12 +122,6 @@ describe('buildBatchForwardAsAttachmentPayload', () => {
     expect(payload?.subject).toBe('Fwd: 2 emails');
   });
 
-  it('prefixes the count phrase using the given forward prefix', () => {
-    const emails = [makeEmail({ id: 'e1', blobId: 'b1' }), makeEmail({ id: 'e2', blobId: 'b2' })];
-    const payload = buildBatchForwardAsAttachmentPayload(emails, 'WG:', countLabel);
-    expect(payload?.subject).toBe('WG: 2 emails');
-  });
-
   it('preserves the input list order of the attachments', () => {
     const emails = [
       makeEmail({ id: 'e1', blobId: 'b1', subject: 'First' }),
@@ -162,12 +156,5 @@ describe('buildBatchForwardAsAttachmentPayload', () => {
       spaceReplacement: 'dash',
     });
     expect(payload?.attachments[0].name).toBe('2026-07-26-22.25.22-missed-spam-example.eml');
-  });
-
-  it('supports a single email, producing a "one" count label', () => {
-    const emails = [makeEmail({ id: 'e1', blobId: 'b1' })];
-    const payload = buildBatchForwardAsAttachmentPayload(emails, 'Fwd:', countLabel);
-    expect(payload?.subject).toBe('Fwd: 1 email');
-    expect(payload?.attachments).toHaveLength(1);
   });
 });

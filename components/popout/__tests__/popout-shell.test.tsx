@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
@@ -129,33 +129,65 @@ describe('when another window signs everyone out', () => {
 });
 
 describe('when a login leaves the list', () => {
+  // Whether another tab still holds the login is a question with a short
+  // wait for its answer. The wait runs on fake time; the sealing and opening
+  // of the answer on real time, between the steps.
+  const fakeTimeouts = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const step = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const until = (check: () => void) => vi.waitFor(async () => {
+    await step(1);
+    check();
+  }, { timeout: 5000, interval: 2 });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('closes when no window holds it any more', async () => {
-    const main = openPopoutChannel(() => {})!;
+    let asked = false;
+    const main = openPopoutChannel((message) => { if (message.type === 'session-request') asked = true; })!;
     await mount('message');
+    fakeTimeouts();
     main.post({ type: 'account-removed', accountId: 'alice' });
-    await waitFor(() => expect(close).toHaveBeenCalled(), { timeout: 3000 });
+    await until(() => expect(asked).toBe(true));
+    expect(close).not.toHaveBeenCalled();
+    // Nobody answers.
+    await step(1000);
+    await until(() => expect(close).toHaveBeenCalled());
     main.close();
   });
 
   it('stays when another tab still holds it: a new tab dropped a login it could not restore', async () => {
+    let asked = false;
     const main = openPopoutChannel((message) => {
       if (message.type !== 'session-request') return;
+      asked = true;
       void sealFor(message.publicKey, { activeAccountId: 'alice', sessions: [{ accountId: 'alice' }] })
         .then((sealed) => main.post({ type: 'session-answer', requestId: message.requestId, sealed: sealed! }));
     })!;
     await mount('message');
+    const channels = FakeBroadcastChannel.open.size;
+    fakeTimeouts();
     main.post({ type: 'account-removed', accountId: 'alice' });
-    await settle(250);
+    // Asked, answered, and the question's channel closed again.
+    await until(() => {
+      expect(asked).toBe(true);
+      expect(FakeBroadcastChannel.open.size).toBe(channels);
+    });
+    await step(1000);
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByTestId('content')).toBeTruthy();
     main.close();
   });
 
   it('ignores another login', async () => {
-    const main = openPopoutChannel(() => {})!;
+    const heard: string[] = [];
+    const main = openPopoutChannel((message) => heard.push(message.type))!;
     await mount('message');
     main.post({ type: 'account-removed', accountId: 'bob' });
-    await settle(250);
+    await settle();
+    // Not even asked about.
+    expect(heard).not.toContain('session-request');
     expect(close).not.toHaveBeenCalled();
     main.close();
   });

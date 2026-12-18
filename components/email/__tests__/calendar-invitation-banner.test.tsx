@@ -1768,23 +1768,15 @@ describe('CalendarInvitationBanner', () => {
       },
     };
 
-    it('offers Forward on an invitation and starts the forward of the message', async () => {
-      mocks.clientMock.parseCalendarEvents.mockResolvedValue([invite]);
-      const onForward = vi.fn();
-      render(<CalendarInvitationBanner email={makeEmail({ id: 'email-fwd', from: [{ email: 'boss@example.com' }] })} onForward={onForward} />);
-      await waitFor(() => expect(screen.getByRole('heading', { name: 'Site visit' })).toBeInTheDocument());
-      fireEvent.click(screen.getByTestId('invitation-forward'));
-      expect(onForward).toHaveBeenCalledTimes(1);
-    });
-
     // The click event went along as the first argument, where the mail page's
     // forward reads an optional draft text.
-    it('starts the forward with no arguments', async () => {
+    it('offers Forward on an invitation and starts the forward of the message, with no arguments', async () => {
       mocks.clientMock.parseCalendarEvents.mockResolvedValue([invite]);
       const onForward = vi.fn();
       render(<CalendarInvitationBanner email={makeEmail({ id: 'email-fwd2', from: [{ email: 'boss@example.com' }] })} onForward={onForward} />);
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Site visit' })).toBeInTheDocument());
       fireEvent.click(screen.getByTestId('invitation-forward'));
+      expect(onForward).toHaveBeenCalledTimes(1);
       expect(onForward).toHaveBeenCalledWith();
     });
 

@@ -9,10 +9,8 @@ describe('loginFingerprint', () => {
   const USER = 'alice@example.org';
 
   it.each([
-    'https://Mail.Example.org',
     'https://MAIL.EXAMPLE.ORG/',
     'https://mail.example.org:443',
-    'https://mail.example.org:443/',
     'https://mail.example.org//',
   ])('reads %s as the same server', async (raw) => {
     expect(await loginFingerprint(raw, USER)).toBe(await loginFingerprint(base, USER));

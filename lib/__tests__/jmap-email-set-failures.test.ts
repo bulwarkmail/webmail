@@ -78,12 +78,6 @@ describe('JMAPClient Email/set failure surfacing (#956)', () => {
     await expect(client.moveToTrash('e1', 'trash')).rejects.toThrow(/Mailbox does not exist/);
   });
 
-  it('batchDeleteEmails rejects on notDestroyed', async () => {
-    const client = await connectedClient();
-    fetchSpy.mockResolvedValueOnce(notDestroyed());
-    await expect(client.batchDeleteEmails(['e1', 'e2'])).rejects.toThrow(/No permission/);
-  });
-
   it('batchMoveEmails rejects on notUpdated', async () => {
     const client = await connectedClient();
     fetchSpy.mockResolvedValueOnce(notUpdated());

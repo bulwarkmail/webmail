@@ -80,12 +80,6 @@ function setStorage(storage: Record<string, unknown>): void {
   Object.defineProperty(window.navigator, 'storage', { configurable: true, value: storage });
 }
 
-function setUserAgent(value: string): void {
-  Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value });
-}
-
-const realUserAgent = window.navigator.userAgent;
-
 beforeEach(() => {
   localStorage.clear();
   deleteKeyDatabase();
@@ -117,8 +111,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
   delete (window.navigator as { storage?: unknown }).storage;
   delete (window.navigator as { locks?: unknown }).locks;
-  setUserAgent(realUserAgent);
 });
+
+/**
+ * Runs `work` with timers and the clock on fake time, so a wait for a store that
+ * never answers (the unsent read's two seconds) passes at once. IndexedDB keeps
+ * its real setImmediate. Says how much fake time it took.
+ */
+async function onFakeTime(work: () => Promise<unknown>): Promise<number> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  const start = Date.now();
+  try {
+    let done = false;
+    const run = work().finally(() => { done = true; });
+    for (let i = 0; !done && i < 2_400; i += 1) await vi.advanceTimersByTimeAsync(50);
+    if (!done) throw new Error('still running after two minutes');
+    await run;
+    return Date.now() - start;
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 /** Opens an account in this tab, as the owner, the way the page does. */
 async function openAsOwner(account: string): Promise<FakeWorker> {
@@ -203,7 +216,7 @@ describe('a store the browser cleared', () => {
     await openAccountKey('acc');
     hadStore('acc');
     writeEnabled(['acc']);
-    await wipeAccount('acc');
+    await onFakeTime(() => wipeAccount('acc'));
     expect(localStorage.getItem('bulwark-store-opened')).toBeNull();
     FakeWorker.created = true;
     await openAsOwner('acc');
@@ -329,13 +342,6 @@ describe('the Safari hint', () => {
   it('nowhere else', () => {
     for (const ua of [MAC_CHROME, WIN_EDGE, ANDROID_WEBVIEW, FIREFOX, ELECTRON]) expect(safariMayDelete(ua, false)).toBe(false);
   });
-
-  it('reads the real browser by default', () => {
-    setUserAgent(MAC_SAFARI);
-    expect(safariMayDelete()).toBe(true);
-    setUserAgent(MAC_CHROME);
-    expect(safariMayDelete()).toBe(false);
-  });
 });
 
 describe('removing an account', () => {
@@ -365,7 +371,7 @@ describe('removing an account', () => {
     writeEnabled(['acc']);
     writeChoice('acc', { days: 30 });
 
-    await wipeAccount('acc');
+    await onFakeTime(() => wipeAccount('acc'));
 
     expect(removeEntry).toHaveBeenCalledWith('.bulwark-store', { recursive: true });
     await vi.waitFor(async () => expect(await getAccountRecord('acc')).toBeNull());
@@ -382,10 +388,8 @@ describe('removing an account', () => {
     consumeLost();
 
     // No worker here says it owns the store, and no other tab does either.
-    const started = Date.now();
-    await wipeAccount('acc');
+    expect(await onFakeTime(() => wipeAccount('acc'))).toBeLessThan(10_000);
 
-    expect(Date.now() - started).toBeLessThan(10_000);
     expect(removeEntry).toHaveBeenCalledWith('.bulwark-store', { recursive: true });
     expect(consumeLost()).toEqual(['Still waiting']);
   }, 30_000);

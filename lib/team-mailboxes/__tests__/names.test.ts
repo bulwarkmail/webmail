@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { NoteEntry } from '../note-format';
@@ -5,8 +6,6 @@ import type { TeamRef } from '../team';
 import {
   LOOKUP_MIN_GAP_MS,
   MAX_NAMES_BYTES,
-  PLUGIN_NAMES_KEY,
-  TEAM_NAMES_KEY,
   addToTeamNames,
   loadTeamNames,
   lookUpNames,
@@ -87,8 +86,6 @@ describe('the names list', () => {
   });
 
   it('reads the plugin\'s list and core\'s, core winning per id', () => {
-    expect(PLUGIN_NAMES_KEY).toBe('plugin.team-inbox');
-    expect(TEAM_NAMES_KEY).toBe('team');
     const names = namesFromEntries({
       'plugin.team-inbox': { v: 1, people: { cj: { n: 'Old Bob', e: 'bob@example.org' }, ck: { n: 'Carol', e: 'carol@example.org' } } },
       team: { v: 1, people: { cj: { n: 'Bob Baker', e: 'bob@example.org' } } },

@@ -11,13 +11,7 @@ function open() {
 }
 
 describe('SubAddressHelper', () => {
-  it('closes on Escape', () => {
-    const dialog = open();
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('keeps that Escape from what is around it, so the composer stays open', () => {
+  it('closes on Escape and keeps that Escape from what is around it, so the composer stays open', () => {
     const composerKey = vi.fn();
     render(
       <div onKeyDown={composerKey}>

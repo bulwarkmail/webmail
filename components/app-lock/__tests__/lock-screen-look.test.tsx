@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { LockScreen } from '../lock-screen';
+import GlobalError from '@/app/global-error';
 import { createVault, deleteVault } from '@/lib/app-lock/vault';
 import { useEmailStore } from '@/stores/email-store';
 import { useAccountStore } from '@/stores/account-store';
@@ -11,6 +13,11 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { AccountEntry } from '@/stores/account-store';
 
 vi.mock('@/hooks/use-config', () => ({ useConfig: () => ({ appName: 'Bulwark' }) }));
+// The vault's real PBKDF2 at a test's cost: the screen doesn't care how many rounds a PIN takes.
+vi.mock('@/lib/app-lock/crypto', async (original) => ({
+  ...(await original<typeof import('@/lib/app-lock/crypto')>()),
+  PBKDF2_ITERATIONS: 1_000,
+}));
 
 const helloState = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/app-lock/controller', async (original) => ({
@@ -99,8 +106,11 @@ describe('the lock screen in a window with no title bar', () => {
   });
 
   it('the crash page draws the band too: nothing marks a row there', () => {
-    const page = readFileSync(join(process.cwd(), 'app/global-error.tsx'), 'utf8');
-    expect(page).toMatch(/<body[^>]*>\s*\{\/\*[^*]*\*\/\}\s*<div aria-hidden="true" data-window-drag-band="" \/>/);
+    const html = renderToStaticMarkup(<GlobalError error={new Error('x')} reset={() => {}} />);
+    const band = new DOMParser().parseFromString(html, 'text/html').body.firstElementChild;
+    expect(band?.getAttribute('data-window-drag-band')).toBe('');
+    expect(band?.getAttribute('aria-hidden')).toBe('true');
+    expect(band?.children).toHaveLength(0);
   });
 });
 

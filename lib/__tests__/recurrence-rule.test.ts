@@ -3,14 +3,6 @@ import { createRecurrenceRule, sameRecurrenceRules } from '@/lib/recurrence-rule
 import type { CalendarNDay, CalendarRecurrenceRule } from '@/lib/jmap/types';
 
 describe('createRecurrenceRule (#805 — no default SKIP=OMIT)', () => {
-  it('does not emit rscale or skip (which serialise to RSCALE=GREGORIAN;SKIP=OMIT)', () => {
-    const rule = createRecurrenceRule('yearly');
-    expect('skip' in rule).toBe(false);
-    expect('rscale' in rule).toBe(false);
-    expect(rule.skip).toBeUndefined();
-    expect(rule.rscale).toBeUndefined();
-  });
-
   it('builds a clean Gregorian default rule', () => {
     expect(createRecurrenceRule('daily')).toEqual({
       '@type': 'RecurrenceRule',

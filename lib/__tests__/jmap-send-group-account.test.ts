@@ -223,14 +223,5 @@ describe('JMAPClient.sendEmail picks the account that owns the From identity (#1
       expect(again.destroyAccount).toBe('grp');
     });
 
-    it('sendEmail destroys the sent draft in the account named by draftAccountId', async () => {
-      const rec = mockServer();
-      await createClient({ me: 'carol@example.org', grp: 'team' }).sendEmail(
-        ['rcpt@example.net'], 'Subject', 'body', undefined, undefined, 'b', 'team@example.org', 'draft-7',
-        undefined, undefined, undefined, undefined, undefined, undefined, undefined, { draftAccountId: 'grp' },
-      );
-      expectAccount(rec, 'grp');
-      expect(rec.destroyAccount).toBe('grp');
-    });
   });
 });

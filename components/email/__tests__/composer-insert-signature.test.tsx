@@ -242,10 +242,10 @@ describe('Signature in the composer bar', () => {
     fireEvent.click(screen.getByTestId('composer-format-toggle'));
   }
 
-  it.each(messages.flatMap(message => [false, true].flatMap(signed =>
-    [1, 2].map(trips => ({ ...message, signed, trips })),
-  )))('keeps pasted headers in $mode after switching formats (round trips $trips, signed $signed, nested $nested)', async ({
-    mode, header, nested, signed, trips,
+  // Two round trips: the first is checked on its way, the second on top of it.
+  it.each(messages.flatMap(message => [false, true].map(signed => ({ ...message, signed }))))(
+    'keeps pasted headers in $mode after switching formats twice (signed $signed, nested $nested)', async ({
+    mode, header, nested, signed,
   }) => {
     useSettingsStore.setState({ signatureReplyForwardEnabled: signed });
     const onSend = vi.fn();
@@ -275,7 +275,7 @@ describe('Signature in the composer bar', () => {
         expect.soft(part.indexOf('Cheers, Me')).toBeLessThan(realHeader);
       }
     };
-    for (let i = 0; i < trips; i++) {
+    for (let i = 0; i < 2; i++) {
       switchFormat();
       check(document.querySelector('textarea')!.value);
       switchFormat();

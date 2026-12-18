@@ -120,13 +120,6 @@ describe('resolveBodyDropTarget - split active', () => {
     })).toEqual({ type: 'pane', pane: 'split', side: 'right' });
   });
 
-  it('emails can drop on either pane regardless of source', () => {
-    expect(resolveBodyDropTarget({ ...base, splitSide: 'right', xFrac: 0.25, kind: 'email' }))
-      .not.toBeNull();
-    expect(resolveBodyDropTarget({ ...base, splitSide: 'right', xFrac: 0.75, kind: 'email' }))
-      .not.toBeNull();
-  });
-
   it('folders behave like emails: droppable on either pane, and on edges when no split', () => {
     expect(resolveBodyDropTarget({ ...base, splitSide: 'right', xFrac: 0.25, kind: 'folder' }))
       .toEqual({ type: 'pane', pane: 'main', side: 'left' });

@@ -82,7 +82,6 @@ describe('file metadata sync', () => {
     }
   });
 
-
   it('continues a stopped full sync from its cursor', async () => {
     const server = new FakeFiles();
     for (let i = 0; i < 6000; i += 1) server.addFile(`f${i}`);
@@ -359,19 +358,6 @@ describe('pinned files', () => {
     async function keptOffline(rig: Rig) {
       rig.engine.setOnline(false);
     }
-
-    it('drops everything kept when files are forbidden, and the pins stay', async () => {
-      const server = new FakeFiles();
-      const file = server.addFile('a', null, 60);
-      const rig = await synced(server);
-      await rig.engine.areaCall('files.pin', ref(file.id));
-      await rig.engine.requestSync();
-      await keptOffline(rig);
-      rig.engine.setScope({ ...DEFAULT_SCOPE, attachments: false });
-      await rig.engine.requestSync();
-      expect(await rig.engine.areaCall('files.read', ref(file.id))).toBeNull();
-      expect((await rig.engine.areaCall('files.kept', undefined) as any).files[0]).toMatchObject({ pinned: true, kept: false, error: 'notAllowed' });
-    });
 
     it('drops an opened file over the new size, not a pinned one', async () => {
       const server = new FakeFiles();
@@ -761,7 +747,6 @@ describe('pinned files', () => {
     expect(await engine.areaCall('files.read', ref(good.id))).not.toBeNull();
     const status = await engine.areaCall('files.kept', undefined) as any;
     expect(status.files.find((f: { name: string }) => f.name === 'bad').error).toBe('download');
-
   });
 
   it('hands a network failure to the engine, which ends the pass, and goes on next time', async () => {

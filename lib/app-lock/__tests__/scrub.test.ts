@@ -9,6 +9,9 @@ import { importLockKey } from '../crypto';
 import { APP_LOCK_HOLDER, writeAppLockFile } from '../state';
 import { installFakeLocks } from './fake-locks';
 
+// PBKDF2 at the app's 600,000 rounds takes seconds per PIN; vault.test.ts checks that count.
+vi.mock('../crypto', async (original) => ({ ...(await original<typeof import('../crypto')>()), PBKDF2_ITERATIONS: 1_000 }));
+
 const PIN = 'correct-pin';
 
 type Modules = {
