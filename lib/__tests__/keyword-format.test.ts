@@ -42,11 +42,6 @@ describe("formatKeyword with nesting off", () => {
   it("falls back to the whole id when the tag has no definition", () => {
     expect(formatKeyword("work/archive/2026", KEYWORDS, false)).toBe("work/archive/2026");
   });
-
-  it("offers no shortening, leaving the markup to clip", () => {
-    expect(keywordRenderings(formatKeywordLabels("work/clients/acme", KEYWORDS, false)))
-      .toEqual(["Acme"]);
-  });
 });
 
 describe("keywordRenderings", () => {

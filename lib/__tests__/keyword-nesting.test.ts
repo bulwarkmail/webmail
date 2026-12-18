@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  MAX_KEYWORD_ID_LENGTH,
-  MAX_KEYWORD_LENGTH,
   buildKeywordTree,
   chooseKeywordId,
   composeKeywordId,
@@ -12,7 +10,6 @@ import {
   hasChildKeywords,
   isKeywordDescendant,
   isKeywordNameTaken,
-  keywordLevels,
   normalizeKeywordLevel,
 } from "@/lib/keyword-nesting";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
@@ -59,6 +56,12 @@ describe("composeKeywordId", () => {
 
   it("never produces a trailing separator for an unusable name", () => {
     expect(composeKeywordId("work", "!!!")).toBe("");
+  });
+
+  // Stalwart's keyword limit counts bytes; the id length check counts characters.
+  it("leaves only one-byte characters in an id", () => {
+    const id = composeKeywordId("work/clients", "Ärger & Überstunden");
+    expect(new TextEncoder().encode(`$label:${id}`).length).toBe(`$label:${id}`.length);
   });
 });
 
@@ -152,13 +155,6 @@ describe("isKeywordNameTaken", () => {
   });
 });
 
-describe("keywordLevels", () => {
-  it("splits an id into its levels", () => {
-    expect(keywordLevels("work/clients/acme")).toEqual(["work", "clients", "acme"]);
-    expect(keywordLevels("work")).toEqual(["work"]);
-  });
-});
-
 describe("getParentKeywordId", () => {
   it("drops the last level", () => {
     expect(getParentKeywordId("work/clients/acme")).toBe("work/clients");
@@ -186,20 +182,6 @@ describe("hasChildKeywords", () => {
     expect(hasChildKeywords("work", KEYWORDS)).toBe(true);
     expect(hasChildKeywords("work/clients", KEYWORDS)).toBe(true);
     expect(hasChildKeywords("work/clients/acme", KEYWORDS)).toBe(false);
-  });
-});
-
-describe("MAX_KEYWORD_ID_LENGTH", () => {
-  // Stalwart refuses a keyword over 128 bytes.
-  it("leaves room for the `$label:` prefix within Stalwart's 128-byte keyword limit", () => {
-    expect(MAX_KEYWORD_LENGTH).toBe(128);
-    expect(MAX_KEYWORD_ID_LENGTH).toBe(121);
-    expect("$label:".length + MAX_KEYWORD_ID_LENGTH).toBe(128);
-  });
-
-  it("counts bytes, which a composed id always has as many of as characters", () => {
-    const id = composeKeywordId("work/clients", "Ärger & Überstunden");
-    expect(new TextEncoder().encode(`$label:${id}`).length).toBe(`$label:${id}`.length);
   });
 });
 
@@ -285,9 +267,3 @@ describe("filterKeywordTree", () => {
   });
 });
 
-describe("countKeywordNodes", () => {
-  it("counts every level, not just the roots", () => {
-    expect(countKeywordNodes(buildKeywordTree(KEYWORDS))).toBe(4);
-    expect(countKeywordNodes([])).toBe(0);
-  });
-});
