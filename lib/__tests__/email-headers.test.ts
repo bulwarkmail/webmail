@@ -227,6 +227,25 @@ describe('extractListHeaders', () => {
     expect(result.listId).toBe('My Newsletter <list.example.com>');
   });
 
+  it('prefers confirmed email over opening a one-click POST endpoint with GET', () => {
+    const result = extractListHeaders({
+      'list-unsubscribe': '<https://example.com/unsub>, <mailto:leave@example.com>',
+      'list-unsubscribe-post': [' List-Unsubscribe=One-Click '],
+    });
+    expect(result.listUnsubscribe?.preferred).toBe('mailto');
+  });
+
+  it.each([
+    ['<https://example.com/unsub>', 'List-Unsubscribe=One-Click'],
+    ['<https://example.com/unsub>, <mailto:a@example.com,b@example.com>', 'List-Unsubscribe=One-Click'],
+    ['<https://example.com/unsub>, <mailto:leave@example.com>', 'unknown'],
+  ])('keeps the web link for %s with %s', (urls, post) => {
+    expect(extractListHeaders({
+      'List-Unsubscribe': urls,
+      'List-Unsubscribe-Post': post,
+    }).listUnsubscribe?.preferred).toBe('http');
+  });
+
   it('extracts List-Unsubscribe with both HTTP and mailto', () => {
     const result = extractListHeaders({
       'List-Unsubscribe': '<https://example.com/unsub>, <mailto:unsub@example.com>',
