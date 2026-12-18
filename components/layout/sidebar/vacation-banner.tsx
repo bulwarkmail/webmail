@@ -38,12 +38,18 @@ export function VacationBanner() {
   const turnOff = async () => {
     if (!client || turningOff) return;
     setTurningOff(true);
-    const { forward } = useVacationStore.getState();
+    const accountId = managedAccountId ?? undefined;
     try {
+      // From what the server has: the store may hold less (an account
+      // switched back to keeps only what this banner shows) or a reply
+      // changed elsewhere since, and the save writes forwarding with the
+      // period it holds.
+      await useVacationStore.getState().fetchVacationResponse(client, accountId);
+      const { forward } = useVacationStore.getState();
       await useVacationStore.getState().updateVacationResponse(client, {
         isEnabled: false,
         ...(forward?.enabled ? { forward: { enabled: false, to: forward.to, keepCopy: forward.keepCopy } } : {}),
-      }, managedAccountId ?? undefined);
+      }, accountId);
     } catch (error) {
       toast.error(tNotifications(error instanceof VacationFiltersError ? 'vacation_filters_save_failed' : 'vacation_save_failed'));
     } finally {

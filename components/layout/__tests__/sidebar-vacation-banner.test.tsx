@@ -31,6 +31,7 @@ const { Sidebar } = await import('../sidebar');
 const { VacationFiltersError, useVacationStore } = await import('@/stores/vacation-store');
 const { buildSettingsPath } = await import('@/lib/deep-links');
 const { useAuthStore } = await import('@/stores/auth-store');
+const { clearAllStores, restoreAccount, snapshotAccount } = await import('@/lib/account-state-manager');
 // The sidebar loads the banner itself once the client can answer out of
 // office: loaded ahead here, it is on screen within a tick.
 await import('../sidebar/vacation-banner');
@@ -126,6 +127,60 @@ describe('vacation banner', () => {
     expect(server.active()).toBe('filters');
     expect(parseScript(written).vacationForward).toMatchObject({ enabled: false, to: 'kollege@example.com', keepCopy: false });
     expect(useVacationStore.getState()).toMatchObject({ isEnabled: false, forward: { enabled: false, to: 'kollege@example.com' } });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  /** Away to another account and back: the stores come back from what was kept of them. */
+  function switchAwayAndBack(client: unknown) {
+    snapshotAccount('b');
+    clearAllStores();
+    expect(restoreAccount('b', client as never)).toBe(true);
+  }
+
+  // Switching back kept only the switch, and the banner said out of office
+  // was on whatever its period.
+  it('goes by the period also after switching back to the account', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-16T15:59:00Z'), shouldAdvanceTime: true });
+    const server = mockStalwartAccount('b', [
+      { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: true },
+    ], EXTENSIONS, { vacation: { fromDate: FROM, toDate: UNTIL, subject: 'Abwesend', textBody: 'Ich bin nicht da.' } });
+    useAuthStore.setState({ client: canAnswer(server.client) as never });
+    useVacationStore.setState({ isSupported: true });
+    await useVacationStore.getState().fetchVacationResponse(server.client as never);
+    switchAwayAndBack(server.client);
+
+    render(<Sidebar mailboxes={[]} />);
+    expect(await screen.findByRole('button', { name: 'vacation_turn_off' })).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(screen.queryByRole('button', { name: 'vacation_turn_off' })).toBeNull();
+  });
+
+  // Turned off from what the store held, forwarding the server had ran on:
+  // after switching back without an end at all, as the store had no period.
+  it('turns off what the server has: forwarding set up elsewhere since, after switching back to the account', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-10T08:00:00Z'), shouldAdvanceTime: true });
+    const server = mockStalwartAccount('b', [
+      { name: 'filters', content: generateScript([], undefined, { extensions: EXTENSIONS, includeVacation: true }), isActive: true },
+      { name: 'vacation', content: STALWART_VACATION_SCRIPT, isActive: false },
+    ], EXTENSIONS, { vacation: { fromDate: FROM, toDate: UNTIL, subject: 'Abwesend', textBody: 'Ich bin nicht da.' } });
+    useAuthStore.setState({ client: canAnswer(server.client) as never });
+    useVacationStore.setState({ isSupported: true });
+    await useVacationStore.getState().fetchVacationResponse(server.client as never);
+    expect(useVacationStore.getState().isEnabled).toBe(true);
+    expect(useVacationStore.getState().forward?.enabled ?? false).toBe(false);
+    switchAwayAndBack(server.client);
+    // Meanwhile on another device: forwarding to a deputy for the period.
+    const elsewhere = { enabled: true, to: 'vertretung@example.com', keepCopy: true, activeFrom: FROM, activeUntil: UNTIL };
+    server.put('filters', generateScript([], undefined, { extensions: EXTENSIONS, includeVacation: true, vacationForward: elsewhere }));
+
+    render(<Sidebar mailboxes={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'vacation_turn_off' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'vacation_turn_off' })).toBeNull());
+
+    expect(server.client.setVacationResponse).toHaveBeenLastCalledWith({ isEnabled: false }, undefined);
+    const written = server.content('filters');
+    expect(written).not.toContain('redirect');
+    expect(parseScript(written).vacationForward).toMatchObject({ ...elsewhere, enabled: false });
     expect(toast.error).not.toHaveBeenCalled();
   });
 });
