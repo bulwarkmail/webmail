@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { iconForName, MoreVertical, Puzzle, Shield, Settings } from "@/components/icons";
+import { MoreVertical, Puzzle, Shield, Settings } from "@/components/icons";
+import { NamedIcon } from "@/components/icons/use-named-icon";
 import { ContextMenu, ContextMenuItem } from "@/components/ui/context-menu";
 import type { UseContextMenuReturn } from "@/hooks/use-context-menu";
 import { Link } from "@/i18n/navigation";
@@ -160,7 +161,6 @@ export function renderPhoneTabBar({
       {/* Plugin pages, after the built-in apps */}
       {pluginPages.filter((page) => onBar(`page:${page.pluginId}/${page.id}`)).map((page) => {
         const isActive = !activeAppId && isPluginPageActive(pathname, page);
-        const PageIcon = iconForName(page.icon) ?? Puzzle;
         return (
           <Link
             prefetch={prefetchLinks}
@@ -183,7 +183,7 @@ export function renderPhoneTabBar({
               "relative",
               mountainView && isActive && "min-w-14 rounded-full bg-primary/15 px-4 py-[3px]"
             )}>
-              <PageIcon className="w-5 h-5" />
+              <NamedIcon name={page.icon} fallback={Puzzle} className="w-5 h-5" />
               {pageBadgeShown(page) && (unreadCountStyle === 'dot' ? (
                 <span aria-hidden="true" data-testid="rail-page-dot" className="absolute -top-0.5 -end-1 w-2.5 h-2.5 rounded-full bg-red-500" />
               ) : (

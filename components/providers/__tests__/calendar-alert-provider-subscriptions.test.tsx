@@ -11,7 +11,7 @@ vi.mock('@/components/calendar/missed-reminders-dialog', () => ({ MissedReminder
 vi.mock('@/components/ui/toast', () => ({ ToastContainer: () => null }));
 vi.mock('@/components/ui/live-regions', () => ({ LiveRegions: () => null }));
 
-const { CalendarAlertProvider } = await import('../calendar-alert-provider');
+const { CalendarAlertsRunner } = await import('../calendar-alerts-runner');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useCalendarStore } = await import('@/stores/calendar-store');
 
@@ -37,7 +37,7 @@ afterEach(() => {
 
 describe('iCal subscriptions on any page (#716)', () => {
   it('are checked when the app loads and again every five minutes', () => {
-    render(<CalendarAlertProvider><p>Inbox</p></CalendarAlertProvider>);
+    render(<CalendarAlertsRunner />);
     expect(refreshAllSubscriptions).toHaveBeenCalledTimes(1);
     expect(refreshAllSubscriptions).toHaveBeenCalledWith(client);
 
@@ -47,7 +47,7 @@ describe('iCal subscriptions on any page (#716)', () => {
 
   it('are left alone without subscriptions', () => {
     useCalendarStore.setState({ icalSubscriptions: [] } as never);
-    render(<CalendarAlertProvider><p>Inbox</p></CalendarAlertProvider>);
+    render(<CalendarAlertsRunner />);
     act(() => { vi.advanceTimersByTime(5 * 60 * 1000); });
     expect(refreshAllSubscriptions).not.toHaveBeenCalled();
   });

@@ -96,7 +96,12 @@ export type AppLockMessage =
   | { type: 'main-pong' }
   | { type: 'focus-main' };
 
+export const APP_LOCK_SIGNAL_EVENT = 'bulwark-app-lock-signal';
+
 export function postAppLockMessage(message: AppLockMessage): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<AppLockMessage>(APP_LOCK_SIGNAL_EVENT, { detail: message }));
+  }
   if (typeof BroadcastChannel === 'undefined') return;
   try {
     const channel = new BroadcastChannel(APP_LOCK_CHANNEL);

@@ -2,7 +2,7 @@ import { isValidEmail } from "@/lib/validation";
 import { escapeHtml } from "@/lib/html-escape";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { htmlToPlainText } from "@/lib/html-to-text";
-import { hasMeaningfulHtmlBody } from "@/lib/signature-utils";
+import { hasMeaningfulHtmlBody } from "@/lib/meaningful-html";
 import { isPlainQuoteLine } from "@/lib/compose/plain-quote";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { Ellipsis, Lock, TriangleAlert } from "@/components/icons";

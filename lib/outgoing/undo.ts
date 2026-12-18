@@ -1,5 +1,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { answerFor, call, jmapErrorType, resultOf } from '@/lib/jmap/core';
+import { call } from '@/lib/jmap/core/batch';
+import { answerFor, resultOf } from '@/lib/jmap/core/calls';
+import { jmapErrorType } from '@/lib/jmap/core/errors';
 import { SendCancelledCleanupError, cancelFailureToast } from '@/lib/send-failure-message';
 import { pauseHeldSend, takeHeldSend } from './held-registry';
 

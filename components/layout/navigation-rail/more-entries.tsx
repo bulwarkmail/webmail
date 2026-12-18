@@ -3,7 +3,8 @@
 import { type SidebarAppBadgeView } from "@/components/layout/sidebar-app-badge";
 import { type MoreEntry, type RailItemId, type NavItem } from "@/components/layout/navigation-rail/rail-items";
 import { leaveWhenAllowed } from "@/lib/leave-guard";
-import { iconForName, Puzzle, Plus } from "@/components/icons";
+import { Puzzle, Plus } from "@/components/icons";
+import { NamedIcon } from "@/components/icons/use-named-icon";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { SidebarAppIcon } from "@/components/layout/sidebar-app-icon";
 import { type RegisteredPage } from "@/lib/plugin-sandbox/pages";
@@ -85,7 +86,7 @@ export function moreMenuEntries({
     if (onRail(`page:${page.pluginId}/${page.id}`)) continue;
     moreEntries.push({
       key: `page:${page.pluginId}/${page.id}`,
-      icon: iconForName(page.icon) ?? Puzzle,
+      icon: ({ className }) => <NamedIcon name={page.icon} fallback={Puzzle} className={className} />,
       label: page.title,
       badge: pageBadgeShown(page) ? menuCount(page.badge!) : undefined,
       counted: pageBadgeShown(page),

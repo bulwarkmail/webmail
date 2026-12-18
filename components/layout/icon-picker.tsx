@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { iconForName, loadAllIconNames, POPULAR_ICON_NAMES, toStoredIconName, toTablerName } from '@/components/icons';
+import { iconForName, loadAllIconNames, POPULAR_ICON_NAMES, toStoredIconName, toTablerName } from '@/components/icons/named';
 import { Search, X } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import { Input } from '@/components/ui/input';

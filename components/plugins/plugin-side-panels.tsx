@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { useTranslations } from 'next-intl';
-import { iconForName, Puzzle, X, type AppIcon } from '@/components/icons';
+import { Puzzle, X, type AppIcon } from '@/components/icons';
+import { lazyNamedIconComponent } from '@/components/icons/use-named-icon';
 import { usePersistedState, widthFormat } from '@/hooks/use-persisted-state';
 import { usePluginSlotOffers } from '@/hooks/use-plugin-slot-offers';
 import { useCloseBesideControls } from '@/hooks/use-close-beside-controls';
@@ -63,7 +64,7 @@ export function useSidePanelWidth() {
 export interface SidePanelEntry {
   pluginId: string;
   title: string;
-  Icon: AppIcon;
+  Icon: AppIcon | ComponentType<{ className?: string }>;
   fill: boolean;
   /** Whether the rail shows its button (api.ui.setSidePanel's `rail`). */
   inRail: boolean;
@@ -92,7 +93,7 @@ export function usePluginSidePanelEntries(): SidePanelEntry[] {
       return {
         pluginId: offer.pluginId,
         title: look?.title || displayNameById(offer.pluginId) || offer.pluginId,
-        Icon: iconForName(look?.icon) ?? Puzzle,
+        Icon: lazyNamedIconComponent(look?.icon, Puzzle),
         fill: !!offer.fill,
         inRail: look?.rail !== false,
       };

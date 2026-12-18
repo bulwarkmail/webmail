@@ -6,6 +6,7 @@ import { buildMobileHandoffUrl, signedInLoginAction } from "@/lib/auth/mobile-ha
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { endSignInHold } from "@/lib/sign-in-hold";
+import { expectMailContent, isMailPath } from "@/lib/plugin-sandbox/start-gate";
 import { toRouterPath } from "@/lib/browser-navigation";
 import { takeRedirectAfterLogin } from "@/lib/auth/parked-sign-in";
 import type { LoginShell } from "./use-login-shell";
@@ -77,14 +78,17 @@ export function useLoginSignedIn(page: LoginShell & LoginTarget & LoginHandoff &
         return;
       }
       if (match.id !== useAuthStore.getState().activeAccountId) void useAuthStore.getState().switchAccount(match.id);
+      expectMailContent();
       endSignInHold();
       router.push('/');
       return;
     }
     if (action === "mailbox") {
       // The page is about to go: nothing the app behind it needs waits now.
+      const dest = toRouterPath(takeRedirectAfterLogin('/'));
+      if (isMailPath(dest)) expectMailContent();
       endSignInHold();
-      router.push(toRouterPath(takeRedirectAfterLogin('/')));
+      router.push(dest);
     }
   }, [isAuthenticated, router, isAddAccountMode, isMobileHandoff, offerMobileHandoff, loginHint, mobileHandoffPayloadRef]);
 

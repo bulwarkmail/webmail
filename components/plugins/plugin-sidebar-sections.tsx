@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, iconForName } from '@/components/icons';
+import { ChevronDown, ChevronRight } from '@/components/icons';
+import { NamedIcon } from '@/components/icons/use-named-icon';
 import { actionIcon } from '@/components/plugins/plugin-actions';
 import { get as getActivePlugin, offersForSlot, subscribe } from '@/lib/plugin-sandbox/registry';
 import { sectionTitle, subscribeSectionTitles } from '@/lib/plugin-sandbox/section-titles';
@@ -149,15 +150,14 @@ function PluginDataSidebarSection({ section }: { section: DrawnSidebarSection })
       ) : rowGroups(section.rows).map((group, gi) => (
         <SidebarRowGroup key={gi} heading={group.heading}>
           {group.rows.map((row) => {
-            const Icon = row.icon ? iconForName(row.icon) : undefined;
             const dot = row.calendarId !== undefined || row.color !== undefined;
             return (
               <div role="listitem" key={row.id}>
                 <SidebarRow
                   icon={dot
                     ? <CalendarDot calendarId={row.calendarId} color={row.color} />
-                    : Icon
-                    ? <Icon aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
+                    : row.icon
+                    ? <NamedIcon name={row.icon} aria-hidden className={row.tone && row.tone !== 'neutral' ? cn('w-4 h-4 flex-shrink-0', TONE_TEXT_CLASS[row.tone]) : getIconClass(false, false, colorful)} />
                     : null}
                   label={row.label}
                   title={row.title}

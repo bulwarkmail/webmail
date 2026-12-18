@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { iconForName } from '@/components/icons';
+import { useNamedIcon } from '@/components/icons/use-named-icon';
 import type { ResolvedSidebarApp } from '@/lib/sidebar-apps';
 import { cn } from '@/lib/cn';
 
@@ -12,7 +12,9 @@ import { cn } from '@/lib/cn';
 export function SidebarAppIcon({ app, className }: { app: ResolvedSidebarApp; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = app.managed ? app.iconUrl : undefined;
-  if (src && failed !== src) {
+  const showImage = Boolean(src && failed !== src);
+  const Icon = useNamedIcon(showImage ? undefined : app.icon);
+  if (showImage && src) {
     return (
       <img
         src={src}
@@ -24,6 +26,5 @@ export function SidebarAppIcon({ app, className }: { app: ResolvedSidebarApp; cl
       />
     );
   }
-  const Icon = iconForName(app.icon);
   return Icon ? <Icon className={className} /> : null;
 }

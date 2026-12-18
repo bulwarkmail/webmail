@@ -2,17 +2,76 @@
 
 import { Activity, use, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { LockScreen } from "./lock-screen";
-import { appLockHold, bootAppLock, classicalSealNoticeShown, getAppLockPhase, recheckAppLockSetup, startAppLock, subscribeAppLockPhase, takeClassicalSealNotice, takeDraftsSavedNotice, type AppLockPhase } from "@/lib/app-lock/controller";
+import dynamic from "next/dynamic";
+import type { AppLockPhase } from "@/lib/app-lock/controller";
+import {
+  APP_LOCK_CHANNEL,
+  APP_LOCK_KEY,
+  APP_LOCK_SIGNAL_EVENT,
+  headScriptFoundNoVault,
+  readAppLockFile,
+  type AppLockMessage,
+} from "@/lib/app-lock/state";
+import { appLockRequired } from "@/lib/app-lock/policy";
+import { isDesktopApp } from "@/lib/desktop/bridge";
 import { IS_LITE } from "@/lib/lite";
 import { useAccountStore } from "@/stores/account-store";
 import { toast } from "@/stores/toast-store";
 import { useTranslations } from "next-intl";
 
+type AppLockController = typeof import("@/lib/app-lock/controller");
+
+const LockScreen = dynamic(() => import("./lock-screen").then((m) => m.LockScreen), { ssr: false });
+
+let loadedController: AppLockController | null = null;
+let loadingController: Promise<AppLockController> | null = null;
+const pendingSubscriptions = new Map<() => void, (() => void) | undefined>();
+
+function loadController(): Promise<AppLockController> {
+  if (loadedController) return Promise.resolve(loadedController);
+  if (!loadingController) {
+    loadingController = import("@/lib/app-lock/controller").then((mod) => {
+      loadedController = mod;
+      for (const [listener, existing] of pendingSubscriptions) {
+        if (!existing) {
+          pendingSubscriptions.set(listener, mod.subscribeAppLockPhase(listener));
+          listener();
+        }
+      }
+      return mod;
+    });
+  }
+  return loadingController;
+}
+
+function canSkipController(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    !readAppLockFile().on &&
+    headScriptFoundNoVault() &&
+    !appLockRequired() &&
+    !isDesktopApp()
+  );
+}
+
 const serverPhase = (): AppLockPhase => "open";
 const neverChanges = () => () => {};
 const onClient = () => true;
 const inServerMarkup = () => false;
+
+function getPhaseSnapshot(): AppLockPhase {
+  return loadedController ? loadedController.getAppLockPhase() : "open";
+}
+
+function subscribePhase(listener: () => void): () => void {
+  if (loadedController) return loadedController.subscribeAppLockPhase(listener);
+  pendingSubscriptions.set(listener, undefined);
+  return () => {
+    const unsub = pendingSubscriptions.get(listener);
+    pendingSubscriptions.delete(listener);
+    unsub?.();
+  };
+}
 
 /**
  * The app below the gate. While the lock holds, the first render suspends, and that keeps
@@ -24,14 +83,22 @@ const inServerMarkup = () => false;
  * the lock screen from showing too. A hold that comes that late takes the app away instead.
  */
 function Held({ children }: { children: React.ReactNode }) {
-  const phase = useSyncExternalStore(subscribeAppLockPhase, getAppLockPhase, serverPhase);
+  const phase = useSyncExternalStore(subscribePhase, getPhaseSnapshot, serverPhase);
   const hydrated = useSyncExternalStore(neverChanges, onClient, inServerMarkup);
   if (typeof window !== "undefined") {
-    bootAppLock();
-    const hold = appLockHold();
-    if (hold) {
-      if (!hydrated) use(hold);
-      return null;
+    if (!loadedController) {
+      if (!canSkipController()) {
+        const modPromise = loadController();
+        if (!hydrated) use(modPromise);
+        return null;
+      }
+    } else {
+      loadedController.bootAppLock();
+      const hold = loadedController.appLockHold();
+      if (hold) {
+        if (!hydrated) use(hold);
+        return null;
+      }
     }
   }
   return phase === "locked-stay" ? null : children;
@@ -65,28 +132,74 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
 
 /** The lock's life in this tab, and its screen. Hydrates with the page's shell, whatever Held does. */
 function LockLayer() {
-  const phase = useSyncExternalStore(subscribeAppLockPhase, getAppLockPhase, serverPhase);
+  const phase = useSyncExternalStore(subscribePhase, getPhaseSnapshot, serverPhase);
   const t = useTranslations("appLock");
   const tSealing = useTranslations("appLockSealing");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    return startAppLock();
+    let cancelled = false;
+    let stopController: (() => void) | undefined;
+    let stopAccounts: (() => void) | undefined;
+
+    const activate = () => {
+      void loadController().then((mod) => {
+        if (cancelled || stopController) return;
+        stopController = mod.startAppLock();
+        mod.recheckAppLockSetup();
+        stopAccounts = useAccountStore.subscribe(mod.recheckAppLockSetup);
+      });
+    };
+
+    if (loadedController || !canSkipController()) {
+      activate();
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if ((e.key === null || e.key === APP_LOCK_KEY) && readAppLockFile().on) activate();
+    };
+    const onSignal = (e: Event) => {
+      const msg = (e as CustomEvent<AppLockMessage>).detail;
+      if (msg?.type === "enabled" || msg?.type === "lock" || readAppLockFile().on) activate();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener(APP_LOCK_SIGNAL_EVENT, onSignal);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel(APP_LOCK_CHANNEL);
+        channel.onmessage = (e: MessageEvent<AppLockMessage>) => {
+          if (e.data?.type === "enabled" || e.data?.type === "lock" || readAppLockFile().on) activate();
+        };
+      } catch {
+        // Storage event still covers cross-tab lock changes.
+      }
+    }
+
+    const stopWatchAccounts = useAccountStore.subscribe(() => {
+      if (appLockRequired() || readAppLockFile().on) activate();
+    });
+
+    return () => {
+      cancelled = true;
+      stopController?.();
+      stopAccounts?.();
+      stopWatchAccounts();
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(APP_LOCK_SIGNAL_EVENT, onSignal);
+      channel?.close();
+    };
   }, []);
 
-  // Signing in while an organisation requires the lock: it's due now.
   useEffect(() => {
-    recheckAppLockSetup();
-    return useAccountStore.subscribe(recheckAppLockSetup);
-  }, []);
-
-  useEffect(() => {
-    if (phase === "open" && takeDraftsSavedNotice()) toast.info(t("draft_saved_notice"));
+    if (!loadedController) return;
+    if (phase === "open" && loadedController.takeDraftsSavedNotice()) toast.info(t("draft_saved_notice"));
     // The lock before this unlock sealed with older encryption: said once, then forgotten.
-    if (phase === "open" && takeClassicalSealNotice()) {
+    if (phase === "open" && loadedController.takeClassicalSealNotice()) {
       toast.info(tSealing("classical_notice"));
-      void classicalSealNoticeShown();
+      void loadedController.classicalSealNoticeShown();
     }
   }, [phase, t, tSealing]);
 

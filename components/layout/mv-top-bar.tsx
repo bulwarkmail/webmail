@@ -9,8 +9,9 @@ import {
   Puzzle,
   Settings,
   Shield,
-  iconForName, Calendar, ListCheck, Users, Filter, Folder,
+  Calendar, ListCheck, Users, Filter, Folder,
 } from "@/components/icons";
+import { NamedIcon } from "@/components/icons/use-named-icon";
 import type { AppIcon as AppIconType } from "@/components/icons";
 import { useOutsidePress } from "@/hooks/use-dismiss";
 import { useTranslations } from "next-intl";
@@ -393,7 +394,6 @@ export function MvTopBar({
                   );
                 })}
                 {pluginPages.map((page) => {
-                  const PageIcon = iconForName(page.icon) ?? Puzzle;
                   return (
                     <Link
                       key={`plugin-page:${page.pluginId}:${page.id}`}
@@ -411,7 +411,7 @@ export function MvTopBar({
                         !activeAppId && isPluginPageActive(pathname, page) && "bg-muted"
                       )}
                     >
-                      <PageIcon className="w-6 h-6 text-muted-foreground" />
+                      <NamedIcon name={page.icon} fallback={Puzzle} className="w-6 h-6 text-muted-foreground" />
                       <span className="text-xs truncate max-w-full">{page.title}</span>
                     </Link>
                   );

@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight, iconForName } from '@/components/icons';
+import { ChevronLeft, ChevronRight } from '@/components/icons';
+import { useNamedIcon } from '@/components/icons/use-named-icon';
 import { KEYWORD_PALETTE } from '@/stores/settings-keywords';
 import { useMessageListTabsStore } from '@/stores/message-list-tabs-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -283,63 +284,102 @@ export function MessageListTabs({ panelId }: { panelId: string }) {
         onKeyDown={handleKeyDown}
       >
         {tabs.map((tab) => {
-          const Icon = tab.icon
-            ? iconForName(tab.icon)
-            : undefined;
           const unread = tabCounts[tab.id] ?? 0;
           const isActive = tab.id === activeTabId;
           const color = isActive ? tabColor(tab.color) : {};
           const showUnread = tab.showUnreadBadge !== false && unread > 0;
           return (
-            <button
+            <CategoryTabButton
               key={tab.id}
-              id={categoryTabDomId(panelId, tab.id)}
-              data-tab-id={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              aria-controls={isActive ? panelId : undefined}
+              tab={tab}
+              panelId={panelId}
+              unread={unread}
+              isActive={isActive}
+              color={color}
+              showUnread={showUnread}
               tabIndex={tab.id === tabStopId ? 0 : -1}
-              onClick={() => handleSelect(tab.id)}
-              className={cn(
-                'relative flex items-center gap-1.5 px-3.5 py-2.5 text-sm whitespace-nowrap select-none',
-                'border-b-2 rounded-t-md transition-colors duration-150',
-                'focus-visible:outline-hidden focus-inset',
-                isActive
-                  ? cn(color.bar ? 'border-transparent' : 'border-primary', 'text-foreground font-medium')
-                  : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40',
-              )}
-              style={color.css ? { borderBottomColor: color.css } : undefined}
-            >
-              {Icon && (
-                <Icon
-                  className={cn('h-4 w-4 flex-shrink-0', !isActive && 'opacity-70', color.icon)}
-                  style={color.css ? { color: color.css } : undefined}
-                  aria-hidden="true"
-                />
-              )}
-              {/* Isolated, so a number in the count never runs into the name in either direction. */}
-              <bdi>{tab.label}</bdi>
-              {showUnread && (
-                <>
-                  <span
-                    className={cn(
-                      'ms-1 text-xs font-semibold tabular-nums',
-                      isActive ? 'text-primary' : 'text-muted-foreground',
-                    )}
-                    title={tShell('folder_unread', { count: unread })}
-                    aria-hidden="true"
-                  >
-                    {unread > 99 ? '99+' : unread}
-                  </span>
-                  <span className="sr-only">{`, ${tShell('folder_unread', { count: unread })}`}</span>
-                </>
-              )}
-              {color.bar && <span className={cn('absolute inset-x-0 -bottom-0.5 h-0.5', color.bar)} aria-hidden="true" />}
-            </button>
+              onSelect={handleSelect}
+              tabLabel={tShell('folder_unread', { count: unread })}
+            />
           );
         })}
       </div>
       {ends.end && scrollButton('end')}
     </div>
+  );
+}
+
+type CategoryTabEntry = ReturnType<typeof useMessageListTabsStore.getState>['tabs'][number];
+
+interface CategoryTabButtonProps {
+  tab: CategoryTabEntry;
+  panelId: string;
+  unread: number;
+  isActive: boolean;
+  color: { bar?: string; icon?: string; css?: string };
+  showUnread: boolean;
+  tabIndex: number;
+  onSelect: (id: string) => void;
+  tabLabel: string;
+}
+
+function CategoryTabButton({
+  tab,
+  panelId,
+  unread,
+  isActive,
+  color,
+  showUnread,
+  tabIndex,
+  onSelect,
+  tabLabel,
+}: CategoryTabButtonProps) {
+  const Icon = useNamedIcon(tab.icon);
+  return (
+    <button
+      id={categoryTabDomId(panelId, tab.id)}
+      type="button"
+      role="tab"
+      aria-selected={isActive}
+      aria-controls={panelId}
+      tabIndex={tabIndex}
+      onClick={() => onSelect(tab.id)}
+      data-category-tab={tab.id}
+      className={cn(
+        'relative flex items-center gap-1.5 px-3.5 py-2.5 text-sm whitespace-nowrap select-none',
+        'border-b-2 rounded-t-md transition-colors duration-150',
+        'focus-visible:outline-hidden focus-inset',
+        isActive
+          ? cn(color.bar ? 'border-transparent' : 'border-primary', 'text-foreground font-medium')
+          : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40',
+      )}
+      style={color.css ? { borderBottomColor: color.css } : undefined}
+    >
+      {Icon && (
+        <Icon
+          className={cn('h-4 w-4 flex-shrink-0', !isActive && 'opacity-70', color.icon)}
+          style={color.css ? { color: color.css } : undefined}
+          aria-hidden="true"
+        />
+      )}
+      {/* Isolated, so a number in the count never runs into the name in either direction. */}
+      <bdi>{tab.label}</bdi>
+      {showUnread && (
+        <>
+          <span
+            className={cn(
+              'ms-1 text-xs font-semibold tabular-nums',
+              isActive ? 'text-primary' : 'text-muted-foreground',
+            )}
+            title={tabLabel}
+            aria-hidden="true"
+          >
+            {unread > 99 ? '99+' : unread}
+          </span>
+          <span className="sr-only">{`, ${tabLabel}`}</span>
+        </>
+      )}
+      {color.bar && <span className={cn('absolute inset-x-0 -bottom-0.5 h-0.5', color.bar)} aria-hidden="true" />}
+    </button>
   );
 }

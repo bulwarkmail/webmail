@@ -10,7 +10,6 @@
 // through ./named instead.
 
 export type { TablerIcon as AppIcon, IconProps as AppIconProps } from '@tabler/icons-react';
-export { iconForName, toStoredIconName, toTablerName, POPULAR_ICON_NAMES, loadAllIconNames, TABLER_ICON_PREFIX } from './named';
 
 export {
   IconAccessible as Accessibility,

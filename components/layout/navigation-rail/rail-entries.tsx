@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { PenSquare, Search, iconForName, Puzzle, Plus, MoreVertical } from "@/components/icons";
+import { PenSquare, Search, Puzzle, Plus, MoreVertical } from "@/components/icons";
+import { NamedIcon } from "@/components/icons/use-named-icon";
 import { Link } from "@/i18n/navigation";
 import { isPluginPageActive, pluginPageHref } from "@/hooks/use-plugin-pages";
 import { interceptLeave } from "@/lib/leave-guard";
@@ -146,7 +147,6 @@ export function renderRailEntries({
       {/* Plugin pages, after the built-in apps */}
       {pluginPages.filter((page) => onRail(`page:${page.pluginId}/${page.id}`)).map((page) => {
         const isActive = !activeAppId && isPluginPageActive(pathname, page);
-        const PageIcon = iconForName(page.icon) ?? Puzzle;
         return (
           <Link
             prefetch={prefetchLinks}
@@ -170,7 +170,7 @@ export function renderRailEntries({
             title={collapsed ? `${page.title} (${page.pluginName})` : page.pluginName}
             style={collapsed ? undefined : { paddingBlock: 'var(--density-sidebar-py)' }}
           >
-            <PageIcon className={cn("w-[18px] h-[18px] flex-shrink-0", isActive && "text-primary")} />
+            <NamedIcon name={page.icon} fallback={Puzzle} className={cn("w-[18px] h-[18px] flex-shrink-0", isActive && "text-primary")} />
             {!collapsed && <span className="truncate">{page.title}</span>}
             {pageBadgeShown(page) && (unreadCountStyle === 'dot' ? (
               <span aria-hidden="true" data-testid="rail-page-dot" className={cn(

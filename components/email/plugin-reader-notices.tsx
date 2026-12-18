@@ -18,7 +18,8 @@ import {
 import { subscribeSurfaceSignals } from "@/lib/plugin-sandbox/surface-signals";
 import { afterPaint } from "@/lib/plugin-sandbox/frame-start-queue";
 import type { PluginTone } from "@/lib/plugin-sandbox/surface-data";
-import { AlertTriangle, CheckCircle, Info, Loader2, Puzzle, ShieldAlert, X, iconForName } from "@/components/icons";
+import { AlertTriangle, CheckCircle, Info, Loader2, Puzzle, ShieldAlert, X } from "@/components/icons";
+import { lazyNamedIconComponent, NamedIcon } from "@/components/icons/use-named-icon";
 import { cn } from "@/lib/cn";
 import { pluginDeviceType, useUIStore } from "@/stores/ui-store";
 import { ReaderNotice, ReaderNoticeAction, type ReaderNoticeTone } from "./reader-banners";
@@ -154,8 +155,9 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
     <div ref={blockRef} className="border-b border-border bg-muted/30 isolate" data-plugin-reader-notices="" data-plugin-list-avoid="">
       <div className={cn(padding, "py-1.5 flex flex-col gap-3")}>
         {notices.map((notice) => {
-          const named = notice.icon ? iconForName(notice.icon) : undefined;
-          const Icon: NoticeIcon = notice.busy ? BusyIcon : named ?? TONE_ICON[notice.tone];
+          const Icon: NoticeIcon = notice.busy
+            ? BusyIcon
+            : lazyNamedIconComponent(notice.icon, TONE_ICON[notice.tone]);
           const hasActions = notice.actions.length > 0 || notice.dismissible;
           return (
             <ReaderNotice
@@ -166,20 +168,17 @@ export function PluginReaderNotices({ email, padding = "px-6" }: { email: Email;
               rootProps={{ "data-plugin-notice": notice.key, title: notice.pluginName, ...(notice.busy ? { "aria-busy": true } : {}) }}
               actions={hasActions ? (
                 <>
-                  {notice.actions.map((action) => {
-                    const ActionIcon = action.icon ? iconForName(action.icon) : undefined;
-                    return (
+                  {notice.actions.map((action) => (
                       <ReaderNoticeAction
                         key={action.id}
                         onClick={() => run(notice, action.id)}
                         className={action.primary ? "text-foreground font-medium" : undefined}
                         data-plugin-notice-action={action.id}
                       >
-                        {ActionIcon && <ActionIcon className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />}
+                        <NamedIcon name={action.icon} className="w-3.5 h-3.5 flex-shrink-0" aria-hidden />
                         {action.label}
                       </ReaderNoticeAction>
-                    );
-                  })}
+                  ))}
                   {notice.dismissible && (
                     <ReaderNoticeAction
                       onClick={() => run(notice, DISMISS_ACTION_ID)}

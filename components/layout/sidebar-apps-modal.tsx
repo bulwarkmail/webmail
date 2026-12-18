@@ -3,7 +3,7 @@
 import { useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Pencil, Trash2, ExternalLink, PanelRight, Lock } from '@/components/icons';
-import { iconForName } from '@/components/icons';
+import { iconForName } from '@/components/icons/named';
 import { cn } from '@/lib/cn';
 import { generateUUID } from '@/lib/uuid';
 import { Button } from '@/components/ui/button';

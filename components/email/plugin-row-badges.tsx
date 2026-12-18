@@ -12,7 +12,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/cn";
-import { iconForName } from "@/components/icons";
+import { useNamedIcon } from "@/components/icons/use-named-icon";
 import { TAG_GROUP_CLASS, TAG_LOZENGE_CLASS } from "./tag-badge";
 import { allKeywordBadges, keywordBadgesFor, subscribeKeywordBadges } from "@/lib/plugin-sandbox/keyword-badges";
 import { TONE_TEXT_CLASS, type PluginTone } from "@/lib/plugin-sandbox/surface-data";
@@ -200,58 +200,64 @@ export function PluginRowBadges({ email, className }: { email: Email; className?
   if (badges.length === 0 && fromKeywords.length === 0) return null;
   return (
     <span className={cn(TAG_GROUP_CLASS, className)} data-testid="plugin-row-badges">
-      {fromKeywords.map((badge) => {
-        const Icon = iconForName(badge.icon);
-        const iconOnly = !badge.label && !!Icon;
-        return (
-          <span
-            key={badge.key}
-            title={badge.title}
-            role={iconOnly ? "img" : undefined}
-            aria-label={iconOnly ? badge.title : undefined}
-            data-plugin-row-badge={badge.key}
-            data-plugin-keyword-badge={badge.keyword}
-            data-plugin-surface={surface}
-            className={cn(
-              "inline-flex items-center gap-1 max-w-[8rem] text-xs font-medium whitespace-nowrap",
-              badge.tone === "neutral" ? "text-muted-foreground" : "text-foreground",
-            )}
-          >
-            {Icon
-              ? <Icon className={cn("w-3 h-3 flex-shrink-0", TONE_TEXT_CLASS[badge.tone])} aria-hidden data-badge-icon={badge.icon} />
-              : badge.tone !== "neutral" && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT_CLASS[badge.tone])} data-badge-dot="" />}
-            {badge.label ? <span className="truncate">{badge.label}</span> : null}
-          </span>
-        );
-      })}
-      {badges.slice(0, MAX_ROW_BADGES - fromKeywords.length).map((badge) => {
-        const Icon = iconForName(badge.icon);
-        // An icon-only badge is read out by its title.
-        const iconOnly = !badge.label && !!Icon;
-        return (
-          <span
-            key={badge.key}
-            title={badge.title}
-            role={iconOnly ? "img" : undefined}
-            aria-label={iconOnly ? badge.title || badge.key : undefined}
-            data-plugin-row-badge={badge.key}
-            className={cn(
-              TAG_LOZENGE_CLASS,
-              "max-w-[8rem] truncate border",
-              Icon && "gap-0.5",
-              !badge.color && "border-border bg-muted text-muted-foreground",
-            )}
-            style={badge.color ? {
-              color: badge.color,
-              borderColor: badge.color,
-              backgroundColor: `color-mix(in srgb, ${badge.color} 12%, transparent)`,
-            } : undefined}
-          >
-            {Icon && <Icon className="w-3 h-3 flex-shrink-0" aria-hidden data-badge-icon={badge.icon} />}
-            {Icon ? (badge.label ? <span className="truncate">{badge.label}</span> : null) : badge.label}
-          </span>
-        );
-      })}
+      {fromKeywords.map((badge) => (
+        <KeywordRowBadge key={badge.key} badge={badge} />
+      ))}
+      {badges.slice(0, MAX_ROW_BADGES - fromKeywords.length).map((badge) => (
+        <PluginRowBadgeItem key={badge.key} badge={badge} />
+      ))}
+    </span>
+  );
+}
+
+function KeywordRowBadge({ badge }: { badge: ReturnType<typeof keywordBadgesFor>[number] }) {
+  const Icon = useNamedIcon(badge.icon);
+  const iconOnly = !badge.label && !!Icon;
+  return (
+    <span
+      title={badge.title}
+      role={iconOnly ? "img" : undefined}
+      aria-label={iconOnly ? badge.title : undefined}
+      data-plugin-row-badge={badge.key}
+      data-plugin-keyword-badge={badge.keyword}
+      data-plugin-surface={surface}
+      className={cn(
+        "inline-flex items-center gap-1 max-w-[8rem] text-xs font-medium whitespace-nowrap",
+        badge.tone === "neutral" ? "text-muted-foreground" : "text-foreground",
+      )}
+    >
+      {Icon
+        ? <Icon className={cn("w-3 h-3 flex-shrink-0", TONE_TEXT_CLASS[badge.tone])} aria-hidden data-badge-icon={badge.icon} />
+        : badge.tone !== "neutral" && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT_CLASS[badge.tone])} data-badge-dot="" />}
+      {badge.label ? <span className="truncate">{badge.label}</span> : null}
+    </span>
+  );
+}
+
+function PluginRowBadgeItem({ badge }: { badge: EmailListBadge & { key: string } }) {
+  const Icon = useNamedIcon(badge.icon);
+  // An icon-only badge is read out by its title.
+  const iconOnly = !badge.label && !!Icon;
+  return (
+    <span
+      title={badge.title}
+      role={iconOnly ? "img" : undefined}
+      aria-label={iconOnly ? badge.title || badge.key : undefined}
+      data-plugin-row-badge={badge.key}
+      className={cn(
+        TAG_LOZENGE_CLASS,
+        "max-w-[8rem] truncate border",
+        Icon && "gap-0.5",
+        !badge.color && "border-border bg-muted text-muted-foreground",
+      )}
+      style={badge.color ? {
+        color: badge.color,
+        borderColor: badge.color,
+        backgroundColor: `color-mix(in srgb, ${badge.color} 12%, transparent)`,
+      } : undefined}
+    >
+      {Icon && <Icon className="w-3 h-3 flex-shrink-0" aria-hidden data-badge-icon={badge.icon} />}
+      {Icon ? (badge.label ? <span className="truncate">{badge.label}</span> : null) : badge.label}
     </span>
   );
 }

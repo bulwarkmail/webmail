@@ -176,9 +176,6 @@ export function useMailDataSync(page: UseMailDataSyncOptions) {
     if (!isAuthenticated) return;
     const warm = () => {
       void import("@/components/email/email-viewer");
-      void import("@/components/email/email-composer");
-      void import("@/components/email/thread-conversation-view");
-      void import("@/components/files/file-preview-modal");
     };
     if (!hasRows) {
       const id = setTimeout(warm, 5000);

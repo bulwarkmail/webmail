@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, iconForName } from "@/components/icons";
+import { Loader2 } from "@/components/icons";
+import { iconForName } from "@/components/icons/named";
 import { Button } from "@/components/ui/button";
 import { usePluginActions } from "@/components/plugins/plugin-actions";
 import { runPluginActionForResult } from "@/lib/plugin-sandbox/action-result";

@@ -1,5 +1,5 @@
 import { Email } from '@/lib/jmap/types';
-import { hasMeaningfulHtmlBody } from '@/lib/signature-utils';
+import { hasMeaningfulHtmlBody } from '@/lib/meaningful-html';
 
 /**
  * Pick the HTML body an email should be rendered from, or null when it should be

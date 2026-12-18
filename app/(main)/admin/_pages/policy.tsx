@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, ArrowUp, ArrowDown, X } from '@/components/icons';
 import { usePolicyDraft } from './use-policy-draft';
-import { iconForName } from '@/components/icons';
+import { iconForName } from '@/components/icons/named';
 import type { SettingsPolicy, FeatureGates, PushRelayOption, AdminSidebarApp } from '@/lib/admin/types';
 import { DEFAULT_FEATURE_GATES } from '@/lib/admin/types';
 

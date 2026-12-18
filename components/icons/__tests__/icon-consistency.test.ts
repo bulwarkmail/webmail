@@ -60,7 +60,7 @@ const SWIPE = 'components/email/list-row-parts.tsx';
 const RAIL = 'components/layout/navigation-rail.tsx';
 const TOP_BAR = 'components/layout/mv-top-bar.tsx';
 const SHELL = 'components/boot-skeleton/shell.tsx';
-const PALETTE = 'components/command-palette/command-palette.tsx';
+const PALETTE = 'components/command-palette/command-palette-modal.tsx';
 const TABS = 'components/pro/pro-tab-bar.tsx';
 
 const MEANINGS: { meaning: string; glyph: string; sites: Site[] }[] = [

@@ -38,7 +38,6 @@ import type { ReplyContext } from "@/lib/plugin-types";
 import { emailToReadView } from "@/lib/plugin-projection";
 import { composeOptionsFor, runBeforeCompose, type ComposePrefill, type ComposerOpenMode } from "@/lib/plugin-compose-gate";
 import { formatMailto } from "@/lib/protocol-handlers/mailto";
-import { buildQuoteHeader } from "@/lib/quote-header";
 import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload } from "@/lib/forward-as-attachment";
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 
@@ -433,6 +432,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       const newCc = mode === 'replyAll'
         ? (email.cc ?? []).filter(r => r.email).map(r => r.email!)
         : [];
+      const { buildQuoteHeader } = await import("@/lib/quote-header");
       const header = await buildQuoteHeader({
         mode,
         email: {

@@ -6,10 +6,6 @@ import { MoveToDialogHost, MoveToDialog } from "@/components/email/move-to-dialo
 import { moveFoldersFor } from "@/stores/email/routing";
 import { emailKeyFor } from "@/lib/thread-utils";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
-import { ShareNotificationToaster } from "@/components/layout/share-notification-toaster";
-import { TeamAssignDialogHost } from "@/components/team-mailboxes/team-actions";
-import { TeamMentionHost } from "@/components/team-mailboxes/team-mention-host";
-import { CalendarEventNotificationToaster } from "@/components/layout/calendar-event-notification-toaster";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type AccountEntry } from "@/stores/account-store";
 import { type Email, type Mailbox } from "@/lib/jmap/types";
@@ -146,10 +142,6 @@ export function renderMailDialogs({
           onClose={() => setSharingMailboxId(null)}
         />
       )}
-      <ShareNotificationToaster client={client} />
-      <TeamAssignDialogHost />
-      <TeamMentionHost />
-      <CalendarEventNotificationToaster client={client} />
     </>
   );
 }

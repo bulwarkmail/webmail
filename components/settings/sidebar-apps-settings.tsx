@@ -5,7 +5,7 @@ import { moveItem, useListReorder } from "@/hooks/use-list-reorder";
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Pencil, Trash2, ExternalLink, PanelRight, GripVertical, Lock } from "@/components/icons";
-import { iconForName } from "@/components/icons";
+import { iconForName } from "@/components/icons/named";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";

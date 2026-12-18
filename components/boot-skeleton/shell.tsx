@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/cn";
 import { Bar, Block, Circle, repeat, SkeletonRegion, type SkeletonSurface } from "./kit";
 import { LoginSkeleton } from "./login-skeleton";
-import { ProFrameSkeleton } from "./pro-skeleton";
+import { ProFrameSkeleton } from "./pro-frame-skeleton";
 import { PRO_SURFACES, type BootSurface } from "@/lib/boot-skeleton/surfaces";
 import { ServerMarkup } from "./server-markup";
 

@@ -2,7 +2,8 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { iconForName, MoreVertical } from '@/components/icons';
+import { MoreVertical } from '@/components/icons';
+import { lazyNamedIconComponent, useNamedIcon } from '@/components/icons/use-named-icon';
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { TOUCH_HIT_AREA } from '@/components/ui/button';
 import { useContextMenu } from '@/hooks/use-context-menu';
@@ -40,7 +41,7 @@ export function NoIcon({ className }: { className?: string }) {
 
 /** The host icon an action names, or the blank one. */
 export function actionIcon(name: string | undefined): React.ComponentType<{ className?: string }> {
-  return iconForName(name) ?? NoIcon;
+  return lazyNamedIconComponent(name, NoIcon);
 }
 
 /** The actions plugins declared for a surface, filtered by folder role, MIME type, account and keywords. */
@@ -369,56 +370,21 @@ export function PluginActions({ surface, context, keepSelection, variant = 'butt
       )}
       data-plugin-actions={surface}
     >
-      {actions.map((action, index) => {
-        const Icon = actionIcon(action.icon);
-        // Without an icon a button shows its words, also where the bar draws icons only.
-        const iconOnly = compact && !!iconForName(action.icon);
-        const key = `${action.pluginId}:${action.id}`;
-        const isBusy = busy === key;
-        const shortcut = action.shortcut ? formatShortcutCombo(action.shortcut) : null;
-        const tip = `${action.label}${shortcut ? ` (${shortcut})` : ''}`;
-        return (
-          <button
-            key={key}
-            type="button"
-            disabled={isBusy || action.disabled}
-            // The words and their key as the app's own buttons have them; the plugin's name where nothing else says it.
-            title={iconOnly ? `${tip} (${action.pluginName})` : shortcut ? tip : action.pluginName}
-            aria-label={action.label}
-            aria-pressed={action.pressed}
-            aria-busy={isBusy || undefined}
-            aria-keyshortcuts={action.shortcut}
-            data-plugin-action-key={key}
-            {...(overflowItems ? { 'data-overflow-item': '', 'data-overflow-priority': (action.primary ? PLUGIN_PRIMARY_OVERFLOW_PRIORITY_BASE : PLUGIN_OVERFLOW_PRIORITY_BASE) + index } : {})}
-            onMouseDown={keepSelection ? (e) => e.preventDefault() : undefined}
-            onClick={(e) => { e.stopPropagation(); void run(action); }}
-            className={cn(
-              'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors',
-              TOUCH_HIT_AREA,
-              'hover:bg-muted hover:text-foreground focus-visible:outline-hidden',
-              'disabled:opacity-50',
-              isBusy && 'cursor-progress',
-              action.badge && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary',
-              // As the header rows' own toggles that are on.
-              action.pressed && TOOLBAR_ACTIVE,
-              action.danger && 'text-destructive hover:bg-destructive/10 hover:text-destructive',
-              buttonClassName,
-            )}
-          >
-            {iconForName(action.icon) && <Icon className={cn('h-4 w-4 flex-shrink-0', isBusy && 'animate-pulse', iconClassName)} />}
-            {!iconOnly && <span data-toolbar-label="" className={cn('whitespace-nowrap', labelClassName)}>{action.label}</span>}
-            {/* The count as the search's filter button draws its own. */}
-            {action.badge ? (
-              <span
-                data-plugin-action-badge=""
-                className="absolute -top-1 -end-1 flex items-center justify-center min-w-4 h-4 px-1 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground"
-              >
-                {badgeText(action.badge)}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+      {actions.map((action, index) => (
+        <PluginActionBarButton
+          key={`${action.pluginId}:${action.id}`}
+          action={action}
+          index={index}
+          compact={compact}
+          busy={busy}
+          overflowItems={overflowItems}
+          keepSelection={keepSelection}
+          run={run}
+          buttonClassName={buttonClassName}
+          iconClassName={iconClassName}
+          labelClassName={labelClassName}
+        />
+      ))}
       {foldMenu && fold && (
         <PluginFoldMenu
           surface={surface}
@@ -527,5 +493,79 @@ export function PluginMenuSection({ root, only, separator = true, ...props }: Pl
         <PluginActions {...props} variant="menu" only={keys ?? undefined} />
       </div>
     </>
+  );
+}
+
+interface PluginActionBarButtonProps {
+  action: RegisteredAction;
+  index: number;
+  compact?: boolean;
+  busy: string | null;
+  overflowItems?: boolean;
+  keepSelection?: boolean;
+  run: (action: RegisteredAction) => Promise<void>;
+  buttonClassName?: string;
+  iconClassName?: string;
+  labelClassName?: string;
+}
+
+function PluginActionBarButton({
+  action,
+  index,
+  compact,
+  busy,
+  overflowItems,
+  keepSelection,
+  run,
+  buttonClassName,
+  iconClassName,
+  labelClassName,
+}: PluginActionBarButtonProps) {
+  const Icon = useNamedIcon(action.icon);
+  // Without an icon a button shows its words, also where the bar draws icons only.
+  const iconOnly = !!compact && !!Icon;
+  const key = `${action.pluginId}:${action.id}`;
+  const isBusy = busy === key;
+  const shortcut = action.shortcut ? formatShortcutCombo(action.shortcut) : null;
+  const tip = `${action.label}${shortcut ? ` (${shortcut})` : ''}`;
+  return (
+    <button
+      type="button"
+      disabled={isBusy || action.disabled}
+      // The words and their key as the app's own buttons have them; the plugin's name where nothing else says it.
+      title={iconOnly ? `${tip} (${action.pluginName})` : shortcut ? tip : action.pluginName}
+      aria-label={action.label}
+      aria-pressed={action.pressed}
+      aria-busy={isBusy || undefined}
+      aria-keyshortcuts={action.shortcut}
+      data-plugin-action-key={key}
+      {...(overflowItems ? { 'data-overflow-item': '', 'data-overflow-priority': (action.primary ? PLUGIN_PRIMARY_OVERFLOW_PRIORITY_BASE : PLUGIN_OVERFLOW_PRIORITY_BASE) + index } : {})}
+      onMouseDown={keepSelection ? (e) => e.preventDefault() : undefined}
+      onClick={(e) => { e.stopPropagation(); void run(action); }}
+      className={cn(
+        'relative inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors',
+        TOUCH_HIT_AREA,
+        'hover:bg-muted hover:text-foreground focus-visible:outline-hidden',
+        'disabled:opacity-50',
+        isBusy && 'cursor-progress',
+        action.badge && 'bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary',
+        // As the header rows' own toggles that are on.
+        action.pressed && TOOLBAR_ACTIVE,
+        action.danger && 'text-destructive hover:bg-destructive/10 hover:text-destructive',
+        buttonClassName,
+      )}
+    >
+      {Icon && <Icon className={cn('h-4 w-4 flex-shrink-0', isBusy && 'animate-pulse', iconClassName)} />}
+      {!iconOnly && <span data-toolbar-label="" className={cn('whitespace-nowrap', labelClassName)}>{action.label}</span>}
+      {/* The count as the search's filter button draws its own. */}
+      {action.badge ? (
+        <span
+          data-plugin-action-badge=""
+          className="absolute -top-1 -end-1 flex items-center justify-center min-w-4 h-4 px-1 text-[0.625rem] font-bold rounded-full bg-primary text-primary-foreground"
+        >
+          {badgeText(action.badge)}
+        </span>
+      ) : null}
+    </button>
   );
 }

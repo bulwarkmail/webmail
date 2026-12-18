@@ -104,14 +104,8 @@ export function doComposeOpen(plugin: InstalledPlugin, input: unknown): 'opened'
 
 // ─── compose.reply ────────────────────────────────────────────
 
-/** Asks the mail page to reply to the open message (components/mail/mail-app.tsx). */
-export const PLUGIN_REPLY_EVENT = 'bulwark:plugin-reply';
-
-export interface PluginReplyRequest {
-  emailId: string;
-  text: string;
-  all: boolean;
-}
+import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from './compose-events';
+export { PLUGIN_REPLY_EVENT, type PluginReplyRequest };
 
 /**
  * Reply (or reply to all) to the message open in the reader, with `text` as

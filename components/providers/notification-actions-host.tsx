@@ -3,7 +3,6 @@
 import { useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
-import { scheduleFlushAll } from '@/lib/offline/offline-mode';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
 import { writeLoginQuiet } from '@/lib/push-preferences';
 import { isNotificationActionRequest, runNotificationAction } from '@/lib/pwa-notify/page-actions';
@@ -83,7 +82,7 @@ export function NotificationActionsHost() {
     const onMessage = (event: MessageEvent) => {
       const message = event.data as { kind?: string } | null;
       if (message?.kind === 'outbox-flush') {
-        scheduleFlushAll(0);
+        void import('@/lib/offline/offline-mode').then((m) => m.scheduleFlushAll(0));
         return;
       }
       if (message?.kind !== 'notification-action' || !isNotificationActionRequest(message)) return;

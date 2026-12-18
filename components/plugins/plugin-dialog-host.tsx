@@ -34,7 +34,8 @@ import { toast } from '@/stores/toast-store';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { iconForName, Loader2, Puzzle, X } from '@/components/icons';
+import { Loader2, Puzzle, X } from '@/components/icons';
+import { useNamedIcon } from '@/components/icons/use-named-icon';
 import { pluginDeviceType, useUIStore } from '@/stores/ui-store';
 import { useDeviceDetection } from '@/hooks/use-media-query';
 import { useCloseOnBack } from '@/hooks/use-close-on-back';
@@ -892,7 +893,7 @@ function useVisibleHeight(on: boolean): number {
 }
 
 function FooterIcon({ name }: { name?: string }) {
-  const Glyph = name ? iconForName(name) : null;
+  const Glyph = useNamedIcon(name);
   return Glyph ? <Glyph className="w-4 h-4" aria-hidden="true" /> : null;
 }
 
