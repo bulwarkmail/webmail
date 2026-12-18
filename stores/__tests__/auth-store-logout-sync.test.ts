@@ -72,8 +72,14 @@ it('after signing out of A, settings edits made in B are synced', async () => {
   await useAuthStore.getState().logout();   // "Sign out" of A; the app stays signed in as B
   await sleep(50);
   posts.length = 0;
-  useSettingsStore.getState().updateSetting('fontSize', 'small' as never);
-  await sleep(2300);
+  // The push waits out the sync's debounce.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    useSettingsStore.getState().updateSetting('fontSize', 'small' as never);
+    await vi.advanceTimersByTimeAsync(2_000);
+  } finally {
+    vi.useRealTimers();
+  }
   expect(useAuthStore.getState().activeAccountId).toBe(B.id);
-  expect(posts).toContain('b@x.test');
-}, 15000);
+  await vi.waitFor(() => expect(posts).toContain('b@x.test'));
+});

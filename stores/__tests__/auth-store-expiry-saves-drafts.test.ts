@@ -14,8 +14,10 @@ vi.mock('@/lib/compose-flush-registry', () => ({
   }),
 }));
 
-let useAuthStore: typeof import('../auth-store').useAuthStore;
-let useAccountStore: typeof import('../account-store').useAccountStore;
+import { useAuthStore } from '../auth-store';
+import { useAccountStore } from '../account-store';
+import * as browserNavigation from '@/lib/browser-navigation';
+import { clients as connectedClients } from '@/stores/auth/connected-clients';
 
 function response(status: number, body: unknown = {}) {
   const res = {
@@ -31,14 +33,13 @@ function response(status: number, body: unknown = {}) {
   return res;
 }
 
+const { logout } = useAuthStore.getState();
+
 describe('an expired session saves the open drafts first', () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     calls.length = 0;
     flushResult.failed = 0;
-    vi.resetModules();
-    ({ useAuthStore } = await import('../auth-store'));
-    ({ useAccountStore } = await import('../account-store'));
-    const browserNavigation = await import('@/lib/browser-navigation');
+    connectedClients.clear();
     vi.spyOn(browserNavigation, 'replaceWindowLocation').mockImplementation(() => {});
     sessionStorage.clear();
     // Every token request is refused: the session is over.
@@ -51,7 +52,7 @@ describe('an expired session saves the open drafts first', () => {
       }],
       activeAccountId: 'a',
     } as never);
-    const realLogout = useAuthStore.getState().logout;
+    const realLogout = logout;
     useAuthStore.setState({
       isAuthenticated: true,
       activeAccountId: 'a',
@@ -68,11 +69,11 @@ describe('an expired session saves the open drafts first', () => {
     expect(calls).toEqual(['flush', 'logout']);
     expect(sessionStorage.getItem('session_expired')).toBe('true');
     expect(sessionStorage.getItem('session_expired_drafts_unsaved')).toBeNull();
-  }, 30_000);
+  });
 
   it('tells the login page when a draft could not be saved', async () => {
     flushResult.failed = 1;
     await useAuthStore.getState().refreshAccessToken({ accountId: 'a' });
     expect(sessionStorage.getItem('session_expired_drafts_unsaved')).toBe('true');
-  }, 30_000);
+  });
 });

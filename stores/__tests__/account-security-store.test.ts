@@ -9,6 +9,10 @@ vi.mock('@/lib/stalwart/jmap-passthrough', () => ({
   },
 }));
 
+// The passthrough check reads the server config; without this it waits for
+// a real fetch to fail.
+vi.mock('@/hooks/use-config', () => ({ fetchConfig: async () => ({}) }));
+
 const updateBasicPassword = vi.fn(async (_password: string) => {});
 const auth = vi.hoisted(() => ({ isDemoMode: false }));
 
