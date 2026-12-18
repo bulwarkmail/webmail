@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import en from '@/locales/en/common.json';
+import de from '@/locales/de/common.json';
 import {
   type SettingsSearchTab,
   descriptionKeyFor,
@@ -8,6 +9,7 @@ import {
   matchesSubResult,
   tabKeywords,
   settingsSubResults,
+  subResultText,
   tabSearchEntries,
   withAppName,
 } from '../settings-search';
@@ -317,5 +319,38 @@ describe('settings search in the desktop app', () => {
     expect(inBrowser('quiet hours')).not.toContain('notifications: Quiet hours');
     expect(inAppResults('relay')).toEqual([]);
     expect(inBrowser('relay')).toContain('privacy: Relay for notifications');
+  });
+});
+
+// settings-p2-3: "identity", "alias", "sender" and "from address" found
+// nothing. ui-pass settings-02: each address has its signature with it on
+// Account > Addresses and signatures, and these words find both there.
+// Composing keeps a row that points there.
+const everywhereIn = (messages: unknown, query: string) => (Object.keys(tabSearchEntries) as SettingsSearchTab[]).flatMap((tab) =>
+  settingsSubResults(messages, tab, 'Bulwark')
+    .filter((r) => matchesAllWords(subResultText(r), query))
+    .map((r) => `${tab}: ${r.label}`));
+
+describe('settings search: addresses, signatures and your name', () => {
+  it('finds the signatures on Account, with their addresses', () => {
+    for (const query of ['signature', 'identity', 'sender', 'from address']) {
+      expect(everywhereIn(en, query), query).toContain('account: Signature');
+    }
+    expect(everywhereIn(en, 'signatures')).toContain('composing: Signatures');
+  });
+
+  it('finds the sending addresses on Account for identity and alias', () => {
+    for (const query of ['identity', 'alias', 'sender address']) {
+      expect(everywhereIn(en, query), query).toContain('account: Addresses and signatures');
+    }
+  });
+
+  it('finds "Your name" for display name', () => {
+    expect(everywhereIn(en, 'display name')).toContain('account: Your name');
+  });
+
+  it('finds them in German too', () => {
+    expect(everywhereIn(de, 'Absender')).toContain('account: Signatur');
+    expect(everywhereIn(de, 'Identität')).toContain('account: Adressen und Signaturen');
   });
 });
