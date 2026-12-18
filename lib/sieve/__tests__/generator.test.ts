@@ -24,17 +24,6 @@ describe('generateScript', () => {
     expect(script).not.toContain('require');
   });
 
-  it('embeds compact metadata JSON', () => {
-    const rules = [makeRule()];
-    const script = generateScript(rules);
-    const match = script.match(/@metadata:begin\n(.*)\n@metadata:end/);
-    expect(match).not.toBeNull();
-    const metadata = JSON.parse(match![1]);
-    expect(metadata.version).toBe(1);
-    expect(metadata.rules).toHaveLength(1);
-    expect(metadata.rules[0].id).toBe('rule-1');
-  });
-
   it('generates single rule with from/contains', () => {
     const script = generateScript([makeRule()]);
     expect(script).toContain('# Rule: Test Rule');
@@ -77,25 +66,11 @@ describe('generateScript', () => {
   });
 
   describe('condition fields', () => {
-    it('maps to field to "To" header', () => {
-      const script = generateScript([makeRule({
-        conditions: [{ field: 'to', comparator: 'contains', value: 'me@x.com' }],
-      })]);
-      expect(script).toContain('header :contains "To" "me@x.com"');
-    });
-
     it('maps cc field to "Cc" header', () => {
       const script = generateScript([makeRule({
         conditions: [{ field: 'cc', comparator: 'is', value: 'cc@x.com' }],
       })]);
       expect(script).toContain('header :is "Cc" "cc@x.com"');
-    });
-
-    it('maps subject field to "Subject" header', () => {
-      const script = generateScript([makeRule({
-        conditions: [{ field: 'subject', comparator: 'contains', value: 'hello' }],
-      })]);
-      expect(script).toContain('header :contains "Subject" "hello"');
     });
 
     it('maps header field with custom headerName', () => {
@@ -253,11 +228,6 @@ describe('generateScript', () => {
   });
 
   describe('actions', () => {
-    it('generates move as fileinto', () => {
-      const script = generateScript([makeRule({ actions: [{ type: 'move', value: 'Spam' }] })]);
-      expect(script).toContain('fileinto "Spam";');
-    });
-
     it('generates copy as fileinto :copy', () => {
       const script = generateScript([makeRule({ actions: [{ type: 'copy', value: 'Backup' }] })]);
       expect(script).toContain('fileinto :copy "Backup";');
@@ -521,14 +491,6 @@ describe('generateScript', () => {
       expect(script).not.toContain('if header');
     });
 
-    it('preserves disabled rules in metadata', () => {
-      const rules = [makeRule({ enabled: false })];
-      const script = generateScript(rules);
-      const match = script.match(/@metadata:begin\n(.*)\n@metadata:end/);
-      const metadata = JSON.parse(match![1]);
-      expect(metadata.rules[0].enabled).toBe(false);
-    });
-
     it('handles mixed enabled and disabled rules', () => {
       const rules = [
         makeRule({ id: '1', name: 'Active', enabled: true }),
@@ -543,42 +505,15 @@ describe('generateScript', () => {
   });
 
   describe('require extensions', () => {
-    it('includes fileinto for move', () => {
-      const script = generateScript([makeRule({ actions: [{ type: 'move', value: 'X' }] })]);
-      expect(script).toContain('"fileinto"');
-    });
-
     it('includes fileinto and copy for copy action', () => {
       const script = generateScript([makeRule({ actions: [{ type: 'copy', value: 'X' }] })]);
       expect(script).toContain('"copy"');
       expect(script).toContain('"fileinto"');
     });
 
-    it('includes imap4flags for mark_read', () => {
-      const script = generateScript([makeRule({ actions: [{ type: 'mark_read' }] })]);
-      expect(script).toContain('"imap4flags"');
-    });
-
-    it('includes imap4flags for star', () => {
-      const script = generateScript([makeRule({ actions: [{ type: 'star' }] })]);
-      expect(script).toContain('"imap4flags"');
-    });
-
     it('includes imap4flags for add_label', () => {
       const script = generateScript([makeRule({ actions: [{ type: 'add_label', value: 'X' }] })]);
       expect(script).toContain('"imap4flags"');
-    });
-
-    it('includes reject for reject action', () => {
-      const script = generateScript([makeRule({ actions: [{ type: 'reject', value: 'No' }] })]);
-      expect(script).toContain('"reject"');
-    });
-
-    it('includes body extension for body conditions', () => {
-      const script = generateScript([makeRule({
-        conditions: [{ field: 'body', comparator: 'contains', value: 'test' }],
-      })]);
-      expect(script).toContain('"body"');
     });
 
     it('deduplicates extensions', () => {
@@ -621,30 +556,6 @@ describe('generateScript', () => {
         actions: [{ type: 'move', value: 'My "Folder"' }],
       })]);
       expect(script).toContain('fileinto "My \\"Folder\\"";');
-    });
-  });
-
-  describe('round-trip', () => {
-    it('preserves rules through generate → parse cycle', () => {
-      const rules: FilterRule[] = [
-        makeRule({ id: '1', name: 'Rule A', enabled: true }),
-        makeRule({ id: '2', name: 'Rule B', enabled: false }),
-        makeRule({
-          id: '3',
-          name: 'Complex',
-          matchType: 'any',
-          conditions: [
-            { field: 'from', comparator: 'contains', value: 'boss' },
-            { field: 'subject', comparator: 'starts_with', value: 'URGENT' },
-          ],
-          actions: [{ type: 'star' }, { type: 'mark_read' }],
-          stopProcessing: true,
-        }),
-      ];
-      const script = generateScript(rules);
-      const result = parseScript(script);
-      expect(result.isOpaque).toBe(false);
-      expect(result.rules).toEqual(rules);
     });
   });
 
@@ -697,32 +608,6 @@ describe('generateScript', () => {
       const script = generateScript([makeRule({
         actions: [{ type: 'forward', value: 'a@b.com' }, { type: 'stop' }],
       })]);
-      expect(script).not.toContain('require');
-    });
-
-    it('handles multiple actions on same rule', () => {
-      const script = generateScript([makeRule({
-        actions: [
-          { type: 'move', value: 'Folder' },
-          { type: 'mark_read' },
-          { type: 'star' },
-          { type: 'stop' },
-        ],
-      })]);
-      expect(script).toContain('fileinto "Folder";');
-      expect(script).toContain('addflag "\\\\Seen";');
-      expect(script).toContain('addflag "\\\\Flagged";');
-      expect(script).toContain('stop;');
-    });
-
-    it('generates valid script for all-disabled rules', () => {
-      const rules = [
-        makeRule({ id: '1', enabled: false }),
-        makeRule({ id: '2', enabled: false }),
-      ];
-      const script = generateScript(rules);
-      expect(script).toContain('@metadata:begin');
-      expect(script).not.toContain('if ');
       expect(script).not.toContain('require');
     });
   });

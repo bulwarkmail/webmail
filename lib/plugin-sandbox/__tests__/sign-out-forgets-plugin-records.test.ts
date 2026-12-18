@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '@/lib/plugin-types';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '../storage-scope';
 import { avatarHandlersChanged, pluginAvatarFor, resetAvatarResolve, setAvatarAsker, watchAvatar } from '../avatar-resolve';
@@ -39,31 +39,34 @@ async function resolvedPicture(account: string, answer: () => Promise<unknown>):
   setKnownPlugins([plugin('gravatar')], true);
   setAvatarAsker(answer);
   avatarHandlersChanged(['gravatar']);
-  await wait(350);
+  await vi.advanceTimersByTimeAsync(350);
   watchAvatar(account, 'zoe@corp.example.net');
 }
 
 describe('sender pictures at sign-out', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('go from memory and storage, with the write that was still waiting', async () => {
     await resolvedPicture('acc-1', async () => PICTURE);
-    await wait(10);
+    await vi.advanceTimersByTimeAsync(10);
     expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBe(PICTURE);
 
     clearPluginStorageForAccount('acc-1');
     expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBeNull();
-    await wait(2100);
+    await vi.advanceTimersByTimeAsync(2100);
     expect(localStorage.getItem(AVATARS_PREFIX + 'acc-1')).toBeNull();
-  }, 10_000);
+  });
 
   it('an answer that arrives after the sign-out is not kept', async () => {
     let answer: (url: string) => void = () => {};
     await resolvedPicture('acc-1', () => new Promise((resolve) => { answer = resolve; }));
     clearPluginStorageForAccount('acc-1');
     answer(PICTURE);
-    await wait(2100);
+    await vi.advanceTimersByTimeAsync(2100);
     expect(pluginAvatarFor('acc-1', 'zoe@corp.example.net')).toBeNull();
     expect(localStorage.getItem(AVATARS_PREFIX + 'acc-1')).toBeNull();
-  }, 10_000);
+  });
 
   it('go from storage also when nothing loaded them on this page; other accounts keep theirs until everyone signs out', () => {
     localStorage.setItem(AVATARS_PREFIX + 'acc-1', '{"sig":"x","resolvers":["gravatar"],"entries":{"zoe@corp.example.net":["https://x",1]}}');

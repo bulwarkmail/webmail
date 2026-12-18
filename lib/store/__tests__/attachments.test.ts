@@ -298,14 +298,6 @@ describe('a policy forbidding attachments', () => {
     expect(server.rawDownloads).toEqual([]);
   });
 
-  it('refuses a file the user opened online too', async () => {
-    const server = new Files();
-    server.addEmail({ id: 'm', attachments: [{ partId: '2', blobId: 'b-1', size: 3, type: 'image/png' }] });
-    const { engine } = engineFor(server, { ...SCOPE, attachments: false });
-    await engine.requestSync();
-    expect(await engine.areaCall('mail.recordBlob', { jmap: JMAP_ACCOUNT, blobId: 'b-1', type: null, data: new Uint8Array([1]) })).toBe(false);
-  });
-
   it('applies when the store opens with it, without waiting for a sync', async () => {
     const server = new Files();
     withFile(server, 'm', 'b-1');

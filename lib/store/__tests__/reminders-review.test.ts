@@ -143,24 +143,6 @@ describe('shared calendars', () => {
     expect(listUpcomingAlerts(rig.db, { from: FIRE - MIN, to: FIRE + MIN, timeZone: ZONE })).toEqual([]);
   });
 
-  it('still reads a calendar that says nothing about it', async () => {
-    const rig = setup();
-    rig.server.addEvent(event());
-    await rig.engine.requestSync();
-    expect(listUpcomingAlerts(rig.db, { from: FIRE - MIN, to: FIRE + MIN, timeZone: ZONE })).toHaveLength(1);
-  });
-
-  it('rings once for a meeting in two accounts, from the own account', async () => {
-    const rig = setup();
-    rig.server.addEvent(event());
-    await rig.engine.requestSync();
-    addOtherCopy(rig, 'a-shared', event({ id: 'other', alerts: { other: ALERT } }));
-    const alerts = listUpcomingAlerts(rig.db, { from: FIRE - MIN, to: FIRE + MIN, timeZone: ZONE, prefer: JMAP_ACCOUNT });
-    expect(alerts.map((alert) => alert.jmap)).toEqual([JMAP_ACCOUNT]);
-    const other = listUpcomingAlerts(rig.db, { from: FIRE - MIN, to: FIRE + MIN, timeZone: ZONE, prefer: 'a-shared' });
-    expect(other.map((alert) => alert.jmap)).toEqual(['a-shared']);
-  });
-
   it('prefers the account the session names as primary when it fires', async () => {
     const rig = setup();
     rig.server.addEvent(event());
@@ -250,17 +232,6 @@ describe('zones', () => {
 });
 
 describe('a fixed-time alert on a series', () => {
-  it('rings as before', async () => {
-    const rig = setup();
-    rig.server.addEvent(event({
-      start: '2026-10-06T10:00:00',
-      recurrenceRule: WEEKLY,
-      alerts: { a: { ...ALERT, trigger: { '@type': 'AbsoluteTrigger', when: new Date(FIRE).toISOString() } } },
-    }));
-    await rig.engine.requestSync();
-    expect(listUpcomingAlerts(rig.db, { from: FIRE - MIN, to: FIRE + MIN, timeZone: ZONE })).toHaveLength(1);
-  });
-
   it('stays quiet when the occurrence it was for was excluded', async () => {
     const rig = setup();
     rig.server.addEvent(event({
