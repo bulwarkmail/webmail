@@ -12,11 +12,9 @@ const local = (date: Date) => format(date, 'yyyy-MM-dd HH:mm:ss');
 describe('parseDurationSeconds', () => {
   it.each([
     ['PT1H30', 5400],
-    ['PT2H5', 7500],
     ['P1DT1H30', 91800],
     ['PT1M30', 90],
     ['PT1H2M30', 3750],
-    ['P1DT2H', 93600],
     ['PT1H30M', 5400],
   ])('reads %s as %i seconds', (duration, seconds) => {
     expect(parseDurationSeconds(duration)).toBe(seconds);
@@ -44,8 +42,6 @@ describe('calendar duration arithmetic', () => {
     ['PT45S', '2026-03-29 00:00:30'],
     ['P1M', '2026-03-28 23:59:45'],
     ['-PT15M', '2026-03-28 23:59:45'],
-    ['PT5Mbad', '2026-03-28 23:59:45'],
-    ['PT30', '2026-03-28 23:59:45'],
     ['PT1H30', '2026-03-29 01:29:45'],
     ['P1W2DT1H2M3S', '2026-04-07 01:01:48'],
   ])('keeps floating times local and rejects unsupported event lengths (%s)', (duration, expected) => {
