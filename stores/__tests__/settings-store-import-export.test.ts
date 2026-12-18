@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../settings-store';
-import type { SettingsState } from '../settings-state';
+import { effectiveMailLayout, type SettingsState } from '../settings-state';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, getKeywordVisibility } from '../settings-keywords';
 import { DEFAULT_DENSITY, densityVarsFor, type Density } from '@/lib/density';
 
@@ -227,5 +227,17 @@ describe('tag definitions', () => {
   it('treats a tag stored before visibility was configurable as always shown', () => {
     expect(getKeywordVisibility({ id: 'red', label: 'Red', color: 'red' })).toBe('show');
     expect(getKeywordVisibility({ id: 'red', label: 'Red', color: 'red', visibility: 'hide' })).toBe('hide');
+  });
+});
+
+describe('simple mode layout (CO-12)', () => {
+  it('shows one column: the list, then the message in its place', () => {
+    expect(effectiveMailLayout('split', 'default', true)).toBe('focus');
+    expect(effectiveMailLayout('horizontal', 'default', true)).toBe('focus');
+  });
+
+  it('keeps the saved layout without simple mode', () => {
+    expect(effectiveMailLayout('split', 'default', false)).toBe('split');
+    expect(effectiveMailLayout('split', 'default')).toBe('split');
   });
 });
