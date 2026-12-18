@@ -260,3 +260,33 @@ describe('oauth/discovery', () => {
     expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst);
   });
 });
+
+// The pairing re-auth reads scopes_supported to decide whether to ask for
+// offline_access.
+describe('discoverOAuth scopes_supported', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  let host = 0;
+  function discoverDocument(document: Record<string, unknown>) {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(document) }));
+    host += 1;
+    return discoverOAuth(`https://scopes-${host}.example.net`, { validateEndpoint: async () => true });
+  }
+
+  it('keeps the advertised scopes', async () => {
+    const metadata = await discoverDocument({ ...VALID_METADATA, scopes_supported: ['openid', 'email', 'offline_access'] });
+    expect(metadata?.scopes_supported).toEqual(['openid', 'email', 'offline_access']);
+  });
+
+  it('drops entries that are not strings', async () => {
+    const metadata = await discoverDocument({ ...VALID_METADATA, scopes_supported: ['openid', 42, null, { x: 1 }, 'offline_access'] });
+    expect(metadata?.scopes_supported).toEqual(['openid', 'offline_access']);
+  });
+
+  it('leaves the field out when the document has none or a malformed one', async () => {
+    expect(await discoverDocument({ ...VALID_METADATA })).not.toHaveProperty('scopes_supported');
+    expect(await discoverDocument({ ...VALID_METADATA, scopes_supported: 'openid offline_access' })).not.toHaveProperty('scopes_supported');
+  });
+});
