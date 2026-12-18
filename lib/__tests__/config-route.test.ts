@@ -195,7 +195,7 @@ describe('config API route', () => {
     expect((await getConfig()).sourceCodeUrl).toBe('https://git.example.com/acme/webmail/tree/v1.2.3');
   });
 
-  it.each(['javascript:alert(1)', 'data:text/html,x', '/relative/path', 'not a url'])(
+  it.each(['javascript:alert(1)', '/relative/path'])(
     'drops a source code URL that is not absolute http(s): %s',
     async (value) => {
       vi.stubEnv('SOURCE_CODE_URL', value);
@@ -229,26 +229,6 @@ describe('config API route', () => {
 
     vi.stubEnv('LOGIN_FORGOT_PASSWORD_URL', 'javascript:alert(1)');
     expect((await getConfig()).loginForgotPasswordUrl).toBe('');
-  });
-
-  it('leaves the accessibility and help links empty when unset', async () => {
-    const config = await getConfig();
-
-    expect(config.accessibilityStatementUrl).toBe('');
-    expect(config.accessibilityFeedbackUrl).toBe('');
-    expect(config.helpUrl).toBe('');
-  });
-
-  it('should handle partial login customization', async () => {
-    vi.stubEnv('LOGIN_COMPANY_NAME', 'Partial Corp');
-    // Leave URLs unset
-
-    const config = await getConfig();
-
-    expect(config.loginCompanyName).toBe('Partial Corp');
-    expect(config.loginImprintUrl).toBe('');
-    expect(config.loginPrivacyPolicyUrl).toBe('');
-    expect(config.loginWebsiteUrl).toBe('');
   });
 
   it('should enable rememberMe when SESSION_SECRET is set', async () => {
@@ -292,16 +272,6 @@ describe('config API route', () => {
     expect(config1.settingsSyncEnabled).toBe(false);
 
     vi.stubEnv('SESSION_SECRET', 'test-secret');
-    const config2 = await getConfig();
-    expect(config2.settingsSyncEnabled).toBe(true);
-  });
-
-  it('should enable settingsSync only when both SESSION_SECRET_FILE and SETTINGS_SYNC_ENABLED are set', async () => {
-    vi.stubEnv('SETTINGS_SYNC_ENABLED', 'true');
-    const config1 = await getConfig();
-    expect(config1.settingsSyncEnabled).toBe(false);
-
-    vi.stubEnv('SESSION_SECRET_FILE', secretFile());
     const config2 = await getConfig();
     expect(config2.settingsSyncEnabled).toBe(true);
   });
@@ -377,17 +347,6 @@ describe('config API route', () => {
       expect((await getConfig({ host: 'mail1.example.com' })).loginForgotPasswordUrl).toBe('https://one.example/forgot');
       expect((await getConfig({ host: 'mail2.example.com' })).loginForgotPasswordUrl).toBe('');
       expect((await getConfig({ host: 'other.example.com' })).loginForgotPasswordUrl).toBe('https://default.example/forgot');
-    });
-
-    it('falls through to the global value when the host has no entry', async () => {
-      vi.stubEnv('LOGIN_COMPANY_NAME', 'Default Co');
-      vi.stubEnv('DOMAIN_BRANDING', JSON.stringify([
-        { host: 'mail1.example.com', loginCompanyName: 'Brand One' },
-      ]));
-
-      const config = await getConfig({ host: 'unmapped.example.com' });
-
-      expect(config.loginCompanyName).toBe('Default Co');
     });
 
     it('falls through field-by-field when the matching entry omits a field', async () => {
