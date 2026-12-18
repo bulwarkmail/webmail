@@ -536,7 +536,7 @@ describe('eventSource in the sandbox', () => {
 });
 
 // api.storage.onChange: every frame of a plugin, and its background, hears
-// when one of its keys changes (the host side is in plugin-host-api-calls).
+// when one of its keys changes (the host side is in plugin-host-api-calls.test.ts).
 describe('api.storage.onChange in the runtime', () => {
   it('calls listeners for their key, their prefix, or every key, until unsubscribed', async () => {
     await mountRuntime();
