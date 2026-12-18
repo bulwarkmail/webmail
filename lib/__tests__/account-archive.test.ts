@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   archiveIdentity, decryptArchive, encryptArchive, parseArchiveEnvelope, parseArchivedAccounts, type ArchivedAccount,
 } from '@/lib/account-archive';
@@ -11,9 +11,17 @@ const accounts: ArchivedAccount[] = [
 ];
 const password = 'correct horse battery';
 
+// 600,000 rounds take about a second per key; the first test checks that the archive asks for them.
+const realDeriveKey = crypto.subtle.deriveKey.bind(crypto.subtle);
+const deriveKey = vi.spyOn(crypto.subtle, 'deriveKey').mockImplementation(
+  (algorithm, baseKey, derivedKeyType, extractable, keyUsages) =>
+    realDeriveKey({ ...(algorithm as Pbkdf2Params), iterations: 1_000 }, baseKey, derivedKeyType, extractable, keyUsages),
+);
+
 describe('account archive encryption', () => {
   it('round-trips the account list and leaves only ciphertext in the envelope', async () => {
     const envelope = await encryptArchive(owner, accounts, password);
+    expect(deriveKey.mock.calls[0][0]).toMatchObject({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000 });
     expect(JSON.stringify(envelope)).not.toContain('example');
     expect(JSON.stringify(envelope)).not.toContain('Work');
     expect(await decryptArchive(owner, envelope, password)).toEqual([
