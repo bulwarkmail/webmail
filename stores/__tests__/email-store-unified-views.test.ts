@@ -41,7 +41,9 @@ vi.mock('@/lib/unified-mailbox', async (importActual) => {
 /** Replaces the named loaders with bare stand-ins (the account list with an empty one) and restores the rest. */
 function standIn(replaced: Array<'build' | 'cross' | 'unified'>) {
   const actual = unifiedMailbox.actual!;
-  const real = { build: actual.buildUnifiedAccountClients, cross: actual.fetchCrossViewEmails, unified: actual.fetchUnifiedEmails };
+  // The account list is built in stores/email/account-clients, so this module
+  // has no real one to put back: the stand-in only keeps the blocks' set-up calls working.
+  const real = { build: undefined, cross: actual.fetchCrossViewEmails, unified: actual.fetchUnifiedEmails };
   for (const name of ['build', 'cross', 'unified'] as const) {
     unifiedMailbox[name].mockReset();
     if (!replaced.includes(name)) unifiedMailbox[name].mockImplementation(real[name] as never);
