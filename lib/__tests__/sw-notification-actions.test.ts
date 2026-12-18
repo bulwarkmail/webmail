@@ -1,9 +1,25 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCaches, loadWorker } from './sw-harness';
 
 // A notification's Archive, Mark read and Reply buttons (public/sw.js). The
 // worker has no login: an open tab goes first, then the cookie route, then the
 // message opens in the app.
+
+// The worker gives a tab one or three seconds to answer; the clock is fake so
+// a silent tab costs no real time. It moves on until the click has settled.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function onFakeClock(run: Promise<void>): Promise<void> {
+  let settled = false;
+  const done = run.finally(() => { settled = true; });
+  while (!settled) await vi.advanceTimersByTimeAsync(100);
+  return done;
+}
 
 const ORIGIN = 'https://mail.example.com';
 const PUSH_CACHE = 'bulwark-push-state-v1';
@@ -72,7 +88,7 @@ function worker(opts: {
     },
   });
   const click = (action: string, extra: Record<string, unknown> = {}, data: Record<string, unknown> = ONE_MESSAGE) =>
-    loaded.dispatch('notificationclick', { action, ...extra, notification: { data, tag: 'bulwark-mail:a', close() {} } });
+    onFakeClock(loaded.dispatch('notificationclick', { action, ...extra, notification: { data, tag: 'bulwark-mail:a', close() {} } }));
   const posts = () => fetch.mock.calls.filter(([, init]) => init?.method === 'POST');
   return { ...loaded, click, openWindow, fetch, posts };
 }
