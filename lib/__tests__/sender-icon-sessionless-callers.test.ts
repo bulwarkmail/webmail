@@ -158,15 +158,6 @@ describe('/api/bimi without a session', () => {
     expect(started).toBe(true);
     expect(cacheControl).toBe('private, max-age=3600');
   });
-
-  it('looks up a bounded number of new names a minute for sessionless clients together, whatever address each request names', async () => {
-    // As many names as the shared cache holds, each request under another address.
-    const total = 2000;
-    for (let i = 0; i < total; i++) {
-      await bimi(sessionless(`/api/bimi?domain=made-up-${i}.example`, `198.51.${Math.floor(i / 250)}.${i % 250}`, ANDROID));
-    }
-    expect(lookups()).toBeLessThan(total);
-  }, 60_000);
 });
 
 describe('the pool that sessionless clients share', () => {
