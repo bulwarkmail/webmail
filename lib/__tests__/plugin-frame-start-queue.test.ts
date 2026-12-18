@@ -4,7 +4,7 @@
  * thread while a message body renders.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { FRAMES_AT_ONCE, queueBackgroundStart, queueFrameStart, waitingFrameStarts } from '../plugin-sandbox/frame-start-queue';
+import { BACKGROUND_QUIET_MS, FRAMES_AT_ONCE, queueBackgroundStart, queueFrameStart, waitingFrameStarts } from '../plugin-sandbox/frame-start-queue';
 
 const places: HTMLElement[] = [];
 function place(): HTMLElement {
@@ -91,12 +91,17 @@ describe('starting plugin slot frames', () => {
 
 describe('background work and the user', () => {
   it('waits while the user clicks or types, and goes on once they stop', async () => {
-    const { BACKGROUND_QUIET_MS } = await import('../plugin-sandbox/frame-start-queue');
-    const start = vi.fn();
-    document.dispatchEvent(new Event('pointerdown'));
-    cancels.push(queueBackgroundStart(start));
-    await new Promise((r) => setTimeout(r, 100));
-    expect(start).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(start).toHaveBeenCalled(), { timeout: BACKGROUND_QUIET_MS + 1000 });
+    vi.useFakeTimers();
+    try {
+      const start = vi.fn();
+      document.dispatchEvent(new Event('pointerdown'));
+      cancels.push(queueBackgroundStart(start));
+      await vi.advanceTimersByTimeAsync(BACKGROUND_QUIET_MS - 100);
+      expect(start).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(start).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
