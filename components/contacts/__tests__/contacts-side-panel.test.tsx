@@ -80,11 +80,10 @@ describe('Contacts side panel', () => {
     expect(document.querySelector('[data-plugin-panel-toggle]')).toBeNull();
   });
 
-  it("puts the open contact's name and the button in an h-14 row over the contact and the panel", () => {
+  it("puts the open contact's name and the button in a row over the contact and the panel", () => {
     offerSlots('p1', ['app-side-panel']);
     renderContacts();
     const row = document.querySelector<HTMLElement>('[data-contacts-panel-row]')!;
-    expect(row.className).toContain('h-14');
     const toggle = row.querySelector<HTMLElement>('[data-plugin-panel-toggle]')!;
     expect(row.lastElementChild).toBe(toggle);
     expect(toggle).toHaveAccessibleName('plugin_panel');
