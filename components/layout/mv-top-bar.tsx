@@ -18,8 +18,6 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { toUnicodeEmail } from "@/lib/idn";
-import { useShallow } from "zustand/react/shallow";
-import { useCalendarStore } from "@/stores/calendar-store";
 import { useConfig } from "@/hooks/use-config";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useResolvedSidebarApps } from "@/hooks/use-resolved-sidebar-apps";
@@ -140,7 +138,7 @@ export function MvTopBar({
     ? accounts.find((a) => a.id === activeAccountId)
     : undefined;
   const accountAddress = activeAccount ? toUnicodeEmail(activeAccount.email || activeAccount.username) : "";
-  const { supportsCalendar } = useCalendarStore(useShallow((state) => ({ supportsCalendar: state.supportsCalendar })));
+  const supportsCalendar = client?.supportsCalendars() ?? false;
   const calendarEnabled = usePolicyStore((s) => s.isFeatureEnabled("calendarEnabled"));
   // Tasks as their own app (#1698), as the rail has them.
   const tasksAppChosen = useSettingsStore((s) => s.enableCalendarTasks && s.showTasksApp);

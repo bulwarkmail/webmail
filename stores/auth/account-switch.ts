@@ -233,7 +233,7 @@ export function accountSwitchActions(set: AuthSet, get: AuthGet): Pick<AuthState
       }
 
       // Restore cached state or fetch fresh
-      const restored = restoreAccount(accountId);
+      const restored = restoreAccount(accountId, targetClient);
       storesClearedForSwitch = false;
       accountStore.setActiveAccount(accountId);
       accountStore.updateAccount(accountId, { isConnected: true, hasError: false, errorMessage: undefined });

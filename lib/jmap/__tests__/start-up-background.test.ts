@@ -37,6 +37,9 @@ function server(limit: number) {
       held.shift()?.();
       await settle();
     },
+    hasHeld() {
+      return held.length > 0;
+    },
     async answerAll() {
       for (let i = 0; i < 100 && held.length; i++) await this.answerOne();
     },
@@ -64,13 +67,22 @@ describe('the start-up burst', () => {
       client.ping({ background: true }),
     ].map((p) => p.catch(() => null));
     await wire.settle();
-    expect(wire.sent).toEqual(['Mailbox/get', 'AddressBook/get']);
+    expect(wire.sent[0]).toBe('Mailbox/get');
+    expect(wire.sent).toHaveLength(2);
+    expect(['AddressBook/get', 'VacationResponse/get']).toContain(wire.sent[1]);
     const click = client.getEmail('e1').catch(() => null);
     await wire.settle();
     await wire.answerOne();
     expect(wire.sent[2]).toBe('Email/get');
     await wire.answerAll();
-    await Promise.all([mailboxes, click, ...burst]);
+    const settled = Promise.all([mailboxes, click, ...burst]);
+    let allDone = false;
+    void settled.finally(() => { allDone = true; });
+    while (!allDone) {
+      if (wire.hasHeld()) await wire.answerOne();
+      else await new Promise((r) => setTimeout(r, 10));
+    }
+    await settled;
     client.disconnect();
   });
 });

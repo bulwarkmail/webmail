@@ -1,10 +1,8 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { forgetLoginContacts } from '@/stores/contact-store';
-import { forgetLoginCalendars, useCalendarStore } from '@/stores/calendar-store';
+import { forgetCalendarSubscriptionsForOwner } from '@/stores/calendar/persisted-cleanup';
 import { subscriptionOwner } from '@/stores/calendar/calendar-kinds';
-import { forgetLoginTasks } from '@/stores/task-store';
 import { useAccountStore } from '@/stores/account-store';
-import { evictAccount, forgetAccountRows } from '@/lib/account-state-manager';
+import { evictAccount, forgetAccountRows, forgetRegisteredLogins } from '@/lib/account-state-manager';
 import { clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
 import type { AuthSet } from './types';
@@ -23,9 +21,7 @@ import { clearRefreshTimer } from './refresh-schedule';
  */
 export function forgetLoginRows(set: AuthSet, accountId: string, activeClient: IJMAPClient | null): void {
   forgetAccountRows(accountId, activeClient);
-  forgetLoginContacts(accountId);
-  forgetLoginCalendars(accountId);
-  forgetLoginTasks(accountId);
+  forgetRegisteredLogins(accountId);
   set((state) => ({ connectedAccountsRevision: state.connectedAccountsRevision + 1 }));
 }
 
@@ -35,7 +31,7 @@ export function forgetLoginRows(set: AuthSet, accountId: string, activeClient: I
  */
 export function forgetCalendarSubscriptions(client: IJMAPClient): void {
   try {
-    useCalendarStore.getState().forgetICalSubscriptions(subscriptionOwner(client));
+    forgetCalendarSubscriptionsForOwner(subscriptionOwner(client));
   } catch {
     // A client that cannot name its server and login owns no subscription.
   }

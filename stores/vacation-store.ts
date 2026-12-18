@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { VacationAudience, VacationForward } from '@/lib/jmap/sieve-types';
 import type { VacationResponse } from '@/lib/jmap/types';
@@ -387,3 +388,24 @@ export const useVacationStore = create<VacationStore>()((set, get) => ({
     });
   },
 }));
+
+registerAccountStore('vacation', {
+  snapshot: () => {
+    const s = useVacationStore.getState();
+    return {
+      isEnabled: s.isEnabled,
+      isSupported: s.isSupported,
+    };
+  },
+  restore: (snapshot) => useVacationStore.setState(snapshot),
+  clear: () => useVacationStore.getState().clearState(),
+  initFeature: (client, background) => {
+    const vacationStore = useVacationStore.getState();
+    if (client.supportsVacationResponse()) {
+      vacationStore.setSupported(true);
+      vacationStore.fetchVacationResponse(client, undefined, { background }).catch((err) => debug.error('Failed to fetch vacation response:', err));
+    } else {
+      vacationStore.setSupported(false);
+    }
+  },
+});

@@ -60,8 +60,6 @@ class ReplacementAbsentError extends Error {
 export class SubmissionSteps {
   constructor(private readonly c: ClientHost) {}
 
-  /** Hold limit learned from a rejected scheduled send (seconds). */
-  private learnedMaxDelayedSend: number | null = null;
   /** When each account's submission records were last pruned (epoch ms). */
   private submissionPrunedAt = new Map<string, number>();
   /**
@@ -845,7 +843,7 @@ export class SubmissionSteps {
   getMaxDelayedSend(accountId?: string): number {
     const maxDelayedSend = this.#getSubmissionCapability(accountId)?.maxDelayedSend;
     if (typeof maxDelayedSend !== 'number' || maxDelayedSend <= 0) return 0;
-    if (this.learnedMaxDelayedSend !== null) return Math.min(maxDelayedSend, this.learnedMaxDelayedSend);
+    if (this.c.learnedMaxDelayedSend !== null) return Math.min(maxDelayedSend, this.c.learnedMaxDelayedSend);
     if (
       maxDelayedSend === STALWART_ADVERTISED_MAX_DELAYED_SEND &&
       this.c.api.hasAccountCapability('urn:stalwart:jmap', accountId)
@@ -861,7 +859,7 @@ export class SubmissionSteps {
   throwIfHoldTooLong(error: { description?: string } | undefined): void {
     const limit = parseHoldLimit(error?.description);
     if (limit === null) return;
-    this.learnedMaxDelayedSend = limit;
+    this.c.learnedMaxDelayedSend = limit;
     throw new ScheduleTooLateError(limit);
   }
   hasDelayedSend(accountId?: string): boolean {

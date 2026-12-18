@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import type { CalendarTask } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { debug } from '@/lib/debug';
@@ -341,3 +342,8 @@ export function forgetLoginTasks(localAccountId: string): void {
     };
   });
 }
+
+registerAccountStore('task', {
+  clear: () => useTaskStore.getState().clearTasks(),
+  forgetLogin: forgetLoginTasks,
+});

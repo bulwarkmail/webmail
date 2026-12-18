@@ -23,6 +23,13 @@ export function defineMethod<C extends object>(prototype: C, name: string, metho
   Object.defineProperty(prototype, name, { configurable: true, writable: true, value: method });
 }
 
+export type AsyncMethods<T, Hidden extends string = never> = T extends unknown ? {
+  [K in keyof T as T[K] extends (...args: never[]) => Promise<unknown> ? Exclude<K, Hidden> : never]: T[K];
+} : never;
+
+export type AsyncDomainMethods<T, Hidden extends string = never> =
+  Intersection<AsyncMethods<T, Hidden>>;
+
 export function installDomains<C extends object, R extends Registry>(
   prototype: C,
   registry: R,
@@ -38,5 +45,34 @@ export function installDomains<C extends object, R extends Registry>(
         return Reflect.apply(Reflect.get(steps, name), steps, args);
       });
     }
+  }
+}
+
+export function installLazyDomain<C extends object, T extends object>(
+  prototype: C,
+  methods: readonly (keyof T & string)[],
+  loadInstance: (client: C) => Promise<T>,
+): void {
+  for (const name of methods) {
+    defineMethod(prototype, name, async function (...args) {
+      const steps = await loadInstance(this);
+      return await Reflect.apply(Reflect.get(steps, name) as (...a: unknown[]) => Promise<unknown>, steps, args);
+    });
+  }
+}
+
+export function installLazyTransportCalls<C extends object>(
+  prototype: C,
+  methods: readonly string[],
+  loadModule: () => Promise<Record<string, unknown>>,
+  getTransport: (client: C) => unknown,
+): void {
+  for (const name of methods) {
+    defineMethod(prototype, name, async function (...args) {
+      const mod = await loadModule();
+      const fn = Reflect.get(mod, name) as ((transport: unknown, ...rest: unknown[]) => Promise<unknown>) | undefined;
+      if (typeof fn !== 'function') throw new Error(`Missing lazy JMAP transport method ${name}`);
+      return await Reflect.apply(fn, undefined, [getTransport(this), ...args]);
+    });
   }
 }

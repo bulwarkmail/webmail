@@ -1,15 +1,13 @@
 import { matchSurface } from '@/lib/deep-links';
 import { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { useContactStore } from '@/stores/contact-store';
-import { useVacationStore } from '@/stores/vacation-store';
-import { restoreCalendarViewSetAside, useCalendarStore } from '@/stores/calendar-store';
-import { useFilterStore } from '@/stores/filter-store';
+import { restoreCalendarViewSetAside } from '@/stores/calendar/persisted-cleanup';
+import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
 import { generateAccountId } from '@/lib/account-utils';
 import { notifyParent } from '@/lib/iframe-bridge';
-import { snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
+import { getRegisteredAccountStore, snapshotAccount, clearAllStores } from '@/lib/account-state-manager';
 import type { Identity } from '@/lib/jmap/types';
 import { authHooks } from '@/lib/plugin-hooks';
 import { checkStoreOwner } from '@/lib/offline/state';
@@ -68,41 +66,79 @@ export function signedInState(
  */
 export function initializeFeatureStores(client: IJMAPClient): void {
   const surface = typeof window === 'undefined' ? null : matchSurface(window.location.pathname)?.surface ?? null;
-  const unlessOn = (...surfaces: string[]) => ({ background: !surfaces.includes(surface ?? '') });
-  if (client.supportsContacts()) {
-    const contactStore = useContactStore.getState();
-    contactStore.setSupportsSync(true);
-    contactStore.fetchAddressBooks(client, unlessOn('contacts')).catch((err) => debug.error('Failed to fetch address books:', err));
-    contactStore.fetchContacts(client, unlessOn('contacts')).catch((err) => debug.error('Failed to fetch contacts:', err));
+  const isBackgroundFor = (...surfaces: string[]) => !surfaces.includes(surface ?? '');
+  const epoch = currentStoreEpoch();
+
+  const tasks: Array<{
+    key: string;
+    needed: boolean;
+    background: boolean;
+    load: () => Promise<unknown>;
+  }> = [
+    {
+      key: 'contact',
+      needed: client.supportsContacts() || client.supportsPrincipals(),
+      background: isBackgroundFor('contacts'),
+      load: () => import('@/stores/contact-store'),
+    },
+    {
+      key: 'vacation',
+      needed: client.supportsVacationResponse(),
+      background: isBackgroundFor('settings'),
+      load: () => import('@/stores/vacation-store'),
+    },
+    {
+      key: 'calendar',
+      needed: client.supportsCalendars(),
+      background: isBackgroundFor('calendar', 'tasks'),
+      load: () => import('@/stores/calendar-store'),
+    },
+    {
+      key: 'filter',
+      needed: client.supportsSieve(),
+      background: true,
+      load: () => import('@/stores/filter-store'),
+    },
+  ];
+
+  const deferred: typeof tasks = [];
+  for (const task of tasks) {
+    const registered = getRegisteredAccountStore(task.key);
+    if (registered?.initFeature) {
+      registered.initFeature(client, task.background);
+      continue;
+    }
+    if (task.needed) {
+      deferred.push(task);
+    }
+  }
+
+  if (deferred.length === 0) return;
+
+  const runDeferred = () => {
+    if (currentStoreEpoch() !== epoch) return;
+    for (const task of deferred) {
+      void task.load().then(() => {
+        if (currentStoreEpoch() !== epoch) return;
+        getRegisteredAccountStore(task.key)?.initFeature?.(client, task.background);
+      }).catch((err) => debug.error(`Failed to initialize ${task.key} store:`, err));
+    }
+  };
+
+  // On mail boot, defer dynamic imports of non-mail stores until after initial
+  // paint/idle so mail list chunks and rendering never contend with calendar,
+  // contacts, vacation or filter code.
+  if (typeof window !== 'undefined' && (surface === null || surface === 'mail')) {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(runDeferred, { timeout: 1000 });
+    } else {
+      setTimeout(runDeferred, 150);
+    }
   } else {
-    useContactStore.getState().setSupportsSync(false);
-  }
-
-  // Directory (RFC 9670 principals) is independent of contacts support and only
-  // works when the server allows directory queries; populates recipient
-  // autocomplete with other users on the server.
-  if (client.supportsPrincipals()) {
-    useContactStore.getState().fetchDirectory(client).catch((err) => debug.error('Failed to fetch directory:', err));
-  }
-
-  const vacationStore = useVacationStore.getState();
-  if (client.supportsVacationResponse()) {
-    vacationStore.setSupported(true);
-    vacationStore.fetchVacationResponse(client, undefined, unlessOn('settings')).catch((err) => debug.error('Failed to fetch vacation response:', err));
-  } else {
-    vacationStore.setSupported(false);
-  }
-
-  if (client.supportsCalendars()) {
-    const calendarStore = useCalendarStore.getState();
-    calendarStore.setSupported(true);
-    calendarStore.fetchCalendars(client, unlessOn('calendar', 'tasks')).catch((err) => debug.error('Failed to fetch calendars:', err));
-  }
-
-  if (client.supportsSieve()) {
-    const filterStore = useFilterStore.getState();
-    filterStore.setSupported(true);
-    filterStore.fetchFilters(client).catch((err) => debug.error('Failed to fetch filters:', err));
+    runDeferred();
   }
 }
 

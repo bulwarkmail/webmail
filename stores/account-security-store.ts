@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import { debug } from '@/lib/debug';
 import { useAuthStore } from '@/stores/auth-store';
 import { stalwartJmap, requireResult } from '@/lib/stalwart/jmap-passthrough';
@@ -946,3 +947,7 @@ export const useAccountSecurityStore = create<AccountSecurityState>()((set, get)
     error: null,
   }),
 }));
+
+registerAccountStore('accountSecurity', {
+  clear: () => useAccountSecurityStore.getState().clearState(),
+});

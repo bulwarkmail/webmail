@@ -1,7 +1,6 @@
 import { isClientOnScreen } from "@/stores/email/routing";
 import type { StateChange } from "@/lib/jmap/core/protocol";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
-import { useCalendarStore } from "@/stores/calendar-store";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { applyEmailDeltaNow, reportNewInboxMail } from "@/stores/email/delta-sync";
 import { fetchTagCountsForPush } from "@/stores/email/refresh-coalescing";
@@ -61,6 +60,7 @@ async function followEmailChange(client: IJMAPClient, change: StateChange, accou
 
 /** Calendars or events changed: this account's events, the calendars when they changed, and the tasks shown. */
 async function followCalendarChange(client: IJMAPClient, accountChanges: NonNullable<AccountChanges>, accountId: string): Promise<void> {
+  const { useCalendarStore } = await import('@/stores/calendar-store');
   const calendarStore = useCalendarStore.getState();
   if (!calendarStore.supportsCalendar) return;
   // A changed event reloads this account's events only, not the list

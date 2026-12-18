@@ -1,9 +1,8 @@
 import type { ContactCard, CalendarEvent, Calendar, PartialDate, Timestamp } from '@/lib/jmap/types';
 import { getContactDisplayName } from '@/stores/contact-store';
 import { eachYearOfInterval, parseISO } from 'date-fns';
-
-export const BIRTHDAY_CALENDAR_ID = '__birthday-calendar__';
-export const BIRTHDAY_CALENDAR_COLOR = '#eab308'; // Yellow
+import { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR } from './birthday-calendar-id';
+export { BIRTHDAY_CALENDAR_ID, BIRTHDAY_CALENDAR_COLOR };
 
 /**
  * Virtual calendar object for the contact birthday calendar.

@@ -53,7 +53,13 @@ import { useFolderArrowKeys } from "@/components/layout/sidebar/use-folder-arrow
 import { SidebarTagsSection } from "@/components/layout/sidebar/tags-section";
 import { SidebarUnifiedSection } from "@/components/layout/sidebar/unified-section";
 import { useExpandedSet } from "@/components/layout/sidebar/use-expanded-set";
-import { DemoBanner, VacationBanner } from "@/components/layout/sidebar/banners";
+import dynamic from "next/dynamic";
+import { DemoBanner } from "@/components/layout/sidebar/banners";
+
+const LazyVacationBanner = dynamic(
+  () => import("@/components/layout/sidebar/vacation-banner").then((m) => m.VacationBanner),
+  { ssr: false },
+);
 import { FavoriteFolderRow } from "@/components/layout/sidebar/favorite-folder-row";
 import { MAX_AUTO_EXPANDED_MAILBOXES, MailboxTreeRows } from "@/components/layout/sidebar/mailbox-tree";
 import { RailLabelsContext, SidebarRow, getIconClass } from "@/components/layout/sidebar/sidebar-row";
@@ -235,7 +241,11 @@ function SidebarImpl({
     mailboxContextMenu, openMailboxContextMenu, closeMailboxContextMenu, mailboxMenuRef, menuOpenRef, navRef,
     armRailHover, moveInRail,
   } = useSidebarRail({ mailboxes, mvShell, onDrawerChange });
-  const { primaryIdentity: _primaryIdentity, activeAccountId } = useAuthStore(useShallow((state) => ({ primaryIdentity: state.primaryIdentity, activeAccountId: state.activeAccountId })));
+  const { primaryIdentity: _primaryIdentity, activeAccountId, client } = useAuthStore(useShallow((state) => ({
+    primaryIdentity: state.primaryIdentity,
+    activeAccountId: state.activeAccountId,
+    client: state.client,
+  })));
   const [showAllTags, setShowAllTags] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [foldersExpanded, setFoldersExpanded] = usePersistedState('sidebarFoldersExpanded', true);
@@ -865,7 +875,7 @@ function SidebarImpl({
 
       {/* No rule under it on Mountain View's canvas, which has none. */}
       {!isCollapsed && <DemoBanner ruled={!mvShell} />}
-      {!isCollapsed && <VacationBanner />}
+      {!isCollapsed && client?.supportsVacationResponse() && <LazyVacationBanner />}
 
       {/* With the switcher off and several accounts, which one the folders are (settings-p3-19). */}
       {accountLine && (

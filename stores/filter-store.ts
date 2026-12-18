@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FilterRule, VacationAudience, VacationForward, VacationSieveConfig } from '@/lib/jmap/sieve-types';
 import type { SieveCapabilities } from '@/lib/jmap/core/sieve';
@@ -773,3 +774,22 @@ export async function syncVacationWithFilters(
     await store.fetchFilters(client, sieveAccountId);
   }
 }
+
+registerAccountStore('filter', {
+  snapshot: () => {
+    const s = useFilterStore.getState();
+    return {
+      rules: [...s.rules],
+      isSupported: s.isSupported,
+    };
+  },
+  restore: (snapshot) => useFilterStore.setState(snapshot),
+  clear: () => useFilterStore.getState().clearState(),
+  initFeature: (client) => {
+    if (client.supportsSieve()) {
+      const filterStore = useFilterStore.getState();
+      filterStore.setSupported(true);
+      filterStore.fetchFilters(client).catch((err) => debug.error('Failed to fetch filters:', err));
+    }
+  },
+});

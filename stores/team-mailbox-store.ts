@@ -18,6 +18,7 @@
  */
 
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Identity, MailboxRights } from '@/lib/jmap/types';
 import type { StateChange } from '@/lib/jmap/core/protocol';
@@ -1122,3 +1123,7 @@ export function resetTeamMailboxStore(): void {
   unsubscribePush = null;
   useTeamMailboxStore.setState({ teams: {}, seen: {} });
 }
+
+registerAccountStore('teamMailbox', {
+  clear: resetTeamMailboxStore,
+});

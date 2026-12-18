@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import { persist } from 'zustand/middleware';
 import type { ContactCard, AddressBook, AddressBookRights, ContactName, ContactMedia } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -6,7 +7,7 @@ import { loadScopedPrincipalDirectory } from '@/lib/directory-scope';
 import { generateUUID } from '@/lib/uuid';
 import { debug } from '@/lib/debug';
 import { calendarHooks, contactHooks, settingsHooks } from '@/lib/plugin-hooks';
-import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
+import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
 import { useSettingsStore } from './settings-store';
 import { useIdentityStore } from './identity-store';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
@@ -2015,3 +2016,30 @@ export function forgetLoginContacts(localAccountId: string): void {
 }
 
 export type { ContactName };
+
+registerAccountStore('contact', {
+  snapshot: () => {
+    const s = useContactStore.getState();
+    return {
+      contacts: [...s.contacts],
+      addressBooks: [...s.addressBooks],
+      supportsSync: s.supportsSync,
+    };
+  },
+  restore: (snapshot) => useContactStore.setState(snapshot),
+  clear: () => useContactStore.getState().clearContacts(),
+  forgetLogin: forgetLoginContacts,
+  initFeature: (client, background) => {
+    const contactStore = useContactStore.getState();
+    if (client.supportsContacts()) {
+      contactStore.setSupportsSync(true);
+      contactStore.fetchAddressBooks(client, { background }).catch((err) => debug.error('Failed to fetch address books:', err));
+      contactStore.fetchContacts(client, { background }).catch((err) => debug.error('Failed to fetch contacts:', err));
+    } else {
+      contactStore.setSupportsSync(false);
+    }
+    if (client.supportsPrincipals()) {
+      contactStore.fetchDirectory(client).catch((err) => debug.error('Failed to fetch directory:', err));
+    }
+  },
+});

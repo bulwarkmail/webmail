@@ -1,6 +1,10 @@
 import type { JMAPClient } from '@/lib/jmap/client';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { readCalendarView, setCalendarViewAside, useCalendarStore } from '@/stores/calendar-store';
+import {
+  clearCalendarSubscriptions,
+  readCalendarView,
+  setCalendarViewAside,
+} from '@/stores/calendar/persisted-cleanup';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
@@ -71,7 +75,7 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   clearAllStores();
   // Calendar subscriptions outlive account switches, but their feed URLs are
   // often secret: nobody is signed in any more, so none may stay behind.
-  useCalendarStore.getState().clearICalSubscriptions();
+  clearCalendarSubscriptions();
   useSearchHistoryStore.getState().clearRecentSearches();
   useCalendarNotificationStore.getState().clearAll();
   clearAllPluginStorage();

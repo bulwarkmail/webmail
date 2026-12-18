@@ -20,7 +20,6 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useGlobalSearchStore } from "@/stores/global-search-store";
-import { useCalendarStore } from "@/stores/calendar-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -157,7 +156,7 @@ function CommandPalette({ onClose, onShowShortcuts }: { onClose: () => void; onS
   const listRef = useRef<HTMLUListElement>(null);
 
   const client = useAuthStore((s) => s.client);
-  const supportsCalendar = useCalendarStore((s) => s.supportsCalendar);
+  const supportsCalendar = client?.supportsCalendars() ?? false;
   const isFeatureEnabled = usePolicyStore((s) => s.isFeatureEnabled);
   const colorModeLocked = usePolicyStore((s) => s.getColorModePolicy().locked);
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme);

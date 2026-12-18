@@ -10,29 +10,37 @@ import { FirstTouchGate } from "./first-touch-gate";
 import { debug } from "@/lib/debug";
 import { JmapCore } from "./core/client";
 import type { JmapCoreHooks, PageLifecycle } from "./core/session";
-import { createDomains, defineMethod, installDomains, type DomainMethods } from "./client-domains";
-import type { JmapTransport } from "./core/transport";
+import {
+  createDomains,
+  installDomains,
+  installLazyDomain,
+  installLazyTransportCalls,
+  type AsyncDomainMethods,
+  type AsyncMethods,
+  type DomainMethods,
+} from "./client-domains";
 import type { ClientHost } from "./client-host";
 import { IdentitySteps } from "./identity-calls";
-import { PrincipalSteps } from "./principal-calls";
-import { AddressBookSteps } from "./address-books";
-import { ArchivedItemSteps } from "./archived-items";
-import { TeamNoteSteps } from "./team-notes";
 import { MetadataSteps } from "./metadata";
-import { ImipSteps } from "./imip-sending";
 import { MessageWriteSteps } from "./mail-writes";
 import { KeywordSteps } from "./mail-keywords";
 import { MailSearchSteps } from "./mail-search";
 import { MailListSteps } from "./mail-lists";
 import { MailboxSteps } from "./mailboxes";
-import { FileSteps } from "./files";
-import { ShareSteps } from "./shares";
-import { CalendarSteps } from "./calendars";
-import { SubmissionSteps } from "./submission";
-import * as sieve from "./core/sieve";
+import { ClientCapabilitySteps, fileUsingForClient } from "./client-capabilities";
+import type { AddressBookSteps } from "./address-books";
+import type { ArchivedItemSteps } from "./archived-items";
+import type { CalendarSteps } from "./calendars";
+import type { FileSteps } from "./files";
+import type { ImipSteps } from "./imip-sending";
+import type { PrincipalSteps } from "./principal-calls";
+import type { ShareSteps } from "./shares";
+import type { SubmissionSteps } from "./submission";
+import type { TeamNoteSteps } from "./team-notes";
+import type * as sieve from "./core/sieve";
 import * as quota from "./core/quota";
-import * as pushSubscriptions from "./core/push-subscriptions";
-import { type JmapSession } from "./core/protocol";
+import type * as pushSubscriptions from "./core/push-subscriptions";
+import { CALENDARS_CAPABILITY, type JmapSession } from "./core/protocol";
 import { answerAt, resultOf } from "./core/calls";
 
 import type { AccountInfo } from "./types";
@@ -119,66 +127,156 @@ const BROWSER_PAGE: PageLifecycle = {
 };
 
 const domains = {
-  submission: SubmissionSteps,
   lists: MailListSteps,
-  addressBooks: AddressBookSteps,
   search: MailSearchSteps,
   mailboxes: MailboxSteps,
   keywords: KeywordSteps,
   writes: MessageWriteSteps,
   identitySteps: IdentitySteps,
-  imipSteps: ImipSteps,
-  calendars: CalendarSteps,
-  principalSteps: PrincipalSteps,
   metadata: MetadataSteps,
-  shares: ShareSteps,
-  teamNotes: TeamNoteSteps,
-  files: FileSteps,
-  archived: ArchivedItemSteps,
+  capabilities: ClientCapabilitySteps,
 };
+
+const lazyLoaders = {
+  submission: () => import("./submission").then((m) => m.SubmissionSteps),
+  addressBooks: () => import("./address-books").then((m) => m.AddressBookSteps),
+  imipSteps: () => import("./imip-sending").then((m) => m.ImipSteps),
+  calendars: () => import("./calendars").then((m) => m.CalendarSteps),
+  principalSteps: () => import("./principal-calls").then((m) => m.PrincipalSteps),
+  shares: () => import("./shares").then((m) => m.ShareSteps),
+  teamNotes: () => import("./team-notes").then((m) => m.TeamNoteSteps),
+  files: () => import("./files").then((m) => m.FileSteps),
+  archived: () => import("./archived-items").then((m) => m.ArchivedItemSteps),
+} as const;
+
+type LazyDomainInstances = {
+  submission: SubmissionSteps;
+  addressBooks: AddressBookSteps;
+  imipSteps: ImipSteps;
+  calendars: CalendarSteps;
+  principalSteps: PrincipalSteps;
+  shares: ShareSteps;
+  teamNotes: TeamNoteSteps;
+  files: FileSteps;
+  archived: ArchivedItemSteps;
+};
+
+const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string)[] = [
+  'createDraft', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
+  'copyEmailAcrossAccounts', 'importRawEmail', 'importUploadedEmails',
+  'submitEmail', 'sendRawEmail', 'submitRawEmail', 'getScheduledEmails',
+  'cancelEmailSubmission', 'rescheduleEmailSubmission', 'restoreEmailToDraft',
+  'destroyEmailSubmissions', 'pruneEmailSubmissions',
+];
+const ADDRESS_BOOK_METHODS: readonly (keyof AsyncMethods<AddressBookSteps> & string)[] = [
+  'getAddressBooks', 'getAllAddressBooks', 'createAddressBook', 'updateAddressBook',
+  'setDefaultAddressBook', 'deleteAddressBook', 'getContacts', 'getAllContacts',
+  'getContact', 'createContact', 'updateContact', 'deleteContact', 'searchContacts',
+];
+const IMIP_METHODS: readonly (keyof AsyncMethods<ImipSteps> & string)[] = [
+  'sendImipReply', 'sendImipInvitation', 'sendImipCancellation',
+];
+const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] = [
+  'getCalendarEventNotifications', 'destroyCalendarEventNotifications',
+  'getParticipantIdentities', 'setDefaultParticipantIdentity',
+  'getCalendars', 'getAllCalendars', 'getAllCalendarsWithFailures',
+  'createCalendar', 'updateCalendar', 'setDefaultCalendar', 'deleteCalendar',
+  'getCalendarEvents', 'getCalendarEventKeywords', 'supportsSyntheticCalendarIds',
+  'queryAllCalendarEvents', 'queryCalendarEvents', 'getCalendarEvent',
+  'createCalendarEvent', 'batchCreateCalendarEvents', 'updateCalendarEvent',
+  'parseCalendarEvents', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
+  'getCalendarTasks', 'getCalendarTask', 'createCalendarTask', 'updateCalendarTask',
+  'deleteCalendarTask',
+];
+const PRINCIPAL_METHODS: readonly (keyof AsyncMethods<PrincipalSteps> & string)[] = [
+  'listPrincipals', 'getPrincipals', 'mayGetAvailability', 'getPrincipalTypes',
+  'getAccountOwners', 'getPrincipalAvailability', 'getPrincipalsAvailability',
+  'findPrincipalByEmail',
+];
+const SHARE_METHODS: readonly (keyof AsyncMethods<ShareSteps> & string)[] = [
+  'getShareNotifications', 'destroyShareNotifications', 'setCalendarShare',
+  'setAddressBookShare', 'getMailboxShareWith', 'setMailboxShare',
+  'setMailboxShareWith', 'getShareTargets', 'applyShareChanges',
+];
+const TEAM_NOTE_METHODS: readonly (keyof AsyncMethods<TeamNoteSteps> & string)[] = [
+  'queryTeamNotes', 'getTeamNotes', 'createTeamNote', 'destroyTeamNote', 'createTeamNotesFolder',
+];
+const FILE_METHODS: readonly (keyof AsyncMethods<FileSteps> & string)[] = [
+  'getFileNodes', 'listFileNodes', 'listAllFileNodes',
+  'listAllFileNodesAcrossAccounts', 'listAllFileNodesWithCoverage',
+  'setFileNodeShare', 'createFileDirectory', 'copyBlobs', 'createFileNode',
+  'updateFileNode', 'replaceFileNodeBlob', 'updateFileNodes', 'destroyFileNodes',
+  'copyFileNode',
+];
+const ARCHIVED_METHODS: readonly (keyof AsyncMethods<ArchivedItemSteps> & string)[] = [
+  'queryArchivedItemIds', 'listArchivedEmails', 'hasArchivedEmail', 'restoreArchivedItems',
+];
+
+const SIEVE_METHODS = [
+  'getSieveScripts', 'getSieveScriptContent', 'createSieveScript',
+  'updateSieveScript', 'deleteSieveScript', 'activateSieveScript',
+  'deactivateSieveScript', 'validateSieveScript',
+] as const;
+const PUSH_SUBSCRIPTION_METHODS = [
+  'listPushSubscriptions', 'createPushSubscription', 'verifyPushSubscription',
+  'updatePushSubscription', 'destroyPushSubscription',
+] as const;
 
 // Public to other steps on the host, internal to the flat API.
 const internalSteps = [
-  'throwIfHoldTooLong',
   'getSubmissionAccountId',
   'refetchTruncatedBodyValues',
-  'calendarUsing',
-  'setShareWith',
-  'fileUsing',
-  'getFilesCapableAccountIds',
 ] as const;
 
-// These two modules export functions that take a transport as their first argument.
-const transportCalls = { ...sieve, ...pushSubscriptions };
-type Calls = typeof transportCalls;
+type Calls = Omit<typeof sieve, 'getSieveCapabilities'> & typeof pushSubscriptions;
 type TransportMethods = {
   [K in keyof Calls as Calls[K] extends (...args: never[]) => unknown ? K : never]:
-    Calls[K] extends (transport: JmapTransport, ...args: infer A) => infer T ? (...args: A) => T : never;
+    Calls[K] extends (transport: never, ...args: infer A) => infer T ? (...args: A) => T : never;
 };
+type LazyDomainMethods = AsyncDomainMethods<LazyDomainInstances[keyof LazyDomainInstances], 'setShareWith'>;
 
 // The static block installs the methods described by the interface on this
 // exact prototype. client-contract.test.ts checks every method at runtime.
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- methods installed from the same registry
-export interface JMAPClient extends DomainMethods<typeof domains, typeof internalSteps[number]>, TransportMethods {}
+export interface JMAPClient extends DomainMethods<typeof domains, typeof internalSteps[number]>, LazyDomainMethods, TransportMethods {}
 // eslint-disable-next-line no-redeclare, @typescript-eslint/no-unsafe-declaration-merging -- typed prototype installation
 export class JMAPClient extends JmapCore {
   static {
     installDomains(this.prototype, domains, client => client.domains, internalSteps);
-    for (const [name, method] of Object.entries(transportCalls)) {
-      if (typeof method !== 'function') continue;
-      defineMethod(this.prototype, name, function (...args) {
-        return Reflect.apply(method, undefined, [this.transport, ...args]);
-      });
-    }
+    installLazyDomain(this.prototype, SUBMISSION_METHODS, client => client.lazyDomain('submission'));
+    installLazyDomain(this.prototype, ADDRESS_BOOK_METHODS, client => client.lazyDomain('addressBooks'));
+    installLazyDomain(this.prototype, IMIP_METHODS, client => client.lazyDomain('imipSteps'));
+    installLazyDomain(this.prototype, CALENDAR_METHODS, client => client.lazyDomain('calendars'));
+    installLazyDomain(this.prototype, PRINCIPAL_METHODS, client => client.lazyDomain('principalSteps'));
+    installLazyDomain(this.prototype, SHARE_METHODS, client => client.lazyDomain('shares'));
+    installLazyDomain(this.prototype, TEAM_NOTE_METHODS, client => client.lazyDomain('teamNotes'));
+    installLazyDomain(this.prototype, FILE_METHODS, client => client.lazyDomain('files'));
+    installLazyDomain(this.prototype, ARCHIVED_METHODS, client => client.lazyDomain('archived'));
+    installLazyTransportCalls(this.prototype, SIEVE_METHODS, () => import('./core/sieve'), client => client.transport);
+    installLazyTransportCalls(this.prototype, PUSH_SUBSCRIPTION_METHODS, () => import('./core/push-subscriptions'), client => client.transport);
   }
 
   constructor(serverUrl: string, username: string, password: string) {
     super(serverUrl, username, password, bulwarkHooks());
   }
 
+  private _learnedMaxDelayedSend: number | null = null;
+  private readonly _contactBlobMediaRejected = new Set<string>();
+  private readonly _lazyDomains = new Map<keyof LazyDomainInstances, Promise<LazyDomainInstances[keyof LazyDomainInstances]>>();
+
   /** What the domain modules read from this client; see ClientHost. */
   private readonly host: ClientHost = this.hostFor();
   private readonly domains = createDomains(domains, this.host);
+
+  private lazyDomain<K extends keyof LazyDomainInstances>(key: K): Promise<LazyDomainInstances[K]> {
+    let pending = this._lazyDomains.get(key) as Promise<LazyDomainInstances[K]> | undefined;
+    if (!pending) {
+      const load = lazyLoaders[key] as () => Promise<new (host: ClientHost) => LazyDomainInstances[K]>;
+      pending = load().then((Steps) => new Steps(this.host));
+      this._lazyDomains.set(key, pending);
+    }
+    return pending;
+  }
 
   private hostFor(): ClientHost {
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- the getters read live state
@@ -193,14 +291,18 @@ export class JMAPClient extends JmapCore {
       get accounts() { return client.accounts; },
       get offlineOnly() { return client.offlineOnly; },
       get capabilities() { return client.capabilities; },
+      get learnedMaxDelayedSend() { return client._learnedMaxDelayedSend; },
+      set learnedMaxDelayedSend(limit: number | null) { client._learnedMaxDelayedSend = limit; },
+      contactBlobMediaRejected: this._contactBlobMediaRejected,
       api: this,
       refetchTruncatedBodyValues: (emails, accountId) => this.domains.lists.refetchTruncatedBodyValues(emails, accountId),
       capableAccountIds: (capability, primaryId) => this.capableAccountIds(capability, primaryId),
       usingWithOwner: (capability) => this.usingWithOwner(capability),
       setDefaultIn: (method, accountId, id, using, failure) => this.setDefaultIn(method, accountId, id, using, failure),
-      calendarUsing: () => this.domains.calendars.calendarUsing(),
-      fileUsing: () => this.domains.files.fileUsing(),
-      setShareWith: (method, accountId, id, principalId, rights, using, failure) => this.domains.shares.setShareWith(method, accountId, id, principalId, rights, using, failure),
+      calendarUsing: () => this.usingWithOwner(CALENDARS_CAPABILITY),
+      fileUsing: () => fileUsingForClient((cap) => this.hasCapability(cap), (cap) => this.usingWithOwner(cap)),
+      setShareWith: (method, accountId, id, principalId, rights, using, failure) =>
+        this.lazyDomain('shares').then((shares) => shares.setShareWith(method, accountId, id, principalId, rights, using, failure)),
       hideFolders: (accountId, ids) => this.domains.mailboxes.hiddenFolders.add(accountId, ids),
     };
   }

@@ -12,13 +12,20 @@ import type { MessagePriority } from '@/lib/message-priority';
 import { splitMailbox } from '@/lib/rfc5322-mailbox';
 import { generateUUID } from '@/lib/uuid';
 
-/** A scheduled send later than the server's hold limit. */
-export class ScheduleTooLateError extends Error {
-  constructor(readonly maxSeconds?: number) {
-    super('Scheduled send time is later than the server allows');
-    this.name = 'ScheduleTooLateError';
-  }
-}
+import {
+  ScheduleTooLateError,
+  STALWART_ADVERTISED_MAX_DELAYED_SEND,
+  STALWART_DEFAULT_MAX_HOLD,
+  parseHoldLimit,
+  type SubmissionCapability,
+} from './submission-limits';
+export {
+  ScheduleTooLateError,
+  STALWART_ADVERTISED_MAX_DELAYED_SEND,
+  STALWART_DEFAULT_MAX_HOLD,
+  parseHoldLimit,
+  type SubmissionCapability,
+};
 
 /**
  * The server refused a new EmailSubmission with `overQuota`, and removing the
@@ -70,21 +77,6 @@ export const SUBMISSION_ROOM_RECHECK_MS = 5 * 60 * 1000;
 
 /** Upper bound on the pages one prune or change-log walk reads. */
 export const SUBMISSION_SCAN_MAX_PAGES = 40;
-
-/**
- * Stalwart advertises `maxDelayedSend` as a fixed 30 days, while its MTA
- * rejects any hold beyond the `futureRelease` limit, 7 days by default,
- * with "501 5.5.4 Requested hold time exceeds maximum of N seconds".
- */
-export const STALWART_ADVERTISED_MAX_DELAYED_SEND = 30 * 24 * 60 * 60;
-
-export const STALWART_DEFAULT_MAX_HOLD = 7 * 24 * 60 * 60;
-
-/** The hold limit named in a rejected submission, if that was the reason. */
-export function parseHoldLimit(description: string | undefined): number | null {
-  const m = description?.match(/hold time exceeds maximum of (\d+) seconds/i);
-  return m ? Number(m[1]) : null;
-}
 
 /**
  * The method errors of a send request. JMAP names a failed call `"error"`
@@ -451,11 +443,6 @@ export function rescheduledEnvelope(
     rcptTo,
   };
 }
-
-export type SubmissionCapability = {
-  maxDelayedSend?: number;
-  submissionExtensions?: unknown;
-};
 
 /** An identity address that is exactly `from` (both lower-cased by the caller or here). */
 export function identityEmailMatchesExactly(identityEmail: string | undefined, from: string): boolean {

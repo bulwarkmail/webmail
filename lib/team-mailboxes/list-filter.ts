@@ -12,6 +12,7 @@
  */
 
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
 import { DONE_KEYWORD, assignedKeyword } from './keywords';
 import { NOTES_KEYWORD, mentionKeyword } from './note-format';
 
@@ -56,3 +57,7 @@ export function activeTeamFilterCondition(teamKey: string | null | undefined, se
   if (!active || !teamKey || active.teamKey !== teamKey) return null;
   return teamFilterCondition(active.key, selfId);
 }
+
+registerAccountStore('teamListFilter', {
+  clear: clearTeamListFilter,
+});

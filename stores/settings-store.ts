@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware';
 import { usePolicyStore } from './policy-store';
 import { writePushPreferences } from '@/lib/push-preferences';
 import { calendarHooks, settingsHooks } from '@/lib/plugin-hooks';
-import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
+import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar-id';
 import { orderForMailbox, type SortLevel } from '@/lib/message-list-order';
 import {
   DEFAULT_SETTINGS,

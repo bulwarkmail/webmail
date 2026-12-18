@@ -1,6 +1,8 @@
 import { getOfflineHooks } from '@/lib/jmap/offline-hooks';
 import { type OfflineClientRef } from '@/lib/jmap/offline-hooks';
 import { create } from 'zustand';
+import { registerAccountStore } from '@/lib/account-state-manager';
+import { setFileSupportProbe } from '@/lib/file-support-probe';
 import type { FileNodeListings, IJMAPClient } from '@/lib/jmap/client-interface';
 import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
@@ -950,6 +952,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   clearClient: () => {
+    setFileSupportProbe(null);
     set({
       client: null,
       currentAccountId: null,
@@ -969,6 +972,7 @@ export const useFileStore = create<FileState>((set, get) => ({
   checkSupport: async () => {
     const { client } = get();
     if (!client) {
+      setFileSupportProbe(false);
       set({ supportsFiles: false });
       return false;
     }
@@ -977,6 +981,7 @@ export const useFileStore = create<FileState>((set, get) => ({
     if (!supported) {
       console.warn('[Files] JMAP FileNode not supported. Available capabilities:', Object.keys(client.getCapabilities()));
     }
+    setFileSupportProbe(supported);
     set({ supportsFiles: supported });
     return supported;
   },
@@ -2099,4 +2104,8 @@ useFileStore.subscribe((state, prev) => {
   if (sameNameSet(next, prev.selectedResources ?? new Set<string>())) return;
   const files = state.resources.filter(r => next.has(r.name)).map(r => resourceToView(r, state.currentPath));
   void fileHooks.onFileSelectionChange.emit({ files });
+});
+
+registerAccountStore('file', {
+  clear: () => useFileStore.getState().clearClient(),
 });

@@ -17,25 +17,14 @@ import { CONTACTS_CAPABILITY } from "./core/protocol";
 export class AddressBookSteps {
   constructor(private readonly c: ClientHost) {}
 
-  // Accounts whose server refused a blobId in ContactCard media although the
-  // capability suggested it takes one; see supportsContactBlobMedia.
-  private contactBlobMediaRejected = new Set<string>();
-  /**
-   * Whether ContactCard/set in the account takes a `media` entry that carries
-   * a blobId. Stalwart 1.0 embeds contact media as blobs and lists ContactCard
-   * among the blob capability's supportedTypeNames (RFC 9404); 0.16 lists only
-   * Email, Thread and SieveScript, and refuses such an entry with
-   * invalidProperties ("blobIds in media is not supported."). A refusal seen
-   * at runtime (rejectContactBlobMedia) wins for the rest of the session.
-   */
   supportsContactBlobMedia(accountId?: string): boolean {
     const id = accountId || this.c.api.getContactsAccountId();
-    if (this.contactBlobMediaRejected.has(id)) return false;
+    if (this.c.contactBlobMediaRejected.has(id)) return false;
     const blob = this.c.api.getAccountCapability("urn:ietf:params:jmap:blob", id) as { supportedTypeNames?: unknown } | undefined;
     return Array.isArray(blob?.supportedTypeNames) && blob.supportedTypeNames.includes("ContactCard");
   }
   rejectContactBlobMedia(accountId?: string): void {
-    this.contactBlobMediaRejected.add(accountId || this.c.api.getContactsAccountId());
+    this.c.contactBlobMediaRejected.add(accountId || this.c.api.getContactsAccountId());
   }
   #getContactCapableAccountIds(): string[] {
     return this.c.capableAccountIds(CONTACTS_CAPABILITY, this.c.api.getContactsAccountId());
