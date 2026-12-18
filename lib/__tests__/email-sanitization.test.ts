@@ -11,6 +11,7 @@ import {
   sanitizePluginBodyHtml,
   sanitizeEmailHtmlForIframe,
   sanitizeEmailBodyForIframe,
+  emailIframeCsp,
 } from '../email-sanitization';
 import { restrictDataUriResourcesOnNode } from '../email-data-uri-guard';
 import {
@@ -1130,5 +1131,51 @@ describe('resources on the webmail\'s own origin', () => {
     expect(isAppOriginResourceUrl('#frag', 'https://mail.example')).toBe(false);
     expect(isAppOriginResourceUrl('blob:https://mail.example/a', 'https://mail.example')).toBe(false);
     expect(isAppOriginResourceUrl('data:image/png;base64,AA', 'https://mail.example')).toBe(false);
+  });
+});
+
+describe('emailIframeCsp app fonts', () => {
+  it('allows only data: fonts by default while remote content is blocked', () => {
+    expect(emailIframeCsp(true)).toContain('font-src data:;');
+  });
+
+  it('adds the folder of the bundled app font, not the whole origin', () => {
+    const csp = emailIframeCsp(true, ['https://mail.example/_next/static/media/']);
+    expect(csp).toContain('font-src data: https://mail.example/_next/static/media/;');
+    expect(csp).not.toContain("'self'");
+  });
+
+  it('drops anything that is not a folder URL', () => {
+    const csp = emailIframeCsp(false, ['https://mail.example/', "https://x/; script-src 'unsafe-inline'", 'https://mail.example/a.woff2', 'javascript:x/']);
+    expect(csp).toContain('font-src data: https://mail.example/ http: https:;');
+    expect(csp).not.toContain('script-src');
+  });
+});
+
+// A <style> block whose remote url() the sanitizer rewrites is written back
+// decoded. Its text is serialized as it is, so an escaped `</style>` that
+// decoding brought back must not end the element.
+const STYLE_WITH_ESCAPED_MARKUP =
+  '<p>hi</p><style>p{background:url(https://example.org/a.png)} \\3c /style\\3e \\3c img src=x onerror=alert(1)\\3e \\3c meta http-equiv=refresh content="0;url=https://example.org/"\\3e</style><p>end</p>';
+
+const PROXY_BASE = 'https://mail.example.com/api/remote-content/';
+
+function reparse(html: string): Document {
+  return new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+}
+
+describe('style blocks rewritten by the sanitizer', () => {
+  it.each([
+    ['remote content blocked', true, null],
+    ['remote content through this server', false, PROXY_BASE],
+  ] as const)('keep escaped markup inside the style element (%s)', (_name, blockExternal, proxyBase) => {
+    const { html } = sanitizeEmailBodyForIframe(STYLE_WITH_ESCAPED_MARKUP, blockExternal, proxyBase);
+    const doc = reparse(html);
+    expect(doc.querySelectorAll('img, meta')).toHaveLength(0);
+    expect(doc.querySelectorAll('style')).toHaveLength(1);
+    expect([...doc.body.children].map((el) => el.tagName)).toEqual(['P', 'STYLE', 'P']);
+    // The remote picture is still handled.
+    const css = doc.querySelector('style')!.textContent ?? '';
+    expect(css).not.toContain('https://example.org/a.png');
   });
 });
