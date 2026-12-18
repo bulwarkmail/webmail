@@ -92,6 +92,8 @@ function drawer() {
 describe('ContactsApp', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
+    // Unmount first: signed out, the page would draw its whole loading skeleton.
+    cleanup();
     act(() => {
       useAuthStore.setState({ isAuthenticated: false, client: null });
       useContactStore.setState({ contacts: [], selectedContactId: null, selectedContactIds: new Set() });
