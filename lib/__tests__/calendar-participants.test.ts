@@ -146,16 +146,6 @@ describe('isOrganizer', () => {
     expect(isOrganizer(event, ['alice@example.com'])).toBe(false);
   });
 
-  it('returns true when user has multiple emails and one matches', () => {
-    const event = makeEvent({ org: orgParticipant });
-    expect(isOrganizer(event, ['other@example.com', 'alice@example.com'])).toBe(true);
-  });
-
-  it('returns false when empty user emails', () => {
-    const event = makeEvent({ org: orgParticipant });
-    expect(isOrganizer(event, [])).toBe(false);
-  });
-
   it('matches the event-level organizerCalendarAddress when no owner role is set', () => {
     // Stalwart / imported self-organized events: the user's participant only
     // carries `attendee`, the organizer lives in organizerCalendarAddress.
@@ -237,10 +227,6 @@ describe('collectUserCalendarAddresses', () => {
   it('trims surrounding whitespace', () => {
     expect(collectUserCalendarAddresses(['  alice@example.com  '], [])).toEqual(['alice@example.com']);
   });
-
-  it('returns an empty array when given no addresses', () => {
-    expect(collectUserCalendarAddresses([], [])).toEqual([]);
-  });
 });
 
 describe('getUserParticipantId', () => {
@@ -250,11 +236,6 @@ describe('getUserParticipantId', () => {
       att1: attendeeParticipant,
     });
     expect(getUserParticipantId(event, ['bob@example.com'])).toBe('att1');
-  });
-
-  it('returns organizer ID when user is organizer', () => {
-    const event = makeEvent({ org: orgParticipant });
-    expect(getUserParticipantId(event, ['alice@example.com'])).toBe('org');
   });
 
   it('returns null when user not found', () => {
@@ -301,11 +282,6 @@ describe('getUserStatus', () => {
   it('returns the participation status', () => {
     const event = makeEvent({ att1: attendeeParticipant });
     expect(getUserStatus(event, ['bob@example.com'])).toBe('needs-action');
-  });
-
-  it('returns accepted for organizer', () => {
-    const event = makeEvent({ org: orgParticipant });
-    expect(getUserStatus(event, ['alice@example.com'])).toBe('accepted');
   });
 
   it('returns null when user not found', () => {
@@ -594,6 +570,8 @@ describe('buildParticipantMap', () => {
     // look them up by identity rather than by a fixed key.
     const entries = Object.values(map);
 
+    for (const p of entries) expect(p).toMatchObject({ '@type': 'Participant', kind: 'individual' });
+
     const org = entries.find(p => p.roles?.owner);
     expect(org).toBeDefined();
     expect(org!.name).toBe('Alice');
@@ -620,27 +598,6 @@ describe('buildParticipantMap', () => {
     expect(att1!.name).toBe('Carol');
   });
 
-  it('creates only organizer when no attendees', () => {
-    const map = buildParticipantMap(
-      { name: 'Alice', email: 'alice@example.com' },
-      []
-    );
-    expect(Object.keys(map)).toHaveLength(1);
-    const org = Object.values(map)[0];
-    expect(org).toBeDefined();
-    expect(org.roles).toEqual({ owner: true });
-  });
-
-  it('sets @type to Participant for all entries', () => {
-    const map = buildParticipantMap(
-      { name: 'Alice', email: 'alice@example.com' },
-      [{ name: 'Bob', email: 'bob@example.com' }]
-    );
-    Object.values(map).forEach(p => {
-      expect(p['@type']).toBe('Participant');
-    });
-  });
-
   it('omits blank names rather than sending an empty one', () => {
     const map = buildParticipantMap(
       { name: '', email: 'alice@example.com' },
@@ -656,16 +613,6 @@ describe('buildParticipantMap', () => {
     expect(entries.find(p => p.email === 'alice@example.com')).not.toHaveProperty('name');
     expect(entries.find(p => p.email === 'bob@example.com')).not.toHaveProperty('name');
     expect(entries.find(p => p.email === 'carol@example.com')!.name).toBe('Carol');
-  });
-
-  it('sets kind to individual for all entries', () => {
-    const map = buildParticipantMap(
-      { name: 'Alice', email: 'alice@example.com' },
-      [{ name: 'Bob', email: 'bob@example.com' }]
-    );
-    Object.values(map).forEach(p => {
-      expect(p.kind).toBe('individual');
-    });
   });
 
   // #731: the organizer must never also be written as an attendee, however

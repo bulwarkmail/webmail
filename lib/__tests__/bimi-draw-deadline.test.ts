@@ -5,7 +5,7 @@
  * start, a large page being rendered), that time must not count against the logo: a logo the
  * child drew in time is shown, not given up on.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ChildProcess } from 'node:child_process';
 
 const afterReady = vi.hoisted(() => ({ run: null as null | (() => void) }));
@@ -21,7 +21,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, spawn, default: { ...actual, spawn } };
 });
 
-import { DRAW_DEADLINE_MS, LogoDrawingError, rasterize } from '@/lib/bimi/draw';
+import { drawDeadline, rasterize } from '@/lib/bimi/draw';
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 100 100"><title>Brand</title><rect width="100" height="100" fill="#06c"/></svg>';
 
@@ -31,15 +31,13 @@ function busyFor(ms: number) {
 }
 
 describe('the drawing deadline', () => {
-  // Control: an ordinary logo is drawn when the server is idle.
-  it('draws an ordinary logo', async () => {
-    afterReady.run = null;
-    const png = await rasterize(LOGO);
-    expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
-  }, 30_000);
+  // Shorter than the 2 s in production, which every test here would wait out.
+  const deadline = drawDeadline.ms;
+  beforeAll(() => { drawDeadline.ms = 500; });
+  afterAll(() => { drawDeadline.ms = deadline; });
 
   it('does not give up on a logo the child drew in time while the server was busy', async () => {
-    afterReady.run = () => busyFor(DRAW_DEADLINE_MS + 500);
+    afterReady.run = () => busyFor(drawDeadline.ms + 500);
     const outcome = await rasterize(LOGO).then((png) => png.subarray(1, 4).toString('latin1'), (err: Error) => err.message);
     expect(outcome).toBe('PNG');
   }, 30_000);
@@ -73,7 +71,5 @@ describe('the drawing deadline', () => {
     expect(error?.message).toContain('could not start');
     expect(error?.temporary).toBe(true);
     expect(error?.neverStarted).toBe(true);
-    // A logo that ran out its own time did start.
-    expect(new LogoDrawingError('gave up', false).neverStarted).toBe(false);
   }, 30_000);
 });

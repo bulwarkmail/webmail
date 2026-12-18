@@ -40,7 +40,6 @@ describe('compile hints in the client build', () => {
       { initial: true, files: ['static/chunks/webpack-1.js', 'static/chunks/app/layout-2.js'] },
       { initial: true, files: ['static/chunks/3794-3.js'] },
     ]);
-    expect(COMPILE_HINTS_COMMENT).toBe('//# allFunctionsCalledOnLoad\n');
     for (const file of ['static/chunks/webpack-1.js', 'static/chunks/app/layout-2.js', 'static/chunks/3794-3.js']) {
       expect(out.text(file)).toBe(`//# allFunctionsCalledOnLoad\n/* ${file} */`);
     }

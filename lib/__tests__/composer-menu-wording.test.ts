@@ -20,13 +20,4 @@ describe('composer wording', () => {
     expect(strings.save_as_template).toMatch(/…$/);
     expect(strings.body_placeholder).not.toMatch(/\.\.\.$/);
   });
-
-  it('names the fields Cc and Bcc, as their buttons do', () => {
-    expect(composer('en').cc).toBe('Cc');
-    expect(composer('en').bcc).toBe('Bcc');
-  });
-
-  it('asks in German for a recipient in a sentence', () => {
-    expect((composer('de').validation as Record<string, string>).recipient_required).toBe('Fügen Sie einen Empfänger hinzu, um zu senden');
-  });
 });

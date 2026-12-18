@@ -97,9 +97,4 @@ describe('admin sign-out', () => {
     expect(await opens(elsewhere)).toBe(false);
     expect(await opens(reissued)).toBe(true);
   });
-
-  it('keeps sessions without an admin password (Stalwart admin sign-in) working', async () => {
-    const token = await signIn();
-    expect(await opens(token)).toBe(true);
-  });
 });

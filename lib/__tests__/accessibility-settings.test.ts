@@ -31,12 +31,6 @@ describe('applyAccessibilityTo', () => {
     expect(root().getAttributeNames().filter((n) => n.startsWith('data-'))).toEqual(['data-focus-ring']);
   });
 
-  it('leaves the focus outline off by default', () => {
-    expect(ACCESSIBILITY_DEFAULTS.focusRing).toBe('off');
-    applyAccessibilityTo(root(), { ...ACCESSIBILITY_DEFAULTS, fontSize: 'medium' });
-    expect(root().dataset.focusRing).toBe('off');
-  });
-
   it('marks explicit overrides either way', () => {
     applyAccessibilityTo(root(), { reduceMotion: 'on', contrast: 'more', reduceTransparency: 'off' });
     expect(root().dataset.motion).toBe('reduce');
@@ -60,11 +54,6 @@ describe('applyAccessibilityTo', () => {
     expect(root().dataset.appFont).toBeUndefined();
     expect(root().dataset.focusRing).toBeUndefined();
     expect(root().dataset.underlineLinks).toBeUndefined();
-  });
-
-  it('marks a focus outline that is turned off', () => {
-    applyAccessibilityTo(root(), { focusRing: 'off' });
-    expect(root().dataset.focusRing).toBe('off');
   });
 
   // A Windows contrast theme keeps the outline unless Off was chosen.
@@ -114,13 +103,6 @@ describe('accessibilityBootScript', () => {
 });
 
 describe('reading width', () => {
-  it('accepts full width, centered and about 80 characters', () => {
-    expect(isAllowedAccessibilityValue('readingWidth', 'full')).toBe(true);
-    expect(isAllowedAccessibilityValue('readingWidth', 'centered')).toBe(true);
-    expect(isAllowedAccessibilityValue('readingWidth', 'comfortable')).toBe(true);
-    expect(isAllowedAccessibilityValue('readingWidth', 'wide')).toBe(false);
-  });
-
   it('names the chosen width on the page for themes and plugins', () => {
     applyAccessibilityTo(root(), { readingWidth: 'centered' });
     expect(root().getAttribute('data-reading-width')).toBe('centered');

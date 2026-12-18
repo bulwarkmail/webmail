@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { executeTaskScopeAction, isRecurringTask, type TaskStoreOperations } from '../calendar-task-scope';
 import { setClientLookup } from '@/stores/client-registry';
 import type { CalendarTask } from '@/lib/jmap/types';
@@ -166,33 +166,6 @@ describe('calendar-task-scope', () => {
         due: '2026-10-03T18:00:00',
         recurrenceRules: master.recurrenceRules,
       }));
-    });
-
-    it('patches recurrenceOverrides on master when scope is "this"', async () => {
-      const master = makeTask();
-      const occurrence: CalendarTask = {
-        ...master,
-        id: 'master-task-1:2026-10-03T08:00:00',
-        seriesId: 'master-task-1',
-        recurrenceId: '2026-10-03T08:00:00',
-        due: '2026-10-03T08:00:00',
-      };
-      const store = createMockStore([master]);
-
-      await executeTaskScopeAction(dummyClient, store, {
-        type: 'edit_task',
-        task: occurrence,
-        updates: { title: 'Special Jog 🏃' },
-      }, 'this');
-
-      expect(store.updateTask).toHaveBeenCalledWith(dummyClient, 'master-task-1', {
-        recurrenceOverrides: {
-          '2026-10-03T08:00:00': expect.objectContaining({
-            title: 'Special Jog 🏃',
-          }),
-        },
-      });
-      expect(store.createTask).not.toHaveBeenCalled();
     });
 
     it('strips calendarIds and @type from recurrenceOverrides when marking progress completed on scope "this"', async () => {
@@ -718,4 +691,112 @@ describe('splitting a task series with "this_and_future"', () => {
   function makeCountedMaster(): CalendarTask {
     return makeTask({ id: 'm', title: 'C', due: '2026-10-01T09:00:00', recurrenceRules: [createRecurrenceRule('weekly', { count: 4 })] });
   }
+});
+
+describe('a timed task series and the clock change', () => {
+  // Moving a timed series is wall-clock arithmetic: 10:00 stays 10:00 when the
+  // change lies on the other side of a DST switch than the series' start
+  // Berlin leaves summer time on 2026-10-25.
+
+  const client = {} as IJMAPClient;
+  let originalTZ: string | undefined;
+  beforeEach(() => { originalTZ = process.env.TZ; process.env.TZ = 'Europe/Berlin'; });
+  afterEach(() => { process.env.TZ = originalTZ; });
+
+  function series(overrides: Partial<CalendarTask> = {}): CalendarTask {
+    return {
+      id: 'm', '@type': 'Task', uid: 'm', title: 'Water plants', description: '',
+      start: '2026-10-20T10:00:00', due: '2026-10-20T10:00:00', showWithoutTime: false, timeZone: 'Europe/Berlin',
+      progress: 'needs-action', priority: 0, calendarIds: { c: true },
+      recurrenceRules: [createRecurrenceRule('weekly')], ...overrides,
+    } as unknown as CalendarTask;
+  }
+
+  function store(tasks: CalendarTask[]): TaskStoreOperations {
+    return {
+      tasks,
+      updateTask: vi.fn().mockResolvedValue(undefined),
+      createTask: vi.fn().mockImplementation(async (_c, t) => ({ id: 'n', ...t } as CalendarTask)),
+      deleteTask: vi.fn().mockResolvedValue(undefined),
+    };
+  }
+
+  const occurrence = (master: CalendarTask, at: string): CalendarTask =>
+    ({ ...master, id: `m:${at}`, seriesId: 'm', recurrenceId: at, due: at });
+
+  describe('moving a timed task series across a DST switch', () => {
+    it('"all": a winter occurrence moved a week later moves the summer series a week, still at 10:00', async () => {
+      const master = series();
+      const s = store([master]);
+      await executeTaskScopeAction(client, s, { type: 'edit_task', task: occurrence(master, '2026-11-03T10:00:00'), updates: { due: '2026-11-10T10:00:00' } }, 'all');
+      expect(s.updateTask).toHaveBeenCalledWith(client, 'm', { due: '2026-10-27T10:00:00', start: '2026-10-27T10:00:00' });
+    });
+
+    it('"this and following": overrides from summer time keep their 10:00 in the new series', async () => {
+      const master = series({ recurrenceOverrides: { '2026-11-10T10:00:00': { title: 'Big pot' } } as CalendarTask['recurrenceOverrides'] });
+      const s = store([master]);
+      await executeTaskScopeAction(client, s, { type: 'edit_task', task: occurrence(master, '2026-10-20T10:00:00'), updates: { due: '2026-11-04T10:00:00' } }, 'this_and_future');
+      const created = vi.mocked(s.createTask).mock.calls[0][1];
+      expect(created.due).toBe('2026-11-04T10:00:00');
+      expect(created.start).toBe('2026-11-04T10:00:00');
+      expect(Object.keys(created.recurrenceOverrides ?? {})).toEqual(['2026-11-25T10:00:00']);
+    });
+  });
+});
+
+describe('an all-day task series against a store that applies patches', () => {
+  /** Store double that applies JMAP patches the way the server would (RFC 8620 §5.3 patch paths). */
+  function createPatchingStore(tasks: CalendarTask[]): TaskStoreOperations & { patches: Record<string, unknown>[] } {
+    const store = {
+      tasks,
+      patches: [] as Record<string, unknown>[],
+      async updateTask(_client: IJMAPClient, id: string, updates: Partial<CalendarTask>) {
+        store.patches.push(updates as Record<string, unknown>);
+        store.tasks = store.tasks.map((t) => {
+          if (t.id !== id) return t;
+          const next: Record<string, unknown> = { ...t };
+          for (const [k, v] of Object.entries(updates)) {
+            if (k.startsWith('recurrenceOverrides/')) {
+              next.recurrenceOverrides = { ...(next.recurrenceOverrides as object), [k.slice(20)]: v };
+            } else {
+              next[k] = v;
+            }
+          }
+          return next as unknown as CalendarTask;
+        });
+      },
+      createTask: async () => { throw new Error('unexpected'); },
+      deleteTask: async () => { throw new Error('unexpected'); },
+    };
+    return store;
+  }
+
+  const range = { start: new Date('2026-09-28T00:00:00'), end: new Date('2026-10-04T23:59:59') };
+
+  describe('editing a single occurrence of an all-day recurring task', () => {
+    it('writes a recurrence override on the series', async () => {
+      const master = {
+        id: 'm1', '@type': 'Task', uid: 'm1', title: 'Müll rausbringen', description: '',
+        due: '2026-09-28', showWithoutTime: true, progress: 'needs-action', priority: 0,
+        recurrenceRules: [createRecurrenceRule('daily')], calendarIds: { 'cal-1': true },
+      } as unknown as CalendarTask;
+      const store = createPatchingStore([master]);
+
+      const occurrence = groupTasksByDueDay(store.tasks, range).get('2026-09-30')![0];
+      await executeTaskScopeAction({} as IJMAPClient, store, {
+        type: 'edit_task',
+        task: occurrence,
+        updates: { title: 'Sperrmüll', due: '2026-10-01', showWithoutTime: true },
+      }, 'this');
+
+      expect(store.patches).toEqual([{
+        recurrenceOverrides: {
+          '2026-09-30T00:00:00': { title: 'Sperrmüll', due: '2026-10-01T00:00:00' },
+        },
+      }]);
+      const after = groupTasksByDueDay(store.tasks, range);
+      expect(after.get('2026-09-30')).toBeUndefined();
+      expect(after.get('2026-10-01')!.map((t) => t.title)).toContain('Sperrmüll');
+    });
+  });
 });

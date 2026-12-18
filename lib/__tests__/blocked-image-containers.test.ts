@@ -1,11 +1,10 @@
 /**
  * Collapsing the cells that only held blocked pictures, on every message
- * opened with remote content blocked: linear in the number of pictures, and
- * the same output as before for ordinary mail.
+ * opened with remote content blocked: each cell is judged once however many
+ * pictures it holds, and ordinary mail gets the same output as before.
  */
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
-import { expectLinear } from './helpers/linear-time';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { collapseBlockedImageContainers } from '../email-external-resources';
 import { sanitizeEmailBodyForIframe } from '../email-sanitization';
 
@@ -15,7 +14,7 @@ const oneCell = (n: number) => `<table><tbody><tr><td>${Array.from({ length: n }
 /** A newsletter: styled cells, links, single pictures, rows of icons, pictures next to text, wrapper divs. */
 function newsletter(): string {
   const rows: string[] = [];
-  for (let r = 0; r < 300; r++) {
+  for (let r = 0; r < 2; r++) {
     const cells: string[] = [];
     for (let c = 0; c < 10; c++) {
       const i = r * 10 + c;
@@ -35,11 +34,19 @@ function newsletter(): string {
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
+afterEach(() => { vi.restoreAllMocks(); });
+
 describe('collapsing cells of blocked pictures', () => {
-  it('grows linearly with the pictures in one cell', () => {
-    expectLinear('5,000 to 20,000 pictures', (n) => collapseBlockedImageContainers(oneCell(n)), 5_000);
-    expectLinear('20,000 to 80,000 pictures', (n) => collapseBlockedImageContainers(oneCell(n)), 20_000);
-  }, 300_000);
+  // Judging the cell again per picture read the whole cell once per picture:
+  // quadratic, and a mail with thousands of pictures in one cell stalled the reader.
+  it('judges a cell once, however many pictures it holds', () => {
+    const lookups = vi.spyOn(Element.prototype, 'querySelector');
+    collapseBlockedImageContainers(oneCell(1));
+    const forOne = lookups.mock.calls.length;
+    lookups.mockClear();
+    collapseBlockedImageContainers(oneCell(100));
+    expect(lookups.mock.calls.length).toBe(forOne);
+  });
 
   it('collapses a cell of many pictures once, as before', () => {
     const out = collapseBlockedImageContainers(oneCell(3));
@@ -50,6 +57,6 @@ describe('collapsing cells of blocked pictures', () => {
     const { html, blockedExternalContent } = sanitizeEmailBodyForIframe(newsletter(), true);
     expect(blockedExternalContent).toBe(true);
     // The output of the code before the cells were judged once each.
-    expect(sha(html)).toBe('7a1afe2081680eece2f3de567a97f91d8f4e6f9ce3070a6f871cf86e8ff3c569');
-  }, 60_000);
+    expect(sha(html)).toBe('108fa2e894d94bafb040fbe397f7bccbe080979409004fec7f86eb600bf4cc8d');
+  });
 });

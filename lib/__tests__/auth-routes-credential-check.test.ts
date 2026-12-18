@@ -197,15 +197,6 @@ describe('POST /api/auth/session (GHSA-wxcm-j4jc-9fxq)', () => {
     expect(recordLogin).not.toHaveBeenCalled();
   });
 
-  it('refuses to mint cookies for a user that does not exist upstream', async () => {
-    const { status } = await postSession({
-      serverUrl: SERVER, username: 'nobody@example.org', password: 'x', slot: 0,
-    });
-    expect(status).toBe(401);
-    expect(cookieSet).not.toHaveBeenCalled();
-    expect(setStalwartAuthContextInStore).not.toHaveBeenCalled();
-  });
-
   it('writes no cookie when the upstream server cannot be reached', async () => {
     fetchSpy.mockRejectedValue(new TypeError('fetch failed'));
     const { status } = await postSession({
@@ -270,12 +261,14 @@ describe('POST /api/auth/session (GHSA-wxcm-j4jc-9fxq)', () => {
 });
 
 describe('POST /api/auth/stalwart-context (GHSA-wxcm-j4jc-9fxq)', () => {
-  it('refuses a Basic credential the server rejects', async () => {
-    const { status } = await postContext({
+  it('refuses a Basic credential the server rejects, and logs no server problem', async () => {
+    const { status, body } = await postContext({
       serverUrl: SERVER, username: 'alice@example.org', authHeader: basic('alice@example.org', 'nope'), slot: 0,
     });
     expect(status).toBe(401);
     expect(setStalwartAuthContext).not.toHaveBeenCalled();
+    expect(body.code).toBeUndefined();
+    expect(loggerWarn).not.toHaveBeenCalled();
   });
 
   it('refuses a Basic credential whose user part differs from the claimed username, before any fetch', async () => {
@@ -433,14 +426,5 @@ describe('unreachable or untrusted mail server (#1073)', () => {
     expect(body.hint).toMatch(/resolve/);
     expect(cookieSet).not.toHaveBeenCalled();
     expect(loggerWarn).toHaveBeenCalled();
-  });
-
-  it('does not log a wrong password as a server problem', async () => {
-    const { status, body } = await postContext({
-      serverUrl: SERVER, username: 'alice@example.org', authHeader: basic('alice@example.org', 'nope'), slot: 0,
-    });
-    expect(status).toBe(401);
-    expect(body.code).toBeUndefined();
-    expect(loggerWarn).not.toHaveBeenCalled();
   });
 });

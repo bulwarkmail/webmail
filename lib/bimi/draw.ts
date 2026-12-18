@@ -22,7 +22,9 @@ import sharp from 'sharp';
 /** Avatars are at most 48 CSS px; this covers 4x screens. */
 export const INDICATOR_SIZE = 192;
 /** How long one logo may draw. */
-export const DRAW_DEADLINE_MS = 2000;
+const DRAW_DEADLINE_MS = 2000;
+/** The deadline in use: DRAW_DEADLINE_MS, shorter only in tests. */
+export const drawDeadline = { ms: DRAW_DEADLINE_MS };
 /** How long the child may take to load sharp before the drawing starts. */
 const START_DEADLINE_MS = 10_000;
 /**
@@ -115,6 +117,7 @@ function childEnv(): NodeJS.ProcessEnv {
 }
 
 function drawInChild(svg: string, onStopped: () => void): Promise<Buffer> {
+  const deadlineMs = drawDeadline.ms;
   return new Promise((resolve, reject) => {
     let stopped = false;
     const stop = () => {
@@ -125,7 +128,7 @@ function drawInChild(svg: string, onStopped: () => void): Promise<Buffer> {
     let child: ReturnType<typeof spawn>;
     try {
       child = spawn(process.execPath, [
-        '--max-old-space-size=128', '-e', CHILD_SOURCE, JSON.stringify(sharpSearchDirs()), String(INDICATOR_SIZE), String(DRAW_DEADLINE_MS),
+        '--max-old-space-size=128', '-e', CHILD_SOURCE, JSON.stringify(sharpSearchDirs()), String(INDICATOR_SIZE), String(deadlineMs),
       ], {
         stdio: ['pipe', 'pipe', 'ignore'],
         env: childEnv(),
@@ -180,13 +183,13 @@ function drawInChild(svg: string, onStopped: () => void): Promise<Buffer> {
         clearTimeout(timer);
         timer = setTimeout(
           () => finish(new LogoDrawingError('the drawing did not answer in time', true)),
-          DRAW_DEADLINE_MS + STOP_MARGIN_MS,
+          deadlineMs + STOP_MARGIN_MS,
         );
         chunk = chunk.subarray(1);
       }
       if (stage === 'drawing' && chunk.length > 0) {
         if (chunk[0] === 0x54) {
-          finish(new LogoDrawingError(`gave up drawing after ${DRAW_DEADLINE_MS} ms`, false));
+          finish(new LogoDrawingError(`gave up drawing after ${deadlineMs} ms`, false));
           return;
         }
         if (chunk[0] !== 0x50) {
@@ -224,6 +227,7 @@ async function drawPng(svg: string): Promise<Buffer> {
 }
 
 function drawInProcess(svg: string, onStopped: () => void): Promise<Buffer> {
+  const deadlineMs = drawDeadline.ms;
   const work = drawPng(svg);
   work.then(onStopped, onStopped);
   return new Promise((resolve, reject) => {
@@ -234,9 +238,9 @@ function drawInProcess(svg: string, onStopped: () => void): Promise<Buffer> {
       setImmediate(() => {
         if (settled) return;
         settled = true;
-        reject(new LogoDrawingError(`gave up drawing after ${DRAW_DEADLINE_MS} ms`, false));
+        reject(new LogoDrawingError(`gave up drawing after ${deadlineMs} ms`, false));
       });
-    }, DRAW_DEADLINE_MS);
+    }, deadlineMs);
     work.then(
       (png) => {
         if (settled) return;

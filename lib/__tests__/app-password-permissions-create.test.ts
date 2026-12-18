@@ -43,6 +43,7 @@ describe('createAppPassword', () => {
   it("leaves out permissions when none are given: the account's own rights", async () => {
     await createAppPassword({ serverUrl: 'https://mail.example.org', authHeader: 'Bearer t', description: 'x' });
     expect(created()).toEqual({ description: 'x' });
+    expect(methods().map(([m]) => m)).toEqual(['x:AppPassword/set']);
   });
 
   it('asks Stalwart for exactly the permissions given', async () => {
@@ -95,10 +96,5 @@ describe('createAppPassword', () => {
     stored.getFails = true;
     await expect(make()).rejects.toThrow('did not limit the app password');
     expect(destroyed()).toBe(true);
-  });
-
-  it('reads nothing back without permissions', async () => {
-    await createAppPassword({ serverUrl: 'https://mail.example.org', authHeader: 'Bearer t', description: 'x' });
-    expect(methods().map(([m]) => m)).toEqual(['x:AppPassword/set']);
   });
 });
