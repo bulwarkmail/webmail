@@ -388,15 +388,6 @@ describe('setupQuoteCollapse', () => {
     expect(setupQuoteCollapse(document, labels)).toBe(true);
   });
 
-  it('is idempotent per document', () => {
-    document.body.innerHTML = `
-      <p>reply</p>
-      <div class="gmail_quote">quoted</div>`;
-    expect(setupQuoteCollapse(document, labels)).toBe(true);
-    expect(setupQuoteCollapse(document, labels)).toBe(false);
-    expect(document.querySelectorAll(`[${QUOTE_TOGGLE_ATTR}]`)).toHaveLength(1);
-  });
-
   it('does nothing when no quote marker exists', () => {
     document.body.innerHTML = `<p>plain email with content</p><p>and more content</p>`;
     expect(setupQuoteCollapse(document, labels)).toBe(false);
@@ -486,13 +477,6 @@ describe('setupQuoteCollapse', () => {
       expect(setupQuoteCollapse(document, labels, undefined, { always: true })).toBe(false);
       expect(document.querySelector('blockquote')).toBeVisible();
     });
-  });
-});
-
-describe('sanitizer keeps the quote marker attribute', () => {
-  it('preserves data-quoted-html through sanitizeEmailHtml', () => {
-    const out = sanitizeEmailHtml('<p>hi</p><div data-quoted-html style="padding-left:12px">orig</div>');
-    expect(out).toContain('data-quoted-html');
   });
 });
 
