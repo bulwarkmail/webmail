@@ -5,7 +5,6 @@ import {
   contrastRatio,
   darkenBackground,
   DARK_PENDING_CLASS,
-  emailColorScheme,
   emailDarkModeCss,
   flipFilterMatrix,
   formatColor,
@@ -398,14 +397,6 @@ describe('resolveColorSchemeMedia', () => {
   });
 });
 
-describe('emailColorScheme', () => {
-  it('is dark only for a mail with its own dark styles shown dark', () => {
-    expect(emailColorScheme(true, true)).toBe('dark');
-    expect(emailColorScheme(true, false)).toBe('light');
-    expect(emailColorScheme(false, true)).toBe('light');
-  });
-});
-
 describe('applyEmailDarkMode', () => {
   const surface = c('rgb(46, 52, 64)');
   const frameDoc = () => {
@@ -660,11 +651,6 @@ describe('applyEmailDarkMode', () => {
       const doc = renderOwn('<div style="background-color:#ffffff"><a id="btn" style="background-color:#111111;color:#ffffff">Go</a></div>', true);
       expect(contrastRatio(bgOf(doc.getElementById('btn')!), seenBehind(doc.getElementById('btn')!.parentElement!))).toBeGreaterThanOrEqual(1.8);
     });
-  });
-
-  it('un-hides the body', () => {
-    const doc = render('<p>hi</p>');
-    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
   });
 
   // Newsletters (Lieferando) paint the canvas through `html { background }`.

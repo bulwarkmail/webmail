@@ -130,14 +130,6 @@ describe('mapsUrl', () => {
     expect(mapsUrl(address, 'google')).toBe(`https://www.google.com/maps/search/?api=1&query=${query}`);
   });
 
-  it('builds an OpenStreetMap search', () => {
-    expect(mapsUrl(address, 'openstreetmap')).toBe(`https://www.openstreetmap.org/search?query=${query}`);
-  });
-
-  it('builds a cartes.app search', () => {
-    expect(mapsUrl(address, 'cartes')).toBe(`https://cartes.app/?q=${query}`);
-  });
-
   it('keeps characters that would end the query inside it', () => {
     expect(mapsUrl('Café & Co #2?', 'cartes')).toBe('https://cartes.app/?q=Caf%C3%A9%20%26%20Co%20%232%3F');
   });

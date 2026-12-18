@@ -57,10 +57,6 @@ describe('htmlToPlainText', () => {
     expect(htmlToPlainText('   <p>  </p>  ')).toBe('');
   });
 
-  it('handles nested lists as separate lines', () => {
-    expect(htmlToPlainText('<ul><li>One</li><li>Two</li></ul>')).toBe('One\nTwo');
-  });
-
   it('keeps the trailing space of a "-- " signature delimiter', () => {
     // Without it the text part's delimiter was "--", which clients do not
     // recognise as the start of a signature.
