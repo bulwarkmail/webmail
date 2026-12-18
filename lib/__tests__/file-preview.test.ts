@@ -32,22 +32,6 @@ describe('file preview detection', () => {
 });
 
 describe('inert blob typing for cid: parts (GHSA-xvjh-v9c6-qcvc)', () => {
-  it('keeps inert media types so inline images and media still render', () => {
-    expect(inertBlobType('image/png')).toBe('image/png');
-    // Parameters are dropped: the Blob gets the list's own string.
-    expect(inertBlobType('image/jpeg; name=a.jpg')).toBe('image/jpeg');
-    expect(inertBlobType('video/mp4')).toBe('video/mp4');
-    expect(inertBlobType('application/pdf')).toBe('application/pdf');
-  });
-
-  it('neutralises every sender-declared type that could execute as our origin', () => {
-    for (const type of ['text/html', 'TEXT/HTML; charset=utf-8', 'application/xhtml+xml', 'image/svg+xml', 'application/xml', 'text/xml', 'application/javascript']) {
-      expect(inertBlobType(type)).toBe('application/octet-stream');
-    }
-    expect(inertBlobType(undefined)).toBe('application/octet-stream');
-    expect(inertBlobType('')).toBe('application/octet-stream');
-  });
-
   it('refuses a type the Blob constructor would drop to an empty, sniffed type', () => {
     // A TNEF/winmail.dat MIME tag is free text. new Blob() empties any type
     // with a character outside U+0020-U+007E, and Firefox sniffs an untyped

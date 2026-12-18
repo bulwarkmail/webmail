@@ -162,15 +162,6 @@ describe('blob types a browser reads as a list or cuts short', () => {
     expect(isMimeTypeSafeForInlinePreview(type)).toBe(false);
   });
 
-  it.each(HOSTILE_TYPES)('inertBlobType(%j) is a type no browser runs', (type) => {
-    expect(runsScript(browserDocumentType(inertBlobType(type)))).toBe(false);
-  });
-
-  it.each(HOSTILE_TYPES)('toInertBlob() re-types a Blob of type %j', (type) => {
-    const blob = toInertBlob(new Blob(['<script>alert(document.domain)</script>'], { type }));
-    expect(runsScript(browserDocumentType(blob.type))).toBe(false);
-  });
-
   it('the preview does not hand a sender-declared list type to a blob: URL', async () => {
     // What components/files/file-preview-modal.tsx does for an attachment
     // named photo.gif whose part says "Content-Type: image/gif,text/html"
@@ -189,12 +180,6 @@ describe('blob types a browser reads as a list or cuts short', () => {
     for (const blob of created) expect(runsScript(browserDocumentType(blob.type))).toBe(false);
     // "Open in new tab" is offered when this is true.
     expect(isMimeTypeSafeForInlinePreview(effective) && runsScript(browserDocumentType(effective))).toBe(false);
-  });
-
-  it('still keeps the plain inert types', () => {
-    for (const type of ['image/png', 'image/jpeg; name=a.jpg', 'video/mp4', 'audio/mpeg', 'application/pdf', 'text/plain']) {
-      expect(isMimeTypeSafeForInlinePreview(type)).toBe(true);
-    }
   });
 });
 

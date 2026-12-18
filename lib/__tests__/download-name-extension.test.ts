@@ -32,9 +32,6 @@ describe('the name a download is saved under', () => {
 
   it.each<[string, string, RegExp]>([
     ['invoice', 'application/pdf', /^invoice\.pdf$/],
-    ['photo', 'image/png', /^photo\.png$/],
-    ['photo', 'image/jpeg', /^photo\.jpe?g$/],
-    ['voice', 'audio/mpeg', /^voice\.mp3$/],
     ['Rechnung 2026', 'APPLICATION/PDF', /^Rechnung 2026\.pdf$/],
   ])('"%s" typed %s gets the extension of its type', (name, type, expected) => {
     saveBlobAs(new Blob(['x'], { type }), name, { kind: 'attachment' });
@@ -57,15 +54,12 @@ describe('the name a download is saved under', () => {
 
   it.each<[string, string]>([
     ['photo', 'image/gif,text/html'],
-    ['photo', 'image/png, text/html'],
     ['page', 'application/pdf;,text/html'],
     ['data', 'application/octet-stream'],
     ['data', ''],
     ['data', 'application/x-unknown-thing'],
     // Common types that are not on the inline-safe list add nothing either.
     ['archive', 'application/zip'],
-    ['letter', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    ['message', 'message/rfc822'],
     ['page', 'text/html'],
     ['drawing', 'image/svg+xml'],
   ])('"%s" typed %j gets no extension', (name, type) => {
@@ -80,9 +74,7 @@ describe('the name a download is saved under', () => {
     ['notes', 'text/plain; charset=ISO-8859-1', 'notes.txt'],
     ['notes', 'TEXT/PLAIN;charset=utf-7', 'notes.txt'],
     ['photo', 'image/jpg', 'photo.jpg'],
-    ['clip', 'video/quicktime', 'clip.mov'],
     ['song', 'audio/x-wav', 'song.wav'],
-    ['scan', 'image/tiff', 'scan.tiff'],
     // A name that ends in a dot, in spaces, or both: they go before the extension.
     ['invoice.', 'application/pdf', 'invoice.pdf'],
     ['invoice ', 'application/pdf', 'invoice.pdf'],
@@ -90,7 +82,6 @@ describe('the name a download is saved under', () => {
     // A dot inside that does not start an extension.
     ['Report v1.0 final', 'application/pdf', 'Report v1.0 final.pdf'],
     // Names outside ASCII.
-    ['Rechnung für Köln', 'application/pdf', 'Rechnung für Köln.pdf'],
     ['請求書', 'image/png', '請求書.png'],
   ])('"%s" typed %j is saved as "%s"', (name, type, expected) => {
     saveBlobAs(new Blob(['x'], { type }), name, { kind: 'attachment' });

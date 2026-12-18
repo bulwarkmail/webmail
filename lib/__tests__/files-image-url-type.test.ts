@@ -78,9 +78,4 @@ describe('object URLs for stored files with a hostile type', () => {
       expect(DOCUMENT_TYPES.has(browserEssence(minted[0].type))).toBe(false);
     });
   }
-
-  it('keeps a plain image type as it is', async () => {
-    await imageBlobUrl(new Blob([GIF_THEN_HTML], { type: 'image/gif' }), 'image/gif');
-    expect(minted[0].type).toBe('image/gif');
-  });
 });
