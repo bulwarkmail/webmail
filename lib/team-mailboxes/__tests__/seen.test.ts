@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { MAX_SEEN_BYTES, decodeSeen, encodeSeen, isUnseen, markThreadSeen, type SeenMap } from '../seen';
 

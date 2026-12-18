@@ -280,3 +280,72 @@ describe('ContactsSidebar — categories section', () => {
     expect(screen.queryByText('no_category')).not.toBeInTheDocument();
   });
 });
+
+// The headings that fold a part of the Contacts sidebar (Address books, Groups,
+// Categories, a shared account's books) are buttons. Each says whether its
+// part is open (aria-expanded), as the same headings do in Mail, Calendar and
+// Files, so a screen reader hears the state and a theme can read it.
+
+// Categories shows only once a contact has one.
+const tagged = {
+  id: 'c1',
+  kind: 'individual',
+  name: { full: 'Alice' },
+  keywords: { Friends: true },
+} as unknown as ContactCard;
+
+const sectionBooks: AddressBook[] = [
+  { id: 'ab-1', name: 'Personal', isDefault: true },
+  { id: 'ab-2', name: 'Work' },
+  { id: 'ab-3', name: 'Shared book', isShared: true, accountId: 'account-2', accountName: 'Team account' },
+];
+
+function renderSectionSidebar() {
+  render(
+    <ContactsSidebar
+      groups={[group]}
+      individuals={[tagged]}
+      addressBooks={sectionBooks}
+      activeCategory="all"
+      onSelectCategory={vi.fn()}
+      onCreateGroup={vi.fn()}
+      onCreateContact={vi.fn()}
+    />,
+  );
+}
+
+const heading = (text: string) => screen.getByText(text).closest('button')!;
+
+describe('ContactsSidebar: section headings say whether they are open', () => {
+  // What is folded is remembered in this browser.
+  beforeEach(() => localStorage.clear());
+
+  it.each([
+    ['address_books.title', 'Work'],
+    ['tabs.groups', 'Team'],
+    ['address_books.shared_prefix', 'Shared book'],
+  ])('%s is expanded, and collapsed after a click, then expanded again', (label, row) => {
+    renderSectionSidebar();
+    const toggle = heading(label);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(row)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(heading(label)).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(row)).not.toBeInTheDocument();
+
+    fireEvent.click(heading(label));
+    expect(heading(label)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(row)).toBeInTheDocument();
+  });
+
+  it('Categories says so too', () => {
+    renderSectionSidebar();
+    const toggle = heading('detail.categories');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Friends')).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(heading('detail.categories')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Friends')).not.toBeInTheDocument();
+  });
+});

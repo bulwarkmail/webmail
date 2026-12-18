@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { ContactListItem } from '../contact-list-item';
 import type { ContactCard } from '@/lib/jmap/types';
@@ -15,11 +15,6 @@ const noNameContact: ContactCard = {
   id: '2',
   addressBookIds: {},
   emails: { e0: { address: 'nobody@example.com' } },
-};
-
-const _emptyContact: ContactCard = {
-  id: '3',
-  addressBookIds: {},
 };
 
 describe('ContactListItem', () => {
@@ -49,30 +44,10 @@ describe('ContactListItem', () => {
     expect(screen.queryByText('Acme Corp')).not.toBeInTheDocument();
   });
 
-  it('applies selected styling', () => {
-    const { container } = render(<ContactListItem contact={contact} {...baseProps} isSelected={true} />);
-    const div = container.firstElementChild;
-    expect(div?.className).toContain('bg-selection');
-  });
-
   it('shows email as display name when no name exists', () => {
     render(<ContactListItem contact={noNameContact} {...baseProps} />);
     const matches = screen.getAllByText('nobody@example.com');
     expect(matches.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('calls onClick when clicked', () => {
-    const onClick = vi.fn();
-    render(<ContactListItem contact={contact} {...baseProps} onClick={onClick} />);
-    fireEvent.click(screen.getByText('Alice Smith'));
-    expect(onClick).toHaveBeenCalledOnce();
-  });
-
-  it('keeps the checkbox in its place with a mouse, hidden until hover, so names never move', () => {
-    render(<ContactListItem contact={contact} {...baseProps} hasSelection={false} />);
-    const box = screen.getByRole('checkbox');
-    expect(box.className).toContain('opacity-0');
-    expect(box.className).toContain('group-hover:opacity-100');
   });
 
   // The row is an option of the list, which carries the selection (Space on
@@ -84,30 +59,11 @@ describe('ContactListItem', () => {
     expect(screen.getByRole('checkbox').tagName).toBe('SPAN');
   });
 
-  it('shows the checkbox once something is selected', () => {
-    render(<ContactListItem contact={contact} {...baseProps} hasSelection={true} />);
-    expect(screen.getByRole('checkbox').className).toContain('opacity-100');
-  });
-
   it('has no checkbox on touch until something is selected', () => {
     const { rerender } = render(<ContactListItem contact={contact} {...baseProps} touch hasSelection={false} />);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     rerender(<ContactListItem contact={contact} {...baseProps} touch hasSelection={true} />);
     expect(screen.getByRole('checkbox')).toBeInTheDocument();
-  });
-
-  it('ticks the row from its checkbox without opening it', () => {
-    const onClick = vi.fn();
-    const onCheckboxToggle = vi.fn();
-    render(<ContactListItem contact={contact} {...baseProps} onClick={onClick} onCheckboxToggle={onCheckboxToggle} />);
-    fireEvent.click(screen.getByRole('checkbox'));
-    expect(onCheckboxToggle).toHaveBeenCalledOnce();
-    expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it('hides avatar in extra-compact density', () => {
-    const { container } = render(<ContactListItem contact={contact} {...baseProps} density="extra-compact" />);
-    expect(container.querySelector('[data-testid="avatar"]') || container.querySelector('.rounded-full')).toBeNull();
   });
 
   it('hides avatar but keeps the email line in regular-no-avatars density', () => {

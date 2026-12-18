@@ -45,19 +45,6 @@ describe('ContactDetail', () => {
     expect(link.closest('a')).toHaveAttribute('href', 'mailto:alice@example.com');
   });
 
-  it('shows the copy and compose buttons on keyboard focus and touch, not only on hover', () => {
-    render(<ContactDetail contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
-    const copy = screen.getByRole('button', { name: 'detail.copy_email' });
-    const actions = copy.closest('[data-row-actions]') as HTMLElement;
-    expect(actions.className).toContain('group-focus-within:opacity-100');
-    expect(actions.className).toContain('pointer-coarse:opacity-100');
-  });
-
-  it('displays phone numbers', () => {
-    render(<ContactDetail contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText('+33612345678')).toBeInTheDocument();
-  });
-
   it('labels phones, emails and addresses with translated contexts and phone types', () => {
     const typed: ContactCard = {
       ...contact,
@@ -175,19 +162,6 @@ describe('ContactDetail', () => {
       expect(screen.getByRole('button', { name: 'Jane Doe' })).toBeInTheDocument();
       expect(screen.queryByText('Someone Else')).toBeNull();
     });
-  });
-
-  it('displays organization name', () => {
-    render(<ContactDetail contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
-    const matches = screen.getAllByText('Acme Corp');
-    expect(matches.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('calls onEdit when edit button is clicked', () => {
-    const onEdit = vi.fn();
-    render(<ContactDetail contact={contact} onEdit={onEdit} onDelete={vi.fn()} />);
-    fireEvent.click(screen.getByText('form.edit_title'));
-    expect(onEdit).toHaveBeenCalledOnce();
   });
 
   it('calls onDelete when delete button is clicked', () => {

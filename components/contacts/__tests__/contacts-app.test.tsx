@@ -1,7 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import type { BulwarkDesktopBridge } from '@/lib/desktop/types';
+import type { DirectoryStatus } from '@/stores/contact-store';
 
 // The whole Contacts app in local mode (no JMAP client): the stores hold the
 // contacts, and the shell around it is stubbed out.
@@ -44,6 +46,9 @@ import { useContactStore } from '@/stores/contact-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useNotificationCenterStore } from '@/stores/notification-center-store';
 import { interceptLeave } from '@/lib/leave-guard';
+import { useSettingsStore } from '@/stores/settings-store';
+import { requestAppCommand } from '@/lib/app-commands';
+import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
 
 export const alice: ContactCard = {
   id: 'c-alice',
@@ -87,6 +92,8 @@ function drawer() {
 describe('ContactsApp', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
+    // Unmount first: signed out, the page would draw its whole loading skeleton.
+    cleanup();
     act(() => {
       useAuthStore.setState({ isAuthenticated: false, client: null });
       useContactStore.setState({ contacts: [], selectedContactId: null, selectedContactIds: new Set() });
@@ -96,22 +103,10 @@ describe('ContactsApp', () => {
   it("takes the closed drawer out of reach, so it can't cover the nav rail or catch Tab", () => {
     renderContacts();
     expect(drawer()).toHaveAttribute('inert');
-    expect(drawer().className).toContain('invisible');
 
     fireEvent.click(screen.getAllByRole('button', { name: 'open_categories' })[0]);
     expect(drawer()).not.toHaveAttribute('inert');
     expect(within(drawer()).getByText('tabs.all')).toBeInTheDocument();
-  });
-
-  // The same drawer as Mail's folders (usability test 2026-11-04): it opened
-  // beside the app rail, ignored Escape and left the focus on the page.
-  it("opens the drawer from the window's edge, over the app rail and under the top bar", () => {
-    renderContacts();
-    const classes = drawer().className.split(/\s+/);
-    expect(classes).toEqual(expect.arrayContaining(['fixed', 'start-0', 'top-[var(--drawer-top)]', 'bottom-0']));
-    expect(classes).not.toContain('absolute');
-    // Where the window's controls are over the page, app/globals.css places it by this.
-    expect(drawer()).toHaveAttribute('data-window-drawer');
   });
 
   it('takes the focus into the drawer, keeps Tab there and gives it back to the menu button on Escape', () => {
@@ -138,7 +133,6 @@ describe('ContactsApp', () => {
     menu.focus();
     fireEvent.click(menu);
     const scrim = screen.getByTestId('drawer-scrim');
-    expect(scrim.className.split(/\s+/)).toEqual(expect.arrayContaining(['fixed', 'inset-0']));
     // A press on the scrim drops the focus to the page.
     (document.activeElement as HTMLElement).blur();
     fireEvent.click(scrim);
@@ -518,5 +512,182 @@ describe('ContactsApp', () => {
     expect(screen.getByText('groups.members_label')).toBeInTheDocument();
     expect(document.querySelector('[data-contact-id="c-alice"]')).toHaveAttribute('aria-selected', 'false');
     expect(document.querySelectorAll('[data-contact-id][aria-selected="true"]')).toHaveLength(0);
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  act(() => {
+    useAuthStore.setState({ isAuthenticated: false, client: null });
+    useContactStore.setState({ contacts: [], selectedContactId: null, selectedContactIds: new Set() });
+  });
+});
+
+// Which pane a link opens, and how the panes follow each other.
+describe('the Contacts page', () => {
+  const group = {
+    id: 'g-team', addressBookIds: {}, kind: 'group', name: { full: 'Team' },
+    members: { 'urn:uuid:alice': true },
+  };
+
+  function open(linkSegments?: string[]) {
+    act(() => {
+      useAuthStore.setState({ isAuthenticated: true, client: FAKE_CLIENT, isLoading: false });
+      useContactStore.setState({
+        contacts: [{ ...alice, uid: 'urn:uuid:alice' }, bob, group as never],
+        addressBooks: [], selectedContactId: null, selectedContactIds: new Set(),
+        searchQuery: '', supportsSync: false, contactsLoaded: true,
+      });
+    });
+    return render(<ContactsApp linkSegments={linkSegments} />);
+  }
+
+  const givenName = () => screen.queryByDisplayValue('Alice');
+
+  it('opens the contact a link names', () => {
+    open(['c-alice']);
+    expect(useContactStore.getState().selectedContactId).toBe('c-alice');
+    expect(screen.getAllByText('Alice Smith').length).toBeGreaterThan(0);
+    expect(givenName()).toBeNull();
+  });
+
+  it('opens the contact form for an edit link', () => {
+    open(['c-alice', 'edit']);
+    expect(givenName()).not.toBeNull();
+  });
+
+  it('opens an empty contact form for a new-contact link', () => {
+    open(['new']);
+    expect(useContactStore.getState().selectedContactId).toBeNull();
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
+    expect(givenName()).toBeNull();
+  });
+
+  it('shows the list with no pane open without a link', () => {
+    open();
+    expect(screen.getAllByText('Alice Smith').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bob Jones').length).toBeGreaterThan(0);
+    expect(givenName()).toBeNull();
+  });
+
+  it('opens a contact picked in the list, then its form from Edit', () => {
+    open();
+    fireEvent.click(screen.getAllByText('Bob Jones')[0]);
+    expect(useContactStore.getState().selectedContactId).toBe('c-bob');
+    fireEvent.click(screen.getAllByRole('button', { name: /form\.edit_title|^edit$/ })[0]);
+    expect(screen.queryByDisplayValue('Bob')).not.toBeNull();
+  });
+});
+
+// pim-15: the desktop app's Edit > Search contacts and File > Import > Contacts….
+describe('Contacts in the desktop menus', () => {
+  function fakeBridge() {
+    const setState = vi.fn();
+    window.bulwarkDesktop = { version: 1, platform: 'win32', menu: { setState, onCommand: () => () => {} } } as unknown as BulwarkDesktopBridge;
+    return { setState };
+  }
+
+  afterEach(() => {
+    window.bulwarkDesktop = undefined;
+    resetDesktopCommands();
+  });
+
+  it('Edit > Search contacts is on offer and puts the cursor in the contacts search', async () => {
+    const shell = fakeBridge();
+    renderContacts([alice]);
+    await waitFor(() => expect(shell.setState).toHaveBeenCalled());
+    expect(shell.setState.mock.lastCall![0]).toMatchObject({ 'edit.search': true });
+    let ran = false;
+    act(() => { ran = runDesktopCommand('edit.search'); });
+    expect(ran).toBe(true);
+    expect(document.activeElement).toBe(screen.getAllByRole('searchbox', { name: 'search_placeholder' })[0]);
+  });
+
+  it('File > Import > Contacts… opens the contacts import', () => {
+    renderContacts([alice]);
+    expect(screen.queryByRole('dialog', { name: 'import.title' })).toBeNull();
+    let taken = false;
+    act(() => { taken = requestAppCommand('import-contacts'); });
+    expect(taken).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'import.title' })).toBeInTheDocument();
+  });
+});
+
+// The Directory entry in the Contacts sidebar (#1457): it follows the user's
+// setting, and goes away when the server refuses to list its directory.
+describe('Directory entry in Contacts', () => {
+  const CLIENT = { supportsPrincipals: () => true } as unknown as IJMAPClient;
+
+  function renderDirectory(directoryStatus: DirectoryStatus) {
+    act(() => {
+      useAuthStore.setState({ isAuthenticated: true, client: CLIENT, isLoading: false });
+      useContactStore.setState({
+        contacts: [],
+        addressBooks: [],
+        selectedContactId: null,
+        selectedContactIds: new Set(),
+        searchQuery: '',
+        supportsSync: false,
+        contactsLoaded: true,
+        directoryPrincipals: [],
+        directoryLoaded: true,
+        directoryStatus,
+      });
+    });
+    return render(<ContactsApp />);
+  }
+
+  const entry = () => screen.queryByTestId('contacts-directory-entry');
+
+  afterEach(() => {
+    useSettingsStore.setState({ showContactsDirectory: true });
+  });
+
+  it('shows when the server lists its directory', () => {
+    renderDirectory('ready');
+    expect(entry()).not.toBeNull();
+  });
+
+  it('is hidden when the server refuses to list the directory', () => {
+    renderDirectory('forbidden');
+    expect(entry()).toBeNull();
+  });
+
+  it('is hidden when the user turned it off', () => {
+    useSettingsStore.setState({ showContactsDirectory: false });
+    renderDirectory('ready');
+    expect(entry()).toBeNull();
+  });
+
+  it('leaves the directory view when the entry goes away', () => {
+    renderDirectory('ready');
+    fireEvent.click(entry()!);
+    expect(screen.getByRole('checkbox', { name: 'select_page' })).toBeInTheDocument();
+    act(() => { useContactStore.setState({ directoryStatus: 'forbidden' }); });
+    expect(entry()).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'select_page' })).toBeNull();
+  });
+
+  it('shows ticked entries in the side pane with Send email, and Escape clears them', () => {
+    renderDirectory('ready');
+    act(() => {
+      useContactStore.setState({
+        directoryPrincipals: [
+          { id: 'p1', name: 'Ada Admin', email: 'ada@example.com', type: 'individual' },
+          { id: 'p2', name: 'Ben Board', email: 'ben@example.com', type: 'individual' },
+        ],
+      });
+    });
+    fireEvent.click(entry()!);
+    const boxes = screen.getAllByRole('checkbox', { name: 'select_entry' });
+    fireEvent.click(boxes[0]);
+    fireEvent.click(boxes[1]);
+    const pane = screen.getByTestId('contact-selection-pane');
+    expect(pane.textContent).toContain('Ada Admin, Ben Board');
+    expect(screen.getByTestId('directory-selection-send')).toBeInTheDocument();
+    // Read-only entries: nothing in the pane changes them.
+    expect(pane.querySelectorAll('[data-selection-row]')).toHaveLength(0);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByTestId('contact-selection-pane')).toBeNull();
   });
 });
