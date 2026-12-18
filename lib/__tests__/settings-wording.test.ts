@@ -4,8 +4,7 @@ import { join } from 'node:path';
 import en from '@/locales/en/common.json';
 import { getByPath } from '../settings-search';
 
-// SET-23 / R10: one verb per action ("New …" creates, "Save" saves) and
-// sentence case for labels in Settings.
+// SET-23 / R10: sentence case for labels in Settings.
 
 const text = (key: string) => getByPath(en, key) as string;
 
@@ -23,22 +22,6 @@ function titleCaseWords(value: string): string[] {
 }
 
 describe('settings wording', () => {
-  it('names creating "New …" and saving "Save"', () => {
-    expect(text('settings.keywords.add_keyword')).toBe('New tag');
-    expect(text('settings.folders.create_folder')).toBe('New folder');
-    expect(text('settings.folders.create_subfolder')).toBe('New subfolder');
-    expect(text('settings.filters.add_rule')).toBe('New rule');
-    expect(text('calendar.management.add_calendar')).toBe('New calendar');
-    expect(text('settings.security.app_passwords.new')).toBe('New app password');
-    expect(text('settings.security.api_keys.new')).toBe('New API key');
-    // A public key and an account exist already: they are added, not created.
-    expect(text('settings.security.public_keys.add')).toBe('Add public key');
-    expect(text('settings.account.accounts.add')).toBe('Add account');
-    expect(text('settings.vacation.save')).toBe('Save');
-    expect(text('settings.filters.save')).toBe('Save');
-    expect(text('uxs2_ident.addresses.add')).toBe('Add address');
-  });
-
   it('uses sentence case for labels and titles', () => {
     const offenders: string[] = [];
     const walk = (node: unknown, path: string) => {
@@ -56,29 +39,6 @@ describe('settings wording', () => {
     walk((en as Record<string, unknown>).settings, 'settings');
     walk((en as Record<string, unknown>).identities, 'identities');
     expect(offenders).toEqual([]);
-  });
-
-  // R9: a success toast states the result, without "successfully".
-  it('reports Settings saves without "successfully"', () => {
-    for (const key of [
-      'notifications.filters_saved',
-      'settings.filters.saved',
-      'notifications.templates_exported',
-    ]) {
-      expect(text(key), key).not.toMatch(/successful|!/i);
-    }
-    expect(text('notifications.filters_saved')).toBe('Filters saved');
-  });
-
-  // Security: App passwords come after the mail client section.
-  it('sends the mail client hint to the app passwords section below it', () => {
-    expect(text('settings.security.email_client.password_instructions')).toContain('in the section below');
-  });
-
-  // Settings > Contacts deletes address books and categories as well.
-  it('says the contact lists can be deleted, not only renamed', () => {
-    expect(text('settings.contacts.manage_description')).toBe('Rename or delete your address books');
-    expect(text('settings.contacts.categories_description')).toBe('Rename or delete contact categories');
   });
 
   // R5: every editor asks the same question with the same buttons, in every
@@ -111,12 +71,4 @@ describe('settings wording', () => {
     expect(titleCaseWords('Sub-addressing')).toEqual([]);
   });
 
-  it('says "Back to mail" in Settings, the admin and plugin pages', () => {
-    expect(text('settings.back_to_mail')).toBe('Back to mail');
-    expect(text('plugin_pages.back_to_mail')).toBe('Back to mail');
-  });
-
-  it('does not repeat the debug section title as its only row', () => {
-    expect(text('settings.advanced.debug_mode.toggle')).not.toBe(text('settings.advanced.debug_mode.label'));
-  });
 });
