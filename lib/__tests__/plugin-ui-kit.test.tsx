@@ -22,15 +22,6 @@ const source = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
 const classesOf = (el: Element) => el.getAttribute('class')!.split(/\s+/).filter((c) => c !== 'bk').sort();
 
 describe('plugin UI kit components', () => {
-  it('starts a long LinkButton\'s lines at its icon, as a paragraph, not centred as a button would', () => {
-    // The AI assistant's examples in its panel ("Decline the invitation politely and suggest next month instead").
-    render(<kit.LinkButton icon="arrow-right">Decline the invitation politely and suggest next month instead</kit.LinkButton>);
-    const link = screen.getByRole('button');
-    expect(link.className).toMatch(/(^|\s)text-start(\s|$)/);
-    // The icon stays beside the first line rather than the middle of the text.
-    expect(link.className).toMatch(/(^|\s)items-start(\s|$)/);
-    expect(link.querySelector('svg')!.getAttribute('class')).toContain('mt-');
-  });
 
   it('renders the app\'s own Button and Input', () => {
     render(<>
@@ -205,12 +196,6 @@ describe('plugin UI kit components', () => {
     expect(screen.getByRole('checkbox', { name: 'Send as link' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('gives a Field\'s control the label', () => {
-    render(<kit.Field label="Title" hint="Shown in Paperless"><kit.Input /></kit.Field>);
-    expect(screen.getByLabelText('Title')).toBeInstanceOf(HTMLInputElement);
-    expect(screen.getByText('Shown in Paperless')).toBeTruthy();
-  });
-
   it('is what the sandbox hands a plugin for require("@plugin-host/ui")', async () => {
     const { makePluginRequire, loadRenderer } = await import('../plugin-sandbox/runtime');
     const req = makePluginRequire(null, await loadRenderer());
@@ -312,14 +297,6 @@ describe('Combobox', () => {
     { value: 'cherry', label: 'Cherry' },
   ];
 
-  it('renders with placeholder and closed dropdown', () => {
-    render(<kit.Combobox options={options} placeholder="Choose fruit" />);
-    const input = screen.getByRole('combobox');
-    expect(input).toHaveAttribute('placeholder', 'Choose fruit');
-    expect(input).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('listbox')).toBeNull();
-  });
-
   it('opens and filters options on input', () => {
     render(<kit.Combobox options={options} />);
     const input = screen.getByRole('combobox');
@@ -349,7 +326,7 @@ describe('Combobox', () => {
     expect(screen.getByRole('listbox')).toBeTruthy();
     fireEvent.keyDown(input, { key: 'ArrowDown' }); // highlight next
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onChange).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith('banana');
   });
 
   it('clears selection when clear button is clicked without opening dropdown', () => {

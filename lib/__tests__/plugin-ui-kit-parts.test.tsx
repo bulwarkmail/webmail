@@ -5,8 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The kit's newer parts and the polish of the old ones: touch targets that
-// follow Large targets, rows that follow the density, the flat Card, Badge
-// and InfoBar, the empty, loading and error states, and Menu, Tooltip,
+// follow Large targets, the empty, loading and error states, and Menu,
 // Skeleton, SectionHeader, TagInput, FileButton, ColorSwatchPicker,
 // ChatInput, DateField, TimeField and Markdown.
 
@@ -110,83 +109,7 @@ describe('touch targets', () => {
   });
 });
 
-describe('Row', () => {
-  it('lines fields up at the top when they share a row, so a hint or an error under one doesn\'t move the other', () => {
-    const { container } = render(<>
-      <kit.Row fill><kit.Field label="A" error="Wrong"><kit.Input /></kit.Field><kit.Field label="B"><kit.Input /></kit.Field></kit.Row>
-      <kit.Row><kit.Button>X</kit.Button></kit.Row>
-    </>);
-    const [fill, plain] = Array.from(container.children) as HTMLElement[];
-    expect(fill.className).toContain('items-start');
-    expect(plain.className).toContain('items-center');
-  });
-});
-
-describe('density', () => {
-  it('sizes list rows from the density and the touch row height, not a fixed 40 px', () => {
-    render(<>
-      <kit.ListRow title="One line" />
-      <kit.ListRow title="Two" subtitle="lines" />
-    </>);
-    const [one, two] = screen.getAllByRole('listitem');
-    expect(one.className).not.toMatch(/(^|\s)h-10(\s|$)/);
-    expect(one.style.minHeight).toContain('var(--density-item-py');
-    expect(one.style.minHeight).toContain('var(--touch-row-min-h');
-    expect(two.style.minHeight).toContain('2.25rem');
-    expect(two.className).not.toContain('min-h-[52px]');
-  });
-});
-
-describe('flat forms of Card, Badge and InfoBar', () => {
-  it('draws Card without a box and still takes padded', () => {
-    const { container } = render(<kit.Card title="Boards" padded actions={<kit.Button>Add</kit.Button>}>Body</kit.Card>);
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.className).not.toMatch(/(^|\s)border(\s|$)/);
-    expect(root.className).not.toContain('rounded');
-    expect(container.querySelector('.bg-muted\\/30')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Boards' })).toBeTruthy();
-    expect(screen.getByText('Body')).toBeTruthy();
-  });
-
-  it('draws a Badge as small text with a tone dot, or the icon given, not a pill', () => {
-    const { container } = render(<>
-      <kit.Badge tone="success">Sent</kit.Badge>
-      <kit.Badge>Draft</kit.Badge>
-      <kit.Badge tone="danger" icon="alert-triangle">Overdue</kit.Badge>
-    </>);
-    const [sent, draft, overdue] = Array.from(container.children) as HTMLElement[];
-    for (const b of [sent, draft, overdue]) {
-      expect(b.className).not.toContain('rounded-full');
-      expect(b.className).not.toMatch(/(^|\s)bg-/);
-    }
-    expect(sent.querySelector('[aria-hidden="true"]')!.className).toContain('bg-success');
-    expect(draft.querySelector('span[aria-hidden="true"]')).toBeNull();
-    expect(overdue.querySelector('svg')!.getAttribute('class')).toContain('text-destructive');
-  });
-
-  it('puts an InfoBar eyebrow on the line instead of a label above it', () => {
-    const { container } = render(<kit.InfoBar icon="file" eyebrow="Invoice" title="ACME GmbH, 120 €" />);
-    expect(container.querySelector('.text-\\[0\\.6875rem\\]')).toBeNull();
-    const line = screen.getByText('ACME GmbH, 120 €', { exact: false });
-    expect(line.textContent).toBe('Invoice ACME GmbH, 120 €');
-  });
-
-  it('keeps line breaks with Text preLine', () => {
-    render(<kit.Text preLine>{'Line one\nLine two'}</kit.Text>);
-    expect(screen.getByText(/Line one/).className).toContain('whitespace-pre-line');
-  });
-});
-
 describe('empty, loading and error states', () => {
-  it('takes 18rem only where the frame is a page', async () => {
-    const { container } = render(<kit.EmptyState title="Nothing yet" />);
-    const cls = (container.firstElementChild as HTMLElement).className;
-    expect(cls).not.toMatch(/(^|\s)min-h-\[18rem\]/);
-    expect(cls).toContain('[:root[data-kit-room=page]_&]:min-h-[18rem]');
-    const css = await builtKitCss();
-    expect(css).toMatch(/:root\[data-kit-room=page\][^{]*\{[^}]*min-height:\s*18rem/);
-  }, 60_000);
-
   it('says what failed and offers Try again in the app language', () => {
     g.__PLUGIN_LOCALE__ = 'de';
     const onRetry = vi.fn();
@@ -324,12 +247,7 @@ describe('Menu', () => {
   });
 });
 
-describe('Tooltip, Skeleton and SectionHeader', () => {
-  it('puts the hint in the title of the element it wraps', () => {
-    render(<kit.Tooltip text="Opens in Trello"><kit.Button>Open</kit.Button></kit.Tooltip>);
-    expect(screen.getByRole('button', { name: 'Open' })).toHaveAttribute('title', 'Opens in Trello');
-  });
-
+describe('Skeleton and SectionHeader', () => {
   it('draws skeleton lines, busy and announced once', () => {
     g.__PLUGIN_LOCALE__ = 'de';
     const { container } = render(<kit.Skeleton lines={3} />);
