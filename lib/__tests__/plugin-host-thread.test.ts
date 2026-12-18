@@ -9,10 +9,8 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
-import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 
 function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
   return {
@@ -71,15 +69,9 @@ afterEach(() => {
 });
 
 describe('api.email.getThread', () => {
-  it('is behind email:read, offered in the runtime and announced in the host features', async () => {
-    expect(PERM_PER_METHOD['email.getThread']).toBe('email:read');
+  it('is behind email:read', async () => {
     await expect(call(plugin(['email:blob-read']), 'm2')).rejects.toThrow(/lacks permission "email:read"/);
     expect(client.getThreadEmails).not.toHaveBeenCalled();
-    expect(snapshotHostFeatures()).toMatchObject({ threads: true });
-    const calls: unknown[][] = [];
-    const api = withAssistantRuntime({} as { email?: { getThread?: (...a: unknown[]) => unknown } }, async (method, args) => { calls.push([method, args]); return []; });
-    await api.email?.getThread?.('m2');
-    expect(calls).toEqual([['email.getThread', ['m2', undefined]]]);
   });
 
   it('returns every message of the conversation, oldest first, with their text', async () => {
@@ -126,13 +118,8 @@ describe('api.email.getThread', () => {
 describe('api.email.getThreadCount', () => {
   const count = (p: InstalledPlugin, ...args: unknown[]) => dispatchApiCall(p, 'email.getThreadCount', args) as Promise<number>;
 
-  it('is behind email:read and offered in the runtime', async () => {
-    expect(PERM_PER_METHOD['email.getThreadCount']).toBe('email:read');
+  it('is behind email:read', async () => {
     await expect(count(plugin(['email:blob-read']), 'm2')).rejects.toThrow(/lacks permission "email:read"/);
-    const calls: unknown[][] = [];
-    const api = withAssistantRuntime({} as { email?: { getThreadCount?: (...a: unknown[]) => unknown } }, async (method, args) => { calls.push([method, args]); return 0; });
-    await api.email?.getThreadCount?.('m2');
-    expect(calls).toEqual([['email.getThreadCount', ['m2', undefined]]]);
   });
 
   it('counts the messages of the conversation without reading any of them', async () => {

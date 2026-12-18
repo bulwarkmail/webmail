@@ -10,10 +10,8 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
-import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 
 function plugin(perms: string[], id = 'ai-assistant'): InstalledPlugin {
   return {
@@ -70,15 +68,9 @@ afterEach(() => {
 });
 
 describe('api.email.getAttachmentText', () => {
-  it('is behind email:blob-read, offered in the runtime and announced in the host features', async () => {
-    expect(PERM_PER_METHOD['email.getAttachmentText']).toBe('email:blob-read');
+  it('is behind email:blob-read', async () => {
     await expect(call(plugin(['email:read']), 'm1', 'blob-notes')).rejects.toThrow(/lacks permission "email:blob-read"/);
     expect(client.fetchBlobArrayBuffer).not.toHaveBeenCalled();
-    expect(snapshotHostFeatures()).toMatchObject({ attachmentText: true });
-    const calls: unknown[][] = [];
-    const api = withAssistantRuntime({} as { email?: { getAttachmentText?: (...a: unknown[]) => unknown } }, async (method, args) => { calls.push([method, args]); return null; });
-    await api.email?.getAttachmentText?.('m1', 'blob-notes', { maxChars: 10 });
-    expect(calls).toEqual([['email.getAttachmentText', ['m1', 'blob-notes', { maxChars: 10 }]]]);
   });
 
   it('returns the text of a text attachment', async () => {

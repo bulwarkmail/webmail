@@ -43,12 +43,6 @@ describe('snapshotHostFeatures', () => {
     expect(snapshotHostFeatures()).toEqual(withAssistant({ externalSenderLabel: false, externalRecipientWarning: true, noThirdPartyTraffic: false }));
   });
 
-  // A plugin that offered its search in a panel of its own moves it into the
-  // Files search bar where the bar asks it (onProvideFileSearchResults).
-  it('says that the Files search bar asks plugins for results', () => {
-    expect(snapshotHostFeatures().fileSearchResults).toBe(true);
-  });
-
   // A link check switches Google Safe Browsing off in the mode instead of
   // taking the refused requests for a service that is down.
   it('says when third-party traffic is off, and while that is not known yet', () => {

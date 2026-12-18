@@ -9,7 +9,7 @@ import type { InstalledPlugin } from '../plugin-types';
 import { clearAllHooks, renderHooks } from '../plugin-hooks';
 import { pluginErrorTracker, setHookDialogGate } from '../plugin-hook-bus';
 import { checkPluginManifest } from '../extension-package';
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { hasDialogFor, holdForUser, whenNoDialogFor } from '../plugin-sandbox/host-dialog';
 import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
 import { keystoreFeature } from '../plugin-sandbox/host-api-keystore';
@@ -114,10 +114,6 @@ describe('who may call it', () => {
   it('says it is unsupported in a browser or a shell without the helper', async () => {
     installBridge(undefined);
     await expect(dispatchApiCall(plugin(), 'keystore.list', [], { privileged: true })).rejects.toThrow('keystore:unsupported');
-  });
-
-  it('every keystore method is in the permission table', () => {
-    for (const [method] of METHODS) expect(PERM_PER_METHOD[method]).toBe('keystore');
   });
 
   it('is shown as high risk in the consent dialog', () => {

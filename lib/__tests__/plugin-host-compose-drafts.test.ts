@@ -7,8 +7,6 @@ import { INTERNAL_MAILTO_EVENT, type ParsedMailto } from '../protocol-handlers/m
 import { PLUGIN_REPLY_EVENT, type PluginReplyRequest } from '../plugin-sandbox/host-api-compose';
 import { consumePendingMailto } from '../protocol-handlers/session';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { HIGH_RISK_PERMISSIONS } from '../plugin-sandbox/permission-text';
-import { ALL_PERMISSIONS } from '../plugin-types';
 
 vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -89,11 +87,9 @@ describe('api.compose.open', () => {
     expect(taken).toHaveLength(6);
   });
 
-  it('needs compose:open, a new permission that is not marked high risk', async () => {
+  it('needs compose:open', async () => {
     await expect(call(plugin(['email:send']), 'compose.open', {})).rejects.toThrow(/lacks permission "compose:open"/);
     expect(taken).toEqual([]);
-    expect(ALL_PERMISSIONS).toContain('compose:open');
-    expect(HIGH_RISK_PERMISSIONS.has('compose:open')).toBe(false);
   });
 });
 

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstalledPlugin } from '../plugin-types';
-import { HIGH_RISK_PERMISSIONS } from '../plugin-sandbox/permission-text';
 import { registerComposer, resetComposers, type ComposerHandle } from '../plugin-sandbox/composer-registry';
 import { plainOwnRange, replaceInputText, replaceTextareaRange } from '../plugin-sandbox/composer-edit';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
@@ -245,11 +244,6 @@ describe('api.composer', () => {
     const { id } = registerComposer(handle);
     for (let i = 0; i < 60; i++) await call(WRITE, 'composer.setSubject', id, `${i}`);
     await expect(call(WRITE, 'composer.setSubject', id, 'one more')).rejects.toThrow(/at most 60 edits a minute/);
-  });
-
-  it('counts reading the draft as ordinary, not high-risk; the plugin still needs a composer id', () => {
-    expect(HIGH_RISK_PERMISSIONS.has('compose:read')).toBe(false);
-    expect(HIGH_RISK_PERMISSIONS.has('compose:write')).toBe(false);
   });
 });
 

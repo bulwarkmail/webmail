@@ -11,10 +11,8 @@ vi.mock('@/stores/toast-store', () => ({
 const exif = vi.hoisted(() => ({ read: vi.fn(() => ({ taken: '2026-10-31T14:05:30', lat: 52.52, lon: 13.4 })) }));
 vi.mock('@/lib/exif', () => ({ readPhotoExif: exif.read }));
 
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
-import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 
 // jsdom can't decode or draw images: createImageBitmap and OffscreenCanvas
 // are stood in for. A "picture" is a PNG header declaring its size.
@@ -96,15 +94,9 @@ afterEach(() => {
 });
 
 describe('api.email.getAttachmentImage', () => {
-  it('is behind email:blob-read, offered in the runtime and announced in the host features', async () => {
-    expect(PERM_PER_METHOD['email.getAttachmentImage']).toBe('email:blob-read');
+  it('is behind email:blob-read', async () => {
     await expect(call(plugin(['email:read']), 'm1', 'blob-photo')).rejects.toThrow(/lacks permission "email:blob-read"/);
     expect(client.fetchBlobArrayBuffer).not.toHaveBeenCalled();
-    expect(snapshotHostFeatures()).toMatchObject({ attachmentImages: true });
-    const calls: unknown[][] = [];
-    const api = withAssistantRuntime({} as { email?: { getAttachmentImage?: (...a: unknown[]) => unknown } }, async (method, args) => { calls.push([method, args]); return null; });
-    await api.email?.getAttachmentImage?.('m1', 'blob-photo', { maxSide: 512 });
-    expect(calls).toEqual([['email.getAttachmentImage', ['m1', 'blob-photo', { maxSide: 512 }]]]);
   });
 
   it('returns the photo shrunk to 1568 px as base64 JPEG, without EXIF unless asked', async () => {

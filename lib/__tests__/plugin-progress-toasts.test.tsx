@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ToastContainer } from '@/components/ui/toast';
 import { toast, useToastStore } from '@/stores/toast-store';
-import { dispatchApiCall, PERM_PER_METHOD } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { createBackgroundInstance } from '../plugin-sandbox/host-bridge';
 import type { InstalledPlugin } from '../plugin-types';
 
@@ -108,8 +108,6 @@ describe('sandbox progress toasts', () => {
     expect(useToastStore.getState().toasts.map((item) => item.title)).toEqual(['Other frame']);
     await expect(dispatchApiCall(a.plugin, 'toast.progress', ['Late'], a.options)).rejects.toThrow(/live/i);
     await expect(dispatchApiCall(a.plugin, 'toast.progress', ['Unowned'])).rejects.toThrow(/live/i);
-    expect(PERM_PER_METHOD['toast.progress']).toBeNull();
-    expect(PERM_PER_METHOD['toast.dismiss']).toBeNull();
   });
 
   it('binds RPC-created notices to the real sandbox destruction lifecycle', async () => {

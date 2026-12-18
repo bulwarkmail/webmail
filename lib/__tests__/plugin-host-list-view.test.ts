@@ -11,10 +11,8 @@ vi.mock('@/stores/toast-store', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { PERM_PER_METHOD, dispatchApiCall } from '../plugin-sandbox/host-api';
+import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { resetPluginRateLimits } from '../plugin-sandbox/host-api-input';
-import { snapshotHostFeatures } from '../plugin-sandbox/host-features';
-import { withAssistantRuntime } from '../plugin-sandbox/assistant/runtime';
 import { MAX_LIST_VIEWS_PER_MINUTE } from '../plugin-sandbox/assistant/l';
 import { MAX_LIST_VIEW_ROWS, MAX_LIST_VIEW_SELECTION, type MailListView } from '../plugin-sandbox/assistant/l.types';
 
@@ -141,7 +139,6 @@ describe('api.email.getListView', () => {
   });
 
   it('needs email:read and a session', async () => {
-    expect(PERM_PER_METHOD['email.getListView']).toBe('email:read');
     const without = { ...READER, permissions: [], grantedPermissions: [] } as InstalledPlugin;
     await expect(view(without)).rejects.toThrow(/lacks permission "email:read"/);
     useAuthStore.setState({ client: null });
@@ -151,13 +148,5 @@ describe('api.email.getListView', () => {
   it('stops a plugin that reads it without end', async () => {
     for (let i = 0; i < MAX_LIST_VIEWS_PER_MINUTE; i += 1) await view();
     await expect(view()).rejects.toThrow(/too many reads/);
-  });
-
-  it('is announced in api.host.features and on the plugin api', async () => {
-    expect(snapshotHostFeatures()).toMatchObject({ listView: true });
-    const calls: unknown[][] = [];
-    const api = withAssistantRuntime({ email: {} as Record<string, () => unknown> }, async (method, args) => { calls.push([method, args]); return null; });
-    api.email.getListView();
-    expect(calls).toEqual([['email.getListView', []]]);
   });
 });

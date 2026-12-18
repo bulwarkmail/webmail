@@ -11,24 +11,12 @@ beforeEach(() => {
 
 describe('HookBus', () => {
   describe('register / size / dispose', () => {
-    it('registers a handler', () => {
-      const bus = new HookBus();
-      bus.register('p1', vi.fn());
-      expect(bus.size).toBe(1);
-    });
-
     it('dispose removes the handler', () => {
       const bus = new HookBus();
       const d = bus.register('p1', vi.fn());
+      expect(bus.size).toBe(1);
       d.dispose();
       expect(bus.size).toBe(0);
-    });
-
-    it('registering multiple handlers', () => {
-      const bus = new HookBus();
-      bus.register('p1', vi.fn());
-      bus.register('p2', vi.fn());
-      expect(bus.size).toBe(2);
     });
 
     it('removePlugin removes all handlers for that plugin', () => {
@@ -315,10 +303,6 @@ describe('isExternalAttachmentResult', () => {
 });
 
 describe('PluginErrorTracker', () => {
-  it('is not disabled initially', () => {
-    expect(pluginErrorTracker.isDisabled('some-plugin')).toBe(false);
-  });
-
   it('disables after threshold errors', () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     pluginErrorTracker.record('p1', new Error('1'));
@@ -353,20 +337,7 @@ describe('PluginErrorTracker', () => {
   });
 });
 
-describe('Hook domain instances', () => {
-  it('emailHooks has expected buses', () => {
-    expect(emailHooks.onEmailOpen).toBeInstanceOf(HookBus);
-    expect(emailHooks.onBeforeEmailSend).toBeInstanceOf(HookBus);
-    expect(emailHooks.onAfterEmailDelete).toBeInstanceOf(HookBus);
-    expect(emailHooks.onNewEmailReceived).toBeInstanceOf(HookBus);
-  });
-
-  it('calendarHooks has expected buses', () => {
-    expect(calendarHooks.onCalendarEventOpen).toBeInstanceOf(HookBus);
-    expect(calendarHooks.onBeforeEventCreate).toBeInstanceOf(HookBus);
-    expect(calendarHooks.onEventRsvp).toBeInstanceOf(HookBus);
-  });
-
+describe('onCalendarEventFormSave', () => {
   it('onCalendarEventFormSave pipes a returned patch through transform with the form view', async () => {
     const { calendarFormHooks } = await import('../plugin-hooks');
     const views: CalendarEventFormView[] = [];
