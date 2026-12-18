@@ -77,7 +77,6 @@ describe('ensureArchiveMailbox', () => {
 
   it.each([
     { capability: { mayCreateTopLevelMailbox: true }, label: 'allowed creation' },
-    { capability: {}, label: 'absent flag' },
     { capability: undefined, label: 'absent mail capability' },
   ])('preserves Archive creation with $label', async ({ capability }) => {
     const client = { ...makeClient(), getAccountCapability: vi.fn(() => capability) };

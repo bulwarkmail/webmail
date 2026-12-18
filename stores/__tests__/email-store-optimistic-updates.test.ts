@@ -255,18 +255,6 @@ describe('batch actions', () => {
     expect(s.selectedEmail?.keywords['$label:work']).toBe(true);
   });
 
-  it('batch delete moves the selection to Trash and out of the list and its folder', async () => {
-    select(e1, e3);
-    await useEmailStore.getState().batchDelete(client);
-    const s = useEmailStore.getState();
-    expect(client.batchMoveEmails).toHaveBeenCalledWith(['e1', 'e3'], 'trash', undefined, false);
-    expect(s.emails.map((e) => e.id)).toEqual(['e2']);
-    expect(s.selectedEmail).toBeNull();
-    expect(s.selectedEmailKeys.size).toBe(0);
-    const inbox = counters('inbox');
-    expect(inbox.slice(0, 2)).toEqual([1, 0]);
-  });
-
   it('a refused batch delete keeps the rows', async () => {
     select(e1, e3);
     vi.mocked(client.batchMoveEmails).mockRejectedValueOnce(new Error('forbidden'));
@@ -275,25 +263,5 @@ describe('batch actions', () => {
     expect(s.emails.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
     expect(counters('inbox')).toEqual([3, 2, 3, 2]);
     expect(s.isLoading).toBe(false);
-  });
-
-  it('moving several rows counts them out of the folder and into the destination', async () => {
-    await useEmailStore.getState().moveEmailsToMailbox(client, ['e1', 'e2'], 'work');
-    const s = useEmailStore.getState();
-    expect(client.batchMoveEmails).toHaveBeenCalledWith(['e1', 'e2'], 'work', undefined);
-    expect(s.emails.map((e) => e.id)).toEqual(['e3']);
-    expect(s.selectedEmail).toBeNull();
-    expect(counters('inbox').slice(0, 2)).toEqual([1, 1]);
-    expect(counters('work').slice(0, 2)).toEqual([3, 2]);
-  });
-
-  it('batch spam counts the rows into Junk', async () => {
-    select(e1, e2);
-    await useEmailStore.getState().batchMarkAsSpam(client, ['e1', 'e2']);
-    const s = useEmailStore.getState();
-    expect(s.emails.map((e) => e.id)).toEqual(['e3']);
-    expect(s.selectedEmail).toBeNull();
-    expect(counters('inbox').slice(0, 2)).toEqual([1, 1]);
-    expect(counters('junk').slice(0, 2)).toEqual([6, 1]);
   });
 });

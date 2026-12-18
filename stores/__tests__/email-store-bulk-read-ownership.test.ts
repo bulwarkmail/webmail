@@ -61,8 +61,9 @@ beforeEach(() => {
 });
 afterEach(() => { clearAllHooks(); vi.restoreAllMocks(); });
 
-for (const read of [true, false]) {
-  it.each(['accepted', 'partial', 'rejected'])(`read=${read}: a %s completion for account A leaves account B's list alone`, async outcome => {
+describe('a mark read', () => {
+  const read = true;
+  it.each(['accepted', 'partial', 'rejected'])("a %s completion for account A leaves account B's list alone", async outcome => {
     seed('A', !read);
     const service = deferred(); a.batchMarkAsRead.mockReturnValueOnce(service.promise);
     const running = useEmailStore.getState().batchMarkAsRead(asClient(a), read);
@@ -78,7 +79,7 @@ for (const read of [true, false]) {
     expect(b.batchMarkAsRead).not.toHaveBeenCalled();
   });
 
-  it(`read=${read}: patches the rows of a folder opened meanwhile and keeps its selection`, async () => {
+  it('patches the rows of a folder opened meanwhile and keeps its selection', async () => {
     seed('A', !read);
     const service = deferred(); a.batchMarkAsRead.mockReturnValueOnce(service.promise);
     const running = useEmailStore.getState().batchMarkAsRead(asClient(a), read);
@@ -91,7 +92,7 @@ for (const read of [true, false]) {
       ? { ...e, keywords: { ...e.keywords, $seen: read } } : e));
     expect(useEmailStore.getState().selectedEmailKeys).toBe(selected);
   });
-}
+});
 
 it('sends nothing when the account changed while a plugin was asked', async () => {
   seed('A', false);

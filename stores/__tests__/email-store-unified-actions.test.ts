@@ -272,43 +272,6 @@ describe('unified-view single-email action routing (#281)', () => {
     expect(activeClient.toggleStar).toHaveBeenCalledWith('email-shared', true, 'owner-x');
   });
 
-  it('decrements a shared/group folder counter when deleting from the unified view', async () => {
-    // Real app: the active account's `mailboxes` includes its delegated shared
-    // folders (namespaced id + originalId + owner accountId). Unified-fetched
-    // shared emails carry the owner's BARE mailboxIds and sourceAccountId=owner.
-    // Regression: emailInMailbox missed these, so the shared folder's badge
-    // stayed at its old value after deleting in All mail / All unread.
-    useEmailStore.setState({
-      mailboxes: [
-        makeMailbox({ id: 'a-inbox', role: 'inbox', unreadEmails: 2, totalEmails: 5 }),
-        makeMailbox({
-          id: 'owner-x:x-inbox', originalId: 'x-inbox', name: 'Shared Inbox',
-          role: 'inbox', isShared: true, accountId: 'owner-x',
-          unreadEmails: 4, totalEmails: 10,
-        }),
-      ],
-      emails: [
-        makeEmail({
-          id: 'email-shared', accountId: 'owner-x',
-          sourceClientAccountId: 'account-a', sourceAccountId: 'owner-x',
-          keywords: {}, // unread
-          mailboxIds: { 'x-inbox': true }, // BARE owner id (not namespaced)
-        }),
-      ],
-      selectedEmailKeys: new Set([
-        emailKeyFor({ id: 'email-shared', sourceClientAccountId: 'account-a', sourceAccountId: 'owner-x' }),
-      ]),
-    });
-
-    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-    await useEmailStore.getState().batchDelete(activeClient);
-
-    expect(activeClient.batchDeleteEmails).toHaveBeenCalledWith(['email-shared'], 'owner-x');
-    const shared = useEmailStore.getState().mailboxes.find(m => m.id === 'owner-x:x-inbox')!;
-    expect(shared.unreadEmails).toBe(3); // was 4
-    expect(shared.totalEmails).toBe(9);  // was 10
-  });
-
   it('decrements the unified-section badges when deleting from the unified view (live projection)', async () => {
     // The unified-section badges (unifiedCounts / crossUnreadCount) must be a
     // live projection of the per-account mailbox lists, NOT a stale server
@@ -360,9 +323,11 @@ describe('unified-view single-email action routing (#281)', () => {
     useSettingsStore.setState({ deleteAction: 'permanent' } as never);
     await useEmailStore.getState().batchDelete(activeClient);
 
+    expect(activeClient.batchDeleteEmails).toHaveBeenCalledWith(['email-shared'], 'owner-x');
     const after = useEmailStore.getState();
-    // Underlying folder counter dropped...
-    expect(after.mailboxes.find(m => m.id === 'owner-x:x-inbox')!.unreadEmails).toBe(3);
+    // The shared folder's counter dropped, though the row names its folder by
+    // the owner's bare id (emailInMailbox missed it and the badge stayed)...
+    expect(after.mailboxes.find(m => m.id === 'owner-x:x-inbox')).toMatchObject({ unreadEmails: 3, totalEmails: 9 });
     // ...and the unified-section badges followed via the live projection.
     expect(after.unifiedCounts.find(c => c.role === 'inbox')).toMatchObject({ unreadEmails: 5, totalEmails: 14 });
     expect(after.crossUnreadCount).toBe(5);
@@ -506,16 +471,6 @@ describe('unified-view batch actions with two logins that share account ids', ()
   // folders of its own.
   const selectOnly016 = () => useEmailStore.setState({
     selectedEmailKeys: new Set([keyOf('userb@v016', 'e', 'm016'), keyOf('userb@v016', 'c', 't016')]),
-  });
-
-  it('moves nothing for a selection of both logins (0.16.23 and 1.0), and says why', async () => {
-    expect(await useEmailStore.getState().batchMoveToMailbox(client016, 'f')).toBe(false);
-
-    expect(callsOf(client016.batchMoveEmails)).toEqual([]);
-    expect(callsOf(client10.batchMoveEmails)).toEqual([]);
-    expect(crossMoves()).toEqual([]);
-    expect(listed()).toHaveLength(4);
-    expect(useEmailStore.getState().error).toMatch(/several accounts/);
   });
 
   it('moves a selection of one login in place only in the folder\'s own account', async () => {

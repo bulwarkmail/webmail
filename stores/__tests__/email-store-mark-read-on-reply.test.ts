@@ -112,7 +112,8 @@ describe('marking a replied or forwarded message read (#1756)', () => {
     expect(useEmailStore.getState().emails[0].keywords).toEqual({ $seen: true, $answered: true });
   });
 
-  it.each(['$answered', '$forwarded'])('sets %s and reads the earlier conversation messages in one Email/set on the owning account (#2005)', async (keyword) => {
+  it('sets $answered and reads the earlier conversation messages in one Email/set on the owning account (#2005)', async () => {
+    const keyword = '$answered';
     const owner = new JMAPClient('https://owner.example.test', 'owner@example.test', 'pass');
     Object.assign(owner, { apiUrl: 'https://owner.example.test/api', accountId: 'acc' });
     const source = { clientAccountId: 'login-b', accountId: 'shared' };

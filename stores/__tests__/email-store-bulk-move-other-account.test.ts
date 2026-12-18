@@ -72,13 +72,6 @@ describe('a bulk move from a plain folder view to a folder of another account', 
   /** In-place moves the client was asked for: [destination folder id, JMAP account]. */
   const inPlace = () => client.batchMoveEmails.mock.calls.map((call: unknown[]) => [call[1], call[2] ?? OWN]);
 
-  it('own Inbox to the team\'s Projects does not file the selection in the own Archive', async () => {
-    open('a', [row('m1', 'a'), row('m2', 'a')]);
-    await useEmailStore.getState().batchMoveToMailbox(client as unknown as IJMAPClient, `${TEAM}:f`);
-    // `f` in the own account is the own Archive.
-    expect(inPlace()).not.toContainEqual(['f', OWN]);
-  });
-
   it('team Inbox to the own Archive does not file the selection in the team\'s Projects', async () => {
     open(`${TEAM}:a`, [row('m1', `${TEAM}:a`), row('m2', `${TEAM}:a`)]);
     await useEmailStore.getState().batchMoveToMailbox(client as unknown as IJMAPClient, 'f');
@@ -92,6 +85,8 @@ describe('a bulk move from a plain folder view to a folder of another account', 
     expect(await useEmailStore.getState().batchMoveToMailbox(client as unknown as IJMAPClient, `${TEAM}:f`)).toBe(true);
     expect(client.copyEmailAcrossAccounts.mock.calls.map((call: unknown[]) => call.slice(0, 4)))
       .toEqual([['m1', OWN, TEAM, 'f'], ['m2', OWN, TEAM, 'f']]);
+    // `f` in the own account is the own Archive.
+    expect(inPlace()).not.toContainEqual(['f', OWN]);
     expect(useEmailStore.getState().emails).toEqual([]);
   });
 });

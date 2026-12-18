@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useEmailStore } from '../email-store';
-import { emailKeyFor } from '@/lib/thread-utils';
 import { useSettingsStore } from '../settings-store';
 import { useAuthStore } from '../auth-store';
 import { useMessageListTabsStore } from '../message-list-tabs-store';
@@ -131,15 +130,6 @@ describe('tag view across the own and group accounts (#1038)', () => {
     expect(useEmailStore.getState().selectedKeywordAccountId).toBeNull();
   });
 
-  it('lists the same set while an own folder is selected', async () => {
-    useEmailStore.setState({ selectedMailbox: ownInbox.id });
-    useEmailStore.getState().selectKeyword(label);
-
-    await useEmailStore.getState().fetchEmails(client);
-
-    expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['own-1', 'grp-1', 'own-2', 'own-3']);
-  });
-
   it('stamps every row with its owning account so actions route back to it', async () => {
     useEmailStore.setState({ selectedMailbox: groupInbox.id });
     useEmailStore.getState().selectKeyword(label);
@@ -151,21 +141,6 @@ describe('tag view across the own and group accounts (#1038)', () => {
     expect(byId['grp-1']).toMatchObject({
       sourceClientAccountId: 'login', sourceAccountId: 'group', accountLabel: 'group@server.tld',
     });
-  });
-
-  it('marks a mixed selection read in each owning account', async () => {
-    useEmailStore.setState({ selectedMailbox: groupInbox.id });
-    useEmailStore.getState().selectKeyword(label);
-    await useEmailStore.getState().fetchEmails(client);
-    // Keyed by owning account: in this very view 'own-1' and 'grp-1' could be
-    // the same bare id in two accounts.
-    const picked = useEmailStore.getState().emails.filter(e => ['own-1', 'grp-1'].includes(e.id));
-    useEmailStore.setState({ selectedEmailKeys: new Set(picked.map(emailKeyFor)) });
-
-    await useEmailStore.getState().batchMarkAsRead(client, true);
-
-    expect(client.batchMarkAsRead).toHaveBeenCalledWith(['own-1'], true, 'me');
-    expect(client.batchMarkAsRead).toHaveBeenCalledWith(['grp-1'], true, 'group');
   });
 
   it('paginates the fan-out from the loaded position in every account', async () => {

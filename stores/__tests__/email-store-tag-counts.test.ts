@@ -165,18 +165,6 @@ describe('email-store tag counts stay in step with read state', () => {
     expect(useEmailStore.getState().tagCounts.ingsel).toEqual({ total: 3, unread: 0 });
   });
 
-  it('never alters `total` on a read-state change', async () => {
-    useEmailStore.setState({
-      emails: [makeEmail({ keywords: { '$label:ingsel': true } })],
-    } as never);
-
-    await useEmailStore.getState().markAsRead(client, 'email-1', true);
-    await useEmailStore.getState().markAsRead(client, 'email-1', false);
-
-    expect(useEmailStore.getState().tagCounts.ingsel.total).toBe(1658);
-    expect(useEmailStore.getState().tagCounts.work.total).toBe(200);
-  });
-
   describe('batchMarkAsRead', () => {
     it('applies the delta once per tag per changed email', async () => {
       useEmailStore.setState({

@@ -96,6 +96,8 @@ describe('conversation counts', () => {
   it('a batch move counts the conversations out of the folder and into the destination', async () => {
     show([row('e1'), row('e2', { inbox: true }, { $seen: true }), row('e3')]);
     await useEmailStore.getState().moveEmailsToMailbox(client, ['e1', 'e2'], 'work');
+    expect(client.batchMoveEmails).toHaveBeenCalledWith(['e1', 'e2'], 'work', undefined);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['e3']);
     expect(counters('inbox')).toEqual([1, 1, 1, 1]);
     expect(counters('work')).toEqual([3, 2, 3, 2]);
   });
@@ -105,6 +107,7 @@ describe('conversation counts', () => {
     show(rows);
     useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0]), emailKeyFor(rows[1])]) });
     await useEmailStore.getState().batchMarkAsSpam(client, ['e1', 'e2']);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['e3']);
     expect(counters('inbox')).toEqual([1, 1, 1, 1]);
     expect(counters('junk')).toEqual([6, 1, 6, 1]);
   });
@@ -116,6 +119,9 @@ describe('batch delete to Trash', () => {
     show(rows);
     useEmailStore.setState({ selectedEmailKeys: new Set([emailKeyFor(rows[0]), emailKeyFor(rows[1])]) });
     await useEmailStore.getState().batchDelete(client);
+    expect(client.batchMoveEmails).toHaveBeenCalledWith(['e1', 'e2'], 'trash', undefined, false);
+    expect(useEmailStore.getState().emails.map((e) => e.id)).toEqual(['e3']);
+    expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
     expect(counters('inbox')).toEqual([1, 1, 1, 1]);
     expect(counters('trash')).toEqual([7, 2, 7, 2]);
   });

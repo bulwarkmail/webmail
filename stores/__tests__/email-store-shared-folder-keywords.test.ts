@@ -115,6 +115,8 @@ describe('non-unified shared-folder keyword routing', () => {
       { 'keywords/$label:work': true },
       'owner-x',
     );
+    // The tag shows at once.
+    expect(useEmailStore.getState().emails.find(e => e.id === 'e1')?.keywords).toEqual({ '$label:work': true });
   });
 
   it('setEmailKeywords keeps the old tags when Stalwart 1.0 refuses the keyword', async () => {
@@ -152,14 +154,6 @@ describe('non-unified shared-folder keyword routing', () => {
 
     expect(activeClient.batchUpdateKeywords).toHaveBeenCalledWith(['e1'], { 'keywords/$label:work': null }, 'owner-x');
     expect(useEmailStore.getState().emails.find(e => e.id === 'e1')?.keywords).toEqual({});
-  });
-
-  it('setEmailKeywords patches local state so the tag shows immediately', async () => {
-    await useEmailStore.getState().setEmailKeywords(activeClient, 'e1', { '$label:work': true });
-
-    expect(useEmailStore.getState().emails.find(e => e.id === 'e1')?.keywords).toEqual({
-      '$label:work': true,
-    });
   });
 
   it('markEmailKeyword writes $answered to the OWNER account', async () => {

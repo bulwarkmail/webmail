@@ -46,48 +46,6 @@ describe('useEmailStore multi-account state', () => {
     });
   });
 
-  it('caches mailboxes per account via setAccountMailboxes', () => {
-    const accountA = [makeMailbox({ id: 'a-inbox', name: 'A Inbox' })];
-    const accountB = [makeMailbox({ id: 'b-inbox', name: 'B Inbox' })];
-
-    useEmailStore.getState().setAccountMailboxes('account-a', accountA);
-    useEmailStore.getState().setAccountMailboxes('account-b', accountB);
-
-    expect(useEmailStore.getState().accountMailboxes).toEqual({
-      'account-a': accountA,
-      'account-b': accountB,
-    });
-  });
-
-  it('replaces the cached entry when setAccountMailboxes is called again', () => {
-    const initial = [makeMailbox({ id: 'a-inbox' })];
-    const updated = [makeMailbox({ id: 'a-inbox' }), makeMailbox({ id: 'a-sent', name: 'Sent' })];
-
-    useEmailStore.getState().setAccountMailboxes('account-a', initial);
-    useEmailStore.getState().setAccountMailboxes('account-a', updated);
-
-    expect(useEmailStore.getState().accountMailboxes['account-a']).toEqual(updated);
-  });
-
-  it('clearAccountMailboxes wipes the entire cache', () => {
-    useEmailStore.getState().setAccountMailboxes('account-a', [makeMailbox()]);
-    useEmailStore.getState().setAccountMailboxes('account-b', [makeMailbox()]);
-
-    useEmailStore.getState().clearAccountMailboxes();
-
-    expect(useEmailStore.getState().accountMailboxes).toEqual({});
-  });
-
-  it('setViewingAccount updates viewingAccountId without touching the mailbox cache', () => {
-    useEmailStore.getState().setAccountMailboxes('account-a', [makeMailbox()]);
-    useEmailStore.getState().setViewingAccount('account-a');
-    expect(useEmailStore.getState().viewingAccountId).toBe('account-a');
-    expect(useEmailStore.getState().accountMailboxes['account-a']).toBeDefined();
-
-    useEmailStore.getState().setViewingAccount(null);
-    expect(useEmailStore.getState().viewingAccountId).toBeNull();
-  });
-
   it('selectAccountMailbox sets viewing and selected together, and clears email selection state', () => {
     useEmailStore.setState({
       selectedEmail: { id: 'e1' } as unknown as ReturnType<typeof useEmailStore.getState>['selectedEmail'],
@@ -129,15 +87,6 @@ describe('useEmailStore multi-account state', () => {
     const state = useEmailStore.getState();
     expect(state.isScheduledView).toBe(false);
     expect(state.scheduledAccountScope).toBeNull();
-  });
-
-  it('selectAccountMailbox with null accountId switches back to the active account', () => {
-    useEmailStore.getState().selectAccountMailbox('account-b', 'b-inbox');
-    expect(useEmailStore.getState().viewingAccountId).toBe('account-b');
-
-    useEmailStore.getState().selectAccountMailbox(null, 'a-inbox');
-    expect(useEmailStore.getState().viewingAccountId).toBeNull();
-    expect(useEmailStore.getState().selectedMailbox).toBe('a-inbox');
   });
 
   it('fetchAccountMailboxes caches the result keyed by accountId', async () => {

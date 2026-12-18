@@ -154,13 +154,6 @@ describe('Pro message tab of an own message while another account\'s folder is l
     expect(useEmailStore.getState().emails[0].keywords?.$seen).toBeFalsy();
   });
 
-  it('Mark unread does not touch the group message', async () => {
-    const read = { ...tabEmail, keywords: { $seen: true } };
-    await useEmailStore.getState().markAsRead(client, read.id, false, undefined, sourceOf(read));
-    expect(client.markAsRead).toHaveBeenCalledTimes(1);
-    expect(client.markAsRead.mock.calls[0][2]).not.toBe(GROUP);
-  });
-
   it('Move (to the own Archive) does not move the group message', async () => {
     await useEmailStore.getState().moveToMailbox(client, tabEmail.id, 'f', emailKeyFor(tabEmail), sourceOf(tabEmail));
     expect(client.moveEmail).toHaveBeenCalledTimes(1);

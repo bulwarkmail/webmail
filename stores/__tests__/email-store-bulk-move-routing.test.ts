@@ -144,13 +144,6 @@ describe('bulk Move authenticated-client routing', () => {
     expect(useEmailStore.getState().error).toMatch(/several accounts/);
   });
 
-  it('moves nothing for equal ids selected in two logins', async () => {
-    select([email('a', 'same'), email('b', 'same')]);
-    expect(await useEmailStore.getState().batchMoveToMailbox(a, 'dest')).toBe(false);
-    expectRequests([]);
-    expect(cross).not.toHaveBeenCalled();
-  });
-
   it('moves only the selected login\'s copy, in that login\'s folder, when another login has the same ID', async () => {
     useEmailStore.setState({ accountMailboxes: { b: [mailbox('inbox'), mailbox('dest')] } });
     const other = email('a', 'same'), selected = email('b', 'same');

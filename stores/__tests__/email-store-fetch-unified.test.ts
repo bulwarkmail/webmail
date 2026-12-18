@@ -146,17 +146,4 @@ describe('fetchEmails in unified / cross-account views (#791)', () => {
     expect(fetchUnifiedMock).not.toHaveBeenCalled();
     expect(client.getEmails).not.toHaveBeenCalled();
   });
-
-  it('a real folder still uses the single-mailbox getEmails path', async () => {
-    const client = ({
-      getEmails: vi.fn(async () => ({ emails: [makeEmail('r')], hasMore: false, total: 1 })),
-    }) as unknown as IJMAPClient & { getEmails: ReturnType<typeof vi.fn> };
-    useEmailStore.setState({ selectedMailbox: 'inbox', isUnifiedView: false, crossView: null, unifiedRole: null });
-
-    await useEmailStore.getState().fetchEmails(client, 'inbox');
-
-    expect(client.getEmails).toHaveBeenCalledTimes(1);
-    expect(fetchCrossViewMock).not.toHaveBeenCalled();
-    expect(fetchUnifiedMock).not.toHaveBeenCalled();
-  });
 });

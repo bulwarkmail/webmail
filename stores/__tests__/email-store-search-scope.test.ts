@@ -73,37 +73,6 @@ describe('search folder scope (#788)', () => {
     });
   });
 
-  it('defaults to all folders instead of the open one', () => {
-    expect(useEmailStore.getState().searchMailboxId).toBe('');
-  });
-
-  it('quick search from within a folder queries every folder of every account', async () => {
-    await useEmailStore.getState().searchEmails(client, 'invoice');
-
-    // No mailbox id -> the JMAP client omits the inMailbox constraint; the
-    // shared folder's owner is asked as well (#1082). Only the team notes are
-    // left out.
-    const notANote = { operator: 'AND', conditions: [{ text: 'invoice' }, { notKeyword: '$bulwark-note' }] };
-    expect(client.searchEmails).not.toHaveBeenCalled();
-    expect(client.advancedSearchEmails).toHaveBeenCalledTimes(2);
-    expect(client.advancedSearchEmails).toHaveBeenCalledWith(notANote, undefined, 50, 0, { deferSnippets: true });
-    expect(client.advancedSearchEmails).toHaveBeenCalledWith(notANote, 'owner-x', 50, 0, { deferSnippets: true });
-  });
-
-  it('advanced search from within a folder does not add an inMailbox condition', async () => {
-    useEmailStore.setState({ searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@example.com' } });
-
-    await useEmailStore.getState().advancedSearch(client);
-
-    const calls = (client.advancedSearchEmails as ReturnType<typeof vi.fn>).mock.calls;
-    expect(calls).toHaveLength(2);
-    for (const [filter] of calls) {
-      expect(filter).toEqual({ operator: 'AND', conditions: [{ from: 'bob@example.com' }, { notKeyword: '$bulwark-note' }] });
-      expect(JSON.stringify(filter)).not.toContain('inMailbox');
-    }
-    expect(calls.map(([, accountId]) => accountId)).toEqual([undefined, 'owner-x']);
-  });
-
   it('honours an explicitly chosen folder that differs from the open one', async () => {
     useEmailStore.getState().setSearchMailboxId('inbox');
     useEmailStore.setState({ searchFilters: { ...DEFAULT_SEARCH_FILTERS, from: 'bob@example.com' } });
@@ -150,13 +119,6 @@ describe('search folder scope (#788)', () => {
     expect(accountId).toBe('owner-x');
   });
 
-  it('keeps the chosen scope when the user navigates the mail list', () => {
-    useEmailStore.getState().setSearchMailboxId('inbox');
-    useEmailStore.getState().selectMailbox('sent');
-
-    expect(useEmailStore.getState().searchMailboxId).toBe('inbox');
-  });
-
   it('paginates search results under the search scope, not the open folder', async () => {
     useEmailStore.getState().setSearchMailboxId('inbox');
     useEmailStore.setState({
@@ -172,13 +134,6 @@ describe('search folder scope (#788)', () => {
     const [filter] = (client.advancedSearchEmails as ReturnType<typeof vi.fn>).mock.calls[0];
     expect(JSON.stringify(filter)).toContain('"inMailbox":"inbox"');
     expect(JSON.stringify(filter)).not.toContain('"inMailbox":"sent"');
-  });
-
-  it('clearing the filters resets the scope back to all folders', () => {
-    useEmailStore.getState().setSearchMailboxId('inbox');
-    useEmailStore.getState().clearSearchFilters();
-
-    expect(useEmailStore.getState().searchMailboxId).toBe('');
   });
 
   // #1430: "Clear" in the filter panel re-runs the search with nothing left

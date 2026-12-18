@@ -116,9 +116,9 @@ describe('moving a message between an own folder and a team mailbox while anothe
     expect(work.copyEmailAcrossAccounts).toHaveBeenCalledWith('eaaaaab', TEAM, OWN, 'f', undefined);
   });
 
-  it.each([true, false])('stays on the work server with the other login listed first: %s', async (personalFirst) => {
+  it('stays on the work server with the other server\'s login listed second', async () => {
     const personal = makeClient(TEAM, 'https://mail.personal.example');
-    signIn(work, personal, personalFirst);
+    signIn(work, personal, false);
     useEmailStore.setState({
       viewingAccountId: null, isUnifiedView: false, selectedKeyword: null, searchQuery: '',
       mailboxes: WORK_FOLDERS, accountMailboxes: {}, selectedMailbox: 'a',

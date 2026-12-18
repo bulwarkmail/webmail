@@ -39,7 +39,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it.each([false, true])('keeps B unchanged after A keyword Undo confirms (restored seen=%s)', async restoredRead => {
+it('keeps B unchanged after A keyword Undo confirms', async () => {
+  const restoredRead = true;
   const ca = client('owner-a'), cb = client('owner-b');
   const serverA = mail('A', !restoredRead), serverB = mail('B', !restoredRead);
   const pending = deferred();

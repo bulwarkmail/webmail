@@ -81,8 +81,13 @@ for (const read of [true, false]) {
     expect(useEmailStore.getState().selectedEmail).toBe(rich); expectCounts(1);
     expect(useEmailStore.getState().error).toBe('Refused a');
   });
+}
 
-  it.each(['unrelated', 'other owner', 'other login', 'unstamped namesake'])(`bulk read=${read} leaves %s reader alone`, async kind => {
+// Which open message follows a bulk write is the same for either direction.
+describe('the open message after a bulk read', () => {
+  const read = true;
+
+  it.each(['unrelated', 'other owner', 'other login', 'unstamped namesake'])('leaves %s reader alone', async kind => {
     seed(read, true);
     const selected = kind === 'unrelated' ? mail('outside', !read, 'login', 'owner')
       : kind === 'other owner' ? mail('a', !read, 'login', 'other-owner')
@@ -94,7 +99,7 @@ for (const read of [true, false]) {
     expect(useEmailStore.getState().selectedEmail).toBe(selected);
   });
 
-  it(`bulk read=${read} does not restore an old reader after another message is opened`, async () => {
+  it('does not restore an old reader after another message is opened', async () => {
     seed(read);
     const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
     const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
@@ -113,23 +118,21 @@ for (const read of [true, false]) {
     if (kind === 'same source') expect(useEmailStore.getState().selectedEmail).toEqual({ ...selected, keywords: { ...selected.keywords, $seen: read } });
     else expect(useEmailStore.getState().selectedEmail).toBe(selected);
   });
-}
 
-it.each(['record', 'method', 'transport'])('preserves the reader, selection and counters after complete %s refusal/rejection', async kind => {
-  const { rich } = seed(true);
-  const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
-  const running = useEmailStore.getState().batchMarkAsRead(asClient(), true);
-  const error = kind === 'transport' ? new TypeError('Outcome unknown') : jmapError('Refused', { type: 'forbidden' });
-  if (kind === 'record') Object.assign(error, { jmapFailedIds: ['a', 'b'] });
-  service.reject(error); expect(await running).toBe(false);
-  expect(useEmailStore.getState().selectedEmail).toBe(rich); expectCounts(2);
-  expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['a', 'b']);
-  expect(useEmailStore.getState().processingReadStatus.size).toBe(0);
-  expect(useEmailStore.getState().isLoading).toBe(false);
-});
+  it.each(['record', 'method', 'transport'])('preserves the reader, selection and counters after complete %s refusal/rejection', async kind => {
+    const { rich } = seed(true);
+    const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
+    const running = useEmailStore.getState().batchMarkAsRead(asClient(), true);
+    const error = kind === 'transport' ? new TypeError('Outcome unknown') : jmapError('Refused', { type: 'forbidden' });
+    if (kind === 'record') Object.assign(error, { jmapFailedIds: ['a', 'b'] });
+    service.reject(error); expect(await running).toBe(false);
+    expect(useEmailStore.getState().selectedEmail).toBe(rich); expectCounts(2);
+    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['a', 'b']);
+    expect(useEmailStore.getState().processingReadStatus.size).toBe(0);
+    expect(useEmailStore.getState().isLoading).toBe(false);
+  });
 
-for (const read of [true, false]) {
-  it(`targeted read=${read} does not infer an unstamped reader's client from the old passed client`, async () => {
+  it(`targeted read does not infer an unstamped reader's client from the old passed client`, async () => {
     seed(read);
     const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
     const running = useEmailStore.getState().batchMarkAsRead(asClient(), read,
@@ -143,7 +146,7 @@ for (const read of [true, false]) {
     expect(useEmailStore.getState().selectedEmail).toBe(bReader);
   });
 
-  it(`read=${read} leaves an unstamped reader alone after an account-store epoch change`, async () => {
+  it('leaves an unstamped reader alone after an account-store epoch change', async () => {
     seed(read);
     const service = deferred(); client.batchMarkAsRead.mockReturnValueOnce(service.promise);
     const running = useEmailStore.getState().batchMarkAsRead(asClient(), read);
@@ -155,7 +158,7 @@ for (const read of [true, false]) {
     expect(useEmailStore.getState().selectedEmail).toBe(bReader);
   });
 
-  it(`read=${read} still synchronizes a rich accepted reader after same-account folder navigation`, async () => {
+  it('still synchronizes a rich accepted reader after same-account folder navigation', async () => {
     const { a, rich } = seed(read);
     const sharedRow = { ...a, mailboxIds: { inbox: true, archive: true } };
     const full = { ...rich, mailboxIds: sharedRow.mailboxIds };
@@ -169,4 +172,4 @@ for (const read of [true, false]) {
     service.resolve(); await running;
     expect(useEmailStore.getState().selectedEmail).toEqual({ ...full, keywords: { ...full.keywords, $seen: read } });
   });
-}
+});

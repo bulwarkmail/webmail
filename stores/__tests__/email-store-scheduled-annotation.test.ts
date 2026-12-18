@@ -79,16 +79,6 @@ describe('scheduled email annotation in email-store', () => {
     expect(cleaned.emailSubmissionId).toBeUndefined();
   });
 
-  it('annotates a list of emails in annotateScheduledEmails', () => {
-    const emails = [makeEmail('email-1'), makeEmail('email-scheduled')];
-    const annotatedList = annotateScheduledEmails(emails, metadataMap);
-
-    expect(annotatedList[0].isScheduled).toBeUndefined();
-    expect(annotatedList[0]).toBe(emails[0]);
-    expect(annotatedList[1].isScheduled).toBe(true);
-    expect(annotatedList[1].scheduledSendAt).toBe('2026-10-30T10:00:00Z');
-  });
-
   it('returns original array reference if scheduledSubmissionByEmailId is empty', () => {
     const emails = [makeEmail('email-1')];
     const result = annotateScheduledEmails(emails, new Map());

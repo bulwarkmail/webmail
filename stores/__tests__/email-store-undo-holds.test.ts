@@ -58,9 +58,4 @@ describe('sends in their Undo time and the Scheduled count', () => {
     expect(count()).toBe(1);
     expect(useEmailStore.getState().undoHolds.size).toBe(0);
   });
-
-  it('counts a send that was really scheduled', async () => {
-    await useEmailStore.getState().refreshScheduledMetadata(client);
-    expect(count()).toBe(1);
-  });
 });

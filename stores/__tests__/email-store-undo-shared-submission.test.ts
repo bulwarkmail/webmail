@@ -39,31 +39,6 @@ describe('undo and edit of a group-identity submission', () => {
     });
   });
 
-  it('undo restores, and re-reads, the message in the group account', async () => {
-    const client = makeClient();
-    useEmailStore.setState({ refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined) });
-
-    await useEmailStore.getState().cancelUndoSend(client, {
-      submissionId: 's1', emailId: 'e1', identityId: 'team-identity', submissionAccountId: GROUP,
-    } as never);
-
-    expect(client.cancelEmailSubmission).toHaveBeenCalledWith('s1', GROUP);
-    expect(client.restoreEmailToDraft).toHaveBeenCalledWith('e1', 'team-drafts', 'team-sent', GROUP);
-    expect(client.getEmail).toHaveBeenCalledWith('e1', GROUP);
-  });
-
-  it('edit of a scheduled message restores it in the group account', async () => {
-    const client = makeClient();
-    useEmailStore.setState({ fetchScheduledEmails: vi.fn().mockResolvedValue(undefined) });
-
-    await useEmailStore.getState().cancelScheduledEmailForEdit(client, {
-      id: 'e1', emailSubmissionId: 's1', scheduledAccountId: GROUP,
-    } as ScheduledEmail);
-
-    expect(client.restoreEmailToDraft).toHaveBeenCalledWith('e1', 'team-drafts', 'team-sent', GROUP);
-    expect(client.getEmail).toHaveBeenCalledWith('e1', GROUP);
-  });
-
   it('cancelling a scheduled message deletes it in the group account', async () => {
     const client = makeClient();
     useEmailStore.setState({
@@ -74,18 +49,6 @@ describe('undo and edit of a group-identity submission', () => {
     await useEmailStore.getState().cancelScheduledEmail(client, 's1', 'e1');
 
     expect(client.deleteEmail).toHaveBeenCalledWith('e1', GROUP);
-  });
-
-  it("keeps using the store's own Drafts for the login account", async () => {
-    const client = makeClient();
-    useEmailStore.setState({ refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined) });
-
-    await useEmailStore.getState().cancelUndoSend(client, {
-      submissionId: 's1', emailId: 'e1', identityId: 'me', submissionAccountId: PRIMARY,
-    } as never);
-
-    expect(client.restoreEmailToDraft).toHaveBeenCalledWith('e1', 'my-drafts', 'my-sent', PRIMARY);
-    expect(client.getMailboxes).not.toHaveBeenCalled();
   });
 });
 

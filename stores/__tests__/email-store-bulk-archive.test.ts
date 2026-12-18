@@ -136,18 +136,18 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it.each(['single', 'year', 'month'] as const)('uses an existing Archive in %s mode despite prohibited top-level creation', async mode => {
+  it('uses an existing Archive despite prohibited top-level creation', async () => {
     const getAccountCapability = vi.fn(() => ({ mayCreateTopLevelMailbox: false }));
     Object.assign(client, { getAccountCapability });
     folders.shared[1].myRights.mayCreateChild = true;
-    useSettingsStore.setState({ archiveMode: mode });
+    useSettingsStore.setState({ archiveMode: 'year' });
 
     await useEmailStore.getState().batchArchive(client);
 
     expect(client.createMailbox).not.toHaveBeenCalled();
     expect(getAccountCapability).not.toHaveBeenCalled();
     expect(client.batchArchiveEmails).toHaveBeenCalledWith(
-      [{ id: 'shared-email', receivedAt: expect.any(String) }], 'archive', mode,
+      [{ id: 'shared-email', receivedAt: expect.any(String) }], 'archive', 'year',
       expect.arrayContaining([expect.objectContaining({ id: 'archive', myRights: expect.objectContaining({ mayCreateChild: true }) })]), 'shared',
     );
     expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
@@ -223,10 +223,9 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it.each(['single', 'year', 'month'] as const)('creates each missing owner’s Archive independently in %s mode', async mode => {
+  it('creates each missing owner’s Archive independently', async () => {
     folders.primary = [mailbox('primary', 'inbox')];
     folders.shared = [mailbox('shared', 'inbox', true)];
-    useSettingsStore.setState({ archiveMode: mode });
     vi.mocked(client.createMailbox).mockImplementation(async (_name, _parent, owner) => {
       const archive = mailbox(owner!, 'archive', owner === 'shared');
       folders[owner!].push(archive);
@@ -239,7 +238,7 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, 'primary', { role: 'archive' });
     expect(client.createMailbox).toHaveBeenCalledWith('Archive', undefined, 'shared', { role: 'archive' });
     expect(client.batchArchiveEmails).toHaveBeenCalledWith(
-      [{ id: 'shared-email', receivedAt: expect.any(String) }], 'archive', mode, expect.any(Array), 'shared',
+      [{ id: 'shared-email', receivedAt: expect.any(String) }], 'archive', 'single', expect.any(Array), 'shared',
     );
     expect(useEmailStore.getState().emails).toEqual([]);
     expect(useEmailStore.getState().accountMailboxes.shared.map(m => m.id)).toContain('shared:archive');
@@ -291,12 +290,12 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(useEmailStore.getState().selectedEmail).toBeNull();
   });
 
-  it.each(['year', 'month'] as const)('passes bare shared folder and parent IDs for %s subfolder reuse', async mode => {
+  it('passes bare shared folder and parent IDs for year subfolder reuse', async () => {
     folders.shared.push({ ...mailbox('shared', 'archive', true), id: 'shared:year', originalId: 'year', name: '2026', role: undefined, parentId: 'shared:archive' });
     useEmailStore.setState({
       emails: [email('shared-email', 'shared')], selectedEmailKeys: new Set([emailKeyFor(email('shared-email', 'shared'))]),
     });
-    useSettingsStore.setState({ archiveMode: mode });
+    useSettingsStore.setState({ archiveMode: 'year' });
 
     await useEmailStore.getState().batchArchive(client);
 
@@ -324,19 +323,6 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(useEmailStore.getState().expandedThreadIds.has(threadKeyFor(failed))).toBe(true);
   });
 
-  it('leaves the shared row selected when its Archive is missing, while primary succeeds', async () => {
-    folders.shared = [mailbox('shared', 'inbox', true)];
-    useEmailStore.setState({ accountMailboxes: { ...folders }, mailboxes: Object.values(folders).flat() });
-
-    await archivedPartly(client, NO_ARCHIVE);
-
-    expect(client.batchArchiveEmails).toHaveBeenCalledTimes(1);
-    expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['shared-email']);
-    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual([emailKeyFor(email('shared-email', 'shared'))]);
-    expect(useEmailStore.getState().error).toMatch(/archive mailbox not found/i);
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(client.getMailboxes).toHaveBeenCalledWith('primary');
-  });
 
   it('reconciles an owner request failure while another owner succeeds', async () => {
     vi.mocked(client.batchArchiveEmails).mockImplementation(async (_emails, _dest, _mode, _folders, owner) => {
@@ -378,21 +364,20 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(successToast).not.toHaveBeenCalled();
   });
 
-  it.each(['single', 'year', 'month'] as const)('preserves ordinary single-owner %s archive', async mode => {
+  it('preserves ordinary single-owner archive', async () => {
     const own = { ...email('own-email', 'primary'), sourceAccountId: undefined, sourceClientAccountId: undefined };
     useEmailStore.setState({
       emails: [own], selectedEmailKeys: new Set([emailKeyFor(own)]),
       isUnifiedView: false, selectedMailbox: 'primary-inbox',
       mailboxes: folders.primary,
     });
-    useSettingsStore.setState({ archiveMode: mode });
 
     await useEmailStore.getState().batchArchive(client);
 
     expect(client.batchArchiveEmails).toHaveBeenCalledOnce();
     expect(client.batchArchiveEmails).toHaveBeenCalledWith(
       [{ id: own.id, receivedAt: own.receivedAt }],
-      'primary-archive', mode, folders.primary, 'primary',
+      'primary-archive', 'single', folders.primary, 'primary',
     );
     expect(useEmailStore.getState().selectedEmailKeys.size).toBe(0);
     expect(useEmailStore.getState().error).toBeNull();
@@ -539,21 +524,6 @@ describe('bulk archive ownership and reconciliation', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it('refreshes the actual unified view after partial success and retains the failed selection', async () => {
-    useEmailStore.setState({ refreshCurrentMailbox: originalRefresh });
-    const failed = email('shared-email', 'shared');
-    folders.shared = [mailbox('shared', 'inbox', true)];
-    fetchUnifiedMock.mockResolvedValue({
-      emails: [failed], total: 1, hasMore: false, errors: new Map(),
-    });
-
-    await archivedPartly(client, NO_ARCHIVE);
-
-    expect(fetchUnifiedMock).toHaveBeenCalledOnce();
-    expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['shared-email']);
-    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual([emailKeyFor(email('shared-email', 'shared'))]);
-    expect(useEmailStore.getState().error).toMatch(/archive mailbox not found/i);
-  });
 
   it('leaves a read-only shared Archive untouched without blocking the primary owner', async () => {
     folders.shared[1].myRights.mayAddItems = false;

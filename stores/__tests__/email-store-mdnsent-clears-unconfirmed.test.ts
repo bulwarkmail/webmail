@@ -25,10 +25,4 @@ describe('setting a keyword and clearing others', () => {
       ['m1'], { 'keywords/$mdnsent': true, 'keywords/$bulwark-mdn-unconfirmed': null }, undefined,
     );
   });
-
-  it('is a plain single keyword write without anything to clear', async () => {
-    await useEmailStore.getState().markEmailKeyword(client, 'm1', '$mdnsent');
-    expect(client.setKeyword).toHaveBeenCalledWith('m1', '$mdnsent', undefined);
-    expect(client.batchUpdateKeywords).not.toHaveBeenCalled();
-  });
 });

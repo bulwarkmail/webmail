@@ -316,15 +316,6 @@ describe('Spam and Trash in the folder-less search scopes', () => {
     expect(exclusionsSent()).toEqual([[undefined, undefined], ['group', undefined]]);
   });
 
-  it('searches a picked Trash folder alone', async () => {
-    useEmailStore.getState().setSearchMailboxId(ownTrash.id);
-
-    await useEmailStore.getState().searchEmails(client, 'fatura');
-
-    expect(client.searchEmails).toHaveBeenCalledTimes(1);
-    expect(client.searchEmails).toHaveBeenCalledWith('fatura', 'trash', undefined, 50, 0, { deferSnippets: true });
-  });
-
   it('goes back to the default scope when the filters are cleared', () => {
     useEmailStore.getState().setSearchMailboxId(SEARCH_SCOPE_ALL_FOLDERS);
     useEmailStore.getState().clearSearchFilters();

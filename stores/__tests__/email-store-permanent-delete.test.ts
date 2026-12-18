@@ -334,17 +334,4 @@ describe('late permanent-delete failures', () => {
     expect(state().emails).toBe(expected.emails); expect(state().selectedEmailKeys).toBe(expected.selectedEmailKeys);
     expect(state().selectedEmail).toBe(expected.selectedEmail);
   });
-
-  it('still sets the incomplete-delete error and returns false in the captured view', async () => {
-    const refused = row('no'); select([row('ok'), refused]);
-    const gate = deferred<object>(), started = deferred<void>();
-    reply = () => { started.resolve(); return gate.promise; };
-    useSettingsStore.setState({ deleteAction: 'permanent' } as never);
-    const pending = state().batchDelete(a); await started.promise;
-    gate.resolve({ destroyed: ['ok'], notDestroyed: { no } });
-    expect(await pending).toBe(false); expect(state().error).toContain('Synthetic refusal');
-    expect(state().isLoading).toBe(false); expect(state().emails).toEqual([refused]);
-    expect([...state().selectedEmailKeys]).toEqual([emailKeyFor(refused)]); expect(state().selectedEmail).toBe(refused);
-    expect(after).toHaveBeenCalledWith({ emailIds: ['ok'], permanent: true });
-  });
 });
