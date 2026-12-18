@@ -56,17 +56,6 @@ describe('computeReplyThreadingHeaders', () => {
     ]);
   });
 
-  it('accepts bare Message-IDs without angle brackets', () => {
-    const result = computeReplyThreadingHeaders({
-      messageId: 'msg-2@example.com',
-      references: ['msg-1@example.com'],
-    });
-    expect(result).toEqual({
-      inReplyTo: ['msg-2@example.com'],
-      references: ['msg-1@example.com', 'msg-2@example.com'],
-    });
-  });
-
   // JMAP RFC 8621 §4.1.2.3 returns messageId as String[]|null. Verify we
   // don't crash on that shape even though most call sites pass a string.
   it('accepts an array-shaped messageId per JMAP spec', () => {

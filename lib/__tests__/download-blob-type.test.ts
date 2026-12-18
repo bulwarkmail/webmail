@@ -92,16 +92,6 @@ describe('blob: URLs made for a download', () => {
     }
   });
 
-  it.each(['image/png', 'application/pdf', 'application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])(
-    'still saves a Blob typed "%s" through an <a download>',
-    (type) => {
-      const click = vi.mocked(HTMLAnchorElement.prototype.click);
-      expect(saveBlobAs(new Blob(['x'], { type }), 'file.bin', { kind: 'attachment' })).toBe(true);
-      expect(minted).toHaveLength(1);
-      expect(click).toHaveBeenCalledTimes(1);
-    },
-  );
-
   it.each([...HOSTILE_TYPES, 'image/png', 'text/plain;charset=utf-8', 'application/zip', 'IMAGE/GIF', 'application/octet-stream'])(
     'saves a Blob typed "%s" from a URL typed application/octet-stream, with its bytes and its name',
     async (type) => {

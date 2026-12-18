@@ -1,7 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { getConfigDir, getStateDir } from '@/lib/admin/paths';
+import { getSettingsDir } from '@/lib/settings-sync';
+import { getDir as getTelemetryDir } from '@/lib/telemetry/state';
+import { vaultDir } from '@/lib/plugin-secrets/vault';
 
 // Everything the server keeps lives under /app/data. The compose file has to
 // persist all of it, and the image has to create each dir for the app user,
@@ -69,5 +73,100 @@ describe('.env.example', () => {
     expect(sample).not.toBeNull();
     expect(sample![1].length).toBeGreaterThanOrEqual(32);
     expect(example).toContain('openssl rand -hex 32');
+  });
+});
+
+// Every folder the server keeps state in by default must be a volume in the
+// shipped docker-compose.yml, or it is lost when the container is recreated,
+// and must exist in the image, or Docker creates the empty volume owned by
+// root and the app can't write to it. Plugin secrets were missing from both.
+
+const ENV_KEYS = [
+  'ADMIN_CONFIG_DIR', 'ADMIN_DATA_DIR', 'ADMIN_STATE_DIR', 'SETTINGS_DATA_DIR',
+  'TELEMETRY_DATA_DIR', 'PLUGIN_SECRETS_DIR',
+];
+const savedEnv: Record<string, string | undefined> = {};
+
+/** The default state folders inside the container, as the server resolves them. */
+function defaultStateDirs(): string[] {
+  return [getConfigDir(), getStateDir(), getSettingsDir(), getTelemetryDir(), vaultDir()]
+    .map((dir) => path.resolve(dir).replace(/\\/g, '/').replace(/^[A-Za-z]:/, ''));
+}
+
+describe('docker data volumes', () => {
+  beforeEach(() => {
+    for (const key of ENV_KEYS) {
+      savedEnv[key] = process.env[key];
+      delete process.env[key];
+    }
+    vi.spyOn(process, 'cwd').mockReturnValue('/app');
+  });
+
+  afterEach(() => {
+    for (const key of ENV_KEYS) {
+      if (savedEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = savedEnv[key];
+    }
+    vi.restoreAllMocks();
+  });
+
+  it('resolves the plugin secrets folder inside /app/data', () => {
+    expect(defaultStateDirs()).toContain('/app/data/plugin-secrets');
+  });
+
+  it('mounts a volume on every default state folder in docker-compose.yml', () => {
+    const compose = readFileSync(path.join(ROOT, 'docker-compose.yml'), 'utf8');
+    const mounted = [...compose.matchAll(/^\s*-\s*[\w.-]+:(\/app\/[\w/.-]+?)(?::ro)?\s*$/gm)].map((m) => m[1]);
+    for (const dir of defaultStateDirs()) expect(mounted).toContain(dir);
+  });
+
+  it('declares every named volume the service uses', () => {
+    const compose = readFileSync(path.join(ROOT, 'docker-compose.yml'), 'utf8');
+    const used = [...compose.matchAll(/^\s*-\s*([\w-]+):\/app\//gm)].map((m) => m[1]);
+    const declared = compose.split(/^volumes:\s*$/m)[1] ?? '';
+    for (const name of used) expect(declared).toMatch(new RegExp(`^\\s+${name}:`, 'm'));
+  });
+});
+
+/** The scripts the image build can see: .dockerignore drops scripts/ and lists them one by one. */
+function allowedScripts(): string[] {
+  return readFileSync(path.join(ROOT, '.dockerignore'), 'utf-8')
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('!scripts/'))
+    .map((line) => line.slice(1));
+}
+
+function relativeImports(file: string): string[] {
+  const source = readFileSync(path.join(ROOT, file), 'utf-8');
+  const found = source.matchAll(/(?:from\s+|import\s*\(\s*|require\(\s*|^import\s+)['"](\.{1,2}\/[^'"]+)['"]/gm);
+  return [...found]
+    .map((match) => path.relative(ROOT, path.resolve(ROOT, path.dirname(file), match[1])).replace(/\\/g, '/'))
+    .filter((target) => existsSync(path.join(ROOT, target)));
+}
+
+/** Every file under scripts/ reachable from what the Dockerfiles run. */
+function scriptsNeededBy(entries: string[]): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...entries];
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    if (seen.has(file) || !existsSync(path.join(ROOT, file))) continue;
+    seen.add(file);
+    if (/\.(mjs|cjs|js|ts)$/.test(file)) queue.push(...relativeImports(file));
+  }
+  return new Set([...seen].filter((file) => file.startsWith('scripts/')));
+}
+
+describe('.dockerignore', () => {
+  it('lets through every script the image build imports', () => {
+    const allowed = allowedScripts();
+    const covered = (file: string) => allowed.some((entry) => (entry.endsWith('/') ? file.startsWith(entry) : file === entry));
+    const entries = ['next.config.ts', ...allowed.filter((entry) => !entry.endsWith('/'))];
+    const missing = [...scriptsNeededBy(entries)].filter((file) => !covered(file));
+    expect(missing).toEqual([]);
+  });
+
+  it('sees the scripts next.config.ts imports', () => {
+    expect(scriptsNeededBy(['next.config.ts'])).toContain('scripts/standalone-guard.mjs');
   });
 });

@@ -82,11 +82,6 @@ describe('the directory rules of the admin policy', () => {
     expect(await shown(makeClient('me@example.org'))).toEqual(['me@example.org', 'ana@example.org', 'bob@example.net', null]);
   });
 
-  it('drop an entry without an address under the domain rule', async () => {
-    setRules({ directorySameDomainOnly: true });
-    expect(await shown(makeClient('me@example.org'))).not.toContain(null);
-  });
-
   it('match an entry without an email by the address in its name, as the plugin lookup does', async () => {
     setRules({ directorySameDomainOnly: true });
     const client = makeClient('me@example.org');

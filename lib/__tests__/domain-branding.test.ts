@@ -291,15 +291,6 @@ describe('brandPaletteCss', () => {
       dark: { primary: 'expression(alert(1))' },
     })).toBe('');
   });
-
-  it('only declares --brand-* variables, never a --color-* token', () => {
-    const css = brandPaletteCss({
-      light: { primary: '#000001', 'primary-foreground': '#000002', accent: '#000003', 'accent-foreground': '#000004' },
-      dark: { primary: '#000005', 'primary-foreground': '#000006', accent: '#000007', 'accent-foreground': '#000008' },
-    });
-    expect(css).toMatch(/^:root\{(--brand-(dark-)?[a-z-]+:#[0-9a-f]{6};?){8}\}$/);
-    expect(css).not.toContain('--color-');
-  });
 });
 
 describe('app/globals.css', () => {

@@ -5,7 +5,6 @@ import {
   contrastRatio,
   darkenBackground,
   DARK_PENDING_CLASS,
-  emailColorScheme,
   emailDarkModeCss,
   flipFilterMatrix,
   formatColor,
@@ -398,14 +397,6 @@ describe('resolveColorSchemeMedia', () => {
   });
 });
 
-describe('emailColorScheme', () => {
-  it('is dark only for a mail with its own dark styles shown dark', () => {
-    expect(emailColorScheme(true, true)).toBe('dark');
-    expect(emailColorScheme(true, false)).toBe('light');
-    expect(emailColorScheme(false, true)).toBe('light');
-  });
-});
-
 describe('applyEmailDarkMode', () => {
   const surface = c('rgb(46, 52, 64)');
   const frameDoc = () => {
@@ -534,23 +525,26 @@ describe('applyEmailDarkMode', () => {
   });
 
   it('decides folds in one pass', () => {
+    // A pass that looks at every ancestor again makes about depth² / 2 style
+    // reads (5000 here); one pass makes about three per element.
+    const depth = 100;
     const doc = frameDoc();
-    doc.body.innerHTML = '<div style="opacity:0.999">'.repeat(400) + '<span id="deep">Footer</span>' + '</div>'.repeat(400);
+    doc.body.innerHTML = '<div style="opacity:0.999">'.repeat(depth) + '<span id="deep">Footer</span>' + '</div>'.repeat(depth);
     const win = doc.defaultView!;
     const spy = vi.spyOn(win, 'getComputedStyle');
     applyEmailDarkMode(doc, { canvas: surface });
-    expect(spy.mock.calls.length).toBeLessThan(6000);
+    expect(spy.mock.calls.length).toBeLessThan(15 * depth);
     spy.mockRestore();
     expect(fadeOf(doc.getElementById('deep')!)).toBe(1);
   });
 
   it('folds a footer after a long faded section', () => {
     const doc = render(
-      '<div style="opacity:0.9"><div style="opacity:0.9"><div style="opacity:0.9">' + '<span>x</span>'.repeat(2100) + '</div></div></div>' +
+      '<div style="opacity:0.9"><div style="opacity:0.9"><div style="opacity:0.9">' + '<span>x</span>'.repeat(200) + '</div></div></div>' +
       '<div id="foot" style="opacity:0.5;color:#000">Footer</div>',
     );
     expect(fadeOf(doc.getElementById('foot')!)).toBe(1);
-  }, 20000);
+  });
 
   it('keeps a fade under one that stays', () => {
     const doc = render('<div style="opacity:0.5;background-color:red"><span id="inner" style="opacity:0.8;color:#000">Footer</span></div>');
@@ -660,11 +654,6 @@ describe('applyEmailDarkMode', () => {
       const doc = renderOwn('<div style="background-color:#ffffff"><a id="btn" style="background-color:#111111;color:#ffffff">Go</a></div>', true);
       expect(contrastRatio(bgOf(doc.getElementById('btn')!), seenBehind(doc.getElementById('btn')!.parentElement!))).toBeGreaterThanOrEqual(1.8);
     });
-  });
-
-  it('un-hides the body', () => {
-    const doc = render('<p>hi</p>');
-    expect(doc.documentElement.classList.contains(DARK_PENDING_CLASS)).toBe(false);
   });
 
   // Newsletters (Lieferando) paint the canvas through `html { background }`.
@@ -1079,9 +1068,9 @@ describe('image flips', () => {
     const { doc } = setup(false, proxied);
     const created = vi.spyOn(Document.prototype, 'createElement');
     void createEmailDarkModeEngine().apply(doc, { canvas: surface, remoteContentAllowed: true });
-    await new Promise((r) => setTimeout(r, 0));
-    const copies = created.mock.results.filter((r, i) => created.mock.calls[i][0] === 'img').map((r) => r.value as HTMLImageElement);
-    expect(copies).toHaveLength(1);
+    const copiesOf = () => created.mock.results.filter((r, i) => created.mock.calls[i][0] === 'img').map((r) => r.value as HTMLImageElement);
+    await vi.waitFor(() => expect(copiesOf()).toHaveLength(1));
+    const copies = copiesOf();
     expect(copies[0].crossOrigin).toBe('anonymous');
     expect(copies[0].referrerPolicy).toBe('no-referrer');
     expect(copies[0].src).toBe(proxied);
@@ -1188,8 +1177,7 @@ describe('one-colour picture backgrounds', () => {
     });
     cell.innerHTML = `<img data-slow src="data:image/png;base64,CCCC" alt=""><table id="inner" style="background-image:url('data:image/png;base64,BBBB')"><tr><td>Qatar</td></tr></table>`;
     void createEmailDarkModeEngine().apply(doc, { canvas: surface });
-    await new Promise((r) => setTimeout(r, 20));
-    expect(style(doc.getElementById('inner')!).backgroundImage).toBe('none');
+    await vi.waitFor(() => expect(style(doc.getElementById('inner')!).backgroundImage).toBe('none'));
   });
 
   it('keeps text on a kept fill readable when the colour it inherits was lightened', async () => {

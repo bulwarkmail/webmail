@@ -414,7 +414,7 @@ export const PARKED_PICTURE_CSS = `img[${PARKED_ATTR_PREFIX}src]:not([src]){disp
 export function parkRemoteResources(html: string, proxyBase?: string | null): { html: string; parked: boolean } {
   const doc = parseHtmlSafely(`<body>${html}</body>`);
   let parked = false;
-  for (const el of Array.from(doc.body.querySelectorAll('*'))) {
+  for (const el of Array.from(doc.body.getElementsByTagName('*'))) {
     const originals: [string, string][] = [];
     for (const attr of PARKABLE_URL_ATTRS) {
       const value = el.getAttribute(attr);
@@ -452,7 +452,7 @@ export function parkRemoteResources(html: string, proxyBase?: string | null): { 
 export function restoreRemoteResources(html: string): string {
   if (!html.includes(PARKED_ATTR_PREFIX)) return html;
   const doc = parseHtmlSafely(`<body>${html}</body>`);
-  for (const el of Array.from(doc.body.querySelectorAll('*'))) {
+  for (const el of Array.from(doc.body.getElementsByTagName('*'))) {
     for (const attr of Array.from(el.attributes)) {
       if (!attr.name.startsWith(PARKED_ATTR_PREFIX)) continue;
       el.setAttribute(attr.name.slice(PARKED_ATTR_PREFIX.length), attr.value);
@@ -560,7 +560,7 @@ export function blockAppOriginResourcesOnNode(node: Element, origin: string | nu
 export function withoutAppOriginResources(html: string, origin: string | null = currentAppOrigin()): string {
   if (!origin || !html) return html;
   const doc = parseHtmlSafely(`<body>${html}</body>`);
-  doc.body.querySelectorAll('*').forEach((el) => blockAppOriginResourcesOnNode(el, origin));
+  for (const el of Array.from(doc.body.getElementsByTagName('*'))) blockAppOriginResourcesOnNode(el, origin);
   return doc.body.innerHTML;
 }
 

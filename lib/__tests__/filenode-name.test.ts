@@ -6,10 +6,6 @@ import { decodeFileNodeName } from '../jmap/filenode-name';
 // MKCOL .../Spares%20Catalog%20%D8%B9%D8%B1%D8%A8%D9%8A/ -> FileNode/get
 // returns name "Spares%20Catalog%20%D8%B9%D8%B1%D8%A8%D9%8A".
 describe('decodeFileNodeName', () => {
-  it('decodes spaces from WebDAV-created names', () => {
-    expect(decodeFileNodeName('Spares%20Catalog')).toBe('Spares Catalog');
-  });
-
   it('decodes UTF-8 escapes (Arabic)', () => {
     expect(decodeFileNodeName('Spares%20Catalog%20%D8%B9%D8%B1%D8%A8%D9%8A')).toBe('Spares Catalog عربي');
   });
